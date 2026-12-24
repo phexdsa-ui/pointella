@@ -41,7 +41,7 @@ async function colours(url) { const im = new Image(); im.src = url; await im.dec
 
 try {
   section('what is kept');
-  check('all ten characters can be your commander', COMMANDERS.length === 10 && COMMANDERS.every((id) => RIGGED[id]));
+  check('all eleven characters can be your commander, Doge too', COMMANDERS.length === 11 && COMMANDERS.includes('doge') && COMMANDERS.every((id) => RIGGED[id]));
   const none = cleanCommander(null);
   check('nobody yet: no commander, no picture', none.who === null && !none.picture && !Object.keys(none.outfits).length);
   const c = cleanCommander({ who: 'captain', picture: true, outfits: { captain: { gear: ['boards', 'amp', 'nope'], scheme: 'royal', glow: 'x' }, nobody: { gear: ['visor'] }, constructor: {} } });
@@ -62,7 +62,7 @@ try {
      disc.dataset.icon === 'outfit');
   await tap(disc); await wait(60);
   check('a tap opens the Hangar on the commander tab, the discs fold', H.isOpen && H.tab === 'commander' && q('#meRing').hidden);
-  check('ten names, none chosen for you: the first is shown', qa('#hangar .hg-names button').length === 10 && w.__lms.commander.who === null && V.who === COMMANDERS[0]);
+  check('eleven names, none chosen for you: the first is shown', qa('#hangar .hg-names button').length === 11 && w.__lms.commander.who === null && V.who === COMMANDERS[0]);
 
   section('dressing');
   await press('[data-who="punk-woman"]');
@@ -89,6 +89,7 @@ try {
   const has = (g) => outfitFor(w.__lms.commander, 'punk-woman').gear.includes(g), why = () => key('.hg-why').textContent;
   await press('[data-slot="shoulders"]');
   check('yours are bright, the others dim with their price in dust', !key('[data-gear="steel"]').classList.contains('no') && key('[data-gear="scale"]').classList.contains('no') && /10/.test(key('[data-gear="scale"] .cnt').textContent) && !key('[data-gear="steel"] .cnt'));
+  { const f = key('[data-gear="fir"]'); check('the Christmas pads are a gift: bright, without a price', !f.classList.contains('no') && !f.querySelector('.cnt')); }
   await press('[data-gear="scale"]');
   check('a tap tries it on, and says where it comes from', await until(() => V.stage.worn.scale, 20000) && V.trying === 'scale' && /star wyrm/.test(why()) && /Tap again to buy it for 10 dust/.test(why()), why());
   check('it is not kept: she still wears her spikes', !has('scale') && has('spikes'));

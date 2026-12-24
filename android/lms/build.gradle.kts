@@ -23,13 +23,14 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/mechanic/52dfffd0.ogg", "src/chars/voices/raider/2d12dd63.ogg", "src/chars/voices/femme-fatale/96ccccb1.ogg",
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
-        // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all ten characters and what they wear
+        // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all characters and what they wear
         include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
                 "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",
                 "src/chars/cast/models/polar-bear/polar-bear-tex.glb", "src/chars/cast/models/polar-bear/polar-bear.glb", "src/chars/cast/models/polar-bear/polar-bear-low.glb", "src/chars/cast/models/polar-bear/views/face.json",
+                "src/chars/cast/models/doge/doge-tex.glb", "src/chars/cast/models/doge/doge.glb", "src/chars/cast/models/doge/doge-low.glb", "src/chars/cast/models/doge/views/face.json",
                 "src/chars/cast/models/green-man/green-man-high.glb", "src/chars/cast/models/green-man/green-man.glb", "src/chars/cast/models/green-man/views/face.json", "src/chars/cast/models/green-man/views/*.jpg")
         // Brawl, opened from the Aerie (games/lms/brawl-door.js, docs/brawl.md); its fighters, gear and ships are in the lists around this one
-        include("games/brawl.html", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "ui/viewer.js",
+        include("games/brawl.html", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list

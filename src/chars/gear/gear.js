@@ -8,6 +8,7 @@
 //                size: against the shoulders' width (back, shoulders, beside), the face's (head), the height (hand)
 //                sink: how far it sits into the back, plate: how much of it lies on the back; up, out, lean, at, grip,
 //                tilt, turn, hang: where it goes (pieces.js, PLACE)
+//                gift: everyone has it from the start, also in Last Man Standing (games/lms/treasure.js)
 //   FIT[who]     { [slot or piece]: { up, out, size, only } } a nudge for one character: world units (a character is
 //                about 10 tall), and a factor; only: one shoulder, 'L' or 'R'
 //   LIMITS[who]  the slots a character has, when not all
@@ -34,6 +35,12 @@ export const GEAR = Object.freeze({
   lantern: piece('Lantern', 'hand', 'lantern', { model: 'lantern.glb', size: 0.17, grip: 0.55, handle: Object.freeze([0.2, 0.35]), hang: true, lamp: 'white' }),
   eye: piece('Watcher\'s eye', 'beside', 'watchereye', { size: 0.4 }),
   bee: piece('Hive drone', 'beside', 'hivedrone', { model: 'bee.glb', size: 0.7, lens: Object.freeze([0.02, -0.03, 0.27, 0.08]) }),
+  // the Christmas set, for everyone (christmas.js)
+  santa: piece('Santa hat', 'head', 'santahat', { gift: true }),
+  fir: piece('Fir pads', 'shoulders', 'firpad', { gift: true, size: 0.56, up: -0.02, out: 0.1 }),
+  sack: piece('Sack of presents', 'back', 'giftsack', { gift: true, size: 1.05, sink: 0.1, plate: 0.6 }),
+  cane: piece('Candy cane', 'hand', 'candycane', { gift: true, size: 0.42, grip: -0.24, tilt: 40 }),
+  reindeer: piece('Little reindeer', 'beside', 'reindeer', { gift: true, size: 0.62 }),
   // one character's own
   amp: piece('Loudmouth', 'back', 'amp', { only: only('punk-man'), model: 'amp.glb', size: 1.1, sink: 0.06 }),
   torque: piece('Big Torque', 'hand', 'torque', { only: only('mechanic'), model: 'torque.glb', size: 0.6, grip: 0.12, tilt: 55 }),
@@ -44,10 +51,13 @@ export const GEAR = Object.freeze({
   barrel: piece('Honigfass', 'back', 'barrel', { only: only('polar-bear'), model: 'barrel.glb', size: 1, sink: 0.1, lamp: 'none', lens: Object.freeze([0, 0.02, -0.56, 0.15]) }),
   mindcrown: piece('Mindcrown', 'head', 'mindcrown', { only: only('delinda') }),
   sunburst: piece('Sunburst', 'head', 'sunburst', { only: only('warrior') }),
+  moon: piece('To the Moon', 'back', 'tothemoon', { only: only('doge') }),
   cell: piece('Failsafe cell', 'back', 'failsafe', { only: only('green-man'), model: 'cell.glb', size: 0.5, sink: 0.06, lamp: 'glass' }),
 });
 export const FIT = Object.freeze({
-  'polar-bear': Object.freeze({ back: Object.freeze({ up: -0.6, out: -0.25, size: 0.8 }), shoulders: Object.freeze({ only: 'L' }), crown: Object.freeze({ size: 1.45, up: -0.35 }), kraken: Object.freeze({ up: 0, out: 0, size: 0.8 }) }), // the mechanical arm is on the other side
+  mechanic: Object.freeze({ santa: Object.freeze({ size: 1.08 }) }), // over her curls
+  'polar-bear': Object.freeze({ back: Object.freeze({ up: -0.6, out: -0.25, size: 0.8 }), shoulders: Object.freeze({ only: 'L' }), crown: Object.freeze({ size: 1.45, up: -0.35 }), kraken: Object.freeze({ up: 0, out: 0, size: 0.8 }), santa: Object.freeze({ up: -0.15 }) }), // the mechanical arm is on the other side
+  doge: Object.freeze({ visor: Object.freeze({ size: 1.2 }), back: Object.freeze({ up: -0.25, out: -0.2 }), kraken: Object.freeze({ out: -0.45 }) }), // under his hood
   delinda: Object.freeze({ back: Object.freeze({ out: -0.35 }) }), // not out over her braid
 });
 export const LIMITS = Object.freeze({ warrior: Object.freeze(['head', 'back', 'hand', 'beside']) }); // his own gold plates are on his shoulders
@@ -59,6 +69,7 @@ export const SCHEMES = Object.freeze({
   moss: Object.freeze({ name: 'Moss', dot: '#5f8a46', suit: '#46603a', trim: '#b8a468', glow: C['mood-mint'] }),
   frost: Object.freeze({ name: 'Frost', dot: '#b4cbe6', suit: '#a9bfd8', trim: '#e6eef8', glow: C['mood-sky'] }),
   royal: Object.freeze({ name: 'Royal', dot: '#7a4fc0', suit: '#50367c', trim: '#c9a24e', glow: C['mood-lilac'] }),
+  christmas: Object.freeze({ name: 'Christmas', dot: '#c4141f', suit: '#a3161f', trim: '#f2ece2', glow: C['mood-amber'] }),
   rose: Object.freeze({ name: 'Rose', dot: '#c2457f', suit: '#8c3a5e', trim: '#e0aec0', glow: C['mood-rose'] }),
 });
 export const GLOWS = Object.freeze({

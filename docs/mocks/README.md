@@ -77,7 +77,7 @@ scaled down JPEGs of the originals.
 
 - [signature.jpg](gear/signature.jpg), [shared.jpg](gear/shared.jpg): concept pictures of the characters' ten
   signature pieces and twelve shared ones; [colours.jpg](gear/colours.jpg): the six schemes tried on pictures
-  ([../gear.md](../gear.md)).
+  ([../gear.md](../gear.md)). [christmas.jpg](gear/christmas.jpg): the Christmas set as built, on six of them.
 
 ## Games and app
 

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { loadGlb } from '../sample.js';
 import { highlightMaterial } from '../cast/build-textured.js';
 import { GEAR, FIT } from './gear.js';
+import { christmas } from './christmas.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -23,7 +24,8 @@ export function measure(c) {
   for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).applyMatrix4(M).toArray(pts, i * 3);
   const range = (keep, axis) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < pts.length; i += 3) if (keep(pts[i], pts[i + 1], pts[i + 2])) { lo = Math.min(lo, pts[i + axis]); hi = Math.max(hi, pts[i + axis]); } return [lo, hi]; };
   const [nx, ny, nz] = c.nose, eye = ny + (c.R.texFace?.eye ?? 0.27);
-  const [left, right] = range((x, y, z) => Math.abs(y - eye) < 0.05 && Math.abs(x - nx) < 0.9 && z > nz - 0.75, 0);
+  const deep = Math.max(0.75, c.R.texFace?.depth ?? 0); // the eyes of a long muzzle lie far behind its nose
+  const [left, right] = range((x, y, z) => Math.abs(y - eye) < 0.05 && Math.abs(x - nx) < 0.9 && z > nz - deep, 0);
   const width = Math.min(right - left, 1), mid = right - left > 1 ? nx : (left + right) / 2; // loose hair beside the face is not face
   const shoulders = at('L_Upperarm').distanceTo(at('R_Upperarm'));
   // the top of each shoulder, straight above the arm's joint (a collar or loose hair higher up does not count)
@@ -118,11 +120,11 @@ const glass = (o) => new THREE.MeshStandardMaterial({ metalness: 0.4, roughness:
 const steel = (o) => new THREE.MeshStandardMaterial({ color: 0x565e70, metalness: 0.25, roughness: 0.42, ...o });
 const DRAWN = {
   // a band of see-through glass round the eyes with three rows of dots
-  visor(body, glow) {
-    const { width } = body.face, g = new THREE.Group(), r = width * 0.56, tall = width * 0.17, arc = 1.25, pos = [], N = 27;
+  visor(body, glow, { fit = {} } = {}) {
+    const width = body.face.width * (fit.size ?? 1), g = new THREE.Group(), r = width * 0.56, tall = width * 0.17, arc = 1.25, pos = [], N = 27;
     for (let row = -1; row <= 1; row++) for (let i = 0; i < N; i++) { const a = ((i + (row ? 0.5 : 0)) / (N - 0.5) * 2 - 1) * arc * 0.98; pos.push([Math.sin(a) * r * 1.015, row * tall * 0.34, Math.cos(a) * r * 1.015]); }
     const c = dotCloud(pos, width * 0.055, glow);
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, tall, 40, 1, true, -arc, arc * 2), glass({ color: 0x0a0e1f, opacity: 0.42 })), c.dots); g.position.set(body.face.x, body.face.y, body.face.front - r * 0.93);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, tall, 40, 1, true, -arc, arc * 2), glass({ color: 0x0a0e1f, opacity: 0.42 })), c.dots); g.position.set(body.face.x, body.face.y + (fit.up ?? 0), body.face.front - r * 0.93 + (fit.out ?? 0));
     return piece([{ object: g, bone: 'Head' }], [c]);
   },
   // Ivan's halo: rings and rays of golden dots standing behind the head
@@ -183,6 +185,35 @@ const DRAWN = {
   },
 };
 
+// Doge's chart: a small projector on the back, candles of light climbing behind the shoulders, a line of dots over them to a golden moon
+DRAWN.moon = (body, glow) => {
+  const s = body.shoulders, g = new THREE.Group(), pack = new THREE.Mesh(new THREE.BoxGeometry(s * 0.42, s * 0.3, s * 0.1), steel()), eye = new THREE.Mesh(new THREE.BoxGeometry(s * 0.34, s * 0.04, s * 0.03), new THREE.MeshBasicMaterial());
+  eye.position.set(0, s * 0.13, -s * 0.05); g.add(pack, eye);
+  const light = (hex) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.7, roughness: 0.4, transparent: true, opacity: 0.86 }), up = light(0x3fd6a0), down = light(0xf0605a);
+  // each candle: where its body starts and ends (in shoulders, over the pack); a falling one is red
+  const base = body.face.y - body.spine.y - s * 0.3, C = [[-0.5, -0.3], [-0.3, -0.1], [-0.08, -0.24], [-0.24, 0.02], [0.02, 0.24], [0.24, 0.1], [0.1, 0.46]], wide = s * 0.17, sticks = [], line = [];
+  const box = new THREE.BoxGeometry(1, 1, 1), at = (i) => (i - 3) * s * 0.34;
+  C.forEach(([a, b], i) => {
+    const m = new THREE.Mesh(box, b > a ? up : down), wick = new THREE.Mesh(box, m.material), mid = base + (a + b) / 2 * s, tall = Math.abs(b - a) * s;
+    m.scale.set(wide, tall, wide * 0.5); m.position.set(at(i), mid, 0); wick.scale.set(s * 0.018, tall + s * 0.16, s * 0.018); wick.position.copy(m.position); sticks.push([m, wick, tall]); g.add(m, wick);
+  });
+  const moonAt = V(at(6) + s * 0.1, base + s * 0.8, 0), knots = [V(at(0) - s * 0.1, base - s * 0.36, 0), ...C.map(([a, b], i) => V(at(i), base + (Math.max(a, b) + 0.13) * s, 0)), moonAt];
+  const way = new THREE.CatmullRomCurve3(knots); for (let i = 0; i < 52; i++) line.push(way.getPoint(i / 56).add(V(0, 0, s * 0.05)).toArray());
+  const c = dotCloud(line, s * 0.05, glow), R = s * 0.17, moon = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: 0xffc84a, emissive: 0xb87410, emissiveIntensity: 0.55, roughness: 0.55 }), pit = new THREE.MeshStandardMaterial({ color: 0xc98a1e, roughness: 0.8 });
+  moon.add(new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), gold));
+  for (const [a, b, r] of [[0.3, 0.4, 0.3], [-0.6, 0.1, 0.22], [0.1, -0.5, 0.2], [2.4, 0.3, 0.32], [3.4, -0.3, 0.24], [4.4, 0.5, 0.2]]) { const d = V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)), p = new THREE.Mesh(new THREE.CylinderGeometry(R * r, R * r, R * 0.06, 20), pit); p.position.copy(d).multiplyScalar(R * 0.96); p.quaternion.setFromUnitVectors(V(0, 1, 0), d); moon.add(p); }
+  const halo = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; halo.push([Math.cos(a) * R * 1.35, Math.sin(a) * R * 1.35, 0]); }
+  const h = dotCloud(halo, s * 0.045, glow, { colour: '#ffc84a', bright: 1.4 }); moon.position.copy(moonAt); g.add(c.dots, h.dots, moon); h.dots.position.copy(moonAt);
+  const shine = () => eye.material.color.copy(glow.value); shine();
+  const low = body.spine.y - s * 0.22, [back] = body.range((px, py) => Math.abs(px - body.spine.x) < s * 0.22 && Math.abs(py - low) < s * 0.16, 2); // under the hood
+  pack.position.y = -s * 0.22; eye.position.y -= s * 0.22; for (const o of [pack, eye]) o.position.z += s * 0.1;
+  g.position.set(body.spine.x, body.spine.y, back - s * 0.14);
+  return piece([{ object: g, bone: 'Spine02' }], [c, h], { shine, tick(t) {
+    sticks.forEach(([m, wick, tall], i) => { const k = 1 + 0.12 * Math.sin(t * 1.7 + i * 1.9); m.scale.y = tall * k; wick.scale.y = (tall + s * 0.16) * (2 - k); });
+    moon.rotation.y = t * 0.5; moon.position.y = h.dots.position.y = moonAt.y + Math.sin(t * 1.3) * s * 0.03;
+  } });
+};
+
 // a round spot of dots, rings from the middle out
 const disc = (r, gap, z = () => 0) => { const out = [[0, 0, z(0)]]; for (let k = 1; k * gap <= r; k++) for (let i = 0, n = Math.round(k * 6.28); i < n; i++) { const a = i / n * Math.PI * 2 + k; out.push([Math.cos(a) * k * gap, Math.sin(a) * k * gap, z(k * gap)]); } return out; };
 // a steel ball, a dark socket, a red iris of dots round the pupil
@@ -229,9 +260,11 @@ DRAWN.jaw = (body, glow) => {
   return piece(PLACE.shoulders(g, GEAR.jaw, {}, body), [c]);
 };
 
+Object.assign(DRAWN, christmas({ dotCloud, piece, PLACE }));
+
 export async function makePiece(id, who, body, glow, o) {
   const G = GEAR[id], F = { ...FIT[who]?.[G.slot], ...FIT[who]?.[id] };
-  if (!G.model) return DRAWN[id](body, glow, o);
+  if (!G.model) return DRAWN[id](body, glow, { ...o, fit: F });
   const g = new THREE.Group(), m = await model(G, glow), clouds = []; g.add(m);
   if (G.lens) { const [x, y, z, r] = G.lens, c = dotCloud(disc(r, r / 4), body.shoulders * G.size * r * 0.42, glow, { colour: '#ffb648', bright: 1.5 }); c.dots.position.set(x, y, z); g.add(c.dots); clouds.push(c); }
   if (G.handle) { const [r, y] = G.handle, b = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 8, 28, Math.PI), steel({ color: 0x6a7388 })); b.position.y = y; g.add(b); }

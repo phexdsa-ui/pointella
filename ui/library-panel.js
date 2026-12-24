@@ -1,7 +1,7 @@
 // The music library screen: pick a source, search, tap a song to sing it.
 // The data comes from src/audio/library.js.
 //
-//   const panel = createLibraryPanel({ library, onPick, onSave, onSplit, app, onClose });
+//   const panel = createLibraryPanel({ library, onPick, onSave, onSplit, app, onOpen, onClose });
 //   panel.open('vocals'); panel.close(); panel.opened; panel.el; panel.dispose();
 //
 // onPick gets the chosen track (and, for a file picked in a browser,
@@ -15,6 +15,7 @@
 // The row shows a progress bar and a ✕ that aborts (signal); the song's
 // other buttons are locked meanwhile, and one split runs at a time. Once
 // split, the row says so (hasVoice(track) tells the panel after a new search). "Free licences only" (on by default) hides NC and ND songs.
+// onOpen: called each time it opens (the app then lets its window take the keyboard, for the search box).
 // onClose: called each time the panel closes (✕, a tap beside it, Escape, or a song picked).
 // app: window.AndroidSing in the Android app, for the phone's own songs
 // (songs(), askSongs()); a browser lists picked files under Phone instead.
@@ -67,7 +68,7 @@ const STYLE = `
 
 const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
 
-export function createLibraryPanel({ library, onPick, onSave = null, onSplit = null, hasVoice = () => false, app = null, parent = document.body, onClose = null }) {
+export function createLibraryPanel({ library, onPick, onSave = null, onSplit = null, hasVoice = () => false, app = null, parent = document.body, onOpen = null, onClose = null }) {
   if (!document.getElementById(STYLE_ID)) {
     document.head.append(Object.assign(document.createElement('style'), { id: STYLE_ID, textContent: STYLE }));
   }
@@ -235,7 +236,7 @@ export function createLibraryPanel({ library, onPick, onSave = null, onSplit = n
     note.textContent = `saving "${track.title}"`;
     try {
       const where = await onSave(track);
-      note.textContent = `saved "${track.title}"${where ? ` to ${where}` : ''}`;
+      note.textContent = `saved "${track.title}"${where ? ` to ${where}` : ''}${/^Music\//.test(where) ? ': it is under Phone too' : ''}`;
       button.textContent = '✓';
     } catch (err) {
       note.textContent = `not saved: ${err?.message ?? err}`;
@@ -290,7 +291,7 @@ export function createLibraryPanel({ library, onPick, onSave = null, onSplit = n
         button.onclick = () => app.askSongs();
         const li = document.createElement('li');
         li.append(button);
-        list.replaceChildren(li);
+        list.replaceChildren(li, ...(err.saved ?? []).map(row));
         return;
       }
       note.textContent = `could not search: ${err?.message ?? err}`;
@@ -309,6 +310,7 @@ export function createLibraryPanel({ library, onPick, onSave = null, onSplit = n
   addEventListener('android-songs', onSongs);
 
   function open(which = source) {
+    if (el.hidden) onOpen?.();
     el.hidden = false;
     if (splitting) return; // the list stays as it is while a split runs
     source = which;
@@ -317,6 +319,7 @@ export function createLibraryPanel({ library, onPick, onSave = null, onSplit = n
   }
   function close() {
     const was = !el.hidden;
+    if (was) input.blur(); // the keyboard goes with it
     el.hidden = true;
     if (was) onClose?.();
   } // a running split goes on; its row shows it when the Library opens again

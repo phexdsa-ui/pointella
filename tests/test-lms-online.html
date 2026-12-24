@@ -295,7 +295,7 @@ try {
     const last = d.querySelector('#chat .lines.match > div:last-child');
     check('…and a line from anyone in the match lands there, with their team\'s dot', /Zed: nice try$/.test(last.textContent) && last.querySelector('.pt-mood').style.color !== '' && !/nice try/.test(d.querySelector('#chat .lines.team').textContent));
   }
-  check('the panel is clear of the rest of the HUD', ['top', 'side', 'skills', 'cams', 'minimap'].every((id) => apart(box4($('chat')), box4($(id)))));
+  check('the panel is clear of the rest of the HUD', ['top', 'side', 'skills', 'cams', 'minimap'].every((id) => apart(box4($('chat')), box4($(id)))), JSON.stringify([w.innerWidth, w.innerHeight, ...['chat', 'top', 'side', 'skills', 'cams', 'minimap'].map((id) => { const r = box4($(id)); return [id, r.left, r.top, r.right, r.bottom].map((x) => (typeof x === 'number' ? Math.round(x) : x)).join(' '); })]));
   // on every size: the open chat and the line, off everything else and on the screen
   const parts = ['top', 'side', 'skills', 'cams', 'minimap'];
   for (const [W, H] of [[390, 780], [360, 640], [640, 360], [844, 390], [915, 412], [1280, 720]]) {

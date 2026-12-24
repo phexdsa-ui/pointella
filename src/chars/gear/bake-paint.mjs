@@ -60,6 +60,14 @@ const RULES = {
     if (h > 165 && h < 265 && s > 0.2 && v > 0.08) return 'suit';
     return h > 22 && h < 60 && s > 0.14 && v > 0.4 ? 'trim' : null;
   },
+  // the navy of blazer and trousers; the yellow hoodie and the green of his shoes (his fur is as yellow as the hoodie: never on head and hands)
+  doge: ({ h, s, v, part, y }) => {
+    if (part === 'hand') return null;
+    if (part === 'head') return y < 0.795 && h > 31 && h < 52 && s > 0.5 && v > 0.2 ? 'trim' : null; // the hood
+    if (part === 'foot' || part === 'calf' || part === 'leg') { if (h > 145 && h < 195 && s > 0.3 && v > 0.15) return 'trim'; }
+    if (h > 205 && h < 275 && s > 0.12 && v > 0.04 && v < 0.6) return 'suit';
+    return part !== 'calf' && part !== 'foot' && h > 22 && h < 52 && s > 0.5 && v > 0.3 ? 'trim' : null;
+  },
   // the dark leather of his trousers and gloves; the gold of his guards and boots (not on the chest: his hair lies there)
   warrior: ({ h, s, v, part }) => {
     if (part === 'head' || part === 'torso' || part === 'arm') return null;

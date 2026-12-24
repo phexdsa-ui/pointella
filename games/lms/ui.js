@@ -33,7 +33,7 @@ import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
-import { createHud, hudAudit, insets } from './hud.js';
+import { createHud, hudAudit, insets, discLabel } from './hud.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
@@ -202,6 +202,11 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
+// a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
+const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
+  'cam-home': 'Station', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
+  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs' };
+for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
 
@@ -1179,7 +1184,7 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
 function watchPlace() {   // the bar under the avatar and the minimap, right of the camera discs
   if (!watchView.isOn) return;
   const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom) + 10), right: insets().right });
+  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 function builtToggle(on = !builtView.isOpen) {
@@ -2002,9 +2007,9 @@ function openProfile() {
 }
 function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then a second column
   const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), cams = $('cams').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.height + 30, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
+  const top = Math.max(av.height + 40, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
   const floor = bar.height ? bar.top - 8 : innerHeight - 8, n = [...ring.children].filter((b) => !b.hidden).length;
-  const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 8) / 52)));
+  const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
   ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
 }
 // the name on the frame's foot: a long one gets smaller (down to 11 px), then two lines, so it is read whole where it can be
@@ -2203,19 +2208,19 @@ function makeGalaxy() {
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
   galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
-  $('cams').prepend(b); dotIcon(b, 'galaxy');
-  const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
-    ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];
-  for (const [id, icon, title] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); }
+  $('cams').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
+  const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
+    ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump']];
+  for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
   const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
   // the star system in amber, ringed amber
-  const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
+  const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
-  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); };
+  const openGal = () => { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.gauges.fit(); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.gauges.fit(); };   // ⌂ ⚡ All come and go: the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
   $('gk-whole').addEventListener('click', () => galView.whole());

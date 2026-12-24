@@ -384,7 +384,7 @@ test('your commander on the server: an own piece for a won monster fight, others
   const { rollLoot, LOOT, OWN, cleanCollection, newCollection, buyLoot, winOwn, ownsGear } = await import('../../games/lms/treasure.js');
   const { GEAR } = await import('../../src/chars/gear/gear.js');
   // the lists: every piece can be got one way, and an own piece never falls out of a treasure or costs dust
-  for (const k of Object.keys(GEAR)) assert.equal(!!LOOT[`gear-${k}`] + !!OWN[`gear-${k}`] + (k === 'banner'), 1, `${k}: one way to get it`);
+  for (const k of Object.keys(GEAR)) assert.equal(!!LOOT[`gear-${k}`] + !!OWN[`gear-${k}`] + (k === 'banner') + !!GEAR[k].gift, 1, `${k}: one way to get it`);
   const drawn = new Set(); for (let i = 0; i < 4000; i++) drawn.add(rollLoot(Math.random, 'kraken'));
   assert.ok([...drawn].some((id) => LOOT[id].slot === 'gear') && ![...drawn].some((id) => OWN[id]), 'gear in treasures, no own piece');
   const c = { ...newCollection(), dust: 20 };

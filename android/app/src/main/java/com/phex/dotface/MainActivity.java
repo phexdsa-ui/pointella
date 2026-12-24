@@ -29,6 +29,9 @@ public class MainActivity extends Activity {
     static final String EXTRA_ASK_MIC = "askMic";
     /** Set by the overlay (Listen in its menu): Android's question to capture other apps' sound. */
     static final String EXTRA_ASK_LISTEN = "askListen";
+    /** Set by the singer over apps (Phone in its Library): ask for the phone's music. */
+    static final String EXTRA_ASK_SONGS = "askSongs";
+    private static final int ASK_SONGS = 6;
     private static final int ASK_LISTEN = 4;
     private static final int ASK_LISTEN_MIC = 5; // recording, asked on the way to Listen
     /** Set by the overlay (Settings in its menu): show the settings screen. */
@@ -52,6 +55,10 @@ public class MainActivity extends Activity {
             askListen(in);
             return;
         }
+        if (in != null && in.getBooleanExtra(EXTRA_ASK_SONGS, false)) {
+            askSongs(in);
+            return;
+        }
         boolean settings = in != null && in.getBooleanExtra(EXTRA_SETTINGS, false);
         boolean camera = in != null && (in.getBooleanExtra(EXTRA_ASK_CAMERA, false) || in.getBooleanExtra(EXTRA_ASK_MIC, false));
         if (settings || camera) {
@@ -69,6 +76,11 @@ public class MainActivity extends Activity {
         if (intent.getBooleanExtra(EXTRA_ASK_LISTEN, false)) {
             launching = false;
             askListen(intent);
+            return;
+        }
+        if (intent.getBooleanExtra(EXTRA_ASK_SONGS, false)) {
+            launching = false;
+            askSongs(intent);
             return;
         }
         if (intent.getBooleanExtra(EXTRA_SETTINGS, false) || intent.getBooleanExtra(EXTRA_ASK_CAMERA, false)
@@ -165,6 +177,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The phone's music, for the singer over apps: Android asks, the singer hears that it answered. */
+    private void askSongs(Intent intent) {
+        intent.removeExtra(EXTRA_ASK_SONGS);
+        requestPermissions(new String[] { SongStore.permission() }, ASK_SONGS);
+    }
+
     /**
      * Listen in one go: recording first if not yet allowed, then Android's own
      * question (like for screen sharing); the answer goes to the floater.
@@ -212,6 +230,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == ASK_SONGS) {
+            if (OverlayService.running) startService(new Intent(this, OverlayService.class).setAction(OverlayService.ACTION_SONGS));
+            finish();
+            return;
+        }
         if (code == ASK_LISTEN_MIC) {
             boolean yes = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
             if (yes) askCapture();

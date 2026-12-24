@@ -8,13 +8,14 @@ request keeps these true and extends them: what to update is listed in
 
 | Doc | What it covers |
 | --- | --- |
+| [engine.md](engine.md) | Our own engine (`src/engine/`): the 3D view every page can start on, speed control, the picture back after lost graphics memory, which pages are on it, what comes next. |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
 | [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
 | [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked; models made with Tripo, the rigged characters page, the shared moves and the staged fight, the Face tool, the talking frame and faces that talk (the engine's face rig on the characters: jaw, mouth shapes, moods while talking) and the resource tests. |
-| [gear.md](gear.md) | What the characters can wear: five slots, 22 pieces, colour schemes, all built on the Characters page (Outfit key); your commander in Last Man Standing's Hangar, how gear is earned, how others see your commander; how a piece and a colour map are made. |
+| [gear.md](gear.md) | What the characters can wear: five slots, 23 pieces, colour schemes, all built on the Characters page (Outfit key); your commander in Last Man Standing's Hangar, how gear is earned, how others see your commander; how a piece and a colour map are made. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
 | [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (wide screen, two framed people bottom left and right, their talk in a chat log between them, ships flying behind, fighting one of the game's monsters, or two team fleets turning on a core boss, the vault, also as a timed story with a retreat). |

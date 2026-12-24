@@ -1,4 +1,4 @@
-// The ten small pictures of the characters, bare (docs/gear.md, "Others see your commander"): src/chars/gear/portraits/<id>.jpg.
+// The small pictures of the characters, bare (docs/gear.md, "Others see your commander"): src/chars/gear/portraits/<id>.jpg.
 // Made with the portrait of stage.js, so they match the picture in your own frame. Again after a character or stage.js changed.
 //
 //   PW_MODULES=<folder>/node_modules node src/chars/gear/portraits.mjs [character ids ...]

@@ -23,7 +23,7 @@ import { createFoe, LEVELS } from '../games/brawl/foe.js';
 import { brawlUrl } from '../games/lms/brawl-door.js';
 import { createEnding, ENDING, POSES, WINS, poseOf } from '../games/brawl/ending.js';
 import { rosterPlaces } from '../games/brawl/roster.js';
-import { createPace } from '../games/brawl/pace.js';
+import { createPace } from '../src/engine/pace.js';
 import { createMatch } from '../games/brawl/match.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 try {
@@ -47,7 +47,7 @@ try {
   { const e = createEnding({ lost: true }), got = []; check('lost: the count comes by itself', e.step(ENDING.pose) === 'count' && e.left === 9); for (let i = 0; i < 9; i++) { e.step(1); got.push(e.left); } check('9 to 0, then over, then the menu', got.join('') === '876543210' && e.step(1) === 'over' && e.step(ENDING.over) === 'menu', got.join()); }
   { const e = createEnding({ lost: true }); e.step(1); check('lost: a tap goes to the count, the next one fights on', e.tap() === 'count' && e.tap() === null && e.step(0.5) === null && e.tap() === 'again'); }
   check('with something in the hand nobody holds it before the face', poseOf('punk-man', false)[0] === 'taunt' && poseOf('punk-man', true)[0] === 'joy' && poseOf('punk-woman', true)[0] === 'melee');
-  check('every fighter has a pose for it', Object.keys(POSES).length === 9 && Object.keys(POSES).every((id) => WINS[id]?.length === 2));
+  check('every fighter has a pose for it', Object.keys(POSES).length === 10 && Object.keys(POSES).every((id) => WINS[id]?.length === 2));
 
   section('the computer');
   const play = (a, b, seed) => { const B = createBout({ fight: true }), P = [createFoe(a, { seed }), createFoe(b, { seed: seed * 7 + 1 })]; let n = 0; for (; n < RULE.time + 5 && !B.over; n++) { P.forEach((p, i) => p.think(B, i)); B.tick(); } return { who: B.over?.who, n, end: JSON.stringify(B.who) }; };
@@ -75,7 +75,7 @@ try {
     const still = () => { const b = s().bout; s().foe.think = () => {}; b.input({ type: 'stick', on: false, f: 0, u: 0, soon: 0 }, 1); s().run(1.2); b.rival.hp = 0.5; b.me.x = b.rival.x - 5; b.me.z = b.rival.z; };
     frame.src = '../games/brawl.html?voice=0&px=0.5&seed=5';
     const roster = (id) => el('roster').querySelector(`[data-who="${id}"]`), title = () => d().querySelector('#menu h1').textContent, tags = () => [...d().querySelectorAll('.tag')].map((x) => x.lastChild.textContent).join(), pics = () => [...d().querySelectorAll('.fig img')].map((x) => x.src.split('/').pop().replace(/[?].*/, '')).join();
-    check('it opens with the select screen: one roster of nine and Random, your fighter first', await until(() => s()?.menu, 60000) && el('roster').children.length === 10 && title() === 'Choose your fighter' && !el('menu').hidden && el('top').hidden, frameErrors(frame)?.join?.());
+    check('it opens with the select screen: one roster of ten and Random, your fighter first', await until(() => s()?.menu, 60000) && el('roster').children.length === 11 && !!roster('doge') && title() === 'Choose your fighter' && !el('menu').hidden && el('top').hidden, frameErrors(frame)?.join?.());
     check('both stand there big, the rival waits in the dark', tags() === 'Spike,Bärchen' && pics() === 'punk-man-stand.webp,polar-bear-stand.webp' && d().querySelector('.fig.theirs').classList.contains('wait') && await until(() => [...d().querySelectorAll('.fig img')].every((x) => x.complete && x.naturalWidth === 600 && x.getBoundingClientRect().height > 250), 8000), `${tags()} ${pics()}`);
     { const missing = []; for (const b of el('roster').children) if (b.dataset.who !== 'chance') for (const pose of ['stand', 'ready']) if (!(await fetch(`../games/brawl/art/${b.dataset.who}-${pose}.webp`, { method: 'HEAD' }).catch(() => null))?.ok) missing.push(`${b.dataset.who}-${pose}`); check('every fighter has both pictures', !missing.length, missing.join()); }
     // the level: tabs on the frame round the roster

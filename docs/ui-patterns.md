@@ -54,8 +54,11 @@ Anything you tap in the HUD is at least 30 px (the HUD test checks it).
   and the CSS uses `var(--k, var(--dot))`. Colours that mean something live in
   one table in JS (`KIND_COLOUR` in `build-view.js`, `GAUGE_COLOUR` in
   `gauges.js`) built from `BRAND.color`.
-- **A label under it** only where Phex hasn't said "no text" (the fleet ring's
-  small `<span>`); words otherwise go to the hint pill (below) or the `title`.
+- **A small word under it** in the HUD (Phex: "need a small font description
+  beneath game icons"): `discLabel(button, 'Shield')` from `games/lms/hud.js`, one
+  short word, about 45 px wide at most; leave 12 px under the disc for it
+  ([lms/hud.md](lms/hud.md)). Not where Phex said "no text" (the counters, the
+  build ring's middle). Longer words go to the hint pill (below) or the `title`.
 
 ### 2. Discs on an arc round a fixed round thing (`.lms-arc`)
 
@@ -67,8 +70,8 @@ size of the round thing; each disc gets `class="pt-disc lms-arc"` and three
 custom properties:
 
 ```css
-#sideTop .pt-disc { --s: 34px; --d: calc(var(--mm) / 2 + 21px); }   /* size, distance from the middle */
-#homeAll { --a: 190deg; }                                          /* angle: 0 at the right, 90deg up */
+#sideTop .pt-disc { --s: 34px; --d: calc(var(--mm) / 2 + 25px); }   /* size, distance from the middle */
+#homeAll { --a: 183deg; }                                          /* angle: 0 at the right, 90deg up */
 ```
 
 `hud.css` places it: `left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2)`

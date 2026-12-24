@@ -51,6 +51,22 @@ frame's rounded corner (the arc is now further out), and on big screens ⚡
 touched the minimap's edge (the check read the minimap's 50% corner as
 50 px; that was the check's own mistake).
 
+## The small words under the icons
+
+Phex: "need a small font description beneath game icons" (with a picture of a framed icon, its name in small
+type under it). Every icon disc of the HUD has one short word under it: the skills, the camera discs, ⛶ and ?,
+⌂ ⚡ All, your own discs under the frame, and the galaxy map's skills. The words are in `HUD_WORDS` in `ui.js`
+(the galaxy's beside its discs, `GK`), put there by `discLabel(button, word)` in `hud.js`; the look is
+`.lms-lbl` in `hud.css` (Fredoka 10 px, `--ink`, a dark edge so it reads over the map). The word belongs to its
+disc: it dims and hides with it, and a tap on it is a tap on the disc.
+
+- **Choices** made while building, for Phex to confirm: the words themselves; the 🌌 disc says where it goes
+  ("Galaxy", "System" on the galaxy map); the arcs and columns are a little wider apart to make room.
+- **Without words**: the counters (Phex: "no texts", [economy.md](economy.md)), the fleets (their number is
+  there; no room for a word on a phone on its side) and the build ring (costs stand there; a tap says the name).
+- Each word is a HUD part (`label` in `HUD_PARTS`), so the sweep checks it against all the others, and the
+  page checks that every icon disc has its word under it.
+
 ## The keyboard
 
 Phex's phone (Firefox, on its side) kept the HUD at the keyboard's short height after the chat's

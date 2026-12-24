@@ -45,7 +45,7 @@ const cardReady = (who) => until(() => L.card.stage?.who === who && !L.card.stag
 try {
   section('ready pictures');
   const sizes = await Promise.all(COMMANDERS.map(async (id) => { const im = new Image(); im.src = portraitOf(id); try { await im.decode(); } catch { return 0; } return im.naturalWidth; }));
-  check('each of the ten has a small picture', sizes.length === 10 && sizes.every((s) => s === 128), sizes.join());
+  check('each of the eleven has a small picture', sizes.length === 11 && sizes.every((s) => s === 128), sizes.join());
 
   section('yours goes to the server');
   check('online in your home', await open());

@@ -1,4 +1,4 @@
-// Fewer pixels for a phone that is too slow (docs/brawl.md, "How fast it runs").
+// Fewer pixels for a phone that is too slow (docs/engine.md, "Speed control"). stage.js uses it; a page only says when a frame counts.
 //   const p = createPace()   p.step(ms) after every frame -> null, or how much of the pixels' width to keep (0.8)
 // It judges a second and a half at a time by its middle frame, so one hitch (a sound, a notification) changes nothing.
 export const SLOW = 1000 / 45;

@@ -7,6 +7,15 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
+  stay all year.
+- The engine's core ([engine.md](engine.md)): Brawl on it is not tried on a phone (does it feel the same, are the frames a second the
+  same; leave it for another app for a while and come back: is the picture there?). Confirm the note's words and times.
+- The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
+  on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
+  music permission. Before Android 10 a saved song stays in the app's own folder, where music apps don't see it.
+- Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
+  to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): its film is not yet tried on a phone (does it run smoothly
   while the start screen loads?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
 - Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
@@ -20,7 +29,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Brawl ([brawl.md](brawl.md)): the dressing room and the select screen's tabs are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
-- Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; no gear, not a commander and not in Brawl yet; his tongue shows when he is angry too.
+- Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it

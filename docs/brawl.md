@@ -24,7 +24,6 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
 | `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
-| `pace.js` | when a slow phone gets fewer pixels |
 | `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
 | `roster.js` | who stands where on the select screen's roster, Random in the middle |
 | `room.js` | the dressing room: the fighter or the fleet on a stand, and the camera |
@@ -35,7 +34,7 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `motion.js` | one move into the next |
 | `body.js` | the rules' fighter on a character's body: which clip (`LOOKS`), the feet, where a fist aims |
 
-The page adds the camera, the sparks (the staged fight's arena) and the bar at the top.
+The 3D view, its frames and the speed control are the engine's ([engine.md](engine.md)). The page adds the camera, the sparks (the staged fight's arena) and the bar at the top.
 
 ## Controls
 
@@ -78,7 +77,7 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
   never reads your finger. Its chance comes from a seed (`?seed=`), so a fight can be played again.
 - Computer against computer, 100 to 300 fights each: Hard beats Normal 3 of 4, Normal beats Easy 7 of 10, a round takes about 24 s.
 - How to play is shown in practice, and once before the very first fight, which waits for the first touch.
-- Choices made while building, for Phex to confirm: all of these numbers, no draw in a whole fight, the same strength for all nine fighters.
+- Choices made while building, for Phex to confirm: all of these numbers, no draw in a whole fight, the same strength for all fighters.
 
 ## The end of a fight
 
@@ -154,14 +153,14 @@ Phex: "in the end seperate mode page and put it in the game in the aerie".
 
 Phex on the first menu, two lists under each other: "thats not how an arcade game selection screen usually works :)", "and random".
 
-- Both fighters stand there big, facing each other, over **one roster**: the nine textured characters (not Jade, who is in dots) and **Random** (?).
+- Both fighters stand there big, facing each other, over **one roster**: the ten textured characters (not Jade, who is in dots; Doge since 2026-12-24, Phex: "add him to brawl") and **Random** (?).
 - **In turns**: first yours, while the rival waits in the dark, then the rival. A tap moves the cursor and shows
   the fighter; a second tap or the big key picks, and the fighter takes a pose. Random lets the cursor run over the roster and picks where it stops.
 - **Practice, Easy, Normal and Hard are tabs** on a frame round the roster. Phex: "practise easy normal and hard you make to a tab selectable above
   the fighters. tab framing the selections but stylish not default blue". Mint, sky, amber, red; the frame takes the color of the open one.
 - **Random** is Jade's face as a shadow with the ? on top. Phex: "the ? usually comes with a shadow of a character face. Well ... we got a character
   who is about that." It has the middle of the bottom row: "if its even it needs some spacing left + right to be worth 2. if its odd its anyway central".
-  `rosterPlaces(n)` in `roster.js` does that for any number of fighters: five columns up to nine (today), six for ten, where the place is two wide.
+  `rosterPlaces(n)` in `roster.js` does that for any number of fighters: five columns up to nine, six for ten (today), where the place is two wide.
 - **VS** stays for at least 1.8 s and until both fighters and all ships are loaded; then round 1.
 - They are pictures (`art/`, 11 to 37 KB each), since a model is 5 MB: 3D is loaded only for the two who fight. After a change to a character:
   `node tools/brawl-art.mjs <id>`. A fighter in gear or a suit gets
@@ -176,7 +175,9 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 - They came in after the fight had begun. Now they load during VS, one ship at a time, each drawn once out of sight, before the round starts. On a
   very slow line the fight begins after 12 s without them.
 - A phone that stays under 45 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot
-  of the screen (`pace.js`). `?px=` keeps them fixed.
+  of the screen (`src/engine/pace.js`). `?px=` keeps them fixed.
+- A phone that takes the graphics memory away (another app in front) gets the picture back by itself, and the fight waits meanwhile
+  ([engine.md](engine.md), "Lost graphics memory").
 
 ## Animation
 
