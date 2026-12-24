@@ -83,7 +83,7 @@ Hangar tab (**built**; Phex: "go"). 4 earning online, and others seeing your com
 dots). Its keys take the moves' place while it is on, so the picture keeps its room: a tab for each slot (a
 small amber dot: something is worn there) with that slot's pieces, and a tab with the schemes and the glow. Everything is unlocked
 there. What each one wears there is kept on the device (`localStorage` `pointella-outfits`). `?outfit=1` opens the
-keys, `?who=punk-man&gear=visor,amp&scheme=ember&glow=sky` dresses one from a link (the pieces' ids: `GEAR`).
+keys. A hat or a crown gets its room: the camera goes back by what stands over the head (`outfit.over`). `?who=punk-man&gear=visor,amp&scheme=ember&glow=sky` dresses one from a link (the pieces' ids: `GEAR`).
 
 ## Your commander in the Hangar
 

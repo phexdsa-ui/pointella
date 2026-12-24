@@ -170,7 +170,7 @@ async function show(who) {
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
   }
   c.actor = createActor(c); // at rest still
-  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } });
+  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } }); headroom(c);
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
   cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { pos: c.highlights.geometry.attributes.position.array }, textured: !!c.model });
@@ -223,8 +223,10 @@ function wearIt(next) {
   const c = cur, who = state.who; if (!c?.outfit) return;
   const o = cleanOutfit(who, next); state.outfit = o; state.gearError = null; litOutfit();
   try { localStorage.setItem(KEEP, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private window: it just is not kept */ }
-  c.outfit.set(o).then(() => { if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
+  c.outfit.set(o).then(() => { headroom(c); if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
 }
+// a hat or a crown stands over the head: the camera goes back by that much and looks a little higher
+function headroom(c) { const now = c.outfit?.over ?? 0, was = c.room ?? 0; c.room = now; c.view.dist *= (c.h + now) / (c.h + was); c.view.target[1] += (now - was) / 2; }
 function litOutfit() {
   const o = state.outfit; if (!o) return;
   for (const b of $('gear').children) { lit(b, o.gear.includes(b.dataset.gear)); b.hidden = GEAR[b.dataset.gear].slot !== state.slot; }
