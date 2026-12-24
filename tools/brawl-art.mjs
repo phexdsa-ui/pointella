@@ -11,7 +11,7 @@ import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // who: the pose once picked: a clip and how far into it (src/chars/moves)
-export const READY = { mechanic: ['taunt', 0.3], captain: ['salute', 0.4], raider: ['highKick', 0.45], 'punk-man': ['taunt', 0.8], 'punk-woman': ['melee', 0.4], 'femme-fatale': ['grumpy', 0.4], 'polar-bear': ['taunt', 0.8], delinda: ['joy', 0.6], warrior: ['joy', 0.6] };
+import { POSES as READY } from '../games/brawl/ending.js';
 const REPO = fileURLToPath(new URL('../', import.meta.url)), OUT = join(REPO, 'games/brawl/art'), NM = process.env.PW_MODULES, W = 600, H = 660;
 if (!NM || !existsSync(join(NM, 'playwright'))) { console.error('Set PW_MODULES to a node_modules folder with playwright and three (see tests/run-all.mjs).'); process.exit(2); }
 const { chromium } = createRequire(join(NM, 'x.js'))('playwright');

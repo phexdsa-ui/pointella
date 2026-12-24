@@ -77,6 +77,19 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 - How to play is shown in practice, and once before the very first fight, which waits for the first touch.
 - Choices made while building, for Phex to confirm: all of these numbers, no draw in a whole fight, the same strength for all nine fighters.
 
+## The end of a fight
+
+Phex on the first one, a box with three buttons over the winner: "bad placement. also nit arcade game stylr. propose better"; picked from three
+mock-ups ([brawl-end.jpg](mocks/games/brawl-end.jpg)) "A, then B". `ending.js` holds the steps, `WINS` the poses, `SHOTS` the camera.
+
+- **The winner poses** (A): the camera swings close, the bars and keys go, and beside the winner stand the name, "Wins", rounds, time left and best combo. No
+  buttons: a tap goes on, a swipe any way (or a tap on that line) goes to the select screen. The first 0.8 s no touch counts, the last blows are still under way.
+- **Won**: a tap brings the next rival, over VS.
+- **Lost** (B): a tap, or 5 s, and the camera shows the beaten one with the winner standing over them: "Continue?" counts from 9, a number a second. A tap fights
+  the same rival again; at 0 it is "Game over" and the select screen comes back.
+- Sideways the words stand on the left and the winner on the right, upright below and above. No word covers a face (the test measures it on five sizes).
+- Choices made while building, for Phex to confirm: the times, the three numbers shown, the next rival in the roster's order.
+
 ## Hypers
 
 Phex: "hypers need a multi charge bar. you know simple hyper uses one charge. ultra hyper all 3".

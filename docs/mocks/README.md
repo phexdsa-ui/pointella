@@ -83,6 +83,8 @@ scaled down JPEGs of the originals.
 
 - [start-screen.jpg](games/start-screen.jpg): Herd Guard's start screen,
   the pattern for game start cards.
+- [brawl-end.jpg](games/brawl-end.jpg): three ends of a Brawl fight, made from the game; Phex picked
+  "A, then B" ([../brawl.md](../brawl.md), "The end of a fight"). Built.
 - [faces-4.jpg](games/faces-4.jpg): the built-in faces.
 - [error-bubble.jpg](app/error-bubble.jpg): the floater's "I tripped over an
   error" bubble. [update-progress.jpg](app/update-progress.jpg): the update

@@ -4,6 +4,7 @@
 //                                         (between two ticks); still: the picture holds for a hit
 //     .spot(bone)  .hit                   where a bone is in the world; where its blow lands: [x, y, z]
 import * as THREE from 'three';
+import { clip } from '../../src/chars/moves/play.js';
 import { createMotion } from './motion.js';
 import { MOVES, RULE, HYPERS, TPS } from './rules.js';
 
@@ -33,7 +34,7 @@ const near = (x, goal, k) => x + (goal - x) * k;
 export function createBody(c, { size = 1 } = {}) {
   const A = c.actor, M = createMotion('guard'), v = new THREE.Vector3();
   const feet = { L: { hold: null, go: null }, R: { hold: null, go: null } }; // hold: where it stands in the world; go: a step on its way
-  let seq = -1, was = null, stood = 0, low = 0, tuck = 0, plant = 1, idle = 0, guard = null, dead = 1;
+  let seq = -1, was = null, stood = 0, low = 0, tuck = 0, plant = 1, idle = 0, guard = null, dead = 1, posed = null;
   const b = {
     c, size, hit: null, motion: M, steps: 0, fist: 1,
     pos: { x: 0, y: 0, z: 0, face: 0 },
@@ -48,11 +49,12 @@ export function createBody(c, { size = 1 } = {}) {
     },
     // stands as it is made, facing +z in the middle of the world, for measuring
     place() { Object.assign(b.pos, { x: 0, y: 0, z: 0, face: Math.PI / 2 }); place(); A.apply(M.step(1 / 60), { fist: 1 }); },
-    reset() { seq = -1; feet.L.hold = feet.R.hold = null; },
+    // the winner's pose: a move up to that part of it, and there it stays (only breathing) until the next round
+    pose(name, part, fist = 1) { posed = { at: clip(name).secs * part }; b.fist = fist; M.go(name, { from: 0, speed: 1.2, stiff: 9 }); },
+    reset() { posed = null; b.fist = 1; seq = -1; feet.L.hold = feet.R.hold = null; },
     update(f, other, dt, at) {
       Object.assign(b.pos, at);
-      if (f.seq !== seq) { seq = f.seq; change(f); }
-      runs(f);
+      if (posed) { if (M.t >= posed.at) M.speed(0); } else { if (f.seq !== seq) { seq = f.seq; change(f); } runs(f); }
       const pose = M.step(at.still ? 0 : dt), L = f.act === 'strike' ? LOOKS[f.move] : null, k = at.still ? 0 : 1 - Math.exp(-dt * 16);
       // ducking and drawing up the legs in the air: the feet move against the hips
       const crouched = f.act === 'duck' || (f.act === 'block' && f.low) || (f.act === 'strike' && MOVES[f.move].duck) ? 1 : f.act === 'jump' && f.y === 0 ? 0.55 : f.act === 'stand' && b.pos.y === 0 && was === 'jump' && f.at < 6 ? 0.5 : 0;
