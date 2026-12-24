@@ -16,6 +16,7 @@
 // spots take the new colour; each keeps its own light and dark against the part's middle (PAINT).
 import * as THREE from 'three';
 import { filesOf } from '../cast/rigged.js';
+import { steady } from '../../res/steady.js';
 import { GEAR, SCHEMES, GLOWS, canDress, cleanOutfit } from './gear.js';
 import { measure, makePiece, over } from './pieces.js';
 import { dotOutfit } from './dots.js';
@@ -48,7 +49,7 @@ export function createOutfit(c, who, { crest = null, root = null } = {}) {
     worn, body, outfit: cleanOutfit(who, null), over: 0,
     async set(next) {
       const mine = ++asked, o = cleanOutfit(who, next), S = SCHEMES[o.scheme], hex = GLOWS[o.glow].dot ?? S.glow;
-      if (S.suit && !U) { const T = await new THREE.TextureLoader().loadAsync(filesOf(who, new URL('../../../', import.meta.url).href).paint); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; if (gone) { T.dispose(); return; } if (!U) { U = paintable(c.model.material, who); U.uPaint.value = T; } }
+      if (S.suit && !U) { const T = await steady(() => new THREE.TextureLoader().loadAsync(filesOf(who, new URL('../../../', import.meta.url).href).paint)); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; if (gone) { T.dispose(); return; } if (!U) { U = paintable(c.model.material, who); U.uPaint.value = T; } }
       await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).then((m) => Object.assign(m, { over: over(m, body) })).catch((e) => { delete made[id]; throw e; }))));
       if (gone || mine !== asked) return; // a later choice is on its way
       if (U) { U.uDress.value.setScalar(S.suit ? 1 : 0); if (S.suit) { U.uSuit.value.set(S.suit); U.uTrim.value.set(S.trim); } }

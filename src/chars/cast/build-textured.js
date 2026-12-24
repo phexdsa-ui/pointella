@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../sample.js';
 import { bindToSkin, restOf, skinDots, tidySkin } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
+import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
 import { faceOf, rigMesh, smoothShade, splitFace } from '../face-rig.js';
 
@@ -67,7 +68,7 @@ export function highlightMaterial() {
 export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial(), jaw = false } = {}) {
   const R = RIGGED[who], f = filesOf(who);
   await step(0.05, `Downloading ${R.title}…`);
-  let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, fetch(f.face).then((r) => r.json())];
+  let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [tex, rigged, lines, F] = await Promise.all(files);
   // the rigged model sets the frame; the textured one (exported from the website, maybe

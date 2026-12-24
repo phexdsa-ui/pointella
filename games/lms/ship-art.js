@@ -22,6 +22,7 @@
 // also takes phase: how far through its movement it is, in radians; its body bends by it (BEASTS).
 import { FLAG_IDS, TEAMS } from './rules.js';
 import { FLEETS, TEAM_FLEETS, fleetOk } from './fleets.js';
+import { steady, steadyFetch } from '../../src/res/steady.js';
 import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
 
 export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS[id] })));   // the fleet each team flies until its player picks another
@@ -75,9 +76,9 @@ export function readShip(buffer) {
 }
 const asked = () => { try { return new URLSearchParams(location.search).get('ships') !== '0'; } catch { return false; } };
 const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
+const pictureOf = (url) => steady(async () => { const p = new Image(); p.src = url; await p.decode(); return p; });
 async function load(id) {
-  const picture = new Image(), relief = Object.hasOwn(BEASTS, id) ? new Image() : null; picture.src = file(`${id}.webp`); if (relief) relief.src = file(`${id}-relief.webp`);
-  const [r] = await Promise.all([fetch(file(`${id}.bin`)), picture.decode(), relief?.decode()]);
+  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${id}.webp`)), Object.hasOwn(BEASTS, id) ? pictureOf(file(`${id}-relief.webp`)) : null]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   return { ...readShip(await r.arrayBuffer()), picture, relief };
 }

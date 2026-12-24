@@ -53,7 +53,19 @@ every model again. The Pages workflow writes `res.json` (`tests/res-list.mjs`:
 all models and music with their hashes, for the site and for `/lms/`), and
 `src/res/keep.js` keeps a file under its hash in the browser's own store. Load
 a new kind of big file with `keepFetch(url)` instead of `fetch(url)`. In the
-apps, on a local copy and when anything is missing it is a plain fetch.
+apps, on a local copy and when anything is missing it is `steadyFetch` alone (below).
+
+### A connection that drops
+
+Phex, on 5G (2026-12-24, Bärchen's small picture in Brawl): "it did load now. but means the loading is flawed". Nothing asked twice for a
+file, so one dropped connection left a hole. Now (the waits and the number of tries are choices):
+
+- **Files a page fetches** (models, ships, moves, textures): `src/res/steady.js`. A failed, cut off or refused (5xx) one is asked for again after
+  1 and 4 seconds. Use `steadyFetch(url)`, or `steady(() => ...)` for a picture; `keepFetch` has it built in.
+- **Pictures in the page** (`<img>`): `test-errors.js` asks again the same way, and reports one only when that fails too.
+- **The page's own script**: a browser never asks for a dropped module twice, so the page loads once more by itself, when the site answers, at
+  most once in half a minute.
+- **A file the site does not have** (404) is reported at once, as before. Voices are not asked for again: the words wait at most 4 seconds.
 
 ### Left in the repo
 

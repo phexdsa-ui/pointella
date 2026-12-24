@@ -22,6 +22,7 @@
 <script type="module">
 import { createChecks } from './test-touch.js';
 import { createKeeper, keepFetch, REPO } from '../src/res/keep.js';
+import { steady, steadyFetch } from '../src/res/steady.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const ROOT = 'https://site.test/p/';
@@ -89,6 +90,17 @@ try {
 
   section('the real files');
   const glb = await keepFetch(new URL('../src/ships/models/dart/dart-low.glb', import.meta.url).href), head = new TextDecoder().decode((await glb.arrayBuffer()).slice(0, 4));
+  { // a connection that drops: each answer in turn, short waits
+    const site = (...answers) => { const f = async () => { const a = answers[f.asked++]; if (a instanceof Error) throw a; return a; }; f.asked = 0; return f; }, gone = () => new TypeError('Failed to fetch'), waits = [5, 5];
+    const cut = () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([65])); c.error(new TypeError('cut off')); } }));
+    let f = site(gone(), new Response('A', { headers: { 'content-type': 'model/x' } })), r = await steadyFetch('a', { fetch: f, waits });
+    check('dropped once: asked for again, and it comes', f.asked === 2 && r.headers.get('content-type') === 'model/x' && await r.text() === 'A', `${f.asked}`);
+    f = site(cut(), new Response('AB')); check('cut off half way: whole on the second try', await (await steadyFetch('a', { fetch: f, waits })).text() === 'AB' && f.asked === 2, `${f.asked}`);
+    f = site(new Response('', { status: 503 }), new Response('A')); check('a busy server: again', (await steadyFetch('a', { fetch: f, waits })).ok && f.asked === 2);
+    f = site(new Response('', { status: 404 })); check('a missing file: answered at once', (await steadyFetch('a', { fetch: f, waits })).status === 404 && f.asked === 1);
+    f = site(gone(), gone(), gone(), gone()); check('gone for good: three tries, then the error', await steadyFetch('a', { fetch: f, waits }).then(() => false, (e) => /Failed/.test(e.message)) && f.asked === 3, `${f.asked}`);
+    let n = 0; check('steady: any job, a picture too', await steady(async () => { if (++n < 3) throw new Error('no'); return 'ok'; }, waits) === 'ok' && n === 3);
+  }
   check('a model comes through it', glb.ok && head === 'glTF', head);
   const src = await Promise.all(['../src/chars/sample.js', '../src/audio/music.js'].map((f) => fetch(f).then((r) => r.text())));
   check('the models and the music load through it', src.every((s) => /res\/keep\.js/.test(s) && /keepFetch\(/.test(s)));

@@ -4,7 +4,7 @@
 // file is kept under its hash, and the site's list (res.json, written at deploy
 // by tests/res-list.mjs) says which hash each path has now.
 //
-//   const r = await keepFetch(url)     like fetch(url), for a whole file
+//   const r = await keepFetch(url)     like fetch(url), for a whole file; tried again when the connection drops (steady.js)
 //
 // Big files that are not on the site at all come from the repo (REPO: raw.githubusercontent.com allows it); the list names
 // them too, so they are kept the same way.
@@ -14,9 +14,11 @@
 // Works only on the published site, where this file's own address carries the
 // build (?v=, docs/fresh-files.md). Everywhere else (the app, which has its own
 // store in ResFiles.java, a local copy) and whenever something here fails, it is
-// a plain fetch.
+// steadyFetch alone.
 //
 //   createKeeper({ root, build, fetch, caches, digest })     for tests
+
+import { steadyFetch } from './steady.js';
 
 export const REPO = 'https://raw.githubusercontent.com/phexdsa-ui/pointella/main/';
 export const repoRoot = (base, host = globalThis.location?.hostname ?? '') => (host.endsWith('.github.io') ? REPO : base);
@@ -60,5 +62,5 @@ export function createKeeper({ root, build, fetch: get = (...a) => globalThis.fe
 }
 
 const here = new URL(import.meta.url);
-const keeper = createKeeper({ root: new URL('../../', here).href.replace(/[?#].*$/, ''), build: here.searchParams.get('v') });
-export const keepFetch = (url) => (keeper.on ? keeper.fetch(url) : fetch(url));
+const keeper = createKeeper({ root: new URL('../../', here).href.replace(/[?#].*$/, ''), build: here.searchParams.get('v'), fetch: (url) => steadyFetch(url) });
+export const keepFetch = (url) => (keeper.on ? keeper.fetch(url) : steadyFetch(url));

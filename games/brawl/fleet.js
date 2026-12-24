@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { FLEETS } from '../lms/fleets.js';
 import { SHIP_TEAMS } from '../../src/ships/ships.js';
+import { steady, steadyFetch } from '../../src/res/steady.js';
 import { dotsMaterial } from '../../src/ships/load-ship.js';
 
 export const DEFAULT_FLEET = 'orb'; // Phex: "especially Orb are in (must be a default)"
@@ -23,7 +24,7 @@ export const filesOf = (id) => { const F = FLEETS[id], [dart, destroyer, cruiser
 
 const at = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
 async function part(id, tint, lines, myTurn) {
-  const [r, map] = await Promise.all([fetch(at(`${id}.bin`)), new THREE.TextureLoader().loadAsync(at(`${id}.webp`))]);
+  const [r, map] = await Promise.all([steadyFetch(at(`${id}.bin`)), steady(() => new THREE.TextureLoader().loadAsync(at(`${id}.webp`)))]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   const buf = await r.arrayBuffer(), done = await myTurn(); try { const h = new Uint32Array(buf, 0, 5); if (h[0] !== 0x31504853) throw new Error(`${id}: not a ship mesh`); // its layout: tools/model-kit/game.mjs
   const n = h[1], from = 20 + n * 16, near = new Uint16Array(buf, from, h[2]), far = new Uint16Array(buf, from + h[2] * 2, h[3]);
