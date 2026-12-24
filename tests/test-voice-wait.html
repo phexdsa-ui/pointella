@@ -26,11 +26,11 @@ const W = () => frame.contentWindow, d = () => frame.contentDocument, tap = (el)
 
 // a voice player whose files take `ms` to load; a line of it is said at a steady pace over 3 s
 function slow(V, ms) {
-  const F = { ms, came: 0, line: null, dropped: 0, calls: 0 };
+  const F = { ms, hold: null, came: 0, line: null, dropped: 0, calls: 0 };
   V.has = () => true; V.stop = () => { F.line?.stop(); F.line = null; };
   V.play = async (id, text) => {
     V.stop(); if (!V.on) return null;
-    F.calls++; F.came = 0; await wait(F.ms); if (!V.on) return null;
+    F.calls++; F.came = 0; await wait(F.ms); if (F.hold) await until(F.hold, 20000); if (!V.on) return null;
     const t0 = performance.now(), secs = () => (performance.now() - t0) / 1000; let off = false; F.came = t0;
     const L = F.line = { id, text, dur: 3, now: secs, level: () => 0.6, said: () => Math.min(1, secs() / 3), done: () => off || secs() >= 3, stop: () => { if (!off && F.line === L) F.dropped++; off = true; } };
     return L;
@@ -38,17 +38,18 @@ function slow(V, ms) {
   return F;
 }
 // how many letters are shown, looked at every 20 ms from a tap on: did they start before the voice, did they ever go back
-async function watch(F, letters, go, ms, jaw = () => 0) {
+// (at least `ms`, and until `enough`: a machine without a graphics card can need seconds for one frame of the scene)
+async function watch(F, letters, go, ms, jaw = () => 0, enough = () => true, hold = null) {
   F.came = 0; const seen = { early: 0, back: 0, most: 0, jaw: 0 }, from = performance.now(); let was = 0, first = true;
   const look = () => { const n = Math.floor(letters() || 0); if (first) { was = n; if (n) return; first = false; } if (!F.came && !n && performance.now() - from > 700) seen.jaw = Math.max(seen.jaw, jaw() || 0); if (!F.came) seen.early = Math.max(seen.early, n); if (n < was) seen.back++; was = n; seen.most = Math.max(seen.most, n); };
-  const h = setInterval(look, 20); await go(); await wait(ms); clearInterval(h); return seen;
+  F.hold = hold && (() => hold(seen)); const h = setInterval(look, 20); await go(); await wait(ms); await until(() => enough(seen), 20000); clearInterval(h); F.hold = null; return seen;
 }
 const say = (s) => `before the voice ${s.early}, went back ${s.back} times, most ${s.most}, jaw ${s.jaw.toFixed(2)}`;
 async function both(name, F, letters, jaw, go, again) {
-  F.ms = 1500; let s = await watch(F, letters, go, 3200, jaw);
+  F.ms = 1500; let s = await watch(F, letters, go, 3200, jaw, (x) => x.most > 5);
   check(`${name}: nothing is typed until the voice is there, then the words start once`, s.early === 0 && s.back === 0 && s.most > 5, say(s));
   check(`${name}: the mouth rests meanwhile`, s.jaw < 0.06, say(s));
-  F.ms = VOICE_WAIT + 1000; s = await watch(F, letters, again, VOICE_WAIT + 1700);
+  F.ms = VOICE_WAIT + 1000; s = await watch(F, letters, again, VOICE_WAIT + 1700, undefined, () => F.dropped > 0, (x) => x.early > 3); // the voice comes once the words have begun
   check(`${name}: a voice that takes too long is dropped, the words do not start again`, s.early > 3 && s.back === 0 && F.dropped > 0, `${say(s)}, dropped ${F.dropped}`);
 }
 try {
