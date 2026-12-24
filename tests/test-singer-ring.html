@@ -324,13 +324,36 @@ try {
 
   section('Music');
   calls.length = 0;
+  const typing = [];
+  win.AndroidSing.typing = (on) => typing.push(on);
   await tap(disc('music'), { win });
   check('Music: full screen on the Library', called('unfold') === 1 && await until(() => doc.querySelector('.lib'), 2000));
   win.singerFloat('full'); // the app, after unfold
   const lib = doc.querySelector('.lib');
   check('... the Library shows', await until(() => !lib.hidden, 1000));
   check('... no way back yet', called('big') === 0);
-  doc.querySelector('.lib-close').click();
+  check('... the window may take the keyboard, for the search box (over apps it had none: Phex)', typing.join() === 'true', typing.join());
+  // Saving: ⬇ said ✓ here while the app kept nothing (Phex: "the downloaded music disappears").
+  const note = () => lib.querySelector('.lib-note').textContent;
+  await until(() => lib.querySelector('.lib-save'));
+  const keep = lib.querySelector('.lib-save');
+  await tap(keep, { win });
+  check('⬇ in an app that cannot save here: says so, no ✓', await until(() => /^not saved/.test(note()), 5000) && keep.textContent === '⬇', note());
+  const kept = [];
+  let ends = '';
+  win.AndroidSing.saveStart = () => kept.push('downloads');
+  win.AndroidSing.saveMusicStart = (name, mime) => kept.push(`music ${name} ${mime}`);
+  win.AndroidSing.saveChunk = (b64) => kept.push(win.atob(b64).length);
+  win.AndroidSing.saveEnd = () => ends;
+  await tap(keep, { win });
+  check('⬇ and the phone refuses the file: says so, no ✓', await until(() => /phone did not keep/.test(note()), 5000) && keep.textContent === '⬇', note());
+  kept.length = 0;
+  ends = 'Music/Pointella/x.mp3';
+  await tap(keep, { win });
+  check('⬇ keeps the song in the phone\'s music, ✓ and where', await until(() => keep.textContent === '✓', 5000)
+    && /^music .+\.mp3 /.test(kept[0]) && kept.slice(1).reduce((a, n) => a + n, 0) > 10000 && /Music\/Pointella/.test(note()), `${kept[0]} | ${note()}`);
+  win.singerBack(); // the phone's Back
+  check('Back shuts it, and the app below has the keyboard again', lib.hidden && typing.join() === 'true,false', typing.join());
   check('shut (or a song picked): back to the big singer, not the full screen singer (Phex)', called('big') === 1);
   win.dotfaceLibrary(); // the Library opened in the full screen singer itself
   await wait(100);

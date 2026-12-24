@@ -39,9 +39,13 @@ import android.widget.FrameLayout;
  * touchable in the ring; a tap outside the window goes back to small. Back to the floater in the page's menu closes
  * the singer and the plain floater comes back.
  *
- * What a service window cannot do: open the phone's file picker or save to
- * Downloads. Songs and pictures from the phone are picked in the full screen
- * singer; the sample song, the camera and everything else work here.
+ * While the page asks for typing (the Library is open: its search box) the
+ * full screen window takes the input focus, or Android shows no keyboard for
+ * it; otherwise the app below keeps the focus. Back then closes the Library.
+ *
+ * Saving and the phone's songs work as in SingActivity (SongStore). What a
+ * service window cannot do: open the phone's file picker. Pictures are
+ * picked in the full screen singer.
  */
 final class SingerOverlay {
     static final String PAGE = WebAssets.ROOT + "tests/test-sing.html?app&overlay";
@@ -51,6 +55,7 @@ final class SingerOverlay {
         boolean pageMay(String resource); // camera or microphone, as the floater may
         void singerOverlayClosed();
         void quit(); // Close in the floater's ring: the whole app ends
+        void askSongs(); // Android's question for the phone's music; songsAnswered() after
         void singerFullScreen(); // after Full screen: open the full screen singer instead
     }
 
@@ -61,6 +66,8 @@ final class SingerOverlay {
     private WebView web;
     private HoldFrame frame;               // holds the WebView, watches for a long press
     private WindowManager.LayoutParams lp;
+    private final SongStore store;
+    private boolean typing;                // the page has a text box to type in (Bridge.typing)
     private int mode = FULL;               // FULL, SMALL or MENU (setMode)
     private int foldX = -1, foldY = -1;    // where the floater was last
     private int smallSide = -1;            // the small face's size, once pinched (px)
@@ -69,6 +76,7 @@ final class SingerOverlay {
         this.context = context;
         this.wm = wm;
         this.host = host;
+        this.store = new SongStore(context);
     }
 
     boolean showing() { return web != null; }
@@ -128,6 +136,7 @@ final class SingerOverlay {
 
         frame = new HoldFrame(context, () -> setMode(MENU), this::moveBy);
         frame.onOutside = () -> { if (mode == MENU) setMode(SMALL); }; // a tap off the ring: stay small
+        frame.onBack = () -> web.evaluateJavascript("window.singerBack && singerBack()", null);
         frame.onDown = this::stopFlying; // caught in the air
         frame.thrower = this::fling;
         frame.resizer = new Resizer() {
@@ -145,6 +154,7 @@ final class SingerOverlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                 PixelFormat.TRANSLUCENT);
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE; // the list ends above the keyboard
         lp.gravity = Gravity.TOP | Gravity.START;
         wm.addView(frame, lp);
         if (big) {
@@ -191,10 +201,31 @@ final class SingerOverlay {
             lp.y = to == SMALL && foldY >= 0 ? foldY : (m.heightPixels - lp.height) / 2;
             lp.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
         }
+        lp.flags = WindowFocus.flags(lp.flags, typing && to == FULL);
         String name = to == FULL ? "full" : to == SMALL ? "small" : "menu";
         web.evaluateJavascript("window.singerFloat && singerFloat('" + name + "')", null);
         wm.updateViewLayout(frame, lp);
         frame.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** The page has a text box open (or no more): the window takes the input focus for it, full screen only. */
+    private void setTyping(boolean on) {
+        if (web == null) return;
+        typing = on;
+        int flags = WindowFocus.flags(lp.flags, on && mode == FULL);
+        if (flags == lp.flags) return;
+        if (!on) {
+            android.view.inputmethod.InputMethodManager ime = context.getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (ime != null) ime.hideSoftInputFromWindow(web.getWindowToken(), 0);
+        }
+        lp.flags = flags;
+        wm.updateViewLayout(frame, lp);
+        if (on) web.requestFocus(); // the page's box gets the keyboard on its first tap
+    }
+
+    /** Android's answer about the phone's music: the Library looks again. */
+    void songsAnswered() {
+        if (web != null) web.evaluateJavascript("dispatchEvent(new Event('android-songs'))", null);
     }
 
     /** Two fingers on the small face: the window gets this size, around its middle. */
@@ -222,6 +253,8 @@ final class SingerOverlay {
     private void close(boolean back) {
         if (web == null) return;
         SongSplitJob.close(); // a split the page started goes with it
+        store.drop();
+        typing = false;
         stopFlying();
         try { wm.removeView(frame); } catch (IllegalArgumentException ignored) { }
         web.destroy();
@@ -245,6 +278,7 @@ final class SingerOverlay {
     private static final class HoldFrame extends FrameLayout {
         boolean folded;
         Runnable onOutside;  // a tap outside the window (only heard while the ring is up)
+        Runnable onBack;     // Back, while the window has the focus (typing)
         Runnable onDown;     // a finger came down on the small face (catches it in the air)
         Thrower thrower;     // let go fast after a drag
         Resizer resizer;     // two fingers on the small face: the window grows or shrinks
@@ -272,6 +306,12 @@ final class SingerOverlay {
             held = true; // the rest of this touch is used up
             cancelPage();
             onHold.run();
+        }
+
+        @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+            if (e.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
+            if (e.getAction() == android.view.KeyEvent.ACTION_UP && !e.isCanceled() && onBack != null) onBack.run();
+            return true;
         }
 
         private void cancel() { if (waiting) { removeCallbacks(fire); waiting = false; } }
@@ -419,7 +459,7 @@ final class SingerOverlay {
 
     private int dp(float v) { return Math.round(v * context.getResources().getDisplayMetrics().density); }
 
-    /** What the page may ask (window.AndroidSing, as in SingActivity; no saving here). */
+    /** What the page may ask (window.AndroidSing, as in SingActivity). */
     private class Bridge {
         /** The monitor (ui/perf-hud.js): the app's CPU, memory, battery and thermal numbers (PerfStats). */
         @JavascriptInterface public String perfStats() { return PerfStats.json(context); }
@@ -441,6 +481,18 @@ final class SingerOverlay {
         @JavascriptInterface public void unfold() { main.post(() -> setMode(FULL)); }
         /** Close in the floater's ring (held): the app ends. */
         @JavascriptInterface public void quit() { main.post(host::quit); }
+        /** A text box is there to type in (the Library's search), or gone again. */
+        @JavascriptInterface public void typing(boolean on) { main.post(() -> setTyping(on)); }
+        /** The phone's songs for the library, or "ask"; the saved ones are listed either way. */
+        @JavascriptInterface public String songs() { return store.songs(); }
+        @JavascriptInterface public String savedSongs() { return store.savedSongs(); }
+        /** Asks Android for the music permission; the page hears 'android-songs' after. */
+        @JavascriptInterface public void askSongs() { main.post(host::askSongs); }
+        // Saving, as in SingActivity: a Library song to Music/Pointella, a file to Downloads.
+        @JavascriptInterface public void saveMusicStart(String name, String mime) { store.start(name, mime, true); }
+        @JavascriptInterface public void saveStart(String name, String mime) { store.start(name, mime, false); }
+        @JavascriptInterface public void saveChunk(String base64) { store.chunk(base64); }
+        @JavascriptInterface public String saveEnd() { return store.end(); }
         // Split voice in the app (SongSplitJob): the page's own split ran out of memory.
         @JavascriptInterface public String splitStart() { return SongSplitJob.start(context); }
         @JavascriptInterface public void splitPush(String base64) { SongSplitJob.push(base64); }
