@@ -7,7 +7,7 @@
 <!-- Last Man Standing: Phex's side project, a fleet game on a huge round map
      of Pointella dots. You and three allies against three teams of four bots. Rules:
      games/lms/rules.js, bots: games/lms/bots.js, drawing: games/lms/view.js,
-     touches and the sidebar: games/lms/ui.js. ?logo: the logo's film plays as the start screen opens, every time. ?test: no start screen, a
+     touches and the sidebar: games/lms/ui.js. ?logo: the logo's film plays as the start screen opens, every time. ?boot: the loading screen on a test page too. ?test: no start screen, a
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
 <script src="../src/promo/clock.js"></script>
@@ -271,6 +271,9 @@
 <button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>
 
+<!-- loading first (lms/boot.js); test pages only with ?boot, the promo's player never -->
+<div id="boot"><b>Last Man Standing</b><div class="bt-bar"></div><em role="status">Loading</em><button class="pt-btn" type="button" hidden>Go on without the rest</button></div>
+<script>{ const q = new URLSearchParams(location.search); if (window.__clock || (q.has('test') && !q.has('boot'))) document.getElementById('boot').hidden = true; }</script>
 <div class="screen" id="start">
   <div class="pt-panel">
     <div class="head">

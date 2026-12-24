@@ -51,7 +51,8 @@ import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
 import { FLEETS, FLEET_ABOUT, TEAM_FLEETS, fleetOk, fleetPicture, loadPicks, savePicks } from './fleets.js';
-import { fleetThere, loadShipArt, shipArt } from './ship-art.js';
+import { fleetThere, loadFleet, loadShipArt, shipArt } from './ship-art.js';
+import { bootScreen } from './boot.js';
 import { createCommanderCard } from './commander-card.js';
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, ownsGear, OWN } from './treasure.js';
@@ -62,7 +63,7 @@ import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
 import { HOW } from './how.js';
-import { stillLogo, playLogo, logoPlaying } from './logo.js';
+import { stillLogo, playLogo, readyLogo, logoPlaying } from './logo.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
@@ -1667,6 +1668,7 @@ function drawBetween(draw) {
   }
   try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
 }
+let boot = null;   // the loading screen (below)
 function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
@@ -1693,7 +1695,8 @@ function loop(now) {
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
-  if (galView?.isOpen || brawlDoor.isOpen) { g.events.length = 0; }
+  // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
+  if (galView?.isOpen || brawlDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
@@ -2307,18 +2310,25 @@ $('meTester').addEventListener('click', () => {
 showTester();
 updateTop(); updateSkills();
 // ---------- the logo (logo.js, docs/lms/logo.md): a tap plays its film; by itself it plays once a visit, as the start screen opens ----------
+// ---------- loading first (boot.js, docs/lms/start-screen.md): the ships, your fleet, the factions' pictures and the film's own ----------
 const logoFilm = () => playLogo($('logo'), { while: () => !$('start').hidden });
-stillLogo($('logo')).then(() => {
+const logoStill = stillLogo($('logo'));
+if (!$('boot').hidden) {
+  const { team } = g.P(ME);
+  boot = bootScreen($('boot'), { still: () => !$('start').hidden, progress: () => shipArt,
+    parts: [loadShipArt().then(() => shipArt.all), loadFleet(team, myFleet()), logoStill, logoStill.then(readyLogo), ...[...document.querySelectorAll('#factions img')].map((i) => i.decode())] });
+}
+logoStill.then(() => boot?.done).then((how) => {
   const alone = q.has('logo') || (!TEST && !q.has('clock') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   let seen = null; try { seen = sessionStorage.getItem('lms.logo'); } catch { /* no storage: play it */ }
-  if (!alone || $('start').hidden || (seen && !q.has('logo'))) return;
+  if (!alone || $('start').hidden || (seen && !q.has('logo')) || how === 'skipped' || how === 'late') return;   // still loading: it would stutter
   try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
   logoFilm();
 }).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { music, aerieView, brawlDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
