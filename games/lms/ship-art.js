@@ -6,6 +6,8 @@
 //   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
 //   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
 //   shipArt.all            settles when all others are there too (they load after the motherships)
+//   shipArt.n, shipArt.of  how many of those are there, for a loading bar
+//   loadFleet(team, fleet) a picked fleet's nine; settles when they are there
 //   shipOf(colour, fleet)  a team colour -> its mothership's number (TEAMS' order), -1 for any other colour; fleet: the one
 //                          its player picked (fleets.js), loaded the first time it is asked for, the team's usual one until then
 //   fleetThere(team, fleet)   that fleet's mothership is there (asks for it)
@@ -28,7 +30,7 @@ export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
-export const shipArt = { ready: false, ships: [], all: null };   // ships: in LIST's order
+export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   // ships: in LIST's order
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
@@ -81,19 +83,26 @@ async function load(id) {
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   return { ...readShip(await r.arrayBuffer()), picture, relief };
 }
-const AGAIN_MS = 30000, coming = new Set();   // one that did not load is tried again after a while (choice)
+const AGAIN_MS = 30000, coming = new Map();   // one that did not load is tried again after a while (choice)
 function fetchShip(n) {
-  if (!shipArt.ready || coming.has(n)) return;
-  coming.add(n);
-  load(LIST[n]).then((s) => { shipArt.ships[n] = s; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
+  if (!shipArt.ready) return null;
+  if (coming.has(n)) return coming.get(n);
+  const job = load(LIST[n]).then((s) => { shipArt.ships[n] = s; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
+  coming.set(n, job); return job;
+}
+export async function loadFleet(team, fleet) {
+  if (!await loadShipArt()) return;
+  const e = fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;
+  if (e >= 0) await Promise.all(Array.from({ length: NINE }, (_, i) => fetchShip(EXTRA0 + e * NINE + i)));
 }
 let loading = null;
 export function loadShipArt() {
   return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
-    shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms)));
+    const there = (s) => { shipArt.n++; return s; }; shipArt.of = EXTRA0;
+    shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms).then(there)));
     // the others one by one as they come; one that does not load stays dots
     shipArt.all = Promise.all(LIST.slice(FLAGS0, EXTRA0).map((id, i) =>
-      load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e))));
+      load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e)).then(there)));
     return (shipArt.ready = true);
   })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
 }
