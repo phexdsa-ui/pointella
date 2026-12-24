@@ -4,19 +4,14 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
-import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
-import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -31,15 +26,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.OutputStream;
 
 /**
  * The singer: the whole Sing along page (tests/test-sing.html, bundled in
@@ -63,17 +49,16 @@ public class SingActivity extends Activity {
     private static final int ASK_SONGS = 5;
 
     private WebView web;
+    private SongStore store;                      // the phone's songs, and what the page saves
     private final Handler main = new Handler(Looper.getMainLooper());
     private PermissionRequest waiting;            // the page's camera request, while Android asks
     private ValueCallback<Uri[]> picked;          // the page's file picker, while the phone's is open
-    private OutputStream saving;                  // a file the page is saving
-    private Uri savingUri;
-    private String savingName;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        store = new SongStore(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
@@ -207,34 +192,6 @@ public class SingActivity extends Activity {
         else r.deny();
     }
 
-    // ---------- the phone's songs (music library) ----------
-
-    private static String songsPermission() {
-        return Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
-    }
-
-    /** The phone's songs as JSON [{ id, title, artist, duration (ms) }], or "ask" without the permission. */
-    String songsJson() {
-        if (checkSelfPermission(songsPermission()) != PackageManager.PERMISSION_GRANTED) return "ask";
-        JSONArray out = new JSONArray();
-        String[] cols = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION };
-        try (Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
-                MediaStore.Audio.Media.IS_MUSIC + " != 0", null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE")) {
-            while (c != null && c.moveToNext() && out.length() < 2000) {
-                JSONObject s = new JSONObject();
-                s.put("id", c.getLong(0));
-                s.put("title", c.getString(1));
-                s.put("artist", c.getString(2));
-                s.put("duration", c.getLong(3));
-                out.put(s);
-            }
-        } catch (JSONException | SecurityException e) {
-            return "[]";
-        }
-        return out.toString();
-    }
-
     // ---------- files from the phone ----------
 
     @Override
@@ -270,7 +227,7 @@ public class SingActivity extends Activity {
             web.destroy();
             web = null;
         }
-        closeSave(false);
+        store.drop();
         // The floater comes back (not while the singer only restarts: recreate(),
         // nor when it moved over the apps).
         if (OverlayService.running && !isChangingConfigurations() && !switching) {
@@ -279,67 +236,17 @@ public class SingActivity extends Activity {
         super.onDestroy();
     }
 
-    // ---------- saving (Save voice) ----------
-
-    private void openSave(String name, String mime) throws IOException { openSave(name, mime, false); }
-
-    /** music: into the phone's Music/Pointella folder (a Library song), else Downloads. */
-    private void openSave(String name, String mime, boolean music) throws IOException {
-        closeSave(false);
-        String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
-        savingName = (music ? "Music/Pointella/" : "Downloads/") + safe;
-        if (Build.VERSION.SDK_INT >= 29) {
-            ContentValues v = new ContentValues();
-            v.put(MediaStore.Downloads.DISPLAY_NAME, safe);
-            v.put(MediaStore.Downloads.MIME_TYPE, mime);
-            v.put(MediaStore.Downloads.IS_PENDING, 1);
-            if (music) v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Pointella");
-            savingUri = getContentResolver().insert(music ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                    : MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (savingUri == null) throw new IOException(music ? "Music is not available" : "Downloads is not available");
-            saving = getContentResolver().openOutputStream(savingUri);
-        } else {
-            // Before Android 10, without asking for storage: the app's own Downloads folder.
-            File dir = getExternalFilesDir(music ? Environment.DIRECTORY_MUSIC : Environment.DIRECTORY_DOWNLOADS);
-            if (dir == null) throw new IOException("no storage");
-            savingUri = Uri.fromFile(new File(dir, safe));
-            saving = new FileOutputStream(new File(dir, safe));
-        }
-    }
-
-    /** Ends the file being saved; keep=false throws it away. Says where it went. */
-    private String closeSave(boolean keep) {
-        if (saving == null) return null;
-        try { saving.close(); } catch (IOException ignored) { }
-        saving = null;
-        String where = null;
-        if (Build.VERSION.SDK_INT >= 29 && savingUri != null) {
-            if (keep) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Downloads.IS_PENDING, 0);
-                getContentResolver().update(savingUri, v, null, null);
-                where = savingName;
-            } else {
-                getContentResolver().delete(savingUri, null, null);
-            }
-        } else if (savingUri != null) {
-            File f = new File(savingUri.getPath());
-            if (keep) where = f.getAbsolutePath();
-            else f.delete();
-        }
-        savingUri = null;
-        return where;
-    }
-
     /** What the page may ask of the app (window.AndroidSing; see src/app/android.js). */
     private class Bridge {
         /** The monitor (ui/perf-hud.js): the app's CPU, memory, battery and thermal numbers (PerfStats). */
         @JavascriptInterface public String perfStats() { return PerfStats.json(SingActivity.this); }
         /** The phone's songs for the library, or "ask". */
-        @JavascriptInterface public String songs() { return songsJson(); }
+        @JavascriptInterface public String songs() { return store.songs(); }
+        /** The songs saved from the Library: listed even without the music permission. */
+        @JavascriptInterface public String savedSongs() { return store.savedSongs(); }
         /** Asks Android for the music permission; the page hears 'android-songs' after. */
         @JavascriptInterface public void askSongs() {
-            main.post(() -> requestPermissions(new String[] { songsPermission() }, ASK_SONGS));
+            main.post(() -> requestPermissions(new String[] { SongStore.permission() }, ASK_SONGS));
         }
         /** Back to the floater. */
         @JavascriptInterface public void close() { main.post(SingActivity.this::finish); }
@@ -363,36 +270,10 @@ public class SingActivity extends Activity {
             main.post(() -> Toasts.show(SingActivity.this, text));
         }
         /** Like saveStart, for a Library song: it goes to Music/Pointella, where music apps and the Phone tab find it. */
-        @JavascriptInterface public synchronized void saveMusicStart(String name, String mime) {
-            try {
-                openSave(name == null || name.isEmpty() ? "dotface-song.mp3" : name, mime == null ? "audio/mpeg" : mime, true);
-            } catch (IOException | RuntimeException e) {
-                closeSave(false);
-                toast("Not saved: " + e.getMessage());
-            }
-        }
-        // A file in pieces: saveStart, saveChunk (base64) as often as needed, saveEnd.
-        @JavascriptInterface public synchronized void saveStart(String name, String mime) {
-            try {
-                openSave(name == null || name.isEmpty() ? "dotface-file" : name, mime == null ? "application/octet-stream" : mime);
-            } catch (IOException e) {
-                closeSave(false);
-                toast("Not saved: " + e.getMessage());
-            }
-        }
-        @JavascriptInterface public synchronized void saveChunk(String base64) {
-            if (saving == null) return;
-            try {
-                saving.write(Base64.decode(base64, Base64.DEFAULT));
-            } catch (IOException | IllegalArgumentException e) {
-                closeSave(false);
-                toast("Not saved: " + e.getMessage());
-            }
-        }
-        @JavascriptInterface public synchronized String saveEnd() {
-            String where = closeSave(true);
-            if (where != null) toast("Saved: " + where);
-            return where == null ? "" : where;
-        }
+        @JavascriptInterface public void saveMusicStart(String name, String mime) { store.start(name, mime, true); }
+        // A file in pieces: saveStart, saveChunk (base64) as often as needed, saveEnd (where it went, "" if not kept).
+        @JavascriptInterface public void saveStart(String name, String mime) { store.start(name, mime, false); }
+        @JavascriptInterface public void saveChunk(String base64) { store.chunk(base64); }
+        @JavascriptInterface public String saveEnd() { return store.end(); }
     }
 }
