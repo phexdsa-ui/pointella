@@ -21,6 +21,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; no gear, not a commander and not in Brawl yet; his tongue shows when he is angry too.
+  against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it
