@@ -12,6 +12,7 @@
 //   art: the pictures' pixels a unit, to keep them while w changes; camera: false = no push or shake
 //   logo.ratio                                height / width of the box
 // stillLogo(el): keeps the still logo drawn in el. playLogo(el): plays the film over the whole page and lands on el.
+// readyLogo(): makes the film's pictures ahead, so playLogo starts without a hitch.
 import { TEAMS } from './rules.js';
 
 export const END = 5.9;           // seconds: from here on the picture stands still
@@ -276,25 +277,34 @@ export async function stillLogo(el) {
   new ResizeObserver(fit).observe(el); await fit(); return c;
 }
 
+const SHARP = [1.5, 1, 0.7], SLOW_MS = 26, LOOK = 12;   // canvas px a CSS px; a phone slower than this over so many frames gets the next (choice)
+const bigFor = (logo, W, H) => Math.min(W * 0.88, 900, (H * 0.6) / logo.ratio);
+const sharp = (step) => Math.min(devicePixelRatio || 1, SHARP[step]);
+export async function readyLogo() {
+  const logo = await logoOf('stack', 0.55), W = innerWidth, H = innerHeight, dpr = sharp(0), w = bigFor(logo, W, H), c = canvas(W * dpr, H * dpr), g = c.getContext('2d');
+  for (const t of [0.9, HIT + 0.1, 2.6, LAST + 0.2]) logo.draw(g, { x: (W - w) / 2, y: (H - w * logo.ratio) / 2, w, t, W, H, dpr, art: w / logo.width * dpr });
+}
 let playing = null;
 export const FLY = [4.95, 5.65]; // on a page the big logo flies to its place between these seconds
 export const logoPlaying = () => playing;
 // Plays large over the page and flies to el at the end. Touches go through to the page. stop(): ends it at once.
 export async function playLogo(el, { while: ok = () => true } = {}) {
   playing?.stop();
-  const c = canvas(1, 1), g = c.getContext('2d'), me = playing = { t: 0, frames: 0, canvas: c, stop() { if (me.over) return; me.over = true; cancelAnimationFrame(me.raf); c.remove(); el.style.opacity = ''; if (playing === me) playing = null; me.end?.(); } };
+  const c = canvas(1, 1), g = c.getContext('2d'), me = playing = { t: 0, frames: 0, step: 0, canvas: c, stop() { if (me.over) return; me.over = true; cancelAnimationFrame(me.raf); c.remove(); el.style.opacity = ''; if (playing === me) playing = null; me.end?.(); } };
   me.done = new Promise((end) => { me.end = end; });
   const logo = await logoOf('stack', 0.55); if (me.over) return me;
   c.id = 'logoFilm'; c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60'; document.body.append(c);
-  let t0 = 0, last = 0;
+  let t0 = 0, last = 0, slow = 0, seen = 0;
   (function frame(now) {
-    if (me.over) return; if (!el.isConnected || !ok()) return me.stop();
+    if (me.over) return; if (!el.isConnected || !ok()) return me.stop(); now ??= performance.now();
+    // too slow: the same film a little softer
+    if (last) { slow += now - last; if (++seen === LOOK) { if (slow / LOOK > SLOW_MS && me.step < SHARP.length - 1) me.step++; slow = seen = 0; } }
     // a phone still busy loading drops frames, not the film: no step is longer than 1/15 s
-    now ??= performance.now(); t0 += last ? Math.min(now - last, 67) : 0; last = now; const t = me.t = t0 / 1000; if (t >= FLY[1]) return me.stop(); me.frames++;
-    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 1.5), pw = Math.round(W * dpr), ph = Math.round(H * dpr); if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    t0 += last ? Math.min(now - last, 67) : 0; last = now; const t = me.t = t0 / 1000; if (t >= FLY[1]) return me.stop(); me.frames++;
+    const W = innerWidth, H = innerHeight, dpr = sharp(me.step), pw = Math.round(W * dpr), ph = Math.round(H * dpr); if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, pw, ph);
-    const big = Math.min(W * 0.88, 900, (H * 0.6) / logo.ratio), r = el.getBoundingClientRect(), rw = Math.min(r.width, r.height / logo.ratio), f = ss(FLY[0], FLY[1], t), w = big * (rw / big) ** f;
-    logo.draw(g, { x: mix((W - big) / 2, r.x + (r.width - rw) / 2, f) + (mix(big, rw, f) - w) / 2, y: mix((H - big * logo.ratio) / 2, r.y + (r.height - rw * logo.ratio) / 2, f) + (mix(big, rw, f) - w) * logo.ratio / 2, w, t, W, H, dpr, art: big / logo.width * dpr });
+    const big = bigFor(logo, W, H), r = el.getBoundingClientRect(), rw = Math.min(r.width, r.height / logo.ratio), f = ss(FLY[0], FLY[1], t), w = big * (rw / big) ** f;
+    logo.draw(g, { x: mix((W - big) / 2, r.x + (r.width - rw) / 2, f) + (mix(big, rw, f) - w) / 2, y: mix((H - big * logo.ratio) / 2, r.y + (r.height - rw * logo.ratio) / 2, f) + (mix(big, rw, f) - w) * logo.ratio / 2, w, t, W, H, dpr, art: big / logo.width * sharp(0) });   // the letters' pictures stay as they are made
     // the page behind goes dim, so the light reads
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.globalAlpha = 0.86 * ss(0, 0.35, t) * (1 - ss(FLY[0], FLY[1], t)); g.fillStyle = '#05070f'; g.fillRect(0, 0, pw, ph);
     const swap = ss(FLY[1] - 0.12, FLY[1], t); c.style.opacity = 1 - swap; el.style.opacity = swap;
