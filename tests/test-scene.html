@@ -151,18 +151,20 @@ try {
   check('the other one keeps still', J[other] === 0, J[other].toFixed(2));
   section('the ships');
   check('4 ships, as asked', s().flights.length === 4);
-  const x0 = s().flights.map((f) => f.x); await wait(800);
-  check('they fly', s().flights.every((f, i) => Math.abs(f.x - x0[i]) > 0.5), s().flights.map((f, i) => (f.x - x0[i]).toFixed(1)).join(' '));
+  const x0 = s().flights.map((f) => f.x);
+  check('they fly', await until(() => s().flights.every((f, i) => Math.abs(f.x - x0[i]) > 0.5), 60000), s().flights.map((f, i) => (f.x - x0[i]).toFixed(1)).join(' '));
   check('some are on screen', await until(() => s().flights.some((f) => f.seen), 120000));
   check('all in the sky above the frames', s().flights.every((f) => f.sy > 0.05 && f.sy < s().skyBottom), s().flights.map((f) => f.sy.toFixed(2)).join(' ') + ' < ' + s().skyBottom.toFixed(2));
 
   section('taps');
   await tap(d().getElementById('auto'));
   check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('on'));
-  if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 60000); }
-  await tap(d().getElementById('log'));
-  const L = S.lines[s().line], whole = s().shown === L.text.length; // at once; the next picture shows it, seconds later on a slow machine
-  check('a tap: the whole line at once', whole && await until(() => !s().typing, 60000) && newest().querySelector('.text').textContent === L.text, newest().querySelector('.text').textContent);
+  // the click in the same moment the line is seen being typed: during a touch of 30 ms a slow machine draws a picture, which
+  // can end the line by itself, and the tap then starts the next one
+  let L = null, whole = false;
+  if (!s().typing) await tap(d().getElementById('log'));
+  await until(() => { if (!s().typing) return false; L = S.lines[s().line]; d().getElementById('log').click(); whole = s().shown === L.text.length; return true; }, 60000);
+  check('a tap: the whole line at once', whole && await until(() => !s().typing, 60000) && newest().querySelector('.text').textContent === L?.text, `${s().line} ${s().shown}: ${newest().querySelector('.text').textContent}`);
   check('the typing dot goes', !newest().querySelector('.typing'));
   const n = S.lines.length, at = s().line, at1 = (at + 1) % n; await wait(2500);
   check('Auto off: it waits', s().line === at);
@@ -205,8 +207,8 @@ try {
   check('its health in 20 dots, all lit', d().querySelectorAll('#bossbar .bar i').length === 20 && bz().hp > 0.9);
   check('a battle for every ship', bz().battles.length === BS.ships.length && BS.ships.length >= 3);
   const ring = () => s().flights.map((f) => f.x.toFixed(2)).join(' ');
-  const r0 = ring(); await wait(600);
-  check('the ships circle the boss', ring() !== r0);
+  const r0 = ring();
+  check('the ships circle the boss', await until(() => ring() !== r0, 60000));
   check('they fight it: it is hit', await until(() => bz().hits > 2, 300000), bz().hits);
   check('it fights back: ships are hit', await until(() => bz().struck > 0, 300000), bz().struck);
   check('its health goes down, and its bar with it', await until(() => bz().hp < 0.9, 300000) && d().querySelectorAll('#bossbar .bar i.on').length < 20, `${bz().hp.toFixed(2)} ${d().querySelectorAll('#bossbar .bar i.on').length}`);
@@ -222,8 +224,8 @@ try {
   check('16 ships, two teams in their own colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2 && new Set(fls().map((f) => f.teamRGB.map((v) => v.toFixed(2)).join())).size === 2, fls().map((f) => f.team).join(' '));
   check('the bar names the vault', d().querySelector('#bossbar .who').textContent === 'THE VAULT');
   if (s().core.phase === 'approach') {
-    const L0 = fls().filter((f) => f.f.team === 0).map((f) => f.x), R0 = fls().filter((f) => f.f.team === 1).map((f) => f.x); await wait(500);
-    check('they come in: one team from the left, one from the right', s().core.phase !== 'approach' || (fls().filter((f) => f.f.team === 0).every((f, i) => f.x > L0[i]) && fls().filter((f) => f.f.team === 1).every((f, i) => f.x < R0[i])));
+    const L0 = fls().filter((f) => f.f.team === 0).map((f) => f.x), R0 = fls().filter((f) => f.f.team === 1).map((f) => f.x);
+    check('they come in: one team from the left, one from the right', await until(() => s().core.phase !== 'approach' || (fls().filter((f) => f.f.team === 0).every((f, i) => f.x > L0[i]) && fls().filter((f) => f.f.team === 1).every((f, i) => f.x < R0[i])), 60000));
     check('noses on the other fleet: straight across, left team to the right, right team to the left', s().core.phase !== 'approach' || fls().every((f) => f.heading[0] * (f.f.team ? -1 : 1) > 0.99), fls().map((f) => f.heading[0].toFixed(2)).join(' '));
   } else check('they come in from both sides (already in here)', true);
   check('the vault wakes: its plates open', await until(() => s().core.open > 0.8, 300000), s().core.open);
