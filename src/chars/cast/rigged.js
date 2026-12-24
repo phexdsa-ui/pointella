@@ -27,6 +27,7 @@ import femmeFatale from './models/femme-fatale/face.js';
 import polarBear from './models/polar-bear/face.js';
 import delinda from './models/delinda/face.js';
 import doge from './models/doge/face.js';
+import raiderScout from './models/raider-scout/face.js';
 import warrior from './models/warrior/face.js';
 
 export const RIGGED = {
@@ -40,6 +41,7 @@ export const RIGGED = {
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
+  'raider-scout': { title: 'Scout', made: 'Rodin', texture: 'raider-scout-tex.glb', tune: raiderScout, shape: 'raider-scout-high.glb', rigged: 'raider-scout.glb', lines: 'raider-scout-low.glb', angle: 1.0, minLen: 2, tint: ['120,190,40', '90,110,140'] },
   warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
