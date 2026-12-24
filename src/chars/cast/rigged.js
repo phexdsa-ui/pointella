@@ -27,7 +27,10 @@ import femmeFatale from './models/femme-fatale/face.js';
 import polarBear from './models/polar-bear/face.js';
 import delinda from './models/delinda/face.js';
 import doge from './models/doge/face.js';
-import raiderScout from './models/raider-scout/face.js';
+import grimm from './models/grimm/face.js';
+import echo from './models/echo/face.js';
+import viktor from './models/viktor/face.js';
+import rivet from './models/rivet/face.js';
 import warrior from './models/warrior/face.js';
 
 export const RIGGED = {
@@ -41,7 +44,10 @@ export const RIGGED = {
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
-  'raider-scout': { title: 'Scout', made: 'Rodin', texture: 'raider-scout-tex.glb', tune: raiderScout, shape: 'raider-scout-high.glb', rigged: 'raider-scout.glb', lines: 'raider-scout-low.glb', angle: 1.0, minLen: 2, tint: ['120,190,40', '90,110,140'] },
+  echo: { title: 'Echo', made: 'Rodin', texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },
+  viktor: { title: 'Viktor', made: 'Rodin', texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
+  rivet: { title: 'Rivet', made: 'Rodin', texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
+  grimm: { title: 'Grimm', made: 'Rodin', texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
   warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;

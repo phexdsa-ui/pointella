@@ -11,7 +11,7 @@ import {Matrix4} from 'three';import {NodeIO} from '@gltf-transform/core';import
 import {weld,simplify,meshopt,reorder,quantize,prune,textureCompress,cloneDocument,normals,unweld} from '@gltf-transform/functions';
 import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
-const [,,A,ID,O,NOSE,KEEP='.27,-.33,-.08,.36,.1,.32']=process.argv;if(!NOSE){console.error('usage: node rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y>');process.exit(1)}
+const [,,A,ID,O,NOSE,KEEP='.27,-.33,-.08,.36,.1,.32',RIG=40000]=process.argv;if(!NOSE){console.error('usage: node rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y>');process.exit(1)}
 const [NX,NY]=NOSE.split(',').map(Number),[LX,L0,L1,EX,E0,E1]=KEEP.split(',').map(Number);fs.mkdirSync(O,{recursive:true});const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
 const base=await io.read(A);const H=Math.SQRT1_2;
 const N={Hips:'Hip',Spine:'Waist',Spine1:'Spine01',Spine2:'Spine02',Neck:'NeckTwist01',Shoulder:'Clavicle',Arm:'Upperarm',ForeArm:'Forearm',Hand:'Hand',UpLeg:'Thigh',Leg:'Calf',Foot:'Foot',ToeBase:'ToeBase'};
@@ -57,6 +57,6 @@ async function make(name,{faces,skin,tex,error=.002,texpx}){
  if(skin){await d.transform(reorder({encoder:MeshoptEncoder}),quantize({pattern:/^(NORMAL|WEIGHTS|JOINTS)/}));d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE})}
  else await d.transform(meshopt({encoder:MeshoptEncoder,level:'medium'}));await io.write(`${O}/${name}`,d);console.log(name,tris(d),fs.statSync(`${O}/${name}`).size)}
 await make(`${ID}-tex.glb`,{faces:340000,tex:1,texpx:4096});
-await make(`${ID}.glb`,{faces:40000,skin:1,error:1});
+await make(`${ID}.glb`,{faces:+RIG,skin:1,error:1});
 await make(`${ID}-low.glb`,{faces:20000,error:1});
 await make(`${ID}-high.glb`,{faces:1e9});
