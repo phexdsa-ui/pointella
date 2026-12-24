@@ -4,15 +4,17 @@
 // character whose entry in rigged.js names a texture file (`texture`).
 //   The textured model is tied to the rigged model's skeleton vertex by vertex
 //   (each vertex takes the bones of the nearest rigged vertex, bindToSkin) and
-//   drawn as a three.js SkinnedMesh, so the graphics chip moves it; the highlight
-//   dots along the clean mesh's sharp edges are moved on the CPU (skinDots).
+//   drawn as a three.js SkinnedMesh, so the graphics chip moves it; so are the highlight
+//   dots along the clean mesh's sharp edges (highlightMaterial's skin: up to 16 000 a
+//   character, moving them on the CPU was nine tenths of Brawl's code time).
 //   buildTextured(scene, who, { step, jaw })
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
-//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), face, jawVerts, setMarks(marks) }
+//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
 //     setMarks: the face rigged again at other marks (the Face tool, while they are moved); a new c.face
-//     update(): after poseBones, moves the highlights
+//     update(): after poseBones, hands the highlights the skeleton as it stands
+//     dotsNow(): where the highlights are now, world places, worked out on the CPU (tests, never per frame)
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../sample.js';
 import { bindToSkin, restOf, skinDots, tidySkin } from '../skin.js';
@@ -53,11 +55,25 @@ function turnOnto(g, inner, onto, mesh) {
 }
 
 // the highlights: soft round glowing dots, added up, hidden behind the body (depth test)
-export function highlightMaterial() {
+//   skin: the dots hang on a skeleton (attributes skinIndex, skinWeight; places in the skinned mesh's bind frame):
+//         uBones its bone texture, uBind the mesh's bind matrix, uPlace from there back into the world. The same sum as skinDots
+export function highlightMaterial({ skin = false } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 400 }, uSize: { value: 0.05 } },
+    defines: skin ? { SKIN: '' } : {},
+    uniforms: { uScale: { value: 400 }, uSize: { value: 0.05 }, ...(skin && { uBones: { value: null }, uBind: { value: new THREE.Matrix4() }, uPlace: { value: new THREE.Matrix4() } }) },
     vertexShader: `uniform float uScale, uSize; attribute vec3 aCol; varying vec3 vCol;
-      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vCol = aCol;
+      #ifdef SKIN
+      uniform highp sampler2D uBones; uniform mat4 uBind, uPlace; attribute vec4 skinIndex, skinWeight;
+      mat4 bone(float i) { int w = textureSize(uBones, 0).x, j = int(i) * 4, x = j % w, y = j / w;
+        return mat4(texelFetch(uBones, ivec2(x, y), 0), texelFetch(uBones, ivec2(x + 1, y), 0), texelFetch(uBones, ivec2(x + 2, y), 0), texelFetch(uBones, ivec2(x + 3, y), 0)); }
+      #endif
+      void main() { vec4 at = vec4(position, 1.0);
+        #ifdef SKIN
+        at = uBind * at;
+        at = uPlace * (bone(skinIndex.x) * at * skinWeight.x + bone(skinIndex.y) * at * skinWeight.y + bone(skinIndex.z) * at * skinWeight.z + bone(skinIndex.w) * at * skinWeight.w);
+        at.w = 1.0;
+        #endif
+        vec4 mv = modelViewMatrix * at; gl_Position = projectionMatrix * mv; vCol = aCol;
         gl_PointSize = max(1.5, uSize * uScale / -mv.z); }`,
     fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard;
       vec3 c = vCol * exp(-d * 3.0); gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }`, // alpha by brightness: faint dots must not darken the sky
@@ -65,7 +81,7 @@ export function highlightMaterial() {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial(), jaw = false } = {}) {
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false } = {}) {
   const R = RIGGED[who], f = filesOf(who);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
@@ -129,13 +145,17 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   await step(0.8, 'Drawing the highlight lines…');
   const E = edgeLines(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : [0.42, 0.75, 1]) });
   const bound = bindToSkin(mesh, E.pos, E.dir), count = bound.count;
-  const hpos = new Float32Array(E.pos), hdir = new Float32Array(E.dir);
   const hg = new THREE.BufferGeometry();
-  hg.setAttribute('position', new THREE.BufferAttribute(hpos, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
+  hg.setAttribute('position', new THREE.BufferAttribute(bound.rest, 3)); hg.setAttribute('skinIndex', new THREE.BufferAttribute(bound.index, 4)); hg.setAttribute('skinWeight', new THREE.BufferAttribute(bound.weight, 4)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
+  function update() {
+    const sk = mesh.skeleton, u = material.uniforms; if (!sk.boneTexture) sk.computeBoneTexture();
+    sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
+  }
+  update();
   return {
     R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
-    update() { skinDots(mesh, bound, hpos, hdir); hg.attributes.position.needsUpdate = true; },
+    update, dotsNow() { const pos = new Float32Array(count * 3); skinDots(mesh, bound, pos, new Float32Array(count * 3)); return pos; },
     dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };
 }

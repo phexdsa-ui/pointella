@@ -264,8 +264,10 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
 
 - The textured model is tied to the rigged model's skeleton vertex by vertex
   (each vertex takes the bones of the nearest rigged vertex) and drawn as a
-  skinned mesh, so it moves on the graphics chip; the highlights move on the
-  CPU as before.
+  skinned mesh, so it moves on the graphics chip. The highlights hang on
+  the same skeleton and move there too (`highlightMaterial({ skin: true })`):
+  Bärchen alone has 16 000 of them, and moving them on the CPU took nine tenths
+  of Brawl's code time, enough to make a 120 Hz phone jump between 60 and 120 fps.
 - In the story scene's frames too, talking (`buildTextured(…, { jaw: true })`:
   the chin and lower lip drop with `uJaw`, the same weights and drop as the
   dots'). The face's nose (`face.json`) is in the high model's frame, centred
