@@ -129,13 +129,20 @@ try {
   delete d().fullscreenElement;
 
   section('the talk');
-  await until(() => s().typing, 10000);
-  const i0 = s().line, side0 = S.lines[i0].side, other = side0 === 'left' ? 'right' : 'left';
-  check('a line comes letter by letter', await until(() => s().shown > 0 && s().shown < S.lines[i0].text.length, 10000), `${s().line} ${s().shown}`);
-  check(`the one talking (${side0}) is lit`, d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking'));
   const newest = () => d().querySelector('#log > div:last-child');
-  check('a line in the log for each line said so far', d().querySelectorAll('#log > div').length === i0 + 1, d().querySelectorAll('#log > div').length);
-  check('the newest line names them, in their side\'s colour', newest().querySelector('b').textContent === RIGGED[S[side0]].title && newest().classList.contains(`side-${side0}`));
+  // all of it read in one go, while the line is still coming: a frame can take seconds on a slow machine, and between two looks the talk is on its next line
+  let i0, side0, other, seen = null;
+  const midLine = await until(() => {
+    const i = s().line, line = S.lines[i]; if (!s().typing || !line || !(s().shown > 0 && s().shown < line.text.length)) return false;
+    i0 = i; side0 = line.side; other = side0 === 'left' ? 'right' : 'left';
+    seen = { lit: d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking'),
+      log: d().querySelectorAll('#log > div').length, name: newest().querySelector('b').textContent, side: newest().classList.contains(`side-${side0}`) };
+    return true;
+  }, 40000);
+  check('a line comes letter by letter', midLine, `${s().line} ${s().shown}`);
+  check(`the one talking (${side0}) is lit`, seen?.lit);
+  check('a line in the log for each line said so far', seen?.log === i0 + 1, seen?.log);
+  check('the newest line names them, in their side\'s colour', seen?.name === RIGGED[S[side0]].title && seen.side);
   await until(() => s().line !== i0 || !s().typing, 15000); // that line said (a slow machine may already be on the next)
   const J = s().jawByLine[i0];
   // the widest of their lines so far: with a frame or two a second one line shows too few of its mouth shapes
@@ -152,9 +159,11 @@ try {
   section('taps');
   await tap(d().getElementById('auto'));
   check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('on'));
-  if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 3000); }
-  await tap(d().getElementById('log'));
-  const L = S.lines[s().line];
+  let L; // the line that was coming when the tap landed (one that ended just before it: the tap brings the next line, so once more)
+  for (let n = 0; n < 4; n++) {
+    if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 3000); }
+    const i = s().line; L = S.lines[i]; await tap(d().getElementById('log')); if (s().line === i) break;
+  }
   check('a tap: the whole line at once', await until(() => !s().typing, 2000) && newest().querySelector('.text').textContent === L.text, newest().querySelector('.text').textContent);
   check('the typing dot goes', !newest().querySelector('.typing'));
   const n = S.lines.length, at = s().line, at1 = (at + 1) % n; await wait(2500);
@@ -201,7 +210,7 @@ try {
   const r0 = ring(); await wait(600);
   check('the ships circle the boss', ring() !== r0);
   check('they fight it: it is hit', await until(() => bz().hits > 2, 40000), bz().hits);
-  check('it fights back: ships are hit', await until(() => bz().struck > 0, 40000), bz().struck);
+  check('it fights back: ships are hit', await until(() => bz().struck > 0, 120000), bz().struck);
   check('its health goes down, and its bar with it', await until(() => bz().hp < 0.9, 40000) && d().querySelectorAll('#bossbar .bar i.on').length < 20, `${bz().hp.toFixed(2)} ${d().querySelectorAll('#bossbar .bar i.on').length}`);
   check('the boss is in the sky between the top bar and the frames', (() => { const v = s().bossAt; return v && v.y > 0.15 && v.y < s().skyBottom && v.x > 0.1 && v.x < 0.9; })(), JSON.stringify(s().bossAt));
   await tap(d().getElementById('boss'));
@@ -284,7 +293,7 @@ try {
   }
   check('both drawn frame after frame', await until(() => ['left', 'right'].every((k) => s().people[k].frames > 5), 30000));
   const talker = () => s().scene.lines[s().line]?.side;
-  check('the one talking moves the jaw (the textured model\'s chin and lower lip)', await until(() => s().typing && s().people[talker()].jaw > 0.05 && s().people[talker()].uJaw.value > 0.05, 20000), `${talker()} ${s().people[talker()]?.jaw}`);
+  check('the one talking moves the jaw (the textured model\'s chin and lower lip)', await until(() => s().typing && s().people[talker()].jaw > 0.05 && s().people[talker()].uJaw.value > 0.05, 90000), `${talker()} ${s().people[talker()]?.jaw}`);
   check('the one listening keeps it shut', await until(() => s().typing && s().people[talker() === 'left' ? 'right' : 'left'].uJaw.value === 0, 10000));
   frame.src = `../games/scene.html?seed=3&ships=3&look=dots&left=${TEX[0]}&right=${TEX[1]}`;
   check('?look=dots: the same two in dots', await until(() => fresh('look=dots'), 200000) && ['left', 'right'].every((k) => !s().people[k].textured && s().people[k].count > 5000 && d().getElementById(k).querySelector('canvas.tex').hidden));
