@@ -53,7 +53,7 @@ def align(logp, ids):  # Viterbi over blank, id0, blank, id1, ...: the frames ea
         best = np.choose(k, [a, b, c]) + logp[t, lab]
     s = m - 1 if best[-1] >= best[-2] else m - 2
     score = best[s] / n; path = np.zeros(n, int)
-    for t in range(n - 1, -1, -1): path[t] = s; s -= came[t, s]
+    for t in range(n - 1, -1, -1): path[t] = s; s -= int(came[t, s])
     return path, score
 
 

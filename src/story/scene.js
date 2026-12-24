@@ -83,6 +83,13 @@ export const TALK_STORY = [
   [39, ['Next time we bring more.', 'Until next time, rival.', 'It will still be here. So will we.']],
 ];
 
+// Which ships of a scene fly in their full model: at most max different ones, the nearest first
+// (without a depth: in their order). has(id): there is a full model.
+export function nearestFull(flights, has, max) {
+  const near = [...flights].sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0)).map((f) => f.ship);
+  return new Set([...new Set(near)].filter(has).slice(0, max));
+}
+
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
 export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'flyby', bosses = [], boss: bossId, teams = [], fleet = [], parade = null } = {}) {

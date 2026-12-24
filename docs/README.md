@@ -19,6 +19,7 @@ request keeps these true and extends them: what to update is listed in
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
 | [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (wide screen, two framed people bottom left and right, their talk in a chat log between them, ships flying behind, fighting one of the game's monsters, or two team fleets turning on a core boss, the vault, also as a timed story with a retreat). |
 | [promo.md](promo.md) | The promo played live (`games/promo.html`): a trailer made of the real pages, the shot list, the player, the page clock that holds a shot until its cut. |
+| [cards.md](cards.md) | The cards page: a 3 x 3 card for every fleet and one long picture with all models, and when to make them again. |
 | [ships.md](ships.md) | Ships: textured models from pictures with glowing dot highlights on top; how a ship is made from a view sheet with Tripo, or from one picture with Sogni. |
 | [model-kit.md](model-kit.md) | From a picture to a ship, building or gear piece in the repo: the tools (`tools/model-kit`), the steps, what was tried; a character model of your own from a picture or words (`character.mjs`). |
 | [beasts.md](beasts.md) | Monsters and space whales: nine moving 3D models, their page and how they swim and fight on the map. |
@@ -27,8 +28,13 @@ request keeps these true and extends them: what to update is listed in
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
+| [brawl.md](brawl.md) | Brawl, the 3D fighting game with taps and swipes: the steps to it, the controls, how one move goes into the next. Built: fights against the computer, hypers, ships, gear. |
+| [relic.md](relic.md) | Relic dealer: Ivan sells junk as treasure; the rules of a deal, the faces, the files. Built: a day of five customers. |
+| [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
 | [mini-games.md](mini-games.md) | The floater's mini-games: shape of a game, controls Phex ruled out. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
+| [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
+| [lms/logo.md](lms/logo.md) | Last Man Standing: the logo in the four team colours, its film, how it plays on the start screen and how to record it. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
 | [lms/levels.md](lms/levels.md) | Last Man Standing: structure levels 1 to 3, the ⬆ Upgrade key, what each level costs and adds. Built. |

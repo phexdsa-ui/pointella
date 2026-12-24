@@ -76,6 +76,8 @@ So the clip is smooth however slow the machine; headless draws WebGL on the CPU,
 about 2.5 s a frame here for the scene (heavy, so it goes to Phex's PC). Then
 ffmpeg encodes in two passes at the bitrate that fills `--mb` (at most 6 Mbit/s). A picture may take up to 10 min (a fleet's first frame took longer than Playwright's default 30 s on Phex's PC). The parade took 67 min there: 1280 frames, 42.7 s, 17.3 MB.
 The frames stay beside the mp4 for a look.
+A recording adds `full=1` to every page, so all ships fly in their full models ([story-scene.md](story-scene.md), "Full models"); played live, a scene decides by itself.
+The parade's nine-ship fleets then need a few GB of memory, two shots being loaded at once.
 
 ## Using it
 

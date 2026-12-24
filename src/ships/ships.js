@@ -14,6 +14,7 @@
 //   flag    the flagship it is (FLAGS in games/lms/rules.js); its key shows that one's icon, not its weapon's
 //   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk', 'orb', 'aexes', 'reef', 'regal' or 'relic' (the parade flies each look on its own)
 //   sogni   made with Sogni though its set was not (the line under the tabs says how a ship was made)
+//   rodin   made with Hyper3D Rodin (tools/model-kit/rodin-ship.mjs)
 //   code    built by code, no service (tools/model-kit/spheres.mjs)
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
 //           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
@@ -27,7 +28,7 @@ export const SHIPS = {
   'gravity-mothership': { title: 'Gravity mothership', set: 'gravity', sogni: true, weapon: 'ward', model: 'gravity-mothership.glb', full: 16, again: true, lines: 'gravity-mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'gravity-dart': { title: 'Gravity dart', set: 'gravity', sogni: true, weapon: 'darts', model: 'gravity-dart.glb', full: 9, again: true, lines: 'gravity-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   mothership: { title: 'Mothership', set: 'terran', weapon: 'ward', model: 'mothership.glb', lines: 'mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
-  'heavy-cruiser': { title: 'Heavy cruiser', set: 'terran', weapon: 'ward', model: 'heavy-cruiser.glb', lines: 'heavy-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'heavy-cruiser': { title: 'Heavy cruiser', set: 'terran', rodin: true, weapon: 'ward', model: 'heavy-cruiser.glb', full: 11, lines: 'heavy-cruiser-low.glb', angle: 1.1, minLen: 2.4, turn: 0 },
   'slim-destroyer': { title: 'Slim destroyer', set: 'terran', weapon: 'lance', model: 'slim-destroyer.glb', lines: 'slim-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: -Math.PI / 2 },
   dart: { title: 'Dart', set: 'terran', weapon: 'darts', model: 'dart.glb', lines: 'dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-mothership': { title: 'Hive seed', set: 'alien', weapon: 'ward', model: 'alien-mothership.glb', lines: 'alien-mothership-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },

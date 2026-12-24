@@ -82,7 +82,7 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
 (green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
-Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent). The folders keep their old ids.
+Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent) and Doge (`doge`). The folders keep their old ids.
 
 | Name | Model | State |
 | --- | --- | --- |
@@ -92,6 +92,7 @@ Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later De
 | Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); his face rig reaches the muzzle with `depth` 0.75 in his marks (how far behind the nose tip the face goes; 0.32 for the others): he talks in the talking frame and the tour (Phex: "and why is the bear silent? 😅 got no deep bearish voice"). |
 | Delinda | Delinda Sheridan, Phex: "she is a princess and psionic. rebelic daughter of the leader of an elite human faction". Made with Tripo from a picture Phex sent (a friend's character), its mouth redone on the Tripo website to part the lips | In `models/delinda/`, like the five above, textured; face lines measured, `jawWidth` 0.26 for the loose strands beside her face. Her voice is described in `src/chars/voice.js`; its files come from the voices render. |
 | Warrior | Made with Hyper3D Rodin from Phex's picture (a blond barbarian in gold plates and fur, bare-chested, empty hands), hair, skin, eyes and boot lights painted by us; Tripo's model of him with cape, cross and gun was used until 2026-12-23 | Models: `warrior.glb` (rigged), `warrior-low.glb`, `warrior-high.glb` (1 million faces), `warrior-tex.glb`; views and face lines in `models/warrior/views/`. On the rigged characters page ("Models made with Rodin", below). |
+| Doge | A humanoid Shiba Inu, gamer and investor (Phex: "a humanoid doge face dog", "He is a gamer and big investor"), Relic dealer's first customer. Picture by Sogni, model and skeleton by Hyper3D Rodin through its connector, nothing painted over | In `models/doge/`, like the mechanic; `muzzle: true`; `guest: true` keeps him out of Brawl's roster, which is two full rows without him. No gear and no commander yet (no colour map). |
 | Mechanic | Made with Hyper3D Rodin from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation), her eyes painted by us; Tripo's model of her was used until 2026-12-23 | Models: `mechanic.glb` (rigged), `mechanic-low.glb`, `mechanic-high.glb` (1 million faces), `mechanic-tex.glb`; views and face lines in `models/mechanic/views/`. On the rigged characters page ("Models made with Rodin", below). |
 | Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
 | Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: in `models/green-man/`: `green-man.glb` (rigged, 78 bones), `green-man-high.glb` (no rig), about 100 000 faces; face lines in `views/face.json`. |
@@ -192,6 +193,7 @@ Nova is the first (2026-12-23, Phex: "yes try it"). Against Tripo's model of the
 clothes and gear, shoulders that don't tear with the arms up, skin closer to the picture; worse eyes and solid lash strips.
 Ivan is the second (Phex: "we could remake ivan"), in a new pose: his first model held a cross and a gun
 under a cape, so he could not fight.
+Doge is the third: made and rigged through Rodin's connector (`rodin_generate`, then `rodin_generate_rigging` with `human`), without the website.
 
 1. One A-pose picture, Gen-2.5 Max. On the website look at the colour before confirming it: confirming
    ends the free tries. Judge it in the PBR view. Look at the grey shape first: from Ivan's first picture
@@ -199,7 +201,7 @@ under a cape, so he could not fight.
    helped was the picture: plain smooth skin, flat light on the face, both eyes lit. Skeleton: "Human". Export GLB with PBR; "Shaded" has the light painted in and is no use here.
 2. The eyes: look close up. Rodin paints them without regard to its own lids, so they may need painting again.
    Hair and skin came out too pale on Ivan and were toned to the picture. Rodin's file has no lights: his boot strips are an emissive texture of ours.
-3. `node tools/model-kit/rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y>` makes the four files. What it takes care of:
+3. `node tools/model-kit/rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y> [<keep>]` makes the four files (`<keep>`: where the lips and eyes lie on a muzzle). What it takes care of:
    one unit high round the origin and facing +x, like Tripo's; our bone names; a bone over the hip
    (without it everything on the hip counts as stray); the rigged mesh's places not made small (the page reads them as they are, and searched for over a minute);
    one normal a place; all triangles kept round lips and eyes, else the corners of the mouth tear.
@@ -347,7 +349,7 @@ for about half a minute, then it can play again. It is staged, not played: the t
 - Choices made while building, for Phex to confirm: Spike against Bärchen as the pair (Phex:
   "maybe use someone else than Ivan", said of his first model; he can be picked now), the left one is floored, gets up and wins with a kick; how
   tall each one stands (`SIZES`), the order of the blows, the lines, the slow last blow.
-- Left out: a playable fighting game, cries of pain, Bärchen's third arm moving by itself.
+- A playable fighting game grows from these moves: [brawl.md](brawl.md). Left out here: cries of pain, Bärchen's third arm moving by itself.
 - Tests: `tests/test-moves.html` (every move on every character, every pair's blows, the page).
 
 ### The talking frame (faces that talk)

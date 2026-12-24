@@ -31,8 +31,8 @@ was one long list of featured cards, then News, Visuals and Tests.
   first `NEWS_SHOWN` are cards, the rest a list behind "Older news". Add an
   entry to `home.js` when shipping something visible: `title` (a few words),
   `text`, and `pic` when its page has no card of its own.
-- **Games**: Last Man Standing over the whole row, Dice, Tower, the
-  mini-games. A game's button is Play, its Android app a key beside it
+- **Games**: Last Man Standing over the whole row, Dice, Tower, the mini-games, Relic dealer,
+  Gate Racer and Brawl (the feel test, last). A game's button is Play, its Android app a key beside it
   (`apks`). Dice and Tower are two fixed entries, each with its own app: Dice
   opens Crosses & pips (`games/dice.html?game=s1`), Tower the tower preset
   (`?game=tw1`), never the last game played. Phex: "i want the one to launch
@@ -40,7 +40,8 @@ was one long list of featured cards, then News, Visuals and Tests.
   `?game=` takes its name from the card with that exact file. A card with
   `icon` (Tower) shows that app's icon on its picture, as on the phone's home
   screen (Phex: "can we use that for the pages?").
-- **Watch**: the promo picture (kind `image`, shown whole, 9:16; a tap opens
+- **Watch**: the battle film over the whole row (Phex, 2026-12-23: "on the github main page as news + the video"; its card plays
+  a 12 s loop without sound, `clip`, because the film is 20 MB; News opens it with sound in `games/battle-film.html`), the promo picture (kind `image`, shown whole, 9:16; a tap opens
   the full-size file; made from real frames of the pages), the plans clip and
   the demo clip (kind `video`; `wide: true` = landscape, the whole row).
 - **Face**: the floating app, Sing along, then the face's cards from

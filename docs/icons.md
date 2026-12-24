@@ -48,7 +48,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-142 icons, the game's plus 26 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+196 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -221,10 +221,10 @@ nothing in the game uses the new drawings yet.
 
 | Key | Icon | Colours | Used for | Was |
 |---|---|---|---|---|
-| `setup` | Setup | steel, dot, ink | the menu tab | word only |
-| `play` | How to play | amber, ink, coral | the menu tab | word only |
+| `setup` | Setup | steel, dot, ink | was the menu tab | word only |
+| `play` | How to play | amber, ink, coral | was the menu tab | word only |
 | `helpq` | Help | dot, ink | the menu tab, ? | ? glyph |
-| `guide` | Guide | lilac, amber, rose, ink | the menu tab | word only |
+| `guide` | How to play | lilac, amber, rose, ink | the menu tab (the games' tabs: `galaxy`, `attack`, `rift`; Who's in: `team`) | word only |
 | `chat` | Chat | dot, ink | open the chat | word only |
 | `match` | Match chat | peri, amber | the Match tab: everyone | word only |
 | `say` | Send a line | dot, ink | Send in the chat | word only |
@@ -317,6 +317,9 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `save` | Save | steel, mint | a file to keep |  |
 | `copy` | Copy | steel, sky, ink | its text, to paste |  |
 | `mood` | Mood | amber, ink, rose | the mood |  |
+| `credit` | Credits | amber, rose | money: the sign before a sum |  |
+| `raise` | Raise | coral, amber | a price up |  |
+| `lower` | Lower | peri, sky | a price down |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 
@@ -341,7 +344,7 @@ the mode is built; until then they stay a plain list, because
   chat stays as typed.
 - Tabs and keys: `.pt-tabs` / `.pt-tab` and `.pt-key` in `ui/brand.css`. The
   menu tabs show their word only when open on a narrow screen (under 440 px:
-  **choice**); "How to play" is "Play" on its tab (**choice**).
+  **choice**).
 - On the map (Phex: "do 2", 2026-12-23): the prize in a bonus gem's eye, a
   loose orb's icon (on a dark eye, so an icon of the orb's colour reads) and a
   fleet's flagship modifiers under it are dot icons too (`drawIcon`;

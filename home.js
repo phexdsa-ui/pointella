@@ -12,7 +12,8 @@
 //   Android apps of it, each { label, release, asset }; big: true takes the whole
 //   row). kind 'apk' is a download. kind 'video' plays a clip in the card, muted
 //   and looping, a tap opens it with sound controls (wide: true: a landscape clip,
-//   the whole row). kind 'image' shows a picture whole (image: the full one, a
+//   the whole row; clip: a short, light loop for the card
+//   when the film itself is big). kind 'image' shows a picture whole (image: the full one, a
 //   tap opens it; card: a smaller copy). tag: the small word over the title.
 //   file may carry ?game=<id> (a dice table preset). tour: the page's Play all,
 //   as a key on its tile (resources).
@@ -121,8 +122,32 @@ export const FEATURED = [
     card: 'thumbs/games.jpg',
     go: 'Play',
   },
+  {
+    section: 'games', kind: 'page', title: 'Relic dealer',
+    about: 'Ivan sells junk as ancient treasure. Pick the tale they want to hear, then push the price and watch their face.',
+    file: 'games/relic.html', card: 'thumbs/relic-dealer.jpg', go: 'Play',
+  },
+  {
+    section: 'games', kind: 'page', tag: 'Race', title: 'Gate Racer',
+    about: 'Six ships, three laps: slide your thumb through the gates for a boost, and through a rift to another track.',
+    file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
+  },
+  {
+    section: 'games', kind: 'page', title: 'Brawl',
+    about: 'A 3D fighting game with no buttons: tap and swipe wherever your thumb lands, block, call your ships. Nine fighters, best of three.',
+    file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
+  },
 
   // ---- watch ----
+  {
+    section: 'watch', kind: 'video', big: true, wide: true,
+    tag: 'Film',
+    title: 'All ships, one battle',
+    about: 'A quiet morning, two space whales, then every fleet arrives at once. The ships and characters are the game\'s own 3D models; AI video set them moving, and the music is AI made too.',
+    video: 'media/demo/all-ships-one-battle.mp4',
+    clip: 'media/demo/all-ships-one-battle-loop.mp4',
+    poster: 'media/demo/all-ships-one-battle.jpg',
+  },
   {
     section: 'watch', kind: 'image',
     tag: 'Picture',
@@ -174,6 +199,17 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'Wow. Such customer', pic: 'thumbs/doge.jpg', text: 'Doge, gamer and big investor, is the first in Ivan\'s shop every day. He wants an insider tip, and his face hides nothing.', page: 'games/relic.html' },
+  { date: '2026-12-23', title: 'All ships, one battle', pic: 'thumbs/battle.jpg', text: 'The film: every fleet arrives at once, and so do the monsters, the heroes and two space whales. 73 seconds, with sound.', page: 'games/battle-film.html' },
+  { date: '2026-12-23', title: 'Eleven fleets on cards', pic: 'thumbs/fleet-cards.jpg', text: 'A 3 x 3 card for every fleet: its nine ships with their names and roles.', page: 'games/cards.html?card=regal' },
+  { date: '2026-12-23', title: 'All 163 models', pic: 'thumbs/all-models.jpg', text: 'Everyone and everything on one long picture: characters, ships, monsters, buildings and gear, each on its card.', page: 'games/cards.html?card=all' },
+  { date: '2026-12-23', title: 'Relic dealer', pic: 'thumbs/relic-dealer.jpg', text: 'A new mini-game: Ivan sells a rubber duck as the imperial bath guardian. Five customers a day, and only their faces tell how far you can go.', page: 'games/relic.html' },
+  { date: '2026-12-23', title: 'A logo for Last Man Standing', pic: 'thumbs/lms-logo.jpg', text: 'Four team colours, four glows. Tap it on the start screen to see four fleets clash and one man left standing.', page: 'games/logo.html' },
+  { date: '2026-12-23', title: 'Gate Racer', pic: 'thumbs/race.jpg', text: 'A race through gates and rifts, with a ship from any of the eleven fleets. Slide your thumb to steer; every gate in a row makes you faster.', page: 'games/race.html' },
+  { date: '2026-12-23', text: 'Last Man Standing: a new start screen. Chill and its galaxy come first, you pick your faction and see its fleets, and every game has its own How to play.', page: 'games/lms.html' },
+  { date: '2026-12-23', title: 'A new Heavy cruiser', pic: 'thumbs/fleets.jpg', text: 'The Terran cruiser has a new model: worn dark metal, deeper panels and turrets, and a full 4K version to zoom in on.', page: 'games/ships.html?ship=heavy-cruiser&full=1' },
+  { date: '2026-12-23', title: 'Brawl fights back', pic: 'thumbs/brawl.jpg', text: 'Pick your fighter and a rival in three strengths, best of three rounds. Rest a finger to block, stay at the end of a flying kick to call your ships.', page: 'games/brawl.html' },
+  { date: '2026-12-23', title: 'Brawl, a first feel', pic: 'thumbs/brawl.jpg', text: 'A fighting game with taps and swipes begins: try your hits on Bärchen, who only stands there. Tap, swipe, rest and slide.', page: 'games/brawl.html' },
   { date: '2026-12-23', title: 'A new Ivan', pic: 'thumbs/cast.jpg', text: 'Ivan has a new model with free hands: he walks, fights and wears gear like the others, and his boots glow.', page: 'games/rigged.html?who=warrior' },
   { date: '2026-12-23', title: '90 new moves', pic: 'thumbs/fight.jpg', text: 'The characters can dance, salute, sneak, sit, kick and fall. Tap Moves on their page.', page: 'games/rigged.html?who=punk-man&move=moonwalk' },
   { date: '2026-12-23', title: 'A new Nova', pic: 'thumbs/talk.jpg', text: 'Nova has a new model with sharper gear and brown eyes. She talks, moves and wears her gear as before.', page: 'games/rigged.html?who=mechanic' },

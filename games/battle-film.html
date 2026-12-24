@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>All ships, one battle · Pointella</title>
+<!-- The battle film, full screen with sound (docs/start-page.md, Watch). A browser that wants a tap first shows its picture and a play button. -->
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
+</style>
+</head>
+<body>
+<video id="film" controls playsinline preload="metadata" aria-label="All ships, one battle" poster="../media/demo/all-ships-one-battle.jpg" src="../media/demo/all-ships-one-battle.mp4"></video>
+<script>document.getElementById('film').play().catch(() => {}); /* refused without a tap: its own play button is there */</script>
+</body>
+</html>

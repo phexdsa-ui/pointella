@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cards · Pointella</title>
+<!-- Every model on cards (docs/cards.md): a 3 x 3 card for each fleet, and one long picture with all models.
+     ?card=<fleet> or ?card=all. Tests read window.__cards (card, shown, error). -->
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+#pic { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* the long one: as wide as it may be, and it scrolls */
+.vw-stage.long { overflow-y: auto; overscroll-behavior: contain; }
+.long #pic { height: auto; max-width: 1000px; margin: 0 auto; }
+.vw-stage:focus-visible { outline: 2px dotted var(--dot); outline-offset: -4px; }
+a.pt-key { text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top"><div id="cards" class="vw-pick"></div></div>
+  <div class="vw-stage" id="stage" tabindex="0">
+    <img id="pic" alt="">
+    <div id="load" class="vw-load"><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock">
+    <div id="bar" class="vw-keys">
+      <button id="back" class="pt-key" data-ic="back"><span>Back</span></button>
+      <a id="big" class="pt-key" data-ic="photo" target="_blank" title="See it big"><span>See it big</span></a>
+      <a id="turn" class="pt-key" data-ic="turn" title="Look at the ships in 3D"><span>In 3D</span></a>
+      <button id="next" class="pt-key" data-ic="next"><span>Next</span></button>
+    </div>
+  </div>
+</div>
+<script type="module">
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+const $ = (id) => document.getElementById(id), stage = $('stage'), pic = $('pic');
+// ship: the one the ships page opens with. The pictures: media/cards/<id>.jpg.
+const CARDS = [
+  { id: 'all', name: 'All models', long: true },
+  { id: 'regal', name: 'Regal' }, { id: 'aexes', name: 'Aexes' }, { id: 'dusk', name: 'Dusk' }, { id: 'relic', name: 'Relic' },
+  { id: 'thorn', name: 'Thorn' }, { id: 'reef', name: 'Reef' }, { id: 'orb', name: 'Orb' }, { id: 'gravity', name: 'Gravity' },
+  { id: 'terran', name: 'Terran', ship: 'mothership' }, { id: 'alien', name: 'Alien' }, { id: 'dice', name: 'Dice' },
+];
+const state = window.__cards = { card: null, shown: false, error: null, list: CARDS };
+const toKey = pickRow($('cards'));
+for (const c of CARDS) $('cards').append(viewKey(c.name, null, { data: { card: c.id }, onclick: () => show(c.id) }));
+
+function show(id) {
+  const c = CARDS.find((x) => x.id === id) ?? CARDS[1], file = `../media/cards/${c.long ? 'all-models' : c.id}`;
+  Object.assign(state, { card: c.id, shown: false, error: null });
+  for (const b of $('cards').children) lit(b, b.dataset.card === c.id);
+  toKey($('cards').querySelector('.on'));
+  $('load').hidden = false; $('msg').textContent = 'Loading…'; $('msg').classList.remove('bad');
+  stage.classList.toggle('long', !!c.long); stage.scrollTop = 0;
+  pic.style.visibility = 'hidden'; // never the last card under the new name
+  pic.alt = c.long ? 'Every 3D model on a card: characters, ships, monsters, buildings and gear' : `The ${c.name} fleet: its nine ships, each on a card with its name and role`;
+  pic.src = `${file}${c.long ? '-card' : ''}.jpg`;
+  $('big').href = `${file}.jpg`;
+  $('turn').href = `ships.html?ship=${c.long ? 'regal-mothership' : c.ship ?? `${c.id}-mothership`}`;
+}
+pic.onload = () => { pic.style.visibility = ''; $('load').hidden = true; state.shown = true; };
+pic.onerror = () => { Object.assign(state, { error: pic.src, shown: false }); pic.style.visibility = 'hidden'; $('load').hidden = false; $('msg').textContent = 'This card did not load. Tap its name to try again.'; $('msg').classList.add('bad'); };
+const go = (by) => show(CARDS[(CARDS.findIndex((c) => c.id === state.card) + by + CARDS.length) % CARDS.length].id);
+$('back').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
+dressKeys($('bar'));
+show(new URLSearchParams(location.search).get('card') ?? 'regal');
+</script>
+</body>
+</html>

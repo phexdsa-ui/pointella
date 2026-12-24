@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Relic dealer</title>
+<!--
+  Relic dealer (docs/relic.md): the words (games/relic/words.js: a tale for every wish, a mood for every line), the rules
+  (rules.js), then the page games/relic.html with simulated touches in a phone-sized frame: a day with a sale, a price too
+  high, a customer who leaves, silence, the end card and another day. Whether the faces can be read is for a person to look at.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Relic dealer"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, drag, until as look, wait, frameErrors, keepStorage, seeded } from './test-touch.js';
+import { GOODS, PEOPLE, TOPICS, TONES, relicLines, doubtOf, DEALER, FIRST } from '../games/relic/words.js';
+import { createDay, plan, round, rankOf, RULE } from '../games/relic/rules.js';
+import { makeGood, MODELS } from '../games/relic/goods.js';
+import { LINE_MOODS } from '../src/chars/voices/moods.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { SHAPES } from '../games/lms/icons.js';
+import * as THREE from 'three';
+const until = (fn, ms = 30000) => look(fn, ms); // longer than the usual 3 s: see the note at the page's checks
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage');
+try {
+  section('the words');
+  const goods = Object.values(GOODS), people = Object.entries(PEOPLE);
+  check('every thing has three tales, a doubt and an answer in each tone', goods.every((g) => Object.keys(g.tales).length === 3 && Object.keys(g.tales).every((k) => TOPICS[k]) && g.doubt && Object.keys(g.answers).sort().join() === Object.keys(TONES).sort().join()));
+  check('every customer is one of the cast with a texture, falls for one tone and sees through another', people.every(([id, p]) => RIGGED[id]?.texture && TONES[p.falls] && TONES[p.sees] && p.falls !== p.sees));
+  check('what they ask for is never what they are cold to, and some thing has both tales', people.every(([, p]) => p.asks.every((a) => a.topic !== p.cold && goods.some((g) => g.tales[a.topic] && g.tales[p.cold]))));
+  { const all = Object.values(relicLines()).flat(), bare = all.filter((l) => !LINE_MOODS[l]); check(`all ${all.length} lines have a mood (moods.js)`, !bare.length, bare.slice(0, 3).join(' / ')); }
+  check('the icons are in the list', [...Object.values(TOPICS), ...Object.values(TONES)].every((k) => SHAPES[k.icon]));
+  check('every thing has a model, about as big as a head', Object.keys(GOODS).sort().join() === [...MODELS].sort().join() && MODELS.every((k) => { const b = new THREE.Box3().setFromObject(makeGood(k)), s = b.getSize(new THREE.Vector3()); return b.min.y > -0.12 && s.y > 1 && s.y < 2.6 && s.x < 2.6; }));
+
+  section('the rules');
+  { let bad = 0; for (let i = 0; i < 300; i++) { const p = plan(seeded(i)); if (p.length !== RULE.count || new Set(p.map((c) => c.who)).size !== p.length || new Set(p.map((c) => c.good)).size !== p.length || p.some((c) => !GOODS[c.good].tales[c.ask.topic])) bad++; } check('300 days: nobody and nothing twice, always a tale that fits the wish', bad === 0, bad); }
+  { let first = 0; const later = new Set(); for (let i = 0; i < 300; i++) { const p = plan(seeded(i)).map((c) => c.who); if (p[0] === FIRST) first++; p.slice(1).forEach((w) => later.add(w)); } check('Doge is the first customer of every day, and everyone else still comes after him', FIRST === 'doge' && first === 300 && !later.has(FIRST) && later.size === people.length - 1, `${first} ${[...later].join()}`); }
+  check('Doge doubts in his own words, each thing its own, and they are spoken; the others say the thing\'s own doubt', Object.keys(GOODS).every((g) => PEOPLE.doge.doubts[g] && doubtOf('doge', g) !== GOODS[g].doubt && relicLines().doge.includes(doubtOf('doge', g)) && doubtOf('captain', g) === GOODS[g].doubt));
+  { const go = () => { const D = createDay({ rand: seeded(5) }); D.next(); D.tell(D.deal.tales[0].topic); D.answer('charm'); return JSON.stringify(D.deal); }; check('the same chance gives the same day', go() === go()); }
+  const at = (topic, tone, seed = 5) => { const D = createDay({ rand: seeded(seed) }), d = D.next(), p = PEOPLE[d.who]; const v = D.tell(topic === 'love' ? d.ask.topic : topic === 'cold' ? p.cold : d.tales.find((x) => x.topic !== d.ask.topic && x.topic !== p.cold).topic), w = D.answer(tone === 'falls' ? p.falls : tone === 'sees' ? p.sees : tone); return { D, d, p, v, w }; };
+  { const a = at('love', 'falls'), b = at('cold', 'sees'), c = at('love', null); check('the right tale and answer: they pay much more than after the wrong ones; silence is the worst', a.v === 1 && a.w === 1 && b.v === -1 && b.w === -1 && a.d.limit > b.d.limit * 4 && c.d.limit < a.d.limit / 2, `${a.d.limit} ${b.d.limit} ${c.d.limit}`); }
+  { const { D, d } = at('love', 'falls'); D.setPrice(d.limit * 0.7); const r = D.offer(); check('under the limit: sold for that price', r.result === 'sold' && !r.best && D.total === d.price && D.sales[0].sold); }
+  { const { D, d } = at('love', 'falls'); D.setPrice(d.limit * 0.96); check('close under it: a masterpiece', D.offer().best); }
+  { const { D, d } = at('love', 'falls'), l = d.limit; D.setPrice(l * 1.2); const r = D.offer(); check('too high once: another try, they pay a little less, the price comes down a step', r.result === 'high' && d.stage === 'price' && d.limit < l && d.limit > l * 0.9 && d.price < l * 1.2); D.setPrice(l * 1.3); check('too high twice: they leave, nothing earned', D.offer().result === 'walk' && D.total === 0 && D.sales[0].sold === false); }
+  { const { D, d } = at('love', 'falls'); D.setPrice(d.limit * 2); check('far too high: they leave at once', D.offer().result === 'walk'); }
+  { const { D, d } = at('love', 'falls'), l = d.limit; D.setPrice(l); D.setPrice(l / 2); check('going down looks guilty: the limit sinks', d.limit < l * 0.85 && d.limit > l * 0.75, d.limit / l); const low = d.limit; D.setPrice(l * 0.7); check('and does not come back', d.limit <= low + 1); }
+  { const { D, d, p } = at('love', 'falls'), mood = (r) => { d.price = d.limit * (r - p.face.early); return D.face().mood; }; check('the face: happy, then calm, then wide eyes, then angry over the limit', [0.3, 0.7, 0.9, 1.05].map(mood).join() === 'joy,neutral,surprise,anger'); }
+  check('nobody still looks happy just under the limit', people.every(([, p]) => 0.9 + p.face.early > 0.8));
+  { const { D } = at('love', 'falls'); let e = null, n = 0; while (!e && n < 999) { e = D.tick(0.1); n++; } check(`patience: after ${RULE.haggle} s without a price they leave`, e === 'walk' && Math.abs(n / 10 - RULE.haggle) < 0.3 && D.sales.length === 1, `${e} ${n}`); }
+  { const D = createDay({ rand: seeded(5) }); D.next(); D.tell(D.deal.tales[0].topic); check('the doubt waits until it is said', D.tick(99) === null); D.hurry(); check('then silence answers for Ivan', D.tick(99) === 'silent' && D.deal.stage === 'price'); }
+  check('a drag up of 95 pixels: e times the price; prices are round', Math.abs(createDay().drag(100, 95) - 271.8) < 0.1 && round(1263) === 1250 && round(487) === 480 && round(1e9) === RULE.most && round(1) === 10);
+  check('the ranks go up with the day', rankOf(0) === 'Junk man' && rankOf(99999) === 'Legend of the trade' && rankOf(2500) !== rankOf(2499));
+
+  section('the page, with touches');
+  localStorage.removeItem('dotface:board:relic'); localStorage.removeItem('dotface:best:relic');
+  frame.src = '../games/relic.html?voice=0&quick=1&seed=3&px=0.5';
+  // long waits: on GitHub's machines without a graphics chip the greeting and the walk in took more than 30 s
+  const W = () => frame.contentWindow, S = () => W().__relic, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), at2 = (s, ms = 150000) => until(() => S().stage === s, ms);
+  check('it loads, Ivan is behind his counter', await until(() => S()?.stage === 'title' || S()?.error, 150000) && !S().error && S().shop.dealer.place.visible, S()?.error);
+  W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('not in a test'));
+  // no control on another or off the screen, the words whole
+  const apart = () => { const bad = [], vw = W().innerWidth, vh = W().innerHeight, B = [...d().querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => [b, b.getBoundingClientRect()]);
+    for (const [b, r] of B) { if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) bad.push(`${b.id || b.dataset.key} off the screen`); if (r.height < 40 || r.width < 40) bad.push(`${b.id} small`); if (b.scrollHeight > b.clientHeight + 1) bad.push(`${b.dataset.key || b.id} cut`); }
+    for (let i = 0; i < B.length; i++) for (let k = i + 1; k < B.length; k++) { const p = B[i][1], q = B[k][1]; if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) bad.push(`${B[i][0].id || B[i][0].dataset.key} on ${B[k][0].id || B[k][0].dataset.key}`); }
+    const k = $('dock'), top = Math.min(...[...k.children].map((c) => c.getBoundingClientRect().top)), low = Math.max(...[...k.children].map((c) => c.getBoundingClientRect().bottom)), r = k.getBoundingClientRect(); if (top < r.top - 1 || (low > r.bottom + 1 && k.scrollHeight <= k.clientHeight)) bad.push('the dock is too small'); return bad.join(' · '); };
+  const sizes = async (what) => { const out = []; for (const [w, h] of [[320, 568], [360, 640], [412, 860], [740, 360], [820, 1100]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(150); const b = apart(); if (b) out.push(`${w}x${h}: ${b}`); } frame.style.width = '360px'; frame.style.height = '640px'; await wait(100); check(`${what}: nothing overlaps or is cut, at five sizes`, !out.length, out.join(' | ')); };
+  await sizes('the title');
+  await tap($('play'));
+  check('Play: the customer comes and asks', await at2('tale') && S().said.some(([w, l]) => w === DEALER) && S().said.at(-1)[1] === S().day.deal.ask.line, JSON.stringify(S().said));
+  check('it is Doge', S().day.deal.who === 'doge' && S().shop.buyer.id === 'doge' && $('say').textContent.includes('Doge'), S().day.deal.who);
+  check('the thing is on the counter, three tales to tell', S().shop.good?.name === S().day.deal.good && d().querySelectorAll('.line').length === 3);
+  await sizes('the tales');
+  const key = (k) => d().querySelector(`.line[data-key="${k}"]`), P = () => PEOPLE[S().day.deal.who];
+  await tap(key(S().day.deal.ask.topic));
+  check('tap the tale that fits: Ivan tells it, they like it', await until(() => S().said.at(-1)[1] === GOODS[S().day.deal.good].tales[S().day.deal.ask.topic] || S().stage === 'doubt') && S().day.deal.log[0] === 1);
+  check('then they doubt', await at2('doubt') && await until(() => S().day.deal.left != null) && S().said.at(-1)[1] === doubtOf(S().day.deal.who, S().day.deal.good));
+  await sizes('the answers');
+  S().day.deal.left = RULE.think; await tap(key(P().falls));
+  check('tap an answer: on to the price', await at2('price') && S().day.deal.log[1] === 1);
+  S().hold = true; // the clock stands while the test looks and drags
+  await sizes('the price');
+  const p0 = S().day.deal.price, box = $('gl').getBoundingClientRect(), x = box.left + 100;
+  await drag($('gl'), { x, y: box.top + 250 }, { x, y: box.top + 60 });
+  const p1 = S().day.deal.price; check('drag up on the picture: the price climbs, the number too', p1 > p0 * 5 && $('price').textContent.replace(/\D/g, '') === String(p1), `${p0} ${p1}`);
+  await drag($('dock'), { x, y: 500 }, { x, y: 540 }); check('drag down in the panel: it falls', S().day.deal.price < p1);
+  const look = async (r) => { const D = S().day.deal; D.price = D.limit * (r - P().face.early); S().run(2.5); return { mood: S().shown.mood, face: { ...S().shop.buyer.shown } }; };
+  { const a = await look(0.3), b = await look(0.95), c = await look(1.2); check('the face shows it: a smile, then wide eyes and an open mouth, then no smile at all', a.mood === 'joy' && b.mood === 'surprise' && c.mood === 'anger' && a.face.smile > 0.3 && b.face.jawOpen + b.face.eyeWide > a.face.jawOpen + a.face.eyeWide + 0.2 && c.face.smile < a.face.smile - 0.3, JSON.stringify([a.face.smile, b.face.smile, c.face.smile, b.face.eyeWide, b.face.jawOpen])); }
+  { const P2 = () => S().day.deal.price, key2 = (id, type) => $(id).dispatchEvent(new (W().PointerEvent)(type, { pointerId: 7, bubbles: true, cancelable: true })), near = () => [...d().querySelectorAll('#wheel .near')].map((x) => +x.textContent.replace(/\D/g, '')), shown = () => +$('price').textContent.replace(/\D/g, '');
+    S().day.setPrice(500); S().run(0.5); await tap($('raise')); const a = P2(), n = near();
+    check('a tap on Raise: about a tenth more, the plate shows it, its side lights up', a === 560 && shown() === a && $('wheel').className === 'up', `${a} ${shown()} ${$('wheel').className}`);
+    check('over the plate the next price up, under it the next one down', n[0] === S().day.step(1) && n[1] === S().day.step(-1) && n[0] > a && n[1] < a, n.join());
+    await tap($('lower')); check('a tap on Lower: a step down, the other side lights up', P2() < a && shown() === P2() && $('wheel').className === 'down', `${P2()} ${$('wheel').className}`);
+    S().run(0.5); check('the light goes out when the price rests', $('wheel').className === '');
+    S().day.setPrice(100); key2('raise', 'pointerdown'); S().run(1.2); const h1 = P2(); S().run(1.2); const h2 = P2(); key2('raise', 'pointerup'); S().run(1); check('Raise held: it runs, faster and faster, and stops when let go', h1 > 130 && h2 / h1 > h1 / 110 && h2 < 3000 && P2() === h2, `${h1} ${h2} ${P2()}`);
+    S().day.setPrice(1e6); key2('lower', 'pointerdown'); key2('lower', 'pointerup'); key2('raise', 'pointerdown'); key2('raise', 'pointerup'); key2('raise', 'pointerdown'); key2('raise', 'pointerup'); check('at the highest price Raise is off', P2() === RULE.most && $('raise').disabled && !$('lower').disabled);
+    const wide = []; for (const [w, h] of [[320, 568], [360, 640], [740, 360], [844, 390]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(150); const r = $('price').getBoundingClientRect(), c = $('price').firstChild.getBoundingClientRect(); if (c.left < r.left + 4 || c.right > r.right - 4) wide.push(`${w}x${h}`); } frame.style.width = '360px'; frame.style.height = '640px'; await wait(100);
+    check('the highest price fits its plate, at four sizes', !wide.length, wide.join());
+    check('the sign of the credits stands before the price and the sum', ['price', 'sum'].every((k) => $(k).querySelector('[data-icon="credit"] canvas.di')));
+    S().day.deal.guilt = 0; S().day.deal.peak = 0; }
+  S().day.setPrice(S().day.deal.limit * 0.95); const paid = S().day.deal.price; S().hold = false; await tap($('sell'));
+  check('Sell under their limit: sold, the credits are counted, what they would have paid is told', await at2('result') && S().day.total === paid && $('sum').textContent.replace(/\D/g, '') === String(paid) && /would have paid/.test($('dock').textContent), $('dock').textContent);
+  await sizes('the result');
+  await tap($('next'));
+
+  const deal = async () => { await at2('tale'); await tap(d().querySelector('.line')); await at2('doubt'); await tap(d().querySelector('.line')); await at2('price'); };
+  await deal(); const second = S().day.at;
+  check('Next customer: another one', second === 1 && S().shop.made.size === 2, `${second} ${S().shop.made.size}`);
+  S().day.setPrice(S().day.deal.limit * 1.3); await tap($('sell'));
+  check('too high: they say so, and Ivan may try again', await until(() => S().said.at(-1)[1] === P().high) && await at2('price') && await until(() => $('dock').textContent.includes('last price')));
+  S().day.setPrice(S().day.deal.limit * 1.3); await tap($('sell'));
+  check('too high again: no deal', await at2('result') && S().day.total === paid && /No deal/.test($('dock').textContent) && S().sounds.played.at(-1) === 'no');
+  await tap($('next'));
+  await at2('tale'); await tap(d().querySelector('.line')); await at2('doubt'); await until(() => S().day.deal.left != null); S().day.deal.left = 0.01;
+  check('no answer in time: Ivan stammers', await until(() => S().said.some(([, l]) => l === 'Well. You see. It is, hm.')) && await at2('price'));
+  S().day.deal.left = 0.01; check('no price in time: they leave', await at2('result') && S().day.sales.at(-1).sold === false);
+  await tap($('next')); for (let i = 0; i < 2; i++) { await deal(); await tap($('sell')); await at2('result'); await tap($('next')); }
+  check('after five customers the day is over: the sum, a rank, the board', await at2('end', 60000) && $('card').textContent.includes(rankOf(S().day.total)) && d().querySelectorAll('#board .me').length === 1 && JSON.parse(localStorage.getItem('dotface:board:relic'))[0].score === S().day.total, $('card').textContent);
+  await sizes('the end');
+  const old = S().day; await tap($('again'));
+  check('Another day starts', await until(() => S().day !== old && S().stage === 'tale', 150000) && S().day.total === 0);
+  await tap($('sound')); check('Voices on and off with one key', S().voice.on && S().sounds.on && $('sound').classList.contains('on'));
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack ?? e.message); }
+frame.src = 'about:blank'; await wait(100); restore();
+t.done();
+</script>

@@ -1,0 +1,202 @@
+# Brawl: the fighting game
+
+A 3D arcade fighter for the phone, played with taps and swipes alone. Phex: "plan a fighting game for mobile controls
+based on taps and swipes. directions mapping to move relativ from where they are entered. highly dynamic but still
+somewhat fluent change of animation", "classic arcade with hypers (you can utilize ships for those)", "can be 3D".
+
+`games/brawl.html` opens with an arcade select screen: your fighter, then the rival and how strong it is, VS, then the fight, best of three. **Practice** is the first
+feel test: the rival only stands there, is hit, falls and gets up.
+
+| Step | What | |
+| --- | --- | --- |
+| 1 | Feel test: gestures, the tap chain, four swipes, moving, changing moves | built |
+| 2 | A real fight: blocking, health, rounds, a computer rival, picking a fighter | built |
+| 3 | Two specials for each fighter | |
+| 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): three small ships for one, the mothership for three | built |
+| 5 | The arcade: a ladder, a boss, music | |
+| 6 | Online for two, if wanted | |
+
+## Files
+
+| File in `games/brawl/` | What |
+| --- | --- |
+| `gestures.js` | reads fingers: what is a tap, a swipe, a turn, a resting finger; `FEEL` has every number |
+| `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
+| `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
+| `match.js` | rounds: who has won how many, what is called out, when the next one starts |
+| `pace.js` | when a slow phone gets fewer pixels |
+| `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
+| `roster.js` | who stands where on the select screen's roster, Random in the middle |
+| `room.js` | the dressing room: the fighter or the fleet on a stand, and the camera |
+| `picture.js` | one picture of a fighter, for `art/` and of a dressed one on the phone |
+| `fleet.js` | the eleven fleets and their colors |
+| `gear-fx.js` | the jetpack's fire, the blade's light |
+| `hyper.js` | the ships of a hyper and those in the background, their shots, the rings while it is called; follows the rules' ticks |
+| `motion.js` | one move into the next |
+| `body.js` | the rules' fighter on a character's body: which clip (`LOOKS`), the feet, where a fist aims |
+
+The page adds the camera, the sparks (the staged fight's arena) and the bar at the top.
+
+## Controls
+
+The spot a finger lands on is the centre of what it draws (read from "relativ from where they are entered"; for Phex to
+confirm). There are no buttons, no fixed stick and no zones: one thumb can do everything, a second one speaks the same language.
+
+| Gesture | Means |
+| --- | --- |
+| Tap | jab, then cross, then hook |
+| Swipe to the rival / down / away | kick / sweep / throw |
+| Swipe up | jump; slanted, it jumps that way |
+| ... then in the air: tap, tap | air punch, air hook |
+| ... to the rival / up / down | air kick / rising kick, which lifts the rival / dive kick, which takes both down |
+| Down, then up | launcher; a swipe up after it jumps after the rival |
+| Rest, or slide back | block; down as well: block low |
+| Rest, then slide | walk, duck (up still jumps, too); a tap in a duck is a low punch |
+| Rest, then a short nudge up or down | sidestep |
+| Any other swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
+| Stay at the end of that | hyper; stay on with a full bar: ultra hyper |
+
+- Forward is to the rival as seen on the screen. It is asked when the finger lands, so a swipe keeps its meaning.
+- Each turn of a swipe starts anew, measured from the corner; drawn round counts too. The strike that began with the
+  first leg becomes the special.
+- **The jump** is one swipe up (Phex: "hold and up is annoying to jump. just up. follow up moves from there"). The finger may go on
+  without lifting: up, then to the rival is a jump and an air kick. A jump also comes out of a blow that landed.
+- After a launched rival the jump goes as far as he flies (`follow`), and each air hit keeps the two at the same height for the next.
+- A resting finger drags its centre along (`leash`), so turning back answers at once.
+- A swipe is known after 24 pixels, before the lift. A move that comes up to 9 ticks (0.15 s) too early waits.
+- On a stuttering phone the clock can run ahead of what the finger did; an event from before takes the wrong reading back (`early`).
+
+## A fight
+
+- Both fighters follow the same rules (`createBout({ fight: true })`), each with health, a charge bar and a finger of its own.
+- **Blocking**: a resting finger, or sliding back. Standing it does not hold a sweep, ducked it does not hold a blow from the air, and a throw
+  goes through every block. A blocked special or hyper still takes 15 %.
+- **A throw** is broken by a swipe away within 10 ticks, and a blow that lands first stops it. A **counter** (a blow into the other's own) takes a
+  quarter more. Two blows in the same tick both land.
+- **Rounds**: 60 seconds, first to two. K.O. or more health at the end; a draw counts for both. Charges go along into the next round.
+- **The rival** (`foe.js`) plays with the same gestures as a finger and sees what you do only after a while: Easy 0.4 s, Normal 0.27 s, Hard 0.17 s. It
+  never reads your finger. Its chance comes from a seed (`?seed=`), so a fight can be played again.
+- Computer against computer, 100 to 300 fights each: Hard beats Normal 3 of 4, Normal beats Easy 7 of 10, a round takes about 24 s.
+- How to play is shown in practice, and once before the very first fight, which waits for the first touch.
+- Choices made while building, for Phex to confirm: all of these numbers, no draw in a whole fight, the same strength for all nine fighters.
+
+## The end of a fight
+
+Phex on the first one, a box with three buttons over the winner: "bad placement. also nit arcade game stylr. propose better"; picked from three
+mock-ups ([brawl-end.jpg](mocks/games/brawl-end.jpg)) "A, then B". `ending.js` holds the steps, `WINS` the poses, `SHOTS` the camera.
+
+- **The winner poses** (A): the camera swings close, the bars and keys go, and beside the winner stand the name, "Wins", rounds, time left and best combo. No
+  buttons: a tap goes on, a swipe any way (or a tap on that line) goes to the select screen. The first 0.8 s no touch counts, the last blows are still under way.
+- **Won**: a tap brings the next rival, over VS.
+- **Lost** (B): a tap, or 5 s, and the camera shows the beaten one with the winner standing over them: "Continue?" counts from 9, a number a second. A tap fights
+  the same rival again; at 0 it is "Game over" and the select screen comes back.
+- Sideways the words stand on the left and the winner on the right, upright below and above. No word covers a face (the test measures it on five sizes).
+- The winner wears their gear, suit and glow. With something in the hand they take a pose that keeps it away from the face (`poseOf`).
+- Choices made while building, for Phex to confirm: the times, the three numbers shown, the next rival in the roster's order.
+
+## Hypers
+
+Phex: "hypers need a multi charge bar. you know simple hyper uses one charge. ultra hyper all 3".
+
+- The bar under the health has three charges of six dots. Hits fill it, a full charge turns gold, and it stays until it is spent. A hyper itself
+  fills nothing. For trying it out a fight starts with one charge (`CHARGE.start`).
+- **Simple** (`HYPERS[1]`): stay at the end of a special for 0.25 s, then lift. The Dart, the Burster and the Shifter fly over and fire two salvos of three. The fighter
+  moves again before the second, so a combo can go on under them.
+- **Ultra** (`HYPERS[3]`): stay on for 0.6 s more with a full bar. The rings turn gold, the sky goes dark, the camera makes room, and the mothership's beam
+  holds the rival up for ten hits; the last one throws it away. Its Destroyer and Cruiser teleport in at both sides.
+- A hyper comes out of the special once that has landed or missed. While it is called the rival hangs where it is.
+- Choices made while building, for Phex to confirm: the holding times, the damage, no destroyer for two charges (it was in the plan).
+
+## Ships
+
+Phex: "make sure all ships, especially Orb are in (must be a default). Some moves just causing them to bypass in the background or
+teleporting them in", "colors".
+
+- `fleet.js`: all eleven fleets, nine ships each, picked with the **Looks** key; Orb until another one is picked. It is kept on the phone (`brawl.ships`);
+  `?fleet=<id>&color=<own|mint|rose|amber|lilac>` goes before that.
+- They are the light models of Last Man Standing's map (`src/ships/game/`, 1.5 to 4 MB a fleet) with dots along their edges. They load after the
+  fighters; a hyper before that works without them.
+- **In the background** (`PASSES` in `hyper.js`), when a move lands, one at a time:
+
+| Move | Ship | How |
+| --- | --- | --- |
+| Hook / kick / sweep / air kick | Bulwark / Cruiser / Piercer / Burster | flies by |
+| Launcher / throw / flying kick / rising kick / dive | Shifter / Jammer / Destroyer / Piercer / Bulwark | teleports in, hangs there, jumps away |
+
+- **Colors**: each fleet has its own light (`OWN`); a team color can be picked instead. It is on the ships' lights, shots, beam and rings, and on your
+  fighter's highlights, name and health. The rival is amber, or blue when you are amber.
+- Choices made while building, for Phex to confirm: which ship comes with which move, each fleet's light, the rival's color.
+
+## Gear
+
+Phex: "gear? would make sense too or?" The pieces, suits and glows of [gear.md](gear.md), for both fighters: the **Looks** key has a tab for the
+ships and one for each fighter. Looks only, as there: no piece changes a rule.
+
+- **The dressing room** (`room.js`). Phex: "it should be way better visualised what one selects". The key opens it over the select screen and in a fight,
+  which stands still meanwhile. The fighter stands there in 3D and wears a piece as soon as it is tapped; the camera shows the side it sits on, a finger
+  turns them. The tab Ships shows four ships of the fleet in the picked color. What is worn has a gold frame and a tick. Done goes back.
+- What a character wears is the same here and on the Characters page (`pointella-outfits`); `?gear=0` starts without.
+- In the moves (`gear-fx.js`): the jetpack burns while its wearer rises, the light blade leaves its light in the air on a blow with that hand.
+- An outfit's own glow is on the highlights; without one they have the ships' color.
+- Choices made while building, for Phex to confirm: everything is open to wear here; in the Aerie only what your commander owns.
+
+## In the Aerie
+
+Phex: "in the end seperate mode page and put it in the game in the aerie".
+
+- The Aerie's board in Last Man Standing has a Brawl row. It opens this page full screen over the game (`games/lms/brawl-door.js`,
+  `?in=lms&me=<who>&wear=<outfit>`), starting with the menu; its ✕ goes back to the board. The galaxy goes on, but nothing of it is drawn meanwhile.
+- You are your commander, wearing the pieces they own. The rival wears none, and Looks has only the ships: gear is earned in the game.
+- The app downloads fighters and ships the first time they are needed, like the Hangar does.
+- Choices made while building, for Phex to confirm: any fighter can be picked, a win gives nothing yet.
+
+## The select screen
+
+Phex on the first menu, two lists under each other: "thats not how an arcade game selection screen usually works :)", "and random".
+
+- Both fighters stand there big, facing each other, over **one roster**: the nine textured characters (not Jade, who is in dots) and **Random** (?).
+- **In turns**: first yours, while the rival waits in the dark, then the rival. A tap moves the cursor and shows
+  the fighter; a second tap or the big key picks, and the fighter takes a pose. Random lets the cursor run over the roster and picks where it stops.
+- **Practice, Easy, Normal and Hard are tabs** on a frame round the roster. Phex: "practise easy normal and hard you make to a tab selectable above
+  the fighters. tab framing the selections but stylish not default blue". Mint, sky, amber, red; the frame takes the color of the open one.
+- **Random** is Jade's face as a shadow with the ? on top. Phex: "the ? usually comes with a shadow of a character face. Well ... we got a character
+  who is about that." It has the middle of the bottom row: "if its even it needs some spacing left + right to be worth 2. if its odd its anyway central".
+  `rosterPlaces(n)` in `roster.js` does that for any number of fighters: five columns up to nine (today), six for ten, where the place is two wide.
+- **VS** stays for at least 1.8 s and until both fighters and all ships are loaded; then round 1.
+- They are pictures (`art/`, 11 to 37 KB each), since a model is 5 MB: 3D is loaded only for the two who fight. After a change to a character:
+  `node tools/brawl-art.mjs <id>`. A fighter in gear or a suit gets
+  pictures of their own, taken on the phone when the dressing room closes and kept there (`brawl.pics`).
+- The last choice is kept (`brawl.fight`). Nobody fights themselves: taking the rival's fighter gives the rival another one.
+- Choices made while building, for Phex to confirm: the poses, no countdown, no mirror match.
+
+## How fast it runs
+
+Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends phone".
+
+- They came in after the fight had begun. Now they load during VS, one ship at a time, each drawn once out of sight, before the round starts. On a
+  very slow line the fight begins after 12 s without them.
+- A phone that stays under 45 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot
+  of the screen (`pace.js`). `?px=` keeps them fixed.
+
+## Animation
+
+- **The new move takes over at once.** Nothing is faded: each bone's distance from the new move and its speed are kept
+  and run down like a damped spring in about 0.1 s, so an arm swings through.
+- **It starts where the body is closest to it** (`span`), and its speed is set so that the blow is at its end in the
+  tick in which the rules let it land (`meet`).
+- **Feet stand still** until the body has gone too far from them; then one steps.
+- **Fist and boot go to the real spot** on the rival's body, and both hold still for 4 to 10 ticks at a hit.
+- The recorded strikes land after 0.2 to 1.3 s; in the game after 0.1 to 0.37 s (`hit` in `MOVES`).
+- Rodin's move called Uppercut shows someone being hit by one: it is what a launched rival does. The launcher and the rising kick are Martelo, the dive is the flying kick.
+- The throw is made of our moves: a reach, then the hook's swing, while the rival is carried round. The two do not really hold each other.
+
+## The page
+
+- In a fight, at the top: names, health, charges and rounds won, the time, then Menu, Again, Slow, Highlights, Sound, Full screen; under them on the left the frames a second, a
+  small touch field (`ui/fps.js`) that opens to the slowest frame and how long the code takes. On Phex's phone (2026-12-23): 120 fps,
+  code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
+- `?a=<id>&b=<id>` who, `?rival=train|easy|normal|hard`: any of them starts at once, without the menu. `?seed=` the rival's chance, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
+- The camera stands side-on to the two and stays on its side when they change places.
+- It is on the site and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
+- Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
+- Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending). How it feels and how fast it is, only a phone can say.

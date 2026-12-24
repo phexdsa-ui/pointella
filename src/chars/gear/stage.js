@@ -44,7 +44,7 @@ export function createStage({ host, onStep = () => {} }) {
       let c = null;
       try {
         if (RIGGED[who].texture) { solidGl(); c = await buildTextured(scene, who, { step }); } else c = await buildRigged(dotsGl(), who, { step });
-        if (here()) { c.outfit = createOutfit(c, who, opt); await c.outfit.set(outfit); } // on the body at rest
+        if (here()) { c.outfit = createOutfit(c, who, opt); await c.outfit?.set(outfit); } // on the body at rest
       } catch (e) {
         if (c) toss(c);
         if (here()) { st.busy = false; st.error = String(e?.message ?? e); st.failed = /webgl/i.test(st.error); throw e; }
@@ -73,10 +73,10 @@ export function createStage({ host, onStep = () => {} }) {
   };
   function pose(t) {
     cur.actor.home(); poseBones(cur.rest, MOVES.idle(t));
-    if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t);
+    if (cur.outfit?.grips) cur.actor.grip('R'); cur.outfit?.tick(t);
   }
   function draw(t) {
-    const v = cur.view, cv = cur.model ? solid : dotted; v.update(cv.width, cv.height); cur.outfit.scale(v.focal);
+    const v = cur.view, cv = cur.model ? solid : dotted; v.update(cv.width, cv.height); cur.outfit?.scale(v.focal);
     if (!cur.model) { const d = cur.dots; skinDots(cur.mesh, cur.bound, d.pos, d.dir); cur.draw.update(d.pos, d.dir); cur.draw(v, STILL, t); return; }
     cur.update(); const T = v.target; cam.position.fromArray(v.position); cam.lookAt(T[0], T[1], T[2]);
     cam.fov = 2 * Math.atan(1 / (v.focal * 2 / cv.height)) * 180 / Math.PI; cam.aspect = cv.width / cv.height; cam.updateProjectionMatrix();

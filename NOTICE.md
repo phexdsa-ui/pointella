@@ -28,6 +28,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `gravity-mothership/`, `gravity-dart/` |
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |
+| The pictures of the twelve factions on Last Man Standing's start screen, made from those ships | `games/lms/factions/` |
 | The Orb ships made for Pointella by code (mothership, cruiser, destroyer, dart, five flagships): their models | `src/ships/models/orb-*/` |
 | The Aexes ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/aexes-*/`, `models-full/ships/aexes-*` |
 | The Reef ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/reef-*/`, `models-full/ships/reef-*` |
@@ -38,11 +39,15 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The buildings made for Pointella with Sogni (station, turret, warp portal, drill, solar array, gas reactor, shipyard, veil anchor, suppression network, deep mining rig, orbital dock, defence grid, the ancient gate, forge, beacon and bastion, wrecked ship): their models and source pictures | `src/builds/models/` |
 | The monsters and space whales made for Pointella with Sogni (kraken, void maw, star wyrm, hive queen, crystal spider, watcher, whale calf, space whale, elder whale): their models and source pictures | `src/beasts/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
+| Doge (made for Pointella with Sogni and Hyper3D Rodin): his model, views, face lines and source picture | `src/chars/cast/models/doge/` |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
-| The small portraits of the ten characters | `src/chars/gear/portraits/` |
+| The small portraits of the characters | `src/chars/gear/portraits/` |
+| The fighters' pictures on Brawl's select screen | `games/brawl/art/` |
 | The cast's portraits in dots, sampled from the characters' front views, in the chill opening scene | `games/lms/cast-dots.js` |
+| The Last Man Standing logo and its film (the drawing, not the code that draws it) | `games/lms/logo.js`, `games/logo.html` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The promo pictures | `media/promo/` |
+| The cards of the fleets and models, the battle film with its picture and loop | `media/cards/`, `media/demo/all-ships-one-battle*` |
 | The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
 | Images, screenshots, recordings and clips of the face published by Phex, including the artwork of the site phexdsa-ui.github.io | wherever Phex publishes them |
 

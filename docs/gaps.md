@@ -7,11 +7,24 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's logo ([lms/logo.md](lms/logo.md)): its film is not yet tried on a phone (does it run smoothly
+  while the start screen loads?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
+- Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
+  Confirm the choices marked there: a faction decides your colour and island, what a move takes along,
+  each game keeps its own side, chance picks the first one, the line about each faction.
 - Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round
   of each loop); Battle has no loop of its own; confirm the choices marked there.
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
+- Brawl ([brawl.md](brawl.md)): the dressing room and the select screen's tabs are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
+  follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
+  against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
+- Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; no gear, not a commander and not in Brawl yet; his tongue shows when he is angry too.
+- Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
+  too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
+- Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it
+  smooth, does a turning track feel good, how loud it is). Phex to say how it feels and to confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
   choices marked there (who fights, who wins, sizes, lines). Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
@@ -59,7 +72,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
 - Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): playable
-  offline (`?mode=rift`, the Breach chip) and online (`?rift=10`, the Online tab's Breach;
+  offline (`?mode=rift`, Breach's tab) and online (`?rift=10`, the same tab;
   not tried on the real server or a phone yet). Bot matches end on the clock, never at an HQ, and
   Rose won 6 of 8 bot matches in one run (a long bot run on Phex's PC to tune). Waiting on Phex:
   the cut off penalty, the numbers, the HQ shield rule. On the phone only its frame rate was
@@ -113,7 +126,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
-- `test-playfield-games`: the pool swirl check is flaky.
+- Pool: the face is wider than the pockets, so the cushions stop it before a corner pocket; it only drops now and then
+  (worked out from the sizes in `games/pool.js`, 2026-12-23). Fine as it is, or should it drop like a cue ball? Phex's choice.
 - GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
   upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
@@ -178,7 +192,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
 - Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU, and on the phone in Rift Breach only (94 frames a second); Chill and Battle not yet (Phex: compare `lms.html` with `lms.html?gl=0`); Watch and the 🏗 page's model draw on the GPU too since 2026-12-23, not tried on a phone; the galaxy still draws on 2D.
 - Characters from Tripo ([characters.md](characters.md)): the rigged characters page (games/rigged.html) is not tried on a phone yet (it builds the dots when it opens, the warrior in about 3 s headless, and moves them on the CPU each frame); the models are not baked, and the page works on the site only (the Pointella app leaves the models out); the warrior's rig is not tried in a pose (his cape, cross and gun may bend badly); the green-haired man's skin reads dim in the dots.
-- Gear and colours ([gear.md](gear.md)): not tried on a phone. On the Characters page and as your commander in the Hangar (not in the scene, the talking frame or the fight); the Hangar's commander tab not tried on a phone or in the app either (does it stay smooth with a match behind it?). Earning gear and seeing others' commanders were checked with the real server code in a browser, not yet between two phones. Not in the players' version yet: the 19 newer pieces, the commander tab, earning gear and seeing others' commanders come with the next release (page and server together, `VERSION` .24).
+- Gear and colours ([gear.md](gear.md)): the first pieces passed on Phex's phone (2026-12-22), the rest is not tried there. On the Characters page and as your commander in the Hangar (not in the scene, the talking frame or the fight); the Hangar's commander tab is not tried in the app either (does it stay smooth with a match behind it?). Earning gear and seeing others' commanders were checked with the real server code in a browser, not yet between two phones.
 - Ships page ([ships.md](ships.md)): not tried on a phone yet (the battle moves up to 24 000 dots on the CPU each frame); works on the site only (the Pointella app leaves the models out).
 - Story scene draft ([story-scene.md](story-scene.md)): not tried on a phone yet (two characters built and skinned on the CPU plus the ships: may be heavy); works on the site only (the Pointella app leaves the models out); the talk's words, the number of ships, the frame sizes and Auto on are choices for Phex; the mouth only opens the jaw (the textured two too: their chin and lower lip drop; on the warrior the chin stretches more than the lip opens). Two of its checks (the frames' tint, the listener keeping still) failed once on Phex's PC and were made sturdier (tints read from `--side`, the jaw kept per line); watch them there. The boss fight (a battle a ship, up to 24 000 effect dots each, moved on the CPU) is not tried on a phone. The core boss scene and the story load 16 ships and run 16 battles: likely heavy on a phone, not tried there; with the two textured characters (5.5 and 4.2 MB, a three.js renderer a frame) heavier still. Full screen and the landscape lock on the phone are not tried (headless refuses them; the test checks the asks).
 - Face tool ([characters.md](characters.md#the-face-tool)): Save and Copy not tried on a phone (dragging and sliders work there); Jade is not in it; Bärchen's "oo" and wide open jaw still bend his cheeks, and his frown hardly shows (white brows, the model).
@@ -189,9 +203,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The Regal ships ([ships.md](ships.md), "The fleet"; pearl white and gold, made with Sogni): the name, the weapons and the blue crystals that stay blue in every team are choices for Phex; not tried on a phone (6 to 10 MB a ship). The scripts that lay the picture back on the model ([model-kit.md](model-kit.md)) are not in the repo yet.
 - The Aexes ships ([ships.md](ships.md), "The fleet"; red armour with black war paint, made with Sogni): weapons, and the red that stays red in every team, are choices for Phex; not tried on a phone (8 to 11 MB a ship); up close the fine panel lines are softer than in the pictures.
 - The Orb ships ([ships.md](ships.md), "The fleet"; grey spheres, built by code): name, weapons and the six designs beyond Phex's picture are choices for Phex; not tried on a phone; the dart is thin seen from above.
-- Full models of the ships ([ships.md](ships.md), "Light copies and full models"): whether scenes use them is Phex's choice after comparing; not tried on a phone (2 to 21 MB and well over 100 MB of graphics memory each); all nine of Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic are in, and the 22 older ships made with Sogni; the three Rim ships (hauler, mining ship, raider) have none yet.
+- Full models of the ships ([ships.md](ships.md), "Light copies and full models"): scenes and recordings on a computer use them, phones the light copies; not tried on a phone (2 to 21 MB and well over 100 MB of graphics memory each); all nine of Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic are in, and the 22 older ships made with Sogni; the three Rim ships (hauler, mining ship, raider) have none yet.
 - The Reef ships ([ships.md](ships.md), "The fleet"; sea creatures in dark pewter, made with Sogni): that they are a second look for the Alien ships, and the weapons are choices for Phex; not tried on a phone (6 to 9 MB a ship); the mothership's glass dome is solid.
-- Monsters and whales ([beasts.md](beasts.md)): not tried on a phone, neither the page nor a fight on Last Man Standing's map; their real effects ([beasts.md](beasts.md), "Effects") are measured on no phone's graphics chip; the story scene and the fleets' own shots still use dots; feeding the whales for treasure is not built; the watcher's model has ten small eyes, the game's text says nine; the looks, sizes and whales in every Chill system are choices for Phex.
+- Monsters and whales ([beasts.md](beasts.md)): a monster fight on Last Man Standing's map runs smoothly on Phex's phone (2026-12-23); the page is not tried there, and the effects ([beasts.md](beasts.md), "Effects") are not measured on a phone's graphics chip; the story scene and the fleets' own shots still use dots; feeding the whales for treasure is not built; the watcher's model has ten small eyes, the game's text says nine; the looks, sizes and whales in every Chill system are choices for Phex.
 - The Dusk ships ([ships.md](ships.md), "The fleet"; dark steel with violet light, made with Sogni): name, weapons, the violet that stays violet in every team, and a faction's tab that also has its flagships are choices for Phex; not tried on a phone (8 to 10 MB a ship); the undersides are rougher than the tops.
 - The Thorn ships ([ships.md](ships.md), "The fleet"; black living ships, made with Sogni): name, weapons and the red light that stays red in every team are choices for Phex; not tried on a phone.
 - Buildings ([builds.md](builds.md)): not tried on a phone; the page works on the site only (the Pointella app leaves the models out); the light ones on Last Man Standing's map are not tried on a phone; not used yet in the scenes, trailers or the page of a team's buildings; the page of their own and the wreck made from the heavy cruiser are choices for Phex.
@@ -211,6 +225,15 @@ against the code, and what was closed is noted under [Solved](#solved).
 Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
 (`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-23: gear is complete and with the players: all 22 pieces, the commander in the Hangar, earning and seeing others' commanders (PRs 433, 438, 445; released with PR 464).
+- 2026-12-23: Ivan can fight and do every move: his new model has free hands (PR 462).
+- 2026-12-23: the ships test took over 8 minutes on one page; it is split up (PRs 439, 453).
+- 2026-12-23: the map's bonus gems, orbs and flagship marks are icons, not glyphs, and Watch and the 🏗 page's model draw on the GPU (PR 434).
+- 2026-12-23: the game's own ships, convoys, pirates and buildings are drawn from the 3D models, no longer as dot hulls close in (PRs 419, 425, 431, 432, 435).
+- 2026-12-22: pages and scripts update as one signed set without an install, tried on Phex's phone; the packs' catalog is signed, too (PR 415).
+- 2026-12-22: the start page, characters, gear on the Characters page, talking frame, Face tool and staged fight passed Phex's phone check (PRs 416, 418).
+- 2026-12-22: a line's words started, stopped and started again with the voice; they wait for it now (PR 418).
+- 2026-12-22: the app had a black strip beside the camera hole (PR 412).
 - 2026-12-22: `test-voice-follow` ("a new split in the app") failed about every second time: its stand-in for the app took all the sound up to the new spot at once, so nothing had to start again; it takes no more during the jump now, as the real app does.
 - 2026-12-22: `test-voice` tapped to finish the story scene's first line and on a slow computer hit just after its end, which starts the next line; it waits for the line to end now.
 - 2026-12-22: the Chill opening stalled at first lines and first ship flights, and its switches were hard cuts (PR 411; measured headless, the phone try is still open above).

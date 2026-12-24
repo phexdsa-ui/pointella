@@ -1,0 +1,156 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: a whole fight in Brawl</title>
+<!--
+  Brawl's fight against the computer (docs/brawl.md, "A fight"): the rules for two (rules.js), the computer (foe.js), the rounds
+  (match.js), then the page with simulated touches: menu, fight, K.O., next round, the winner's pose, the next rival, Continue.
+  The fight's clock is moved by the test, so a slow machine sees the same fight.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="fighting game"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import { createChecks, tap, until, frameErrors } from './test-touch.js';
+import { createBout, MOVES, RULE } from '../games/brawl/rules.js';
+import { createFoe, LEVELS } from '../games/brawl/foe.js';
+import { brawlUrl } from '../games/lms/brawl-door.js';
+import { createEnding, ENDING, POSES, WINS, poseOf } from '../games/brawl/ending.js';
+import { rosterPlaces } from '../games/brawl/roster.js';
+import { createPace } from '../games/brawl/pace.js';
+import { createMatch } from '../games/brawl/match.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+try {
+  section('two who fight');
+  const bout = (gap = 5) => { const b = createBout({ gap, fight: true }), all = []; return { b, all, go(n) { for (let i = 0; i < n; i++) all.push(...b.tick()); }, put(i, type, more) { b.input({ type, power: 0.6, lean: 0, ...more }, i); }, stick(i, f, u = 0) { b.input({ type: 'stick', on: true, f, u, soon: u }, i); }, of: (kind, who) => all.filter((e) => e.kind === kind && (who === undefined || e.who === who)) }; };
+  { const B = bout(); B.put(1, 'tap'); B.go(20); check('the rival can hit you', B.of('hit', 0).length === 1 && B.b.me.hp < RULE.full && B.b.rival.hp === RULE.full, B.b.me.hp); }
+  for (const [name, f, u] of [['a resting finger', 0, 0], ['sliding back', -1, 0]]) { const B = bout(); B.stick(0, f, u); B.go(3); B.put(1, 'tap'); B.go(20); check(`${name} blocks a punch: no health lost`, B.of('block', 0).length === 1 && !B.of('hit').length && B.b.me.hp === RULE.full, B.all.map((e) => e.kind).join()); }
+  { const run = (u) => { const B = bout(); B.stick(0, 0, u); B.go(10); B.put(1, 'swipe', { dir: 'd' }); B.go(MOVES.sweep.hit + 4); return B.of('hit', 0).length; }; check('a sweep goes under a standing block, not under a low one', run(0) === 1 && run(-1) === 0, `${run(0)} ${run(-1)}`); }
+  { const B = bout(4.6); B.stick(0, 0); B.go(3); B.put(1, 'swipe', { dir: 'b' }); B.go(100); check('a throw goes through a block', B.of('hit', 0).some((e) => e.move === 'throw'), B.all.map((e) => e.kind).join()); }
+  { const B = bout(4.6); B.put(1, 'swipe', { dir: 'b' }); for (let i = 0; i < 40 && B.b.me.act !== 'held'; i++) B.go(1); const held = B.b.me.act === 'held'; B.go(3); B.put(0, 'swipe', { dir: 'b' }); B.go(60); check('a swipe away in time breaks it', held && B.of('broke').length > 0 && B.b.me.hp === RULE.full, `${held} ${B.b.me.hp}`); }
+  { const B = bout(); B.put(0, 'tap'); B.put(1, 'tap'); B.go(20); check('two punches at once both land', B.of('hit', 0).length === 1 && B.of('hit', 1).length === 1 && B.b.me.hp === B.b.rival.hp, `${B.b.me.hp} ${B.b.rival.hp}`); }
+  { const B = bout(5.5); B.put(1, 'swipe', { dir: 'f' }); B.go(3); B.put(0, 'tap'); B.go(12); const e = B.of('hit', 1)[0]; check('a punch into the kick is a counter', !!e?.counter, JSON.stringify(e)); }
+  { const B = bout(); B.b.rival.hp = 2; B.put(0, 'tap'); B.go(30); const at = B.b.rival.hp; B.go(200); check('no health left: K.O., the rival stays down', B.b.over?.who === 0 && B.b.over.how === 'ko' && at === 0 && B.b.rival.hp === 0 && B.b.rival.act === 'down' && B.b.me.act === 'win', `${JSON.stringify(B.b.over)} ${B.b.rival.act} ${B.b.me.act}`); }
+  { const B = bout(12); B.b.me.hp = 50; B.go(RULE.time + 2); check('time is up: more health wins', B.b.over?.how === 'time' && B.b.over.who === 1, JSON.stringify(B.b.over)); const D = bout(12); D.go(RULE.time + 2); check('the same health is a draw', D.b.over?.who === -1, JSON.stringify(D.b.over)); }
+
+  section('the roster');
+  for (const n of [7, 8, 9, 10, 11, 12, 14]) { const P = rosterPlaces(n), [c, w] = P.chance, used = new Set(P.at.map(String)), clash = P.at.some(([y, x]) => y === 2 && x >= c && x < c + w), inside = P.at.every(([y, x]) => x >= 1 && x <= P.cols && y <= 2); check(`${n} fighters in ${P.cols} columns: Random in the middle, ${P.cols % 2 ? 'one' : 'two'} wide, everyone has a place`, (c - 1) * 2 + w === P.cols && w === (P.cols % 2 ? 1 : 2) && used.size === n && !clash && inside, JSON.stringify(P)); }
+
+  section('the end of a fight');
+  { const e = createEnding({ lost: false }); check('won: no touch counts at first, then a tap is the next rival, a swipe the menu', e.tap() === null && e.swipe() === null && e.step(1) === null && e.tap() === 'next' && e.swipe() === 'menu'); e.step(60); check('and it waits', e.stage === 'pose'); }
+  { const e = createEnding({ lost: true }), got = []; check('lost: the count comes by itself', e.step(ENDING.pose) === 'count' && e.left === 9); for (let i = 0; i < 9; i++) { e.step(1); got.push(e.left); } check('9 to 0, then over, then the menu', got.join('') === '876543210' && e.step(1) === 'over' && e.step(ENDING.over) === 'menu', got.join()); }
+  { const e = createEnding({ lost: true }); e.step(1); check('lost: a tap goes to the count, the next one fights on', e.tap() === 'count' && e.tap() === null && e.step(0.5) === null && e.tap() === 'again'); }
+  check('with something in the hand nobody holds it before the face', poseOf('punk-man', false)[0] === 'taunt' && poseOf('punk-man', true)[0] === 'joy' && poseOf('punk-woman', true)[0] === 'melee');
+  check('every fighter has a pose for it', Object.keys(POSES).length === 9 && Object.keys(POSES).every((id) => WINS[id]?.length === 2));
+
+  section('the computer');
+  const play = (a, b, seed) => { const B = createBout({ fight: true }), P = [createFoe(a, { seed }), createFoe(b, { seed: seed * 7 + 1 })]; let n = 0; for (; n < RULE.time + 5 && !B.over; n++) { P.forEach((p, i) => p.think(B, i)); B.tick(); } return { who: B.over?.who, n, end: JSON.stringify(B.who) }; };
+  check('the same seed, the same fight', play('normal', 'normal', 4).end === play('normal', 'normal', 4).end);
+  check('another seed, another fight', play('normal', 'normal', 4).end !== play('normal', 'normal', 5).end);
+  for (const [a, b] of [['normal', 'easy'], ['hard', 'normal'], ['hard', 'easy']]) { let won = 0, bad = 0; for (let k = 1; k <= 60; k++) { const r = play(k % 2 ? a : b, k % 2 ? b : a, k); if (r.who === (k % 2 ? 0 : 1)) won++; if (r.who === undefined) bad++; } check(`${LEVELS[a].title} beats ${LEVELS[b].title} more often than not`, won > 34 && !bad, `${won} of 60`); }
+
+  section('the rounds');
+  { const M = createMatch(), run = (over) => { const got = []; got.push(M.step(2, null)); got.push(M.step(0.1, over)); got.push(M.step(4, over)); return got.join(); };
+    check('Round 1, then Fight', M.word === 'Round 1' && M.phase === 'intro'); check('a round won: on to the next', run({ who: 0, how: 'ko' }) === 'fight,,next' && M.wins.join() === '1,0' && M.word === 'Round 2', `${M.wins} ${M.word}`);
+    run({ who: 1, how: 'time' }); check('one each: a third', M.round === 3 && M.phase === 'intro'); check('two won: it is over', run({ who: 1, how: 'ko' }) === 'fight,,done' && M.won === 1, `${M.phase} ${M.won}`); }
+  { const M = createMatch(), draw = () => { M.step(2, null); M.step(0.1, { who: -1, how: 'time' }); M.step(4, { who: -1 }); }; draw(); draw(); check('two draws: one more round decides', M.phase === 'intro' && M.word === 'Last round', `${M.phase} ${M.word}`); }
+
+  section('fewer pixels on a slow phone');
+  { const run = (list) => { const p = createPace(); return list.map((ms) => p.step(ms)).filter(Boolean).length; }, n = (ms, k) => Array(k).fill(ms);
+    check('120, 60 and 50 frames a second keep all pixels', !run(n(8.3, 900)) && !run(n(16.7, 600)) && !run(n(20, 500))); check('30 a second: fewer, a step at a time', run(n(33, 60)) === 1 && run(n(33, 200)) >= 2, `${run(n(33, 60))} ${run(n(33, 200))}`); check('some long frames among good ones change nothing', !run(Array.from({ length: 600 }, (_, i) => (i % 9 ? 16.7 : 90)))); check('nor does a page that was away', !run([...n(16, 20), 4000, ...n(16, 20)])); }
+
+  section('the page');
+  const KEYS = ['brawl.fight', 'brawl.how', 'brawl.ships', 'brawl.pics', 'pointella-outfits'], kept = KEYS.map((k) => localStorage.getItem(k)); KEYS.forEach((k) => localStorage.removeItem(k));
+  try {
+    const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__brawl, d = () => frame.contentDocument, el = (id) => d().getElementById(id), names = () => [...d().querySelectorAll('.man b')].map((x) => x.textContent).join();
+    const touch = (x = 180, y = 420) => { for (const type of ['pointerdown', 'pointerup']) el('stage').dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 5, pointerType: 'touch', isPrimary: true })); };
+    const fits = (box) => { const P = el(box).getBoundingClientRect(), B = [...el(box).querySelectorAll('button')].filter((b) => b.offsetParent).map((b) => [b.textContent || b.id, b.getBoundingClientRect()]), bad = []; if (P.left < 0 || P.right > W().innerWidth + 1 || P.top < 0 || P.bottom > W().innerHeight + 1) bad.push('off the screen'); B.forEach(([n, r], i) => { if (r.width < 40 || r.height < 40) bad.push(`${n} small ${r.width}x${r.height}`); B.slice(i + 1).forEach(([m, q]) => { if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) bad.push(`${n}/${m}`); }); }); return bad; };
+    // the computer lets go of everything, one hit from its end, in reach
+    const still = () => { const b = s().bout; s().foe.think = () => {}; b.input({ type: 'stick', on: false, f: 0, u: 0, soon: 0 }, 1); s().run(1.2); b.rival.hp = 0.5; b.me.x = b.rival.x - 5; b.me.z = b.rival.z; };
+    frame.src = '../games/brawl.html?voice=0&px=0.5&seed=5';
+    const roster = (id) => el('roster').querySelector(`[data-who="${id}"]`), title = () => d().querySelector('#menu h1').textContent, tags = () => [...d().querySelectorAll('.tag')].map((x) => x.lastChild.textContent).join(), pics = () => [...d().querySelectorAll('.fig img')].map((x) => x.src.split('/').pop().replace(/[?].*/, '')).join();
+    check('it opens with the select screen: one roster of nine and Random, your fighter first', await until(() => s()?.menu, 60000) && el('roster').children.length === 10 && title() === 'Choose your fighter' && !el('menu').hidden && el('top').hidden, frameErrors(frame)?.join?.());
+    check('both stand there big, the rival waits in the dark', tags() === 'Spike,Bärchen' && pics() === 'punk-man-stand.webp,polar-bear-stand.webp' && d().querySelector('.fig.theirs').classList.contains('wait') && await until(() => [...d().querySelectorAll('.fig img')].every((x) => x.complete && x.naturalWidth === 600 && x.getBoundingClientRect().height > 250), 8000), `${tags()} ${pics()}`);
+    { const missing = []; for (const b of el('roster').children) if (b.dataset.who !== 'chance') for (const pose of ['stand', 'ready']) if (!(await fetch(`../games/brawl/art/${b.dataset.who}-${pose}.webp`, { method: 'HEAD' }).catch(() => null))?.ok) missing.push(`${b.dataset.who}-${pose}`); check('every fighter has both pictures', !missing.length, missing.join()); }
+    // the level: tabs on the frame round the roster
+    { const tabs = [...el('levels').children], colours = new Set(); for (const b of tabs) { await tap(b); const c = W().getComputedStyle(el('roster')).borderTopColor; await until(() => W().getComputedStyle(el('roster')).borderTopColor !== c, 400); colours.add(W().getComputedStyle(el('ring')).getPropertyValue('--l').trim()); }
+      const top = el('roster').getBoundingClientRect().top; check('Practice, Easy, Normal, Hard are tabs on top of the fighters\' frame, from the start; each gives it its own color', tabs.map((b) => b.textContent).join() === 'Practice,Easy,Normal,Hard' && colours.size === 4 && s().level === 'hard' && tabs[3].classList.contains('on') && tabs.every((b) => Math.abs(b.getBoundingClientRect().bottom - top) < 3), [...colours].join(' / ')); await tap(tabs[2]); }
+    { const box = (id) => roster(id).getBoundingClientRect(), R = el('roster').getBoundingClientRect(), c = box('chance'), row = [...el('roster').children].filter((b) => Math.abs(b.getBoundingClientRect().top - c.top) < 3); check('Random is in the middle of the bottom row, two on each side', Math.abs(c.left + c.width / 2 - (R.left + R.width / 2)) < 1.5 && row.length === 5 && row.filter((b) => b.getBoundingClientRect().right <= c.left).length === 2, `${c.left} ${c.width} of ${R.left} ${R.width}, ${row.length}`); }
+    check('Random is a face in the shadow with a ? on it', await until(() => roster('chance').querySelector('img').naturalWidth > 0, 5000) && /chance-shadow/.test(roster('chance').querySelector('img').src) && roster('chance').textContent === '?', roster('chance').innerHTML);
+    // the dressing room
+    { const hit = (e) => { const r = e.getBoundingClientRect(), on = d().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!on && e.contains(on); }, shown = () => [...el('gear').children, ...el('schemes').children].filter((b) => b.getBoundingClientRect().bottom < W().innerHeight), gear = (id) => el('gear').querySelector(`[data-gear="${id}"]`), D = () => s().dressing, on = () => s().bodies[0]?.c.outfit?.worn ?? {}, frames = (n) => { for (let i = 0; i < n; i++) s().room(1 / 30); };
+      await tap(el('menuLooks')); check('Looks opens over the select screen: a finger reaches the gear', shown().length > 3 && shown().every(hit), shown().filter((b) => !hit(b)).map((b) => b.textContent).join());
+      check('your fighter stands there in 3D', await until(() => D().what?.body, 60000) && D().what.body.id === 'punk-man', s().noRoom); frames(30);
+      for (const [w, h] of [[360, 640], [640, 360], [844, 390]]) { Object.assign(frame.style, { width: `${w}px`, height: `${h}px` }); await until(() => W().innerWidth === w && Math.abs(s().cam.aspect - w / h) < 0.02, 3000); frames(40); const P = el('fleets').getBoundingClientRect(), N = el('who').getBoundingClientRect(), at = (b) => { const v = s().cam.position.clone().set(...s().bodies[0].spot(b)).project(s().cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }, H = at('Head'), F = at('L_Foot'), free = ([x, y]) => x > 0 && y > 0 && y < N.top + 4 && (w > h ? x < P.left : y < P.top); check(`${w}x${h}: from head to foot beside the panel, over the name`, free(H) && free(F) && F[1] - H[1] > h * 0.22, `${H.map(Math.round)} ${F.map(Math.round)} ${Math.round(P.left)},${Math.round(P.top)} ${Math.round(N.top)}`); }
+      Object.assign(frame.style, { width: '360px', height: '640px' }); await until(() => W().innerWidth === 360, 3000);
+      await tap(gear('jet')); check('a tap puts it on, there and then; the camera goes round to the back', D().slot === 'back' && await until(() => on().jet, 30000) && gear('jet').classList.contains('on') && el('who').textContent === 'SpikeJetpack', `${D().slot} ${el('who').textContent}`); frames(30); check('seen from behind', Math.cos(D().yaw) < -0.5, D().yaw); frames(70); check('then all of him again', D().slot === null && Math.cos(D().yaw) > 0.5, D().yaw);
+      { const y = D().yaw, R = el('room'); for (const [type, x] of [['pointerdown', 100], ['pointermove', 180], ['pointerup', 180]]) R.dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, clientX: x, clientY: 100, pointerId: 9 })); frames(10); check('a drag turns him, and he stays so', D().yaw - y > 0.5, D().yaw - y); }
+      check('kept, the same as on the Characters page', JSON.parse(localStorage.getItem('pointella-outfits'))['punk-man'].gear.join() === 'jet', localStorage.getItem('pointella-outfits'));
+      await tap(el('done')); check('Done: the select screen shows him dressed', el('fleets').hidden && el('room').hidden && await until(() => d().querySelector('.fig.mine img').src.startsWith('data:image/'), 10000), d().querySelector('.fig.mine img').src.slice(0, 60));
+      const bare = await new Promise((r) => { const p = new Image(); p.onload = () => r(p); p.src = '../games/brawl/art/punk-man-stand.webp'; }), pic = d().querySelector('.fig.mine img'); await until(() => pic.complete && pic.naturalWidth, 3000); const dots = (p) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 60; c.height = 66; g.drawImage(p, 0, 0, 60, 66); return g.getImageData(0, 0, 60, 66).data; }, A = dots(bare), B = dots(pic); let more = 0, both = 0; for (let i = 3; i < A.length; i += 4) { if (B[i] > 128 && A[i] < 64) more++; if (A[i] > 128 && B[i] > 128) both++; } check('the same figure in the same place, and the jetpack more', both > 300 && more > 8, `${both} ${more}`);
+      await tap(el('menuLooks')); await until(() => D().what?.body, 20000); await tap(gear('jet')); await until(() => !on().jet, 5000); await tap(el('done')); check('taken off: the first picture again', await until(() => /punk-man-stand/.test(d().querySelector('.fig.mine img').src), 5000)); }
+    await tap(roster('polar-bear')); check('a tap moves the cursor and shows that one; the rival is someone else then', s().ids[0] === 'polar-bear' && s().ids[1] !== 'polar-bear' && roster('polar-bear').classList.contains('p1') && title() === 'Choose your fighter' && tags().startsWith('Bärchen,'), s().ids.join());
+    await tap(roster('punk-man')); await tap(roster('punk-man')); check('tapped again: picked, in a pose; now the rival', title() === 'Choose your rival' && pics().startsWith('punk-man-ready'), `${title()} ${pics()}`);
+    { const was = s().ids[1]; await tap(roster('punk-man')); check('your own fighter cannot be the rival', s().ids[0] === 'punk-man' && s().ids[1] === was && title() === 'Choose your rival'); }
+    for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [1024, 768]]) { Object.assign(frame.style, { width: `${w}px`, height: `${h}px` }); await until(() => W().innerWidth === w, 3000); await until(() => false, 60); const bad = fits('menu'), R = el('ring').getBoundingClientRect(), H = d().querySelector('#menu h1').getBoundingClientRect(); for (const x of d().querySelectorAll('.tag')) { const g = x.ownerDocument.createRange(); g.selectNodeContents(x.lastChild); const q = g.getBoundingClientRect(); if (q.left < 0 || q.right > w || q.bottom > h) bad.push(`${x.textContent} cut`); if (q.left < R.right && R.left < q.right && q.top < R.bottom && R.top < q.bottom) bad.push(`${x.textContent} on the roster`); } if (H.bottom > R.top && H.right > R.left) bad.push('title on the roster'); check(`select screen on ${w} x ${h}: on the screen, big enough, nothing overlaps`, !bad.length, bad.join(' ')); }
+    Object.assign(frame.style, { width: '360px', height: '640px' }); await until(() => W().innerWidth === 360, 3000);
+    await tap(el('undo')); check('back: yours again', title() === 'Choose your fighter' && el('undo').hidden && pics().startsWith('punk-man-stand'));
+    await tap(roster('chance')); check('Random: the cursor runs, then takes one and goes on', await until(() => title() === 'Choose your rival', 8000) && !!s().ids[0] && s().ids[0] !== s().ids[1], s().ids.join());
+    await tap(el('undo')); if (s().ids[0] !== 'punk-man') await tap(roster('punk-man')); /* a tap on the one Random took would pick them already */ await tap(el('go')); if (s().ids[1] !== 'captain') await tap(roster('captain')); await tap(el('levels').querySelector('[data-level="hard"]')); await tap(el('go'));
+    check('Fight: VS, both in their pose', !el('vs').hidden && el('menu').classList.contains('vs') && pics() === 'punk-man-ready.webp,captain-ready.webp' && [...d().querySelectorAll('.fig')].every((f) => { const r = f.getBoundingClientRect(); return r.height > 300 && r.width > 100; }), pics());
+    await tap(roster('delinda')); check('nobody can be picked any more during VS', s().ids.join() === 'punk-man,captain', s().ids.join());
+    let early = false; while (!early && s().menu && !s().error) { if (!s().loading && !s().hyper.ready) early = true; await until(() => false, 50); } check('the round waits until the ships are there, none loads in the fight', !early && s().hyper.ready, String(s().noShips));
+    check('Fight: Spike against Marek', await until(() => !s().menu && !s().loading, 150000) && !s().error && names() === 'Spike,Marek' && el('menu').hidden && !el('top').hidden, `${s().error} ${names()}`);
+    s().hold = true; check('the choice is kept', localStorage.getItem('brawl.fight') === '{"a":"punk-man","b":"captain","level":"hard"}', localStorage.getItem('brawl.fight'));
+    s().run(2); check('the first time it says how to play, and the round waits', !el('how').hidden && s().match.phase === 'intro' && el('call').hidden, s().match.phase);
+    touch(); s().run(0.3); check('a touch: Round 1, and it was no punch', el('how').classList.contains('gone') && el('call').textContent === 'Round 1' && !s().seen.some((e) => e.type === 'tap'), el('call').textContent);
+    s().run(1); check('then Fight', s().match.phase === 'fight' && el('call').textContent === 'Fight', el('call').textContent);
+    let n = 0; while (!s().happened.some((e) => e.kind === 'hit' && e.who === 0) && n++ < 40) s().run(0.5);
+    check('do nothing and the rival comes and hits you', s().bout.me.hp < RULE.full && d().querySelectorAll('.left p i.on').length < 12, s().bout.me.hp); check('what the rival does is not told as yours', el('combo').hidden, el('combo').textContent);
+    s().bout.me.hp = 1; n = 0; while (!s().bout.over && n++ < 60) s().run(0.5); check('no health: K.O., a round for the rival', s().bout.over?.who === 1 && el('call').textContent === 'K.O.' && s().match.wins.join() === '0,1' && d().querySelectorAll('.right .won i.on').length === 1, `${JSON.stringify(s().bout.over)} ${el('call').textContent}`);
+    n = 0; while (s().match.phase === 'end' && n++ < 20) s().run(0.5); check('Round 2 with full health', s().match.round === 2 && s().bout.me.hp === RULE.full && s().bout.rival.hp === RULE.full, s().match.round);
+    s().run(1.3); still(); touch(); s().run(0.6); check('your punch ends it: one each', s().match.wins.join() === '1,1', `${s().match.wins} ${s().bout.rival.hp}`);
+    n = 0; while (s().match.phase !== 'fight' && n++ < 30) s().run(0.3); still(); touch(); n = 0; while (s().match.phase !== 'done' && n++ < 40) s().run(0.3);
+    const E = () => el('ending'), said = () => E().querySelector('.won').textContent.replace(/\s+/g, ' ').trim();
+    const finger = (dx = 0, dy = 0, on = E()) => { for (const [type, k] of [['pointerdown', 0], ['pointermove', 1], ['pointerup', 1]]) on.dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, cancelable: true, clientX: 200 + dx * k, clientY: 300 + dy * k, pointerId: 7, pointerType: 'touch', isPrimary: true })); };
+    const settled = () => { for (const m of E().getAnimations({ subtree: true })) try { m.finish(); } catch { /* the blinking has no end */ } }; // a slow machine is still sliding the words in
+    // where someone is on the screen: the bone in dots of the page
+    const seen = (i, bone) => { const p = s().bodies[i].spot(bone), v = s().cam.position.clone().set(...p).project(s().cam); return [(v.x + 1) / 2 * W().innerWidth, (1 - v.y) / 2 * W().innerHeight]; };
+    const words = (sel) => [...E().querySelectorAll(sel)].filter((x) => x.offsetParent).map((x) => { const r = x.ownerDocument.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); });
+    check('two rounds: the winner by name, rounds, time and best combo; keys and bars are gone, no box', !E().hidden && /^Spike ?Wins/.test(said()) && said().includes('2 : 1') && /[1-9]\d* hits?/.test(said()) && el('top').hidden && !el('result') && E().querySelectorAll('button').length === 1, said());
+    finger(); check('the last punches do not skip it', !s().menu && s().end?.stage === 'pose');
+    for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [1024, 768]]) {
+      Object.assign(frame.style, { width: `${w}px`, height: `${h}px` }); await until(() => W().innerWidth === w && s().cam.aspect.toFixed(1) === (w / h).toFixed(1), 3000); s().run(2.5); settled();
+      const [x, y] = seen(0, 'Head'), R = words('.won b, dl, footer span, #toMenu'), over = R.some((r) => x > r.left - 10 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 10), cut = R.some((r) => r.left < 0 || r.right > w + 1 || r.top < 0 || r.bottom > h + 1);
+      check(`${w}x${h}: the winner's face is in the picture, no word on it, no word cut`, x > w * 0.1 && x < w * 0.95 && y > 0 && y < h * 0.6 && !over && !cut, `${x.toFixed()} ${y.toFixed()} ${over} ${cut} ${R.map((r) => [r.left, r.right, r.top, r.bottom].map(Math.round)).join(' ')}`);
+    }
+    Object.assign(frame.style, { width: '360px', height: '640px' }); await until(() => W().innerWidth === 360, 3000);
+    { await s().wear(0, { gear: ['visor', 'blade', 'jet'] }); s().run(0.5); const w = s().bodies[0].c.outfit.worn; let hung = 0; for (const o of [w.visor, w.blade, w.jet]) { let p = o; while (p && p !== s().bodies[0].c.place) p = p.parent; if (p && p.visible) hung++; } check('dressed, the winner still wears it all in the pose', hung === 3 && s().end.stage === 'pose', `${hung} ${s().noGear}`); await s().wear(0, null); }
+    finger(); check('won: a tap brings the next rival, over VS', s().menu && !el('vs').hidden && E().hidden && s().ids[0] === 'punk-man' && s().ids[1] !== 'captain', s().ids.join());
+    check('and the fight with them starts from the beginning', await until(() => !s().menu && !s().loading, 150000) && s().match.round === 1 && s().match.wins.join() === '0,0' && s().bout.me.hp === RULE.full && !s().end && !el('top').hidden && el('how').hidden, s().error);
+    const lose = () => { let k = 0; while (!s().end && k++ < 400) { if (s().match.phase === 'fight' && !s().bout.over) s().bout.me.hp = Math.min(s().bout.me.hp, 0.5); s().run(0.3); } };
+    lose(); s().run(1); check('lost: the rival poses', s().end?.stage === 'pose' && s().match.won === 1 && !/^Spike/.test(said()), said());
+    finger(); s().run(1.6); settled();
+    { const ask = E().querySelector('.ask'), [hx, hy] = seen(1, 'Head'), r = ask.getBoundingClientRect(); check('a tap, and "Continue?" counts down from 9, the winner clear of it', ask.offsetParent && ask.textContent === 'Continue?8' && E().querySelector('.won').offsetParent === null && !(hx > r.left && hx < r.right && hy < words('#left')[0].bottom), `${ask.textContent} ${hx.toFixed()} ${hy.toFixed()}`); }
+    const rival = s().ids[1]; finger(); check('a tap: the same fight once more', E().hidden && !s().menu && s().ids[1] === rival && s().match.round === 1 && s().match.wins.join() === '0,0' && s().bodies[0].c.place.visible);
+    lose(); s().run(1); finger(-120, 0); check('a swipe goes to the select screen', s().menu && !el('menu').hidden && E().hidden && title() === 'Choose your fighter');
+    await tap(el('go')); await tap(roster('captain')); await tap(el('go')); await until(() => !s().menu && !s().loading, 150000); lose(); s().run(ENDING.pose + 0.2); check('do nothing: it counts by itself', s().end?.stage === 'count');
+    s().run(10.2); check('at 0: Game over', E().querySelector('.ask b').textContent === 'Game over' && !el('left').offsetParent, `${s().end?.stage} ${s().end?.left}`); s().run(2.2); check('then the select screen', s().menu && !el('menu').hidden);
+    await tap(el('go')); await tap(roster('captain')); await tap(el('go')); await until(() => !s().menu && !s().loading, 150000);
+    await tap(el('back')); check('Menu goes back to the select screen, the fight stands still', !el('menu').hidden && s().menu && title() === 'Choose your fighter'); await tap(el('go')); await tap(roster('polar-bear')); await tap(el('levels').querySelector('[data-level="train"]')); await tap(el('go'));
+    check('Practice with Bärchen: he is loaded, no clock', await until(() => !s().menu && !s().loading && s().bodies[1].id === 'polar-bear', 150000) && names() === 'Spike,Bärchen' && el('clock').hidden && !s().match, `${s().error} ${names()}`);
+    check('no errors on the page', !frameErrors(frame)?.length, String(frameErrors(frame)));
+    // from the Aerie: your commander, in what they own (games/lms/brawl-door.js)
+    localStorage.setItem('pointella-outfits', '{"polar-bear":{"gear":["eye"]}}'); frame.src = `${brawlUrl({ who: 'mechanic', outfit: { gear: ['jet'], scheme: 'own', glow: 'scheme' } })}&voice=0&px=0.5&seed=5`;
+    check('from the Aerie: the menu with your commander picked', await until(() => s()?.menu && el('leave') && !el('leave').hidden, 60000) && s().ids[0] === 'mechanic' && roster('mechanic').classList.contains('p1'), s()?.ids?.join());
+    await tap(el('go')); if (s().ids[1] !== 'polar-bear') await tap(roster('polar-bear')); await tap(el('go')); check('Nova wears only the owned jetpack, the rival nothing', await until(() => !s().menu && !s().loading, 150000) && !!s().bodies[0].c.outfit.worn.jet && !s().bodies[1].c.outfit.worn.eye, `${s().error} ${s().noGear}`);
+  } finally { KEYS.forEach((k, i) => (kept[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]))); }
+} catch (e) { check('the test ran to its end', false, e?.stack ?? e); }
+t.done();
+</script>

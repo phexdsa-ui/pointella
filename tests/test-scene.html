@@ -22,7 +22,7 @@
 <iframe id="stage" title="story scene"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
-import { makeScene, TALK, TALK_BOSS, TALK_CORE, TALK_STORY, STORY_BEATS } from '../src/story/scene.js';
+import { makeScene, nearestFull, TALK, TALK_BOSS, TALK_CORE, TALK_STORY, STORY_BEATS } from '../src/story/scene.js';
 import { SHIPS as SHIP_LIST, SHIP_TEAMS } from '../src/ships/ships.js';
 import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -47,6 +47,11 @@ try {
   check('the number of ships said is the number flying', many.every((x) => !x.lines.some((l) => l.text.includes('{n}'))) && many.filter((x) => /\d/.test(x.lines[0].text)).every((x) => x.lines[0].text.includes(String(x.ships.length))));
   const fixed = makeScene({ seed: 3, cast, ships, left: cast[0], right: cast[1], count: 2 });
   check('a person or the number of ships can be fixed', fixed.left === cast[0] && fixed.right === cast[1] && fixed.ships.length === 2);
+
+  const fly = [['far', 0.9], ['light', 0.1], ['near', 0.2], ['mid', 0.5], ['near', 0.8]].map(([ship, depth]) => ({ ship, depth })), hasFull = (id) => id !== 'light';
+  const fulls = (max, l = fly) => [...nearestFull(l, hasFull, max)].join();
+  check('full models: the nearest ships that have one, each once, no more than asked', fulls(2) === 'near,mid' && fulls(Infinity) === 'near,mid,far' && fulls(0) === '', `${fulls(2)} | ${fulls(Infinity)}`);
+  check('without a depth (a fight): in their order', fulls(2, fly.map(({ ship }) => ({ ship }))) === 'far,near');
 
   section('the generator: a boss scene');
   const bosses = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name }));
@@ -84,12 +89,12 @@ try {
 
   section('the page');
   const started = performance.now();
-  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4&speed=3&look=dots`; // all in dots here; the textured two at the end
-  check('the scene loads', await until(() => s()?.ready || s()?.error, 150000), s()?.error);
+  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4&speed=3&look=dots&full=0`; // all in dots here; the textured two at the end; the full ships have a section of their own
+  check('the scene loads', await until(() => s()?.ready || s()?.error, 400000), s()?.error);
   const fsCalls = [], fsExits = []; // no real full screen in a test: it would cover the runner (CLAUDE.md)
   frame.contentWindow.Element.prototype.requestFullscreen = function () { fsCalls.push(this.tagName); return Promise.reject(new Error('no fullscreen in a test')); };
   d().exitFullscreen = () => { fsExits.push(1); return Promise.resolve(); };
-  check('in under 30 s here', (performance.now() - started) / 1000 < 30, ((performance.now() - started) / 1000).toFixed(1));
+  check('in under 90 s here (GitHub\'s machines without a graphics chip: up to 42)', (performance.now() - started) / 1000 < 90, ((performance.now() - started) / 1000).toFixed(1));
   check('the progress showed its steps and went away', ['Downloading', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
   const S = s().scene;
   check('the people asked for, left and right', S.left === cast[0] && S.right === cast[1]);
@@ -101,7 +106,7 @@ try {
   check('one frame in the bottom left, one in the bottom right', fl.left - st.left < 20 && st.right - fr.right < 20 && st.bottom - fl.bottom < 20 && st.bottom - fr.bottom < 20, `${fl.left} ${fr.right} ${fl.bottom}`);
   check('the chat log between them, a bit less high than the frames, at their bottom', lg.left >= fl.right - 1 && lg.right <= fr.left + 1 && lg.width > 250 && lg.height < fl.height * 0.9 && lg.height > fl.height * 0.6 && Math.abs(lg.bottom - fl.bottom) < 2, `${fl.right} ${lg.left} ${lg.right} ${fr.left} ${lg.height} ${fl.height}`);
   check('no speech bubble', !d().getElementById('say'));
-  check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
+  check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 120000));
   check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 15), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
 
   section('full screen');
@@ -124,33 +129,42 @@ try {
   delete d().fullscreenElement;
 
   section('the talk');
-  await until(() => s().typing, 10000);
-  const i0 = s().line, side0 = S.lines[i0].side, other = side0 === 'left' ? 'right' : 'left';
-  check('a line comes letter by letter', await until(() => s().shown > 0 && s().shown < S.lines[i0].text.length, 10000), `${s().line} ${s().shown}`);
-  check(`the one talking (${side0}) is lit`, d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking'));
+  // all read in one moment, while a line is being typed: on a slow machine the next line may start between two reads
   const newest = () => d().querySelector('#log > div:last-child');
-  check('a line in the log for each line said so far', d().querySelectorAll('#log > div').length === i0 + 1, d().querySelectorAll('#log > div').length);
-  check('the newest line names them, in their side\'s colour', newest().querySelector('b').textContent === RIGGED[S[side0]].title && newest().classList.contains(`side-${side0}`));
-  await until(() => s().line !== i0 || !s().typing, 15000); // that line said (a slow machine may already be on the next)
+  let at0 = null;
+  await until(() => {
+    const i = s().line, line = S.lines[i]; if (!s().typing || !line || !(s().shown > 0 && s().shown < line.text.length)) return false;
+    const other = line.side === 'left' ? 'right' : 'left', on = (k) => d().getElementById(k).classList.contains('talking');
+    at0 = { i, side: line.side, other, lit: on(line.side) && !on(other), rows: d().querySelectorAll('#log > div').length, name: newest().querySelector('b').textContent, tinted: newest().classList.contains(`side-${line.side}`) };
+    return true;
+  }, 60000);
+  check('a line comes letter by letter', !!at0, `${s().line} ${s().shown}`);
+  const i0 = at0.i, side0 = at0.side, other = at0.other;
+  check(`the one talking (${side0}) is lit`, at0.lit);
+  check('a line in the log for each line said so far', at0.rows === i0 + 1, at0.rows);
+  check('the newest line names them, in their side\'s colour', at0.name === RIGGED[S[side0]].title && at0.tinted, at0.name);
+  await until(() => s().line !== i0 || !s().typing, 60000); // that line said (a slow machine may already be on the next)
   const J = s().jawByLine[i0];
   // the widest of their lines so far: with a frame or two a second one line shows too few of its mouth shapes
   const widest = () => Math.max(...s().jawByLine.map((j, i) => (j && S.lines[i].side === side0 ? j[side0] : 0)));
-  check('their jaw moves while the words come', await until(() => widest() > 0.3, 60000), widest().toFixed(2));
+  check('their jaw moves while the words come', await until(() => widest() > 0.3, 300000), widest().toFixed(2));
   check('the other one keeps still', J[other] === 0, J[other].toFixed(2));
   section('the ships');
   check('4 ships, as asked', s().flights.length === 4);
-  const x0 = s().flights.map((f) => f.x); await wait(800);
-  check('they fly', s().flights.every((f, i) => Math.abs(f.x - x0[i]) > 0.5), s().flights.map((f, i) => (f.x - x0[i]).toFixed(1)).join(' '));
-  check('some are on screen', await until(() => s().flights.some((f) => f.seen), 20000));
+  const x0 = s().flights.map((f) => f.x);
+  check('they fly', await until(() => s().flights.every((f, i) => Math.abs(f.x - x0[i]) > 0.5), 60000), s().flights.map((f, i) => (f.x - x0[i]).toFixed(1)).join(' '));
+  check('some are on screen', await until(() => s().flights.some((f) => f.seen), 120000));
   check('all in the sky above the frames', s().flights.every((f) => f.sy > 0.05 && f.sy < s().skyBottom), s().flights.map((f) => f.sy.toFixed(2)).join(' ') + ' < ' + s().skyBottom.toFixed(2));
 
   section('taps');
   await tap(d().getElementById('auto'));
   check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('on'));
-  if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 3000); }
-  await tap(d().getElementById('log'));
-  const L = S.lines[s().line];
-  check('a tap: the whole line at once', await until(() => !s().typing, 2000) && newest().querySelector('.text').textContent === L.text, newest().querySelector('.text').textContent);
+  // the click in the same moment the line is seen being typed: during a touch of 30 ms a slow machine draws a picture, which
+  // can end the line by itself, and the tap then starts the next one
+  let L = null, whole = false;
+  if (!s().typing) await tap(d().getElementById('log'));
+  await until(() => { if (!s().typing) return false; L = S.lines[s().line]; d().getElementById('log').click(); whole = s().shown === L.text.length; return true; }, 60000);
+  check('a tap: the whole line at once', whole && await until(() => !s().typing, 60000) && newest().querySelector('.text').textContent === L?.text, `${s().line} ${s().shown}: ${newest().querySelector('.text').textContent}`);
   check('the typing dot goes', !newest().querySelector('.typing'));
   const n = S.lines.length, at = s().line, at1 = (at + 1) % n; await wait(2500);
   check('Auto off: it waits', s().line === at);
@@ -170,16 +184,16 @@ try {
   check('older lines dimmer than the newest', d().querySelectorAll('#log > div.new').length === 1 && newest().classList.contains('new'));
   log.scrollTop = 0; await wait(100);
   check('it can be scrolled back to the first line', log.scrollTop === 0 && log.querySelector('div').getBoundingClientRect().top >= log.getBoundingClientRect().top - 1);
-  const before = s().line; await until(() => !s().typing, 5000);
+  const before = s().line; await until(() => !s().typing, 60000);
   await tap(d().getElementById('auto'));
-  check('tap Auto again: it goes on by itself', s().auto && await until(() => s().line !== before, 15000), s().line);
+  check('tap Auto again: it goes on by itself', s().auto && await until(() => s().line !== before, 60000), s().line);
 
   section('upright');
   frame.style.width = '360px'; frame.style.height = '640px'; await wait(400);
   const up = d().getElementById('stage').getBoundingClientRect();
   check('the stage stays wide, the width of the phone', Math.abs(up.width / up.height - 16 / 9) < 0.02 && Math.abs(up.width - 360) < 2, `${up.width}x${up.height}`);
   check('a hint to turn the phone', getComputedStyle(d().getElementById('turn')).display !== 'none' && d().getElementById('turn').getBoundingClientRect().top >= up.bottom);
-  const f0 = s().frames; check('still drawn', await until(() => s().frames > f0 + 3, 10000));
+  const f0 = s().frames; check('still drawn', await until(() => s().frames > f0 + 3, 60000));
   frame.style.width = '640px'; frame.style.height = '360px'; await wait(400);
 
   section('a boss fight');
@@ -187,58 +201,58 @@ try {
   check('Boss fight is off in a scene of ships flying past', !d().getElementById('boss').classList.contains('on') && !bz() && d().getElementById('bossbar').hidden);
   await tap(d().getElementById('boss'));
   check('tap Boss fight: a boss scene', s().mode === 'boss' && d().getElementById('boss').classList.contains('on') && s().scene.mode === 'boss');
-  check('it loads and plays', await until(() => s().ready && bz()?.frames > 3, 150000), s().error);
+  check('it loads and plays', await until(() => s().ready && bz()?.frames > 3, 400000), s().error);
   const BS = s().scene;
   check('the boss bar names the monster', !d().getElementById('bossbar').hidden && d().querySelector('#bossbar .who').textContent === MONSTERS[BS.boss.id].name.toUpperCase());
   check('its health in 20 dots, all lit', d().querySelectorAll('#bossbar .bar i').length === 20 && bz().hp > 0.9);
   check('a battle for every ship', bz().battles.length === BS.ships.length && BS.ships.length >= 3);
   const ring = () => s().flights.map((f) => f.x.toFixed(2)).join(' ');
-  const r0 = ring(); await wait(600);
-  check('the ships circle the boss', ring() !== r0);
-  check('they fight it: it is hit', await until(() => bz().hits > 2, 40000), bz().hits);
-  check('it fights back: ships are hit', await until(() => bz().struck > 0, 40000), bz().struck);
-  check('its health goes down, and its bar with it', await until(() => bz().hp < 0.9, 40000) && d().querySelectorAll('#bossbar .bar i.on').length < 20, `${bz().hp.toFixed(2)} ${d().querySelectorAll('#bossbar .bar i.on').length}`);
+  const r0 = ring();
+  check('the ships circle the boss', await until(() => ring() !== r0, 60000));
+  check('they fight it: it is hit', await until(() => bz().hits > 2, 300000), bz().hits);
+  check('it fights back: ships are hit', await until(() => bz().struck > 0, 300000), bz().struck);
+  check('its health goes down, and its bar with it', await until(() => bz().hp < 0.9, 300000) && d().querySelectorAll('#bossbar .bar i.on').length < 20, `${bz().hp.toFixed(2)} ${d().querySelectorAll('#bossbar .bar i.on').length}`);
   check('the boss is in the sky between the top bar and the frames', (() => { const v = s().bossAt; return v && v.y > 0.15 && v.y < s().skyBottom && v.x > 0.1 && v.x < 0.9; })(), JSON.stringify(s().bossAt));
   await tap(d().getElementById('boss'));
-  check('tap Boss fight again: ships flying past, no boss', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && d().getElementById('bossbar').hidden);
+  check('tap Boss fight again: ships flying past, no boss', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 400000) && !bz() && d().getElementById('bossbar').hidden);
 
   section('the core boss');
   await tap(d().getElementById('core'));
   check('tap Core boss: a core scene', s().mode === 'core' && d().getElementById('core').classList.contains('on') && !d().getElementById('boss').classList.contains('on'));
-  check('it loads and plays', await until(() => s().ready && s().core && bz()?.name === 'The vault', 200000), s().error);
+  check('it loads and plays', await until(() => s().ready && s().core && bz()?.name === 'The vault', 400000), s().error);
   const CS = s().scene, fls = () => s().flights;
   check('16 ships, two teams in their own colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2 && new Set(fls().map((f) => f.teamRGB.map((v) => v.toFixed(2)).join())).size === 2, fls().map((f) => f.team).join(' '));
   check('the bar names the vault', d().querySelector('#bossbar .who').textContent === 'THE VAULT');
   if (s().core.phase === 'approach') {
-    const L0 = fls().filter((f) => f.f.team === 0).map((f) => f.x), R0 = fls().filter((f) => f.f.team === 1).map((f) => f.x); await wait(500);
-    check('they come in: one team from the left, one from the right', s().core.phase !== 'approach' || (fls().filter((f) => f.f.team === 0).every((f, i) => f.x > L0[i]) && fls().filter((f) => f.f.team === 1).every((f, i) => f.x < R0[i])));
+    const L0 = fls().filter((f) => f.f.team === 0).map((f) => f.x), R0 = fls().filter((f) => f.f.team === 1).map((f) => f.x);
+    check('they come in: one team from the left, one from the right', await until(() => s().core.phase !== 'approach' || (fls().filter((f) => f.f.team === 0).every((f, i) => f.x > L0[i]) && fls().filter((f) => f.f.team === 1).every((f, i) => f.x < R0[i])), 60000));
     check('noses on the other fleet: straight across, left team to the right, right team to the left', s().core.phase !== 'approach' || fls().every((f) => f.heading[0] * (f.f.team ? -1 : 1) > 0.99), fls().map((f) => f.heading[0].toFixed(2)).join(' '));
   } else check('they come in from both sides (already in here)', true);
-  check('the vault wakes: its plates open', await until(() => s().core.open > 0.8, 40000), s().core.open);
-  check('they turn on it: every nose on the vault', await until(() => s().core.phase === 'fight' && fls().every((f) => f.facing > 0.95), 40000), fls().map((f) => f.facing.toFixed(2)).join(' '));
+  check('the vault wakes: its plates open', await until(() => s().core.open > 0.8, 300000), s().core.open);
+  check('they turn on it: every nose on the vault', await until(() => s().core.phase === 'fight' && fls().every((f) => f.facing > 0.95), 300000), fls().map((f) => f.facing.toFixed(2)).join(' '));
   { const hx = fls().map((f) => Math.abs(f.heading[0])), front = fls().filter((f) => f.f.slot < 3).map((f) => Math.abs(f.heading[0]));
     check('a real turn, not straight across any more: ward and lances clearly, the fleet on average', front.length === 6 && front.every((x) => x < 0.9) && hx.reduce((a, b) => a + b) / hx.length < 0.93, fls().map((f) => f.heading[0].toFixed(2)).join(' ')); }
   check('a battle for every ship', s().core.battles === 16 && bz().battles.length === 16);
-  check('they hit it, its plates flare', await until(() => bz().hits > 3 && s().core.flares > 3, 60000), `${bz().hits} ${s().core.flares}`);
-  check('it hits back', await until(() => bz().struck > 0, 60000), bz().struck);
+  check('they hit it, its plates flare', await until(() => bz().hits > 3 && s().core.flares > 3, 300000), `${bz().hits} ${s().core.flares}`);
+  check('it hits back', await until(() => bz().struck > 0, 300000), bz().struck);
   check('left team on the left, right team on the right', fls().filter((f) => f.f.team === 0).every((f) => f.x < s().bossX) && fls().filter((f) => f.f.team === 1).every((f) => f.x > s().bossX));
   await tap(d().getElementById('core'));
-  check('tap Core boss again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && !s().core);
+  check('tap Core boss again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 400000) && !bz() && !s().core);
 
   section('a story');
   await tap(d().getElementById('story'));
   check('tap Story: a story scene', s().mode === 'story' && d().getElementById('story').classList.contains('on') && !d().getElementById('core').classList.contains('on'));
-  check('it loads and plays', await until(() => s().ready && s().story && s().scene.mode === 'story', 200000), s().error);
+  check('it loads and plays', await until(() => s().ready && s().story && s().scene.mode === 'story', 400000), s().error);
   const St = () => s().story, SB = s().scene.story.beats, SL = s().scene.lines;
   check('16 ships in two team colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2);
   check('no vault yet, no bar', St().t < SB.appear && d().getElementById('bossbar').hidden);
   check('they come in, noses on each other', await until(() => St().phase === 'arrive' || St().phase === 'standoff', 5000) && fls().every((f) => f.heading[0] * (f.f.team ? -1 : 1) > 0.99), fls().map((f) => f.heading[0].toFixed(2)).join(' '));
-  check('they all come into sight', await until(() => St().t > SB.standoff - 0.5, 60000) && fls().every((f) => f.seen), fls().map((f) => f.seen).join(' '));
+  check('they all come into sight', await until(() => St().t > SB.standoff - 0.5, 300000) && fls().every((f) => f.seen), fls().map((f) => f.seen).join(' '));
   check('the first lines come while they come in', s().line >= 0 && SL[0].at < SB.standoff);
   { const at = s().line; await wait(400); if (!s().typing) { await tap(d().getElementById('log')); check('a tap does not hurry the talk: the lines wait for their moments', s().line === at || SL[s().line].at <= St().t + 0.01, `${at} ${s().line}`); } else check('a tap does not hurry the talk (was typing)', true); }
-  check('facing off: they hold, no battle yet', await until(() => St().phase === 'standoff', 30000) && bz().battles.length === 0);
-  check('the vault appears, growing out of nothing, its bar with it', await until(() => St().phase === 'appear', 30000) && await until(() => !d().getElementById('bossbar').hidden && s().core.open > 0.5, 20000));
-  check('they turn on it: every nose on the vault', await until(() => St().phase === 'fight' && fls().every((f) => f.facing > 0.95), 40000), fls().map((f) => f.facing.toFixed(2)).join(' '));
+  check('facing off: they hold, no battle yet', await until(() => St().phase === 'standoff', 120000) && bz().battles.length === 0);
+  check('the vault appears, growing out of nothing, its bar with it', await until(() => St().phase === 'appear', 120000) && await until(() => !d().getElementById('bossbar').hidden && s().core.open > 0.5, 120000));
+  check('they turn on it: every nose on the vault', await until(() => St().phase === 'fight' && fls().every((f) => f.facing > 0.95), 300000), fls().map((f) => f.facing.toFixed(2)).join(' '));
   check('the talk kept up: the lines up to the turn are said', SL.filter((l) => l.at < SB.turn).length <= s().line + 1, `${s().line}`);
   check('a battle a ship', bz().battles.length === 16);
   // by the scene's own clock: it moves at most 0.1 s a frame, so a slow machine needs minutes for the fight
@@ -247,29 +261,29 @@ try {
   check('the others fight on', fls().filter((f) => !f.blasted).every((f) => f.pivot.visible) && bz().hits > 3);
   check('the vault wins: it never falls', bz().falls === 0 && bz().hp >= 0.3, `${bz().falls} ${bz().hp}`);
   const X0 = fls().map((f) => f.x);
-  check('running, they stop firing at once: no lance left on, no new shots', await until(() => St().phase === 'flee', 60000) && await (async () => { await wait(100); const n = bz().battles.map((b) => b.battle.shots[0]); await wait(1500); return bz().battles.every((b, i) => !b.battle.beams.some((x) => x.si === 0) && b.battle.shots[0] === n[i]); })());
-  check('they run: tails on the vault, out past their own edge', await until(() => St().phase === 'flee', 60000) && await until(() => fls().every((f) => f.facing < 0), 15000)
+  check('running, they stop firing at once: no lance left on, no new shots', await until(() => St().phase === 'flee', 300000) && await (async () => { await wait(100); const n = bz().battles.map((b) => b.battle.shots[0]); await wait(1500); return bz().battles.every((b, i) => !b.battle.beams.some((x) => x.si === 0) && b.battle.shots[0] === n[i]); })());
+  check('they run: tails on the vault, out past their own edge', await until(() => St().phase === 'flee', 300000) && await until(() => fls().every((f) => f.facing < 0), 60000)
     && fls().every((f, i) => f.blasted || (f.f.team ? f.x > X0[i] : f.x < X0[i])), fls().map((f) => f.facing.toFixed(2)).join(' '));
-  check('gone: out of sight, the battles over', await until(() => St().phase === 'gone', 40000) && await until(() => fls().every((f) => f.blasted || !f.seen), 10000) && bz().battles.length === 0, fls().map((f) => f.seen).join(' '));
-  check('every line said, in its moment', await until(() => s().line === SL.length - 1, 20000), `${s().line}`);
-  check('then it plays again', await until(() => St() && St().t < 3 && s().line < 2, 60000));
+  check('gone: out of sight, the battles over', await until(() => St().phase === 'gone', 300000) && await until(() => fls().every((f) => f.blasted || !f.seen), 60000) && bz().battles.length === 0, fls().map((f) => f.seen).join(' '));
+  check('every line said, in its moment', await until(() => s().line === SL.length - 1, 120000), `${s().line}`);
+  check('then it plays again', await until(() => St() && St().t < 3 && s().line < 2, 300000));
   await tap(d().getElementById('story'));
-  check('tap Story again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && !s().story);
+  check('tap Story again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 400000) && !bz() && !s().story);
 
   section('a new scene');
   await tap(d().getElementById('new'));
   check('tap New scene: another one', s().scene.seed !== S.seed && !s().ready);
-  check('it loads and plays', await until(() => s().ready && s().line === 0, 150000), s().error);
-  check('both people drawn', await until(() => ['left', 'right'].every((k) => s().people[k].who === s().scene[k] && s().people[k].frames > 3), 30000));
+  check('it loads and plays', await until(() => s().ready && s().line === 0, 400000), s().error);
+  check('both people drawn', await until(() => ['left', 'right'].every((k) => s().people[k].who === s().scene[k] && s().people[k].frames > 3), 120000));
   check('its ships fly', s().flights.length === s().scene.ships.length);
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
 
   section('the textured characters (Phex: "can we use the two with texture in the scene?")');
   const TEX = cast.filter((id) => RIGGED[id].texture);
-  frame.src = '../games/scene.html?seed=3&ships=3';
+  frame.src = '../games/scene.html?seed=3&ships=3&full=0';
   const fresh = (k) => { try { return frame.contentWindow.location.search.includes(k) && (s()?.ready || s()?.error); } catch { return false; } };
-  check('a scene loads', await until(() => fresh('seed=3&ships=3') && s().scene.seed === 3, 200000), s()?.error);
+  check('a scene loads', await until(() => fresh('seed=3&ships=3') && s().scene.seed === 3, 400000), s()?.error);
   check('its two people are two of the textured ones', s().scene.left !== s().scene.right && [s().scene.left, s().scene.right].every((id) => TEX.includes(id)), `${s().scene.left} ${s().scene.right}`);
   for (const k of ['left', 'right']) {
     const P = s().people[k], el = d().getElementById(k);
@@ -277,12 +291,27 @@ try {
     check(`${k}: with its highlight dots and a jaw that can move`, P.count > 300 && P.jawDots > 15, `${P.count} ${P.jawDots}`);
     check(`${k}: the camera on the face: the nose in the frame's upper half`, (() => { const v = P.view, n = P.nose; const f = v.focal ?? 1; return n[1] > 0 && Array.isArray(v.target) && Math.abs(v.target[1] - n[1]) < 0.5; })(), JSON.stringify(P.nose));
   }
-  check('both drawn frame after frame', await until(() => ['left', 'right'].every((k) => s().people[k].frames > 5), 30000));
+  check('both drawn frame after frame', await until(() => ['left', 'right'].every((k) => s().people[k].frames > 5), 120000));
   const talker = () => s().scene.lines[s().line]?.side;
-  check('the one talking moves the jaw (the textured model\'s chin and lower lip)', await until(() => s().typing && s().people[talker()].jaw > 0.05 && s().people[talker()].uJaw.value > 0.05, 20000), `${talker()} ${s().people[talker()]?.jaw}`);
-  check('the one listening keeps it shut', await until(() => s().typing && s().people[talker() === 'left' ? 'right' : 'left'].uJaw.value === 0, 10000));
-  frame.src = `../games/scene.html?seed=3&ships=3&look=dots&left=${TEX[0]}&right=${TEX[1]}`;
-  check('?look=dots: the same two in dots', await until(() => fresh('look=dots'), 200000) && ['left', 'right'].every((k) => !s().people[k].textured && s().people[k].count > 5000 && d().getElementById(k).querySelector('canvas.tex').hidden));
+  check('the one talking moves the jaw (the textured model\'s chin and lower lip)', await until(() => s().typing && s().people[talker()].jaw > 0.05 && s().people[talker()].uJaw.value > 0.05, 120000), `${talker()} ${s().people[talker()]?.jaw}`);
+  check('the one listening keeps it shut', await until(() => s().typing && s().people[talker() === 'left' ? 'right' : 'left'].uJaw.value === 0, 60000));
+  frame.src = `../games/scene.html?seed=3&ships=3&full=0&look=dots&left=${TEX[0]}&right=${TEX[1]}`;
+  check('?look=dots: the same two in dots', await until(() => fresh('look=dots'), 400000) && ['left', 'right'].every((k) => !s().people[k].textured && s().people[k].count > 5000 && d().getElementById(k).querySelector('canvas.tex').hidden));
+  section('full models (Phex: "didnt we do that all to havr nice scenes and videos?")');
+  const HAVE = ships.filter((id) => SHIPS[id].full).sort((a, b) => SHIPS[a].full - SHIPS[b].full), NONE = ships.find((id) => !SHIPS[id].full), [F1, F2] = HAVE; // the smallest, quick to load
+  const open = async (k, id) => { frame.src = `../games/scene.html?look=dots&left=${cast[0]}&right=${cast[1]}&${k}&seed=${id}`; return until(() => fresh(`${k}&seed=${id}`), 400000); };
+  const kinds2 = () => s().flights.map((f) => `${f.f.ship}:${f.ship.full ? 'full' : 'light'}`).join();
+  check('?full=1: every ship that has a full model flies in it, the other in its only one', await open(`full=1&parade=${F1},${NONE},${F2}`, 11) && !s().error && kinds2() === `${F1}:full,${NONE}:light,${F2}:full`, s().error ?? kinds2());
+  const faces = s().flights[0].ship.detail.faces;
+  check('they fly', await (async () => { const x = s().flights.map((f) => f.x); return until(() => s().flights.every((f, i) => f.x !== x[i]), 120000); })());
+  const metal = (f) => { let any = false, ok = true; f.body.traverse((o) => { if (o.isMesh && o.material?.metalnessMap) { any = true; ok &&= !!o.material.envMap; } }); return !any || ok; };
+  check('metal hulls mirror their surroundings, as on the ships page', s().flights.every(metal));
+  let freed = 0; s().flights[0].ship.model.traverse((o) => { if (o.isMesh) o.material.addEventListener('dispose', () => freed++); });
+  await tap(d().getElementById('boss'));
+  check('the next scene gives back the full models it does not need', await until(() => s().ready && s().mode === 'boss', 400000) && (freed > 0 || s().flights.some((f) => f.f.ship === F1)), freed);
+  check('?full=0: the light copies, with fewer faces', await open(`full=0&parade=${F1}`, 12) && kinds2() === `${F1}:light` && s().flights[0].ship.detail.faces < faces, `${kinds2()} ${s().flights[0]?.ship.detail.faces} < ${faces}`);
+  const phone = matchMedia('(pointer: coarse)').matches;
+  check(`nothing asked: ${phone ? 'light on a phone' : 'full on a computer'}`, await open(`parade=${F1}`, 13) && kinds2() === `${F1}:${phone ? 'light' : 'full'}`, kinds2());
   const errors2 = frameErrors(frame);
   check('no errors in the page', errors2.length === 0, errors2.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.message); }

@@ -50,7 +50,8 @@ again, Turn, Highlights, Battle or a name stops it.
 
 Phex (2026-12-23): "are we showing the full quality ships in the test or lighter copies?", then "yes I want the test with the full
 modules too", to see which ones scenes should use: "the low quality are probably perfect for the battle map - but for scenes ... we
-maybe use the high ones. lets see". Not decided yet; everything still uses the light copies.
+maybe use the high ones. lets see". Then, the same day: "didnt we do that all to havr nice scenes and videos?" So the story scene and
+recorded videos fly the full models ([story-scene.md](story-scene.md), "Full models"); the game and the apps stay on the light copies.
 
 | | Light copy | Full model |
 | --- | --- | --- |
@@ -196,6 +197,14 @@ looks, four ships each:
 | Terran (graphite, teal) | Mothership (`mothership`: a ring station, spire, glowing core) | Heavy cruiser (`heavy-cruiser`) | Slim destroyer (`slim-destroyer`: one engine, the lance between twin prongs) | Dart (`dart`) |
 | Alien (plum chitin, violet) | Hive seed (`alien-mothership`) | Alien cruiser (`alien-cruiser`) | Alien destroyer (`alien-destroyer`) | Alien dart (`alien-dart`, a manta) |
 | Dice (ivory, gold, amber) | Dice mothership (`dice-mothership`: a D20 core in rings of dice) | Dice cruiser (`dice-cruiser`) | Dice destroyer (`dice-destroyer`) | Dice dart (`dice-dart`: a D4 with two cube engines) |
+
+**Made with Rodin.** The heavy cruiser is a new model from the same picture since 2026-12-23, made by Phex on
+Hyper3D Rodin's website (Gen-2.5 Max, GLB, 4K, PBR; Phex: "cruiser can go in yes"): darker worn metal, deeper
+panels, and a full model too. `tools/model-kit/rodin-ship.mjs` makes the three files. Rodin gives the lights as a
+file of their own; the tool paints them into the colour as ice blue, so they take the team's colour like the
+other ships' lights. `rodin: true` in `ships.js` is for the page's credit line. Its edges are many, so its highlights
+start at sharper, longer ones (`angle` 1.1, `minLen` 2.4). The battle map in Last Man Standing still
+draws the older model's light copy: at that size nobody sees the difference (a choice).
 
 Choices made while building, for Phex to confirm: the weapons (motherships and
 cruisers ward, destroyers lance, darts darts), the names.

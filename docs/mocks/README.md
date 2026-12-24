@@ -83,6 +83,8 @@ scaled down JPEGs of the originals.
 
 - [start-screen.jpg](games/start-screen.jpg): Herd Guard's start screen,
   the pattern for game start cards.
+- [brawl-end.jpg](games/brawl-end.jpg): three ends of a Brawl fight, made from the game; Phex picked
+  "A, then B" ([../brawl.md](../brawl.md), "The end of a fight"). Built.
 - [faces-4.jpg](games/faces-4.jpg): the built-in faces.
 - [error-bubble.jpg](app/error-bubble.jpg): the floater's "I tripped over an
   error" bubble. [update-progress.jpg](app/update-progress.jpg): the update
@@ -92,6 +94,8 @@ scaled down JPEGs of the originals.
 
 Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md)).
 
+- [start-screen.jpg](lms/start-screen.jpg): the start screen of 2026-12-23 as built (a screenshot): Chill,
+  Breach, How to play, and Play going into the galaxy;
 - [motherships.jpg](lms/motherships.jpg): lit dot spheres per team look,
   Frost shield, Ember beaten.
 - [fleets.jpg](lms/fleets.jpg): Darts / Lances / Wards and their effects;
@@ -153,3 +157,5 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
+- [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
+  moments of its film ([../lms/logo.md](../lms/logo.md)). Built.

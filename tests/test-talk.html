@@ -153,7 +153,7 @@ try {
       await tap(button('[data-view="textured"]'));
       check('tap Textured: the textured model loads, its face rigged', await until(() => s().textured?.who === id, 120000) && s().textured.jawVerts > 50 && s().view === 'textured', s().textured?.jawVerts ?? s().error);
       await wait(100);
-      const yNose = s().project(0, 0, 0)[1], yNeck = s().project(0, R.texFace.chin - 0.15, -0.2)[1];
+      const big = R.muzzle ? K : 1, yNose = s().project(0, 0, 0)[1], yNeck = s().project(0, R.texFace.chin - 0.15 * big, -0.2 * big)[1]; // a long muzzle's jaw swings further down (as in the dots, above)
       const r = await only({}, { jawOpen: 0.5 }, yNose, yNeck);
       check('textured: the jaw opening changes only the face between the nose and under the chin', r.ok, r.text);
       const a = s().shot({}), b = s().shot({ jawOpen: 0.5 }); s().release();

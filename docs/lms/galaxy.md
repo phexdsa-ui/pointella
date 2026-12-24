@@ -326,10 +326,10 @@ plan, name)` in `system.js`). Rules 17.
   at once (`{ t: 'galaxy' }`). With no server (`?test`) it stays offline as
   in step 1.
 - **The galaxy is chill mode** (Phex, card 2026-12-19: "Galaxy on for
-  chill"): with a server, Chill on the start screen, Chill world on the
-  Online tab and the `?chill` link (👤's share link) all open the page with
-  `?galaxy`, in the app too. With no server (offline, test pages) Chill is
-  still a chill world of your own. The released game and the app play the
+  chill"): Play on the start screen's Chill tab
+  ([start-screen.md](start-screen.md)) and the `?chill` link (👤's share link)
+  go there, in the app too. Offline it is a galaxy of your own. The faction
+  picked on the start screen says which island is yours. The released game and the app play the
   galaxy on the live server; main's preview page (the site outside `/lms/`)
   on the dev server, with main's code (`galaxyServer`, **choice**). The
   server's old one-world chill match is still there but nothing leads to it.

@@ -174,7 +174,7 @@ export const MONSTER_COLOUR = { kraken: C.lilac, maw: C.coral, wyrm: C.mint, hiv
 const BODY = { kraken: 2.5, maw: 1.35, wyrm: 2.9, hive: 2, spider: 2.6, watcher: 2.1 };
 export function drawMonster(g, kind, x, y, R, t, tx = x, ty = y + R * 4, o = {}) {
   const size = BODY[kind] ?? 2.5, colour = o.rage ? C.bad : MONSTER_COLOUR[kind] ?? C.lilac;
-  if (R * size > 12 && drawBeast(g, kind, x, y, R * size, colour, Math.atan2(ty - y, tx - x), t * (BEASTS[kind]?.speed ?? 1), o.rage ? 0.3 : 0.2)) return;
+  if (R * size > 12 && drawBeast(g, kind, x, y, R * size, colour, Math.atan2(ty - y, tx - x), t * (BEASTS[kind]?.speed ?? 1), o.rage ? 0.3 : 0.2, false, o.calm ?? 1)) return;
   (LOOKS[kind] ?? kraken)(g, x, y, R, t, tx, ty);
 }
 export const drawTreasure = treasure;

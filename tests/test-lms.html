@@ -1458,17 +1458,17 @@ try {
     await until(() => cf.contentWindow?.__lms && cf.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
     const cw = cf.contentWindow, cd = cf.contentDocument;
     safeCapture(cw);
-    const picks = [...cd.querySelectorAll('#modePicks .pt-chip')];
-    check('Setup: Battle, Chill or Breach, Battle lit', picks.map((x) => x.textContent).join() === 'Battle,Chill,Breach' && picks[0].classList.contains('on'));
-    await tap(picks[1], { win: cw });
+    const picks = [...cd.querySelectorAll('#modePicks .pt-tab')];
+    check('the games are the first tabs: Chill, Battle, Breach (a test page opens on Battle)', picks.map((x) => x.textContent).join() === 'Chill,Battle,Breach' && picks[1].classList.contains('on'));
+    await tap(picks[0], { win: cw });
     const G = cw.__lms.g, shownC = (id) => cd.getElementById(id).getClientRects().length > 0;
-    check('a tap on Chill: a chill world, you alone in it (every other seat empty)', G.mode === 'chill' && !G.P(0).away && G.players.filter((p) => p.away).length === G.players.length - 1 && picks[1].getAttribute('aria-checked') === 'true');
-    check('…it says what it is', /no clock, no points/.test(cd.getElementById('teamAbout').textContent));
+    check('a tap on Chill: a chill world, you alone in it (every other seat empty)', G.mode === 'chill' && !G.P(0).away && G.players.filter((p) => p.away).length === G.players.length - 1 && picks[0].getAttribute('aria-selected') === 'true');
+    check('…it says what it is', /no points/.test(picks[0].title));
     // Phex: "chill mode has no player limit. one mode for all"
-    check('…one world for all: no size to pick, the same seats as the server\'s chill world', !shownC('teamPresets') && !shownC('teamRow') && G.players.length === RULES.chillTeam * 4 && /no player limit/.test(cd.getElementById('teamAbout').textContent));
+    check('…one world for all: no size to pick, the same seats as the server\'s chill world', !shownC('teamPresets') && G.players.length === RULES.chillTeam * 4);
     check('…no score, no clock, no fight skills, no help asks; your treasures instead', !shownC('teams') && !shownC('clock') && !shownC('sk-shield') && !shownC('sk-breaker') && !shownC('sk-double') && !shownC('sk-help') && !shownC('cam-target')
       && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && cd.getElementById('found').querySelector('b').textContent === '0');
-    await tap(picks[0], { win: cw });
+    await tap(picks[1], { win: cw });
     check('Battle again: the teams, the clock and the skills are back, and its size picks with the size it had', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found') && shownC('teamPresets') && cw.__lms.g.teamSize === RULES.teamSize);
     cf.remove();
   }
@@ -1496,7 +1496,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 33 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31; Rift Breach jumps hit at both ends, a stopped one half the recharge 32; only fleets hold a Rift ring 33)', RULES_VERSION === 33);
+    check('a rules change: RULES_VERSION is 34 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31; Rift Breach jumps hit at both ends, a stopped one half the recharge 32; only fleets hold a Rift ring 33; flagships changed at home in chill 34)', RULES_VERSION === 34);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;
@@ -1604,7 +1604,7 @@ try {
     const presets = [...sd.querySelectorAll('#teamPresets .pt-chip')];
     check('no slider, no − +: the player picks 4, 10, 25, 50, 100, more dots each', !sd.getElementById('teamN') && !sd.getElementById('teamPlus') && !sd.getElementById('teamMinus') && presets.map((b) => b.textContent).join() === '4,10,25,50,100' && presets.every((b, i) => b.querySelectorAll('.blips i').length === 2 * (i + 1)));
     check('…the one in use is lit (4)', presets.filter((b) => b.classList.contains('on')).map((b) => b.dataset.n).join() === '4' && presets[0].getAttribute('aria-checked') === 'true');
-    S.g.setType(0, S.g.P(0).fleets[2].id, 'dart');
+    for (let k = 0; k < 3 && S.g.P(0).fleets[2].type !== 'dart'; k++) await tap(sd.querySelectorAll('#setup .srow .ty')[2], { win: sw });
     await tap(presets[4], { win: sw });
     check('tap 100: 400 motherships, map ×5, your picks stay', sw.__lms.g.players.length === 400 && sw.__lms.g.R === 24000 && sw.__lms.g.P(0).fleets[2].type === 'dart' && /400 motherships/.test(sd.getElementById('teamAbout').textContent) && presets[4].classList.contains('on'));
     await tap(presets[2], { win: sw });
@@ -1636,10 +1636,10 @@ try {
     await tap(sd.querySelector(`#pickGrid .pick[data-flag="${want}"]`), { win: sw });
     check('tap one: the fleet flies under it, and the setup says what it does', f0.flag === want && sd.getElementById('pick').hidden && row.querySelector('.fg').textContent.includes(FLAGS[want].name) && sd.getElementById('setupAbout').textContent.includes(FLAGS[want].about));
     // Phex: "can we make this a menu with tabs. setup and preview at front page. help and explanations on other tabs"
-    const tabs = [...sd.querySelectorAll('#tabs [data-tab]:not([hidden])')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
+    const tabs = [...sd.querySelectorAll('#tabs .pt-tab:not([hidden])')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
     const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
-    check('the start menu has tabs: Setup first, then How to play, Help and Guide', tabs.map((b) => b.dataset.tab).join() === 'setup,play,help,guide' && tabs[0].classList.contains('on'));
-    check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))) && shown(sd.getElementById('go')));
+    check('the start menu has tabs: the three games, then How to play (Phex: "how to play needs to be per game mode")', tabs.map((b) => b.dataset.mode ?? b.dataset.tab).join() === 'chill,battle,rift,how' && tabs[1].classList.contains('on'));
+    check('…a game shows your faction, the players a team, the fleets, the preview and Start', ['factions', 'teamPresets', 'setup', 'hero'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))) && shown(sd.getElementById('go')));
     // Phex: "can it be that the page takes the wrong size? (start button off screen)" (a phone upright, 412×780 with the browser's bar)
     {
       sf.style.width = '412px'; sf.style.height = '700px';
@@ -1648,33 +1648,32 @@ try {
       check('a phone upright: Start on the screen without scrolling', gb.top >= 0 && gb.bottom <= 700 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
       sf.style.width = ''; sf.style.height = '';
     }
-    check('…and no long texts', !shown(panel('play')) && !shown(panel('help')) && !/tap the map|Bonuses lie|Orbs lie/.test(panel('setup').textContent));
-    await tap(tabs[1], { win: sw });
-    check('How to play: the rules and the ship types, the setup and Start hidden', !shown(sd.getElementById('go')) && shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
-    await tap(tabs[2], { win: sw });
-    check('Help: the controls, the asks, the minimap, bonuses and orbs', shown(panel('help')) && !shown(panel('play')) && ['minimap', 'Bonuses', 'Orbs'].every((w) => panel('help').textContent.includes(w)) && ['boost', 'station', 'defend'].every((k) => panel('help').querySelector(`[data-ic="${k}"]`)));
+    check('…and no long texts', !shown(panel('how')) && !/tap the map|Bonuses lie|Orbs lie/.test(panel('setup').textContent));
+    await tap(tabs[3], { win: sw });
+    check('How to play: the chapters of Battle, the setup and Start hidden', shown(sd.getElementById('guideChips')) && shown(panel('how')) && !shown(panel('setup')) && tabs[3].classList.contains('on') && !tabs[1].classList.contains('on'));
     // Phex: "add some detailed help page presenting each object. same kind together to switch through with
     // some fancy pointella style animation (the last ones we used for the animated die)"
     {
       const GD = sw.__lms.guide, G = await import('../games/lms/guide.js');
-      const gt = sd.querySelector('#tabs [data-tab="guide"]');
-      check('a fourth tab: Guide', !!gt && gt === tabs[3]);
-      await tap(gt, { win: sw });
+      const chapters = [...sd.querySelectorAll('#guideChips [data-group]')], BOOK = GD.groups;
       const stage = sd.getElementById('guideStage'), nm = () => sd.getElementById('guideName').textContent, cnt = () => sd.getElementById('guideCount').textContent;
       const litS = () => { const d = stage.getContext('2d').getImageData(0, 0, stage.width, stage.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 60 && d[i] + d[i + 1] + d[i + 2] > 150) n++; return n; };
       await wait(300);
-      check('the Guide: groups of the same kind as chips', [...sd.querySelectorAll('#guideChips .pt-chip')].map((c) => c.textContent).join() === 'Motherships,Ships,Flagships,Bonuses,Monsters,Orbs,The map' && sd.querySelector('#guideChips .pt-chip.on')?.dataset.group === 'ms');
-      check('…the first object big on the stage, with its name and what it does', litS() > 100 && nm() === 'Your mothership' && /alive/.test(sd.getElementById('guideAbout').textContent) && cnt() === `1 / ${G.GUIDE[0].items.length}`, `${litS()} ${nm()}`);
-      let every = 0, all = 0;
+      check('each chapter a key with its icon and name', chapters.map((c) => c.dataset.group).join() === BOOK.map((x) => x.id).join() && chapters.every((c) => c.textContent.trim() && c.querySelector('.ti canvas')) && ['goal', 'fleets', 'skills', 'ms', 'monsters'].every((id) => BOOK.some((x) => x.id === id)));
+      await tap(chapters.find((c) => c.dataset.group === 'ms'), { win: sw });
+      check('a tap on one opens it', 'open' in sd.getElementById('how').dataset && GD.now.group === 'ms');
+      await until(() => !GD.now.morphing, 3000); await wait(100);
+      check('…the first object big on the stage, with its name and what it does', litS() > 100 && nm() === 'Your mothership' && /alive/.test(sd.getElementById('guideAbout').textContent) && cnt() === `1 / ${BOOK.find((x) => x.id === 'ms').items.length}`, `${litS()} ${nm()}`);
+      let every = 0, all = 0; const poor = [];
       const tc = document.createElement('canvas'); tc.width = 300; tc.height = 200;
-      for (const grp of G.GUIDE) for (const it of grp.items) {
+      for (const grp of BOOK) for (const it of grp.items) {
         all++; const x = tc.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 300, 200);
         it.draw(x, 300, 200, 1.3);
         const d = x.getImageData(0, 0, 300, 200).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 60) n++;
-        if (n > 40 && it.name && it.about.length > 30) every++;
+        if (n > 40 && it.name && it.about.length + (it.steps ?? []).join().length > 30) every++; else poor.push(`${grp.id}/${it.id} ${n} ${it.about.length}`);
       }
-      check(`every object draws, with a name and an explanation (${all})`, every === all && all >= 25, `${every}/${all}`);
-      check('…all three ship types, five flagships, the four team looks', G.GUIDE.find((x) => x.id === 'ships').items.length === 3 && G.GUIDE.find((x) => x.id === 'flags').items.length === 5 && G.GUIDE[0].items.filter((x) => x.id.startsWith('team-')).length === 4);
+      check(`every object draws, with a name and an explanation (${all})`, every === all && all >= 25, poor.join());
+      check('…all three ship types, five flagships, the four team looks', G.GUIDE.find((x) => x.id === 'ships').items.length === 3 && BOOK.find((x) => x.id === 'flags').items.length === 5 && BOOK.find((x) => x.id === 'ms').items.filter((x) => x.id.startsWith('team-')).length === 4);
       await tap(sd.getElementById('guideNext'), { win: sw });
       check('› : the next one of the group, and the dots swarm over', GD.now.index === 1 && GD.now.morphing && cnt().startsWith('2 /') && nm() !== 'Your mothership');
       await wait(G.MORPH_S * 450);
@@ -1684,28 +1683,32 @@ try {
       await wait(100);
       check('…then the new object, alive', !GD.now.morphing && litS() > 100);
       await tap(sd.getElementById('guidePrev'), { win: sw }); await tap(sd.getElementById('guidePrev'), { win: sw });
-      check('‹ walks back round to the last of the group', GD.now.index === G.GUIDE[0].items.length - 1);
-      await tap(sd.querySelector('#guideChips [data-group="ships"]'), { win: sw });
-      check('a chip opens its group at the first', GD.now.group === 'ships' && GD.now.index === 0 && /Darts/.test(nm()) && sd.querySelector('#guideChips .pt-chip.on').dataset.group === 'ships');
+      const before = BOOK[BOOK.findIndex((x) => x.id === 'ms') - 1];
+      check('‹ goes on into the chapter before, at its last page', GD.now.group === before.id && GD.now.index === before.items.length - 1);
+      await tap(sd.getElementById('guideAll'), { win: sw });
+      check('the menu key: all the chapters again', !('open' in sd.getElementById('how').dataset) && shown(sd.getElementById('guideChips')));
+      await tap(sd.querySelector('#guideChips [data-group="flags"]'), { win: sw });
+      const flags = BOOK.find((x) => x.id === 'flags').items, on = (k) => GD.now.group === 'flags' && GD.now.index === k && nm().includes(FLAGS[flags[k].id].name);
+      check('another chapter opens at its first page', on(0) && sd.querySelector('#guideChips .on').dataset.group === 'flags', nm());
       await until(() => !GD.now.morphing, 3000);
       const sb = stage.getBoundingClientRect();
       await drag(stage, { x: sb.left + sb.width * 0.8, y: sb.top + sb.height / 2 }, { x: sb.left + sb.width * 0.2, y: sb.top + sb.height / 2 }, { win: sw });
-      check('a swipe to the left on the stage: the next one', GD.now.index === 1 && /Lances/.test(nm()));
+      check('a swipe to the left on the stage: the next one', on(1));
       await drag(stage, { x: sb.left + sb.width * 0.2, y: sb.top + sb.height / 2 }, { x: sb.left + sb.width * 0.8, y: sb.top + sb.height / 2 }, { win: sw });
       check('…to the right: back', GD.now.index === 0);
-      await tap(sd.querySelector('#guideChips [data-group="monsters"]'), { win: sw });
+      await tap(sd.getElementById('guideAll'), { win: sw }); await tap(sd.querySelector('#guideChips [data-group="monsters"]'), { win: sw });
       await until(() => !GD.now.morphing, 3000); await wait(100);
-      check('the Guide shows the six monsters, each with its treasure\'s points', GD.now.group === 'monsters' && G.GUIDE.find((x) => x.id === 'monsters').items.length === 6 && /\+\d+/.test(nm()) && litS() > 100, nm());
+      check('the Guide shows the six monsters, each with its treasure\'s points', GD.now.group === 'monsters' && BOOK.find((x) => x.id === 'monsters').items.length === 6 && /\+\d+/.test(nm()) && litS() > 100, nm());
       const dots = G.sampleDots(stage);
       check('sampleDots reads a picture back as coloured dots', dots.length > 50 && dots.length <= 700 && dots.every((d) => d.r + d.g + d.b > 150));
     }
-    await tap(tabs[0], { win: sw });
-    check('back to Setup', shown(panel('setup')) && !shown(panel('help')));
+    await tap(tabs[1], { win: sw });
+    check('back to Battle', shown(panel('setup')) && !shown(panel('how')));
     // a phone on its side (Phex's picture: the text pushed the setup off the screen)
     sf.style.width = '820px'; sf.style.height = '390px';
     await wait(200);
     const gb = sd.getElementById('go').getBoundingClientRect(), hb = sd.getElementById('hero').getBoundingClientRect(), rb = sd.getElementById('setup').getBoundingClientRect();
-    check('a phone on its side: the setup in two columns, the preview beside the fleets', hb.left > rb.right - 4 && hb.top < rb.bottom);
+    check('a phone on its side: the setup in two columns, the preview beside the fleets', (hb.left > rb.right - 4 || rb.left > hb.right - 4) && hb.top < rb.bottom);
     check('…and Start on the screen without scrolling', gb.bottom <= 390 && gb.top >= 0 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
     // Phex: "those scrollbars have to go" (a sideways bar over Start on a wide browser window)
     for (const [w, h] of [[878, 602], [820, 390], [412, 700]]) {

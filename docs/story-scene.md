@@ -147,6 +147,23 @@ and after 46 s it plays again (when Auto is on).
 Choices made while building, for Phex to confirm: the words, the timings,
 which ships are blasted and when, the vault winning, the replay.
 
+## Full models
+
+Phex: "didnt we do that all to havr nice scenes and videos?" The ships fly in their
+full models ([ships.md](ships.md), "Light copies and full models") where they have
+one, else in their light copy (most Tripo ships have only that, so the two fleets of
+Core boss and Story look as before). Each takes well over 100 MB of graphics memory, so:
+
+- only the six nearest different ships of a scene (`FULL_MAX`, `nearestFull()`), the
+  rest in light copies;
+- none on a phone (a touch screen as the main pointer);
+- the full models of the scene before are given back before the next one loads;
+- one that does not load is replaced by its light copy.
+
+`?full=1` takes every full model there is (recordings do, [promo.md](promo.md)), `?full=0`
+none. Metal hulls mirror their surroundings now, as on the ships page. Choices made
+while building: six, what counts as a phone, the mirroring.
+
 ## The generator
 
 `src/story/scene.js`, data only: `makeScene({ seed, cast, ships, left,

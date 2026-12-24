@@ -41,17 +41,20 @@ state: everything runs off the clock, so no rule or message changed.
 | Monster | Where it lives | While nobody fights it | Its attack |
 | --- | --- | --- | --- |
 | Crystal spider | eight glowing rifts, one under each foot, a web between | taps a foot, light runs out | a web flies out and tightens, venom rains and smokes |
-| Kraken | a torn hole in space with a glowing lip | arms sway over the edge | an armoured arm rises, slams down, a shockwave |
-| Void maw | turning dust and broken rock | breathes | a whirl drags light and wreckage in, then it swallows |
-| Star wyrm | a nest of glowing dust round its treasure | breathes smoke | a stream of flame sweeps over the fleet |
+| Kraken | a torn hole in space with a glowing lip | arms sway over the edge; now and then it sinks into the hole and rises again | an armoured arm rises, slams down, a shockwave |
+| Void maw | turning dust and broken rock | breathes; a rock comes loose, drifts in and is swallowed with a flash | a whirl drags light and wreckage in, then it swallows |
+| Star wyrm | a nest of glowing dust round its treasure | breathes smoke, lifts its head and looks round | a stream of flame sweeps over the fleet |
 | Hive queen | living flesh creeping over the ground: roots with light running through them, egg pods between (Phex: "more like a biomass") | wasps circle her | wasps dive and burst where they sting |
-| Watcher | a ring of broken stones | a searching light | lightning gathers, then a beam cuts across |
+| Watcher | a ring of broken stones | a searching light, its eyes blink one by one | lightning gathers, then a beam cuts across |
 
 - **All of them**: sparks where a fleet's shots land, more from more ships; ragged
   fire round it in its rage; its family as small models of itself; it cracks,
   burns and bursts when beaten; a cloud opens when it is back.
 - **Calm ones look towards you**, a little to one side, instead of turning round
   and round.
+- Sinking and lifting the head stop as soon as a fleet attacks (`calm`, 0 to 1, in
+  `view.js`); the watcher's eyes (`EYES` in `beasts.js`) are measured on its model
+  like the spider's feet.
 - The spider's feet (`FEET` in `beasts.js`, measured on her model) stay put while
   her body bobs. A new model of her needs them measured again.
 - Without WebGL2, with `?gl=0` or `?ships=0`: the attacks in dots as before

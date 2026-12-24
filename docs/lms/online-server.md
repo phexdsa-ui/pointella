@@ -111,8 +111,8 @@ One WebSocket per phone, JSON messages at first. The server is the only truth; t
 
 A battle always has 4 teams and a size picked from the same quick picks the setup tab already has (4, 10, 25 or 50 a team, in one row; Phex dropped 2 from the picks, and 100 a team is more motherships than the server takes). The lobby fills a match with people, then starts it on a timer and fills the rest with bots.
 
-- **Rift Breach.** The Online tab's Game row picks Battle or Breach; a Breach has 2 teams of 5, 10 or 25 ([rift-breach.md](rift-breach.md), step 4).
-- **Online tab.** A new tab beside setup, play, help and guide: "Quick match", "Play with friends" (a 4-letter party code), and the list of open matches with their size and how many people are in.
+- **Rift Breach.** Its own tab on the start screen; a Breach has 2 teams of 5, 10 or 25 ([rift-breach.md](rift-breach.md), step 4).
+- **Start screen** ([start-screen.md](start-screen.md)). It connects as it opens. Battle's and Breach's tabs have "Quick match", "New room" and "Join" (a 4-letter code), and the list of open matches with their size and how many people are in.
 - **Queue.** The first person to queue for a size opens a match. It starts when every seat is a person, or 60 s after the first person joined, whichever comes first.
 - **Teams.** People are spread so every team has the same number of humans, give or take one. A party stays on one team. Bots take the rest of each team.
 - **Setup phase.** The match opens in `g.phase 'setup'` for 30 s: people pick fleet types and flagships, then the server calls `g.begin()` for everyone at once.
@@ -226,6 +226,7 @@ M1 is the rules changes above, in `games/lms/`. M5 depends on the renderer work 
 Every milestone's pull request carries its tests, as the repo's rules require.
 
 - **Rules changes:** `tests/test-lms.html` gets checks that two games with the same seed and the same command log end in the same state, that `save` then `load` changes nothing, and that bots no longer touch `g.rand`.
+- **The page never changes the game it draws.** Its copy stays the server's only as long as every number is the same to the last bit. Drawing moves the fleets between two ticks and puts them back; it kept their places in a `Float32Array` until 2026-12-23, so each frame rounded them, a sum differed within 4 to 14 s, and the page asked for the whole game again and again. `tests/test-lms-rift-online.html` counts wrong sums: there must be none.
 - **Server:** `node --test server/` plays whole matches with fake sockets: queue, setup, commands, a dropped socket handed to a bot and back, a refused command, a wrong `RULES_VERSION`, the 20-commands-a-second limit.
 - **Page side:** a new `tests/test-lms-online.html` with a fake `WebSocket` that records sends and plays back server messages. It taps a fleet and a target with `tests/test-touch.js` and checks the `cmd` sent, then feeds a keyframe and checks the fleet eases to it.
 - **Load:** a script opens 400 fake clients against a local server and reports tick time and bytes per client; it runs on the VM before the first public match.
