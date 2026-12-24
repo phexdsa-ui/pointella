@@ -74,7 +74,7 @@ import { createMusic } from '../src/audio/music.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl');
-const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff); // who can fight: textured, with free arms
+const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // who can fight: textured, with free arms
 const pick = (k, d) => (IDS.includes(q.get(k)) ? q.get(k) : d);
 const state = window.__fight = { ids: [pick('a', 'punk-man'), pick('b', 'polar-bear')], t: 0, fight: null, fighters: [], loading: false, error: null, frames: 0, slow: q.get('slow') === '1', hold: q.get('hold') === '1', glow: true, steps: [], said: [], hits: 0, seek: (t) => { state.t = t; settle(); } };
 const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); three.outputColorSpace = THREE.SRGBColorSpace;

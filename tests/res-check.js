@@ -66,7 +66,7 @@ export async function checkCharacter(t, id) {
         const z = F.nose[2] ?? hit.point.z;
         check('the nose is on the front of the head (the model faces +z)', z > (box.min.z + box.max.z) / 2, z.toFixed(2));
         check('the nose is high up (top fifth)', F.nose[1] > box.max.y - size.y * 0.2, F.nose[1].toFixed(2));
-        if (views) { const c = viewColour(views, box, [F.nose[0], F.nose[1], hit.point.z], [0, 0, 1]); if (res.muzzle) check('the front view shows the dark nose of a muzzle there', c[0] + c[1] + c[2] < 0.6, c.map((x) => x.toFixed(2)).join(' ')); else check('the front view shows skin at the nose (warm)', c[0] > c[2] + 0.05, c.map((x) => x.toFixed(2)).join(' ')); }
+        if (views) { const c = viewColour(views, box, [F.nose[0], F.nose[1], hit.point.z], [0, 0, 1]); if (res.muzzle) check('the front view shows the dark nose of a muzzle there', c[0] + c[1] + c[2] < 0.6, c.map((x) => x.toFixed(2)).join(' ')); else if (RIGGED[id].undead) check('the front view shows dead skin at the nose (grey, no colour of the clothes)', Math.max(...c) - Math.min(...c) < 0.25, c.map((x) => x.toFixed(2)).join(' ')); else check('the front view shows skin at the nose (warm)', c[0] > c[2] + 0.05, c.map((x) => x.toFixed(2)).join(' ')); }
       }
       const pts = F.lines.flatMap((l) => l.pts).concat(F.irises);
       { const r = res.muzzle ? 0.7 : 0.5; // a muzzle's face is bigger round its nose
@@ -95,4 +95,20 @@ export async function checkCharacter(t, id) {
   check('the dots\' directions turn along and stay one long', unit);
   poseBones(rest, {}); skinDots(mesh, bound, pos, dir);
   check('back at rest, every dot is home again', far(pos) < 0.01, far(pos).toFixed(4));
+}
+
+// Gear hanging beside a hand stays where it is when that arm goes up: the shape's points inside `where` (world units from
+// the model's middle, seen from the front) are tied to the skeleton as the page does it, then `bone` turns by a radian.
+export async function checkGearStays(t, id, where, bone) {
+  const f = filesOf(id), R = place(await loadGlb(f.rigged)), G = place(await loadGlb(f.shape)), v = new THREE.Vector3(), pos = [], dir = [];
+  const mid = new THREE.Box3().setFromObject(G).getCenter(new THREE.Vector3()), inside = (x, [a, b]) => x >= a && x <= b;
+  let mesh = null; R.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  G.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (!inside(v.x - mid.x, where.x) || !inside(v.y - mid.y, where.y)) continue; pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(turn).normalize(); dir.push(v.x, v.y, v.z); } });
+  const p0 = new Float32Array(pos), n = pos.length / 3, out = new Float32Array(n * 3), bound = bindToSkin(mesh, p0, new Float32Array(dir)), rest = restOf(mesh.skeleton.bones);
+  poseBones(rest, { [bone]: [[0, 0, 1, -1]] }); skinDots(mesh, bound, out, new Float32Array(n * 3));
+  let gone = 0; for (let i = 0; i < n * 3; i += 3) if (Math.hypot(out[i] - p0[i], out[i + 1] - p0[i + 1], out[i + 2] - p0[i + 2]) > 0.3) gone++;
+  poseBones(rest, {});
+  t.section(`${RIGGED[id].title}: gear by the hand`);
+  t.check('with the arm up the gear stays on the thigh', n > 500 && gone / n < 0.002, `${gone} of ${n} points went with the arm`);
 }

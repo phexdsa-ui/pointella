@@ -71,7 +71,7 @@ try {
   const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
   const linesOf = (id) => spokenLines({ bosses: MONSTER_IDS.map((m) => MONSTERS[m].name), who: id }); // with those only this one says (Relic dealer)
   const ids = Object.keys(RIGGED);
-  check('every rigged character has a voice (src/chars/voice.js VOICES)', ids.every((id) => VOICES[id]), ids.filter((id) => !VOICES[id]).join(', '));
+  check('every rigged character has a voice (src/chars/voice.js VOICES), or says so (`unvoiced`), never both', ids.every((id) => !!VOICES[id] !== !!RIGGED[id].unvoiced), ids.filter((id) => !!VOICES[id] === !!RIGGED[id].unvoiced).join(', '));
   const kinds = Object.values(VOICES).map((v) => v.desc);
   check('each one its own (no two described alike)', new Set(kinds).size === kinds.length && kinds.every((d) => d.length > 40));
   check('Bärchen deep and growly (Phex: "got no deep bearish voice")', /deep/i.test(VOICES['polar-bear'].desc) && /growl/i.test(VOICES['polar-bear'].desc));
