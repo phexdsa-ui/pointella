@@ -11,6 +11,19 @@ Page: `games/lms.html` (`#start`), code: `games/lms/ui.js`, the books: `games/lm
 
 The name at the top is the logo; a tap plays its film ([logo.md](logo.md)).
 
+## Loading first
+
+Phex, 2026-12-24, on the phone: "start screen stutters. needs a loading first". About 30 MB of ship models came down
+while the logo's film played, with the map drawn behind it.
+
+`#boot` stands in `lms.html` itself, so it shows before any code is there; `boot.js` runs it: the name, a row of dots lit
+as things load, and how many are there. It waits for all ships, the fleet you picked, the factions' pictures and the
+film's own pictures, then until the page behind it runs smoothly (or 2.5 s). Then the film, then the start screen.
+
+Choices made while building, for Phex to confirm: after 5 seconds a key goes on without the rest, after 30 it goes on by
+itself; both without the film. It shows on every opening; when the browser still has the files it is short. Not in the
+promo player, and on test pages only with `?boot`.
+
 ## The tabs
 
 **Chill, Battle, Breach, How to play.** The game opens on Chill. A game's tab holds everything for it: your
@@ -83,6 +96,6 @@ A new page: an item in its chapter with `name`, `about`, `steps` (`[icon, text]`
 
 ## Tests
 
-`tests/test-lms-start.html` (tabs, factions, what is kept, Offline, every page of the books, no overlaps and tap sizes
+`tests/test-lms-boot.html` (loading first), `tests/test-lms-start.html` (tabs, factions, what is kept, Offline, every page of the books, no overlaps and tap sizes
 at six screen sizes), `tests/test-lms-online.html` (Play, picking and moving with the real server code),
 `tests/test-lms-rift-online.html`, `tests/test-lms-menu.html`, `server/test/start.test.js`.
