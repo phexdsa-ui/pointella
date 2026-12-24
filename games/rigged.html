@@ -173,7 +173,7 @@ async function show(who) {
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } }); headroom(c);
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
-  cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { pos: c.highlights.geometry.attributes.position.array }, textured: !!c.model });
+  cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
@@ -303,7 +303,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   if (params) talkTurns(turns, t, params, !!state.line);
   if (shared || state.move in MORE) { const S = shared ? showPose(state.move, t) : morePose(state.move, t); cur.actor.apply(S.pose, { turns, fist: S.fist }); } else { cur.actor.home(); poseBones(cur.rest, turns); }
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
-  if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
+  if (cur.model) { // textured: the skinned model and the highlights move on the GPU
     cur.update(); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);
     const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);

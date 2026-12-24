@@ -8,13 +8,14 @@
 // Dots and positions are in world space; the rigged mesh may sit anywhere in
 // the scene (turned, scaled), as long as it is not moved after binding.
 import * as THREE from 'three';
+import { steady } from '../res/steady.js';
 
 // The four views (front, left, back, right .jpg in dir), each with the box of
 // its figure (pixels darker than near-white). Tripo's "left" faces screen-right.
 export async function loadViews(dir) {
   const views = {};
   for (const k of ['front', 'left', 'back', 'right']) {
-    const im = new Image(); im.src = `${dir}/${k}.jpg`; await im.decode();
+    const im = await steady(async () => { const p = new Image(); p.src = `${dir}/${k}.jpg`; await p.decode(); return p; });
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
     const x = c.getContext('2d'); x.drawImage(im, 0, 0);
     const d = x.getImageData(0, 0, c.width, c.height).data;

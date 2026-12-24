@@ -551,7 +551,7 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
     poseBones(c.rest, turns);
     const jaw = params.jawOpen; (state.jawNow ??= {})[side] = jaw;
     const box = F.el.getBoundingClientRect(), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
-    if (c.model) { // textured: the skinned model moves on the graphics chip, the highlights on the CPU (as games/rigged.html)
+    if (c.model) { // textured: the skinned model and the highlights move on the graphics chip (as games/rigged.html)
       c.update(); c.view.update(w, h);
       const { renderer, scene, cam } = F.three, v = c.view, T = v.target;
       if (F.tex.width !== w || F.tex.height !== h) renderer.setSize(w, h, false);

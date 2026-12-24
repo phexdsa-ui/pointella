@@ -74,6 +74,30 @@ try {
   check('it stays (a real error is not cleared)', boxText(bad).includes('boom here'));
   check('the app gets the message too (Android.pageError)', calls.some((c) => c.includes('boom here')), calls.join(' | '));
 
+  section('a picture the connection dropped (Phex 2026-12-24: Bärchen\'s small picture in Brawl, on 5G)');
+  // Port 9 answers nobody: as if the connection was gone. `back`: at which new try it is there again.
+  const dropped = (back) => page(`<img id="p"><script>{ const p = document.getElementById('p'), real = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); window.asked = 0;
+    const dead = 'http://127.0.0.1:9/face.jpg', good = '${root}src/chars/gear/portraits/polar-bear.jpg';
+    Object.defineProperty(p, 'src', { get: () => dead, set: () => { asked++; real.set.call(p, asked > ${back} ? good : dead + '?' + asked); } }); p.src = dead; }<\/script>`);
+  const once = dropped(1), never = dropped(99), gone = page(`<img src="src/no-such-picture.jpg">`);
+  await until(() => boxText(gone), 900).catch(() => {});
+  check('a picture that is not there at all is reported at once', boxText(gone).includes('no-such-picture.jpg'), boxText(gone));
+  await until(() => once.contentDocument.getElementById('p')?.naturalWidth > 0, 4000).catch(() => {});
+  check('a dropped picture comes by itself a moment later', once.contentDocument.getElementById('p').naturalWidth > 0, `asked ${once.contentWindow.asked} times`);
+  check('... and no error is shown', !hasBox(once), boxText(once));
+  check('one that stays away: nothing yet while it is tried again', !boxText(never).includes('Could not load'), boxText(never));
+  await until(() => boxText(never).includes('Could not load'), 9000).catch(() => {});
+  check('... then it is reported, after three tries', boxText(never).includes('face.jpg') && never.contentWindow.asked === 3, `${never.contentWindow.asked} ${boxText(never)}`);
+
+  section('a script the connection dropped');
+  window.starts = 0; const again = () => Object.keys(sessionStorage).filter((k) => k.startsWith('pt-again:')).forEach((k) => sessionStorage.removeItem(k)); again();
+  const cut = page(`<script>parent.starts++;<\/script><script type="module">import 'http://127.0.0.1:9/part.js';<\/script>`);
+  await until(() => window.starts === 2, 5000).catch(() => {});
+  check('the page starts once more by itself', window.starts === 2, `${window.starts} starts`);
+  await until(() => boxText(cut).includes('Could not load'), 4000).catch(() => {}); await wait(1500);
+  check('dropped again: it says so, and does not start over and over', window.starts === 2 && boxText(cut).includes('Could not load'), `${window.starts} ${boxText(cut)}`);
+  again(); delete window.starts;
+
   section('the spot marker (no Android bridge)');
   const got = [];
   window.fakeMarker = { pageError: (text) => got.push(text) };

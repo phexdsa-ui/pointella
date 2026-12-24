@@ -284,7 +284,7 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the ships the game itself flies are on its site', flown.length >= 4 && !flown.some(offSite), flown.filter(offSite).join('\n'));
   const site = mkdtempSync(join(tmpdir(), 'site-')), put = (f, s) => { mkdirSync(dirname(join(site, f)), { recursive: true }); writeFileSync(join(site, f), s); };
   try {
-    for (const f of ['src/ships/ships.js', 'src/res/keep.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
+    for (const f of ['src/ships/ships.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
     for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
     put('models-full/ships/dusk-dart.glb', 'F');
     const gone = await takeOut(site), is = (f) => existsSync(join(site, f));

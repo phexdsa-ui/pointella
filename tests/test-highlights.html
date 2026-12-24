@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: highlights on the graphics card</title>
+<link rel="stylesheet" href="../ui/brand.css">
+<!--
+  The glowing highlight dots of a textured character hang on its skeleton and are moved by the graphics card
+  (src/chars/cast/build-textured.js, highlightMaterial). Drawn alone, in poses and moved about, they must land where the
+  same sum on the CPU (dotsNow) puts them; and a frame must not touch them one by one: that made Brawl's fps jump.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 320px); }
+  canvas { position: fixed; top: 8px; right: 8px; width: 300px; height: 300px; }
+</style>
+<pre id="out">running…</pre>
+<canvas width="300" height="300"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks } from './test-touch.js';
+import { buildTextured, highlightMaterial } from '../src/chars/cast/build-textured.js';
+import { poseBones } from '../src/chars/skin.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const canvas = document.querySelector('canvas'), three = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true }), gl = three.getContext();
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200); cam.position.set(0, 0, 30);
+const picture = (scene) => { three.render(scene, cam); const px = new Uint8Array(300 * 300 * 4); gl.readPixels(0, 0, 300, 300, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+const lit = (a) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 2] > 40) n++; return n; };
+const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i + 2] - b[i + 2]) > 40) n++; return n; };
+const POSES = [['at rest', {}], ['swinging', { Spine02: [[0, 1, 0, -0.6]], L_Upperarm: [[1, 0, 0, -1.3], [0, 0, 1, 0.3]], Head: [[0, 1, 0, 0.5]] }], ['bent over', { Hip: [[1, 0, 0, 0.7]], R_Upperarm: [[1, 0, 0, -1]] }]];
+try {
+  for (const who of ['polar-bear', 'captain']) {
+    const world = new THREE.Scene(), c = await buildTextured(world, who); section(c.R.title);
+    const alone = new THREE.Scene(); alone.add(c.highlights); c.highlights.material.uniforms.uScale.value = 560;
+    // the same dots, placed on the CPU
+    const geo = new THREE.BufferGeometry(), mat = highlightMaterial(); mat.uniforms.uScale.value = 560; geo.setAttribute('aCol', c.highlights.geometry.attributes.aCol);
+    const cpu = new THREE.Points(geo, mat); cpu.frustumCulled = false; const other = new THREE.Scene(); other.add(cpu);
+    let first = null; const body = world.children[0];
+    for (const [name, turns] of [...POSES, ['walked aside and turned', POSES[1][1]]]) {
+      if (name.startsWith('walked')) { body.position.x += 2; body.rotation.y += 0.6; body.updateMatrixWorld(true); }
+      poseBones(c.rest, name.startsWith('walked') ? {} : turns); c.update(); geo.setAttribute('position', new THREE.BufferAttribute(c.dotsNow(), 3));
+      const a = picture(alone), b = picture(other), n = lit(b), off = apart(a, b);
+      check(`${name}: the dots are where the skeleton puts them`, n > 500 && off < n * 0.02, `${n} lit, ${off} differ`);
+      if (first) check('… and moved from the first picture', apart(a, first) > n * 0.1, apart(a, first)); else first = a;
+    }
+    const A = c.highlights.geometry.attributes, was = Object.values(A).map((x) => x.version).join(), at = Float32Array.from(A.position.array);
+    for (let i = 0; i < 20; i++) { poseBones(c.rest, { Head: [[0, 1, 0, i / 20]] }); c.update(); }
+    check('20 frames: no dot is touched or sent again', Object.values(A).map((x) => x.version).join() === was && at.every((x, i) => x === A.position.array[i]), `${c.count} dots`);
+    c.dispose(); geo.dispose();
+  }
+  check('no error from the graphics card', gl.getError() === 0);
+} catch (e) { check('ran to the end', false, e.stack ?? e); }
+t.done();
+</script>
