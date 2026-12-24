@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
+  stay all year.
 - The engine's core ([engine.md](engine.md)): Brawl on it is not tried on a phone (does it feel the same, are the frames a second the
   same; leave it for another app for a while and come back: is the picture there?). Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard

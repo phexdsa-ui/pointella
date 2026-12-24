@@ -89,6 +89,7 @@ try {
   const has = (g) => outfitFor(w.__lms.commander, 'punk-woman').gear.includes(g), why = () => key('.hg-why').textContent;
   await press('[data-slot="shoulders"]');
   check('yours are bright, the others dim with their price in dust', !key('[data-gear="steel"]').classList.contains('no') && key('[data-gear="scale"]').classList.contains('no') && /10/.test(key('[data-gear="scale"] .cnt').textContent) && !key('[data-gear="steel"] .cnt'));
+  { const f = key('[data-gear="fir"]'); check('the Christmas pads are a gift: bright, without a price', !f.classList.contains('no') && !f.querySelector('.cnt')); }
   await press('[data-gear="scale"]');
   check('a tap tries it on, and says where it comes from', await until(() => V.stage.worn.scale, 20000) && V.trying === 'scale' && /star wyrm/.test(why()) && /Tap again to buy it for 10 dust/.test(why()), why());
   check('it is not kept: she still wears her spikes', !has('scale') && has('spikes'));

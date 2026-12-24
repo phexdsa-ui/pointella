@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { loadGlb } from '../sample.js';
 import { highlightMaterial } from '../cast/build-textured.js';
 import { GEAR, FIT } from './gear.js';
+import { christmas } from './christmas.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -258,6 +259,8 @@ DRAWN.jaw = (body, glow) => {
   const c = dotCloud(throat, body.shoulders * GEAR.jaw.size * 0.07, glow); maw.add(c.dots);
   return piece(PLACE.shoulders(g, GEAR.jaw, {}, body), [c]);
 };
+
+Object.assign(DRAWN, christmas({ dotCloud, piece, PLACE }));
 
 export async function makePiece(id, who, body, glow, o) {
   const G = GEAR[id], F = { ...FIT[who]?.[G.slot], ...FIT[who]?.[id] };
