@@ -25,6 +25,7 @@ export const HUD_PARTS = [
   ['camera disc', '#cams .pt-disc'],
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
+  ['label', '.lms-lbl'],   // the small word under an icon disc (discLabel)
   ['watch bar', '#watch .wv-bar'],
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
@@ -41,6 +42,16 @@ export function insets(doc = document) {
   return { left: n('paddingLeft'), top: n('paddingTop'), right: n('paddingRight'), bottom: n('paddingBottom') };
 }
 
+// the small word under an icon disc (Phex: "need a small font description beneath game icons"). It belongs to the disc:
+// it dims, hides and is tapped with it. An empty word takes it away; the same word again does nothing.
+export function discLabel(el, word) {
+  let s = el.querySelector(':scope > .lms-lbl');
+  if (!word) { s?.remove(); return null; }
+  if (!s) { s = el.ownerDocument.createElement('span'); s.className = 'lms-lbl'; el.append(s); }
+  if (s.textContent !== word) s.textContent = word;
+  return s;
+}
+
 export function createHud(doc = document) {
   const $ = (id) => doc.getElementById(id);
   const gauges = createGauges($('gauges'));
@@ -50,7 +61,7 @@ export function createHud(doc = document) {
     if (!mm.height) return;
     const top = Math.round(mm.top) + 'px';
     if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
-    const room = Math.max(0, Math.round(mm.bottom + 30 - cams.getBoundingClientRect().top + (parseFloat(cams.style.marginTop) || 0))) + 'px';
+    const room = Math.max(0, Math.round(mm.bottom + 24 - cams.getBoundingClientRect().top + (parseFloat(cams.style.marginTop) || 0))) + 'px';
     if (cams.style.marginTop !== room) cams.style.marginTop = room;
   }
   // the phone's keyboard shrinks the window; on some phones (Firefox) the HUD kept that short height after the

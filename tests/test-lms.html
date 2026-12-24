@@ -736,7 +736,7 @@ try {
     const wrong = Object.entries(want).filter(([id, key]) => { const b = doc.getElementById(id), cv = b.querySelector('canvas.di'); return !cv || b.dataset.icon !== key || (!b.hidden && b.offsetParent && lit(cv, 20) < 15); }).map(([id]) => id);
     check('every HUD button wears its dot icon, drawn', !wrong.length, wrong.join(' '));
     const glyphs = /[🌀⛨✸⬢×📣⌖🛰🎯⛶⌂⚡]/u;
-    check('…the old text signs are gone', !Object.keys(want).some((id) => glyphs.test(doc.getElementById(id).textContent)) && !/All/.test(doc.getElementById('all').textContent));
+    check('…the old text signs are gone', !Object.keys(want).some((id) => glyphs.test(doc.getElementById(id).textContent)) && [...doc.getElementById('all').childNodes].every((n) => n.nodeType !== 3 || !n.textContent.trim()));   // the word All is only the small one under it
     check('…each keeps a name for screen readers', Object.keys(want).every((id) => !!doc.getElementById(id).getAttribute('aria-label')));
     check('the fleet discs show their ship type as dots', [0, 1, 2, 3, 4].every((i) => { const ic = disc(i).querySelector('.ic'); return ic.dataset.icon === me.fleets[i].type && !!ic.querySelector('canvas.di') && lit(ic.querySelector('canvas.di')) > 5; }));
     const icons = await import('../games/lms/icons.js');
