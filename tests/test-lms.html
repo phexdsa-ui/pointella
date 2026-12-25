@@ -36,6 +36,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
+import { MARK, fleetMarkR } from '../games/lms/fleet-mark.js';
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { RULES_VERSION, createGame, mapFor, createGrid, TYPES, TEAMS, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
@@ -926,16 +927,17 @@ try {
   await tap(canvas, { win, at: at(s4.x, s4.y) }); await wait(60); await tap(canvas, { win, at: at(s4.x, s4.y) });
   check('a double tap on your fleet on the map speeds it up', g.T < s4.boostUntil, `${s4.state} ${s4.boostUntil}`);
   // Phex: "own fleets need circles": blue dots round your fleets, none round an enemy's
+  // (the thin marker, fleet-mark.js: its dots are too fine and see-through to count pixels, so count them as drawn)
   const blueNear = (f) => {
-    L.view.cam.x = f.x; L.view.cam.y = f.y; L.view.frame(0.016);
-    const k = canvas.width / canvas.clientWidth, c = at(f.x, f.y), R = Math.max(18, 46 * L.view.cam.z) + 6;
-    const d = canvas.getContext('2d').getImageData((c.x - R) * k, (c.y - R) * k, 2 * R * k, 2 * R * k).data;
-    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 220 && d[i] < 110 && d[i + 1] < 175) n++;
+    L.view.cam.x = f.x; L.view.cam.y = f.y;
+    const c = canvas.getContext('2d'), p = at(f.x, f.y), r = fleetMarkR(Math.max(L.view.cam.z, 0.06), f.type), arc = c.arc; let n = 0;
+    c.arc = function (x, y, q, ...o) { if (q === MARK.dot && Math.abs(Math.hypot(x - p.x, y - p.y) - r) < 1.5) n++; return arc.call(this, x, y, q, ...o); };
+    try { L.view.frame(0.016); } finally { delete c.arc; }
     return n;
   };
   const foe2 = place(g, g.P(8).fleets[0], s4.x + 900, s4.y);
   const mineBlue = blueNear(s4), foeBlue = blueNear(foe2);
-  check('your own fleets wear a ring of blue dots, enemies do not', mineBlue > 20 && foeBlue < mineBlue / 4, `${mineBlue} vs ${foeBlue}`);
+  check('your own fleets wear a ring of blue dots, enemies do not', mineBlue >= 12 && foeBlue === 0, `${mineBlue} vs ${foeBlue}`);
   foe2.state = 'home';
   check('…its first tap opened its ring', L.ringFid === s4.id && !ring().hidden);
   check('…which offers ⌂ home and ⤺ while it flies', !rbtn('home').disabled && !rbtn('ret').disabled && rbtn('type').disabled);
