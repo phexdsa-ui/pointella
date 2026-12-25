@@ -173,6 +173,11 @@ try {
     await sizes(`Face tool, ${tab}`, boxesApart);
   }
 
+  section('Lip tool');
+  check('it loads', await open('games/lips.html?voice=0&who=mechanic', () => W().__lips?.key));
+  await sizes('Lip tool', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
   section('characters in dots');
   check('it loads', await open('games/characters.html?mute', () => W().charsReady));
   await sizes('characters in dots', boxesApart);

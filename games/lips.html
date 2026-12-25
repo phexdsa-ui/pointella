@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lip tool · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* The Lip tool (docs/voices.md, "Fixed by hand"): a recorded line under the face that says it. The strip has a block for
+   each sound, the mouth's shape while it is said; the one under the middle line is on the face. Another shape, another
+   length, split, remove; saved as a small file that goes into the character's mouth.json. */
+#view { cursor: grab; }
+#say, #tip span { background: color-mix(in srgb, var(--night-800) 78%, transparent); border-radius: 12px; padding: 4px 12px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+#say:empty, #tip span:empty { display: none; }
+#say { font-size: 14px; line-height: 1.35; color: var(--ink-muted); }
+#say b { color: var(--ink); font-weight: 500; }
+#tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; padding: 0 14px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); pointer-events: none; }
+#tip span { display: inline-block; }
+#tip.bad { color: var(--mood-coral); }
+#lines { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
+#lines .pt-key { height: 40px; min-width: 0; }
+#lines button { padding: 0; }
+#lines select { appearance: none; -webkit-appearance: none; width: 100%; padding: 0 14px; text-overflow: ellipsis; text-align: left; }
+#lines option { background: var(--night-800); color: var(--ink); }
+#strip { display: block; width: 100%; height: 96px; touch-action: none; cursor: ew-resize; border-radius: 12px; }
+#strip:focus-visible { outline: 2px dotted var(--dot); outline-offset: 2px; }
+#shapes .pt-key { flex-direction: column; gap: 4px; height: 38px; min-width: 0; padding: 0 1px 2px; font-size: 12px; white-space: nowrap; }
+#shapes .pt-key i { width: 8px; height: 8px; }
+#keys { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (min-width: 620px) and (min-height: 561px) { #keys { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+#keys .pt-key { height: 48px; }
+@media (orientation: portrait) and (max-height: 720px) { .vw-dock { gap: 6px; padding-top: 8px; } #keys .pt-key { height: 42px; gap: 2px; } #keys canvas.di { width: 18px; height: 18px; } #strip { height: 84px; } #shapes .pt-key { height: 34px; gap: 2px; } }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top"><div id="cast" class="vw-pick"></div></div>
+  <div class="vw-stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="vw-over"><div id="say"></div></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+    <div id="tip" role="status"><span></span></div>
+  </div>
+  <div class="vw-dock">
+    <div id="lines">
+      <button class="pt-key" id="before" data-ic="back" aria-label="The line before"></button>
+      <select class="pt-key" id="line" aria-label="Line"></select>
+      <button class="pt-key" id="after" data-ic="next" aria-label="The next line"></button>
+    </div>
+    <canvas id="strip" tabindex="0" role="slider" aria-label="The line's sounds"></canvas>
+    <div id="shapes" class="vw-dots" style="--n: 7" role="group" aria-label="The mouth's shape"></div>
+    <div id="keys" class="vw-keys">
+      <button class="pt-key" id="play" data-ic="hear"><span>Play</span></button>
+      <button class="pt-key" id="around" data-ic="around"><span>Here</span></button>
+      <button class="pt-key" id="slow" data-ic="slow"><span>Slow</span></button>
+      <button class="pt-key" id="split" data-ic="split"><span>Split</span></button>
+      <button class="pt-key" id="remove" data-ic="takeout"><span>Remove</span></button>
+      <button class="pt-key" id="undo" data-ic="undo"><span>Undo</span></button>
+      <button class="pt-key" id="reset" data-ic="reset"><span>Reset</span></button>
+      <button class="pt-key" id="copy" data-ic="copy"><span>Copy</span></button>
+      <button class="pt-key" id="save" data-ic="save"><span>Save</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The Lip tool. ?who=<id>&line=<a line's key>&voice=0 (silent, by the clock); tests read window.__lips.
+import * as THREE from 'three';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { poseBones, MOVES } from '../src/chars/skin.js';
+import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
+import { voiceUrl, lineKey, hasVoice, envelopeOf, spokenOf, FPS, LEAD } from '../src/chars/voice.js';
+import { spokenLines } from '../src/chars/voices/lines.js';
+import { STEP, readShapes, mouthAt, fileKey } from '../src/chars/visemes.js';
+import { HAND, blocksOf, textOf, steps, startOf, blockAt, setShape, moveEdge, splitBlock, removeBlock, fixText } from '../src/chars/lip-edit.js';
+import { steadyFetch } from '../src/res/steady.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
+import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+// a shape's key: its sounds, and its colour by what the mouth does (open amber, wide mint, round lilac, shut coral ...)
+const SHAPES = { A: ['ah', 'amber'], E: ['eh', 'amber'], I: ['ee', 'mint'], O: ['oh', 'lilac'], U: ['oo', 'lilac'], R: ['r', 'lilac'], M: ['m b p', 'coral'], F: ['f v', 'rose'], S: ['s z', 'mint'], C: ['sh ch', 'lilac'], T: ['t d l', 'sky'], K: ['k g h', 'sky'], _: ['rest', null] };
+const TIP = 'Drag the strip to the sound that looks wrong, then pick its shape or pull its dots';
+const PX = 10, OVER = 16, HANDLES = 28; // px a step; the whole line's strip on top; the row of the two dots to pull
+const NEAR = 0.35; // seconds "Here" plays before and after the sound
+const KEEP = (id) => `pointella.lipTool.${id}`; // what is not saved to a file yet, kept on this device: { key: [recording, shapes] }
+const state = window.__lips = { who: null, ready: false, error: null, key: null, text: '', recording: null, blocks: [], sel: 0, pos: 0, dur: 0, playing: false, slow: false, sounding: false, fixes: {}, saved: null, params: null, frames: 0 };
+
+const loading = createLoader({ dots: $('steps'), msg: $('msg') });
+const css = getComputedStyle(document.documentElement), colour = (name) => css.getPropertyValue(name).trim();
+const tint = (v) => (SHAPES[v]?.[1] ? colour(`--mood-${SHAPES[v][1]}`) : colour('--night-600'));
+function tip(text = TIP, bad = false) { $('tip').firstChild.textContent = text; $('tip').classList.toggle('bad', bad); }
+
+// ---- the picture: the face up close
+let c = null, talker = createTalker(), yaw = -0.35;
+const stage = createStage({ canvas: $('view'), host: $('stage'), onSize: () => {}, onFrame: frame });
+stage.scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)); { const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(-2, 5, 8.5); stage.scene.add(sun); } // the talking frame's light
+
+// ---- who, and which line
+const bosses = MONSTER_IDS.map((id) => MONSTERS[id].name);
+let asked = 0, askedLine = 0, mouths = {}, lines = [];
+async function show(who, key = null) {
+  const mine = ++asked; askedLine++;
+  stop(); if (c) c.dispose(); c = null;
+  Object.assign(state, { who, ready: false, error: null, key: null, blocks: [], text: '' });
+  $('load').hidden = false; $('msg').classList.remove('bad'); $('say').textContent = ''; tip('');
+  for (const b of $('cast').children) lit(b, b.dataset.who === who);
+  toKey($('cast').querySelector('.on')); showKeys();
+  try {
+    const [tex, M] = await Promise.all([buildTextured(stage.scene, who, { step: async (...a) => { if (mine === asked) await loading(...a); }, jaw: true }), steadyFetch(`../src/chars/voices/${who}/mouth.json`).then((r) => { if (!r.ok) throw new Error(`mouth.json ${r.status}`); return r.json(); })]);
+    if (mine !== asked) { tex.dispose(); return; }
+    tex.highlights.visible = false; // only the face here
+    c = tex; mouths = M; talker = createTalker();
+    lines = spokenLines({ bosses, who }).filter((t) => hasVoice(who, t) && M[lineKey(t)]).map((text) => ({ text, key: lineKey(text) }));
+    try { state.fixes = JSON.parse(localStorage.getItem(KEEP(who))) ?? {}; } catch { state.fixes = {}; }
+    for (const [k, f] of Object.entries(state.fixes)) if (M[k]?.[0] !== f?.[0] || f[1] === M[k][1] || !readShapes(f[1])) delete state.fixes[k]; // in the file by now, or the line was recorded again
+    keepFixes(); fillLines();
+    state.ready = true;
+    await openLine(lines.some((l) => l.key === key) ? key : Object.keys(state.fixes)[0] ?? lines[0].key);
+    if (mine === asked && Object.keys(state.fixes).length) tip('Your fixes from last time are still here. A dot in the list marks them.');
+  } catch (e) {
+    if (mine !== asked) return;
+    state.error = String(e?.message ?? e); $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
+    return;
+  }
+  if (mine === asked) $('load').hidden = true;
+}
+function fillLines() {
+  $('line').replaceChildren(...lines.map((l) => Object.assign(document.createElement('option'), { value: l.key })));
+  markLines();
+}
+function markLines() { lines.forEach((l, i) => { $('line').options[i].textContent = `${state.fixes[l.key] || mouths[l.key][2] === HAND ? '● ' : ''}${l.text}`; }); if (state.key) $('line').value = state.key; }
+
+const heard = new OfflineAudioContext(1, 1, 48000), audio = new Audio(); // decoded for its loudness; played by the browser's own player, which can go slow without a deeper voice
+audio.preservesPitch = true;
+let env = null, spoken = null, undos = [], known = false; // known: the strip was used once, no need to say how
+async function openLine(key) {
+  const mine = ++askedLine, who = state.who, line = lines.find((l) => l.key === key); if (!line) return;
+  stop(); $('line').value = key; state.opening = true;
+  let bytes;
+  try { const r = await steadyFetch(voiceUrl(who, line.text)); if (!r.ok) throw new Error(r.status); bytes = await r.arrayBuffer(); } catch (e) {
+    if (mine === askedLine) { state.opening = false; if (state.key) $('line').value = state.key; tip(`This line's voice did not load (${e.message}). Pick it again.`, true); }
+    return;
+  }
+  const recording = fileKey(bytes), blob = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' })), buf = await heard.decodeAudioData(bytes);
+  if (mine !== askedLine) { URL.revokeObjectURL(blob); return; }
+  if (audio.src) URL.revokeObjectURL(audio.src);
+  audio.src = blob; env = envelopeOf(buf.getChannelData(0), buf.sampleRate); spoken = spokenOf(env); undos = [];
+  Object.assign(state, { opening: false, key, text: line.text, recording, dur: buf.duration, pos: 0, blocks: blocksOf(state.fixes[key]?.[1] ?? mouths[key][1]) });
+  $('strip').setAttribute('aria-valuemax', buf.duration.toFixed(2));
+  if (recording !== mouths[key][0]) tip('This line was recorded again: its shapes have to be made anew first', true); else tip(known ? '' : TIP);
+  pick(firstSound()); sayWords(true);
+}
+const stepLine = (by) => { const i = lines.findIndex((l) => l.key === $('line').value); if (i >= 0) openLine(lines[(i + by + lines.length) % lines.length].key); };
+
+// ---- changes
+const fileText = () => fixText(state.who, Object.fromEntries(Object.entries(state.fixes).map(([k, f]) => [k, [...f, lines.find((l) => l.key === k)?.text ?? '']])));
+function keepFixes() { try { if (Object.keys(state.fixes).length) localStorage.setItem(KEEP(state.who), JSON.stringify(state.fixes)); else localStorage.removeItem(KEEP(state.who)); } catch { /* no storage: the page still works */ } }
+function changed() { // the row is as it should be: into the fixes, or out of them when it is as in the file
+  const text = textOf(state.blocks), marked = !!state.fixes[state.key];
+  if (text === mouths[state.key][1]) delete state.fixes[state.key]; else state.fixes[state.key] = [state.recording, text];
+  if (marked !== !!state.fixes[state.key]) markLines();
+  track = null; keepFixes(); showKeys();
+}
+function edit(blocks, sel = state.sel) { // one step for Undo
+  if (blocks === state.blocks) return;
+  stop(); undos.push({ blocks: state.blocks, sel: state.sel }); if (undos.length > 100) undos.shift();
+  state.blocks = blocks; pick(sel); changed();
+}
+const middle = (i) => (startOf(state.blocks, i) + state.blocks[i].n / 2) * STEP;
+function pick(i) { state.sel = Math.max(0, Math.min(state.blocks.length - 1, i)); state.pos = middle(state.sel); showKeys(); }
+function seek(s) { state.pos = Math.max(0, Math.min(state.dur, s)); const i = blockAt(state.blocks, Math.floor(state.pos / STEP + 1e-6)); if (i !== state.sel) { state.sel = i; showKeys(); } }
+function showKeys() {
+  const b = state.blocks[state.sel], ok = state.ready && !!b;
+  for (const k of $('shapes').children) { lit(k, ok && k.dataset.shape === b.v); k.disabled = !ok; }
+  for (const id of ['play', 'around', 'slow']) $(id).disabled = !ok;
+  $('split').disabled = !ok || b.n < 2; $('remove').disabled = !ok || state.blocks.length < 2;
+  $('undo').disabled = !undos.length; $('reset').disabled = !ok || !state.fixes[state.key];
+  $('save').disabled = $('copy').disabled = !ok || !Object.keys(state.fixes).length;
+  if (ok) $('strip').setAttribute('aria-valuetext', SHAPES[b.v][0]);
+}
+for (const [v, [word]] of Object.entries(SHAPES)) { const b = viewKey(word, null, { data: { shape: v }, onclick: () => { if (state.blocks[state.sel]?.v !== v) edit(setShape(state.blocks, state.sel, v)); } }), i = document.createElement('i'); i.style.color = tint(v); b.prepend(i); $('shapes').append(b); }
+$('split').onclick = () => edit(splitBlock(state.blocks, state.sel), state.sel + 1);
+$('remove').onclick = () => edit(removeBlock(state.blocks, state.sel), Math.min(state.sel, state.blocks.length - 2));
+$('undo').onclick = () => { const u = undos.pop(); if (!u) return; stop(); state.blocks = u.blocks; pick(u.sel); changed(); };
+$('reset').onclick = () => { const at = state.pos; edit(blocksOf(mouths[state.key][1])); seek(at); };
+$('save').onclick = () => { // a page cannot write into the repo: src/chars/voices/fix-mouth.mjs puts the file in
+  const text = state.saved = fileText(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `${state.who}-lips.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  tip(`${a.download} is in your downloads: send it in the chat, and the games get it`);
+};
+$('copy').onclick = async () => { const text = state.saved = fileText(), n = Object.keys(state.fixes).length; try { await navigator.clipboard.writeText(text); tip(`${n} fixed ${n === 1 ? 'line' : 'lines'} copied: paste it in the chat, and the games get it`); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+
+// ---- hearing it. The place in the line runs by the page's clock and is led by the player's, whose own time comes in jumps in some browsers
+let until = 0, home = null, turn = 0;
+async function play(from, to, back = null) {
+  stop(); const mine = ++turn;
+  Object.assign(state, { pos: from, playing: true, sounding: false }); until = to; home = back; showPlay();
+  if (q.get('voice') === '0') { state.running = true; return; }
+  audio.playbackRate = state.slow ? 0.5 : 1; audio.currentTime = from;
+  try { await audio.play(); if (mine !== turn) return; state.sounding = true; } catch (e) { if (mine !== turn) return; tip(`No sound (${e.name}): the mouth moves without it`, true); }
+  state.running = true;
+}
+function stop() { turn++; if (!state.playing) return; audio.pause(); state.playing = state.running = state.sounding = false; if (home != null) seek(home); home = null; showPlay(); }
+function showPlay() { lit($('play'), state.playing && home == null); lit($('around'), state.playing && home != null); }
+$('play').onclick = () => { if (state.playing && home == null) { stop(); return; } play(state.pos >= state.dur - 0.05 || state.sel === firstSound() ? 0 : state.pos, state.dur); };
+$('around').onclick = () => { if (state.playing && home != null) { stop(); return; } if (state.playing) stop(); const a = startOf(state.blocks, state.sel) * STEP; play(Math.max(0, a - NEAR), Math.min(state.dur, a + state.blocks[state.sel].n * STEP + NEAR), middle(state.sel)); };
+$('slow').onclick = () => { state.slow = !state.slow; audio.playbackRate = state.slow ? 0.5 : 1; lit($('slow'), state.slow); };
+const firstSound = () => state.blocks.findIndex((b) => b.v !== '_');
+
+// ---- the strip: the whole line on top, the sounds under it with the playhead always in the middle, and the two dots of the chosen one
+const strip = $('strip'), g = strip.getContext('2d');
+let sw = 1, sh = 1;
+new ResizeObserver(() => { sw = strip.clientWidth; sh = strip.clientHeight; const k = Math.min(2, devicePixelRatio || 1); strip.width = Math.round(sw * k); strip.height = Math.round(sh * k); g.setTransform(k, 0, 0, k, 0, 0); }).observe(strip);
+let held = null; // the finger: { id, kind: 'line' | 'scrub' | 'edge', ... }
+let still = null; // the place under the middle while an edge is pulled, so that the strip does not swim under the finger
+const xOf = (step) => sw / 2 + (step - (still ?? state.pos) / STEP) * PX;
+const edges = () => { const a = startOf(state.blocks, state.sel); return [state.sel > 0 && { side: 0, step: a }, state.sel < state.blocks.length - 1 && { side: 1, step: a + state.blocks[state.sel].n }].filter(Boolean); };
+function drawStrip() {
+  g.clearRect(0, 0, sw, sh); g.fillStyle = colour('--night-900'); g.beginPath(); g.roundRect(0, 0, sw, sh, 12); g.fill();
+  if (!state.blocks.length) return;
+  const top = OVER + 6, h = sh - top - HANDLES, all = steps(state.blocks), dot = colour('--dot'), ink = colour('--ink');
+  // all of it: the loudness as dots, what is on show below brighter
+  const w0 = state.pos / STEP - sw / 2 / PX, w1 = state.pos / STEP + sw / 2 / PX;
+  for (let x = 8; x < sw - 8; x += 4) { const s = (x - 8) / (sw - 16) * all, e = env[Math.min(env.length - 1, Math.floor(s * STEP * FPS))] ?? 0; g.globalAlpha = s >= w0 && s <= w1 ? 1 : 0.4; g.fillStyle = s >= w0 && s <= w1 ? colour('--dot-soft') : colour('--ink-muted'); g.beginPath(); g.arc(x, OVER / 2 + 2, 0.8 + e * 2.4, 0, 7); g.fill(); }
+  g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let at = 0;
+  state.blocks.forEach((b, i) => {
+    const x = xOf(at), w = b.n * PX; at += b.n; if (x > sw || x + w < 0) return;
+    const on = i === state.sel;
+    g.globalAlpha = b.v === '_' ? 0.45 : on ? 1 : 0.5; g.fillStyle = tint(b.v); g.beginPath(); g.roundRect(x + 1, top, w - 2, h, Math.min(8, w / 2 - 1)); g.fill();
+    g.globalAlpha = 1; if (on) { g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); }
+    const word = SHAPES[b.v][0]; g.font = `600 13px ${colour('--font-text')}`; g.fillStyle = b.v === '_' ? colour('--ink-muted') : on ? '#05070f' : ink;
+    const fits = [word, word.split(' ')[0]].find((t) => g.measureText(t).width <= w - 4); if (fits) g.fillText(fits, x + w / 2, top + 13);
+  });
+  g.fillStyle = ink; // how loud it is said, in the blocks
+  for (let s = Math.max(0, Math.floor(w0)); s < Math.min(all, w1); s++) { const e = env[Math.min(env.length - 1, Math.floor(s * STEP * FPS))] ?? 0; g.globalAlpha = 0.75; g.beginPath(); g.arc(xOf(s + 0.5), top + h - 5 - e * (h - 30), 1.4, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  if (!state.playing) for (const e of edges()) { const on = held?.kind === 'edge' && held.side === e.side; g.fillStyle = dot; g.shadowColor = dot; g.shadowBlur = on ? 16 : 8; g.beginPath(); g.arc(xOf(e.step), sh - HANDLES / 2, on ? 9 : 7, 0, 7); g.fill(); g.shadowBlur = 0; }
+  g.fillStyle = ink; const px = xOf(state.pos / STEP); for (let y = top - 4; y < sh - HANDLES + 4; y += 5) { g.beginPath(); g.arc(px, y, 1.3, 0, 7); g.fill(); } // the playhead, in dots
+}
+const spot = (e) => { const r = strip.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const jump = (x) => seek((x - 8) / (sw - 16) * steps(state.blocks) * STEP);
+strip.addEventListener('pointerdown', (e) => {
+  if (!state.blocks.length || held) return;
+  const [x, y] = spot(e); try { strip.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ }
+  if (!known) { known = true; tip(''); }
+  const near = state.playing || y < sh - HANDLES - 4 ? null : edges().map((k) => ({ ...k, d: Math.abs(xOf(k.step) - x) })).sort((a, b) => a.d - b.d)[0];
+  stop();
+  if (y < OVER + 6) { held = { id: e.pointerId, kind: 'line' }; jump(x); } else if (near?.d <= 24) { still = state.pos; held = { id: e.pointerId, kind: 'edge', side: near.side, x, from: state.blocks, sel: state.sel }; } else held = { id: e.pointerId, kind: 'scrub', x, pos: state.pos, moved: false };
+});
+strip.addEventListener('pointermove', (e) => {
+  if (held?.id !== e.pointerId) return; const [x] = spot(e);
+  if (held.kind === 'line') jump(x);
+  else if (held.kind === 'edge') { state.blocks = moveEdge(held.from, held.sel - (held.side ? 0 : 1), (x - held.x) / PX); state.pos = middle(held.sel); track = null; } else { if (Math.abs(x - held.x) > 4) held.moved = true; if (held.moved) seek(held.pos - (x - held.x) / PX * STEP); }
+});
+const drop = (e) => {
+  if (held?.id !== e.pointerId) return; const h = held, [x] = spot(e); held = null;
+  if (h.kind === 'edge') { const now = state.blocks; still = null; state.blocks = h.from; track = null; if (textOf(now) !== textOf(h.from) || now.some((b, i) => b.n !== h.from[i].n)) edit(now, h.sel); else pick(h.sel); } else if (h.kind === 'scrub' && !h.moved && e.type === 'pointerup') { const step = state.pos / STEP + (x - sw / 2) / PX; if (step >= 0 && step < steps(state.blocks)) pick(blockAt(state.blocks, step)); } // a tap: that sound to the middle
+};
+strip.addEventListener('pointerup', drop); strip.addEventListener('pointercancel', drop);
+strip.addEventListener('keydown', (e) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by && state.blocks.length) { e.preventDefault(); stop(); pick(state.sel + by); } else if (e.key === ' ') { e.preventDefault(); $('play').click(); } });
+// the head turns with a finger on the picture
+let turning = null;
+$('view').addEventListener('pointerdown', (e) => { turning = { id: e.pointerId, x: e.clientX, yaw }; try { $('view').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } });
+$('view').addEventListener('pointermove', (e) => { if (turning?.id === e.pointerId) yaw = Math.max(-1.6, Math.min(1.6, turning.yaw - (e.clientX - turning.x) / 150)); });
+for (const k of ['pointerup', 'pointercancel']) $('view').addEventListener(k, () => { turning = null; });
+
+// ---- every frame
+let track = null, wrote = -1;
+function sayWords(anew = false) {
+  if (anew) { wrote = -1; $('say').replaceChildren(document.createElement('b'), document.createTextNode('')); }
+  const t = state.text, i = !t ? 0 : Math.round((spoken[Math.min(spoken.length - 1, Math.floor(state.pos * FPS))] ?? 0) * t.length); if (i === wrote || !$('say').firstChild) return; wrote = i;
+  $('say').firstChild.textContent = t.slice(0, i); $('say').lastChild.textContent = t.slice(i);
+}
+function frame(now, gap) {
+  const dt = Math.min(0.1, gap / 1000);
+  if (state.playing && state.running) {
+    let to = state.pos + dt * (state.slow ? 0.5 : 1);
+    if (state.sounding) { const off = audio.currentTime - to; to = Math.abs(off) > 0.12 ? audio.currentTime : to + off * 0.1; }
+    if (to >= until || (state.sounding && audio.ended)) { const back = home; stop(); seek(back ?? until); } else seek(to);
+  }
+  drawStrip(); if (state.key) sayWords();
+  $('strip').setAttribute('aria-valuenow', state.pos.toFixed(2));
+  if (!c || !state.ready) { stage.three.clear(); return; }
+  track ??= readShapes(textOf(state.blocks)) ?? [];
+  // ahead of the sound while it plays, as in the games; exactly what lies under the middle while it stands
+  const params = state.params = talker.update(dt, { talking: !!state.key, tune: RIGGED[state.who].tune, text: state.text, at: 0, mood: moodOf(state.text), level: env ? env[Math.min(env.length - 1, Math.floor(state.pos * FPS))] ?? 0 : 0, mouth: mouthAt(track, state.pos + (state.playing ? LEAD : 0)) });
+  const M = RIGGED[state.who].tune.marks, n = c.nose, d = 2.05 * c.frame * (RIGGED[state.who].muzzle ? 1.5 : 1), y = n[1] + (M.eye + M.chin) / 2 + 0.03, cam = stage.cam;
+  poseBones(c.rest, talkTurns(MOVES.idle(now / 1000), now / 1000, params, state.playing)); c.face.set(params);
+  cam.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 0.85 / cam.aspect)) * 180 / Math.PI; cam.near = 0.01; cam.updateProjectionMatrix();
+  cam.position.set(n[0] + d * Math.sin(yaw), y + d * 0.04, n[2] - 0.2 + d * Math.cos(yaw)); cam.lookAt(n[0], y, n[2] - 0.2);
+  stage.draw(); stage.judge(gap); state.frames++;
+}
+
+// tests: where the strip's parts are on the page
+state.at = (i = state.sel) => { const r = strip.getBoundingClientRect(), a = startOf(state.blocks, i); return { x: r.left + xOf(a + state.blocks[i].n / 2), y: r.top + OVER + 24, left: r.left + xOf(a), right: r.left + xOf(a + state.blocks[i].n), dots: r.bottom - HANDLES / 2 }; };
+Object.assign(state, { fileText, stage, PX }); Object.defineProperty(state, 'mouths', { get: () => mouths }); Object.defineProperty(state, 'lines', { get: () => lines });
+
+for (const id of Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune)) $('cast').append(viewKey(RIGGED[id].title, null, { data: { who: id }, onclick: () => show(id) }));
+const toKey = pickRow($('cast'));
+$('line').onchange = () => openLine($('line').value); $('before').onclick = () => stepLine(-1); $('after').onclick = () => stepLine(1);
+dressKeys(document); lit($('slow'), false); lit($('play'), false); lit($('around'), false); showKeys(); stage.start();
+show(RIGGED[q.get('who')]?.tune ? q.get('who') : 'mechanic', q.get('line'));
+</script>
+</body>
+</html>

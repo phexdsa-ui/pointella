@@ -60,6 +60,11 @@ export const FEATURED = [
     file: 'games/face.html', card: 'thumbs/face-tool.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Lip tool',
+    about: 'Play a character\'s line, find the sound where the mouth looks wrong, and fix its shape by hand.',
+    file: 'games/lips.html', card: 'thumbs/lip-tool.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Story scene',
     about: 'Two people talk, ships fly past behind, a boss wakes up. Best with the phone on its side.',
     file: 'games/scene.html', card: 'thumbs/vault.jpg',
@@ -199,6 +204,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-25', title: 'Fix the lips by hand', pic: 'thumbs/lip-tool.jpg', text: 'The Lip tool shows every sound of a spoken line on a strip under the face. Pick another mouth shape, pull it longer or shorter, and hear it, slowly too.', page: 'games/lips.html' },
   { date: '2026-12-24', title: 'Four raiders, long dead', pic: 'thumbs/raiders.jpg', text: 'Grimm, Echo, Viktor and Rivet: undead space raiders with glowing eyes and voices of their own, ready for the story scenes.', page: 'games/scene.html?left=grimm&right=echo' },
   { date: '2026-12-24', title: 'Much fight. Very gear', pic: 'thumbs/doge.jpg', text: 'Doge fights in Brawl now and can dress up: all shared pieces, suits, and To the Moon, his own rising chart.', page: 'games/brawl.html?a=doge&b=captain' },
   { date: '2026-12-23', title: 'Wow. Such customer', pic: 'thumbs/doge.jpg', text: 'Doge, gamer and big investor, is the first in Ivan\'s shop every day. He wants an insider tip, and his face hides nothing.', page: 'games/relic.html' },

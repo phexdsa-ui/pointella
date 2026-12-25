@@ -83,6 +83,27 @@ v/bin/pip install torch transformers phonemizer espeakng-loader numpy     # once
 node src/chars/voices/visemes.mjs --model <their folder> --python v/bin/python [--only <character>] [--again]
 ```
 
+### Fixed by hand
+
+Phex: "solutions for problems like faces, the face adjustment, the lip adjustment, need tools". The **Lip tool**, `games/lips.html`
+(a card on the start page): a character's recorded line under the face that says it.
+
+- **The strip**: a block for each sound, as wide as it lasts, with the loudness in it; the sound under the middle line is the one on the
+  face. Drag the strip, tap a block, or tap the whole line above it. The colour says what the mouth does: open amber, wide mint, round lilac,
+  shut coral, lip at the teeth rose, tongue blue.
+- **Another shape** from the keys; **longer or shorter** by the two dots under the block; **Split** and **Remove**. A line always stays as
+  long as its recording: what one sound gets, its neighbours give.
+- **Play** the line, **Here** only what is round this sound, **Slow** at half speed (the voice keeps its pitch). While it plays the mouth is
+  `LEAD` ahead, as in the games; while it stands it shows exactly what lies under the middle.
+- **Undo, Reset** (this line as in the file), **Copy, Save**: all fixed lines of this character, `<character>-lips.json`. Until then they are kept
+  on the device; a dot in the list marks them.
+- **Into the games**: `node src/chars/voices/fix-mouth.mjs <file>` puts them into the character's `mouth.json`, as entries with a third part,
+  `"hand"`. A line recorded again since is left out and named. `visemes.mjs` keeps entries made by hand, with `--again` too, for as long as the
+  recording is the same.
+- The changes themselves (`src/chars/lip-edit.js`) know nothing of the page. Test: `tests/test-lip-tool.html`.
+- Not in it: Jade (dots only), new shapes, how strong a shape is on a face (that is the Face tool, under Mouth), moods.
+- Choices made while building, for Phex to confirm: the sounds' words on the keys, the colours, half speed, 0.35 s before and after for Here.
+
 ## The voices (a choice made while building, for Phex to listen to)
 
 `VOICES` in `src/chars/voice.js`: Ivan (warrior, very deep gravelly bass, Eastern European), Nova
