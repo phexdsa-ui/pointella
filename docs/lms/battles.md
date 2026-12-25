@@ -79,14 +79,21 @@ The match goes on while you look.
 A row on the Aerie's board ([wings.md](wings.md)) opens it full screen over the game; you stay online meanwhile, and it gives and
 costs nothing. It is a page of its own too: `games/battle-sim.html`.
 
-- **Setting up**: a size (Duel 1 fleet a side, Skirmish 3, Battle 10, Mass battle 30, so 1,200 ships), then for each side the ships of any
-  faction, how many Darts, Lances and Wards (30 fleets at most), and one flagship for all or all of them mixed. Random rival, Swap.
+- **Setting up** (**Phex**, 2026-12-25: "UI elements to start and configure fleets needs better design and +1/+10 and simple preset
+  selection", "factions as scrollbar"): presets on top (Duel 1 v 1 fleet, Skirmish 3, Battle 10, Mass battle 30, so 1,200 ships); the two
+  sides face each other, and a tap picks the one whose settings are below: a strip of all twelve factions to scroll, presets for what
+  its fleets are (Mixed, Darts, Lances, Wards), -10 / -1 / +1 / +10 for each type (1 to 30 fleets), and one flagship for all or all five.
+  A faction in the other side's colour: that side gets yours in exchange (choice). Random rival, Swap.
+- **Hit points** 1x, 3x or 10x (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"), 10x at
+  first: a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes, a mass battle one. Everybody hits that much softer
+  (`g.testDmg`), so the rules are untouched and Darts still
+  beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game itself keeps its own hit points.
   It is kept on the device. From the game your side starts with your colour and ships.
 - **The fight** is a match of the game's own rules (`rules.js`) with nothing in it but these fleets (`games/sim/battle.js`), shown by
   the same 3D page. So what wins here wins there. All fleets are in one battle from the start.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- Keys: Setup, Slow (half speed, on at first: a duel is over in five seconds else), Again.
+- Keys: Setup, Slow (half speed), Again.
 - The end says who won and how many of its ships are left.
 
-Choices, for Phex to confirm: the four sizes and their numbers, the limit of 30, slow at first, no motherships, monsters, levels or
+Choices, for Phex to confirm: the four sizes and their numbers, the limit of 30, no motherships, monsters, levels or
 upgrades in it.
