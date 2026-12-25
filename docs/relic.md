@@ -76,3 +76,7 @@ Jade is not among the customers: he is in dots and has no textured face to read.
 A place in the Aerie, prizes that count somewhere else, more goods, customers who come back angry.
 
 Tests: `tests/test-relic.html`; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
+
+## Its app
+
+It is an Android app of its own too, Relic Dealer: [game-apps.md](game-apps.md).

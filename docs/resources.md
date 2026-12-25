@@ -15,6 +15,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | Pointella | all pages and scripts, the faces, the singer's first song | the voice filter (Listen, 26 MB), the face tracking (Me, 19 MB), the two library songs (one at a time) |
 | Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; the commander's characters and gear, one at a time, when looked at |
 | Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
+| Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 93, 79 and 58 MB |
 | Dice, Tower | everything (1.4 MB) | nothing |
 
 - So the floater, the dice and a match work offline right after installing.

@@ -6,6 +6,10 @@
 @font-face { font-family: 'Fredoka'; src: url('../media/fonts/Fredoka.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
 @font-face { font-family: 'Bungee'; src: url('../media/fonts/Bungee-Regular.ttf') format('truetype'); font-display: swap; }
 
+/* the camera hole's strip: what the browser says, or the app (Cutout.java sets --cut-*). A full screen page's ground goes under it, its
+   controls keep clear of it with max(12px, var(--in-l)) and the like */
+:root { --in-l: max(env(safe-area-inset-left, 0px), var(--cut-l, 0px)); --in-r: max(env(safe-area-inset-right, 0px), var(--cut-r, 0px));
+  --in-t: max(env(safe-area-inset-top, 0px), var(--cut-t, 0px)); --in-b: max(env(safe-area-inset-bottom, 0px), var(--cut-b, 0px)); }
 :root {
   --night-900: #05070f;
   --night-800: #0a0e1f;

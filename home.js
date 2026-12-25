@@ -131,11 +131,13 @@ export const FEATURED = [
     section: 'games', kind: 'page', title: 'Relic dealer',
     about: 'Ivan sells junk as ancient treasure. Pick the tale they want to hear, then push the price and watch their face.',
     file: 'games/relic.html', card: 'thumbs/relic-dealer.jpg', go: 'Play',
+    apks: [{ label: 'Relic app', release: 'relic-dealer', asset: 'pointella-relic.apk' }],
   },
   {
     section: 'games', kind: 'page', tag: 'Race', title: 'Gate Racer',
     about: 'Six ships, three laps: slide your thumb through the gates for a boost, and through a rift to another track.',
     file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
+    apks: [{ label: 'Racer app', release: 'gate-racer', asset: 'pointella-racer.apk' }],
   },
   {
     section: 'games', kind: 'page', title: 'Battle simulator',
@@ -147,6 +149,7 @@ export const FEATURED = [
     section: 'games', kind: 'page', title: 'Brawl',
     about: 'A 3D fighting game with no buttons: tap and swipe wherever your thumb lands, block, call your ships. Ten fighters, best of three.',
     file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
+    apks: [{ label: 'Brawl app', release: 'brawl', asset: 'pointella-brawl.apk' }],
   },
 
   // ---- watch ----
@@ -210,6 +213,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-25', title: 'Three games, three apps', pic: 'thumbs/brawl.jpg', text: 'Brawl, Gate Racer and Relic dealer are Android apps of their own now: they load their models once, then they play without a connection.', page: 'games/brawl.html' },
   { date: '2026-12-25', title: 'Four factions, one battle', pic: 'thumbs/battle-sim.jpg', text: 'The battle simulator takes up to four sides now, everybody against everybody, and it is an Android app of its own.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Battle simulator', pic: 'thumbs/battle-sim.jpg', text: 'Pick the ships of two sides, one fleet each or thirty, and watch them charge at each other in 3D.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Fix the lips by hand', pic: 'thumbs/lip-tool.jpg', text: 'The Lip tool shows every sound of a spoken line on a strip under the face. Pick another mouth shape, pull it longer or shorter, and hear it, slowly too.', page: 'games/lips.html' },

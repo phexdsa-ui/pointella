@@ -7,11 +7,11 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text); }
 .vw { display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: relative; }
 .vw [hidden] { display: none !important; }
-.vw-top { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 6px; }
+.vw-top { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: max(8px, var(--in-t)) 10px 6px; }
 .vw-stage { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; z-index: 1; overflow: hidden; }
 .vw-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 .vw-dock { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; max-width: 660px; margin: 0 auto;
-  padding: 10px 10px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(var(--night-800), var(--night-900)); border: 1px solid var(--rim); border-bottom: 0; border-radius: 18px 18px 0 0; }
+  padding: 10px 10px max(10px, var(--in-b)); background: linear-gradient(var(--night-800), var(--night-900)); border: 1px solid var(--rim); border-bottom: 0; border-radius: 18px 18px 0 0; }
 .vw-top > .pt-tabs { width: 100%; max-width: 660px; margin: 0 auto; }
 .vw .pt-tab { padding: 0 6px; min-width: 0; }
 

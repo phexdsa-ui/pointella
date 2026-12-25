@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shell's page (DiceActivity reads these) and the release it looks in for updates; as in tools/game-apps.mjs. -->
+    <string name="dice_page" translatable="false">games/brawl.html</string>
+    <string name="dice_release" translatable="false">brawl</string>
+    <string name="dice_apk" translatable="false">pointella-brawl.apk</string>
+    <!-- The whole screen, under the camera hole too: the pages keep their controls clear of it (ui/brand.css). -->
+    <bool name="dice_immersive">true</bool>
+</resources>

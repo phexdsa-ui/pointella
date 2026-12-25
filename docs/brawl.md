@@ -198,6 +198,6 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
   code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
 - `?a=<id>&b=<id>` who, `?rival=train|easy|normal|hard`: any of them starts at once, without the menu. `?seed=` the rival's chance, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
 - The camera stands side-on to the two and stays on its side when they change places.
-- It is on the site and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
+- It is on the site, an app of its own ([game-apps.md](game-apps.md)) and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
 - Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending). How it feels and how fast it is, only a phone can say.

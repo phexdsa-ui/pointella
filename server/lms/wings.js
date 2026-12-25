@@ -18,7 +18,7 @@
 //   wings.places(team)                 step 3: the team's Wings with a hall, most points first, HALLS.places of them (place 1, 2, ...)
 //   wings.earn(id, kind)               step 6: a trophy earned (banner, wreck, shard, vault) for the hall's ring
 //   wings.give(token, n)               step 3b: n ore into the member's Wing bank (after the rules took it: g.giveWing)
-//   wings.due()                        builds done now (they take costOf's time): the teams whose places changed
+//   wings.due(done)                    done(id): a Wing whose hall stands now. Builds done now (they take costOf's time): the teams whose places changed
 //   (the places are ranked each Monday 00:00 UTC by the week's Wing points; halls built since fill empty places)
 //   wings.hallOf(id)                   a Wing's hall as the game draws it: { id, team, name, tag, crest, n, tier, level, recipe }
 //     do: hall { recipe, owned }       step 3: the founder or a steward builds the hall (a packed recipe, hall.js); owned: the
@@ -44,6 +44,7 @@ export function createIds() {
     },
     // the same person under a new token (people.js): their id stays
     rekey(was, token) { const v = ids.get(was); if (v) { ids.delete(was); ids.set(token, v); } },
+    erase(token) { const v = ids.get(token); if (v) { ids.delete(token); used.delete(v); } },
     copy: () => [...ids],
     take(list) { if (Array.isArray(list)) for (const e of list) if (Array.isArray(e) && TOKEN.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{12}$/.test(e[1]) && !ids.has(e[0]) && !used.has(e[1])) { ids.set(e[0], e[1]); used.add(e[1]); } },
   };
@@ -221,13 +222,15 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
     // the Wing bank (step 3b): ore a member gave (a logged command took it from their bank, rules: g.giveWing)
     give(token, n) { const w = wings.get(of.get(token)); if (!w || !(n > 0)) return null; w.bank = Math.min(1e9, (w.bank ?? 0) + Math.floor(n)); return [...w.members.keys()]; },
     // halls whose build is done now: their teams (the places there are seen again)
-    due() { const teams = new Set(); for (const w of wings.values()) if (w.build && w.build.at <= now()) { w.hall = w.build.recipe; w.hallAt = now(); w.build = null; teams.add(w.team); } return [...teams]; },
+    due(done = () => {}) { const teams = new Set(); for (const w of wings.values()) if (w.build && w.build.at <= now()) { w.hall = w.build.recipe; w.hallAt = now(); w.build = null; teams.add(w.team); done(w.id); } return [...teams]; },
     hallOf(id) { const w = wings.get(id); if (!w?.hall) return null; const s = summary(w); return { id: w.id, team: w.team, name: s.name, tag: s.tag, crest: w.crest, n: s.n, tier: s.tier, level: s.level, recipe: w.hall }; },
+    roleOf(token) { const w = wings.get(of.get(token)); return w ? role(w, token) : null; },
     levelOf(token) { const w = wings.get(of.get(token)); return w ? wingLevel(w.points) : 0; },   // mercs: an Ace needs Wing level 3
     tagOf(token) { const w = wings.get(of.get(token)); return !w ? '' : w.hidden ? '????' : w.tag; },
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
     points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) { rerank(); w.points += p; w.week = (w.week ?? 0) + p; } },
     named(token, pname) { const w = wings.get(of.get(token)); if (w && typeof pname === 'string') w.members.get(token).name = pname.slice(0, 16); },
+    erase(token) { for (const w of wings.values()) { w.apps.delete(token); w.reports.delete(token); } },   // after they left theirs (act leave)
     // a person's key is another one now (people.js): their Wing, role, place in line and reports stay
     rekey(was, token) {
       if (of.has(was)) { of.set(token, of.get(was)); of.delete(was); }
