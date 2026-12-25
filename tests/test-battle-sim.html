@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Battle simulator test</title>
+<!--
+  The battle simulator (games/battle-sim.html, games/sim/, docs/lms/battles.md), with touches:
+    - its battles: all fleets in one fight at once, by the game's rules; equal sides win about as often
+    - setting up: the four sizes, more and fewer, other ships, flagships, a random rival, swap; kept on the device
+    - the fight in 3D, slow, the end with the ships left, again, back to setup; a mass battle of 1,200 ships
+    - from the Aerie: its key on the board, your ships in it, Close
+    - nothing overlaps at six sizes
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { clean, count, createBattle, MAX_FLEETS, SIZES } from '../games/sim/battle.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
+const side = (team, ships, n, flag = 'mix') => ({ team, ships, flag, n: { dart: 0, lance: 0, ward: 0, ...n } });
+const fightOut = (b) => { let w; for (let i = 0; i < 4000 && b.g.battles.length; i++) { b.step(0.05); const e = b.g.events.splice(0).find((x) => x.type === 'battleEnd'); if (e) w = e.team; } return w; };
+let frame, win, doc, S;
+async function openSim(query = '') {
+  frame?.remove(); frame = document.createElement('iframe'); frame.src = `../games/battle-sim.html?test&seed=5${query}`; document.body.append(frame);
+  await until(() => frame.contentWindow?.__sim, 20000); win = frame.contentWindow; doc = frame.contentDocument; S = win.__sim; safeCapture(win); await wait(200);
+}
+const $ = (s) => doc.querySelector(s), seen = (e) => e && e.getClientRects().length > 0 && win.getComputedStyle(e).visibility !== 'hidden';
+const clash = (sel) => { const list = [...doc.querySelectorAll(sel)].filter(seen), out = []; list.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < -0.5 || r.right > win.innerWidth + 0.5 || r.top < -0.5 || r.bottom > win.innerHeight + 0.5) out.push(`${a.className || a.id} off`); for (const b of list.slice(i + 1)) { if (a.contains(b) || b.contains(a)) continue; const s = b.getBoundingClientRect(); if (r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a.className || a.id} x ${b.className || b.id}`); } }); return out; };
+const sizes = async (what, sel) => { for (const [w, h] of [[320, 568], [360, 640], [412, 915], [640, 360], [844, 390], [1280, 720]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(180); const bad = clash(sel); check(`${what}, ${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(150); };
+
+try {
+  section('its battles');
+  for (const z of SIZES) { const b = createBattle([side(0, 'gravity', z.n), side(2, 'dice', z.n)], 3), all = b.fleets.flat(); check(`${z.name}: ${count(z)} a side, all in one fight at once`, b.g.battles.length === 1 && all.length === count(z) * 2 && all.every((f) => f.battle && f.ships === 20)); }
+  const won = [0, 0]; for (let i = 1; i <= 30; i++) { const w = fightOut(createBattle([side(0, 'gravity', SIZES[1].n), side(2, 'dice', SIZES[1].n)], i)); if (w != null) won[w ? 1 : 0]++; }
+  check('equal sides each win some of 30', won[0] >= 6 && won[1] >= 6, won.join());
+  const wins = (a, b) => { let n = 0; for (let i = 1; i <= 10; i++) n += fightOut(createBattle([side(0, 'gravity', a, 'guard'), side(2, 'dice', b, 'guard')], i)) === 0; return n; };
+  check('the game\'s own rules: Darts beat Lances, Lances Wards, Wards Darts', wins({ dart: 3 }, { lance: 3 }) >= 9 && wins({ lance: 3 }, { ward: 3 }) >= 9 && wins({ ward: 3 }, { dart: 3 }) >= 9);
+  const b0 = createBattle([side(0, 'gravity', { dart: 5 }), side(2, 'dice', { dart: 2 })], 2), w0 = fightOut(b0);
+  check('ships lost stay lost in the count, though beaten fleets fill up again at home', w0 === 0 && b0.of(1) === 40 && b0.left(1) <= 21 && b0.left(0) < 100 && b0.left(0) > 60, `${b0.left(0)} ${b0.left(1)}`);
+  const c = clean({ team: 9, ships: 'nope', flag: 'x', n: { dart: 99, lance: -4 } }, side(1, 'terran', { ward: 1 }));
+  check('a broken side is put right', c.team === 1 && c.ships === 'terran' && c.flag === 'mix' && count(c) === MAX_FLEETS && c.n.lance === 0);
+
+  section('setting up');
+  localStorage.removeItem('lms.sim'); await openSim();
+  await tap($('[data-size=duel]'), { win }); check('Duel: one fleet a side', count(S.sides[0]) === 1 && count(S.sides[1]) === 1 && $('[data-size=duel]').classList.contains('on'));
+  await tap($('[data-size=mass]'), { win }); check('Mass battle: thirty a side, no room for more', count(S.sides[0]) === 30 && $('.side .plus').disabled && $('.side .sum').textContent === '30 fleets, 600 ships', $('.side .sum').textContent);
+  await tap($('[data-size=skirmish]'), { win }); const lance = $('[data-side="1"] [data-type=lance]'); await tap(lance.querySelector('.plus'), { win }); await tap(lance.querySelector('.plus'), { win });
+  check('+ gives the rival more Lances, and no size is lit', S.sides[1].n.lance === 3 && lance.querySelector('.n').textContent === '3' && !$('#sizes .on'));
+  await tap(lance.querySelector('.less'), { win }); check('− takes one away', S.sides[1].n.lance === 2);
+  const was = S.sides[0].ships; await tap($('[data-side="0"] .next'), { win }); check('› flies other ships, never the rival\'s colour', S.sides[0].ships !== was && S.sides[0].team !== S.sides[1].team && $('[data-side="0"] .name').textContent.length > 2);
+  for (let i = 0; i < 12; i++) { await tap($('[data-side="0"] .next'), { win }); if (S.sides[0].team === S.sides[1].team) break; } check('…all the way round', S.sides[0].team !== S.sides[1].team);
+  await tap($('[data-side="0"] .flagk'), { win }); check('one flagship for all', S.sides[0].flag === 'shift' && $('[data-side="0"] .flagk').textContent === 'Shifter');
+  await tap($('#chance'), { win }); check('a random rival has as many fleets as you', count(S.sides[1]) === count(S.sides[0]) && S.sides[1].team !== S.sides[0].team);
+  const [a, b] = JSON.parse(JSON.stringify(S.sides)); await tap($('#swap'), { win }); check('Swap', JSON.stringify(S.sides) === JSON.stringify([b, a]));
+  await openSim(); check('it is all there again next time', JSON.stringify(S.sides) === JSON.stringify([b, a])); check('no Close outside the game', !seen($('#leave')));
+  await sizes('setting up', '#head h1, #head .pt-disc, #sizes button, .side .who, .side .pic, .side .name, .side .step, .side .flagk, .side .sum, #go .pt-disc, #go .lms-lbl');
+
+  section('the fight');
+  await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.f3?.state.k >= 1, 60000);
+  const f3 = S.fp.f3; check('Fight goes into the 3D view', S.fp.isOpen && !seen($('#setup')) && f3.state.ships > 60 && f3.state.boxes === 0, JSON.stringify(f3.state));
+  check('Setup, Slow and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Slow,Again');
+  check('your three fleets at the side', doc.querySelectorAll('.fp-fl').length === 3);
+  await sizes('the fight', '#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
+  check('Slow is on to begin with', S.pace === 0.5 && $('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win }); check('…and off: as fast as the game', S.pace === 1 && !$('.fp-slow').classList.contains('lit'));
+  await until(() => S.fp.over, 40000); check('the end says who won and what is left', /wins|over/.test(S.fp.over) && (/of 60 ships left/.test($('.fp-end').textContent) || !/wins/.test(S.fp.over)), $('.fp-end').textContent);
+  await sizes('the end', '#fight .fp-name, #fight .fp-close, #fight .fp-end, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
+  await tap($('.fp-again'), { win }); await until(() => !S.fp.over && S.fp.isOpen && f3.state.ships > 40, 8000); check('Again: the same sides anew', !S.fp.over && S.b.g.T < 5 && !seen($('.fp-end')));
+  await tap($('.fp-setup'), { win }); check('Setup goes back', !S.fp.isOpen && seen($('#setup')));
+  await tap($('[data-size=mass]'), { win }); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.ships >= 1200, 20000);
+  check('a mass battle shows all 1,200 ships and 60 flagships', f3.state.ships === 1260, `${f3.state.ships}`);
+  check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
+
+  section('from the Aerie');
+  frame.remove(); frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&mode=chill'; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.T > 0.2, 30000); win = frame.contentWindow; doc = frame.contentDocument; const L = win.__lms;
+  L.aerieView.open(); await wait(150); check('the Aerie\'s board has the battle simulator', seen($('.ae-sim'))); await tap($('.ae-sim'), { win });
+  await until(() => L.simDoor.frame?.contentWindow?.document.querySelector('#sizes .on, #sizes button'), 15000); const inner = L.simDoor.frame.contentDocument;
+  check('it opens over the game', L.simDoor.isOpen && L.simDoor.frame.getBoundingClientRect().height === win.innerHeight);
+  const mine = L.game.P(L.ME).team; await until(() => inner.querySelector('.side .name').textContent, 5000);
+  check('…with your colour on your side', JSON.parse(localStorage.getItem('lms.sim'))[0].team === mine);
+  await tap(inner.querySelector('#leave'), { win: L.simDoor.frame.contentWindow }); await until(() => !L.simDoor.isOpen, 3000); check('Close goes back to the board', !L.simDoor.isOpen && L.aerieView.isOpen);
+} catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
+frame?.remove(); back(); t.done();
+</script>

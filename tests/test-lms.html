@@ -754,7 +754,7 @@ try {
   const sideEl = doc.getElementById('side'), sideR = sideEl.getBoundingClientRect();
   check('the sidebar has no frame: no panel colour, no border, and slim', win.getComputedStyle(sideEl).backgroundColor === 'rgba(0, 0, 0, 0)' && win.getComputedStyle(sideEl).borderTopWidth === '0px' && sideR.width <= 130);
   check('…one disc a fleet, no extra ⚡ and ⤺ beside each', doc.querySelectorAll('#side .row').length === 5 && [...doc.querySelectorAll('#side .row')].every((r) => r.querySelectorAll('button').length === 1));
-  check('…home fleets show no state dot', win.getComputedStyle(disc(0).querySelector('.st')).display === 'none');
+  check('…a home fleet wears the Docked icon', disc(0).querySelector('.st').dataset.k === 'docked' && disc(0).querySelector('.st canvas.di')?.getBoundingClientRect().width > 8);
   L.view.selected.clear(); refresh();
 
   // Phex: "select and unselect needs a different solution": a swipe along the discs picks a group

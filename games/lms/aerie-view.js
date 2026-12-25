@@ -3,11 +3,12 @@
 // Wing's hall). Opened from the Aerie disc in your own Aerie, online. A night page in the map's place, like the Wing
 // page: icons and numbers, rows and keys.
 //
-//   const av = createAerieView({ before, send, onTeleport, hallName, onBrawl })
+//   const av = createAerieView({ before, send, onTeleport, hallName, onBrawl, onSim })
 //     send(m)            { t: 'events' } asks what's on; { t: 'event', id | mode + size, wing } joins (net.js)
 //     onTeleport()       the teleporter key: to your Wing's hall (step 3b, travel.js teleportOf)
 //     hallName() -> s    where the teleporter goes ('' hides it: no Wing hall to go to)
 //     onBrawl()          the Brawl key: the fighting game over the board (brawl-door.js)
+//     onSim()            the battle simulator's key: from a duel to a mass battle (sim-door.js)
 //   av.take(m)           the server's 'events': { open: [{ id, mode, size, people, min, wing }], sizes: { rift, battle } }
 //   av.open() / av.close() / av.isOpen / av.place(box) / av.state
 //
@@ -19,7 +20,7 @@ import { dotIcons } from './icons.js';
 const MODE_ICON = { rift: 'rift', battle: 'attack' };
 const MODE_WORD = { rift: 'Rift Breach', battle: 'Battle' };
 
-export function createAerieView({ before, send = () => {}, onTeleport = () => {}, hallName = () => '', onBrawl = () => {}, doc = document }) {
+export function createAerieView({ before, send = () => {}, onTeleport = () => {}, hallName = () => '', onBrawl = () => {}, onSim = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'aerieBoard'; el.hidden = true;
   el.innerHTML = `<div class="wg-in pt-panel">
   <div class="wg-top"><i class="ti" data-ic="station"></i><b class="wg-name">The Aerie</b><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -47,7 +48,7 @@ export function createAerieView({ before, send = () => {}, onTeleport = () => {}
     const hall = hallName(), tele = $('.ae-tele');
     tele.replaceChildren(); tele.hidden = !hall;
     if (hall) { const r = row('tele'); r.append(icon('teleport'), text('nm', hall), key('teleport', `Teleport to ${hall}`, () => onTeleport(), 'main ae-go')); tele.append(r); }
-    const r = row('brawl'); r.append(icon('punch'), text('nm', 'Brawl'), key('play', 'Play Brawl', () => onBrawl(), 'main ae-fight')); $('.ae-brawl').replaceChildren(r);
+    const r = row('brawl'); r.append(icon('punch'), text('nm', 'Brawl'), key('play', 'Play Brawl', () => onBrawl(), 'main ae-fight')); const m = row('sim'); m.append(icon('attack'), text('nm', 'Battle simulator'), key('play', 'Open the battle simulator', () => onSim(), 'main ae-sim')); $('.ae-brawl').replaceChildren(m, r);
     const list = $('.ae-list'); list.replaceChildren();
     // the quick ones: always there to join
     for (const mode of ['rift', 'battle']) for (const size of state.sizes?.[mode] ?? []) {

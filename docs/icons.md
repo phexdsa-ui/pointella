@@ -101,6 +101,10 @@ nothing in the game uses the new drawings yet.
 | `double` | 2x points | amber, coral |  |  |
 | `help` | Ask for help | rose, amber | 📣 | 📣 emoji |
 | `attack` | Attack | coral, amber, ink | ⚔ | ⚔ emoji |
+| `docked` | Docked | steel, mint | a fleet at its mothership |  |
+| `joining` | Joining | dot, coral | on its way into a fight |  |
+| `homing` | Flying home | mint, dot | on its way home |  |
+| `waiting` | Idle | soft, dot | a fleet that waits for an order |  |
 
 ### Structures
 

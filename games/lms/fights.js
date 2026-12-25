@@ -5,7 +5,7 @@
 //   fightsOf(g)            [{ key, kind, id, x, y, units, ms, m }]   kind 'battle' (fleets, or fleets at a mothership ms:
 //                          a siege) or 'monster' (fleets at the monster m); units: the fleets in it
 //   fightOf(g, key)        that one, or null when it is over
-//   sidesOf(g, fight)      [{ team, ships, k }] the most ships first, k its share; a monster's side has team -1 and its health as k
+//   sidesOf(g, fight)      [{ team, ships, k }] by team, so nobody swaps places as ships fall, k its share; a monster's side has team -1 and its health as k
 //   targetOf(fight)        what g.send takes to go there
 //   headed(fight, f)       that fleet flies there now
 //   freeFor(g, fight, fleets)   those that can be sent there: not in it, not on their way, not in another battle, not retreating
@@ -37,7 +37,7 @@ export function sidesOf(g, fight) {
   if (fight.ms && !fight.ms.defeated) n.set(fight.ms.team, 0);
   for (const f of fight.units) n.set(teamOf(g, f), (n.get(teamOf(g, f)) ?? 0) + f.ships);
   const all = [...n.values()].reduce((a, b) => a + b, 0) || 1;
-  const out = [...n].map(([team, ships]) => ({ team, ships, k: ships / all })).sort((a, b) => b.ships - a.ships || a.team - b.team);
+  const out = [...n].map(([team, ships]) => ({ team, ships, k: ships / all })).sort((a, b) => a.team - b.team);
   if (fight.m) out.push({ team: -1, ships: 0, k: Math.max(0, Math.min(1, fight.m.hp / g.monHp(fight.m.kind, fight.m))) });
   return out;
 }

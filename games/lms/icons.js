@@ -85,6 +85,10 @@ export const SHAPES = {
   double: I('Fleets', '2x points', '', [['amber', (d) => d.star(50, 50, 42, 18)], ['coral', (d) => d.star(50, 50, 20, 9)]]),
   help: I('Fleets', 'Ask for help', '📣', [['rose', (d) => d.p([[12, 40], [56, 16], [56, 84], [12, 60]])], ['amber', (d, t) => { d.a(56, 50, 20 + Math.sin(t * 4) * 2, -0.7, 0.7, 6); d.a(56, 50, 34 + Math.sin(t * 4) * 2, -0.6, 0.6, 6); }]], { moves: true, loop: TAU / 4, was: '📣 emoji' }),
   attack: I('Fleets', 'Attack', '⚔', [['coral', (d) => { d.l([[16, 16], [80, 80]], 8); }], ['amber', (d) => d.l([[84, 16], [20, 80]], 8)], ['ink', (d) => { d.l([[64, 80], [80, 64]], 6); d.l([[20, 64], [36, 80]], 6); }]], { was: '⚔ emoji' }),
+  docked: I('Fleets', 'Docked', 'a fleet at its mothership', [['steel', (d) => { d.l([[14, 44], [14, 86], [86, 86], [86, 44]], 11); }], ['mint', (d) => d.p([[50, 8], [72, 66], [50, 54], [28, 66]])]]),
+  joining: I('Fleets', 'Joining', 'on its way into a fight', [['dot', (d) => d.p([[6, 24], [44, 50], [6, 76], [18, 50]])], ['coral', (d) => d.star(70, 50, 28, 12, 6)]]),
+  homing: I('Fleets', 'Flying home', 'on its way home', [['mint', (d) => { d.p([[62, 14], [96, 46], [28, 46]]); d.r(40, 46, 44, 38); }], ['dot', (d) => d.p([[4, 48], [32, 66], [4, 84], [12, 66]])]]),
+  waiting: I('Fleets', 'Idle', 'a fleet that waits for an order', [['soft', (d) => d.rr(22, 18, 20, 64, 8)], ['dot', (d) => d.rr(58, 18, 20, 64, 8)]]),
   // ---- acting on structures ----
   build: I('Structures', 'Build', '🛠', [['amber', (d) => { d.l([[20, 80], [56, 44]], 12); }], ['steel', (d) => d.a(66, 34, 20, 2.3, 7.5, 9)], ['ink', (d) => d.c(20, 80, 6)]], { was: '🛠 emoji' }),
   map: I('Structures', 'Show on map', 'camera on a structure', [['dot', (d) => { d.o(50, 50, 34, 7); }], ['ink', (d) => d.c(50, 50, 10)], ['sky', (d) => { d.l([[50, 4], [50, 22]], 6); d.l([[50, 78], [50, 96]], 6); d.l([[4, 50], [22, 50]], 6); d.l([[78, 50], [96, 50]], 6); }]]),
