@@ -32,6 +32,7 @@
 @media (min-width: 620px) and (min-height: 561px) { #keys { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
 #keys .pt-key { height: 48px; }
 @media (orientation: portrait) and (max-height: 720px) { .vw-dock { gap: 6px; padding-top: 8px; } #keys .pt-key { height: 42px; gap: 2px; } #keys canvas.di { width: 18px; height: 18px; } #strip { height: 84px; } #shapes .pt-key { height: 34px; gap: 2px; } }
+@media (orientation: portrait) and (max-height: 600px) { #keys canvas.di { display: none; } #keys .pt-key, #shapes .pt-key { height: 32px; } .vw-dock { gap: 5px; } #strip { height: 76px; } #lines .pt-key { height: 36px; } } /* the smallest phones: words only, the face keeps its share */
 </style>
 </head>
 <body>
