@@ -43,7 +43,7 @@ no minus and always three digits. Every team sees the same numbers. A battle and
 ## Where they show
 
 - **A spot on the map**: hold a finger on it (550 ms, **choice**), or tap empty map with no fleet picked. A card comes up by
-  the spot, with a ring of dots on it: Chat, Copy, Keep, Kept, Close. A tap elsewhere shuts it and does its own job.
+  the spot, with a ring of dots on it: Chat, Mail (online), Copy, Keep, Kept, Close. A tap elsewhere shuts it and does its own job.
   With fleets picked a tap still aims, with the numbers under the aiming ring.
 - "Select fleets in the sidebar first" now only comes the first two times (**choice**).
 - **A planet's card**, where it is right now (planets go round the sun), and **a fight's ring**.
@@ -67,4 +67,3 @@ there, ✕ forgets it.
 ## Not built
 
 - By the minimap the plan had the numbers of the middle of the view: left out, there is no room on small phones.
-- Mail and events, and a mail key on the card, are later steps of the plan.

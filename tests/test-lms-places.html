@@ -94,7 +94,7 @@ try {
   check('held: the card of that spot', P.isOpen && near(P.spot.x, w0.x) && near(P.spot.y, w0.y) && !L.view.aim, JSON.stringify(P.spot));
   check('…with the long form: name, number, spot', q('#place .pl-name').textContent === `${name} ${code} · ${xyText(w0.x, w0.y)}`, q('#place .pl-name').textContent);
   const inside = (el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight; };
-  check('…on screen, its keys big enough', inside($('place')) && [...doc.querySelectorAll('#place .pl-keys button')].every((b) => b.getBoundingClientRect().width >= 40 && b.getBoundingClientRect().height >= 40));
+  check('…on screen, its keys big enough', inside($('place')) && [...doc.querySelectorAll('#place .pl-keys button:not([hidden])')].every((b) => b.getBoundingClientRect().width >= 40 && b.getBoundingClientRect().height >= 40));
   const pin = $('placePin').getBoundingClientRect(); check('…and a ring of dots on the spot', near(pin.left + pin.width / 2, at.x, 3) && near(pin.top + pin.height / 2, at.y, 3), `${pin.left} ${pin.top}`);
   for (const [x, y] of [[15, 200], [395, 560], [200, 12]]) { P.open(spotAt({ x, y }).x, spotAt({ x, y }).y); check(`a spot near the edge (${x}, ${y}): the whole card on screen`, inside($('place'))); }
   P.open(w0.x, w0.y); await wait(60);

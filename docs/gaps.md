@@ -12,8 +12,15 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
-  the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places. The card
-  gets a mail key with the mail.
+  the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places.
+- Last Man Standing's events ([lms/events.md](lms/events.md)): not tried on a phone (the time picker there). No push message when the game is shut:
+  who is not playing finds the mail later. The list for everybody is empty: Phex's first event goes in `games/lms/calendar.js`. Confirm the
+  choices marked there.
+- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
+  address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
+  seven days. No push message when the game is shut. Confirm the choices marked there.
+- Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
+  yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone or on the OVH server (its disk starts with the next
   release; tried here with the same Node, 22.12). The backups are on the same machine: a copy on Phex's PC would cover losing the server. Confirm
   the choices marked there: no email, name and four digits, the limits.
@@ -21,7 +28,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: does a mass battle (1,200 ships) run
-  smoothly? Confirm its choices: the sizes, 30, 20 or 15 fleets at most with two, three or four sides, no motherships or monsters in it.
+  smoothly, also with the engine flames, streaks and smoke? Confirm its choices: the sizes, 30, 20 or 15 fleets at most with two, three or four sides, no motherships or monsters in it.
 - Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a
   start offline after it, the update bubble, the icon and the name (both choices).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
@@ -193,7 +200,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
-- Last Man Standing online: there is no way to mute someone. While the server
+- Last Man Standing online: while the server
   restarts for a release, a phone that drops out of the old one can
   restart the match from an older copy on the new one.
 - Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).

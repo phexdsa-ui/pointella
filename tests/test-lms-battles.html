@@ -136,6 +136,7 @@ try {
   const picture = () => { f3.stage.draw(); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage($('#fight .fp-3d'), 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let hi = 0, lo = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v > 150) hi++; if (v < 90) lo++; } return { hi, lo }; };
   const pic = picture(); check('…and there is something to see', pic.hi > 3 && pic.lo > 200, JSON.stringify(pic));
   const booms = f3.state.booms, shots = f3.state.shots, lost = inside.units[0].ships; run(1.5); await until(() => f3.state.shots > shots && f3.state.booms > booms, 8000);
+  check('a lost ship leaves wrecks and smoke', f3.fx.n.wrecks >= 3 && f3.fx.n.smoke >= 3, JSON.stringify(f3.fx.n));
   check('time goes on: they shoot, and lost ships blow up', f3.state.shots > shots && f3.state.booms > booms && inside.units[0].ships <= lost);
   const yaw = f3.view.yaw, want = f3.view.want; await drag($('#fight .fp-3d'), { x: 200, y: 400 }, { x: 320, y: 430 }, { win });
   check('a drag looks round', Math.abs(f3.view.yaw - yaw) > 0.3 && f3.view.drift === 0);
@@ -156,6 +157,10 @@ try {
   for (const q of spots) seenAt.set(q.fid, q);
   for (let i = 0; i < 160; i++) { f3.frame(0.05, fightOf(g, f.key), 0); const now = f3.spots(); for (const a of now) { const w = seenAt.get(a.fid); if (w) far = Math.max(far, Math.hypot(a.x - w.x, a.z - w.z)); for (const b of now) if (side3(a.fid) !== side3(b.fid)) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z)); } }
   check('fleets charge: they leave their place and meet the enemy', far > 8 && nearest < 8, `${far.toFixed(1)} ${nearest.toFixed(1)}`);
+  check('every ship has its engine flame, and they draw light streaks', f3.fx.n.flames >= f3.state.ships - 2 && f3.fx.n.streaks > 50, `${JSON.stringify(f3.fx.n)} ${f3.state.ships}`);
+  { const { nozzles } = f3.fx, geo = (list) => ({ attributes: { position: { count: list.length, getX: (i) => list[i][0], getY: (i) => list[i][1], getZ: (i) => list[i][2] } } });
+    const two = nozzles(geo([[0, 0, 0.5], [0.3, 0, -0.5], [-0.3, 0, -0.5], [0.28, 0.02, -0.45], [-0.28, 0.02, -0.45]])), one = nozzles(geo([[0, 0, 0.5], [0.3, 0, 0], [0, 0.1, -0.5], [0.02, 0.1, -0.48], [-0.1, 0.1, -0.46]]));
+    check('a ship open at the middle of its tail has two engines, else one', two.length === 2 && two[0].x > 0.25 && two[1].x === -two[0].x && one.length === 1 && one[0].x === 0 && one[0].z < -0.4, JSON.stringify([two, one])); }
   await sizes('the fight');
   put(me.fleets[3], f.x - 800, f.y); await wait(350); L.view.selected.clear(); await tap($('#fight .fp-fast'), { win }); await settle();
   check('Speed join works from in there', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && fp.isOpen);
