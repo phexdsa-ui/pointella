@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing players</title>
+<!--
+  Who you are for the server (docs/lms/people.md; games/lms/people-view.js, net.js, server/lms/people.js): the page
+  from the start screen and from your frame's discs, a recovery code, the same person on a phone that lost everything,
+  a wrong code, an old key replaced by a new one, a server that keeps no players. games/lms.html behind a made-up
+  WebSocket on the real server code, as test-lms-wings.html. The server's own checks: server/test/people.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+let lobby = createLobby({ seed: () => 5, disk: mapDisk() });
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null, w, d, $, q, L;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test&server=ws://game.test/lms${query}`;
+  document.body.append(frame);
+  frame.contentWindow.WebSocket = FakeSocket;
+  await until(() => { if (frame.contentWindow) frame.contentWindow.WebSocket = FakeSocket; return frame.contentWindow?.__lms?.peopleView; }, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; $ = (id) => d.getElementById(id); q = (s) => d.querySelector(`#people ${s}`); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+}
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button, #people input')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+try {
+  section('in the galaxy: your player from your frame');
+  await open('&galaxy');
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const token = w.localStorage.getItem(KEY);
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  await tap($('cam-me')); await wait(100);
+  check('a Player disc beside your others', vis($('mePlayer')) && $('mePlayer').textContent.includes('Player'));
+  await tap($('mePlayer'));
+  check('the page has your name and number', await until(() => vis(q('.pp-name')) && /^#\d{4}$/.test(q('.pp-no').textContent), 3000), q('.pp-no').textContent);
+  check('no code yet', !vis(q('.pp-codebox')) && q('.pp-new').textContent === 'Make a code');
+  await tap(q('.pp-new'));
+  check('a code of 16', await until(() => vis(q('.pp-codebox')) && /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(q('.pp-code').textContent), 3000));
+  const first = q('.pp-code').textContent;
+  await tap(q('.pp-new')); await wait(80);
+  check('another one asks for a second tap', q('.pp-code').textContent === first && /old code stops/.test(q('.pp-say').textContent));
+  await tap(q('.pp-new')); await until(() => q('.pp-code').textContent !== first, 3000);
+  const code = q('.pp-code').textContent;
+  check('then the new one shows', code !== first);
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  frame.style.width = ''; frame.style.height = '';
+  await tap(q('.pp-close'));
+  check('closed: the code is gone from the page', !L.peopleView.isOpen && q('.pp-code').textContent === '');
+  const team = lobby.galaxy.people.get(token).team;
+  lobby.galaxy.wings.act(token, team, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' });
+
+  section('a phone that lost everything');
+  frame.remove(); frame = null; await wait(50); forget();
+  await open('&setup&mode=chill');
+  check('the start screen has the key', await until(() => vis($('netPlayer')), 5000));
+  await until(() => w.localStorage.getItem(KEY), 5000);
+  check('a stranger so far', w.localStorage.getItem(KEY) !== token);
+  await tap($('netPlayer')); await until(() => vis(q('.pp-in-code')), 3000);
+  q('.pp-in-code').value = 'abc'; await tap(q('.pp-use'));
+  check('a short code is told at once', /16 letters/.test(q('.pp-say').textContent));
+  q('.pp-in-code').value = first; await tap(q('.pp-use')); await tap(q('.pp-use'));
+  check('the code before the last one is not right', await until(() => /not right/.test(q('.pp-say').textContent), 3000), q('.pp-say').textContent);
+  q('.pp-in-code').value = code.toLowerCase(); await tap(q('.pp-use')); await wait(80);
+  check('the right one asks for a second tap', w.localStorage.getItem(KEY) !== token && /Tap again/.test(q('.pp-say').textContent));
+  await tap(q('.pp-use'));
+  check('the same person again', await until(() => w.localStorage.getItem(KEY) === token && !L.peopleView.isOpen, 5000));
+  check('with their Wing', lobby.galaxy.wings.tagOf(w.localStorage.getItem(KEY)) === 'SKYT');
+
+  section('a key from before the server kept players');
+  frame.remove(); frame = null; await wait(50); forget();
+  const old = 'ab'.repeat(16), gx = lobby.galaxy;
+  gx.people.set(old, { team: 2, sys: gx.gal.homes[2], carry: null });
+  localStorage.setItem(KEY, old);
+  await open('&galaxy');
+  check('in the galaxy on the old team', await until(() => L.net?.sys != null && L.g.P(L.net.pid)?.team === 2, 20000));
+  const now = w.localStorage.getItem(KEY);
+  check('with a new key', now !== old && gx.people.has(now) && !gx.people.has(old));
+  check('nothing half done is left', w.localStorage.getItem(`${KEY}.next`) === null);
+
+  section('a server that keeps no players');
+  frame.remove(); frame = null; await wait(50); forget();
+  lobby = createLobby({ seed: () => 5 });
+  await open('&setup&mode=chill');
+  await until(() => w.localStorage.getItem(KEY), 5000);
+  await tap($('netPlayer'));
+  check('it says so, with no code to make', await until(() => vis(q('.pp-off')), 3000) && !vis(q('.pp-new')));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore();
+t.done();
+</script>

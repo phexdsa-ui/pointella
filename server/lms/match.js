@@ -40,6 +40,9 @@
 // command) takes it along a lane into the next system's match, woken from its record if it slept.
 // A system nobody is in sleeps after EMPTY_S. Phones keep sealed copies of the whole galaxy.
 //
+// Who the players are, their recovery codes and the galaxy on the server's own disk: people.js, disk.js,
+// docs/lms/people.md. Only with a disk (createLobby's disk); a key from before that is replaced once.
+//
 // shortcut: every match runs on the one thread, so a slow tick in one delays
 // the others; give each match a worker when several big ones run at once.
 
@@ -52,6 +55,7 @@ import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
+import { createPeople } from './people.js';
 import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, winOwn, LOOT, RARITY } from '../../games/lms/treasure.js';
 import { nearHall } from '../../games/lms/hall.js';
 import { TESTER_CODE, REPORT_MAX } from '../../games/lms/tester.js';
@@ -70,6 +74,9 @@ export const REPORT_GAP_S = 20; // one report a phone in this long
 
 export const COPY_S = 20;       // how old a copy can get: what a crash costs at most
 export const COPY_PHONES = 2;
+export const SAVE_S = 30;       // the galaxy goes to the server's disk this often, and when the server stops
+export const RECOVER_PHONE = 10;    // recovery codes one connection may try
+export const RECOVER_MINUTE = 60;   // and all phones together in a minute
 export const OFFER_S = 1.5;     // wait this long for a newer copy from another phone
 export const ASK_S = 10;        // a phone waits this long for its match to come back
 export const HOLD_S = 8;        // a match taken over waits this long for everybody
@@ -182,6 +189,8 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       start(s);
       return true;
     },
+    // the same person under a new key (people.js)
+    rekey(was, token) { const s = seats.get(was); if (s) { seats.delete(was); seats.set(token, s); } },
     // Another team, before the start: the fleets picked so far come along.
     team(token, t) {
       const s = seats.get(token);
@@ -291,12 +300,18 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now() } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
   const reports = [];          // testers' bug reports, newest last, REPORTS at most (in memory: the log keeps them too)
   const gx = galaxy ? createGalaxy({ seed: galaxy, explore, now }) : null;
+  // who the players are and what the server keeps on its disk (people.js, disk.js); no disk: nothing new to keep
+  const people = disk ? createPeople({ disk, now, hash, ...(gx && { idOf: gx.idOf }) }) : null;
+  if (gx && disk) { gx.keepIds(people.all().map((p) => [p.token, p.id])); for (const [, c] of disk.all('galaxy')) gx.take(people.renewed(c)); }
+  let saveIn = SAVE_S, tries = 0, triesIn = 60;   // tries: recovery codes typed on all phones in this minute
+  const save = () => { if (disk && gx) disk.put('galaxy', gx.seed, gx.copy(matches)); };
+  const opened = unseal && ((data) => (people ? people.renewed(unseal(data)) : unseal(data)));   // a copy from a phone may hold keys that are worth nothing any more
   const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
@@ -361,6 +376,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const homers = new Map();   // token -> send that person home
   // the Wings (server/lms/wings.js, docs/lms/wings.md): a person's phone by token, to tell them their Wing changed
   const socks = new Map();    // token -> say
+  const ends = new Map();     // token -> hang up on that phone: its key was replaced
   const WING_CHAT = 5;        // Wing chat lines from one person in CHAT_S (as the match chat)
   const wingSaid = new Map();
   const analysing = new Map();   // token -> { kind, id, sys, at, ms }: a treasure being analysed (wings.md step 4b)
@@ -470,7 +486,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   const copyText = (m, bye) => JSON.stringify({ t: 'copy', match: m.id, data: seal(m.copy()), ...(bye && { bye }) });
   function offer(matchId, data) {
-    const c = typeof data === 'string' ? unseal(data) : null, age = c ? (Date.now() - c.at) / 1000 : Infinity;
+    const c = typeof data === 'string' ? opened(data) : null, age = c ? (Date.now() - c.at) / 1000 : Infinity;
     if (!c || c.id !== matchId || c.rules !== RULES_VERSION || Math.abs(age) > COPY_MAX_S || matches.some((m) => m.id === c.id)) return;
     const o = offers.get(c.id);
     if (!o) offers.set(c.id, { copy: c, wait: OFFER_S }); else if (c.n > o.copy.n) o.copy = c;
@@ -500,6 +516,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     reportsFor: (code) => (testerCode && code === testerCode ? [...reports].reverse() : null),
     stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }) }),
     step(dt) {
+      triesIn -= dt; if (triesIn <= 0) { triesIn = 60; tries = 0; }
+      saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
       for (const m of matches) m.step(dt);
       copyIn -= dt;
@@ -514,6 +532,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (now !== listed) { listed = now; for (const send of waiting) send(now); }
     },
     handover() {
+      save();
       sendGalaxy(true);
       for (const m of matches) if (seal && !m.g.over && m.people()) m.send(copyText(m, true));
       matches = [];
@@ -550,6 +569,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
         if (m.sys !== null) discover(m, token);
+        const p = m.g.P(m.seats.get(token).pid); people?.touch(token, p.name, m.sys !== null ? p.team : null);
         return true;
       }
       // beaten in a battle zone or the core (war.js): home to your island, whole again; your bank and the ships on
@@ -716,7 +736,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         go: () => match.go(token),
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),
-        name: (m) => match.rename(token, cleanName(m.name)),
+        name(m) { const n = cleanName(m.name); match.rename(token, n); if (n) people?.touch(token, n); },
         leave() { watching?.unwatch(send); watching = null; match.leave(token); look(); },
         // after the end: a room meets again under its code, a quick match is the next one
         again() {
@@ -726,17 +746,55 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!enter(code ? byCode(code) ?? make(size, code, mode) : quick(size, mode), name)) look();
         },
       };
+      // who you are, any time (docs/lms/people.md): me what the server keeps of you, code a new recovery code,
+      // recover a code typed on another phone: this phone gets that person's key
+      const mine = {
+        me() { const p = people?.touch(token); say({ t: 'me', kept: !!people, ...(p && { ...people.card(token), code: !!p.code }) }); },
+        code() { if (!people) { mine.me(); return; } say({ t: 'code', code: people.newCode(token) }); },
+        recover(m) {
+          if (!people) { mine.me(); return; }
+          if (tries >= RECOVER_MINUTE || codeTries >= RECOVER_PHONE) { say({ t: 'no', name: 'recover', why: 'Too many tries: wait a minute' }); return; }
+          tries++; codeTries++;
+          const to = people.byCode(m.code);
+          if (!to) { say({ t: 'no', name: 'recover', why: 'That code is not right' }); return; }
+          say({ t: 'recovered', token: to, name: people.of(to).name });
+        },
+      };
+      let codeTries = 0, keying = null;   // keying: a new key was handed out; the phone says when it has it
+      // A key from before the server kept people is replaced by a new one, once. The phone writes the new one down
+      // first and says so ('keyed'); a phone that lost the connection in between sends both (next).
+      function rekey(was, to) {
+        socks.get(was)?.({ t: 'moved' }); ends.get(was)?.();   // whoever still plays with the old key
+        for (const x of matches) x.rekey(was, to);
+        gx?.rekey(was, to); people.rekey(was, to);
+        for (const x of [homers, socks, wingSaid, analysing]) x.delete(was);
+        save();
+      }
+      const isKey = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
       function hello(m) {
         if (m.v !== VERSION) { say({ t: 'update' }); return; }
-        token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
+        let key = isKey(m.token) ? m.token : id(16);
+        if (people) {
+          if (isKey(m.next) && people.of(m.next)) key = m.next;
+          else if (people.retired(key)) key = id(16);   // an old key opens nothing
+          else if (isKey(m.token) && people.stale(key)) {   // also one this server never met: the galaxy it is in may still come from a phone
+            keying = { m, was: key, to: id(16) }; say({ t: 'newkey', token: keying.to }); return; }
+        }
+        welcome(m, key);
+      }
+      const end = () => { token = null; ended = true; match = null; };
+      let ended = false;
+      function welcome(m, key) {
+        token = key;
+        if (people) ends.set(token, end);
         say({ t: 'welcome', token });
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
-        const mine = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
-        if (mine && enter(mine)) return;
+        const was = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
+        if (was && enter(was)) return;
         if (!unseal || typeof m.had !== 'string') { look(); return; }
         // its match ran on a server that is gone: ask for the copy
         asker = { id: m.had, token, wait: ASK_S, enter(x) { asker = null; if (!enter(x)) look(); }, look() { asker = null; look(); } };
@@ -753,11 +811,19 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           let m;
           try { m = JSON.parse(text); } catch { return; }
           if (!m || typeof m !== 'object') return;
+          if (ended) return;
+          if (keying) {
+            if (m.t !== 'keyed') return;
+            const k = keying; keying = null;
+            if (m.ok && !people.retired(k.was)) { rekey(k.was, k.to); people.touch(k.to); welcome(k.m, k.to); } else welcome(k.m, m.ok ? id(16) : people.stay(k.was));   // a phone that keeps nothing stays with its old key
+            return;
+          }
           if (!token) { if (m.t === 'hello') hello(m); return; }
+          if (Object.hasOwn(mine, m.t)) { mine[m.t](m); return; }
           if (m.t === 'tester') { testerCheck(m.code); return; }
           if (m.t === 'report') { report(m); return; }
           if (m.t === 'galcopy') {
-            if (galWant && typeof m.data === 'string') { galWant = false; gx.take(unseal(m.data), (sys) => !!awake(sys)); if (galNext) outside.galaxy(galNext); galNext = null; }
+            if (galWant && typeof m.data === 'string') { galWant = false; gx.take(opened(m.data), (sys) => !!awake(sys)); if (galNext) outside.galaxy(galNext); galNext = null; }
             return;
           }
           if (galWant && m.t === 'galaxy' && !match) { galNext = m; return; }   // after its copy is in: it may say where this phone was
@@ -765,7 +831,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
+        close() { if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };

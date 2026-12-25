@@ -34,3 +34,7 @@ So `MAX_SEATS` is 400 there (Render: 200).
 - Logins: Phex's key and the PC's key as `ubuntu` (admin) and `lms`; the
   release key (`LMS_SSH_KEY`) as `lms` only. Passwords are Phex's alone.
 - Logs: `ssh lms@158.69.0.205 journalctl --user -u lms -n 50`.
+- **What the server keeps** ([lms/people.md](lms/people.md)): `/home/lms/data`, made by the first deploy that needs it,
+  readable by `lms` only: `lms.db` and `backup/`, one a day, seven stay. No deploy touches it. To go back to a backup:
+  stop the service, copy the backup over `lms.db` (and remove `lms.db-wal` and `lms.db-shm`), start it again.
+- Every deploy also puts `server/lms.service` in place, so a change to how the server starts comes with a release.

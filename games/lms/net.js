@@ -51,6 +51,11 @@
 //                       at a start onLooks has yours as the server knows it (commander)
 //   net.tellShips()     the ships you picked (opts.myShips(team) -> a fleet of fleets.js), also sent at every start; others' in net.ships: Map(pid -> fleet)
 //   net.board(m)        step 5, the Aerie's event board: { t: 'events' } (onEvents({ open, sizes })) or { t: 'event', id | mode, size, wing }
+//   net.me()            who the server has you as (docs/lms/people.md): onMe({ kept, id, no, name, code }); kept false: this
+//                       server keeps no players. net.newCode(): a new recovery code, onCode(code), told once.
+//                       net.recover(code): that person's key for this phone; the net hangs up and onRecovered() says to
+//                       connect again (a wrong code: onSay). A key the server replaces (newkey) is written down before
+//                       the server hears it arrived, so a lost connection in between loses nobody
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
 //                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
 //
@@ -73,7 +78,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -87,6 +92,8 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   let ws = null, closed = false, rep = null, match = null, asked = false, startsAt = null;
   const say = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
   const token = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  const NEXT = `${KEY}.next`;   // a new key the server gave, until it is the one in use
+  const next = () => { try { return localStorage.getItem(NEXT); } catch { return null; } };
 
   function begin(m) {
     const moved = net.pid !== m.pid;
@@ -125,7 +132,11 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   function tellShips() { const p = net.g?.P(net.pid), fleet = p && myShips(p.team); if (fleet) say({ t: 'ships', fleet }); }
 
   const on = {
-    welcome(m) { try { localStorage.setItem(KEY, m.token); } catch { /* private mode: no way back in after a drop */ } },
+    newkey(m) { try { localStorage.setItem(NEXT, m.token); } catch { /* private mode: it stays with the old one */ } say({ t: 'keyed', ok: next() === m.token }); },
+    me(m) { onMe(m); },
+    code(m) { onCode(m.code); },
+    recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name); },
+    welcome(m) { try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
     copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
     want(m) {
@@ -171,7 +182,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   function open() {
     ws = new WebSocket(url);
     const gc = galHeld();
-    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...(tester() && { tester: tester() }), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
+    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...(next() && { next: next() }), ...(tester() && { tester: tester() }), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
@@ -206,6 +217,9 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     wing(m = null) { say({ t: 'wing', ...(m ?? {}) }); },
     treasure(m = null) { say({ t: 'treasure', ...(m ?? {}) }); },
     commander(m) { say({ ...m, t: 'commander' }); },
+    me() { say({ t: 'me' }); },
+    newCode() { say({ t: 'code' }); },
+    recover(code) { const up = ws?.readyState === 1; say({ t: 'recover', code }); return up; },
     tellShips,
     board(m) { if (m?.t === 'events' || m?.t === 'event') say(m); },
     built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
