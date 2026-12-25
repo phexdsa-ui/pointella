@@ -67,6 +67,12 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
 - **Fleets engage**: each charges at the fleet it fights, flies through it and comes round again, its ships trailing behind the
   flagship. Round a mothership or a monster they fly arcs. In a big fight they spread over all enemies. This is only how it
   looks: who is hit and how many ships fall is the game's, whose map holds fighting fleets still.
+- **Effects** (`games/lms/fight-fx.js`; **Phex**, 2026-12-25: "more effects (movement engines, thrusters, ...)"; which ones and how strong are choices):
+  engine flames, longer the faster a ship goes, one or two as its tail is built; short white side jets when it turns hard; light
+  streaks behind Darts and flagships, short ones behind the others; a flash and a ring whenever a fleet starts at its enemy again, with its
+  engines full for a moment; the ship that is hit next smokes and sparks; a lost one leaves glowing plates and smoke. Over 160 ships the light
+  gets weaker, at 900 a third to a half less, so the ships stay to be seen, and only Darts and flagships draw streaks. Each kind is one draw for
+  the whole fight and the graphics card moves it: with 1,200 ships 0.8 ms more code a frame here (1.3 to 2.1).
 - Your side is always the first in the score, so the two don't swap places as ships fall.
 
 Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone.
