@@ -6,9 +6,10 @@
 // Wing (docs/lms/wings.md): your Wing's people, wherever they are in the galaxy. A person's Wing tag goes before
 // their name ([SKYT] Ann).
 //
-//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
+//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace, onWho });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
 //                                 coordinates in a text (places.js, docs/lms/coordinates.md) become a pill to tap: codes(): the
 //                                 galaxy's sector numbers or null, nameOf(sys): a system's name or '', onPlace({ sys, x, y }): the tap
+//                                 a name of another person is tapped for more about them: onWho(who, name), who: their public id
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
 //   chat.message({ pid, name, text, to, tag, team, me, tester })   chat.news(text, team)   online: something about a person;
@@ -94,7 +95,7 @@ export function teamEvent(g, me, e) {
   }
 }
 
-export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {} }) {
+export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {}, onWho = () => {} }) {
   const TABS = ['team', 'match', 'wing'];
   const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
   const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
@@ -120,6 +121,7 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     bar.replaceChildren(...(prev ? [prev, r] : [r]));
     // one line has no room: only the numbers, and the tap opens the chat like the rest of it
     for (const b of r.querySelectorAll('.at')) { const s = document.createElement('span'); s.className = 'at'; s.textContent = b.dataset.short; b.replaceWith(s); }
+    for (const b of r.querySelectorAll('.who')) { const s = document.createElement('b'); s.append(...b.childNodes); b.replaceWith(s); }
     dotIcons(r);
   }
   // the coordinates in a text turn into pills; a name already written before its number is not said twice
@@ -140,13 +142,13 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
       n.replaceWith(...parts, text.slice(from));
     }
   }
-  function line(where, text, team, name, at0, tester = false) {   // name: a person said it; tester: wears the badge
+  function line(where, text, team, name, at0, tester = false, who = null) {   // name: a person said it; tester: wears the badge
     const row = document.createElement('div');
     const at = document.createElement('i'), dot = document.createElement('span'), body = document.createElement('span');
     const s = Math.floor(g.T);
     at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
-    if (name) { const b = document.createElement('b'); if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } b.append(`${name}: `); body.append(b); }
+    if (name) { const b = document.createElement(who ? 'button' : 'b'); if (who) { b.type = 'button'; b.className = 'who'; b.title = 'Friend, block, report'; b.addEventListener('click', () => onWho(who, name.replace(/^\[[^\]]*\] /, ''))); } if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } b.append(`${name}: `); body.append(b); }
     const words = document.createElement('template');
     if (name) words.content.append(text);   // what people type stays as typed
     else words.innerHTML = iconText(text);   // the game's own lines: icons, resources in colour
@@ -224,6 +226,7 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
   addEventListener('resize', () => { if (!box.hidden && !box.classList.contains('typing')) place(); });
   form.addEventListener('input', () => { if (!input.value.trim() && box.classList.contains('draft')) api.toggle(false); });
   const api = {
+    pills,   // also for the mail (people-view.js): the coordinates in what is under a node become pills
     get tab() { return tab; },
     show,
     game(game, pid, net) {
@@ -236,9 +239,9 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     news(text, team) { line('team', text, team); },
     // to: 'match' (Phex: "event chat is meant to be match chat. all humans in that match can talk there")
     // and its Match tab holds nothing else (Phex: "no events there. just human chat"); else your team's tab
-    message({ pid, name, text, to, tag, team, me: mine, tester = false }) {
+    message({ pid, name, text, to, tag, team, me: mine, tester = false, who = null }) {
       const where = to === 'match' ? 'match' : to === 'wing' ? 'wing' : 'team', you = to === 'wing' ? !!mine : pid === me;
-      line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? 'You' : tag ? `[${tag}] ${name}` : name, null, !!tester);
+      line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? 'You' : tag ? `[${tag}] ${name}` : name, null, !!tester, you ? null : who);
       if (you || (!box.hidden && tab === where)) return;
       bar.classList.add('new');
     },

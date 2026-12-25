@@ -133,6 +133,15 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       p.team = team; p.sys = gal.homes[team]; at = Date.now();
       return left.ok ? left.touched : [];
     },
+    // a person's data goes (docs/lms/mail.md): what they built stays with the team, nobody's
+    erase(token) {
+      const p = people.get(token), left = p ? wings.act(token, p.team, '', { do: 'leave' }) : null;
+      wings.erase(token);
+      for (const m of [people, commanders, looks]) m.delete(token);
+      for (const [key, t] of builders) if (t === token) builders.delete(key);
+      ids.erase(token); at = Date.now();
+      return left?.ok ? left.touched.filter((t) => t !== token) : [];
+    },
     // a person's key is another one now (people.js): everything of theirs goes along
     rekey(was, token) {
       for (const m of [people, commanders, looks]) if (m.has(was)) { m.set(token, m.get(was)); m.delete(was); }

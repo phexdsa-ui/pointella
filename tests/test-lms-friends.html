@@ -1,0 +1,134 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing friends</title>
+<!--
+  Friends and the blacklist (docs/lms/friends.md; games/lms/people-view.js, chat.js, server/lms/social.js) with
+  touches: a second player on the real server code asks, is accepted, is seen online with their system; the name in
+  the chat opens the person; block ends it and their lines stop; unblock, note, report, hide. As test-lms-people.html.
+  The server's own checks: server/test/social.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+let lobby = createLobby({ seed: () => 5, disk: mapDisk() });
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null, w, d, $, q, L;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test&server=ws://game.test/lms${query}`;
+  document.body.append(frame);
+  frame.contentWindow.WebSocket = FakeSocket;
+  await until(() => { if (frame.contentWindow) frame.contentWindow.WebSocket = FakeSocket; return frame.contentWindow?.__lms?.peopleView; }, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; $ = (id) => d.getElementById(id); q = (s) => d.querySelector(`#people ${s}`); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+}
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button, #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+// a second phone, by hand
+function phone(name, team) {
+  const p = { got: [], last: (k) => p.got.findLast((m) => m.t === k) };
+  const c = lobby.connect((text) => { const m = JSON.parse(text); p.got.push(m); if (m.t === 'welcome') p.token = m.token; });
+  p.say = (m) => c.message(JSON.stringify(m)); p.close = () => c.close();
+  p.say({ t: 'hello', v: VERSION }); p.say({ t: 'galaxy', name, team }); return p;
+}
+const says = (sel) => [...d.querySelectorAll(`#people ${sel}`)].filter(vis).map((x) => x.textContent);
+const keyOf = (root, word) => [...root.querySelectorAll('.pt-key')].find((b) => vis(b) && b.textContent.trim() === word);
+try {
+  section('a request');
+  await open('&galaxy');
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000));
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  const me = lobby.galaxy.people.get(w.localStorage.getItem(KEY)), bob = phone('Bob', me.team);
+  bob.say({ t: 'people' });
+  const mine = bob.last('people').met[0];
+  bob.say({ t: 'people', do: 'ask', who: mine.id });
+  check('the pill tells who asks', await until(() => /Bob wants to be your friend/.test($('hintText').textContent), 3000));
+  await tap($('cam-mail')); await tap(q('[data-tab="friends"]'));
+  check('Friends opens, with one waiting', await until(() => vis(q('.pp-friends')) && q('[data-tab="friends"] b').textContent === '1', 3000));
+  const row = (n) => [...d.querySelectorAll('#people .pp-person')].find((r) => vis(r) && r.textContent.includes(n));
+  check('a stranger\'s row says nothing of where they are', !/online|M01/.test(row('Bob').textContent), row('Bob').textContent);
+  await tap(keyOf(row('Bob'), 'Yes'));
+  check('friends: online, and where', await until(() => /online/.test(row('Bob')?.textContent) && row('Bob').textContent.includes('01'), 3000), row('Bob')?.textContent);
+  check('Bob has you too', bob.last('people').friends.length === 1);
+
+  section('by name and number');
+  const cat = phone('Cat', (me.team + 1) % 4); cat.say({ t: 'me' });
+  q('.pp-in-name').value = 'Cat'; await tap(q('.pp-ask'));
+  check('without the number it says what is missing', /number/.test(q('.pp-say').textContent));
+  q('.pp-in-name').value = `cat #${cat.last('me').no}`; await tap(q('.pp-ask'));
+  check('asked', await until(() => q('.pp-say').textContent === 'Asked Cat' && q('.pp-in-name').value === '' && row('Cat'), 3000), q('.pp-say').textContent);
+  cat.say({ t: 'people', do: 'accept', who: cat.last('people').asks[0].id });
+  check('another team: online, but not where', await until(() => /online/.test(row('Cat')?.textContent) && !/·/.test(row('Cat').textContent), 3000), row('Cat')?.textContent);
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  frame.style.width = ''; frame.style.height = '';
+
+  section('one person');
+  await tap(row('Bob').querySelector('.pp-who'));
+  check('Bob, with a note field', await until(() => vis(q('.pp-note')), 3000));
+  check('the note is one line', q('.pp-note').getBoundingClientRect().height < 60);
+  q('.pp-note').value = 'good healer'; q('.pp-note').dispatchEvent(new w.Event('change'));
+  await wait(100); await tap(keyOf(d, 'Back')); await tap(row('Bob').querySelector('.pp-who'));
+  check('the note is kept', await until(() => q('.pp-note')?.value === 'good healer', 3000));
+  check('Bob does not see it', !JSON.stringify(bob.got).includes('good healer'));
+  await tap(keyOf(d, 'Report')); d.querySelector('#people .pp-one .pp-row input').value = 'just a test'; await tap(q('.pp-one .pp-row .pt-btn'));
+  check('a report goes to the server', await until(() => lobby.reports.at(-1)?.about?.name === 'Bob' && /report is sent/.test(q('.pp-say').textContent), 3000));
+  await tap(q('.pp-close'));
+
+  section('the blacklist, from the chat');
+  bob.say({ t: 'say', text: 'hello there', to: 'team' });
+  await until(() => /hello there/.test($('chatBar').textContent), 3000);
+  check('the shut chat has no button in a button', !$('chatBar').querySelector('button'));
+  await tap($('chatBar')); await wait(100);
+  const name = [...d.querySelectorAll('#chat .lines.team .who')].at(-1);
+  check('the name in the chat is a button', name?.textContent === 'Bob: ');
+  await tap(name);
+  check('it opens Bob', await until(() => vis(q('.pp-one')) && q('.pp-one .pp-name')?.textContent === 'Bob' && keyOf(d, 'Block'), 3000));
+  await tap(keyOf(d, 'Block')); await wait(80);
+  check('Block asks for a second tap', bob.last('people').friends.length === 1 && /Tap again/.test(q('.pp-say').textContent));
+  await tap(keyOf(d, 'Block'));
+  check('blocked, and the friendship is over', await until(() => keyOf(d, 'Unblock') && bob.last('people').friends.length === 0, 3000));
+  const dan = phone('Dan', me.team);
+  bob.say({ t: 'say', text: 'can you hear me', to: 'team' }); dan.say({ t: 'say', text: 'Dan here', to: 'team' });
+  check('others still come through, Bob does not', await until(() => /Dan here/.test($('chat').textContent), 3000) && !/can you hear me/.test($('chat').textContent));
+  await tap(q('[data-tab="blocked"]'));
+  await tap(keyOf(await until(() => row('Bob'), 3000) && row('Bob'), 'Unblock'));
+  check('unblocked', await until(() => !row('Bob'), 3000));
+  bob.say({ t: 'say', text: 'and now', to: 'team' });
+  check('his lines are back', await until(() => /and now/.test($('chat').textContent), 3000));
+
+  section('appear offline');
+  await tap(q('[data-tab="friends"]')); await tap(q('.pp-hide input'));
+  await until(() => { cat.say({ t: 'people' }); return cat.last('people').friends[0].on === false; }, 3000);
+  check('a friend sees you offline', cat.last('people').friends[0].on === false && cat.last('people').friends[0].seen === null);
+  bob.close(); cat.close(); dan.close();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore();
+t.done();
+</script>
