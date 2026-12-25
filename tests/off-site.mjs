@@ -1,5 +1,5 @@
 // Takes the models out of a site that its pages load from the repo instead (docs/resources.md, "Left in the repo"):
-// models-full/ and the .glb files of the ships that offSite() in src/ships/ships.js names. Run by the Pages workflow on
+// models-full/, the 3D fight's finer ships (src/ships/game-high/) and the .glb files of the ships that offSite() in src/ships/ships.js names. Run by the Pages workflow on
 // the copy it publishes, after res-list.mjs, never on the repo:
 //
 //   node tests/off-site.mjs <site folder> [<folder in it with a site of its own> ...]
@@ -19,6 +19,7 @@ export async function takeOut(root) {
   const { SHIPS = {}, offSite } = existsSync(list) ? await import(pathToFileURL(resolve(list))) : {};
   if (!offSite) return gone; // its pages know no other place
   if (existsSync(full)) { gone.push(['models-full', sizeOf(full)]); rmSync(full, { recursive: true }); }
+  const high = join(root, 'src/ships/game-high'); if (existsSync(high)) { gone.push(['src/ships/game-high', sizeOf(high)]); rmSync(high, { recursive: true }); }   // games/lms/ship-art.js loadHigh
   for (const id of Object.keys(SHIPS).filter(offSite)) for (const f of [SHIPS[id].model, SHIPS[id].lines]) {
     const p = `src/ships/models/${id}/${f}`, at = join(root, p);
     if (existsSync(at)) { gone.push([p, sizeOf(at)]); rmSync(at); }

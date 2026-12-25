@@ -245,6 +245,8 @@ export function flavourIconProblems({ gradle, bytes }) {
   const simGradle = rd('android/sim/build.gradle.kts') || '', simApp = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: simGradle, gradlePath: 'android/sim/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the battle simulator\'s own app carries every file its page loads', !simApp.length, simApp.join('\n'));
   const simShips = [...simGradle.matchAll(/"src\/ships\/game\/([^"]+)"/g)].map((m) => globRe(m[1])), shipFiles = Object.values(FLEETS).flatMap((f) => [f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet]).flatMap((id) => [`${id}.bin`, `${id}.webp`]);
+  const fine = shipFiles.filter((f) => !Object.values(FLEETS).some((x) => f.startsWith(`${x.ms}.`)));
+  check('... and every fleet ship and flagship has its finer model for Quality: High, in a bundle that comes one at a time', fine.every((f) => existsSync(join(ROOT, 'src/ships/game-high', f))) && ['lms', 'sim'].every((a) => BUNDLES[a].find((b) => b.files.includes('src/ships/game-high/*'))?.each), fine.filter((f) => !existsSync(join(ROOT, 'src/ships/game-high', f))).join(' '));
   check('... and every ship of all the factions, and nothing else of the map', shipFiles.every((f) => existsSync(join(ROOT, 'src/ships/game', f)) && simShips.some((r) => r.test(f))) && !simShips.some((r) => r.test('kraken.bin') || r.test('station.bin') || r.test('raider.bin')), shipFiles.filter((f) => !simShips.some((r) => r.test(f))).join('\n'));
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
@@ -325,9 +327,9 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   try {
     for (const f of ['src/ships/ships.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
     for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
-    put('models-full/ships/dusk-dart.glb', 'F');
+    put('models-full/ships/dusk-dart.glb', 'F'); put('src/ships/game-high/dart.bin', 'H'); put('src/ships/game/dart.bin', 'L');
     const gone = await takeOut(site), is = (f) => existsSync(join(site, f));
-    check('the Pages build leaves the newer fleets and the full models out, and nothing else', gone.length === 3 && !is('models-full') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
+    check('the Pages build leaves the newer fleets and the full models out, the fight\'s finer ships too, and nothing else', gone.length === 4 && !is('models-full') && !is('src/ships/game-high') && is('src/ships/game/dart.bin') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
     const opening = readFileSync(join(ROOT, 'games/lms/opening-3d.js'), 'utf8'), game = join(site, 'lms');
     for (const id of [...flown, 'frigate']) put(`lms/src/ships/models/${id}/${id}.glb`, 'M');
     put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M');

@@ -3,7 +3,8 @@
 // where they are round the centre; they shoot at whom the rules let them shoot at, when their effect does, and a ship lost
 // in the game blows up here. Nothing here changes the game. Loaded with three.js only when someone looks.
 //
-//   const f3 = createFight3d({ canvas, host, fleetOf, onLost })   throws without WebGL2
+//   const f3 = createFight3d({ canvas, host, fleetOf, fine, onLost })   throws without WebGL2
+//                              fine(): Quality is High: ships near the camera are the finer ones (ship-art.js loadHigh), once they are there
 //   f3.show(g, fight, me)      another fight: the camera flies in from above, your side on the left
 //   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays
 //   f3.end(kind, team)         it is over: 'monster', it goes down; else that team won and the camera goes with it
@@ -11,7 +12,7 @@
 //   f3.spots()                 [{ fid, x, y, z }] where each fleet flies (tests)
 //   f3.labels()                [{ fid, pid, ships, team, x, y, near }] each fleet's spot on the screen (CSS px), behind you left out
 //   f3.orbit(dx, dy)  f3.zoom(k)    the camera, px dragged and a factor
-//   f3.stage, f3.state         state for tests: { ships, models, boxes, shots, booms, beams, k: 0..1 the flight in }; f3.fx: the engines,
+//   f3.stage, f3.state         state for tests: { ships, models, boxes, shots, booms, beams, high: finer ships, k: 0..1 the flight in }; f3.fx: the engines,
 //                              thrusters, streaks, smoke and wrecks (fight-fx.js)
 import * as THREE from 'three';
 import { createStage } from '../../src/engine/stage.js';
@@ -19,25 +20,28 @@ import { lightGeometry } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
 import { RULES, TEAMS, TYPES, effectNow, effectAt } from './rules.js';
 import { FLAG_AT, formation } from './looks.js';
-import { beastModel, flagshipOf, fleetShipOf, shipArt, shipOf } from './ship-art.js';
+import { beastModel, flagshipOf, fleetShipOf, highShip, shipArt, shipOf } from './ship-art.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { headed, shotAt, sidesOf } from './fights.js';
 import { createFightFx, nozzles } from './fight-fx.js';
 
 // how the map becomes space (choices): a map unit, a fleet's formation, the lengths of a small ship, a flagship, a mothership, a monster
 export const SPACE = Object.freeze({ unit: 0.3, form: 0.2, ship: 1.9, flag: 4.6, ms: 19, monster: 27, kin: 5, seen: 430 });
+// Quality: High (choices): how long a ship is on the screen, in device px, to be drawn in the finest and in the middle mesh of the finer
+// model, and how many of each at most in a frame; the others stay light
+const HIGH = Object.freeze([{ px: 80, room: 50 }, { px: 34, room: 120 }]);
 const DOTS = 9000, BOLTS = 420, BEAMS = 160, SHELLS = 24;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const ease = (k) => 1 - (1 - k) ** 3;
 const WHITE = new THREE.Color(1, 1, 1), FIRE = new THREE.Color(1, 0.5, 0.16), GOLD = new THREE.Color(1, 0.8, 0.38);
 
-export function createFight3d({ canvas, host, fleetOf = () => null, onLost }) {
+export function createFight3d({ canvas, host, fleetOf = () => null, fine = () => false, onLost }) {
   const cam = new THREE.PerspectiveCamera(46, 1, 0.5, 2000);
   const stage = createStage({ canvas, host, cam, options: { alpha: false }, onSize: (w, h, px) => { cam.setViewOffset(w, h, Math.min(50, w * 0.1), 0, w, h);   // the middle a little left: your fleets' sidebar is at the right
      scale.value = h * px / (2 * Math.tan(cam.fov * Math.PI / 360)); }, onLost, onBack: () => { if (g) sky(); } });
   const { scene } = stage, scale = { value: 500 }, time = { value: 0 };
-  const state = { ships: 0, models: 0, boxes: 0, shots: 0, booms: 0, beams: 0, k: 0 };
+  const state = { ships: 0, models: 0, boxes: 0, shots: 0, booms: 0, beams: 0, high: 0, k: 0 };
   let g = null, me = 0, T = 0, seen = new Map(), centre = { x: 0, y: 0 }, monster = null, msSeen = null, over = 0, won = null, dead = 0;
 
   // ---------- light: the system's sun is where it is, seen from here ----------
@@ -97,14 +101,24 @@ export function createFight3d({ canvas, host, fleetOf = () => null, onLost }) {
   }
   const crystal = new THREE.OctahedronGeometry(0.5, 0).scale(0.45, 0.3, 1);   // a ship whose model is not there (yet)
   crystal.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(crystal.attributes.position.count), 1));
+  const skins = new Map();   // the finer ones: one texture for both meshes
+  const skin = (picture) => { const map = new THREE.Texture(picture); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; return map; };
+  // lod 0, 1, 2: the light model; 'h0', 'h1': the finer one
   function modelOf(k, lod, beast) {
     const key = k < 0 ? 'none' : `${k} ${lod}`; let q = models.get(key);
     if (!q) {
       let map = null, geo = crystal;
-      if (k >= 0) { const s = shipArt.ships[k]; geo = lightGeometry(THREE, s, lod); map = new THREE.Texture(s.picture); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
+      if (k >= 0 && typeof lod === 'string') { const s = highShip(k); geo = lightGeometry(THREE, s, Number(lod[1])); map = skins.get(k) ?? skin(s.picture); skins.set(k, map); }
+      else if (k >= 0) { const s = shipArt.ships[k]; geo = lightGeometry(THREE, s, lod); map = skin(s.picture); }
       models.set(key, q = { geo, mat: material(map, beast), mesh: null, n: 0, room: 0 });
     }
     return q;
+  }
+  const left = [0, 0]; let isFine = false;
+  function finer(k, lod, at, len) {   // which model a ship gets from here
+    if (!isFine || k < 0 || !highShip(k)) return lod;
+    const px = len * scale.value / Math.max(1, cam.position.distanceTo(at)); for (const [i, h] of HIGH.entries()) if (px > h.px && left[i] > 0) { left[i]--; state.high++; return `h${i}`; }
+    return lod;
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = V();
   function put(k, lod, at, dir, roll, len, tint, wash, beast = null) {
@@ -274,8 +288,8 @@ export function createFight3d({ canvas, host, fleetOf = () => null, onLost }) {
       // how fast it goes and how hard it turns
       const speed = dt > 0 ? t2.subVectors(p, t3b.copy(s.last?.[i] ?? p)).length() / dt : 0; (s.last ??= [])[i] = (s.last[i] ?? V()).copy(p);
       if (dt > 0) { s.push[i] = (s.push[i] ?? 0) + (Math.min(1, speed / 16) + boost - (s.push[i] ?? 0)) * (1 - Math.exp(-dt * 6)); s.spin[i] = (s.spin[i] ?? 0) + ((vx * v.z - vz * v.x) / dt - (s.spin[i] ?? 0)) * (1 - Math.exp(-dt * 8)); }
-      put(model, lod, p, v, roll, small, c, 0.38);
-      engines(model, lod, p, v, small, s.push[i] ?? 0, c); thrusters(p, v, small, s.spin[i] ?? 0);
+      const look = finer(model, lod, p, small); put(model, look, p, v, roll, small, c, 0.38);
+      engines(model, look, p, v, small, s.push[i] ?? 0, c); thrusters(p, v, small, s.spin[i] ?? 0);
       if (mark) {   // its light streak; the one that is hit now smokes until it goes
         const was = s.tail[i] ??= p.clone(), far = was.distanceTo(p); if (far > 0.12 && far < 9 && (f.type === 'dart' || crowd < 0.3)) fx.streak(was, p, C.copy(c).multiplyScalar(1 - 0.55 * crowd), f.type === 'dart' ? 0.075 : 0.05, f.type === 'dart' ? 0.95 - 0.35 * crowd : 0.45, 0.075); was.copy(p);
         if (i === n - 1 && hurt > 0.25) { fx.smoke(p, zero, small * (0.25 + 0.3 * hurt), 0.9 + hurt, hurt); if (hurt > 0.6) dot(p, V(rnd(3), rnd(3), rnd(3)), GOLD, 0.35, 0.16, 1, 1.4); }
@@ -284,8 +298,8 @@ export function createFight3d({ canvas, host, fleetOf = () => null, onLost }) {
     // the flagship, bigger, behind or in the middle of them
     const [flx] = FLAG_AT[f.type], fo = (flx ? flx - 6 : 0) * SPACE.form; dirV.set(cos, 0, sin);
     s.flag.set(s.pos.x + cos * fo, s.pos.y + 0.9 + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z + sin * fo);
-    if (f.flag) put(flagshipOf(col, f.flag, pick), 0, s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.08, SPACE.flag, c, 0.15);
-    if (f.flag) { const go = Math.min(1, Math.hypot(s.way.x, s.way.z) / 14) + boost * 0.8; engines(flagshipOf(col, f.flag, pick), 0, s.flag, dirV, SPACE.flag, go, c); if (mark) { const was = s.wake ??= s.flag.clone(), far = was.distanceTo(s.flag); if (far > 0.1 && far < 9) fx.streak(was, s.flag, c, 0.13, 0.9, 0.075); was.copy(s.flag); } }
+    const boss = f.flag ? flagshipOf(col, f.flag, pick) : -1; if (f.flag) put(boss, finer(boss, 0, s.flag, SPACE.flag), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.08, SPACE.flag, c, 0.15);
+    if (f.flag) { const go = Math.min(1, Math.hypot(s.way.x, s.way.z) / 14) + boost * 0.8; engines(boss, 0, s.flag, dirV, SPACE.flag, go, c); if (mark) { const was = s.wake ??= s.flag.clone(), far = was.distanceTo(s.flag); if (far > 0.1 && far < 9) fx.streak(was, s.flag, c, 0.13, 0.9, 0.075); was.copy(s.flag); } }
     if (f.retreat > 0 && Math.random() < dt * 40) dot(t1.copy(s.pos).add(V(rnd(4), rnd(3), rnd(4))), V(0, 6, 0), WHITE, 0.6, 0.25);
     if (!aim) return;
     if (f.flag && (s.big -= dt) <= 0) { s.big = 1.1 + Math.random() * 0.8; for (let i = 0; i < 3; i++) fire(t1.copy(s.flag).addScaledVector(sideV.set(-sin, 0, cos), (i - 1) * 0.9), aim, c, { speed: 52, w: 0.2, len: 2.4, hit: 1.5, trail: true }); }   // its flagship's guns
@@ -361,14 +375,14 @@ export function createFight3d({ canvas, host, fleetOf = () => null, onLost }) {
     frame(dt, fight, gap = 0) {
       if (!g || stage.lost) return;
       if (fight) { monster.m = fight.m; f3.siege = fight.ms; }   // (online the game can be loaded afresh)
-      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); Object.assign(state, { ships: 0, boxes: 0, beams: 0 });
+      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = fine(); left[0] = HIGH[0].room; left[1] = HIGH[1].room; Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0 });
       boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
       const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (fight?.units.includes(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && headed(fight, f)) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
       if (over && !monster.m && !f3.siege && near.length) {   // the open battle is over: the camera goes with who is left, the winners first
         const w = near.filter((f) => g.P(f.owner).team === won), q = (w.length ? w : near).reduce((a, b) => (b.ships > a.ships ? b : a)), k = 1 - Math.exp(-dt * 2.5);
         centre.x += (q.x - centre.x) * k; centre.y += (q.y - centre.y) * k;
       }
-      let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 ? 1 : 0; crowd = Math.max(0, Math.min(1, (ships - 160) / 740));
+      let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 && !isFine ? 1 : 0; crowd = Math.max(0, Math.min(1, (ships - 160) / 740));
       for (const f of near) fleet(f, fight, dt, lod);
       if (monster.m) beast({ ...monster.m, kind: monster.kind }, fight, dt); else if (f3.siege) mothership(f3.siege, fight, dt);
       for (const [id, s] of seen) if (s.used !== T) {   // beaten or home: gone in a streak

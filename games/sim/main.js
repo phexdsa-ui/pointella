@@ -4,8 +4,9 @@
 import { FLAGS, RULES, TEAMS, TYPE_IDS, TYPES } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
 import { dotIcon, dotIcons } from '../lms/icons.js';
+import { createFps } from '../../ui/fps.js';
 import { discLabel } from '../lms/hud.js';
-import { loadFleet, loadShipArt, shipArt } from '../lms/ship-art.js';
+import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
 import { apart, clean, count, createBattle, FLAG_CHOICES, HP, MAX_SIDES, maxFor, MIXES, mixed, SIZES } from './battle.js';
 
@@ -21,7 +22,8 @@ let at = 0; tidy();
 const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(sides)); } catch { /* private mode */ } };
 
 // ---------- setting up: presets, the sides facing each other, and the one you tapped below them ----------
-const HP_KEEP = 'lms.sim.hp';
+const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.fine';
+let fine = false; try { fine = localStorage.getItem(FINE_KEEP) === '1'; } catch { /* private mode */ }
 let hp = 10; try { const had = Number(localStorage.getItem(HP_KEEP)); if (HP.includes(had)) hp = had; } catch { /* private mode */ }
 const big = (z) => (z.id === 'mass' ? maxFor(sides.length) : Math.min(count(z), maxFor(sides.length)));   // a mass battle: as many as there is room for
 const sizeOf = () => SIZES.find((z) => sides.every((s) => count(s) === big(z)))?.id ?? null;
@@ -60,6 +62,16 @@ for (const m of MIXES) { const b = button('chip', `<i class="ti" data-ic="${m.ic
 for (const f of FLAG_CHOICES) { const b = button('chip', `<i class="ti" data-ic="${f === 'mix' ? 'modifier' : f}"></i>${f === 'mix' ? 'All five' : FLAGS[f].name}`, () => { sides[at].flag = f; }, f === 'mix' ? 'Each fleet another flagship' : FLAGS[f].about); b.dataset.flag = f; $('flags').append(b); }
 for (const k of HP) { const b = button('chip', `${k}x`, () => { hp = k; try { localStorage.setItem(HP_KEEP, k); } catch { /* private mode */ } }, `Every ship takes ${k === 1 ? 'as much as in the game' : `${k} times as much`}`); b.dataset.hp = k; $('hps').append(b); }
 
+// Quality (Phex, 2026-12-25: "an option for higher quality models"): Normal, or High with the finer ships, which come when it is switched on
+const quality = button('chip', '', () => setFine(!fine)); $('fine').append(quality);
+function setFine(on) { fine = on; try { localStorage.setItem(FINE_KEEP, on ? '1' : '0'); } catch { /* private mode */ } paint(); if (on) finer(); }
+let asking = 0;
+async function finer() {   // the finer ships of the sides as they are now; the fight goes on with the light ones until they are here
+  const mine = ++asking, of = sides.length * 8, t0 = performance.now(); let n = 0; const say = () => { if (mine === asking && fine) hint(`Getting the finer ships, ${n} of ${of}`, 1500); }, late = setTimeout(say, 400);
+  const ok = (await Promise.all(sides.map((s) => loadHigh(s.team, s.ships, () => { n++; if (n < of && performance.now() - t0 > 400) say(); })))).every(Boolean); clearTimeout(late);
+  if (mine === asking && fine && !ok) hint('Some finer ships did not load. Are you online? The light ones fly for them', 4000);
+}
+
 function paint() {
   tidy(); keep(); const size = sizeOf(), many = sides.length, me = sides[at], n = count(me), mix = mixOf(me);
   for (const b of $('sizes').children) { const k = big(SIZES.find((z) => z.id === b.dataset.size)); b.querySelector('b').textContent = many > 2 ? `${many} × ${k}` : `${k} v ${k}`; lit(b, b.dataset.size === size); }
@@ -72,6 +84,8 @@ function paint() {
   for (const b of $('facs').children) lit(b, Number(b.dataset.team) === me.team && b.dataset.ships === me.ships);
   for (const r of $('rows').children) { const v = me.n[r.dataset.type]; r.querySelector('.n').textContent = v; r.classList.toggle('none', !v); for (const c of ['by-10', 'by-1']) r.querySelector(`.${c}`).disabled = v < 1 || (v === n && v < 2); for (const c of ['by1', 'by10']) r.querySelector(`.${c}`).disabled = n >= maxFor(many); }
   for (const b of $('mixes').children) lit(b, b.dataset.mix === mix); for (const b of $('flags').children) lit(b, b.dataset.flag === me.flag); for (const b of $('hps').children) lit(b, Number(b.dataset.hp) === hp);
+  quality.textContent = fine ? 'High' : 'Normal'; quality.title = fine ? 'Finer ships near the camera' : 'Light ships: the smoothest'; quality.setAttribute('aria-label', `Quality: ${quality.textContent}`); lit(quality, fine);
+  document.querySelector('.fp-fine')?.classList.toggle('lit', fine);
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 $('chance').addEventListener('click', () => {   // the others: as many fleets as you, all else by chance
@@ -91,16 +105,20 @@ let b = null, seed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6
 const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLine').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('hintLine').hidden = true; }, ms); };
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
-  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, title: 'Battle simulator',
+  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, fine: () => fine, title: 'Battle simulator',
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
   summary: (team) => { const i = b.sides.findIndex((s) => s.team === team); return i < 0 ? '' : `${b.left(i)} of ${b.of(i)} ships left`; },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
     { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
+    { id: 'fine', icon: 'modifier', label: 'High', title: 'High quality: finer ships near the camera, downloaded once', run: () => setFine(!fine) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
   onLeave: () => { $('setup').hidden = false; },
 });
+// how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
+const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
+const fps = createFps({ into: meter, info: () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''} · ${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles` : ''; } });
 // the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
 async function ships(say = false) {
   const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;
@@ -110,16 +128,18 @@ async function ships(say = false) {
 }
 async function start() {
   $('fightKey').disabled = true;
-  const there = await ships(true); $('fightKey').disabled = false; if (!there) return;
+  const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
   b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; $('setup').hidden = true; await fp.view(b.key);
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
 function tick(now) {
-  requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) return;
+  requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) { fps.pause(); return; }
+  const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
   if (ready && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  fp.frame(dt, b.g.events.splice(0), gap);
+  const t1 = performance.now(); fp.frame(dt, b.g.events.splice(0), gap);
+  if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);
 
@@ -131,4 +151,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; } };
+if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; } };
