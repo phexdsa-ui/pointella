@@ -6,9 +6,12 @@
 //   map: rift 3.1 · ms 2.0 · rocks 1.2  the map's biggest parts, ms a frame on average (view.parts)
 //   slowest 228 ms: rift 210 · ...     the slowest frame of the half second, its map parts (catches a spike)
 //   slowest 24 ms                      without map parts: the longest frame of the last two seconds
+//   build 497                         the site's build these files are from (docs/fresh-files.md); "local copy" elsewhere
 // createFps({ info: () => '', into, open }): into: an element it goes in (else it is fixed in the corner); open: with details
 // docs/lms/performance.md says how to read it.
+import { buildOf } from './fresh.js';
 
+const BUILD = buildOf(import.meta.url) ? `build ${buildOf(import.meta.url)}` : 'local copy';
 const CORNER = 'position:fixed;left:max(4px,env(safe-area-inset-left));top:max(4px,env(safe-area-inset-top));z-index:2147483000;max-width:calc(100% - 8px);';
 const STYLE = 'display:block;box-sizing:border-box;min-width:58px;min-height:32px;margin:0;padding:6px 10px;border:1px solid var(--rim,#2a3a66);border-radius:16px;text-align:left;'
   + 'font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#eaf0ff);background:rgba(5,7,15,.72);white-space:pre;overflow:hidden;cursor:pointer;pointer-events:auto;touch-action:manipulation';
@@ -46,7 +49,7 @@ export function createFps({ info = () => '', into = null, open = false } = {}) {
         const top = (l, f) => l.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${f(v)}`).join(' · ');
         const ms = mapSum.size ? `\nmap: ${top([...mapSum], (v) => (v / frames).toFixed(1))}` : '';
         const slow = worst ? `\nslowest ${worst.ms.toFixed(0)} ms: ${top(worst.parts, (v) => v.toFixed(0))}`  : `\nslowest ${Math.max(...recent.flat()).toFixed(0)} ms`;
-        more = ` · ${at(0.5).toFixed(0)} ms (95% ${at(0.95).toFixed(0)})\n${line}${info() ? `\n${info()}` : ''}${ms}${slow}`; show();
+        more = ` · ${at(0.5).toFixed(0)} ms (95% ${at(0.95).toFixed(0)})\n${line}${info() ? `\n${info()}` : ''}${ms}${slow}\n${BUILD}`; show();
       }
       gaps = []; parts = new Map(); frames = 0; mapSum = new Map(); worst = null;
     },

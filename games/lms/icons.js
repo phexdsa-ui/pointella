@@ -319,13 +319,14 @@ const put = (m, style, x, y, r) => { let l = m.get(style); if (!l) m.set(style, 
 const fillAll = (g, m) => { for (const [style, l] of m) { if (!l.length) continue; g.fillStyle = style; g.beginPath(); for (let i = 0; i < l.length; i += 3) { g.moveTo(l[i] + l[i + 2], l[i + 1]); g.arc(l[i], l[i + 1], l[i + 2], 0, TAU); } g.fill(); l.length = 0; } };
 // part: 'all' (the default), 'base' (everything with no light running: kept as a picture, below) or 'run'
 // (only the edge dots the light is on now, drawn over the base)
-export function drawIcon(g, key, x, y, w, t, dim = false, part = 'all') {
+// turn: where the light is, in radians (else it follows t)
+export function drawIcon(g, key, x, y, w, t, dim = false, part = 'all', turn = t * 2.5) {
   if (!SHAPES[key]) return;
   const R = w / 1.5, glow = !dim && w > 20;
   for (const { col, edge, inside } of dotsOf(key, t)) {
     if (part !== 'run') for (const [u, v] of inside) put(dots, rgba(col, dim ? 0.08 : 0.3), x + u * w, y + v * w, R * 0.035);
     for (const [u, v] of edge) {
-      const run = part === 'base' ? 0 : Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12)) / 8;   // the light running round
+      const run = part === 'base' ? 0 : Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - turn)), 12)) / 8;   // the light running round
       if (part === 'run' && !run) continue;
       const a = dim ? 0.3 : 0.86 + 0.14 * run, px = x + u * w, py = y + v * w;   // a bit less see-through than drawn one by one: overlapping dots in one path no longer add up
       if (glow) { put(glows, rgba(col, 0.1 * a), px, py, R * 0.14); put(glows, rgba(col, 0.16 * a), px, py, R * 0.085); }
@@ -414,6 +415,31 @@ function baseOf(key, t, W, H, dpr, dim, sign) {
   if (bases.size > BASES_MAX) bases.delete(bases.keys().next().value);
   return c;
 }
+// One whole round of an icon, light and all, kept as pictures: each is drawn the first time it is due, after that an
+// icon on a button is one copied picture a tick. A still icon's round is the light's (2.5 s); a moving one's is its loop,
+// in which the light goes round a whole number of times, so the two end together. REELS_MAX: bytes of pictures; an icon
+// that finds no room is put together each tick from its base and its lit dots, as one under a sign is.
+const reels = new Map(), REELS_MAX = 24e6, LIGHT = TAU / 2.5; let reelBytes = 0;
+export const roundOf = (ic) => { const len = (ic.moves && ic.loop) || LIGHT; return { len, n: Math.max(1, Math.round(len * 15)), turns: Math.max(1, Math.round(len / LIGHT)) }; };
+function reelOf(key, W, H, dpr, dim, ms) {
+  const ic = SHAPES[key]; if (ic.moves && !ic.loop) return null;
+  const k = `${key}|${W}x${H}|${dpr}|${dim ? 1 : 0}`; let r = reels.get(k);
+  if (!r) {
+    const o = roundOf(ic), w = Math.round(W * dpr), h = Math.round(H * dpr), bytes = w * h * 4 * o.n;
+    if (reelBytes + bytes > REELS_MAX) for (const [id, x] of reels) if (ms - x.used > 5000) { reels.delete(id); reelBytes -= x.bytes; } // not on screen any more
+    if (reelBytes + bytes > REELS_MAX) return null;
+    const cols = Math.min(o.n, Math.max(1, Math.floor(2048 / w))), c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(o.n / cols) * h;
+    r = { ...o, key, W, H, w, h, dpr, dim, cols, c, g: c.getContext('2d', { willReadFrequently: true }), done: new Uint8Array(o.n), bytes, used: ms };
+    reels.set(k, r); reelBytes += bytes;
+  }
+  r.used = ms; return r;
+}
+const frameAt = (r, t) => ((Math.floor(t / r.len * r.n) % r.n) + r.n) % r.n;
+function still(r, i) { // picture i of the round, drawn if it is not there yet
+  const x = i % r.cols * r.w, y = Math.floor(i / r.cols) * r.h;
+  if (!r.done[i]) { r.done[i] = 1; r.g.setTransform(r.dpr, 0, 0, r.dpr, x, y); drawIcon(r.g, r.key, r.W / 2, r.H / 2, Math.min(r.W, r.H), i * r.len / r.n, r.dim, 'all', i / r.n * r.turns * TAU); }
+  return [r.c, x, y, r.w, r.h, 0, 0, r.w, r.h];
+}
 function draw(cv, t, fresh = false) {
   let sz = size.get(cv);
   if (!sz || fresh) { sz = { w: cv.clientWidth, h: cv.clientHeight }; size.set(cv, sz); }
@@ -421,9 +447,10 @@ function draw(cv, t, fresh = false) {
   if (!w || !h) return false;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'), b = cv.parentElement, sign = cv.dataset.sign, dim = !!(b && (b.disabled || b.classList.contains('used'))) || sign === 'nope';
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-  const b = cv.parentElement, sign = cv.dataset.sign, dim = !!(b && (b.disabled || b.classList.contains('used'))) || sign === 'nope';
+  const reel = sign && SHAPES[sign] ? null : reelOf(cv.dataset.icon, w, h, dpr, dim, t * 1000);
+  if (reel) { g.drawImage(...still(reel, frameAt(reel, t))); return true; }
   g.drawImage(baseOf(cv.dataset.icon, t, w, h, dpr, dim, sign && SHAPES[sign] ? sign : ''), 0, 0);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawIcon(g, cv.dataset.icon, w / 2, h / 2, Math.min(w, h), t, dim, 'run');
@@ -432,16 +459,24 @@ function draw(cv, t, fresh = false) {
   if (sign && SHAPES[sign]) drawIcon(g, sign, w / 2, h / 2, Math.min(w, h) * 1.08, t, false, 'run');
   return true;
 }
-let raf = 0, last = 0;
+// Each icon 15 times a second, plenty for a light going round, but never all of them in one frame: they take
+// turns, a few a frame (Brawl on a 120 Hz phone: seven icons at once were longer than the fight itself, and that
+// frame came late, 15 times a second).
+const EVERY = 1000 / 15;
+let raf = 0, last = 0, swept = 0, owed = 0, spent = 0;
 function start() { if (!raf) raf = requestAnimationFrame(tick); }
 function tick(ms) {
-  raf = 0;
-  if (ms - last >= 66) {          // 15 a second is plenty for a light going round
-    last = ms;
-    const t = ms / 1000;
-    for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); sizer?.unobserve(cv); }
-    if (!document.hidden) for (const cv of seen) draw(cv, t);
+  raf = 0; const t0 = performance.now();
+  if (ms - swept >= EVERY) { swept = ms; for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); sizer?.unobserve(cv); } }
+  owed = Math.min(seen.size, owed + seen.size * Math.max(0, ms - last) / EVERY); last = ms;
+  const n = Math.floor(owed); owed -= n;
+  if (n && !document.hidden) {
+    const turn = []; for (const cv of seen) { if (turn.length === n) break; turn.push(cv); }
+    for (const cv of turn) { draw(cv, ms / 1000); seen.delete(cv); seen.add(cv); } // to the back of the row
   }
+  spent += performance.now() - t0;
   if (live.size) start();
 }
-export const __icons = { live, seen, dotsOf, COL, cache, bases };
+// ms the icons took since the last ask (a page's frame counter shows it, ui/fps.js)
+export function iconTime() { const ms = spent; spent = 0; return ms; }
+export const __icons = { live, seen, dotsOf, COL, cache, bases, reels, still, reelOf, room: () => reelBytes };

@@ -26,7 +26,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, drawFlagship, drawShipHD, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcon, dotSign, dotIcons, ti, iconText } from './icons.js';
+import { dotIcon, dotSign, dotIcons, ti, iconText, iconTime } from './icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
@@ -1686,7 +1686,7 @@ function loop(now) {
     if (fps) { const t1 = performance.now(); fps.add('rules', t1 - t0); t0 = t1; }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
-    fps?.add('hud', performance.now() - t0);
+    fps?.add('hud', performance.now() - t0); fps?.add('icons', iconTime());
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events

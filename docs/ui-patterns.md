@@ -205,7 +205,7 @@ that test too.
   (`data-mode="chill"`, `data-galaxy`), and the CSS hides or shows parts by it.
   Don't toggle `hidden` on many elements for a mode.
 - **Only on-screen icons draw.** Dot icons are canvases; `icons.js` draws only
-  the ones an `IntersectionObserver` sees, 15 times a second (Phex: "chat open
+  the ones an `IntersectionObserver` sees, each 15 times a second, a few a frame (Phex: "chat open
   slows down extreme" was eighty icons redrawn every frame). The ring halos
   are drawn only while their ring is open. A new animated canvas should skip
   itself when it can't be seen.
