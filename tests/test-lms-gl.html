@@ -151,7 +151,7 @@ try {
   await until(() => /slowest/.test(meter.textContent), 3000);
   check('…the map\'s biggest parts on average, and the slowest frame\'s parts (a spike shows there)', /\nmap: \w+ [\d.]+.*\nslowest \d+ ms: \w+ \d+/.test(meter.textContent), meter.textContent);
   { const { createFps } = await import('../ui/fps.js?v=123'), box = document.createElement('div'); document.body.append(box); const f = createFps({ into: box, open: true }); for (const ms of [1000, 1016, 1032, 1600]) f.frame(ms);
-    check('…and at the end the site\'s build its files are from', f.el.textContent.endsWith('\nbuild 123'), f.el.textContent); box.remove(); }
+    check('…and at the end the site\'s build its files are from', f.el.textContent.endsWith('\nbuild 123'), f.el.textContent); const a = createFps({ into: box, open: true, build: 'app build 11227' }); for (const ms of [1000, 1016, 1032, 1600]) a.frame(ms); check('…or the build of the app it is in', a.el.textContent.endsWith('\napp build 11227'), a.el.textContent); box.remove(); }
   await tap(meter); check('…another tap closes them', /^\d+ fps$/.test(meter.textContent), meter.textContent);
   fr.src = '../games/lms.html?test&mode=chill&gl=0';
   await until(() => /gl=0/.test(fr.contentWindow?.location.search) && fr.contentWindow.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000); await wait(400);   // the new page, not the one still showing

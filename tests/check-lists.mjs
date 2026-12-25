@@ -244,6 +244,7 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
   const simGradle = rd('android/sim/build.gradle.kts') || '', simApp = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: simGradle, gradlePath: 'android/sim/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the battle simulator\'s own app carries every file its page loads', !simApp.length, simApp.join('\n'));
+  check('... and writes its build into version.js before its pages become a set, for the fps details', simGradle.indexOf('"version.js").writeText') > 0 && simGradle.indexOf('"version.js").writeText') < simGradle.indexOf('listOf("web-set.mjs"'));
   const simShips = [...simGradle.matchAll(/"src\/ships\/game\/([^"]+)"/g)].map((m) => globRe(m[1])), shipFiles = Object.values(FLEETS).flatMap((f) => [f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet]).flatMap((id) => [`${id}.bin`, `${id}.webp`]);
   const fine = shipFiles.filter((f) => !Object.values(FLEETS).some((x) => f.startsWith(`${x.ms}.`)));
   check('... and every fleet ship and flagship has its finer model for Quality: High, in a bundle that comes one at a time', fine.every((f) => existsSync(join(ROOT, 'src/ships/game-high', f))) && ['lms', 'sim'].every((a) => BUNDLES[a].find((b) => b.files.includes('src/ships/game-high/*'))?.each), fine.filter((f) => !existsSync(join(ROOT, 'src/ships/game-high', f))).join(' '));

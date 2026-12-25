@@ -10,7 +10,7 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/battle-sim.html", "games/sim/*.js", "games/lms/factions/*.webp", "test-errors.js",
+        include("games/battle-sim.html", "games/sim/*.js", "games/lms/factions/*.webp", "test-errors.js", "version.js",
                 "ui/brand.css", "ui/brand.js", "ui/fps.js", "ui/fresh.js", "media/fonts/*.ttf")
         // the game's rules, the 3D view of a fight and what they load; tests/check-lists.mjs says when one is missing
         include("games/lms/ancients.js", "games/lms/battle-fx.js", "games/lms/build.js", "games/lms/economy.js", "games/lms/fight-3d.js", "games/lms/fight-fx.js",
@@ -50,6 +50,8 @@ val copyWeb by tasks.registering(Sync::class) {
     outputs.dir(webOut)
     doLast {
         val web = File(webDir.get().asFile, "web").path
+        // which build these pages are, for the fps details (games/sim/main.js); before the set is made, so an update carries its own number
+        File(web, "version.js").writeText("export const VERSION = { build: $build, app: true };\n")
         for (args in listOf(
             listOf("split-res.mjs", "sim", web, resOut.get().asFile.path),
             listOf("web-set.mjs", "sim", web, webOut.get().asFile.path, "$build", release),
