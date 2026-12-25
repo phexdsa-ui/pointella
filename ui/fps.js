@@ -6,8 +6,8 @@
 //   map: rift 3.1 · ms 2.0 · rocks 1.2  the map's biggest parts, ms a frame on average (view.parts)
 //   slowest 228 ms: rift 210 · ...     the slowest frame of the half second, its map parts (catches a spike)
 //   slowest 24 ms                      without map parts: the longest frame of the last two seconds
-//   build 497                         the site's build these files are from (docs/fresh-files.md); "local copy" elsewhere
-// createFps({ info: () => '', into, open }): into: an element it goes in (else it is fixed in the corner); open: with details
+//   build 497                         the site's build these files are from (docs/fresh-files.md); "local copy" elsewhere, or what the page says (build)
+// createFps({ info: () => '', into, open, build }): build: a text in place of that line's, for a page in an app; into: an element it goes in (else it is fixed in the corner); open: with details
 //   fps.pause()    what runs stops for a while (a menu): the time until the next frame does not count
 // docs/lms/performance.md says how to read it.
 import { buildOf } from './fresh.js';
@@ -23,7 +23,7 @@ export function gpuName(gl) {
   return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 48);
 }
 
-export function createFps({ info = () => '', into = null, open = false } = {}) {
+export function createFps({ info = () => '', into = null, open = false, build = BUILD } = {}) {
   const el = document.createElement('button'); el.type = 'button'; el.id = 'fps'; el.style.cssText = (into ? '' : CORNER) + STYLE; (into ?? document.body).append(el);
   let rate = '… fps', more = '', recent = [];
   const show = () => { el.textContent = fps.open && more ? `${rate}${more}` : rate; el.setAttribute('aria-expanded', String(fps.open)); el.setAttribute('aria-label', `${rate}, ${fps.open ? 'hide' : 'show'} details`); };
@@ -52,7 +52,7 @@ export function createFps({ info = () => '', into = null, open = false } = {}) {
         const top = (l, f) => l.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${f(v)}`).join(' · ');
         const ms = mapSum.size ? `\nmap: ${top([...mapSum], (v) => (v / frames).toFixed(1))}` : '';
         const slow = worst ? `\nslowest ${worst.ms.toFixed(0)} ms: ${top(worst.parts, (v) => v.toFixed(0))}`  : `\nslowest ${Math.max(...recent.flat()).toFixed(0)} ms`;
-        more = ` · ${at(0.5).toFixed(0)} ms (95% ${at(0.95).toFixed(0)})\n${line}${info() ? `\n${info()}` : ''}${ms}${slow}\n${BUILD}`; show();
+        more = ` · ${at(0.5).toFixed(0)} ms (95% ${at(0.95).toFixed(0)})\n${line}${info() ? `\n${info()}` : ''}${ms}${slow}\n${build}`; show();
       }
       gaps = []; parts = new Map(); frames = 0; mapSum = new Map(); worst = null;
     },

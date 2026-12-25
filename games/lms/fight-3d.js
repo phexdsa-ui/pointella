@@ -30,8 +30,8 @@ export const SPACE = Object.freeze({ unit: 0.3, form: 0.2, ship: 1.9, flag: 4.6,
 // Quality: High (choices): how long a ship is on the screen, in device px, to be drawn in the finest and in the middle mesh of the finer
 // model, and how many of each at most in a frame; the others stay light
 const HIGH = Object.freeze([{ px: 80, room: 50 }, { px: 34, room: 120 }]);
-// ... in a crowd (900 ships and more) only the really near ones: on Phex's phone 163 finer ships among 1,081 halved the frame rate (choice)
-const HIGH_CROWD = Object.freeze({ px: 1.2, room: 0.75 });
+// ... in a crowd (900 ships and more) as many as ran at 120 fps on Phex's phone among 1,184 ships: 130
+const HIGH_CROWD = 0.24;
 const DOTS = 9000, BOLTS = 420, BEAMS = 160, SHELLS = 24;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
@@ -119,7 +119,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
   const left = [0, 0]; let isFine = false;
   function finer(k, lod, at, len) {   // which model a ship gets from here
     if (!isFine || k < 0 || !highShip(k)) return lod;
-    const px = len * scale.value / Math.max(1, cam.position.distanceTo(at)); for (const [i, h] of HIGH.entries()) if (px > h.px * (1 + HIGH_CROWD.px * crowd) && left[i] > 0) { left[i]--; state.high++; return `h${i}`; }
+    const px = len * scale.value / Math.max(1, cam.position.distanceTo(at)); for (const [i, h] of HIGH.entries()) if (px > h.px && left[i] > 0) { left[i]--; state.high++; return `h${i}`; }
     return lod;
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = V();
@@ -377,7 +377,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     frame(dt, fight, gap = 0) {
       if (!g || stage.lost) return;
       if (fight) { monster.m = fight.m; f3.siege = fight.ms; }   // (online the game can be loaded afresh)
-      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = fine(); for (const [i, h] of HIGH.entries()) left[i] = Math.round(h.room * (1 - HIGH_CROWD.room * crowd)); Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0 });
+      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = fine(); for (const [i, h] of HIGH.entries()) left[i] = Math.round(h.room * (1 - HIGH_CROWD * crowd)); Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0 });
       boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
       const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (fight?.units.includes(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && headed(fight, f)) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
       if (over && !monster.m && !f3.siege && near.length) {   // the open battle is over: the camera goes with who is left, the winners first

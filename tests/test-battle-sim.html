@@ -115,7 +115,7 @@ try {
   await tap($('.fp-setup'), { win }); check('Setup goes back', !S.fp.isOpen && seen($('#setup')));
   await tap($('[data-size=mass]'), { win }); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.ships >= 1200, 20000);
   check('a mass battle shows all 1,200 ships and 60 flagships', f3.state.ships === 1260, `${f3.state.ships}`);
-  { await tap($('.fp-fine'), { win }); f3.view.want *= 0.5; f3.view.dist = f3.view.want; await until(() => f3.state.high > 0, 40000); await wait(1500); check('…High in it: only the really near ones are finer', f3.state.high > 0 && f3.state.high <= 43, `${f3.state.high}`);
+  { await tap($('.fp-fine'), { win }); f3.view.want *= 0.5; f3.view.dist = f3.view.want; await until(() => f3.state.high > 0, 40000); await wait(1500); check('…High in it: no more finer ones than a phone draws at full speed', f3.state.high > 0 && f3.state.high <= 129, `${f3.state.high}`);
     const e = $('#fight #fps'); await tap(e, { win }); frame.style.width = '320px'; await until(() => /fine/.test(e.textContent), 8000); await wait(200); check('…and the fps details are all there, 320 wide', e.scrollWidth <= e.clientWidth + 1 && /fine\n[\d.]+ M triangles/.test(e.textContent), `${e.scrollWidth} in ${e.clientWidth}`);
     await tap(e, { win }); frame.style.width = '412px'; await tap($('.fp-fine'), { win }); f3.view.want *= 2; f3.view.dist = f3.view.want; }
   await tap($('.fp-setup'), { win }); S.hold = false; await tap($('#many [data-n="4"]'), { win }); await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.k >= 1 && f3.state.ships > 100, 30000);
