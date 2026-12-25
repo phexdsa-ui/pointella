@@ -208,6 +208,8 @@ expandable to the detail version"). A tap opens the details, twice a second:
 - `gpu on · 9,200 dots · <GPU>`: the map's GPU dots and the GPU's name
   (`gpu off` with `?gl=0` or no WebGL2).
 
+- `build 497`, last: the site's build these files are from (`local copy` in the app or a copy of the repo), to see
+  whether a change is there yet.
 - `map: rift 3.1 · ms 2.0 · rocks 1.2`: the map's five biggest parts, ms a
   frame on average (`view.parts`, timed only while the details are open): `ground` (events,
   wakes, the ground's springs), `field`, `system`, `rift` (Rift Breach's band,

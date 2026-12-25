@@ -180,7 +180,7 @@ try {
       const small = [...d().querySelectorAll('#keys button:not([hidden])')].filter((k) => k.getBoundingClientRect().width < 40).length; check(`${w} x ${h}${more}: nothing on anything else, keys big enough`, !bad.length && !small, bad.join()); } };
   await audit();
   { s().hold = false; const pill = el('fps'), k = () => pill.textContent; check('the frame counter: one number', await until(() => /^\d+ fps$/.test(k()), 40000), k());
-    await tap(pill); check('a tap opens its details', await until(() => /^\d+ fps · \d+ ms .*\ncode [\d.]+ · icons [\d.]+\nslowest \d+ ms$/.test(k()), 8000), k()); s().hold = true; }
+    await tap(pill); check('a tap opens its details', await until(() => /^\d+ fps · \d+ ms .*\ncode [\d.]+ · icons [\d.]+\nslowest \d+ ms\n(build \d+|local copy)$/.test(k()), 8000), k()); s().hold = true; }
   await audit(', the counter open'); await tap(el('fps')); check('and closes them', /^\d+ fps$/.test(el('fps').textContent), el('fps').textContent);
   await tap(el('slow')); check('tap Slow: lit, slower', s().slow && el('slow').classList.contains('on')); await tap(el('slow'));
   await tap(el('glow')); check('tap Highlights: the dots on them go', !s().glow && s().bodies.every((B) => !B.c.highlights.visible)); await tap(el('glow'));
