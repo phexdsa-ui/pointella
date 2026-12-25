@@ -21,7 +21,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: does a mass battle (1,200 ships) run
   smoothly, also with the engine flames, streaks and smoke? Confirm its choices: the sizes, 30, 20 or 15 fleets at most with two, three or four sides, no motherships or monsters in it.
 - Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a
-  start offline after it, the update bubble, the icon and the name (both choices).
+  start offline after it, the update bubble, the icon and the name (both choices). Quality: High: does a mass battle still run smoothly with it?
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, Gate Racer, the ships page and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while

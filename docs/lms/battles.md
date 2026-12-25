@@ -100,6 +100,13 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   (`g.testDmg`), so the rules are untouched and Darts still
   beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game itself keeps its own hit points.
   It is kept on the device. From the game your side starts with your colour and ships.
+- **Quality** (**Phex**, 2026-12-25: "add an option for higher quality models?"; that it is a switch, and all below, are choices): Normal at
+  first, the light ships as on the map. High (in the setup, and a key in the fight): ships near the camera are finer ones, six times the
+  triangles and four times the texture's width (a flagship twice both), while those further off stay light, so it shows most in a small fight
+  or zoomed in. At most 50 in the finest mesh and 120 in the middle one (`HIGH` in `games/lms/fight-3d.js`). They are in
+  `src/ships/game-high/` (53 MB, about 0.5 MB a ship) and come only when High is on, and only for the factions in the fight, about 5 MB
+  each; the fight goes on with the light ones until they are there. A mass battle of four sides then draws 1.0 instead of 0.64 million
+  triangles. The game's own View (fights on the map) stays Normal. Kept on the device.
 - **The fight** is a match of the game's own rules (`rules.js`) with nothing in it but these fleets (`games/sim/battle.js`), shown by
   the same 3D page. So what wins here wins there. All fleets are in one battle from the start.
 - **Its own app**, Pointella Battle (**Phex**, 2026-12-25: "pack the simulator in a standalonr apk"): `android/sim`, on the same shell as the
@@ -107,7 +114,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- Keys: Setup, Slow (half speed), Again.
+- Keys: Setup, Slow (half speed), High (quality), Again.
 - The end says who won and how many of its ships are left.
 
 Choices, for Phex to confirm: the four sizes and their numbers, the limits of 30, 20 and 15 fleets, no motherships, monsters, levels or

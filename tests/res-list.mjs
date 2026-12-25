@@ -3,14 +3,14 @@
 //
 //   node tests/res-list.mjs <site folder> [<folder in it with a site of its own> ...]
 //
-// { "v": 1, "files": { path: the first 32 hex digits of its SHA-256 } }: every 3D model and all music.
+// { "v": 1, "files": { path: the first 32 hex digits of its SHA-256 } }: every 3D model, the fight's finer ships and all music.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SKIP = new Set(['.git', 'node_modules', 'android', 'server', 'docs']);
-export const BIG = /\.glb$|^media\/music\/.*\.mp3$/;
+export const BIG = /\.glb$|^src\/ships\/game-high\/|^media\/music\/.*\.mp3$/;
 
 export function resList(root, own = []) {
   const files = {};

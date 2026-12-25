@@ -11,6 +11,9 @@
 //        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) with a finer near mesh
 //        … game.mjs src/ships/game 1024 kraken whale …         a beast (src/beasts/beasts.js), finished with --maps
 //
+//        … game.mjs --high src/ships/game-high 1024 dart flag-shift …   the finer ones for the 3D fight's Quality: High
+//                                                       (docs/lms/battles.md): for flagships and fleets' ships
+//
 // The folder needs @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp (as for finish.mjs).
 //
 // The mesh file, little-endian: Uint32 "SHP1", corners, then the three triangle lists' lengths (in indices); a corner is
@@ -25,7 +28,7 @@ import { SHIPS } from '../../src/ships/ships.js';
 import { BUILDS } from '../../src/builds/builds.js';
 import { BEASTS } from '../../src/beasts/beasts.js';
 
-const NM = process.env.PW_MODULES, [OUT, PX, ...IDS] = process.argv.slice(2), REPO = fileURLToPath(new URL('../../', import.meta.url));
+const HIGH = process.argv.includes('--high'), NM = process.env.PW_MODULES, [OUT, PX, ...IDS] = process.argv.slice(2).filter((a) => a !== '--high'), REPO = fileURLToPath(new URL('../../', import.meta.url));
 if (!NM || !(Number(PX) >= 64) || !IDS.length) { console.error('Usage: PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> ...'); process.exit(2); }
 const need = createRequire(join(NM, 'x.js')), load = (n) => import(pathToFileURL(need.resolve(n)).href);
 const [{ NodeIO }, { ALL_EXTENSIONS }, { dequantize, flatten, transformMesh, weld }, { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier }] =
@@ -34,7 +37,7 @@ const sharp = need('sharp');
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const SMALL = Number(PX) < 1024;   // a flagship, never large on screen: lighter, and its near mesh may cross seams too
-const SHIP_LODS = Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
+const SHIP_LODS = HIGH ? [14000, 5000, 1400] : Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
 
 const BUILD_LODS = [10000, 4000, 1000];   // a building stands still and is looked at close up: finer
 const BEAST_LODS = [20000, 6000, 1500];   // a beast bends: enough corners along its arms
@@ -67,7 +70,8 @@ for (const id of IDS) {
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
     let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
-    if (!i && (beast || !SMALL ? o.length > 40000 * 3 : tall && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast || !SMALL ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
+    if (!i && HIGH && o.length > 18000 * 3) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, 14000 * 3, 0.03, ['Permissive', 'Prune']);
+    else if (!i && (beast || !SMALL ? o.length > 40000 * 3 : tall && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast || !SMALL ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
     idx = o; lists.push(o); errs.push(e.toFixed(3));
   }
   // only the corners still in use, in the order they are drawn

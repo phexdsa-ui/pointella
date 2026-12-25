@@ -10,6 +10,7 @@
     - the fight in 3D, slow, the end with the ships left, again, back to setup; a mass battle of 1,200 ships
     - from the Aerie: its key on the board, your ships in it, Close
     - the app (android/sim): its ships with a word how far, the bubble for a newer build
+    - Quality: Normal first, High brings the finer ships and draws them near the camera, also in a running fight
     - nothing overlaps at six sizes
 -->
 <style>
@@ -98,7 +99,11 @@ try {
   section('the fight');
   await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.f3?.state.k >= 1, 60000);
   const f3 = S.fp.f3; check('Fight goes into the 3D view', S.fp.isOpen && !seen($('#setup')) && f3.state.ships > 60 && f3.state.boxes === 0, JSON.stringify(f3.state));
-  check('Setup, Slow and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Slow,Again');
+  check('Setup, Slow and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Slow,High,Again');
+  check('Quality is Normal to begin with: only the light ships, nothing finer asked for', !S.fine && f3.state.high === 0 && !$('.fp-fine').classList.contains('lit') && !win.performance.getEntriesByType('resource').some((e) => e.name.includes('game-high')));
+  await tap($('.fp-fine'), { win }); check('High: its key is lit', S.fine && $('.fp-fine').classList.contains('lit')); f3.view.want *= 0.4; f3.view.dist = f3.view.want; await until(() => f3.state.high > 0, 30000); check('…the finer ships are drawn near the camera, in the running fight', f3.state.high > 0 && f3.state.high <= 170, `${f3.state.high} of ${f3.state.ships}`);
+  { const L = await win.eval("import('../games/lms/ship-art.js')"), k = [...Array(400).keys()].find((i) => L.highShip(i)), a = L.shipArt.ships[k], h = L.highShip(k); check('…with more triangles and a sharper picture than the light one', h.lods[0].n > a.lods[0].n * 2 && h.picture.width >= a.picture.width * 2, `${a.picture.width} -> ${h.picture.width}`); }
+  await tap($('.fp-fine'), { win }); await until(() => f3.state.high === 0, 5000); check('a second tap: Normal again', !S.fine && f3.state.high === 0); f3.view.want /= 0.4; f3.view.dist = f3.view.want;
   check('your three fleets at the side', doc.querySelectorAll('.fp-fl').length === 3);
   await sizes('the fight', '#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
   check('as fast as the game to begin with', S.pace === 1 && !$('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win }); check('Slow: half as fast', S.pace === 0.5 && $('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win });

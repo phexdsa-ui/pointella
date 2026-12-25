@@ -19,13 +19,13 @@ val copyWeb by tasks.registering(Sync::class) {
                 "games/lms/monsters.js", "games/lms/pirates.js", "games/lms/places.js", "games/lms/rift.js", "games/lms/ring.js",
                 "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
                 "games/lms/walls.js", "games/lms/war.js", "games/lms/zones.js", "src/beasts/beasts.js", "src/engine/pace.js", "src/engine/stage.js",
-                "src/res/steady.js", "src/ships/light-mesh.js")
+                "src/res/keep.js", "src/res/steady.js", "src/ships/light-mesh.js")
         // the update bubble, shared with the other apps
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css")
         // the light ships of all twelve factions (games/lms/fleets.js); no buildings, monsters or whales.
         // tools/split-res.mjs takes them out of the APK again: downloaded once, at the first start
         include("src/ships/game/gravity-*", "src/ships/game/flag-*", "src/ships/game/dice-*", "src/ships/game/alien-*", "src/ships/game/orb-*", "src/ships/game/reef-*", "src/ships/game/aexes-*", "src/ships/game/thorn-*", "src/ships/game/regal-*", "src/ships/game/relic-*", "src/ships/game/dusk-*",
-                "src/ships/game/mothership.*", "src/ships/game/destroyer.*", "src/ships/game/cruiser.*", "src/ships/game/dart.*", "src/ships/game/slim-destroyer.*", "src/ships/game/heavy-cruiser.*")
+                "src/ships/game/mothership.*", "src/ships/game/destroyer.*", "src/ships/game/cruiser.*", "src/ships/game/dart.*", "src/ships/game/slim-destroyer.*", "src/ships/game/heavy-cruiser.*", "src/ships/game-high/*") // game-high: Quality: High, each when it is asked for
     }
     // three.js (the fight's 3D view), served offline in place of jsdelivr (WebAssets.vendorAsset); fetched by tools/fetch-vendor.sh
     from(rootProject.file("vendor")) {

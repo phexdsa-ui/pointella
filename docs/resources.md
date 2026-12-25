@@ -76,6 +76,8 @@ site load them from the repo's main branch (`REPO` in `src/res/keep.js`), kept i
 
 - the light copies of the ships `offSite()` in `src/ships/ships.js` names: Thorn, Dusk, Orb, Aexes and by itself every fleet added later. The older
   fleets (Gravity, Terran, alien, dice, Rim) stay on the site: the game's opening flies some of them;
+- `src/ships/game-high/`: the finer ships of the 3D fight's Quality: High ([lms/battles.md](lms/battles.md#the-battle-simulator)); the apps get
+  each from the release `res` when it is first asked for (the bundle `fine-ships`);
 - everything in `models-full/`: full-quality models ([ships.md](ships.md), "Light copies and full models").
 
 The released game in `/lms/` loads the light ships of its map (`src/*/game/`) and four big models, the ships of its opening. The other

@@ -9,6 +9,10 @@
 //   shipArt.all            settles when all others are there too (they load after the motherships)
 //   shipArt.n, shipArt.of  how many of those are there, for a loading bar
 //   loadFleet(team, fleet) a picked fleet's nine; settles when they are there
+//   loadHigh(team, fleet, on)   its flagships and small ships six times finer, for the 3D fight's Quality: High (fight-3d.js; the map
+//                          never draws them); on(): after each. True when all eight came. src/ships/game-high/, only in the repo:
+//                          the site and the apps get them when they are asked for (docs/resources.md)
+//   highShip(k)            ship number k in that quality, or null
 //   shipOf(colour, fleet)  a team colour -> its mothership's number (TEAMS' order), -1 for any other colour; fleet: the one
 //                          its player picked (fleets.js), loaded the first time it is asked for, the team's usual one until then
 //   fleetThere(team, fleet)   that fleet's mothership is there (asks for it)
@@ -26,6 +30,7 @@
 import { FLAG_IDS, TEAMS } from './rules.js';
 import { FLEETS, TEAM_FLEETS, fleetOk } from './fleets.js';
 import { steady, steadyFetch } from '../../src/res/steady.js';
+import { keepFetch, repoRoot } from '../../src/res/keep.js';
 import { readLight } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
 
@@ -90,6 +95,23 @@ export async function loadFleet(team, fleet) {
   if (!await loadShipArt()) return;
   const e = fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;
   if (e >= 0) await Promise.all(Array.from({ length: NINE }, (_, i) => fetchShip(EXTRA0 + e * NINE + i)));
+}
+// the finer ones, one job a ship; one that did not come is asked for again the next time
+const high = new Map(), highJobs = new Map();
+export const highShip = (k) => high.get(k) ?? null;
+async function fetchHigh(k) {
+  const at = `${repoRoot(new URL('../../', import.meta.url).href)}src/ships/game-high/${LIST[k]}`;
+  const [mesh, skin] = await Promise.all(['bin', 'webp'].map(async (x) => { const r = await keepFetch(`${at}.${x}`); if (!r.ok) throw new Error(`${r.status} high ${LIST[k]}.${x}`); return x === 'bin' ? r.arrayBuffer() : r.blob(); }));
+  const url = URL.createObjectURL(skin); try { high.set(k, { ...readShip(mesh), picture: await pictureOf(url) }); } finally { URL.revokeObjectURL(url); }
+}
+export async function loadHigh(team, fleet, on = () => {}) {
+  const e = fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1, flags = FLAG_IDS.length;
+  const own = e >= 0 ? Array.from({ length: NINE - 1 }, (_, i) => EXTRA0 + e * NINE + 1 + i) : [...FLAG_IDS.map((_, i) => FLAGS0 + team * flags + i), ...TYPES3.map((_, i) => FLEET0 + team * TYPES3.length + i)];
+  const got = await Promise.all(own.map((k) => {
+    if (!highJobs.has(k)) highJobs.set(k, fetchHigh(k).then(() => true, (err) => { console.warn('ships:', err?.message ?? err); highJobs.delete(k); return false; }));
+    return highJobs.get(k).then((ok) => { on(); return ok; });
+  }));
+  return got.every(Boolean);
 }
 let loading = null;
 export function loadShipArt({ fleetsOnly = false } = {}) {

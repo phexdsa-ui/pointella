@@ -45,7 +45,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .stp .n { text-align: center; font: 400 20px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); } .row.none .n { color: var(--ink-muted); }
 .chip { flex: none; height: 40px; padding: 0 13px 0 9px; border-radius: 20px; border: 1.5px solid var(--rim); background: var(--night-700); color: var(--ink-muted); font: 500 14px/1 var(--font-text); display: inline-flex; align-items: center; gap: 6px; } .chip .ti { width: 20px; height: 20px; } .chip.on { border-color: var(--dot); color: var(--ink); background: rgba(23, 48, 98, .85); }
 .lab { flex: none; font: 500 13px/1 var(--font-text); color: var(--ink-muted); margin-bottom: -5px; }
-#life { flex: none; display: flex; align-items: flex-end; justify-content: center; gap: 22px; font: 500 13px/1 var(--font-text); color: var(--ink-muted); } #life > div { display: grid; justify-items: center; gap: 5px; } #hps, #many { display: flex; gap: 5px; } #life .chip { min-width: 42px; justify-content: center; padding: 0 6px; }
+#life { flex: none; display: flex; align-items: flex-end; justify-content: center; gap: clamp(8px, 2.6vw, 22px); font: 500 13px/1 var(--font-text); color: var(--ink-muted); } #life > div { display: grid; justify-items: center; gap: 5px; } #hps, #many { display: flex; gap: 5px; } #life .chip { min-width: 38px; justify-content: center; padding: 0 5px; } #life #fine .chip { width: 68px; }
+@media (max-width: 350px) { #life .chip { min-width: 34px; padding: 0 3px; } #life #fine .chip { width: 60px; } #hps, #many { gap: 3px; } }
 #go { flex: none; display: flex; justify-content: center; align-items: center; gap: 30px; padding-bottom: 16px; }
 #go .pt-disc { width: 54px; height: 54px; } #go .pt-disc canvas.di { width: 32px; height: 32px; }
 #go #fightKey { width: 66px; height: 66px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 40px; height: 40px; }
@@ -59,7 +60,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   #setup > * { grid-column: 1; } #setup > #edit { grid-column: 2; grid-row: 1 / 6; justify-content: safe center; } .card { height: 100%; } #sides { grid-template-rows: minmax(84px, 190px); align-content: center; } #sides:not([data-n="2"]) { grid-template-rows: repeat(2, minmax(44px, 92px)); } #sides:not([data-n="2"]) .card { height: 100%; }
   .strip { margin: 0; } #rows, .lab { padding: 0 10px; }
 }
-@media (min-aspect-ratio: 1/1) and (max-height: 400px) { #head .pt-disc { width: 40px; height: 40px; } .card img { translate: 15px 0; } .fac { height: 66px; } .fac img { height: 44px; } #rows { gap: 5px; } #edit { gap: 7px; } .stp { height: 40px; } #go .pt-disc { width: 46px; height: 46px; } #go #fightKey { width: 56px; height: 56px; } .preset { min-height: 42px; } #setup { gap: 5px 18px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 400px) { #head .pt-disc { width: 40px; height: 40px; } .card img { translate: 15px 0; } .fac { height: 66px; } .fac img { height: 44px; } #rows { gap: 5px; } #edit { gap: 7px; } .stp { height: 40px; } #go .pt-disc { width: 46px; height: 46px; } #go #fightKey { width: 56px; height: 56px; } .preset { min-height: 42px; } #setup { gap: 5px 18px; } #life { gap: 6px; } #life .chip { min-width: 36px; padding: 0 3px; } #life #fine .chip { width: 58px; } #hps, #many { gap: 3px; } }
 @media (min-aspect-ratio: 1/1) and (min-height: 600px) { #setup { grid-template-rows: auto auto 190px auto auto; } }
 </style>
 </head>
@@ -76,7 +77,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <span class="lab">Flagships</span>
     <div id="flags" class="strip" role="group" aria-label="Flagships"></div>
   </div>
-  <div id="life"><div>Sides <div id="many" role="group" aria-label="Sides"></div></div><div>Hit points <div id="hps" role="group" aria-label="Hit points"></div></div></div>
+  <div id="life"><div>Sides <div id="many" role="group" aria-label="Sides"></div></div><div>Hit points <div id="hps" role="group" aria-label="Hit points"></div></div><div>Quality <div id="fine"></div></div></div>
   <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="swap" class="pt-disc" title="Swap: you take the next side's fleets" data-ic="shift"></button></div>
 </div>
 <div id="after"></div>
