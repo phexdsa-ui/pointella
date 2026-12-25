@@ -78,6 +78,23 @@ try {
     const now = seen(cv); check('with fighters, textures and highlights as before', lit(now) > lit(was) * 0.6 && Math.abs(now.reduce((a, b) => a + b, 0) / was.reduce((a, b) => a + b, 0) - 1) < 0.35, `${lit(was)} ${lit(now)} ${(now.reduce((a, b) => a + b, 0) / was.reduce((a, b) => a + b, 0)).toFixed(2)}`);
     { s().run(0); const a = seen(cv); ext.loseContext(); await until(() => s().view.lost, 3000); ext.restoreContext(); await until(() => !s().view.lost, 5000); s().run(0); const d = apart(a, seen(cv)); check('standing still, the very same picture', d < 2, d); }
     check('no errors on the page', !frameErrors(frame)?.length, String(frameErrors(frame)));
+
+    section('the characters page on it');
+    const c = () => frame.contentWindow.__rigged, tex = () => doc().getElementById('tex'), gl = () => doc().getElementById('gl'), load = async (more) => { frame.src = `../games/rigged.html?who=captain&voice=0&${more}`; await until(() => frame.contentWindow.location.search.includes(more) && c(), 20000); return until(() => c()?.who === 'captain' && !c().loading && c().frames > 3, 120000); };
+    check('a textured character shows', await load('move=idle&px=1') && c().textured, c()?.error);
+    // its picture, taken in the frame it is drawn in; moving a little, so the light it has altogether is compared
+    const shot = () => new Promise((r) => { const v = c().stage, draw = v.draw; v.draw = () => { draw(); v.draw = draw; r(seen(tex())); }; }), light = (a) => a.reduce((x, y) => x + y, 0);
+    const pic = await shot(); check('it is in the picture', lit(pic) > 60, lit(pic));
+    ext = c().stage.three.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => c().stage.lost, 3000); { const f = c().frames; await wait(600); check('its memory taken: it waits and says why', c().frames === f && !!notice(doc()), c().frames - f); }
+    ext.restoreContext(); check('given back: it goes on', await until(() => !c().stage.lost && !notice(doc()), 5000) && await until(((f) => () => c().frames > f + 3)(c().frames), 20000));
+    { const b = await shot(); check('the character as before', lit(b) > lit(pic) * 0.9 && Math.abs(light(b) / light(pic) - 1) < 0.1, `${lit(pic)} ${lit(b)} ${(light(b) / light(pic)).toFixed(2)}`); }
+    check('and no errors', !frameErrors(frame)?.length, String(frameErrors(frame)));
+    check('the same one in dots', await load('move=look&look=dots') && !c().textured, c()?.error);
+    { const v = c().stage, w0 = gl().width; slow(v, 40, 600); check('a slow phone: fewer pixels for the dots too', v.pixels === LEAST && gl().width === tex().width && gl().width === Math.floor(v.width * LEAST), `${w0} ${gl().width} ${v.pixels}`); }
+    ext = gl().getContext('webgl2').getExtension('WEBGL_lose_context'); ext.loseContext(); await wait(300); ext.restoreContext();
+    check('the dots\' memory taken and given back: the character is built again', await until(() => c().steps.length && c().who === 'captain' && !c().loading, 60000) && await until(((f) => () => c().frames > f + 3)(c().frames), 20000), c().error);
+    { const cv2 = gl(), g2 = cv2.getContext('webgl2'); let on = 0; const px = new Uint8Array(cv2.width * cv2.height * 4); await new Promise((r) => frame.contentWindow.requestAnimationFrame(function look() { g2.readPixels(0, 0, cv2.width, cv2.height, g2.RGBA, g2.UNSIGNED_BYTE, px); on = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 40) on++; if (on > 200 || look.n > 30) r(); else { look.n = (look.n ?? 0) + 1; frame.contentWindow.requestAnimationFrame(look); } })); check('and it is in the picture', on > 200, on); }
+    check('still no errors', !frameErrors(frame)?.length, String(frameErrors(frame)));
   } finally { KEYS.forEach((k, i) => (kept[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]))); }
 } catch (e) { check('the test ran to its end', false, e?.stack ?? e); }
 t.done();
