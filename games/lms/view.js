@@ -36,7 +36,7 @@ import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from './icons.js';
-import { drawFleetMark, fleetMarkR } from './fleet-mark.js';
+import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -466,8 +466,8 @@ export function createView(canvas, g, opts = {}) {
         if (p.shieldOn) drawShield(ctx, sx, sy, 8, T, domeOf(p));
         continue;
       }
-      // glow: only your own carries the face's blue
-      if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
+      // your own: four turning arcs of blue dots (fleet-mark.js), as your fleets have
+      if (p.id === me) drawMark(ctx, sx, sy, shipMarkR(P.z), T);
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
       drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p),
         state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
@@ -489,7 +489,7 @@ export function createView(canvas, g, opts = {}) {
       ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
       const tag = p.id === me ? '' : view.tagOf?.(p.id);   // a Wing's tag before the name (docs/lms/wings.md)
       const owner = crew ? g.P(p.merc.owner) : null;
-      ctx.fillText(p.id === me ? 'You' : crew ? `${p.name} · ${owner.id === me ? 'your crew' : `${owner.name}'s crew`}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + r * 1.6 + 2);
+      ctx.fillText(p.id === me ? 'You' : crew ? `${p.name} · ${owner.id === me ? 'your crew' : `${owner.name}'s crew`}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + (p.id === me ? shipMarkR(P.z) + 7 : r * 1.6 + 2));
       // the commander someone shows (docs/gear.md): a small picture under their name, close enough to read it; ui.js opens it large on a tap
       const face = p.id !== me && !p.bot && r >= FACE_R ? view.faceOf?.(p.id) : null;
       if (face) {
@@ -559,10 +559,9 @@ export function createView(canvas, g, opts = {}) {
         let ax = f.x, ay = f.y;
         for (const w of f.path) { dottedLine(ax, ay, w.x, w.y, BLUE, { step: 9, size: 1, a: 0.35, off: (T * 3) % 1 }); ax = w.x; ay = w.y; }
       }
-      // your own fleets' mark: a thin see-through ring with a dot in the middle, brighter when selected (Phex: "own
-      // fleets need circles", "way too fat and its filled glow is disturbing")
-      const markR = docked ? Math.max(12, 44 * sc) : fleetMarkR(sc, f.type);
-      if (f.owner === me || view.selected.has(f.id)) drawFleetMark(ctx, sx, sy, markR, T, BLUE, { on: view.selected.has(f.id), docked });
+      // your own fleets' mark: turning arcs of dots, white and locked on when selected (fleet-mark.js); at home only then
+      const mine = f.owner === me, picked = view.selected.has(f.id), markR = fleetMarkR(sc, docked);
+      if (picked || (mine && !docked)) drawMark(ctx, sx, sy, markR, T, { on: picked, points: !docked });
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
       const ss = 5 * sc, head = Math.atan2(sin, cos), look3 = view.fleetOf?.(f.owner) ?? null;   // look3: the ships its player picked (fleets.js)
       // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
@@ -604,7 +603,7 @@ export function createView(canvas, g, opts = {}) {
       // its modifiers' icons when close enough to read: the flagship's, and a picked-up one
       if (P.z > 0.18) {
         // as coloured dot icons (icons.js; Phex: no glyphs), the picked-up one beside it
-        const mod = hasFlag(f, f.mod, g.T) && f.mod !== f.flag && FLAGS[f.mod] ? f.mod : null, iy = sy + Math.max(18, 40 * sc);
+        const mod = hasFlag(f, f.mod, g.T) && f.mod !== f.flag && FLAGS[f.mod] ? f.mod : null, iy = sy + (mine ? clearOf(markR) + 7 : Math.max(18, 40 * sc));   // clear of your ring
         if (FLAGS[f.flag]) drawIcon(ctx, f.flag, mod ? sx - 8 : sx, iy, 15, T);
         if (mod) drawIcon(ctx, mod, sx + 8, iy, 15, T);
       }
@@ -661,7 +660,7 @@ export function createView(canvas, g, opts = {}) {
       if (f.owner === me && f.state !== 'home') {
         ctx.font = '600 11px Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = C.ink;
-        ctx.fillText(String(f.idx + 1), sx, sy - Math.max(34 * sc, markR + 9));
+        ctx.fillText(String(f.idx + 1), sx, sy - clearOf(markR) - 5);
       }
     }
   }

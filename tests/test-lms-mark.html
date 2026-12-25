@@ -2,12 +2,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="../test-errors.js"></script>
-<title>Last Man Standing: the fleet marker</title>
+<title>Last Man Standing: your marks on the map</title>
 <!--
-  The mark of your own fleets on the map (games/lms/fleet-mark.js; docs/lms/hud.md, "The fleet marker"):
-    - drawn: a thin ring of fine dots and a small dot, nothing filled between them; brighter when selected
-    - on the real map (2D canvas): selecting a fleet leaves the ground inside its ring as it was, and makes the
-      ring brighter
+  What is yours on the map (games/lms/fleet-mark.js; docs/lms/hud.md, "Your marks on the map"):
+    - drawn: four arcs of big dots that turn, nothing filled inside; selected is white, faster, with points outside
+    - on the real map (2D canvas): your fleet, selected and not, and your mothership wear them, an enemy's do not;
+      the ground inside stays as it was
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -17,27 +17,28 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, keepStorage, safeCapture, until, wait } from './test-touch.js';
-import { MARK, drawFleetMark, fleetMarkR } from '../games/lms/fleet-mark.js';
+import { ARCS, clearOf, drawMark, fleetMarkR, shipMarkR } from '../games/lms/fleet-mark.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
-const BLUE = '#4090ff';
-// what the mark draws: its circles and its see-through colour
-const rec = (o, r = 40) => {
-  const arcs = [], g = { fillStyle: '', fills: 0, beginPath() {}, moveTo() {}, arc: (x, y, q) => arcs.push({ d: Math.hypot(x - 100, y - 100), q }), fill() { g.fills++; } };
-  drawFleetMark(g, 100, 100, r, 1.3, BLUE, o); return { arcs, a: +(/([\d.]+)\)$/.exec(g.fillStyle)?.[1] ?? 0), fills: g.fills };
+// what a mark draws: its dots { a: way, d: from the middle, q: size, c: colour }
+const rec = (o, r = 42, t = 1.3) => {
+  const dots = [], g = { fillStyle: '', beginPath() {}, moveTo() {}, arc: (x, y, q) => dots.push({ a: Math.atan2(y - 100, x - 100), d: Math.hypot(x - 100, y - 100), q, c: g.fillStyle }), fill() {} };
+  drawMark(g, 100, 100, r, t, o); return dots;
 };
+const gaps = (l) => { const a = l.map((d) => d.a).sort((x, y) => x - y); return a.filter((v, i) => ((a[(i + 1) % a.length] - v + 7 * Math.PI) % (2 * Math.PI) - Math.PI + 2 * Math.PI) % (2 * Math.PI) > 0.4).length; };
+const turned = (o) => { const [p, q] = [rec(o, 42, 1)[0].a, rec(o, 42, 1.1)[0].a]; return (q - p + 3 * Math.PI) % (2 * Math.PI) - Math.PI; };
+const light = (c) => { const v = /rgba\((\d+),(\d+)/.exec(c); return +v[1] + +v[2]; };
 let frame = null;
 try {
   section('what is drawn');
-  for (const on of [false, true]) {
-    const m = rec({ on }), ring = m.arcs.filter((c) => c.d > 1), mid = m.arcs.filter((c) => c.d <= 1);
-    check(`${on ? 'selected' : 'not selected'}: a ring of fine dots and one small dot in the middle`, ring.length >= 12 && ring.every((c) => Math.abs(c.d - 40) < 0.01 && c.q <= 1) && mid.length === 1 && mid[0].q <= 3);
-    check('…nothing filled between them, see-through', m.arcs.every((c) => c.q <= 3) && m.a > 0 && m.a < 0.9, `alpha ${m.a}`);
-  }
-  check('selected is clearly brighter', MARK.on >= MARK.off * 1.5);
-  check('at home: only when selected, the ring alone', rec({ docked: true }).fills === 0 && rec({ docked: true, on: true }).arcs.every((c) => c.d > 1));
-  check('smaller than before (46 a fleet), never too small to see', fleetMarkR(1) <= 32 && fleetMarkR(0.05) >= 12);
-  { const n = 20, ships = (14 + n * 0.9) * 1.4; check('round Wards it goes outside their circle of ships, inside their own ring', fleetMarkR(1, 'ward') > ships + 3 && fleetMarkR(1, 'ward') < ships + 14 - 3); }
+  const off = rec({}), on = rec({ on: true }), ring = on.filter((d) => d.d < 46);
+  check('four arcs of dots with open ground between', gaps(off) === ARCS && gaps(ring) === ARCS, `${gaps(off)} ${gaps(ring)}`);
+  check('serious dots, none of them big enough to fill the ring', off.every((d) => d.q >= 1.5 && d.q <= 5 && Math.abs(d.d - 42) < 0.01) && Math.max(...off.map((d) => d.q)) > 3);
+  check('selected: much lighter, and points outside the ring', light(ring[0].c) > light(off[0].c) + 100 && on.filter((d) => d.d > 47).length === 2 * ARCS);
+  check('they turn, a selected one faster', turned({}) > 0.01 && turned({ on: true }) > 2 * turned({}));
+  check('at home: a small ring without the points', rec({ on: true, points: false }).every((d) => d.d < 46) && fleetMarkR(1, true) < fleetMarkR(1));
+  check('far out it stays big enough to see, its dots do not run together', fleetMarkR(0.06) >= 18 && shipMarkR(0.06) >= 24 && (() => { const l = rec({}, 20); return Math.hypot(20 * (Math.cos(l[0].a) - Math.cos(l[1].a)), 20 * (Math.sin(l[0].a) - Math.sin(l[1].a))) > l[0].q + l[1].q - 0.3; })());
+  check('a number is clear of the ring and its points', [20, 42, 120].every((r) => rec({ on: true }, r).every((d) => d.d + d.q < clearOf(r))));
 
   section('on the map');
   frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&seed=4&gl=0'; document.body.append(frame);
@@ -45,22 +46,28 @@ try {
   const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, me = L.g.P(L.ME), f = me.fleets[0];
   d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
   L.speed = 0; f.state = 'hold'; f.x = me.x + 420; f.y = me.y; f.path = [];
-  const hold = setInterval(() => { const c = L.view.cam; c.x = f.x; c.y = f.y; c.z = 1; }, 10);
-  // the ground between the ring and the middle dot, and the ring itself, in one frame
+  const foe = L.g.players.find((p) => p.team !== me.team).fleets[0];
+  Object.assign(foe, { state: 'hold', x: me.x + 420, y: me.y + 300, path: [] });
+  let eye = f; const hold = setInterval(() => { const c = L.view.cam; c.x = eye.x; c.y = eye.y; c.z = 1; }, 10);
+  // round the middle of the map as drawn: how much blue and white there is on a circle of r, and the ground inside it
   const cv = d.querySelector('#map');
-  const look = () => {
-    const k = cv.width / cv.clientWidth, R = Math.round(40 * k), c = document.createElement('canvas'); c.width = c.height = 2 * R;
+  const look = (r) => {
+    const k = cv.width / cv.clientWidth, R = Math.ceil((r + 4) * k), c = document.createElement('canvas'); c.width = c.height = 2 * R;
     const x = c.getContext('2d'); x.drawImage(cv, cv.width / 2 - R, cv.height / 2 - R, 2 * R, 2 * R, 0, 0, 2 * R, 2 * R);
-    const p = x.getImageData(0, 0, 2 * R, 2 * R).data, inside = [], ring = [], r = fleetMarkR(1, f.type) * k;
-    for (let j = 0; j < 2 * R; j++) for (let i = 0; i < 2 * R; i++) { const q = Math.hypot(i - R, j - R), b = p[(j * 2 * R + i) * 4 + 2]; if (q > 6 * k && q < r - 3 * k) inside.push(b); else if (Math.abs(q - r) < 1.5 * k) ring.push(b); }
-    inside.sort((a, b) => a - b); return { mid: inside[inside.length >> 1], ring: ring.reduce((a, b) => a + b, 0) / ring.length };
+    const p = x.getImageData(0, 0, 2 * R, 2 * R).data, inside = []; let blue = 0, white = 0;
+    for (let j = 0; j < 2 * R; j++) for (let i = 0; i < 2 * R; i++) { const q = Math.hypot(i - R, j - R) / k, o = (j * 2 * R + i) * 4; if (q < r - 8) inside.push(p[o + 2]); else if (Math.abs(q - r) < 4) { if (p[o + 2] > 200 && p[o] < 110) blue++; else if (p[o] > 150 && p[o + 1] > 190 && p[o + 2] > 220) white++; } }
+    inside.sort((a, b) => a - b); return { ground: inside[inside.length >> 1], blue: blue / k / k, white: white / k / k };
   };
-  const pick = async (on) => { L.view.selected.clear(); if (on) L.view.selected.add(f.id); L.refresh(); await wait(500); const l = []; for (let i = 0; i < 6; i++) { l.push(look()); await wait(80); } return { mid: l.map((q) => q.mid).sort((a, b) => a - b)[3], ring: l.reduce((a, q) => a + q.ring, 0) / 6 }; };
+  const see = async (who, picked, r) => { eye = who; L.view.selected.clear(); if (picked) L.view.selected.add(who.id); L.refresh(); await wait(600); return look(r); };
+  const R = fleetMarkR(1), text = (o) => JSON.stringify(o);
   await wait(1200);
-  const off = await pick(false), on = await pick(true);
+  const mine = await see(f, false, R), sel = await see(f, true, R), other = await see(foe, false, R), ship = await see(me, false, shipMarkR(1));
   clearInterval(hold);
-  check('selecting a fleet fills nothing: the ground inside its ring stays as it was', Math.abs(on.mid - off.mid) <= 6, `blue ${off.mid} -> ${on.mid}`);
-  check('…and its ring gets brighter', on.ring > off.ring + 3, `blue ${off.ring.toFixed(1)} -> ${on.ring.toFixed(1)}`);
+  check('your fleet wears blue arcs', mine.blue > 100 && mine.white < 30, text(mine));
+  check('selected they turn white', sel.white > 100 && sel.blue < 30, text(sel));
+  check('…and nothing is filled: the ground inside stays as it was', Math.abs(sel.ground - mine.ground) <= 6 && mine.ground < 40, `${mine.ground} -> ${sel.ground}`);
+  check('an enemy fleet wears none', other.blue < 30 && other.white < 30, text(other));
+  check('your mothership wears blue arcs, not a filled disc', ship.blue > 250 && ship.ground < 60, text(ship));
 } catch (e) { check('no error', false, e.stack ?? String(e)); } finally { frame?.remove(); restore(); }
 t.done();
 </script>
