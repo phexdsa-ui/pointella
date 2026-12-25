@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { createStage, MOST, LEAST } from '../src/engine/stage.js';
 import { createLoader, DOTS } from '../src/engine/loader.js';
+import { createSurroundings } from '../src/engine/surroundings.js';
 import { ENGINE_VERSION } from '../src/engine/version.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, $ = (id) => document.getElementById(id);
 // a canvas as 40 x 40 dots, read in the same turn it was drawn in; how far two of them are apart (0 to 255)
@@ -61,6 +62,18 @@ try {
   v.draw(); { const d = apart(before, seen(canvas)); check('the same picture as before, with its texture', d < 2, d); }
   ext.loseContext(); check('it does not come back: a key loads the page again', await until(() => notice()?.querySelector('button'), 9000)); { const b = notice().querySelector('button'), r = b.getBoundingClientRect(); check('big enough for a finger', r.height >= 40 && r.width >= 40, `${r.width} ${r.height}`); await tap(b); check('a tap on it does', again === 1, again); }
   ext.restoreContext(); await until(() => !v.lost, 3000); ext.loseContext(); await until(() => v.lost, 3000); v.dispose(); await wait(600); check('put away: no note and no frames left behind', !notice()); box.hidden = true;
+
+  section('what polished things mirror');
+  { const c2 = document.createElement('canvas'), h2 = document.createElement('div'); h2.style.cssText = 'position:fixed;left:0;bottom:0;width:120px;height:120px'; h2.append(c2); document.body.append(h2);
+    const f = createStage({ canvas: c2, host: h2, pixels: 1 }), around = createSurroundings(f); let built = 0; f.cam.position.z = 5; f.fit();
+    const room = () => { built++; const s = new THREE.Scene(), lamp = new THREE.Mesh(new THREE.SphereGeometry(10), new THREE.MeshBasicMaterial({ color: 0xffa040, side: THREE.BackSide })); s.add(lamp); return s; };
+    const ball = () => new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.MeshStandardMaterial({ metalness: 1, roughness: 0.2, envMap: around.get('room', room) })), one = ball(), spare = ball(); f.scene.add(one); f.scene.environment = around.get('room', room);
+    const light = () => { f.draw(); return seen(c2).reduce((s, x, i) => s + (i % 4 === 3 ? 0 : x), 0); }, was = light(), old = one.material.envMap;
+    check('drawn once for all that ask', built === 1 && spare.material.envMap === old && was > 5000, `${built} ${was}`);
+    const e2 = f.three.getContext().getExtension('WEBGL_lose_context'); e2.loseContext(); await until(() => f.lost, 3000); e2.restoreContext(); await until(() => !f.lost, 3000);
+    const without = light(); check('the memory taken and given back: nothing is mirrored any more by itself', without < was * 0.5, `${was} ${without}`);
+    around.again([spare]); const now = light(); check('drawn anew: as before, also on what is kept for later and round the scene', Math.abs(now / was - 1) < 0.03 && spare.material.envMap === one.material.envMap && one.material.envMap !== old && f.scene.environment === one.material.envMap, `${was} ${now}`);
+    f.dispose(); h2.remove(); }
 
   section('loading');
   { const dots = document.createElement('div'), msg = document.createElement('p'), step = createLoader({ dots, msg }); await step(0.5, 'The ships'); check('half of the dots, and what is loading', dots.children.length === DOTS && dots.querySelectorAll('.on').length === DOTS / 2 && msg.textContent === 'The ships'); await step(1, 'Done'); check('all of them at the end', dots.querySelectorAll('.on').length === DOTS); }

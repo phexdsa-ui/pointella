@@ -14,7 +14,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   sieges and monster fights have a marker too, the camera. A system you only watch shows the markers, but a tap there does nothing yet.
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
-- The engine's core ([engine.md](engine.md)): Brawl and the Characters page: leave them for another app for a while
+- The engine's core ([engine.md](engine.md)): Brawl, the Characters page and Gate Racer: leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the

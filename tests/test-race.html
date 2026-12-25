@@ -16,7 +16,7 @@
 <pre id="out">running…</pre>
 <iframe id="stage" title="Gate Racer"></iframe>
 <script type="module">
-import { createChecks, keepStorage, tap, until, frameErrors } from './test-touch.js';
+import { createChecks, keepStorage, tap, until, wait, frameErrors } from './test-touch.js';
 import { createCourse, FIELD, lineAt, reach } from '../games/race/course.js';
 import { createRace, RULE, TPS } from '../games/race/rules.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
@@ -83,6 +83,20 @@ try {
   await audit('the result', ['#meter', '#keys', '#won', '#board', '#ships', '#again']);
   await tap(el('again')); check('tap Again: the next race', await until(() => s().mode === 'race' && R().t < 0, 8000)); await tap(el('leave')); check('tap back: the ships', await until(() => s().mode === 'start' && !el('start').hidden, 8000));
   { let asked = 0; d().documentElement.requestFullscreen = () => { asked++; return Promise.reject(new Error('not in a test')); }; el('full').hidden = false; await tap(el('full')); check('tap Full screen asks for it, a no is fine', asked === 1); }
+
+  section('on the engine');
+  { const g = () => s().stage, note = () => d().querySelector('[data-engine="lost"]'), px = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 40; g().draw(); x.drawImage(el('gl'), 0, 0, 40, 40); return x.getImageData(0, 0, 40, 40).data; }, apart = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length;
+    frame.src = '../games/race.html?voice=0&px=0.5&fleet=relic&laps=1&seed=7'; await until(() => W().location.search.includes("relic") && s() && !s().loading, 60000);
+    check('your ship comes as on the ships page', await until(() => s().heroFor, 60000), s().error); await until(() => s().view.seen.pieces >= 15, 30000);
+    await tap(el('go')); await until(() => s().mode === 'race', 8000); s().hold = true; s().run(4); const at = s().race.t, was = px(); check('the race is in the picture', was.reduce((n, x) => n + x, 0) / was.length > 70);
+    const ext = g().three.getContext().getExtension('WEBGL_lose_context'); s().hold = false; const kept = s().race.t; ext.loseContext(); await until(() => g().lost, 3000); const t0 = s().race.t, f0 = s().frames; await wait(700);
+    check('its memory taken: the race stands and says why', s().race.t === t0 && s().frames === f0 && !!note(), `${at} ${kept} ${t0} ${s().race.t}`);
+    ext.restoreContext(); check('given back: it goes on', await until(() => !g().lost && s().frames > f0 + 2 && !note() && s().race.t > t0, 20000)); s().hold = true;
+    { const a = px(); ext.loseContext(); await until(() => g().lost, 3000); ext.restoreContext(); await until(() => !g().lost, 5000); await wait(300); const n = apart(a, px()); check('standing still, the very same picture: track, ships, and what they mirror', n < 1, n); }
+    s().hold = false; s().paused = true; await wait(100); ext.loseContext(); await until(() => g().lost, 3000); ext.restoreContext(); await until(() => !g().lost, 5000); await wait(300);
+    { const gl = g().three.getContext(), f = s().frames; let drawn = 0; const draw = g().draw; g().draw = () => { drawn++; draw(); }; frame.style.width = '380px'; check('paused, and the screen changes its size: drawn again, though the race stands', await until(() => drawn > 0, 3000) && s().frames === f && !gl.isContextLost(), drawn); g().draw = draw; } s().paused = false;
+    frame.src = '../games/race.html?voice=0&hero=0&laps=1&seed=7'; await until(() => !W().location.search.includes("relic") && s() && !s().loading, 60000); await tap(el('go')); await until(() => s().mode === 'race', 8000);
+    s().hold = true; for (let i = 0; i < 600; i++) g().judge(40); check('a slow phone: fewer pixels, the dots as big as before', g().pixels === 0.8 && Math.abs(s().view.h / (g().height * 0.8) - 1) < 0.01, `${g().pixels} ${s().view.h}`); }
   s().hold = false; { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
 } catch (e) { check('the checks ran to the end', false, e.stack); }
 back(); t.done();

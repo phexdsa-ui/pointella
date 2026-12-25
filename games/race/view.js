@@ -1,6 +1,6 @@
 // Gate Racer's picture (docs/gate-racer.md): the track in dots, gates, rifts, rocks, the places round it, the ships and the
 // camera behind yours. It only reads the race (rules.js) and never changes it.
-//   const view = createView(renderer, course)
+//   const view = createView(course)
 //   await view.dress()                      the pieces along the way (a piece that does not load is left out)
 //   view.setRacers([{ piece, colour }])     the ships, yours first; view.setHero(root): a better model of yours (nose to +z)
 //   view.happen(event, race)                a tick's event: bursts, lit gates, the jump
@@ -32,7 +32,7 @@ function stand(o, c, x, y, turn = 0) { // on the track at c, nose along it
   basis.makeBasis(v3(c.t), v3(c.u), v3(c.r)); o.quaternion.setFromRotationMatrix(basis); if (turn) o.rotateY(turn); o.position.set(...spot(c, x, y));
 }
 
-export function createView(renderer, course) {
+export function createView(course) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.3, 4000), uScale = { value: 800 }, uT = { value: 0 }, rnd = seeded(4);
   scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a1c36, 1.5)); const key = new THREE.DirectionalLight(0xfff2e0, 2.6); key.position.copy(lampDir).multiplyScalar(100); scene.add(key);
 
