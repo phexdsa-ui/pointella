@@ -64,6 +64,7 @@ The key **Full 4K** (or `?full=1`) swaps the ship on show for its full model fro
 it is there only for a ship that has one (`full` in its entry: the file's size in MB). The line under the ships says which one is on
 show. Two fingers zoom in, on a computer the wheel. Only the full model on show stays in memory (the next one too in Play all); the other ship
 in a battle is a light copy. These are choices made while building.
+The page runs on the engine ([engine.md](engine.md)): a slow phone gets fewer pixels, but not while a full model is on show; `?px=` keeps them fixed.
 
 - **Who has one**: Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). Of the older fleets the 22 made with
   Sogni: the Terran, Alien, Dice and Gravity flagships, the Gravity mothership and dart. The Tripo ships stay in one quality: the Terran cruiser made again by Sogni from the same picture came out softer than Tripo's (Phex picked "Keep the Tripo ships").
@@ -492,6 +493,8 @@ mothership, the dice destroyer: about as wide at both ends).
 ## Tests
 
 `tests/test-ships-full.html`: the full models, their key and the zoom.
+
+`tests/test-ships-view.html`: the page on the engine: the graphics memory taken and given back, polished metal looks the same after it, Battle and Play all wait; fewer pixels on a slow phone.
 
 `tests/test-ships-fleets.html`, `-fleets-2`, `-fleets-3` and `tests/test-ships-flagships.html`, `-flagships-2`, `-flagships-3` (Resources group;
 checks in `tests/ships-each.js`, which shares the ships out evenly: a new fleet needs no change there; when a page comes near its limit, raise `PARTS`

@@ -51,13 +51,17 @@
 // ?full=1 opens the full model (ships with `full` in the list), as the Full 4K key does.
 // ?tour=1 shows them all, one after the other, turning (Play all); ?tourSecs=<s> how long each stays.
 // ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
+// ?px=<n> draws n pixels a dot of the screen each way (else the screen's own, fewer on a slow phone).
 import * as THREE from 'three';
 import { SHIPS, shineOf, SHIP_TEAMS } from '../src/ships/ships.js';
+import { createStage } from '../src/engine/stage.js';
+import { createSurroundings } from '../src/engine/surroundings.js';
+import { createLoader } from '../src/engine/loader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { studio } from '../src/ships/studio.js';
 import { dotsMaterial, dropShip, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
-import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
@@ -68,15 +72,19 @@ const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Al
 const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['orb', 'Orb', 'planet'], ['aexes', 'Aexes', 'axe'], ['reef', 'Reef', 'jelly'], ['regal', 'Regal', 'treasure'], ['relic', 'Relic', 'relic'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+// The engine's view (src/engine/stage.js, docs/engine.md) starts it, runs its frames, sizes it and gives a slow phone fewer pixels.
+let goneAt = 0;
+const engine = state.stage = createStage({ canvas, host: $('stage'), cam: new THREE.PerspectiveCamera(32, 1, 0.1, 400), pixels: q.get('px'), onFrame: frame,
+  onSize: (w, h, px) => { DOTS.uniforms.uScale.value = h * px; battle?.setScale(h * px); },
+  onLost: () => { goneAt = performance.now(); },
+  onBack: () => { state.shownAt += performance.now() - Math.max(goneAt, state.shownAt); around.again([...ASSETS.values()].map((a) => a.ship.root)); }, // Play all goes on where it was; what metal mirrors is drawn anew
+}), { scene, cam: camera } = engine;
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
 // what metal parts mirror (only ships whose file says what is metal; the others look as before)
-const ROOM = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.02).texture;
-let strips = null; const studioLight = () => (strips ??= new THREE.PMREMGenerator(renderer).fromScene(studio(), 0.015).texture); // for polished fleets (shineOf), made when the first one comes
+const around = createSurroundings(engine), room = () => around.get('room', () => new RoomEnvironment(), 0.02);
+const studioLight = () => around.get('studio', studio, 0.015); // for polished fleets (shineOf), made when the first one comes
 
 // The team colour: on the model's glowing parts and on the highlights (src/ships/load-ship.js
 // teamPaint, teamShip); the rest of the hull keeps the ship's own colour.
@@ -84,14 +92,8 @@ const TEAM = { value: new THREE.Color() };
 // The highlights: soft round dots that glow (added up), a slow light running along them.
 const DOTS = dotsMaterial(3.4, { team: TEAM });
 
-const N = 12;
-for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
-async function step(at, text) {
-  state.steps.push(text);
-  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
-  $('msg').textContent = text;
-  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-}
+const load = createLoader({ dots: $('steps'), msg: $('msg') });
+const step = (at, text) => { state.steps.push(text); return load(at, text); };
 
 // A ship's files, loaded once: the model placed (nose to +z, LEN long, centred) and its highlight dots.
 // full: its full model, under a key of its own; only the ship on show and the tour's next keep theirs (dropFulls).
@@ -100,7 +102,7 @@ async function assetOf(id, full = false) {
   const at = full ? `${id} full` : id;
   if (ASSETS.has(at)) return ASSETS.get(at);
   const sh = await loadShip(id, DOTS, { step, len: LEN, full }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
-  const shine = shineOf(id); sh.metal = shine ? mirror(sh, studioLight(), shine) : mirror(sh, ROOM);
+  const shine = shineOf(id); sh.metal = shine ? mirror(sh, studioLight(), shine) : mirror(sh, room());
   const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured, mirrors: !sh.metal ? null : shine ? 'studio' : 'room', detail: shipDetail(sh) };
   if (ASSETS.has(at)) { dropShip(sh); return ASSETS.get(at); } // asked for twice at once: one is enough
   ASSETS.set(at, a); return a;
@@ -259,7 +261,7 @@ function tourStep(now) {
 }
 
 // One finger turns the ship, two zoom (the wheel on a computer).
-let drag = null, pinch = 0, pitch = 0.35, dist = 1, last = performance.now();
+let drag = null, pinch = 0, pitch = 0.35, dist = 1;
 const fingers = new Map(), zoom = (k) => { state.zoom = dist = Math.max(0.2, Math.min(3, dist * k)); };
 const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 canvas.addEventListener('pointerdown', (e) => {
@@ -279,16 +281,10 @@ for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (
 });
 canvas.addEventListener('wheel', (e) => { zoom(1 + Math.sign(e.deltaY) * 0.1); e.preventDefault(); }, { passive: false });
 
-onStage($('stage'), (w, h) => {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-  DOTS.uniforms.uScale.value = h * dpr; battle?.setScale(h * dpr);
-});
-(function frame(now) {
-  requestAnimationFrame(frame);
+function frame(now, gap) {
+  if (!state.loading && !state.detail?.full) engine.judge(gap); // the full model is there to be looked at closely: it keeps its pixels
   if (state.tour && cur && !state.loading) tourStep(now);
-  const dt = q.has('fixed') ? 1 / 60 : Math.min(0.1, (now - last) / 1000); last = now; // ?fixed: every frame 1/60 s (pictures from a slow machine)
+  const dt = q.has('fixed') ? 1 / 60 : Math.min(0.1, gap / 1000); // ?fixed: every frame 1/60 s (pictures from a slow machine)
   if (state.spin && !fingers.size) state.yaw += dt * 0.3;
   const fit = Math.min(Math.tan(16 * Math.PI / 180), Math.tan(16 * Math.PI / 180) * camera.aspect); // the narrower of the two view angles
   const far = ((battle ? GAP * 2 + LEN : LEN) / 2) / fit * 1.15; // a battle shows both ships
@@ -302,9 +298,10 @@ onStage($('stage'), (w, h) => {
   }
   if (state.tour && cur?.root.visible && cur.root.position.lengthSq() < 0.01 && !(state.tourPhase === 'stand' || (state.tourPhase === 'in' && now - state.shownAt > TOUR_IN * 800) || (state.tourPhase === 'out' && now - state.shownAt >= (TOUR_IN + TOUR_SECS) * 1000 && now - state.shownAt < (TOUR_IN + TOUR_SECS + TOUR_OUT * 0.2) * 1000))) { state.flash = (state.flash ?? 0) + 1; state.flashAt = [state.tourPhase, state.ship, state.loading, ((now - state.shownAt) / 1000).toFixed(2)].join(' '); } // tests: never in the middle outside its stand (its last moment coming in and first moment going out are still near it)
   if (fire) { fire.setScale(DOTS.uniforms.uScale.value, r); fire.update(dt); state.fire = { shots: fire.shots[0], alive: fire.alive }; }
-  renderer.render(scene, camera);
+  engine.draw();
   if (cur) state.frames++;
-})(performance.now());
+}
+engine.start();
 show(q.get('ship') in SHIPS ? q.get('ship') : Object.keys(SHIPS)[0]);
 if (q.get('tour') === '1') setTour(true);
 </script>
