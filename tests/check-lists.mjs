@@ -237,6 +237,8 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
   const brawl = diceApkMissing({ read: rd, start: 'games/brawl.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
+  const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
@@ -284,7 +286,7 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the ships the game itself flies are on its site', flown.length >= 4 && !flown.some(offSite), flown.filter(offSite).join('\n'));
   const site = mkdtempSync(join(tmpdir(), 'site-')), put = (f, s) => { mkdirSync(dirname(join(site, f)), { recursive: true }); writeFileSync(join(site, f), s); };
   try {
-    for (const f of ['src/ships/ships.js', 'src/res/keep.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
+    for (const f of ['src/ships/ships.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
     for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
     put('models-full/ships/dusk-dart.glb', 'F');
     const gone = await takeOut(site), is = (f) => existsSync(join(site, f));

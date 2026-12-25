@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing loading screen test</title>
+<!--
+  Loading first (docs/lms/start-screen.md; Phex: "start screen stutters. needs a loading first"):
+    1. games/lms/boot.js alone, with parts of our own: the bar, the key, the time limit, a failed part, a game that starts
+    2. the start screen: loading covers it, every ship is there before the film starts, the map is not drawn behind either
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+</style>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../games/lms/hud.css">
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, keepStorage } from './test-touch.js';
+import { bootScreen, DOTS } from '../games/lms/boot.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), seen = sessionStorage.getItem('lms.logo');
+let el, fr;
+const make = () => { el?.remove(); el = document.createElement('div'); el.id = 'boot'; el.innerHTML = '<b>x</b><div class="bt-bar"></div><em></em><button class="pt-btn" hidden>go</button>'; document.body.append(el); return el; };
+const lit = () => el.querySelectorAll('.bt-bar .on').length;
+try {
+  section('the loading screen alone');
+  { let there, n = 3, settled = 0; const b = bootScreen(make(), { parts: [new Promise((r) => { there = r; }), Promise.reject(new Error('made up'))], progress: () => ({ n, of: 12 }), settled: () => { settled++; } });
+    await until(() => lit() > 0, 2000); check('the dots show how much is there', lit() === DOTS / 4 && /3 of 12/.test(el.textContent), `${lit()} ${el.textContent}`);
+    n = 1; await wait(100); check('the bar never goes back', lit() === DOTS / 4, String(lit()));
+    n = 12; await wait(150); check('not full, and still up, while a part is missing', lit() < DOTS && b.on && !settled, String(lit()));
+    there(); check('it goes when all is there, a failed part does not hold it', await Promise.race([b.done, wait(6000)]) === 'ready' && settled === 1 && b.loaded);
+    check('… and leaves the page free', await until(() => el.hidden, 2000)); }
+  { const never = new Promise(() => {}), b = bootScreen(make(), { parts: [never], skipS: 0.4 }), key = el.querySelector('button');
+    check('no key at first', key.hidden); check('then a key to go on', await until(() => !key.hidden, 3000) && key.getBoundingClientRect().height >= 40, String(key.getBoundingClientRect().height));
+    await tap(key); check('… which does', await Promise.race([b.done, wait(1000)]) === 'skipped'); }
+  { const b = bootScreen(make(), { parts: [new Promise(() => {})], limitS: 0.4 }); check('it never waits for ever', await Promise.race([b.done, wait(4000)]) === 'late'); }
+  { let on = true; const b = bootScreen(make(), { parts: [new Promise(() => {})], still: () => on }); await wait(60); on = false; check('it goes when a game starts', await Promise.race([b.done, wait(2000)]) === 'gone'); }
+  el.remove();
+
+  section('the start screen');
+  const open = async (url) => { fr?.remove(); fr = document.createElement('iframe'); fr.style.width = '390px'; fr.style.height = '800px'; fr.src = url; document.body.append(fr); await until(() => fr.contentWindow?.__lms, 20000); return fr.contentWindow; };
+  { const win = await open('../games/lms.html?test&setup&boot&logo'), d = win.document, L = win.__lms, box = d.getElementById('boot'), film = () => d.getElementById('logoFilm');
+    const hit = d.elementFromPoint(195, 700); check('loading covers the start screen', L.boot?.on && box.contains(hit), hit?.id);
+    let early = 0, drawn = 0; const was = L.view.frame, look = setInterval(() => { if (film() && L.boot.on) early++; }, 5);
+    L.view.frame = (...a) => { if ((L.boot.on && !L.boot.loaded) || film()) drawn++; return was.apply(L.view, a); };
+    check('it ends by itself', await until(() => !L.boot.on, 40000), L.boot.how);
+    const shipArt = L.boot.progress();
+    check('every ship is there by then', shipArt.of > 40 && shipArt.n === shipArt.of && shipArt.ships.filter(Boolean).length >= shipArt.of, `${shipArt.n} of ${shipArt.of}`);
+    check('then the film plays', await until(film, 5000)); await wait(1200); clearInterval(look);
+    check('not before', early === 0, String(early)); check('the map is not drawn while it loads or the film plays', drawn === 0, String(drawn));
+    L.logoFilm?.stop(); let after = 0; L.view.frame = (...a) => { after++; return was.apply(L.view, a); };
+    check('after the film it is again', await until(() => after > 1, 5000)); L.view.frame = was; }
+  { const win = await open('../games/lms.html?test&setup'); check('a test page has none without ?boot', win.document.getElementById('boot').hidden && !win.__lms.boot); }
+} catch (e) { check('no error', false, e.stack || String(e)); }
+fr?.remove(); el?.remove(); restore(); if (seen === null) sessionStorage.removeItem('lms.logo'); else sessionStorage.setItem('lms.logo', seen);
+t.done();
+</script>

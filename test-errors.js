@@ -10,6 +10,9 @@
 // finished loading after STALL_AFTER seconds, it fetches the page's modules
 // and everything they import, one by one, and reports any file that fails
 // or never answers. A page that was only slow loses the box once it loads.
+// A picture the connection dropped is asked for again after 1 and 4 seconds, and
+// only reported when that fails too (one the server does not have: at once).
+// A page whose script was dropped cannot ask for it again: it loads once more by itself, as soon as the site answers.
 // Errors also go to the app, if there is one: Android.pageError(text) (the
 // floater) or PointellaErrors.pageError(text) (the floater's spot marker).
 
@@ -94,11 +97,34 @@
       .map((e) => `  ${here(e.name)} (HTTP ${e.responseStatus})`);
   }
 
-  window.addEventListener('error', (e) => {
+  const AGAIN = [1000, 4000], tries = new WeakMap(); // ms until a dropped picture is asked for again
+  // true: it is on its way again. Not for a picture the server answered with an error, one made on the page, or one already taken away.
+  function again(img) {
+    const url = img.src, n = tries.get(img) ?? 0;
+    if (!/^https?:/.test(url) || n >= AGAIN.length) return false;
+    if (performance.getEntriesByName(url).some((e) => e.responseStatus >= 400)) return false;
+    tries.set(img, n + 1);
+    setTimeout(() => { if (img.isConnected && img.src === url) img.src = url; }, AGAIN[n]); // the page put another one there: leave it
+    return true;
+  }
+
+  // One new start for this page in half a minute, and only when the site answers: never a loop, never the browser's own "no connection" page.
+  async function startAgain() {
+    const key = `pt-again:${location.pathname}`, now = Date.now();
+    try { if (now - Number(sessionStorage.getItem(key) ?? 0) < 30000) return false; sessionStorage.setItem(key, now); } catch { return false; }
+    for (const ms of AGAIN) {
+      await new Promise((r) => setTimeout(r, ms));
+      if (!(await fetchText(HERE)).problem) { location.reload(); return true; }
+    }
+    return false;
+  }
+
+  window.addEventListener('error', async (e) => {
     const el = e.target;
     if (el && el !== window && (el.tagName === 'SCRIPT' || el.tagName === 'LINK')) {
       // A module, or one of the files it imports, could not be fetched.
       const failed = failedFiles();
+      if (el.tagName === 'SCRIPT' && !failed.length && await startAgain()) return;
       show(`Could not load ${here(el.src || el.href) || 'the page script'} or a file it imports.` +
         (failed.length ? `\nFiles that failed:\n${failed.join('\n')}` :
           '\nCheck that every file under src/ is present and saved.'));
@@ -106,6 +132,7 @@
     }
     // A song or a video that did not load is the page's to report; any other element is reported here.
     if (el && el !== window && el.tagName) {
+      if (el.tagName === 'IMG' && again(el)) return;
       if (!['AUDIO', 'VIDEO', 'SOURCE'].includes(el.tagName)) show(`Could not load ${here(el.src || el.href) || el.tagName.toLowerCase()}`);
       return;
     }

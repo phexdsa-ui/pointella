@@ -6,6 +6,8 @@
 //   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
 //   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
 //   shipArt.all            settles when all others are there too (they load after the motherships)
+//   shipArt.n, shipArt.of  how many of those are there, for a loading bar
+//   loadFleet(team, fleet) a picked fleet's nine; settles when they are there
 //   shipOf(colour, fleet)  a team colour -> its mothership's number (TEAMS' order), -1 for any other colour; fleet: the one
 //                          its player picked (fleets.js), loaded the first time it is asked for, the team's usual one until then
 //   fleetThere(team, fleet)   that fleet's mothership is there (asks for it)
@@ -22,13 +24,15 @@
 // also takes phase: how far through its movement it is, in radians; its body bends by it (BEASTS).
 import { FLAG_IDS, TEAMS } from './rules.js';
 import { FLEETS, TEAM_FLEETS, fleetOk } from './fleets.js';
+import { steady, steadyFetch } from '../../src/res/steady.js';
+import { readLight } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
 
 export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS[id] })));   // the fleet each team flies until its player picks another
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
-export const shipArt = { ready: false, ships: [], all: null };   // ships: in LIST's order
+export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   // ships: in LIST's order
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
@@ -65,35 +69,35 @@ export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return 
 export function beastModel(id) { const n = LIST.indexOf(id, BEAST0); return shipArt.ships[n] ? n : -1; }
 export function rimShip(id) { const n = LIST.indexOf(id, RIM0); return shipArt.ships[n] ? n : -1; }
 
-// a mesh file (its layout: tools/model-kit/game.mjs)
-export function readShip(buffer) {
-  const h = new Uint32Array(buffer, 0, 5);
-  if (h[0] !== 0x31504853) throw new Error('not a ship mesh');
-  const corners = h[1], at = 20 + corners * 16, lods = []; let from = 0;
-  for (const n of [h[2], h[3], h[4]]) { lods.push({ from, n }); from += n; }
-  return { corners, mesh: new Uint8Array(buffer, 20, corners * 16), index: new Uint16Array(buffer, at, from), lods };
-}
+export const readShip = readLight;   // a mesh file
 const asked = () => { try { return new URLSearchParams(location.search).get('ships') !== '0'; } catch { return false; } };
 const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
+const pictureOf = (url) => steady(async () => { const p = new Image(); p.src = url; await p.decode(); return p; });
 async function load(id) {
-  const picture = new Image(), relief = Object.hasOwn(BEASTS, id) ? new Image() : null; picture.src = file(`${id}.webp`); if (relief) relief.src = file(`${id}-relief.webp`);
-  const [r] = await Promise.all([fetch(file(`${id}.bin`)), picture.decode(), relief?.decode()]);
+  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${id}.webp`)), Object.hasOwn(BEASTS, id) ? pictureOf(file(`${id}-relief.webp`)) : null]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   return { ...readShip(await r.arrayBuffer()), picture, relief };
 }
-const AGAIN_MS = 30000, coming = new Set();   // one that did not load is tried again after a while (choice)
+const AGAIN_MS = 30000, coming = new Map();   // one that did not load is tried again after a while (choice)
 function fetchShip(n) {
-  if (!shipArt.ready || coming.has(n)) return;
-  coming.add(n);
-  load(LIST[n]).then((s) => { shipArt.ships[n] = s; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
+  if (!shipArt.ready) return null;
+  if (coming.has(n)) return coming.get(n);
+  const job = load(LIST[n]).then((s) => { shipArt.ships[n] = s; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
+  coming.set(n, job); return job;
+}
+export async function loadFleet(team, fleet) {
+  if (!await loadShipArt()) return;
+  const e = fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;
+  if (e >= 0) await Promise.all(Array.from({ length: NINE }, (_, i) => fetchShip(EXTRA0 + e * NINE + i)));
 }
 let loading = null;
 export function loadShipArt() {
   return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
-    shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms)));
+    const there = (s) => { shipArt.n++; return s; }; shipArt.of = EXTRA0;
+    shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms).then(there)));
     // the others one by one as they come; one that does not load stays dots
     shipArt.all = Promise.all(LIST.slice(FLAGS0, EXTRA0).map((id, i) =>
-      load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e))));
+      load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e)).then(there)));
     return (shipArt.ready = true);
   })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
 }

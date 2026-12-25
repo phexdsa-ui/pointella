@@ -126,6 +126,7 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   shapes (Phex: "creating a shapes file is mandatory in our pipeline"):
   `render.mjs` makes them in the same run, and `tests/check-lists.mjs` (the
   GitHub check) fails on a voice file without current ones.
+  Shapes fixed in the Lip tool (`games/lips.html`) go in with `node src/chars/voices/fix-mouth.mjs <file>`, never typed in.
 - A new page with a 3D view starts on the engine, `createStage` in `src/engine/stage.js`
   ([docs/engine.md](docs/engine.md)), not on its own `WebGLRenderer`. `src/engine/` imports nothing from `games/` or `ui/`.
 - Pages load `test-errors.js` as a plain script first, so errors show on a

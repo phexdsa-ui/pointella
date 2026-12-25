@@ -153,7 +153,7 @@ try {
 
   section('the hall in the galaxy (step 3)');
   const extra = [1, 2].map((k) => (0xabc0 + k).toString(16).padStart(32, '0'));
-  for (const x of extra) { gx.wings.act(x, team, 'Mem', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: x }); }
+  for (const x of extra) { gx.wings.act(x, team, 'Mem', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: gx.wings.idOf(x) }); }
   const keptBefore = localStorage.getItem('lms.hall');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
   // the Wing bank (step 3b): + gives 100 ore of yours (a logged command: the same ore on the server and here)
@@ -210,7 +210,7 @@ try {
       await tap(q(`#hangar .hg-look[data-key="${own}"]`));
       const w0 = () => gx.looksOf(token).worn[sl]; check('worn in the Hangar: the server keeps what you wear', await until(() => (Array.isArray(w0()) ? w0().includes(own) : w0() === own), 2000));
       L.hangarView.close(); } else check('worn in the Hangar: (the treasure held a hall piece: nothing to wear)', true); }
-  for (const x of extra) gx.wings.act(token, team, 'You', { do: 'kick', who: x });
+  for (const x of extra) gx.wings.act(token, team, 'You', { do: 'kick', who: gx.wings.idOf(x) });
   L.wingToggle(true); await wait(100);
 
   section('the Aerie: the teleporter to your hall, the event board (steps 3b, 5)');
@@ -223,7 +223,7 @@ try {
   check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
   check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
   { // Brawl, over the board (brawl-door.js)
-    const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-brawl .wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
+    const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-fight').closest('.wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
     await tap(q('#aerieBoard .ae-fight')); const s = () => D.frame?.contentWindow?.__brawl, el = (id) => D.frame.contentDocument.getElementById(id), W = D.frame?.ownerDocument.defaultView;
     check('a tap opens Brawl\'s menu full screen over the game', D.isOpen && await until(() => s()?.menu, 60000) && D.frame.getBoundingClientRect().width === W.innerWidth && D.frame.getBoundingClientRect().height === W.innerHeight && D.frame.ownerDocument.elementFromPoint(W.innerWidth / 2, W.innerHeight / 2) === D.frame);
     check('Looks has only the ships there, full screen is the game\'s', el('tabs').children.length === 1 && el('menuFull').hidden && !el('leave').hidden);

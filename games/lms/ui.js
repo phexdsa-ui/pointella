@@ -26,7 +26,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, drawFlagship, drawShipHD, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcon, dotSign, dotIcons, ti, iconText } from './icons.js';
+import { dotIcon, dotSign, dotIcons, ti, iconText, iconTime } from './icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
@@ -51,18 +51,22 @@ import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
 import { FLEETS, FLEET_ABOUT, TEAM_FLEETS, fleetOk, fleetPicture, loadPicks, savePicks } from './fleets.js';
-import { fleetThere, loadShipArt, shipArt } from './ship-art.js';
+import { fleetThere, loadFleet, loadShipArt, shipArt } from './ship-art.js';
+import { bootScreen } from './boot.js';
 import { createCommanderCard } from './commander-card.js';
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, ownsGear, OWN } from './treasure.js';
 import { hallSite, nearHall } from './hall-site.js';
 import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
+import { createSimDoor } from './sim-door.js';
 import { createWatchView } from './watch-view.js';
+import { fleetState } from './fleet-state.js';
+import { createFightPage } from './fight-page.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
 import { HOW } from './how.js';
-import { stillLogo, playLogo, logoPlaying } from './logo.js';
+import { stillLogo, playLogo, readyLogo, logoPlaying } from './logo.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
@@ -161,7 +165,7 @@ function showGame() {
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
-  closeBrk();
+  closeBrk(); fightPage?.reset();
   focusHome();
   buildSide();
   selectAll();
@@ -222,7 +226,6 @@ $('chatBar').addEventListener('click', () => chat.toggle(true));
 $('chatClose').addEventListener('click', () => chat.toggle(false));
 
 // ---------- the sidebar ----------
-const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight', monster: 'fighting a monster' };
 let swipe = null;
 function buildSide() {
   const side = $('side');
@@ -338,8 +341,8 @@ function updateSide() {
     dotIcon(ic, f.type);
     disc.querySelector('.n').textContent = f.ships;
     disc.classList.toggle('fast', g.T < f.boostUntil);
-    const word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
-    disc.querySelector('.st').title = word;
+    const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
+    if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
     disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
   }
   $('all').classList.toggle('on', allSelected());
@@ -427,6 +430,7 @@ function ringItems(f) {
   ];
 }
 function openRing(f) {
+  fightPage.close();
   ringFid = f.id; typesOpen = false;
   const box = $('fring');
   box.replaceChildren();
@@ -805,12 +809,14 @@ export function targetAt(w) {
 const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
+const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
 const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
 const quickAction = () => !!g.rift;   // one tap acts: on in Rift Breach (Phex), the double tap elsewhere
 let aimAt = null;
 const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
+  if (mode) fightPage.close();
   if (mode === 'build') { openBuild(w); return; }
   if (mode === 'teleport') { teleportAt(w); return; }
   // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
@@ -826,6 +832,8 @@ function tapMap(sx, sy) {
     if (r.ok) setMode(null);
     return;
   }
+  if (fightPage.key) fightPage.close();   // a touch elsewhere shuts a fight's ring, and does its own job
+  if (!mode && fightTap(sx, sy)) return;
   // a shielded enemy mothership: ✸ comes up on it (see openBrk)
   const shielded = nearest(g.players.filter((p) => g.hostile(p.id, ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / view.cam.z));
   if (!mode && shielded) { closeRing(); openBrk(shielded); return; }
@@ -1187,6 +1195,13 @@ function watchPlace() {   // the bar under the avatar and the minimap, right of 
   watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
+// a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
+const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? 'You' : g.P(pid).name), hint, sent: () => updateSide() });
+const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
+function fightTap(sx, sy) {   // true: the tap was on a fight's centre
+  const m = markAt(sx, sy); if (!m) return false;
+  closeRing(); closeBrk(); aimAt = null; view.aim = null; if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
+}
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
@@ -1261,7 +1276,8 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 };
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
-const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), send: (m) => conn?.board?.(m),
+const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
+const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
 function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team); if (b.hidden && aerieView.isOpen) aerieView.close(); }
@@ -1667,6 +1683,7 @@ function drawBetween(draw) {
   }
   try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
 }
+let boot = null;   // the loading screen (below)
 function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
@@ -1684,7 +1701,7 @@ function loop(now) {
     if (fps) { const t1 = performance.now(); fps.add('rules', t1 - t0); t0 = t1; }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
-    fps?.add('hud', performance.now() - t0);
+    fps?.add('hud', performance.now() - t0); fps?.add('icons', iconTime());
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
@@ -1693,8 +1710,10 @@ function loop(now) {
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
-  if (galView?.isOpen || brawlDoor.isOpen) { g.events.length = 0; }
+  // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
+  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
+  else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
@@ -1709,6 +1728,7 @@ function loop(now) {
       updateRing(now / 1000);
       updateBuild(now / 1000);
       updateBrk();
+      fightPage.tick(now / 1000, (f) => view.fightMarks.find((m) => m.key === f.key) ?? view.toScreen(f.x, f.y));
     });
     drawEdge(dt, now / 1000);
     drawTiles(now / 1000);
@@ -1741,7 +1761,7 @@ let menuOpen = false;
 function openMenu() {
   if (!running || menuOpen) return;
   menuOpen = true; roomKey = '';
-  closeRing(); closeBrk(); setMode(null); chat.toggle(false);
+  closeRing(); closeBrk(); fightPage.close(); setMode(null); chat.toggle(false);
   $('menuFoot').hidden = false; $('start').classList.add('over');
   showTab(net ? 'who' : 'how');
   $('start').hidden = false;
@@ -2307,18 +2327,25 @@ $('meTester').addEventListener('click', () => {
 showTester();
 updateTop(); updateSkills();
 // ---------- the logo (logo.js, docs/lms/logo.md): a tap plays its film; by itself it plays once a visit, as the start screen opens ----------
+// ---------- loading first (boot.js, docs/lms/start-screen.md): the ships, your fleet, the factions' pictures and the film's own ----------
 const logoFilm = () => playLogo($('logo'), { while: () => !$('start').hidden });
-stillLogo($('logo')).then(() => {
+const logoStill = stillLogo($('logo'));
+if (!$('boot').hidden) {
+  const { team } = g.P(ME);
+  boot = bootScreen($('boot'), { still: () => !$('start').hidden, progress: () => shipArt,
+    parts: [loadShipArt().then(() => shipArt.all), loadFleet(team, myFleet()), logoStill, logoStill.then(readyLogo), ...[...document.querySelectorAll('#factions img')].map((i) => i.decode())] });
+}
+logoStill.then(() => boot?.done).then((how) => {
   const alone = q.has('logo') || (!TEST && !q.has('clock') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   let seen = null; try { seen = sessionStorage.getItem('lms.logo'); } catch { /* no storage: play it */ }
-  if (!alone || $('start').hidden || (seen && !q.has('logo'))) return;
+  if (!alone || $('start').hidden || (seen && !q.has('logo')) || how === 'skipped' || how === 'late') return;   // still loading: it would stutter
   try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
   logoFilm();
 }).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { music, aerieView, brawlDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

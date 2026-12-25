@@ -7,7 +7,7 @@ import { dotsOf, reseed } from '../sample.js';
 import { createRenderer } from '../render.js';
 import { LIGHT } from '../cast/build-rigged.js';
 import { GEAR, SCHEMES, GLOWS, cleanOutfit } from './gear.js';
-import { measure, makePiece } from './pieces.js';
+import { measure, makePiece, over } from './pieces.js';
 
 const DENSITY = 420; // dots per unit of area: a piece is smaller than a body, which has 180
 const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
@@ -62,10 +62,10 @@ export function dotOutfit(c, who, { crest = null } = {}) {
   const toLocal = c.mesh.matrixWorld.clone().invert(), turnLocal = new THREE.Matrix3().setFromMatrix4(toLocal), v = new THREE.Vector3(); // the bound dots lie in the mesh's own space (skin.js bindToSkin)
   let asked = 0, gone = false; const first = c.draw;
   const O = {
-    worn, body, outfit: cleanOutfit(who, null), parts: n,
+    worn, body, outfit: cleanOutfit(who, null), over: 0, parts: n,
     async set(next) {
       const mine = ++asked, o = cleanOutfit(who, next), S = SCHEMES[o.scheme], hex = GLOWS[o.glow].dot ?? S.glow;
-      const all = await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).catch((e) => { delete made[id]; throw e; }))));
+      const all = await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).then((m) => Object.assign(m, { over: over(m, body) })).catch((e) => { delete made[id]; throw e; }))));
       if (gone || mine !== asked) return;
       glow.value.set(hex ?? '#6bbfff');
       const L = all.map((m, k) => { m.shine(); m.tick(0); return sample(m, GEAR[o.gear[k]], hex ?? '#6bbfff'); }), count = n0 + L.reduce((s, l) => s + l.part.length, 0);
@@ -89,7 +89,7 @@ export function dotOutfit(c, who, { crest = null } = {}) {
       Object.assign(c, { dots: D, bound: B, draw });
       for (const id of Object.keys(worn)) delete worn[id];
       o.gear.forEach((id, k) => { worn[id] = all[k].parts[0].object; });
-      O.outfit = o;
+      O.over = Math.max(0, ...all.map((m) => m.over)); O.outfit = o;
     },
     get grips() { return O.outfit.gear.some((id) => GEAR[id].slot === 'hand'); },
     tick() {}, scale() {},

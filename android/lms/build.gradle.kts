@@ -15,7 +15,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // the update bubble, shared with the dice apps and Pointella's floater
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css", "ui/fresh.js")
         // the music (docs/music.md): the game's three loops; the fight's is not played here; tests/test-music.html checks this list
-        include("src/audio/music.js", "src/res/keep.js", "media/music/chill.mp3", "media/music/boss.mp3", "media/music/rift.mp3")
+        include("src/audio/music.js", "src/res/*.js", "media/music/chill.mp3", "media/music/boss.mp3", "media/music/rift.mp3")
         // the chill opening scene's voices (docs/lms/opening.md, docs/voices.md): the player and only the speakers' own
         // lines (games/lms/opening-lines.js; file names by lineKey); tests/test-lms-opening.html checks this list
         include("src/chars/voice.js", "src/chars/visemes.js", "src/chars/voices/index.js",
@@ -32,12 +32,14 @@ val copyWeb by tasks.registering(Sync::class) {
         // Brawl, opened from the Aerie (games/lms/brawl-door.js, docs/brawl.md); its fighters, gear and ships are in the lists around this one
         include("games/brawl.html", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
+        // the battle simulator, opened from the Aerie (games/lms/sim-door.js, docs/lms/battles.md)
+        include("games/battle-sim.html", "games/sim/*.js")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
                 "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
-                "src/ships/load-ship.js", "src/ships/ships.js", "src/ships/game/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
+                "src/ships/load-ship.js", "src/ships/light-mesh.js", "src/ships/ships.js", "src/ships/game/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
                 "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",
                 "src/chars/cast/models/mechanic/mechanic-tex.glb", "src/chars/cast/models/mechanic/mechanic.glb", "src/chars/cast/models/mechanic/mechanic-low.glb", "src/chars/cast/models/mechanic/views/face.json",
                 "src/chars/cast/models/raider/raider-tex.glb", "src/chars/cast/models/raider/raider.glb", "src/chars/cast/models/raider/raider-low.glb", "src/chars/cast/models/raider/views/face.json",

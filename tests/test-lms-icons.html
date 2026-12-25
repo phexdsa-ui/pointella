@@ -27,7 +27,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
-import { SHAPES, drawIcon, ti, res, iconText, __icons, frameOf } from '../games/lms/icons.js';
+import { SHAPES, dotIcon, drawIcon, ti, res, iconText, __icons, frameOf } from '../games/lms/icons.js';
 import { buildPills } from '../games/lms/build-view.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -100,6 +100,23 @@ try {
       let d = 0; for (let i = 0; i < x.length; i++) d += Math.abs(x[i] - y[i]); return d / x.length; };
     const looks = ['me', 'galaxy', 'bug', 'ore', 'teleport'].map((k) => [k, diff(k)]);
     check('…and base + light looks like the icon drawn whole', looks.every(([, d]) => d < 6), looks.map(([k, d]) => `${k} ${d.toFixed(1)}`).join(', '));
+    // a whole round kept as pictures: once drawn, an icon on a button is one copied picture a tick
+    const arcs = (fn) => { let n = 0; const P = CanvasRenderingContext2D.prototype, was = P.arc; P.arc = function (...a) { n++; return was.apply(this, a); }; try { fn(); } finally { P.arc = was; } return n; };
+    for (const key of ['ore', 'teleport', 'gas']) {
+      const R = __icons.reelOf(key, 41, 41, 1, false, performance.now()), go = () => { for (let i = 0; i < R.n; i++) __icons.still(R, i); }, first = arcs(go), then = arcs(go);
+      check(`${key}: its round (${R.n} pictures) is drawn once, never again`, first > R.n * 20 && then === 0, `${first} dots, then ${then}`);
+      const one = document.createElement('canvas'); one.width = one.height = 41; const og = one.getContext('2d', { willReadFrequently: true }), data = () => og.getImageData(0, 0, 41, 41).data.slice(), shots = [];
+      let worst = 0; for (const i of [0, 7, R.n - 1]) { og.clearRect(0, 0, 41, 41); og.drawImage(...__icons.still(R, i)); const a = data(); shots.push(a); og.clearRect(0, 0, 41, 41); drawIcon(og, key, 20.5, 20.5, 41, i * R.len / R.n, false, 'all', i / R.n * R.turns * Math.PI * 2); const b = data(); worst = Math.max(worst, a.reduce((s, x, j) => s + Math.abs(x - b[j]), 0) / a.length); }
+      check('…each looks as the icon drawn then, and the light moves', worst < 1.5 && shots[0].some((x, j) => Math.abs(x - shots[1][j]) > 40), worst.toFixed(2));
+    }
+    // many icons take turns: no frame draws them all, each still gets its 15 a second
+    const row = document.createElement('div'); row.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9'; document.body.append(row);
+    const mine = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter', 'me', 'galaxy', 'bug', 'teleport'].map((key) => { const b = document.createElement('b'); b.style.cssText = 'display:inline-block;width:30px;height:30px'; row.append(b); return dotIcon(b, key); });
+    await until(() => mine.every((c) => __icons.seen.has(c)), 5000);
+    const per = [], drew = new Map(); let on = 0; const D0 = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (mine.includes(this.canvas)) { on++; drew.set(this.canvas, (drew.get(this.canvas) ?? 0) + 1); } return D0.apply(this, a); };
+    try { let was = 0; const t0 = performance.now(); let at = t0; while (performance.now() - t0 < 2000) { await new Promise((r) => requestAnimationFrame(r)); const n = performance.now(); if (n - at < 25) per.push(on - was); was = on; at = n; } } finally { CanvasRenderingContext2D.prototype.drawImage = D0; row.remove(); }
+    check('ten icons take turns: a frame never draws them all', per.length > 10 && Math.max(...per) <= 6, `at most ${Math.max(...per)} in ${per.length} frames`);
+    check('…and each still moves about 15 times a second', drew.size === 10 && [...drew.values()].every((n) => n >= 18 && n <= 36), [...drew.values()].join());
   }
 
   section('icons in text');

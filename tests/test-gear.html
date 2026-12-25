@@ -46,7 +46,7 @@ try {
   check('every piece has a name, a slot, an icon from the list', Object.values(GEAR).every((G) => G.name && SLOTS.includes(G.slot) && SHAPES[G.icon]));
   check('a signature piece is for characters that exist', Object.values(GEAR).every((G) => (G.only ?? []).every((id) => RIGGED[id])));
   check('every slot has a tab', SLOTS.every((x) => SLOT_TABS[x]?.length === 2 && SHAPES[SLOT_TABS[x][1]]));
-  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED);
+  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED).filter((id) => !RIGGED[id].guest); // the raiders have no colour maps yet
   check('28 pieces: seventeen for all, and one of their own for each of the eleven', Object.keys(GEAR).length === 28 && own.length === 11 && all.every((who) => own.filter(([, G]) => G.only.includes(who)).length === 1));
   check('everyone can wear their own piece', all.every((who) => own.some(([id, G]) => G.only.includes(who) && gearFor(who).includes(id))));
   check('Ivan: his hands and back are free, his own plates are on his shoulders', slotsOf('warrior').join() === 'head,back,hand,beside' && cleanOutfit('warrior', { gear: ['jet', 'blade', 'steel'] }).gear.join() === 'jet,blade', slotsOf('warrior').join());
@@ -62,6 +62,7 @@ try {
   check('nonsense from a link or the storage is dropped', o.gear.join() === 'jet,visor' && o.scheme === 'original' && o.glow === 'scheme', JSON.stringify(o));
   check('someone we do not know wears nothing', !canDress('nobody') && !cleanOutfit('nobody', { gear: ['visor'], scheme: 'ember' }).gear.length);
   check('all eleven can be dressed', all.every(canDress));
+  check('guests wear nothing: no colour map, no Outfit key', Object.keys(RIGGED).every((id) => !RIGGED[id].guest || !canDress(id)));
 
   section('the files');
   for (const who of Object.keys(PAINT)) {
@@ -145,10 +146,15 @@ try {
   for (const id of XMAS) { await slot(GEAR[id].slot); await tap($(`[data-gear="${id}"]`)); check(`tap ${GEAR[id].name}: Marek wears it`, await until(() => s().wearing.worn[id], 10000), s().gearError); }
   await slot('colours'); await tap($('[data-scheme="christmas"]')); check('tap Christmas: all five and the red suit together', await until(() => s().wearing.outfit.scheme === 'christmas', 8000) && Object.keys(s().wearing.worn).length === 5);
   await wait(200); { const box = (id) => new THREE.Box3().setFromObject(s().wearing.worn[id]), F = s().wearing.body.face, hat = box('santa'), sack = box('sack'), head = at(bone('Head')), chest = at(bone('Spine02')), cane = box('cane'), hand = at(bone('R_Hand'));
-    check('the hat sits over the eyes and does not hide them', hat.min.y > F.y + F.width * 0.15 && hat.max.y > F.y + F.width * 1.2, `${hat.min.y.toFixed(2)} ${F.y.toFixed(2)} ${hat.max.y.toFixed(2)}`);
+    let rim = 0; s().wearing.worn.santa.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); rim = Math.min(rim, o.geometry.boundingBox.min.y); } }); // in the hat's own frame: the head nods
+    check('the hat sits over the eyes and does not hide them', at(s().wearing.worn.santa).y > F.y + F.width * 0.3 && rim > -0.35 * F.width && hat.max.y > F.y + F.width * 1.2, `${at(s().wearing.worn.santa).y.toFixed(2)} ${F.y.toFixed(2)} ${rim.toFixed(2)} ${hat.max.y.toFixed(2)}`);
     check('the sack hangs on the back, under the hat', sack.max.z < chest.z + 0.3 && sack.max.y < hat.min.y + 0.6 && sack.min.z < chest.z - 1, `${sack.min.z.toFixed(2)} ${sack.max.z.toFixed(2)} ${chest.z.toFixed(2)}`);
     check('the cane is in the right hand and off the floor', cane.expandByScalar(0.2).containsPoint(hand) && cane.min.y > 0.3, `${cane.min.y.toFixed(2)}`);
     check('the reindeer flies beside the head', at(s().wearing.worn.reindeer).x > head.x + 0.8); }
+  { const top = (id) => { const b = new THREE.Box3().setFromObject(s().wearing.worn[id]), v = new THREE.Vector4((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2, 1).applyMatrix4(new THREE.Matrix4().fromArray(s().view.viewProjection)); return v.y / v.w; };
+    check('the whole hat is in the picture', top('santa') < 1, top('santa').toFixed(3)); const far = s().view.dist;
+    await slot('head'); await tap($('[data-gear="santa"]')); await slot('beside'); await tap($('[data-gear="reindeer"]')); check('without it the camera comes closer again', await until(() => s().view.dist < far * 0.97, 5000), `${far.toFixed(2)} ${s().view.dist.toFixed(2)}`);
+    await tap($('[data-gear="reindeer"]')); await slot('head'); await tap($('[data-gear="santa"]')); await until(() => s().wearing.worn.santa && s().wearing.worn.reindeer, 5000); check('... and back by the same way', Math.abs(s().view.dist - far) < 0.01); }
   let draws = 0; for (const o of Object.values(s().wearing.worn)) o.traverse((x) => { if (x.isMesh || x.isPoints) draws++; });
   check('few draws for a phone: the five pieces stay under 45', draws < 45, `${draws}`);
   await open('who=green-man&gear=santa,cane&scheme=christmas', 'green-man'); check('Jade wears them in dots', !!s().wearing.worn.santa && !!s().wearing.worn.cane && s().count > 1000, s().gearError);

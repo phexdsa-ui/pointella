@@ -201,13 +201,15 @@ expandable to the detail version"). A tap opens the details, twice a second:
 
 - `58 fps · 17 ms (95% 24)`: frames a second, the time between frames
   (median, and the slowest 5% are slower than the number in brackets).
-- `rules · hud · map · mini`: ms a frame for the rules and bots, the HUD's
-  numbers, the map (`view.frame`, the GPU draw included) and the minimap.
+- `rules · hud · icons · map · mini`: ms a frame for the rules and bots, the HUD's
+  numbers, its dot icons (their own loop, `iconTime`), the map (`view.frame`, the GPU draw included) and the minimap.
   When these add up to much less than the frame time, the rest is the
-  browser's own work: painting, the HUD's icons and the page.
+  browser's own work: painting and the page.
 - `gpu on · 9,200 dots · <GPU>`: the map's GPU dots and the GPU's name
   (`gpu off` with `?gl=0` or no WebGL2).
 
+- `build 497`, last: the site's build these files are from (`local copy` in the app or a copy of the repo), to see
+  whether a change is there yet.
 - `map: rift 3.1 · ms 2.0 · rocks 1.2`: the map's five biggest parts, ms a
   frame on average (`view.parts`, timed only while the details are open): `ground` (events,
   wakes, the ground's springs), `field`, `system`, `rift` (Rift Breach's band,

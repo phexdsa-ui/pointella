@@ -36,6 +36,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
+import { fleetMarkR } from '../games/lms/fleet-mark.js';
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { RULES_VERSION, createGame, mapFor, createGrid, TYPES, TEAMS, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
@@ -753,7 +754,7 @@ try {
   const sideEl = doc.getElementById('side'), sideR = sideEl.getBoundingClientRect();
   check('the sidebar has no frame: no panel colour, no border, and slim', win.getComputedStyle(sideEl).backgroundColor === 'rgba(0, 0, 0, 0)' && win.getComputedStyle(sideEl).borderTopWidth === '0px' && sideR.width <= 130);
   check('…one disc a fleet, no extra ⚡ and ⤺ beside each', doc.querySelectorAll('#side .row').length === 5 && [...doc.querySelectorAll('#side .row')].every((r) => r.querySelectorAll('button').length === 1));
-  check('…home fleets show no state dot', win.getComputedStyle(disc(0).querySelector('.st')).display === 'none');
+  check('…a home fleet wears the Docked icon', disc(0).querySelector('.st').dataset.k === 'docked' && disc(0).querySelector('.st canvas.di')?.getBoundingClientRect().width > 8);
   L.view.selected.clear(); refresh();
 
   // Phex: "select and unselect needs a different solution": a swipe along the discs picks a group
@@ -928,13 +929,14 @@ try {
   // Phex: "own fleets need circles": blue dots round your fleets, none round an enemy's
   const blueNear = (f) => {
     L.view.cam.x = f.x; L.view.cam.y = f.y; L.view.frame(0.016);
-    const k = canvas.width / canvas.clientWidth, c = at(f.x, f.y), R = Math.max(18, 46 * L.view.cam.z) + 6;
+    const k = canvas.width / canvas.clientWidth, c = at(f.x, f.y), R = fleetMarkR(L.view.cam.z) + 6;
     const d = canvas.getContext('2d').getImageData((c.x - R) * k, (c.y - R) * k, 2 * R * k, 2 * R * k).data;
     let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 220 && d[i] < 110 && d[i + 1] < 175) n++;
     return n;
   };
   const foe2 = place(g, g.P(8).fleets[0], s4.x + 900, s4.y);
-  const mineBlue = blueNear(s4), foeBlue = blueNear(foe2);
+  const had = [...L.view.selected]; L.view.selected.clear();   // a selected one's is partly white (tests/test-lms-mark.html)
+  const mineBlue = blueNear(s4), foeBlue = blueNear(foe2); had.forEach((id) => L.view.selected.add(id));
   check('your own fleets wear a ring of blue dots, enemies do not', mineBlue > 20 && foeBlue < mineBlue / 4, `${mineBlue} vs ${foeBlue}`);
   foe2.state = 'home';
   check('…its first tap opened its ring', L.ringFid === s4.id && !ring().hidden);

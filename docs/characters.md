@@ -82,7 +82,7 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
 (green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
-Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent) and Doge (`doge`). The folders keep their old ids.
+Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent) and Doge (`doge`), and the four space raiders Grimm, Echo, Viktor and Rivet. The folders keep their old ids.
 
 | Name | Model | State |
 | --- | --- | --- |
@@ -93,6 +93,7 @@ Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later De
 | Delinda | Delinda Sheridan, Phex: "she is a princess and psionic. rebelic daughter of the leader of an elite human faction". Made with Tripo from a picture Phex sent (a friend's character), its mouth redone on the Tripo website to part the lips | In `models/delinda/`, like the five above, textured; face lines measured, `jawWidth` 0.26 for the loose strands beside her face. Her voice is described in `src/chars/voice.js`; its files come from the voices render. |
 | Warrior | Made with Hyper3D Rodin from Phex's picture (a blond barbarian in gold plates and fur, bare-chested, empty hands), hair, skin, eyes and boot lights painted by us; Tripo's model of him with cape, cross and gun was used until 2026-12-23 | Models: `warrior.glb` (rigged), `warrior-low.glb`, `warrior-high.glb` (1 million faces), `warrior-tex.glb`; views and face lines in `models/warrior/views/`. On the rigged characters page ("Models made with Rodin", below). |
 | Doge | A humanoid Shiba Inu, gamer and investor (Phex: "a humanoid doge face dog", "He is a gamer and big investor"), Relic dealer's first customer. Picture by Sogni, model and skeleton by Hyper3D Rodin through its connector, nothing painted over | In `models/doge/`, like the mechanic; `muzzle: true`; `guest: true` keeps him out of Brawl's roster, which is two full rows without him. No gear and no commander yet (no colour map). |
+| Grimm, Echo, Viktor, Rivet | The space raiders (below): pictures by Sogni, models and skeletons by Hyper3D Rodin through its connector, eyes painted by us | In `models/<id>/` (`grimm`, `echo`, `viktor`, `rivet`), like the mechanic; `undead` and `guest` in `rigged.js`: grey skin, not in Brawl. |
 | Mechanic | Made with Hyper3D Rodin from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation), her eyes painted by us; Tripo's model of her was used until 2026-12-23 | Models: `mechanic.glb` (rigged), `mechanic-low.glb`, `mechanic-high.glb` (1 million faces), `mechanic-tex.glb`; views and face lines in `models/mechanic/views/`. On the rigged characters page ("Models made with Rodin", below). |
 | Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
 | Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: in `models/green-man/`: `green-man.glb` (rigged, 78 bones), `green-man-high.glb` (no rig), about 100 000 faces; face lines in `views/face.json`. |
@@ -194,6 +195,7 @@ clothes and gear, shoulders that don't tear with the arms up, skin closer to the
 Ivan is the second (Phex: "we could remake ivan"), in a new pose: his first model held a cross and a gun
 under a cape, so he could not fight.
 Doge is the third: made and rigged through Rodin's connector (`rodin_generate`, then `rodin_generate_rigging` with `human`), without the website.
+The four space raiders are made the same way.
 
 1. One A-pose picture, Gen-2.5 Max. On the website look at the colour before confirming it: confirming
    ends the free tries. Judge it in the PBR view. Look at the grey shape first: from Ivan's first picture
@@ -201,11 +203,29 @@ Doge is the third: made and rigged through Rodin's connector (`rodin_generate`, 
    helped was the picture: plain smooth skin, flat light on the face, both eyes lit. Skeleton: "Human". Export GLB with PBR; "Shaded" has the light painted in and is no use here.
 2. The eyes: look close up. Rodin paints them without regard to its own lids, so they may need painting again.
    Hair and skin came out too pale on Ivan and were toned to the picture. Rodin's file has no lights: his boot strips are an emissive texture of ours.
-3. `node tools/model-kit/rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y> [<keep>]` makes the four files (`<keep>`: where the lips and eyes lie on a muzzle). What it takes care of:
+3. `node tools/model-kit/rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y> [<keep> [<rigged faces>]]` makes the four files (`<keep>`: where the lips and eyes lie on a muzzle; `<rigged faces>`: 40000, or 120000 when gear hangs beside a hand). What it takes care of:
    one unit high round the origin and facing +x, like Tripo's; our bone names; a bone over the hip
    (without it everything on the hip counts as stray); the rigged mesh's places not made small (the page reads them as they are, and searched for over a minute);
-   one normal a place; all triangles kept round lips and eyes, else the corners of the mouth tear.
+   one normal a place; a rigged mesh fine enough that gear beside a hand is not tied to its fingers (Echo's canister, `checkGearStays` in `tests/res-check.js`); all triangles kept round lips and eyes, else the corners of the mouth tear.
 4. `made: 'Rodin'` in `rigged.js`, for the page's credit line. Then the face, as for any other character.
+
+### The space raiders
+
+Four undead raiders for story mode (2026-12-24). Phex: "you think we can get 4 raiders in that style for story mode?",
+with pictures of another maker's undead survivor, who agreed when Phex asked; ours are designs of our own in that mood: torn
+clothes, dead skin, red eyes. Then "do it on Rodin", and for the names "name roulette": drawn by chance.
+
+| Name | Job | Colour |
+| --- | --- | --- |
+| Grimm | bruiser | yellow |
+| Echo | scout | acid green |
+| Viktor | gunner | red |
+| Rivet | mechanic | violet |
+
+Choices made while building, for Phex to confirm: the jobs and colours, the eyes that glow a little, and that they stay
+out of Brawl and the fight page for now (`guest`: Brawl's roster is ten and Random, two full rows). They are on the
+characters page, in the talking frame and the Face tool, and the story scene picks them like anyone else:
+`games/scene.html?left=grimm&right=echo`. Their voices: [voices.md](voices.md). Each folder's README has the steps and the known marks.
 
 ### The rigged characters page
 
@@ -264,8 +284,10 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
 
 - The textured model is tied to the rigged model's skeleton vertex by vertex
   (each vertex takes the bones of the nearest rigged vertex) and drawn as a
-  skinned mesh, so it moves on the graphics chip; the highlights move on the
-  CPU as before.
+  skinned mesh, so it moves on the graphics chip. The highlights hang on
+  the same skeleton and move there too (`highlightMaterial({ skin: true })`):
+  Bärchen alone has 16 000 of them, and moving them on the CPU took nine tenths
+  of Brawl's code time, enough to make a 120 Hz phone jump between 60 and 120 fps.
 - In the story scene's frames too, talking (`buildTextured(…, { jaw: true })`:
   the chin and lower lip drop with `uJaw`, the same weights and drop as the
   dots'). The face's nose (`face.json`) is in the high model's frame, centred

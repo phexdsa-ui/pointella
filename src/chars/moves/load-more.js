@@ -5,6 +5,7 @@
 import { MORE } from './more.js';
 import { addClip, poseAt, clip, mixPose } from './play.js';
 import { BONES } from './bones.js';
+import { steadyFetch } from '../../res/steady.js';
 
 export { MORE };
 export const MORE_GROUPS = { stand: 'Stand', walk: 'Walk', dance: 'Dance', fight: 'Fight', fall: 'Fall', sport: 'Sport' };
@@ -12,7 +13,7 @@ export const MORE_GROUPS = { stand: 'Stand', walk: 'Walk', dance: 'Dance', fight
 let asked = null;
 export function loadMore() {
   asked ??= (async () => {
-    const r = await fetch(new URL('more.bin', import.meta.url)); if (!r.ok) throw new Error(`moves: ${r.status}`);
+    const r = await steadyFetch(new URL('more.bin', import.meta.url)); if (!r.ok) throw new Error(`moves: ${r.status}`);
     const b = await r.arrayBuffer();
     for (const [key, m] of Object.entries(MORE)) {
       const H = m.n * 16, Q = m.n * BONES.length * 8;

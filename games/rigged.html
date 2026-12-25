@@ -73,6 +73,7 @@
 // ?look=dots draws a textured character in dots too.
 // ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
+// ?px=<n> draws n pixels a dot of the screen each way (else the screen's own, fewer on a slow phone).
 // ?outfit=1 opens the Outfit keys (docs/gear.md); ?gear=visor,jet&scheme=ember&glow=sky puts one on (else what was
 // worn last, kept in localStorage 'pointella-outfits'). Only textured characters with a colour map have an outfit.
 // tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error, look, textured).
@@ -89,7 +90,8 @@ import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.j
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
-import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+import { createStage } from '../src/engine/stage.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const NAMES = { idle: ['Idle', 'idle'], look: ['Look around', 'look'], swing: ['Swing', 'swing'], walk: ['Walk', 'walk'], punch: ['Punch', 'punch'], kick: ['Kick', 'kick'], block: ['Block', 'block'], hit: ['Get hit', 'gethit'], fall: ['Fall', 'fall'] }; // a move's word and icon
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
@@ -138,8 +140,11 @@ async function step(at, text) {
 // model moved by its skeleton on the graphics chip, only the highlight dots on top (Phex: "both
 // texturized and our highlights. but no dot-face pixelation on the rest"); Dots switches back.
 const texCanvas = $('tex');
-const three = new THREE.WebGLRenderer({ canvas: texCanvas, antialias: true, alpha: true }); three.outputColorSpace = THREE.SRGBColorSpace;
-const scene3 = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+// The engine's view (src/engine/stage.js, docs/engine.md) starts it, runs the frames of both, sizes both and gives a slow phone fewer pixels.
+const stage3 = state.stage = createStage({ canvas: texCanvas, host: $('stage'), pixels: q.get('px'), onFrame: frame, onSize: () => { canvas.width = texCanvas.width; canvas.height = texCanvas.height; } }), { three, scene: scene3, cam: cam3 } = stage3;
+// the dots' own canvas: its memory taken away, a character in dots is built again when it is back
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cur && !cur.model) { cur.outfit?.dispose(); cur.dispose?.(); cur = null; } });
+canvas.addEventListener('webglcontextrestored', () => { if (wantedWho && !textured(wantedWho)) show(wantedWho); });
 scene3.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
 const key3 = new THREE.DirectionalLight(0xfff2e0, 2.4); key3.position.set(-3, 6, 8); scene3.add(key3);
 const rim3 = new THREE.DirectionalLight(0x7fa2ff, 1.5); rim3.position.set(6, 3, -8); scene3.add(rim3);
@@ -148,9 +153,10 @@ const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not tal
 const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
 
 let cur = null, t0 = performance.now();
+let wantedWho = null; // who shows, or is on the way
 let asked = 0; // the newest character asked for: a slower one before it never shows
 async function show(who) {
-  const mine = ++asked;
+  const mine = ++asked; wantedWho = who;
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
   toKey($('cast').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
@@ -170,10 +176,10 @@ async function show(who) {
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
   }
   c.actor = createActor(c); // at rest still
-  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } });
+  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35, whole: true } }); headroom(c);
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
-  cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { pos: c.highlights.geometry.attributes.position.array }, textured: !!c.model });
+  cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
@@ -223,8 +229,10 @@ function wearIt(next) {
   const c = cur, who = state.who; if (!c?.outfit) return;
   const o = cleanOutfit(who, next); state.outfit = o; state.gearError = null; litOutfit();
   try { localStorage.setItem(KEEP, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private window: it just is not kept */ }
-  c.outfit.set(o).then(() => { if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
+  c.outfit.set(o).then(() => { headroom(c); if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
 }
+// a hat or a crown stands over the head: the camera goes back by that much and looks a little higher
+function headroom(c) { const now = c.outfit?.over ?? 0, was = c.room ?? 0; c.room = now; c.view.dist *= (c.h + now) / (c.h + was); c.view.target[1] += (now - was) / 2; }
 function litOutfit() {
   const o = state.outfit; if (!o) return;
   for (const b of $('gear').children) { lit(b, o.gear.includes(b.dataset.gear)); b.hidden = GEAR[b.dataset.gear].slot !== state.slot; }
@@ -266,11 +274,6 @@ const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
 $('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };
 showSound();
 
-onStage($('stage'), (w, h) => {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-  three.setPixelRatio(dpr); three.setSize(w, h, false);
-});
 let drag = null; // drag turns him, the wheel zooms
 for (const cv of [canvas, texCanvas]) {
 cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
@@ -279,10 +282,10 @@ cv.addEventListener('pointerup', () => { drag = null; });
 cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 0.6, Math.min(cur.h * 4, cur.view.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
 }
 
-(function frame() {
-  requestAnimationFrame(frame);
+function frame(_, gap) {
   if (state.tour && cur && !state.loading && performance.now() - state.shownAt > state.hold * 1000) nextInTour();
   if (!cur) return;
+  if (!state.loading) stage3.judge(gap);
   const t = (performance.now() - t0) / 1000, d = cur.dots; // the outfit of a character in dots changes them
   const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
   let params = null;
@@ -301,14 +304,14 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   if (params) talkTurns(turns, t, params, !!state.line);
   if (shared || state.move in MORE) { const S = shared ? showPose(state.move, t) : morePose(state.move, t); cur.actor.apply(S.pose, { turns, fist: S.fist }); } else { cur.actor.home(); poseBones(cur.rest, turns); }
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
-  if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
+  if (cur.model) { // textured: the skinned model and the highlights move on the GPU
     cur.update(); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);
     const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);
     cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view
     cur.outfit?.scale(v.focal);
     cur.highlights.material.uniforms.uScale.value = v.focal; // dot size in world units, as the dots renderer
-    three.render(scene3, cam3); state.frames++; return;
+    stage3.draw(); state.frames++; return;
   }
   skinDots(cur.mesh, cur.bound, d.pos, d.dir);
   if (params) cur.face.apply(d.pos, params);
@@ -316,7 +319,8 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   cur.view.update(canvas.width, canvas.height);
   cur.draw(cur.view, STILL, t);
   state.frames++;
-})();
+}
+stage3.start();
 setMove(q.get('move') in MORE ? q.get('move') : state.move);
 show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
 if (q.get('tour') === '1') { setTour(true); if (voice.on) $('tapsound').hidden = false; }

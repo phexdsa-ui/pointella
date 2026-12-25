@@ -178,6 +178,7 @@ import { createThuds } from '../src/story/thuds.js';
 import { createTalker } from '../src/chars/talk.js';
 import { createFps } from '../ui/fps.js';
 import { dressKeys, lit, viewKey } from '../ui/viewer.js';
+import { iconTime } from './lms/icons.js';
 import { createGestures } from './brawl/gestures.js';
 import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
 import { createHyper } from './brawl/hyper.js';
@@ -196,7 +197,7 @@ import { createRoom } from './brawl/room.js';
 import { takePicture } from './brawl/picture.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
-const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff);
+const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest);
 const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
 const IN = q.get('in') === 'lms', LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
 const S = window.__brawl = { ids: [or(IDS, q.get('a'), IN && q.get('me'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
@@ -360,7 +361,7 @@ function tick(now, gap) {
   const t0 = performance.now(); gestures.tick(t0 / 1000);
   if (!S.hold && !S.menu) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); view.draw(); S.frames++; }
   if (now > counted && !S.menu && !S.hold && !S.slow) view.judge(gap);
-  trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.frame(now); }
+  trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.add('icons', iconTime()); fps.frame(now); }
 }
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); view.draw(); };
 

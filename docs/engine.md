@@ -31,6 +31,11 @@ A page says which frames count, `view.judge(gap)`: not while loading, in a menu 
 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
 screen (`least`). `?px=` on a page keeps them fixed.
 
+**60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
+touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
+slows down with the screen). Phex saw it in Brawl, "basically all doubles", and a touch brought 120 back (2026-12-25). Nothing to
+repair, and a web page can't ask for 120 Hz. It is a real slowdown when it stays at 60 under the finger.
+
 ## Lost graphics memory
 
 A phone may take a page's graphics memory away, mostly while another app is in front. Without help the picture stays black.
@@ -51,7 +56,9 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 | Page | |
 | --- | --- |
 | Brawl | on it (first, since Phex knows how it feels) |
-| Gate Racer, Relic dealer, ships, beasts, builds, rigged characters, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
+| Lip tool | on it, from its first day ([voices.md](voices.md), "Fixed by hand") |
+| Rigged characters | on it. The dots have a canvas and memory of their own: they take the view's frames and size, and a character in dots is built again when that memory is back |
+| Gate Racer, Relic dealer, ships, beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
 | Dice table | last: its own shadows, its second and third view |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 
@@ -67,6 +74,5 @@ it, the last when none has to. All pages live in this repo and move in the same 
 In the order agreed with Phex:
 
 1. The other pages, one at a time; with the second and third, what they share too: camera, lights, touch.
-2. The **Lip tool**, the first tool built on it: a voice line on a timeline, one wrong mouth shape fixed by hand.
-3. A speed test that warns when a change makes things slower.
-4. Textures that stay compressed on the graphics card: about a quarter of the memory.
+2. A speed test that warns when a change makes things slower.
+3. Textures that stay compressed on the graphics card: about a quarter of the memory.

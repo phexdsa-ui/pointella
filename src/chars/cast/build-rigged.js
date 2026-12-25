@@ -13,6 +13,7 @@ import { loadGlb, dotsOf, edgeLines } from '../sample.js';
 import { loadViews, viewColour, bindToSkin, restOf, layFace, tidySkin } from '../skin.js';
 import { createRenderer } from '../render.js';
 import { RIGGED, filesOf } from './rigged.js';
+import { steadyFetch } from '../../res/steady.js';
 import { faceOf, rigDots } from '../face-rig.js';
 
 const S = 10; // world units: the model x10, front turned to +z
@@ -42,7 +43,7 @@ export function meshWeights(mesh) {
 export async function buildRigged(gl, who, { step = async () => {}, density = 180, jaw = false } = {}) {
   const R = RIGGED[who], f = filesOf(who);
   await step(0.05, `Downloading ${R.title}…`);
-  let got = 0; const files = [loadGlb(f.shape), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, loadViews(f.views), fetch(f.face).then((r) => r.json())];
+  let got = 0; const files = [loadGlb(f.shape), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, loadViews(f.views), steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.4 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [shape, rigged, lines, views, F] = await Promise.all(files);
   await step(0.5, 'Placing the dots…');

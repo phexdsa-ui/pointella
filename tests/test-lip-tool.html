@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Lip tool test</title>
+<!--
+  The Lip tool (games/lips.html, docs/voices.md "Fixed by hand"): a recorded line's mouth shapes fixed by hand.
+  Checks: a change never makes a line longer or shorter (src/chars/lip-edit.js); what is saved goes into mouth.json, and what no
+  longer fits its recording is left out; a new run of visemes.mjs keeps it; the page with simulated touches: a drag and a tap
+  on the strip, another shape and its look on the face, an edge pulled, Split, Remove, Undo, Reset, Play, Here, Slow, the next
+  line, Copy and Save, fixes kept on the device. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Lip tool"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { HAND, blocksOf, textOf, steps, blockAt, setShape, moveEdge, splitBlock, removeBlock, fixText, putFixes, keepsEntry } from '../src/chars/lip-edit.js';
+import { readShapes, VISEMES } from '../src/chars/visemes.js';
+import { VOICED } from '../src/chars/voices/index.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), s = () => frame.contentWindow.__lips, d = () => frame.contentDocument, $ = (id) => d().getElementById(id);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+try {
+  section('the row of sounds');
+  const T = 'M4A5_z_5U1', B = blocksOf(T);
+  check('a text becomes blocks and the same text again, a long pause in pieces too', same(B, [{ v: 'M', n: 4 }, { v: 'A', n: 5 }, { v: '_', n: 40 }, { v: 'U', n: 1 }]) && textOf(B) === T, textOf(B));
+  const M = Object.fromEntries(await Promise.all(Object.keys(VOICED).map(async (id) => [id, await (await fetch(`../src/chars/voices/${id}/mouth.json`)).json()])));
+  const texts = Object.values(M).flatMap((m) => Object.values(m).map((e) => e[1])), end = (x) => readShapes(x).at(-1).end;
+  check(`all ${texts.length} lines keep their sounds and times through it`, texts.every((x) => { const a = readShapes(x), b = readShapes(textOf(blocksOf(x))); return a.length === b.length && a.every((p, i) => p.v === b[i].v && Math.abs(p.end - b[i].end) < 1e-9); }));
+  check('an edge moves and stops one step before its neighbour is gone', same(moveEdge(B, 0, 2).slice(0, 2), [{ v: 'M', n: 6 }, { v: 'A', n: 3 }]) && moveEdge(B, 0, 99)[1].n === 1 && moveEdge(B, 0, -99)[0].n === 1 && moveEdge(B, 3, 1) === B);
+  check('split in two halves; a block of one step stays whole', same(splitBlock(B, 1).slice(1, 3), [{ v: 'A', n: 3 }, { v: 'A', n: 2 }]) && splitBlock(B, 3) === B);
+  check('a removed block leaves its time to its neighbours', same(removeBlock(B, 1), [{ v: 'M', n: 6 }, { v: '_', n: 43 }, { v: 'U', n: 1 }]) && removeBlock([B[0]], 0).length === 1, JSON.stringify(removeBlock(B, 1)));
+  const all = [setShape(B, 0, 'O'), moveEdge(B, 1, 7), splitBlock(B, 2), ...B.map((_, i) => removeBlock(B, i))];
+  check('nothing makes a line longer or shorter, or changes the row it was given', all.every((x) => steps(x) === 50 && Math.abs(end(textOf(x)) - 1) < 1e-9) && textOf(B) === T);
+  check('the block said at a moment', blockAt(B, 0) === 0 && blockAt(B, 4) === 1 && blockAt(B, 49) === 3 && blockAt(B, 999) === 3);
+
+  section('into the games');
+  const mouth = { a: ['11111111', 'M4A5'], b: ['22222222', 'A9'], c: ['33333333', 'A9'] }, now = { a: '11111111', b: '99999999', c: '33333333' };
+  const fix = JSON.parse(fixText('mechanic', { a: ['11111111', 'F4A5', 'Ma'], b: ['22222222', 'O9', 'Ah'], c: ['33333333', 'O8', 'Oh'], d: ['4', 'A1', '?'] })), put = putFixes(mouth, fix, (k) => now[k]);
+  check('a saved line goes in, marked as made by hand', fix.who === 'mechanic' && same(put.done, ['a']) && same(put.mouth.a, ['11111111', 'F4A5', HAND]) && same(mouth.a, ['11111111', 'M4A5']));
+  check('one recorded again since, one of another length and an unknown one stay out, and are named', put.wrong.length === 3 && put.mouth.b === mouth.b && put.mouth.c === mouth.c && !put.mouth.d, put.wrong.join(' | '));
+  check('shapes that do not exist stay out', putFixes(mouth, { lines: { a: ['11111111', 'Q4A5'] } }, (k) => now[k]).wrong.length === 1);
+  check('all lines made again: the ones fixed by hand are kept, until they are recorded again', keepsEntry(put.mouth.a, '11111111', true) && !keepsEntry(mouth.a, '11111111', true) && keepsEntry(mouth.a, '11111111') && !keepsEntry(put.mouth.a, '55555555') && !keepsEntry(undefined, '1'));
+
+  section('the page');
+  const KEEP = 'pointella.lipTool.mechanic'; localStorage.removeItem(KEEP);
+  const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/lips.html?${query}`; return until(() => (s()?.key && $('load').hidden) || s()?.error, 120000); };
+  await open('who=mechanic');
+  check('it loads', s()?.ready && !s().error, s()?.error);
+  check('a key for every talking character with a face file', [...$('cast').children].map((b) => b.dataset.who).join() === Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune).join());
+  check('all of the character\'s recorded lines are in the list', $('line').options.length === String(VOICED.mechanic).split(' ').filter(Boolean).length, $('line').options.length);
+  check('a key for every shape', [...$('shapes').children].map((b) => b.dataset.shape).sort().join() === Object.keys(VISEMES).sort().join());
+  check('nothing changed yet: Undo, Reset, Copy and Save rest', ['undo', 'reset', 'copy', 'save'].every((id) => $(id).disabled));
+  const key = s().key, file = s().mouths[key][1], row = () => textOf(s().blocks), strip = $('strip'), shape = (v) => d().querySelector(`[data-shape="${v}"]`), P = s().PX;
+  { const a = s().at(), was = s().pos; await drag(strip, a, { x: a.x - 6 * P, y: a.y }); check('a drag moves the line under the middle by the finger\'s way', Math.abs(s().pos - was - 6 * 0.02) < 0.011 && row() === file, `${was} ${s().pos}`); }
+  { const i = s().sel + 1, a = s().at(i); await tap(strip, { at: a }); check('a tap on a sound beside it: that one is chosen and in the middle', s().sel === i && Math.abs(s().at().x - a.x) > 1 && Math.abs(s().at().x - strip.getBoundingClientRect().left - strip.clientWidth / 2) < 1); }
+  { const r = strip.getBoundingClientRect(); await tap(strip, { at: { x: r.left + r.width / 2, y: r.top + 6 } }); check('a tap on the whole line above: half way', Math.abs(s().pos / s().dur - 0.5) < 0.05, s().pos / s().dur); }
+
+  // a sound long enough that the face shows it whole, with neighbours to take from
+  const pick = async (i) => { for (let k = 0; k < 80 && s().sel !== i; k++) { strip.dispatchEvent(new (frame.contentWindow.KeyboardEvent)('keydown', { key: s().sel < i ? 'ArrowRight' : 'ArrowLeft', bubbles: true })); } };
+  const wide = s().blocks.findIndex((b, i) => i > 0 && i < s().blocks.length - 2 && 'AEIO'.includes(b.v) && b.n >= 5); await pick(wide);
+  check('the arrow keys go from sound to sound', wide > 0 && s().sel === wide);
+  await tap(shape('A')); await until(() => s().params.jawOpen > 0.2, 5000); const jaw = s().params.jawOpen, before = s().blocks[wide];
+  await tap(shape('M'));
+  check('tap m b p: the sound has that shape and its key is lit', s().blocks[wide].v === 'M' && shape('M').classList.contains('on') && !shape(before.v).classList.contains('on'));
+  check('and the face shuts its lips', await until(() => s().params.jawOpen < 0.05 && s().params.lipPress > 0.4, 5000), `jaw ${jaw.toFixed(2)} -> ${s().params.jawOpen.toFixed(2)}`);
+  while (!$('undo').disabled) await tap($('undo'));
+  check('Undo to the start: as in the file, nothing to save', row() === file && $('save').disabled && $('reset').disabled && !localStorage.getItem(KEEP), row());
+
+  { const i = s().sel, n = s().blocks[i].n, next = s().blocks[i + 1].n, a = s().at();
+    await drag(strip, { x: a.right, y: a.dots }, { x: a.right - 2 * P, y: a.dots });
+    check('its right dot pulled two steps in: shorter, the next one longer, the line as long', s().blocks[i].n === n - 2 && s().blocks[i + 1].n === next + 2 && steps(s().blocks) === steps(blocksOf(file)), `${n},${next} -> ${s().blocks[i].n},${s().blocks[i + 1].n}`);
+    check('one step for Undo', !$('undo').disabled); await tap($('undo')); check('Undo: back', row() === file && $('undo').disabled);
+    const p = s().blocks[i - 1].n, b = s().at(); await drag(strip, { x: b.left, y: b.dots }, { x: b.left - 40 * P, y: b.dots });
+    check('its left dot pulled far out: the one before keeps a step', s().blocks[i - 1].n === 1 && s().blocks[i].n === n + p - 1); await tap($('undo')); }
+  { const n = s().blocks.length, i = s().sel; await tap($('split')); check('Split: one more, the second half chosen', s().blocks.length === n + 1 && s().sel === i + 1 && s().blocks[i].v === s().blocks[i + 1].v);
+    check('two halves of one shape are no change to save yet', $('save').disabled); await tap(shape('U')); check('the second half gets its own shape', s().blocks[i + 1].v === 'U' && s().blocks[i].v !== 'U' && !$('save').disabled);
+    await tap($('remove')); check('Remove: gone again, its time stays in the line', s().blocks.length === n && steps(s().blocks) === steps(blocksOf(file))); }
+  await tap($('reset')); check('Reset: as in the file', row() === file && $('reset').disabled);
+
+  section('hearing it');
+  await tap($('play')); const from = s().pos;
+  check('Play: the line goes on, with its voice', await until(() => s().pos > from + 0.3 && s().sounding, 8000), `${s().pos} sound ${s().sounding}`);
+  check('the words said so far are brighter', $('say').firstChild.textContent.length > 0 && $('say').textContent === s().text);
+  await tap($('play')); const held = s().pos; await wait(200); check('tap again: it stands', !s().playing && s().pos === held);
+  await pick(wide); const home = s().pos; await tap($('around')); check('Here: from a little before this sound', s().playing && s().pos < home);
+  check('and back on it when it is over', await until(() => !s().playing, 8000) && Math.abs(s().pos - home) < 0.02 && s().sel === wide);
+  await tap($('slow')); await tap($('play')); await until(() => s().sounding && s().pos > 0.1, 8000); { const a = s().pos, w = performance.now(); await wait(700); const v = (s().pos - a) / ((performance.now() - w) / 1000); check('Slow: half as fast', v > 0.2 && v < 0.75, v.toFixed(2)); }
+  await tap($('play')); await tap($('slow'));
+
+  section('kept and given away');
+  await pick(wide); await tap(shape('F')); const mine = row(); let copied = null, saved = null;
+  check('the list marks the line', $('line').selectedOptions[0].textContent.startsWith('●'));
+  await tap($('after')); check('the next line opens', await until(() => s().key !== key && !s().opening, 8000) && $('line').value === s().key && $('undo').disabled && !$('save').disabled);
+  Object.defineProperty(frame.contentWindow.navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => { copied = x; } } });
+  await tap($('copy')); await wait(50);
+  const got = JSON.parse(copied); check('Copy: only the fixed line, with its words', got.who === 'mechanic' && same(Object.keys(got.lines), [key]) && got.lines[key][1] === mine && got.lines[key][2].length > 3 && /1 fixed line copied/.test($('tip').textContent), copied);
+  frame.contentWindow.HTMLAnchorElement.prototype.click = function () { saved = { name: this.download, url: this.href }; };
+  await tap($('save')); check('Save: the same as a file', saved?.name === 'mechanic-lips.json' && await (await fetch(saved.url)).text() === copied);
+  const into = putFixes(s().mouths, got, (k) => s().mouths[k]?.[0]); check('it goes into mouth.json, all other lines as they were', same(into.done, [key]) && !into.wrong.length && Object.keys(s().mouths).every((k) => k === key || into.mouth[k] === s().mouths[k]));
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+  await open('who=mechanic&voice=0');
+  check('opened again: on the fixed line, with the fix', s().key === key && row() === mine && await until(() => /last time/.test($('tip').textContent), 3000), $('tip').textContent);
+  localStorage.setItem(KEEP, JSON.stringify({ [key]: ['00000000', mine] })); await open('who=mechanic&voice=0');
+  check('a fix for an older recording is dropped', row() === file && !localStorage.getItem(KEEP));
+  await tap(d().querySelector('[data-who="captain"]')); check('another character: their lines', await until(() => s().who === 'captain' && s().key && $('load').hidden, 120000) && s().lines.length === $('line').options.length);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, `${e.message} ${e.stack?.split('\n')[1] ?? ''}`); }
+frame.remove(); restore(); t.done();
+</script>

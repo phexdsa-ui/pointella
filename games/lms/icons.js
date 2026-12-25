@@ -84,6 +84,10 @@ export const SHAPES = {
   double: I('Fleets', '2x points', '', [['amber', (d) => d.star(50, 50, 42, 18)], ['coral', (d) => d.star(50, 50, 20, 9)]]),
   help: I('Fleets', 'Ask for help', '📣', [['rose', (d) => d.p([[12, 40], [56, 16], [56, 84], [12, 60]])], ['amber', (d, t) => { d.a(56, 50, 20 + Math.sin(t * 4) * 2, -0.7, 0.7, 6); d.a(56, 50, 34 + Math.sin(t * 4) * 2, -0.6, 0.6, 6); }]], { moves: true, loop: TAU / 4, was: '📣 emoji' }),
   attack: I('Fleets', 'Attack', '⚔', [['coral', (d) => { d.l([[16, 16], [80, 80]], 8); }], ['amber', (d) => d.l([[84, 16], [20, 80]], 8)], ['ink', (d) => { d.l([[64, 80], [80, 64]], 6); d.l([[20, 64], [36, 80]], 6); }]], { was: '⚔ emoji' }),
+  docked: I('Fleets', 'Docked', 'a fleet at its mothership', [['steel', (d) => { d.l([[14, 44], [14, 86], [86, 86], [86, 44]], 11); }], ['mint', (d) => d.p([[50, 8], [72, 66], [50, 54], [28, 66]])]]),
+  joining: I('Fleets', 'Joining', 'on its way into a fight', [['dot', (d) => d.p([[6, 24], [44, 50], [6, 76], [18, 50]])], ['coral', (d) => d.star(70, 50, 28, 12, 6)]]),
+  homing: I('Fleets', 'Flying home', 'on its way home', [['mint', (d) => { d.p([[62, 14], [96, 46], [28, 46]]); d.r(40, 46, 44, 38); }], ['dot', (d) => d.p([[4, 48], [32, 66], [4, 84], [12, 66]])]]),
+  waiting: I('Fleets', 'Idle', 'a fleet that waits for an order', [['soft', (d) => d.rr(22, 18, 20, 64, 8)], ['dot', (d) => d.rr(58, 18, 20, 64, 8)]]),
   // ---- acting on structures ----
   build: I('Structures', 'Build', '🛠', [['amber', (d) => { d.l([[20, 80], [56, 44]], 12); }], ['steel', (d) => d.a(66, 34, 20, 2.3, 7.5, 9)], ['ink', (d) => d.c(20, 80, 6)]], { was: '🛠 emoji' }),
   map: I('Structures', 'Show on map', 'camera on a structure', [['dot', (d) => { d.o(50, 50, 34, 7); }], ['ink', (d) => d.c(50, 50, 10)], ['sky', (d) => { d.l([[50, 4], [50, 22]], 6); d.l([[50, 78], [50, 96]], 6); d.l([[4, 50], [22, 50]], 6); d.l([[78, 50], [96, 50]], 6); }]]),
@@ -260,6 +264,11 @@ export const SHAPES = {
   giftsack: I('Pages', 'Sack of presents', 'gear for the back', [['amber', (d) => d.p([[34, 42], [66, 42], [88, 72], [78, 94], [22, 94], [12, 72]])], ['coral', (d) => d.rr(24, 8, 26, 26, 4)], ['mint', (d) => d.rr(54, 14, 22, 20, 4)], ['ink', (d) => d.l([[28, 40], [72, 40]], 8)]]),
   candycane: I('Pages', 'Candy cane', 'gear for the hand', [['ink', (d) => { d.a(56, 32, 20, Math.PI, TAU, 14); d.l([[36, 32], [36, 92]], 14); }], ['coral', (d) => { d.l([[30, 84], [42, 74]], 8); d.l([[30, 62], [42, 52]], 8); d.l([[30, 40], [42, 30]], 8); d.l([[54, 6], [58, 18]], 8); d.l([[70, 28], [82, 32]], 8); }]]),
   reindeer: I('Pages', 'Little reindeer', 'gear that flies beside you', [['amber', (d) => { d.p([[30, 44], [70, 44], [66, 78], [50, 92], [34, 78]]); d.l([[36, 42], [22, 26], [24, 8]], 6); d.l([[64, 42], [78, 26], [76, 8]], 6); d.l([[24, 28], [8, 22]], 5); d.l([[76, 28], [92, 22]], 5); }], ['ink', (d) => { d.c(41, 57, 5); d.c(59, 57, 5); }], ['coral', (d) => d.c(50, 78, 10)]]),
+  hear: I('Pages', 'Play', 'play or stop a line', [['dot', (d) => d.p([[22, 12], [86, 50], [22, 88]])], ['amber', (d) => d.c(38, 50, 9)]]),
+  slow: I('Pages', 'Slow', 'at half the speed', [['soft', (d) => d.a(50, 62, 36, Math.PI, TAU, 9)], ['amber', (d) => { d.l([[50, 62], [28, 46]], 8); d.c(50, 62, 9); }]]),
+  around: I('Pages', 'Around here', 'only this sound and what is next to it', [['amber', (d) => d.rr(38, 24, 24, 52, 8)], ['sky', (d) => { d.l([[24, 18], [10, 18], [10, 82], [24, 82]], 8); d.l([[76, 18], [90, 18], [90, 82], [76, 82]], 8); }]]),
+  split: I('Pages', 'Split', 'one block becomes two', [['sky', (d) => d.rr(6, 28, 34, 44, 8)], ['amber', (d) => d.rr(60, 28, 34, 44, 8)], ['ink', (d) => { d.c(50, 16, 5); d.c(50, 39, 5); d.c(50, 61, 5); d.c(50, 84, 5); }]]),
+  takeout: I('Pages', 'Remove', 'a block goes', [['steel', (d) => { d.rr(4, 34, 22, 32, 6); d.rr(74, 34, 22, 32, 6); }], ['coral', (d) => { d.l([[38, 38], [62, 62]], 9); d.l([[62, 38], [38, 62]], 9); }]]),
   mouth: I('Pages', 'Mouth', 'the mouth (the Face tool)', [['rose', (d) => d.e(50, 52, 42, 26, 0)], ['ink', (d) => d.r(26, 38, 48, 10)], ['coral', (d) => d.e(50, 64, 18, 8, 0)]]),
   reset: I('Pages', 'Reset', 'back to how it was', [['peri', (d) => d.a(50, 52, 32, -1.1, 3.9, 9)], ['amber', (d) => d.arrow(64, 20, 0.5, 18)], ['ink', (d) => d.c(50, 52, 8)]]),
   save: I('Pages', 'Save', 'a file to keep', [['steel', (d) => d.l([[14, 62], [14, 88], [86, 88], [86, 62]], 9)], ['mint', (d) => { d.l([[50, 10], [50, 50]], 11); d.p([[28, 42], [72, 42], [50, 70]]); }]]),
@@ -319,13 +328,14 @@ const put = (m, style, x, y, r) => { let l = m.get(style); if (!l) m.set(style, 
 const fillAll = (g, m) => { for (const [style, l] of m) { if (!l.length) continue; g.fillStyle = style; g.beginPath(); for (let i = 0; i < l.length; i += 3) { g.moveTo(l[i] + l[i + 2], l[i + 1]); g.arc(l[i], l[i + 1], l[i + 2], 0, TAU); } g.fill(); l.length = 0; } };
 // part: 'all' (the default), 'base' (everything with no light running: kept as a picture, below) or 'run'
 // (only the edge dots the light is on now, drawn over the base)
-export function drawIcon(g, key, x, y, w, t, dim = false, part = 'all') {
+// turn: where the light is, in radians (else it follows t)
+export function drawIcon(g, key, x, y, w, t, dim = false, part = 'all', turn = t * 2.5) {
   if (!SHAPES[key]) return;
   const R = w / 1.5, glow = !dim && w > 20;
   for (const { col, edge, inside } of dotsOf(key, t)) {
     if (part !== 'run') for (const [u, v] of inside) put(dots, rgba(col, dim ? 0.08 : 0.3), x + u * w, y + v * w, R * 0.035);
     for (const [u, v] of edge) {
-      const run = part === 'base' ? 0 : Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12)) / 8;   // the light running round
+      const run = part === 'base' ? 0 : Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - turn)), 12)) / 8;   // the light running round
       if (part === 'run' && !run) continue;
       const a = dim ? 0.3 : 0.86 + 0.14 * run, px = x + u * w, py = y + v * w;   // a bit less see-through than drawn one by one: overlapping dots in one path no longer add up
       if (glow) { put(glows, rgba(col, 0.1 * a), px, py, R * 0.14); put(glows, rgba(col, 0.16 * a), px, py, R * 0.085); }
@@ -414,6 +424,31 @@ function baseOf(key, t, W, H, dpr, dim, sign) {
   if (bases.size > BASES_MAX) bases.delete(bases.keys().next().value);
   return c;
 }
+// One whole round of an icon, light and all, kept as pictures: each is drawn the first time it is due, after that an
+// icon on a button is one copied picture a tick. A still icon's round is the light's (2.5 s); a moving one's is its loop,
+// in which the light goes round a whole number of times, so the two end together. REELS_MAX: bytes of pictures; an icon
+// that finds no room is put together each tick from its base and its lit dots, as one under a sign is.
+const reels = new Map(), REELS_MAX = 24e6, LIGHT = TAU / 2.5; let reelBytes = 0;
+export const roundOf = (ic) => { const len = (ic.moves && ic.loop) || LIGHT; return { len, n: Math.max(1, Math.round(len * 15)), turns: Math.max(1, Math.round(len / LIGHT)) }; };
+function reelOf(key, W, H, dpr, dim, ms) {
+  const ic = SHAPES[key]; if (ic.moves && !ic.loop) return null;
+  const k = `${key}|${W}x${H}|${dpr}|${dim ? 1 : 0}`; let r = reels.get(k);
+  if (!r) {
+    const o = roundOf(ic), w = Math.round(W * dpr), h = Math.round(H * dpr), bytes = w * h * 4 * o.n;
+    if (reelBytes + bytes > REELS_MAX) for (const [id, x] of reels) if (ms - x.used > 5000) { reels.delete(id); reelBytes -= x.bytes; } // not on screen any more
+    if (reelBytes + bytes > REELS_MAX) return null;
+    const cols = Math.min(o.n, Math.max(1, Math.floor(2048 / w))), c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(o.n / cols) * h;
+    r = { ...o, key, W, H, w, h, dpr, dim, cols, c, g: c.getContext('2d', { willReadFrequently: true }), done: new Uint8Array(o.n), bytes, used: ms };
+    reels.set(k, r); reelBytes += bytes;
+  }
+  r.used = ms; return r;
+}
+const frameAt = (r, t) => ((Math.floor(t / r.len * r.n) % r.n) + r.n) % r.n;
+function still(r, i) { // picture i of the round, drawn if it is not there yet
+  const x = i % r.cols * r.w, y = Math.floor(i / r.cols) * r.h;
+  if (!r.done[i]) { r.done[i] = 1; r.g.setTransform(r.dpr, 0, 0, r.dpr, x, y); drawIcon(r.g, r.key, r.W / 2, r.H / 2, Math.min(r.W, r.H), i * r.len / r.n, r.dim, 'all', i / r.n * r.turns * TAU); }
+  return [r.c, x, y, r.w, r.h, 0, 0, r.w, r.h];
+}
 function draw(cv, t, fresh = false) {
   let sz = size.get(cv);
   if (!sz || fresh) { sz = { w: cv.clientWidth, h: cv.clientHeight }; size.set(cv, sz); }
@@ -421,9 +456,10 @@ function draw(cv, t, fresh = false) {
   if (!w || !h) return false;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'), b = cv.parentElement, sign = cv.dataset.sign, dim = !!(b && (b.disabled || b.classList.contains('used'))) || sign === 'nope';
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-  const b = cv.parentElement, sign = cv.dataset.sign, dim = !!(b && (b.disabled || b.classList.contains('used'))) || sign === 'nope';
+  const reel = sign && SHAPES[sign] ? null : reelOf(cv.dataset.icon, w, h, dpr, dim, t * 1000);
+  if (reel) { g.drawImage(...still(reel, frameAt(reel, t))); return true; }
   g.drawImage(baseOf(cv.dataset.icon, t, w, h, dpr, dim, sign && SHAPES[sign] ? sign : ''), 0, 0);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawIcon(g, cv.dataset.icon, w / 2, h / 2, Math.min(w, h), t, dim, 'run');
@@ -432,16 +468,24 @@ function draw(cv, t, fresh = false) {
   if (sign && SHAPES[sign]) drawIcon(g, sign, w / 2, h / 2, Math.min(w, h) * 1.08, t, false, 'run');
   return true;
 }
-let raf = 0, last = 0;
+// Each icon 15 times a second, plenty for a light going round, but never all of them in one frame: they take
+// turns, a few a frame (Brawl on a 120 Hz phone: seven icons at once were longer than the fight itself, and that
+// frame came late, 15 times a second).
+const EVERY = 1000 / 15;
+let raf = 0, last = 0, swept = 0, owed = 0, spent = 0;
 function start() { if (!raf) raf = requestAnimationFrame(tick); }
 function tick(ms) {
-  raf = 0;
-  if (ms - last >= 66) {          // 15 a second is plenty for a light going round
-    last = ms;
-    const t = ms / 1000;
-    for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); sizer?.unobserve(cv); }
-    if (!document.hidden) for (const cv of seen) draw(cv, t);
+  raf = 0; const t0 = performance.now();
+  if (ms - swept >= EVERY) { swept = ms; for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); sizer?.unobserve(cv); } }
+  owed = Math.min(seen.size, owed + seen.size * Math.max(0, ms - last) / EVERY); last = ms;
+  const n = Math.floor(owed); owed -= n;
+  if (n && !document.hidden) {
+    const turn = []; for (const cv of seen) { if (turn.length === n) break; turn.push(cv); }
+    for (const cv of turn) { draw(cv, ms / 1000); seen.delete(cv); seen.add(cv); } // to the back of the row
   }
+  spent += performance.now() - t0;
   if (live.size) start();
 }
-export const __icons = { live, seen, dotsOf, COL, cache, bases };
+// ms the icons took since the last ask (a page's frame counter shows it, ui/fps.js)
+export function iconTime() { const ms = spent; spent = 0; return ms; }
+export const __icons = { live, seen, dotsOf, COL, cache, bases, reels, still, reelOf, room: () => reelBytes };

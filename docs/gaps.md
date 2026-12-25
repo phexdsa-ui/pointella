@@ -7,17 +7,25 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
+  right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
+- Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
+  big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
+  sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.
+- The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: does a mass battle (1,200 ships) run
+  smoothly? Confirm its choices: the sizes, 30 fleets at most, slow at first, no motherships or monsters in it.
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
-- The engine's core ([engine.md](engine.md)): Brawl on it is not tried on a phone (does it feel the same, are the frames a second the
-  same; leave it for another app for a while and come back: is the picture there?). Confirm the note's words and times.
+- The engine's core ([engine.md](engine.md)): Brawl and the Characters page: leave them for another app for a while
+  and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
   music permission. Before Android 10 a saved song stays in the app's own folder, where music apps don't see it.
+- Last Man Standing's rings of dots round your fleets and mothership ([lms/hud.md](lms/hud.md)): not tried on a phone.
 - Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
-- Last Man Standing's logo ([lms/logo.md](lms/logo.md)): its film is not yet tried on a phone (does it run smoothly
-  while the start screen loads?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
+- Last Man Standing's logo ([lms/logo.md](lms/logo.md)): on a phone it stuttered while the start screen loaded; it now
+  waits for a loading screen ([lms/start-screen.md](lms/start-screen.md)), which is not yet tried on a phone (smooth? too long a wait?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
 - Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
   Confirm the choices marked there: a faction decides your colour and island, what a move takes along,
   each game keeps its own side, chance picks the first one, the line about each faction.
@@ -30,6 +38,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
+- The space raiders ([characters.md](characters.md), "The space raiders"): not tried on a phone; their voices for Phex to listen to; no gear, not in Brawl;
+  Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it

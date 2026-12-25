@@ -8,6 +8,7 @@
 //     outfit.tick(t)    after every pose: what hangs, floats or goes along with an arm
 //     outfit.grips      true: something is in the right hand, the fingers must close (actor.grip)
 //     outfit.scale(k)   the dots' size on screen, as the highlights' uScale
+//     outfit.over       how far what is worn stands over the head, at rest (a hat): room for the picture
 //     outfit.glowOf()   the glow's colour now (linear r, g, b)
 //     outfit.dispose()
 // A piece is stiff: it hangs on one bone and follows every move. pieces.js makes it and says where it goes.
@@ -15,8 +16,9 @@
 // spots take the new colour; each keeps its own light and dark against the part's middle (PAINT).
 import * as THREE from 'three';
 import { filesOf } from '../cast/rigged.js';
+import { steady } from '../../res/steady.js';
 import { GEAR, SCHEMES, GLOWS, canDress, cleanOutfit } from './gear.js';
-import { measure, makePiece } from './pieces.js';
+import { measure, makePiece, over } from './pieces.js';
 import { dotOutfit } from './dots.js';
 import { PAINT } from './paint.js';
 
@@ -44,11 +46,11 @@ export function createOutfit(c, who, { crest = null, root = null } = {}) {
   let U = null, asked = 0, gone = false;
   const free = (o) => o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } });
   const O = {
-    worn, body, outfit: cleanOutfit(who, null),
+    worn, body, outfit: cleanOutfit(who, null), over: 0,
     async set(next) {
       const mine = ++asked, o = cleanOutfit(who, next), S = SCHEMES[o.scheme], hex = GLOWS[o.glow].dot ?? S.glow;
-      if (S.suit && !U) { const T = await new THREE.TextureLoader().loadAsync(filesOf(who, new URL('../../../', import.meta.url).href).paint); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; if (gone) { T.dispose(); return; } if (!U) { U = paintable(c.model.material, who); U.uPaint.value = T; } }
-      await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).catch((e) => { delete made[id]; throw e; }))));
+      if (S.suit && !U) { const T = await steady(() => new THREE.TextureLoader().loadAsync(filesOf(who, new URL('../../../', import.meta.url).href).paint)); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; if (gone) { T.dispose(); return; } if (!U) { U = paintable(c.model.material, who); U.uPaint.value = T; } }
+      await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).then((m) => Object.assign(m, { over: over(m, body) })).catch((e) => { delete made[id]; throw e; }))));
       if (gone || mine !== asked) return; // a later choice is on its way
       if (U) { U.uDress.value.setScalar(S.suit ? 1 : 0); if (S.suit) { U.uSuit.value.set(S.suit); U.uTrim.value.set(S.trim); } }
       glow.value.set(hex ?? '#6bbfff');
@@ -56,7 +58,7 @@ export function createOutfit(c, who, { crest = null, root = null } = {}) {
       col.needsUpdate = true;
       for (const id of Object.keys(worn)) if (!o.gear.includes(id)) { for (const p of on[id].parts) p.object.removeFromParent(); delete worn[id]; delete on[id]; }
       for (const id of o.gear) { const m = await made[id]; m.shine(); if (!worn[id]) { for (const p of m.parts) hang(p); worn[id] = m.parts[0].object; on[id] = m; } }
-      O.outfit = o;
+      O.over = Math.max(0, ...o.gear.map((id) => on[id].over)); O.outfit = o;
     },
     get grips() { return O.outfit.gear.some((id) => worn[id] && GEAR[id].slot === 'hand'); },
     tick(t) { for (const m of Object.values(on)) { m.tick(t); for (const p of m.parts) follow(p, t); } },

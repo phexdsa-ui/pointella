@@ -31,6 +31,14 @@ draft in Phex's claude.ai artifacts. Picture:
   Its frames are read once a loop and kept; without a loop it was read again
   15 times a second for as long as it showed. `test-lms-icons` fails a moving
   icon with no loop.
+- **A whole round is kept as pictures** (Phex, on Brawl: "guess the icon
+  animation has to go on the GPU?"). The light running round, and a moving
+  icon's loop, are drawn once, 15 pictures a second of it; after that an icon
+  on a button is one copied picture a tick. A moving icon's light fits whole
+  turns into its loop. At most 24 MB of pictures; an icon that finds no room,
+  or wears a sign, is put together from its base and its lit dots. The icons
+  take turns: a few a frame, never all in one, which made a 120 Hz phone miss
+  frames 15 times a second. Both are **choices**.
 - **No emoji or glyphs, in controls or in text.** The guide, the help, chat
   lines, the hint, the galaxy board and the sideboard use the same icons,
   drawn inline at about 1.3 times the text's height, sitting on its line.
@@ -92,6 +100,10 @@ nothing in the game uses the new drawings yet.
 | `double` | 2x points | amber, coral |  |  |
 | `help` | Ask for help | rose, amber | 📣 | 📣 emoji |
 | `attack` | Attack | coral, amber, ink | ⚔ | ⚔ emoji |
+| `docked` | Docked | steel, mint | a fleet at its mothership |  |
+| `joining` | Joining | dot, coral | on its way into a fight |  |
+| `homing` | Flying home | mint, dot | on its way home |  |
+| `waiting` | Idle | soft, dot | a fleet that waits for an order |  |
 
 ### Structures
 
@@ -318,6 +330,11 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `giftsack` | Sack of presents | amber, coral, mint, ink | gear for the back |  |
 | `candycane` | Candy cane | ink, coral | gear for the hand |  |
 | `reindeer` | Little reindeer | amber, ink, coral | gear that flies beside you |  |
+| `hear` | Play | dot, amber | play or stop a line (the Lip tool) |  |
+| `slow` | Slow | soft, amber | at half the speed (the Lip tool) |  |
+| `around` | Around here | amber, sky | only this sound and what is next to it (the Lip tool) |  |
+| `split` | Split | sky, amber, ink | one block becomes two (the Lip tool) |  |
+| `takeout` | Remove | coral, steel | a block goes (the Lip tool) |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |
 | `save` | Save | steel, mint | a file to keep |  |
