@@ -52,17 +52,17 @@ test('the Wings: found, apply, accept, roles, leave, rename, report', () => {
   for (const [t, n] of [[bob, 'Bob'], [cat, 'Cat'], [dan, 'Dan']]) assert.ok(w.act(t, 0, n, { do: 'apply', id: r.id }).ok);
   assert.deepEqual(w.view(bob, 0).applied, [r.id]);
   assert.equal(w.view(ann, 0).mine.apps.length, 3, 'the founder sees who waits');
-  assert.equal(w.act(bob, 0, 'Bob', { do: 'accept', who: cat }).why, 'Only the founder and stewards');
-  assert.ok(w.act(ann, 0, 'Ann', { do: 'accept', who: bob }).ok);
-  assert.ok(w.act(ann, 0, 'Ann', { do: 'accept', who: cat }).ok);
-  assert.ok(w.act(ann, 0, 'Ann', { do: 'decline', who: dan }).ok);
+  assert.equal(w.act(bob, 0, 'Bob', { do: 'accept', who: w.idOf(cat) }).why, 'Only the founder and stewards');
+  assert.ok(w.act(ann, 0, 'Ann', { do: 'accept', who: w.idOf(bob) }).ok);
+  assert.ok(w.act(ann, 0, 'Ann', { do: 'accept', who: w.idOf(cat) }).ok);
+  assert.ok(w.act(ann, 0, 'Ann', { do: 'decline', who: w.idOf(dan) }).ok);
   assert.equal(w.of(dan), null);
   assert.equal(w.view(ann, 0).mine.n, 3);
   assert.equal(w.view(ann, 0).mine.tier, 1, 'a real Wing from 3: an Outpost');
   assert.equal(w.view(bob, 0).mine.apps, undefined, 'members do not see the waiting list');
-  assert.ok(w.act(ann, 0, 'Ann', { do: 'steward', who: bob, on: true }).ok);
+  assert.ok(w.act(ann, 0, 'Ann', { do: 'steward', who: w.idOf(bob), on: true }).ok);
   assert.equal(w.view(bob, 0).mine.role, 'steward');
-  assert.equal(w.act(bob, 0, 'Bob', { do: 'kick', who: ann }).ok, false, 'a steward cannot kick the founder');
+  assert.equal(w.act(bob, 0, 'Bob', { do: 'kick', who: w.idOf(ann) }).ok, false, 'a steward cannot kick the founder');
   assert.ok(w.act(ann, 0, 'Ann', { do: 'rename', name: 'Ember Talons', tag: 'EMBR' }).ok, 'the first rename is free');
   assert.equal(w.act(bob, 0, 'Bob', { do: 'rename', name: 'Again', tag: 'AGN' }).why, 'A new name once a week');
   assert.equal(w.act(dan, 0, 'Dan', { do: 'found', name: 'Mine', tag: 'SKYT' }).why, 'That tag is taken', 'an old tag stays reserved a week');
@@ -107,6 +107,16 @@ function phone(lobby, name) {
   p.say({ t: 'galaxy', name });
   return p;
 }
+test('public ids: the same after a restart, random, kept in the galaxy\'s copy', () => {
+  const a = createGalaxy({ seed: 1 }), t = T(77); a.person(t);
+  const id = a.idOf(t);
+  assert.match(id, /^[0-9a-f]{12}$/); assert.equal(a.idOf(t), id); assert.ok(!t.includes(id)); assert.notEqual(a.idOf(T(78)), id);
+  const b = createGalaxy({ seed: 1 }); b.take(JSON.parse(JSON.stringify(a.copy([]))));
+  assert.equal(b.idOf(t), id, 'the next server knows them by the same id');
+  const c = createGalaxy({ seed: 1 }), old = JSON.parse(JSON.stringify(a.copy([]))); delete old.ids;
+  assert.ok(c.take(old), 'a copy from before the ids is still taken'); assert.match(c.idOf(t), /^[0-9a-f]{12}$/);
+});
+
 test('through the lobby: the Wing page, tags on seats and chat, Wing chat across systems', () => {
   const lobby = createLobby({ seed: () => 5 });
   const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
@@ -124,6 +134,9 @@ test('through the lobby: the Wing page, tags on seats and chat, Wing chat across
   assert.equal(ann.last('wing').mine.apps[0].name, 'Bob', 'the founder hears of the application at once');
   ann.say({ t: 'wing', do: 'accept', who: ann.last('wing').mine.apps[0].who });
   assert.equal(bob.last('wing').mine.tag, 'SKYT', 'Bob hears he is in');
+  // a token is a phone's login: nobody else ever gets it, in any message
+  for (const [me, other] of [[ann, bob], [bob, ann]]) assert.ok(!me.got.some((m) => JSON.stringify(m).includes(other.token)), 'no message holds the other one\'s token');
+  assert.equal(gx.wings.act(ann.token, ta, 'Ann', { do: 'kick', who: bob.token }).ok, false, 'a token is no way to name someone');
   ann.say({ t: 'say', text: 'hello team', to: 'team' });
   assert.equal(bob.got.findLast((m) => m.t === 'chat' && m.to === 'team')?.tag, 'SKYT', 'team chat shows the tag');
   // Bob jumps away: Wing chat still reaches him
@@ -157,8 +170,8 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   const founders = Array.from({ length: HALLS.places + 2 }, (_, i) => T(100 + i));
   founders.forEach((t, i) => { assert.ok(w.act(t, 0, `P${i}`, { do: 'found', name: `Wing ${L(i)}${L(i)}`, tag: `K${i}` }).ok); w.points(t, 'built', i); });
   assert.equal(w.act(founders[0], 0, 'x', { do: 'hall', recipe }).why, 'A hall needs 3 members', 'a Wing of one has no hall yet');
-  founders.forEach((t, i) => { for (const k of [0, 1]) { const x = T(500 + i * 2 + k); w.act(x, 0, 'M', { do: 'apply', id: w.of(t) }); w.act(t, 0, 'x', { do: 'accept', who: x }); } });
-  const member = T(300); w.act(member, 0, 'Mem', { do: 'apply', id: w.of(founders[0]) }); w.act(founders[0], 0, 'P0', { do: 'accept', who: member });
+  founders.forEach((t, i) => { for (const k of [0, 1]) { const x = T(500 + i * 2 + k); w.act(x, 0, 'M', { do: 'apply', id: w.of(t) }); w.act(t, 0, 'x', { do: 'accept', who: w.idOf(x) }); } });
+  const member = T(300); w.act(member, 0, 'Mem', { do: 'apply', id: w.of(founders[0]) }); w.act(founders[0], 0, 'P0', { do: 'accept', who: w.idOf(member) });
   assert.equal(w.act(member, 0, 'Mem', { do: 'hall', recipe }).why, 'Only the founder and stewards');
   assert.equal(gx.hallFor(gal.halls[0][0], member), null, 'no hall built yet: the places are empty');
   for (const t of founders) { w.give(t, 1e5); assert.ok(w.act(t, 0, 'x', { do: 'hall', recipe }).ok); }
@@ -189,7 +202,7 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   const ann = phone(lobby, 'Ann'); run(0.5);
   const team = lobby.galaxy.person(ann.token).team, place = lobby.galaxy.gal.halls[team][0];
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
-  for (const x of [T(901), T(902)]) { lobby.galaxy.wings.act(x, team, 'M', { do: 'apply', id: lobby.galaxy.wings.of(ann.token) }); lobby.galaxy.wings.act(ann.token, team, 'Ann', { do: 'accept', who: x }); }
+  for (const x of [T(901), T(902)]) { lobby.galaxy.wings.act(x, team, 'M', { do: 'apply', id: lobby.galaxy.wings.of(ann.token) }); lobby.galaxy.wings.act(ann.token, team, 'Ann', { do: 'accept', who: lobby.galaxy.wings.idOf(x) }); }
   ann.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
   assert.equal(ann.last('start').sys, place);
   assert.equal(ann.last('start').hall, null, 'an empty place');
@@ -212,7 +225,7 @@ test('the Wing bank, builds that take time, the weekly ranking, the Aerie telepo
   let now = MON + 3600e3;
   const gx = createGalaxy({ seed: 1 }), gal = gx.gal;
   const w = createWings({ now: () => now });
-  const team = (n, k) => { const f = T(1000 + k * 10); assert.ok(w.act(f, 0, 'F', { do: 'found', name: n, tag: n.slice(0, 3).toUpperCase() }).ok); for (const x of [1, 2]) { w.act(T(1000 + k * 10 + x), 0, 'M', { do: 'apply', id: w.of(f) }); w.act(f, 0, 'F', { do: 'accept', who: T(1000 + k * 10 + x) }); } return f; };
+  const team = (n, k) => { const f = T(1000 + k * 10); assert.ok(w.act(f, 0, 'F', { do: 'found', name: n, tag: n.slice(0, 3).toUpperCase() }).ok); for (const x of [1, 2]) { w.act(T(1000 + k * 10 + x), 0, 'M', { do: 'apply', id: w.of(f) }); w.act(f, 0, 'F', { do: 'accept', who: w.idOf(T(1000 + k * 10 + x)) }); } return f; };
   const a = team('Alpha Wing', 1), b = team('Bravo Wing', 2);
   const want = cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1, level: 1 }), recipe = packRecipe(want), cost = costOf(null, want);
   assert.ok(cost.ore > 0 && cost.s > 0, 'a first hall costs ore and time');
@@ -277,7 +290,7 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   ann.say({ t: 'treasure', do: 'adopt', looks: { owned: { 'crown-gold': 1 }, dust: 99 } });
   assert.ok(!ann.last('looks').looks.owned['crown-gold'], 'only once');
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
-  for (const x of [T(901), T(902)]) { gx.wings.act(x, team, 'M', { do: 'apply', id: gx.wings.of(ann.token) }); gx.wings.act(ann.token, team, 'Ann', { do: 'accept', who: x }); }
+  for (const x of [T(901), T(902)]) { gx.wings.act(x, team, 'M', { do: 'apply', id: gx.wings.of(ann.token) }); gx.wings.act(ann.token, team, 'Ann', { do: 'accept', who: gx.wings.idOf(x) }); }
   gx.wings.give(ann.token, 1e5);
   ann.say({ t: 'wing', do: 'hall', recipe: packRecipe(cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1 })) });
   clock += 12 * 3600e3; run(0.2);
@@ -325,7 +338,7 @@ test('the Aerie\'s event board: what is on, joining from your Aerie only, Wing m
   const gx = lobby.galaxy, team = gx.person(ann.token).team;
   gx.people.get(bob.token).team = team; gx.people.get(bob.token).sys = gx.gal.homes[team]; bob.say({ t: 'leave' }); bob.say({ t: 'galaxy', name: 'Bob' }); run(0.5);
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
-  bob.say({ t: 'wing', do: 'apply', id: gx.wings.of(ann.token) }); ann.say({ t: 'wing', do: 'accept', who: bob.token });
+  bob.say({ t: 'wing', do: 'apply', id: gx.wings.of(ann.token) }); ann.say({ t: 'wing', do: 'accept', who: gx.wings.idOf(bob.token) });
   ann.say({ t: 'event', mode: 'rift', size: 5 });
   assert.equal(ann.last('no').why, 'The event board is in your Aerie', 'only from your Aerie');
   for (const p of [ann, bob]) p.say({ t: 'cmd', name: 'jump', args: [gx.gal.aeries[team]] });

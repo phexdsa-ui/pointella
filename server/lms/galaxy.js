@@ -12,6 +12,7 @@
 //   gx.explore                 the exploration phase: jumps go anywhere for nothing (Phex: "for now")
 //   gx.person(token, want)     { team, sys, carry }: where this person is, a new one at their arm's home (want: the team they chose)
 //   gx.turn(token, team)       another team (the start screen's factions): to its island's home; the people whose Wing it changed
+//   gx.idOf(token)             their public id: a token is a login and never goes to another phone
 //   gx.sleep(m)                a system's match is done: keep its record, and its people's banks
 //   gx.out(token, p, T, g)     someone left a system (its clock T, its game g): their bank and mercs go with them
 //   gx.copy(matches)           everything, for a phone to keep (sealed by the lobby)
@@ -43,7 +44,7 @@ import { STRUCT, kOf } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
-import { createWings } from './wings.js';
+import { createWings, createIds } from './wings.js';
 import { newCollection, cleanCollection, decoOf, ownsGear } from '../../games/lms/treasure.js';
 import { cleanSent, seenBy } from '../../games/lms/commander.js';
 
@@ -63,13 +64,14 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   // the 🏗 page (step 3): who built what ("sys:id" -> token; a seat's number changes when a system wakes again)
   // and when one of a team's structures last lost health ("sys:id" -> [hp, ms])
   const builders = new Map(), seen = new Map();
-  const wings = createWings({ now, seen: (token) => gx.cmdOf(token) });
+  const ids = createIds();   // token -> public id: what other phones may know of a person
+  const wings = createWings({ now, seen: (token) => gx.cmdOf(token), idOf: ids.of });
   const commanders = new Map();   // token -> { who, gear, scheme, glow, show } (commander.js cleanSent)
   const looks = new Map();     // token -> the looks out of their treasures (treasure.js, wings.md step 4b)
   const isTeam = (t) => TEAMS.some((x) => x.id === t);
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
-    gal, seed, records, people, explore, found, wings, looks, commanders, now,
+    gal, seed, records, people, explore, found, wings, looks, commanders, now, idOf: ids.of,
     setCommander(token, m) {
       const was = JSON.stringify(gx.cmdOf(token)), c = cleanSent(m);
       if (c) commanders.set(token, c); else commanders.delete(token);
@@ -192,7 +194,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T, m.g); }
       }
-      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders] };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders], ids: ids.copy() };
     },
     // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -214,6 +216,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       if (Array.isArray(c.builders)) for (const e of c.builders) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+:\d+$/.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{32}$/.test(e[1]) && !builders.has(e[0])) builders.set(e[0], e[1]);
       if (Array.isArray(c.prizes)) for (const e of c.prizes) if (Array.isArray(e) && gal.systems[e[0]]?.prize && TEAMS.some((t) => t.id === e[1]) && !prizes.has(e[0])) prizes.set(e[0], e[1]);
       if (Array.isArray(c.war) && c.war.length === 4) c.war.forEach((v, t) => { if (typeof v === 'number' && Number.isFinite(v) && v > war[t]) war[t] = Math.min(v, 1e7); });
+      ids.take(c.ids);
       if (c.wings) wings.take(c.wings);
       if (Array.isArray(c.looks)) for (const e of c.looks) if (Array.isArray(e) && /^[0-9a-f]{32}$/.test(e[0]) && !looks.has(e[0])) looks.set(e[0], cleanCollection(e[1]));
       if (Array.isArray(c.commanders)) for (const e of c.commanders) { const one = Array.isArray(e) && /^[0-9a-f]{32}$/.test(e[0]) && !commanders.has(e[0]) && cleanSent(e[1]); if (one) commanders.set(e[0], one); }

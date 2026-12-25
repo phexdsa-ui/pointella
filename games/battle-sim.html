@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Battle simulator · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="lms/hud.css">
+<style>
+/* The battle simulator (docs/lms/battles.md): one screen to set two sides up, then the fight in 3D (games/lms/fight-page.js). */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { --in-l: env(safe-area-inset-left, 0px); --in-r: env(safe-area-inset-right, 0px); --in-t: env(safe-area-inset-top, 0px); --in-b: env(safe-area-inset-bottom, 0px); }
+[hidden] { display: none !important; }
+.ti { display: inline-block; } .ti canvas.di { width: 100%; height: 100%; }
+#setup { position: fixed; inset: 0; box-sizing: border-box; padding: max(8px, var(--in-t)) max(10px, var(--in-r)) max(8px, var(--in-b)) max(10px, var(--in-l)); display: flex; flex-direction: column; gap: 10px; }
+#head { display: flex; align-items: center; gap: 10px; flex: none; } #head .ti { width: 30px; height: 30px; flex: none; }
+#head h1 { flex: 1; margin: 0; font: 400 clamp(17px, 5vw, 24px)/1 var(--font-display); }
+.pt-disc { position: relative; background: rgba(18, 24, 48, .82); }
+#head .pt-disc { width: 44px; height: 44px; flex: none; } #head .pt-disc canvas.di { width: 24px; height: 24px; }
+#sizes { display: flex; justify-content: center; gap: 4px; flex: none; }
+#sizes button { min-height: 44px; padding: 0 10px 8px; border: 0; background: radial-gradient(circle, var(--rim-strong) 1.3px, transparent 1.8px) 50% calc(100% - 4px) / 8px 6px repeat-x; background-size: 8px 6px; color: var(--ink-muted); font: 500 15px/1.1 var(--font-text); cursor: pointer; }
+#sizes button.on { color: var(--ink); background-image: radial-gradient(circle, var(--dot) 2px, transparent 2.6px); }
+#sides { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 900px; margin: 0 auto; align-content: center; }
+.side { --c: var(--dot); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.who { font: 400 15px/1 var(--font-display); color: var(--c); }
+.pic { position: relative; width: 100%; max-width: 230px; height: clamp(70px, 19vh, 150px); display: grid; place-items: center; }
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pic button { position: absolute; top: 50%; margin-top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; } .pic .prev { left: 0; } .pic .next { right: 0; }
+.pic button canvas.di { width: 24px; height: 24px; }
+.name { font: 500 15px/1 var(--font-text); }
+.step { display: grid; grid-template-columns: 44px 58px 44px; align-items: center; justify-items: center; }
+.step .pt-disc { width: 40px; height: 40px; } .step .pt-disc canvas.di { width: 20px; height: 20px; }
+.step .v { display: flex; align-items: center; gap: 5px; font: 400 18px/1 var(--font-display); font-variant-numeric: tabular-nums; } .step .ti { width: 24px; height: 24px; }
+.step .pt-disc[disabled] { opacity: .35; }
+.flagk { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; border: 1.5px solid var(--rim-strong); background: rgba(18, 24, 48, .82); color: var(--ink); font: 500 13px/1 var(--font-text); cursor: pointer; } .flagk .ti { width: 22px; height: 22px; }
+.sum { font: 500 13px/1 var(--font-text); color: var(--ink-muted); }
+#go { flex: none; display: flex; justify-content: center; gap: 30px; padding-bottom: 16px; }
+#go .pt-disc { width: 54px; height: 54px; } #go .pt-disc canvas.di { width: 32px; height: 32px; }
+#go #fightKey { width: 66px; height: 66px; margin-top: -6px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 40px; height: 40px; }
+#go .pt-disc { align-self: center; }
+#hintLine { position: fixed; z-index: 30; left: 50%; bottom: calc(max(8px, var(--in-b)) + 100px); transform: translateX(-50%); padding: 8px 14px; border-radius: 18px; background: rgba(10, 14, 31, .94); font: 500 14px/1.2 var(--font-text); pointer-events: none; }
+/* on its side: the picture beside the numbers */
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  #setup { gap: 4px; } #sizes { position: absolute; left: 0; right: 0; top: max(8px, var(--in-t)); width: max-content; margin: 0 auto; } #head h1 { max-width: 118px; font-size: 14px; line-height: 1.15; } #head .pt-disc { margin-left: auto; } #head h1 { flex: none; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 4px 10px; align-items: center; justify-items: center; }
+  .side .pic { grid-row: 1 / 4; height: 122px; } .side .name { grid-column: 1; grid-row: 4; } .side .flagk { grid-column: 1; grid-row: 5; }
+  .side .who { display: none; } .side .step { grid-column: 2; } .side .sum { grid-column: 2; grid-row: 4; }
+}
+</style>
+</head>
+<body>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<div id="setup">
+  <div id="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
+  <div id="sizes" role="group" aria-label="How big"></div>
+  <div id="sides"></div>
+  <div id="go"><button id="chance" class="pt-disc" title="A rival drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="swap" class="pt-disc" title="Swap the sides' fleets" data-ic="shift"></button></div>
+</div>
+<div id="after"></div>
+<p id="hintLine" role="status" hidden></p>
+<script type="module" src="sim/main.js"></script>
+</body>
+</html>

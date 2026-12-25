@@ -8,12 +8,14 @@ export function brawlUrl({ who = null, outfit = null } = {}) {
   const q = new URLSearchParams({ in: 'lms' }); if (who) { q.set('me', who); if (outfit) q.set('wear', JSON.stringify({ gear: outfit.gear, scheme: outfit.scheme, glow: outfit.glow })); }
   return `${new URL('../brawl.html', import.meta.url).href.split('?')[0]}?${q}`;
 }
-export function createBrawlDoor({ me = () => ({}), onClose = () => {}, doc = document } = {}) {
+export const createBrawlDoor = ({ me = () => ({}), ...more } = {}) => createDoor({ id: 'brawl', title: 'Brawl', url: () => brawlUrl(me()), said: 'brawl', ...more });
+// any page of ours over the game: it leaves by sending its parent { [said]: 'leave' } (the battle simulator too, sim-door.js)
+export function createDoor({ id, title, url, said, onClose = () => {}, doc = document }) {
   let frame = null;
-  const told = (e) => { if (frame && e.source === frame.contentWindow && e.data?.brawl === 'leave') door.close(); };
+  const told = (e) => { if (frame && e.source === frame.contentWindow && e.data?.[said] === 'leave') door.close(); };
   const door = {
     open() {
-      if (frame) return; frame = doc.createElement('iframe'); frame.id = 'brawl'; frame.title = 'Brawl'; frame.allow = 'autoplay; vibrate'; frame.src = brawlUrl(me());
+      if (frame) return; frame = doc.createElement('iframe'); frame.id = id; frame.className = 'game-door'; frame.title = title; frame.allow = 'autoplay; vibrate'; frame.src = url();
       doc.defaultView.addEventListener('message', told); doc.body.append(frame); frame.addEventListener('load', () => frame?.contentWindow.focus());
     },
     close() { if (!frame) return; doc.defaultView.removeEventListener('message', told); frame.remove(); frame = null; onClose(); },
