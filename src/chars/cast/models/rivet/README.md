@@ -28,5 +28,5 @@ A stocky undead space raider with long dreadlocks and steel arms in a torn viole
 
 The prompt asked for one mechanical arm; Rodin gave her two.
 
-Known marks: the dreadlocks are one stiff bundle that follows the head. No voice yet (`unvoiced`), no colour map (`paint.png`), so no gear and no
+Known marks: the dreadlocks are one stiff bundle that follows the head. No colour map (`paint.png`), so no gear and no
 commander, and not in Brawl (`guest`).

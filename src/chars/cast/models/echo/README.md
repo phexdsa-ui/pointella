@@ -30,5 +30,5 @@ An oxygen canister hangs a finger's width from her right hand. With the usual 40
 thumb's bones and a dark strip stretched between glove and canister when the arm went up; with 120 000 it stays on her
 thigh (`checkGearStays` in `tests/res-check.js`).
 
-Known marks: a stick-like fold between her brows. No voice yet (`unvoiced`), no colour map (`paint.png`), so no gear and no
+Known marks: a stick-like fold between her brows. No colour map (`paint.png`), so no gear and no
 commander, and not in Brawl (`guest`).

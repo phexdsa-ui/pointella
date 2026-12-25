@@ -93,7 +93,9 @@ Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, F
 defiant edge, written from Phex's story: "she is a princess and psionic. rebelic daughter of the leader of an
 elite human faction").
 
-The four space raiders have none yet: `unvoiced` in `src/chars/cast/rigged.js` says so (it goes when `VOICES` has them).
+The four space raiders (2026-12-24, [characters.md](characters.md)), each with a rasp for the undead: Grimm (very low, hollow, slow and dry,
+Scandinavian), Echo (cool, breathy and quick, American), Viktor (thin, hoarse and mocking, Russian), Rivet (deep, cracked and
+blunt, Northern English).
 
 ## Pages
 

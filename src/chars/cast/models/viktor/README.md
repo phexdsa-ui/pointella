@@ -26,5 +26,5 @@ A tall wiry undead space raider with a knot of black hair in a crimson jacket, t
    four files.
 5. Face points in `face.js` measured on a front view with a grid, looked at with `tests/face-shots.mjs`.
 
-Known marks: Rodin made the scars on his forehead and cheeks into small raised sticks, like staples; his hair is greyer at the back. No voice yet (`unvoiced`), no colour map (`paint.png`), so no gear and no
+Known marks: Rodin made the scars on his forehead and cheeks into small raised sticks, like staples; his hair is greyer at the back. No colour map (`paint.png`), so no gear and no
 commander, and not in Brawl (`guest`).
