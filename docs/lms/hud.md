@@ -128,7 +128,7 @@ What is yours wears a ring of big blue dots with a wave running round it, the do
 higher and faster with white crests, and white points stand outside the ring at every quarter. Phex, 2026-12-25:
 "our fleet marker is way too fat and its filled glow is disturbing"; a thin faint ring was not it either: "clear
 indicator for mine", "same for mine + selected", "some serious animated dot ring, not such thin points". Picked
-from four moving ideas (comets, gears, wave, lock-on): "i like C but with the 90 degree indicators of lockon on
+from four moving ideas ([picture](../mocks/lms/fleet-rings.jpg): comets, gears, wave, lock-on): "i like C but with the 90 degree indicators of lockon on
 top". The mothership "is never selected", so it has the one state.
 
 - The points show on selected fleets only, as in the lock-on idea (**choice**).
