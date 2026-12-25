@@ -341,7 +341,7 @@ function updateSide() {
     dotIcon(ic, f.type);
     disc.querySelector('.n').textContent = f.ships;
     disc.classList.toggle('fast', g.T < f.boostUntil);
-    const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : now.word.toLowerCase();
+    const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
     if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
     disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
   }

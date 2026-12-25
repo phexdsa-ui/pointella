@@ -61,7 +61,7 @@ who is left until you go back to the map.
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
 
 - **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon with its word: Docked, Idle,
-  Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, Lost. The same icons sit on the fleet discs of the map's HUD
+  Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The same icons sit on the fleet discs of the map's HUD
   ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera goes to it.
 - **Round keys** like the HUD's discs, with their word under them; Join is the bright one. The ring on the map has the same words.
 - **Fleets engage**: each charges at the fleet it fights, flies through it and comes round again, its ships trailing behind the
