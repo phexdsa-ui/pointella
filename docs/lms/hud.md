@@ -20,6 +20,7 @@ part with its own files and its own test.
 | Chat | `games/lms/chat.js` (where the open chat sits) |
 | Rings and arcs | `games/lms/ring.js`, `.lms-ring` and `.lms-arc` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
+| What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, lost), the same at the side of the 3D fight |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
 | Test | `tests/test-lms-hud.html` |
 | Pictures | `tests/hud-shots.mjs` |

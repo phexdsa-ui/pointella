@@ -94,7 +94,7 @@ try {
 
   section('in the Wing page');
   const wid = gx.wings.act(token, team, 'You', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }).id;
-  gx.wings.act(bob.token, team, 'Bob', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: bob.token });
+  gx.wings.act(bob.token, team, 'Bob', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: gx.wings.idOf(bob.token) });
   L.net.wing(); await until(() => L.wingView.state.mine?.n === 2, 3000); L.wingToggle(true); await wait(200);
   const mem = () => [...d.querySelectorAll('#wings .wg-members .wg-row')].find((r) => /Bob/.test(r.textContent));
   if (!mem()?.getClientRects().length) await tap(q('#wings [data-tab="mine"]'));
