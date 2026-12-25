@@ -237,6 +237,8 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
   const brawl = diceApkMissing({ read: rd, start: 'games/brawl.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
+  const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));

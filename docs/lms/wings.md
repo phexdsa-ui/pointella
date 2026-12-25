@@ -371,7 +371,9 @@ it came from (`p.found[kind]`); they are carried on a jump.
    aerie"): under the teleporter a row that opens the fighting game
    ([brawl.md](../brawl.md), "In the Aerie") full screen over the board
    (`games/lms/brawl-door.js`). You stay online meanwhile (**choice**: it
-   gives nothing in the galaxy).
+   gives nothing in the galaxy). Above it a row for the **battle simulator**
+   (**Phex**: "i need a battle simulator in the aerie. duel to massbattle",
+   [battles.md](battles.md#the-battle-simulator)).
 6. **Trophies** wired to what earns them: **built**. A **banner** when the
    team takes a prize system (**choice**: on taking it, not after 24 h held,
    so it can't be lost to a clock), a **wreck** when a monster goes down in

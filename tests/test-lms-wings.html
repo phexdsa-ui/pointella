@@ -223,7 +223,7 @@ try {
   check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
   check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
   { // Brawl, over the board (brawl-door.js)
-    const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-brawl .wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
+    const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-fight').closest('.wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
     await tap(q('#aerieBoard .ae-fight')); const s = () => D.frame?.contentWindow?.__brawl, el = (id) => D.frame.contentDocument.getElementById(id), W = D.frame?.ownerDocument.defaultView;
     check('a tap opens Brawl\'s menu full screen over the game', D.isOpen && await until(() => s()?.menu, 60000) && D.frame.getBoundingClientRect().width === W.innerWidth && D.frame.getBoundingClientRect().height === W.innerHeight && D.frame.ownerDocument.elementFromPoint(W.innerWidth / 2, W.innerHeight / 2) === D.frame);
     check('Looks has only the ships there, full screen is the game\'s', el('tabs').children.length === 1 && el('menuFull').hidden && !el('leave').hidden);
