@@ -4,6 +4,6 @@
     <string name="dice_page" translatable="false">games/race.html</string>
     <string name="dice_release" translatable="false">gate-racer</string>
     <string name="dice_apk" translatable="false">pointella-racer.apk</string>
-    <!-- The whole screen, under the camera hole too: the pages keep their controls clear of it (--in-* in ui/brand.css). -->
+    <!-- The whole screen, under the camera hole too: the pages keep their controls clear of it (ui/brand.css). -->
     <bool name="dice_immersive">true</bool>
 </resources>

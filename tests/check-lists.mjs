@@ -273,6 +273,14 @@ export function flavourIconProblems({ gradle, bytes }) {
   check(`the mini-games' apps (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
 }
 
+// ---- Android's XML: no "--" inside a comment, the APK build stops there (2026-12-25) ----
+export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some((m) => m[1].includes('--'));
+{
+  const xml = execFileSync('git', ['ls-files', 'android/*.xml'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean), bad = xml.filter((f) => xmlDashes(readFileSync(join(ROOT, f), 'utf8')));
+  check(`Android's ${xml.length} XML files have no "--" in a comment`, xml.length > 20 && !bad.length, bad.join('\n'));
+  check('self-test: such a comment is caught', xmlDashes('<a/><!-- see --in-t -->') && !xmlDashes('<!-- a - b --><a/><!-- c -->'));
+}
+
 // ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
 // (they made the app 359 MB, and nothing in it opened them: 2026-12-22)
 {
