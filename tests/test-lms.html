@@ -935,7 +935,7 @@ try {
     return n;
   };
   const foe2 = place(g, g.P(8).fleets[0], s4.x + 900, s4.y);
-  const had = [...L.view.selected]; L.view.selected.clear();   // a selected one's is white (tests/test-lms-mark.html)
+  const had = [...L.view.selected]; L.view.selected.clear();   // a selected one's is partly white (tests/test-lms-mark.html)
   const mineBlue = blueNear(s4), foeBlue = blueNear(foe2); had.forEach((id) => L.view.selected.add(id));
   check('your own fleets wear a ring of blue dots, enemies do not', mineBlue > 20 && foeBlue < mineBlue / 4, `${mineBlue} vs ${foeBlue}`);
   foe2.state = 'home';

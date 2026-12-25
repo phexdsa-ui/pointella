@@ -469,8 +469,8 @@ export function createView(canvas, g, opts = {}) {
         if (p.shieldOn) drawShield(ctx, sx, sy, 8, T, domeOf(p));
         continue;
       }
-      // your own: four turning arcs of blue dots (fleet-mark.js), as your fleets have
-      if (p.id === me) drawMark(ctx, sx, sy, shipMarkR(P.z), T);
+      // your own: the ring of blue dots with a wave running round (fleet-mark.js), as your fleets have
+      if (p.id === me) drawMark(ctx, sx, sy, shipMarkR(P.z), T, { waves: 6 });
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
       drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p),
         state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
@@ -588,7 +588,8 @@ export function createView(canvas, g, opts = {}) {
         let ax = f.x, ay = f.y;
         for (const w of f.path) { dottedLine(ax, ay, w.x, w.y, BLUE, { step: 9, size: 1, a: 0.35, off: (T * 3) % 1 }); ax = w.x; ay = w.y; }
       }
-      // your own fleets' mark: turning arcs of dots, white and locked on when selected (fleet-mark.js); at home only then
+      // your own fleets' mark: a ring of dots with a wave running round, white crests and points when selected
+      // (fleet-mark.js); at home only then
       const mine = f.owner === me, picked = view.selected.has(f.id), markR = fleetMarkR(sc, docked);
       if (picked || (mine && !docked)) drawMark(ctx, sx, sy, markR, T, { on: picked, points: !docked });
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
