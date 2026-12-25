@@ -118,7 +118,7 @@ const fp = createFightPage({
 });
 // how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
 const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
-const fps = createFps({ into: meter, info: () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''} · ${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles` : ''; } });
+const fps = createFps({ into: meter, info: () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''}\n${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles` : ''; } });
 // the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
 async function ships(say = false) {
   const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;

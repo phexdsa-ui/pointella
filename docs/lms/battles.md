@@ -103,10 +103,12 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - **Quality** (**Phex**, 2026-12-25: "add an option for higher quality models?"; that it is a switch, and all below, are choices): Normal at
   first, the light ships as on the map. High (in the setup, and a key in the fight): ships near the camera are finer ones, six times the
   triangles and four times the texture's width (a flagship twice both), while those further off stay light, so it shows most in a small fight
-  or zoomed in. At most 50 in the finest mesh and 120 in the middle one (`HIGH` in `games/lms/fight-3d.js`). They are in
+  or zoomed in. At most 50 in the finest mesh and 120 in the middle one (`HIGH` in `games/lms/fight-3d.js`), and fewer the
+  bigger the battle: from 900 ships on 13 and 30, only the really near ones. Phex's phone (2026-12-25, build 518, four sides): Normal 118 fps
+  with 794 ships, High 59 fps with 1,081 ships, 163 of them finer; so Normal stays the default and the crowd rule came. They are in
   `src/ships/game-high/` (53 MB, about 0.5 MB a ship) and come only when High is on, and only for the factions in the fight, about 5 MB
-  each; the fight goes on with the light ones until they are there. A mass battle of four sides then draws 1.0 instead of 0.64 million
-  triangles. The game's own View (fights on the map) stays Normal. Kept on the device.
+  each; the fight goes on with the light ones until they are there. At a phone's
+  pixels a mass battle of four sides then has about 30 finer ships and as many triangles as on Normal, 0.6 million. The game's own View (fights on the map) stays Normal. Kept on the device.
 - **The fight** is a match of the game's own rules (`rules.js`) with nothing in it but these fleets (`games/sim/battle.js`), shown by
   the same 3D page. So what wins here wins there. All fleets are in one battle from the start.
 - **Its own app**, Pointella Battle (**Phex**, 2026-12-25: "pack the simulator in a standalonr apk"): `android/sim`, on the same shell as the
