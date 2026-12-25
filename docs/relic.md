@@ -55,7 +55,7 @@ shape, and the two keys with the plate between them, are choices made while buil
 | `words.js` | everything said: the goods with tales, doubts, answers; the customers, what they like and how they show it |
 | `rules.js` | the day, what they believe, the limit, the patience, the face; no picture; `RULE` has the numbers |
 | `goods.js` | the eight things as 3D models, built from simple shapes |
-| `shop.js` | the shop, the night market, the two people, the camera |
+| `shop.js` | the shop, the night market, the two people, the camera, on the engine's view ([engine.md](engine.md)) |
 | `sounds.js` | the price's tick, the till, the no |
 
 The page (`games/relic.html`) runs a day as one async function, `customer()`. It is laid out as a viewer page
@@ -75,4 +75,4 @@ Jade is not among the customers: he is in dots and has no textured face to read.
 
 A place in the Aerie, prizes that count somewhere else, more goods, customers who come back angry.
 
-Tests: `tests/test-relic.html`.
+Tests: `tests/test-relic.html`; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
