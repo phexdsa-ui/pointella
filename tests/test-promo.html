@@ -187,8 +187,8 @@ try {
   check('tap pause: the shot stops, its clock held', !st().playing && st().t === t1 && hero().performance.now() === c1 && hero().__clock.mode === 'hold');
   check('the button now says Play', pd().getElementById('play').getAttribute('aria-label') === 'Play', JSON.stringify({ ...st(), ctl: pd().getElementById('ctl').className, play: pd().getElementById('play').getAttribute('aria-label') }));
   await tap(pd().getElementById('play'));
-  await wait(400);
-  check('tap play: it goes on', st().playing && st().t > t1 && hero().__clock.mode === 'run');
+  // a slow computer (GitHub's) needs more than 400 ms for the next frame of this heavy shot
+  check('tap play: it goes on', await until(() => st().playing && st().t > t1 && hero().__clock.mode === 'run', 5000), JSON.stringify({ ...st(), t1, clock: hero().__clock.mode }));
   check('the end card', await until(() => st().id === 'end', 30000) && pd().querySelector('#card .sub').textContent.includes('pointella/lms'));
   check('at the end the controls stay, Play to go again', await until(() => st().ended, 15000) && !pd().getElementById('ctl').classList.contains('away') && pd().getElementById('play').getAttribute('aria-label') === 'Play', JSON.stringify({ ...st(), ctl: pd().getElementById('ctl').className, play: pd().getElementById('play').getAttribute('aria-label') }));
   await tap(pd().getElementById('again'));

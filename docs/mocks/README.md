@@ -157,5 +157,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
+- [fleet-rings.jpg](lms/fleet-rings.jpg): four animated rings for your own fleets and mothership
+  ([../lms/hud.md](../lms/hud.md), "Your marks on the map"). Phex picked C with the outside points of D. Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.

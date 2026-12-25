@@ -121,6 +121,23 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
 - The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
+## Your marks on the map
+
+What is yours wears a ring of big blue dots with a wave running round it, the dots swelling as it passes
+(`games/lms/fleet-mark.js`): each of your fleets out on the map, and your mothership. A selected fleet's wave is
+higher and faster with white crests, and white points stand outside the ring at every quarter. Phex, 2026-12-25:
+"our fleet marker is way too fat and its filled glow is disturbing"; a thin faint ring was not it either: "clear
+indicator for mine", "same for mine + selected", "some serious animated dot ring, not such thin points". Picked
+from four moving ideas ([picture](../mocks/lms/fleet-rings.jpg): comets, gears, wave, lock-on): "i like C but with the 90 degree indicators of lockon on
+top". The mothership "is never selected", so it has the one state.
+
+- The points show on selected fleets only, as in the lock-on idea (**choice**).
+- Nothing is filled, so the ships and the ground show.
+- A fleet's number stands above its ring, its flagship's icon and the mothership's "You" below, clear of the
+  dots (**choice**).
+- At home only a selected fleet has a mark, small and without points (**choice**).
+- Test: `tests/test-lms-mark.html`.
+
 ## The camera hole
 
 The map and the grounds of the full screen pages go to the very edge of the screen, under the camera hole;

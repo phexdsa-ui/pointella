@@ -19,6 +19,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
   music permission. Before Android 10 a saved song stays in the app's own folder, where music apps don't see it.
+- Last Man Standing's rings of dots round your fleets and mothership ([lms/hud.md](lms/hud.md)): not tried on a phone.
 - Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): on a phone it stuttered while the start screen loaded; it now
