@@ -11,6 +11,9 @@ against the code, and what was closed is noted under [Solved](#solved).
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
   the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places.
+- Last Man Standing's events ([lms/events.md](lms/events.md)): not tried on a phone (the time picker there). No push message when the game is shut:
+  who is not playing finds the mail later. The list for everybody is empty: Phex's first event goes in `games/lms/calendar.js`. Confirm the
+  choices marked there.
 - Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
   address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.

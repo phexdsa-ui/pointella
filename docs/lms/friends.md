@@ -7,7 +7,7 @@ below are the plan's suggestions Phex took with that; what was added while build
 | --- | --- |
 | Rules, lists, who may see what | `server/lms/social.js` |
 | Messages | `people` and `person` in `server/lms/match.js`, `net.people` in `games/lms/net.js` |
-| The page | `games/lms/people-view.js` (`#people`), tabs Mail ([mail.md](mail.md)), Friends, Blocked, You ([people.md](people.md)) |
+| The page | `games/lms/people-view.js` (`#people`), tabs Mail ([mail.md](mail.md)), Events ([events.md](events.md)), Friends, Blocked, You ([people.md](people.md)) |
 | Tests | `server/test/social.test.js`, `tests/test-lms-friends.html` |
 
 ## Friends

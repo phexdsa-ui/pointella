@@ -1264,7 +1264,8 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'erase' ? conn.erase() : conn.recover(m.code)) : false), onCopy: copyText,
+const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : conn.recover(m.code)) : false), onCopy: copyText,
+  here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
 const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
@@ -1433,8 +1434,8 @@ function wingToggle(on = !wingView.isOpen) {
   if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
 }
 // ✉: the mail, the friends and you (people-view.js); a dot while there is something unread
-function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? `Mail and friends: ${n} new` : 'Mail and friends'; placeCard.mail(!!net); }
-$('cam-mail').addEventListener('click', () => peopleView.open(peopleView.asks && !peopleView.unread ? 'friends' : 'mail'));
+function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks + peopleView.events; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? `Mail, events and friends: ${n} new` : 'Mail, events and friends'; placeCard.mail(!!net); }
+$('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
 $('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
@@ -1956,9 +1957,10 @@ function openNet() {
       if (peopleView.asks > was) hint(`${m.asks.at(-1).name} wants to be your friend`, 4000);
     },
     onPerson: (m) => peopleView.took(m),
-    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(`:mail: Mail from ${m.got.name}`, 3000); },
+    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(m.got.starts ? `:date: ${m.got.starts} starts now` : `:mail: Mail from ${m.got.name}`, m.got.starts ? 6000 : 3000); },
+    onCalendar(m) { peopleView.calendar(m); mailShow(); },
     onMailed: (to) => peopleView.mailed(to),
-    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); mailShow(); openNet(); showLobby(); hint('Your data is deleted: you are new here', 4000); },
+    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); mailShow(); openNet(); showLobby(); hint('Your data is deleted: you are new here', 4000); },
     onReported(n) { if (peopleView.isOpen) peopleView.say('Thank you: the report is sent'); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name

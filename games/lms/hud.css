@@ -937,4 +937,16 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people .at { padding: 7px 12px; }
 /* the count sits in the tab's corner, so the icon keeps its place */
 #people .pt-tab { position: relative; }
-#people .pt-tab b { position: absolute; right: 6px; top: 6px; margin: 0; }
+#people .pt-tab b { position: absolute; right: 3px; top: 3px; margin: 0; }
+/* the events (docs/lms/events.md, event-list.js) */
+#people .pp-events > *, #people .pp-new-event > * { flex-shrink: 0; }
+#people .ev-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--rim-strong); background: var(--night-800); }
+#people .ev-card .ti { width: 24px; height: 24px; flex: none; }
+#people .ev-name { flex: 1; min-width: 0; font: 400 16px/1.2 var(--font-display); overflow-wrap: anywhere; }
+#people .ev-in { font: 400 14px/1.2 var(--font-display); color: var(--mood-amber); }
+#people .ev-in.on { color: var(--mood-mint); }
+#people .ev-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink-muted); }
+#people .ev-by { align-self: flex-start; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--dot-soft); font: inherit; }
+#people p.ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#people .pp-new-event > input { flex: 0 0 auto; }
+#people .ev-at { color-scheme: dark; }

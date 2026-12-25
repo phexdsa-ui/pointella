@@ -193,6 +193,7 @@ export const SHAPES = {
   // ---- your picture ----
   photo: I('You', 'Take a photo', '📷', [['sky', (d) => d.rr(8, 28, 84, 58, 12)], ['ink', (d) => d.c(50, 57, 18)], ['dot', (d) => d.c(50, 57, 10)]], { was: '📷 emoji' }),
   pick: I('You', 'A picture from the phone', '🖼', [['lilac', (d) => d.rr(10, 16, 80, 68, 10)], ['mint', (d) => d.p([[16, 78], [42, 46], [62, 66], [72, 56], [86, 78]])], ['amber', (d) => d.c(70, 34, 8)]], { was: '🖼 emoji' }),
+  date: I('You', 'Events', 'the events', [['peri', (d) => d.rr(10, 16, 80, 74, 12)], ['amber', (d) => { d.r(24, 6, 10, 18); d.r(66, 6, 10, 18); }], ['ink', (d) => { d.c(32, 52, 6); d.c(52, 52, 6); d.c(72, 52, 6); d.c(32, 72, 6); }], ['rose', (d) => d.c(54, 73, 9)]]),
   mail: I('You', 'Mail', 'the mail', [['dot', (d) => d.rr(8, 24, 84, 56, 10)], ['ink', (d) => d.l([[14, 32], [50, 58], [86, 32]], 7)], ['rose', (d) => d.c(84, 22, 11)]]),
   friend: I('You', 'Friends', 'the People page, add a friend', [['dot', (d) => person(d, 36, 54, 1.4)], ['mint', (d) => person(d, 72, 62, 1)], ['rose', (d) => { d.c(66, 18, 8); d.c(80, 18, 8); d.p([[59, 22], [87, 22], [73, 38]]); }]]),
   blocked: I('You', 'Blocked', 'the blacklist, block someone', [['steel', (d) => person(d, 50, 54, 1.2)], ['bad', (d) => { d.o(50, 50, 40, 8); d.l([[23, 77], [77, 23]], 8); }]]),

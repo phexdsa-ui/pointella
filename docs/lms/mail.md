@@ -13,8 +13,8 @@ below are the plan's suggestions Phex took with that; what was added while build
 
 ## Where it is
 
-The Mail disc stands with the galaxy and station discs while you play online. A rose dot says there is unread mail or a
-friend's request. It opens the People page: Mail, Friends, Blocked, You. A new mail also says so in a pill over the map.
+The Mail disc stands with the galaxy and station discs while you play online. A rose dot says there is unread mail, a
+friend's request or an event without your answer. It opens the People page: Mail, Events ([events.md](events.md)), Friends, Blocked, You. A new mail also says so in a pill over the map.
 A phone on its side lays the discs out in two columns from the fourth on (**choice**), or they would run into the chat.
 
 ## Four kinds of mail
@@ -42,7 +42,7 @@ The card of a spot has a Mail key that starts a mail with it.
 ## What is kept, and Delete my data
 
 The You tab says it in plain words: name and number, team, Wing, bank, looks, buildings, when you were last here, friends
-and blocked list, mail. No email address, phone number or password. Mail is not encrypted against whoever runs the
+and blocked list, mail, answers to events. No email address, phone number or password. Mail is not encrypted against whoever runs the
 server. A change to what the server keeps changes that text in the same pull request.
 
 "Delete my data" takes a second tap. The server forgets the player, their mail, friends, Wing seat, bank and looks; a

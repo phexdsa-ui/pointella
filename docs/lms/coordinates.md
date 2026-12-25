@@ -67,4 +67,3 @@ there, ✕ forgets it.
 ## Not built
 
 - By the minimap the plan had the numbers of the middle of the view: left out, there is no room on small phones.
-- Events with a place are a later step of the plan.

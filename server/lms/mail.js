@@ -7,6 +7,7 @@
 //                                re: the start of what is answered. { ok, why, to: token or null }
 //   mail.wing(token, tag, tokens, text)    a Wing's founder or steward to its members; { ok, why, to: tokens }
 //   mail.report(token, line)     the game to someone who is away: lines gather in one mail until it is read
+//   mail.event(id, e, text)     about an event (events.js); mail.invite(token, id, e): a friend asks someone to come; false: their box is full
 //   mail.act(token, m)           m: { do: read | keep | del, n } · { do: only, on }; { ok, why }
 //   mail.view(token)             { list, unread, only }: newest first
 //   mail.sweep()                 mails past their time go
@@ -77,6 +78,8 @@ export function createMail({ disk = null, people, social, now = () => Date.now()
       last.lines = [...last.lines, [now(), line]].slice(-MAIL.lines); last.at = now(); keep(p.id, last);
       return true;
     },
+    event: (id, e, text) => put(id, { kind: 'event', from: null, name: '', title: e.title, ev: e.id, text: [text, e.place].filter(Boolean).join(' ') }),
+    invite(token, id, e) { const me = people.touch(token); return put(id, { kind: 'player', from: me.id, name: me.name, title: e.title, ev: e.id, text: [`Come to "${e.title}"`, e.place].filter(Boolean).join(' · ') }); },
     act(token, m) {
       const p = people.touch(token), s = state(p.id);
       if (m.do === 'only') { s.only = !!m.on; keepState(p.id); return { ok: true }; }

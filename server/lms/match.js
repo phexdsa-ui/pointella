@@ -58,8 +58,9 @@ import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createPeople } from './people.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
-import { NEWS } from '../../games/lms/calendar.js';
-import { sectorCodes, longText } from '../../games/lms/places.js';
+import { createEvents } from './events.js';
+import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
+import { sectorCodes, longText, findPlaces } from '../../games/lms/places.js';
 import { STRUCT } from '../../games/lms/build.js';
 import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, winOwn, LOOT, RARITY } from '../../games/lms/treasure.js';
 import { nearHall } from '../../games/lms/hall.js';
@@ -307,7 +308,7 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, news = NEWS } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, news = NEWS, calendar = CALENDAR } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
@@ -326,10 +327,14 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const tellMail = (token, more = {}) => socks.get(token)?.({ t: 'mail', kept: !!people, ...mail?.view(token), ...more });
   const codes = gx ? sectorCodes(gx.gal) : [];
   const sysName = (sys, x, y) => longText({ name: gx.gal.systems[sys].name, code: codes[sys], x, y });
+  // the events (events.js, docs/lms/events.md); a place someone typed, as the game writes it: a system is needed
+  const placeOf = (text) => { const p = gx && findPlaces(text.toUpperCase(), codes)[0]; return p && p.sys !== null ? sysName(p.sys, p.x ?? undefined, p.y ?? undefined) : null; };
+  const events = people && createEvents({ disk, people, social, mail, wings: () => gx?.wings ?? null, placeOf, now, calendar });
+  const tellEvents = (token, more = {}) => socks.get(token)?.({ t: 'calendar', kept: !!people, ...events?.view(token), ...more });
   // what happened while someone was away: only for who is not here now
   const away = (token, line) => { if (mail && token && !socks.has(token)) mail.report(token, line); };
   const AWAY_MS = 14 * 86400000;   // a team's news goes to people who played in the last two weeks (choice)
-  let sweepIn = 0;
+  let sweepIn = 0, startIn = 0;
   let saveIn = SAVE_S, tries = 0, triesIn = 60;   // tries: recovery codes typed on all phones in this minute
   const save = () => { if (disk && gx) disk.put('galaxy', gx.seed, gx.copy(matches)); };
   const opened = unseal && ((data) => (people ? people.renewed(unseal(data)) : unseal(data)));   // a copy from a phone may hold keys that are worth nothing any more
@@ -546,6 +551,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }) }),
     step(dt) {
       triesIn -= dt; if (triesIn <= 0) { triesIn = 60; tries = 0; }
+      if (events && (startIn -= dt) <= 0) { startIn = 5; for (const [t, title] of events.due()) { tellMail(t, { got: { starts: title } }); tellEvents(t); } }
       if (mail && (sweepIn -= dt) <= 0) { sweepIn = 3600; mail.sweep(); }
       saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
@@ -815,12 +821,21 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           }
           const r = mail.act(token, m); if (!r.ok) no(r.why); tellMail(token);
         },
+        // the events (events.js): do undefined asks for them, else make, answer, invite, cancel
+        calendar(m) {
+          if (!people) { say({ t: 'calendar', kept: false }); return; }
+          if (m.do === undefined) { tellEvents(token); return; }
+          const r = events.act(token, m);
+          if (!r.ok) { say({ t: 'no', name: 'calendar', why: r.why }); return; }
+          for (const t of new Set([token, ...r.touched])) tellEvents(t, t === token && { done: m.do, ...(r.said && { said: r.said }) });
+          for (const t of r.mailed ?? []) tellMail(t, { got: { name: people.of(token).name } });
+        },
         // everything the server has of this person goes, now (docs/lms/mail.md, "What is kept")
         erase(m) {
           if (!people || m.sure !== true) return;
           const id = people.of(token)?.id, was = token;
           watching?.unwatch(send); watching = null; match?.leave(was);
-          if (id) { mail.erase(id); social.erase(id); }
+          if (id) { mail.erase(id); social.erase(id); events.erase(id); }
           const told = gx?.erase(was) ?? [];
           people.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
           for (const x of matches) x.gone(was);
@@ -867,7 +882,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);
-        if (people?.of(token)) { tellPeople(token); tellMail(token); }   // who waits for an answer
+        if (people?.of(token)) { tellPeople(token); tellMail(token); tellEvents(token); }   // who waits for an answer
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
         const was = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
