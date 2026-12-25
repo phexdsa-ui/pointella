@@ -5,7 +5,7 @@
 //   view.setRacers([{ piece, colour }])     the ships, yours first; view.setHero(root): a better model of yours (nose to +z)
 //   view.happen(event, race)                a tick's event: bursts, lit gates, the jump
 //   view.update(race, f, dt, { orbit })     f: how far between two ticks; orbit: the camera goes round your ship (the start)
-//   view.size(w, h, px), view.scene, view.camera, view.seen (tests)
+//   view.size(w, h, px), view.scene, view.camera, view.uScale, view.uT (what dots need: how big, and the time), view.seen (tests)
 import * as THREE from 'three';
 import { FIELD, seeded } from './course.js';
 import { loadPiece, pieceMesh, lampDir } from './models.js';
@@ -120,7 +120,7 @@ export function createView(course) {
 
   // ---- the ships ----
   let ships = [], hero = null;
-  const V = { scene, camera, seen: { track: 0, bursts: 0, jumps: 0, pieces: 0 }, jump: 0 };
+  const V = { scene, camera, uScale, uT, seen: { track: 0, bursts: 0, jumps: 0, pieces: 0 }, jump: 0 };
   V.dress = () => Promise.all(tracks.flatMap((K) => K.place.along.map(async (P) => {
     try {
       const mesh = pieceMesh(await loadPiece(P.id), { colour: P.colour, beast: P.beast, own: P.own, haze: K.place.high.map((v) => v * 1.4), fade: 0.0022 }); mesh.scale.setScalar(P.size); mesh.P = P; stand(mesh, K.T.at(P.s), P.x, P.y, P.turn); K.group.add(mesh); K.pieces.push(mesh); V.seen.pieces++;
