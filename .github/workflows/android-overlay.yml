@@ -54,7 +54,7 @@ jobs:
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
-          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 origin "$GITHUB_SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
           git checkout -q FETCH_HEAD
 
       - uses: actions/setup-java@v5

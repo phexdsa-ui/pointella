@@ -7,7 +7,7 @@ How to write a test page is in [CLAUDE.md](../CLAUDE.md) ("Tests are a must"). T
 `.github/workflows/browser-tests.yml` runs the pages in headless Chromium:
 
 - **A pull request** runs the pages its changed files reach. A change to the runner or its workflow runs every page.
-  Each machine's download of the repo gets 5 minutes and three tries, because it sometimes hangs.
+  Each machine's download of the repo gets 5 minutes and three tries, because it sometimes hangs (so in every workflow; `check-lists.mjs` says).
 - **Every night** at 01:17 UTC every page runs on `main`, so a failure nobody touched shows by morning. A red night is
   fixed or written into [gaps.md](gaps.md) before the next release.
 - **By hand**: Actions, "Browser tests", Run workflow (the whole suite on any branch), for example before a release.
