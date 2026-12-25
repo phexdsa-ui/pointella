@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { GAME_APPS } from './game-apps.mjs';
 
 export const STAY = 1e6;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -24,8 +25,11 @@ const SKIP = new Set(['build', '.gradle', 'test']);
 const walk = (root, dir = '') => (existsSync(join(root, dir)) ? readdirSync(join(root, dir), { withFileTypes: true }) : [])
   .flatMap((e) => (e.isDirectory() ? (SKIP.has(e.name) ? [] : walk(root, `${dir}${e.name}/`)) : [`${dir}${e.name}`]));
 
+// the module an app is built from: its own, or android/games for a mini-game (one flavour each)
+export const moduleOf = (app) => (GAME_APPS[app] ? 'games' : app);
+
 export function nativeId(android, app) {
-  const files = ['build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', ...walk(android, `${app}/`), ...walk(android, 'shell/')].filter((f) => existsSync(join(android, f))).sort();
+  const files = ['build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', ...walk(android, `${moduleOf(app)}/`), ...walk(android, 'shell/')].filter((f) => existsSync(join(android, f))).sort();
   return sha(files.map((f) => `${f} ${sha(readFileSync(join(android, f)))}\n`).join(''));
 }
 

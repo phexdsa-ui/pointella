@@ -49,3 +49,7 @@ Everything below except the idea is a choice made while building, for Phex to co
 ## Later, if wanted
 
 More courses, a ghost of your best race, weapons, a place in Last Man Standing's Aerie, racing online.
+
+## Its app
+
+It is an Android app of its own too, Pointella Racer: [game-apps.md](game-apps.md).

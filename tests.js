@@ -43,6 +43,10 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  {
+    file: 'tests/test-game-apps.html', title: 'The mini-games as apps', group: 'games', limit: 480000,
+    about: 'Brawl, Gate Racer and Relic dealer as apps: no full screen key, clear of the camera hole, the update bubble only between games.',
+  },
   { file: 'tests/test-relic-view.html', title: 'Relic dealer on the engine', group: 'games', limit: 420000, about: 'Relic dealer (games/relic.html) on the engine (docs/engine.md): the graphics memory taken and given back, the very same picture with what the relics mirror; the customer\'s patience stands meanwhile and the deal goes on; fewer pixels on a slow phone, only the frames of a deal count.' },
   { file: 'tests/test-ships-view.html', title: 'Ships page on the engine', group: 'resources', limit: 240000, about: 'The ships page (games/ships.html) on the engine (docs/engine.md): the graphics memory taken and given back, the very same picture with what polished metal mirrors, also for a ship kept for later; Battle and Play all stand still meanwhile; fewer pixels on a slow phone, but not with the full model on show.' },
   { file: 'tests/test-lms-people.html', title: 'LMS your player', group: 'lms', limit: 120000, about: 'Who you are for the server (games/lms/people-view.js, server/lms/people.js, docs/lms/people.md), with touches: your name and number, a recovery code, the same person on a phone that lost everything, wrong codes, an old key replaced, a server that keeps no players.' },

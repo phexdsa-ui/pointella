@@ -1,0 +1,97 @@
+// The mini-games that are Android apps of their own (docs/game-apps.md), one line each, and what goes into each app.
+// A new one: its entry here, its folder android/games/src/<id>/ (dice.xml, its icons), its flavour in
+// android/games/build.gradle.kts and its lines in .github/workflows/android-overlay.yml; tests/check-lists.mjs names what is missing.
+//
+//   GAME_APPS[id]   { name, page, release, apk, files, bundles, about }
+//     files     what the page loads by a name built at run time, from the repo's top (* inside a folder): models, pictures, sounds.
+//               Its scripts, style sheets and fonts are found by themselves: appFiles follows every import
+//     bundles   which of them leave the APK and are downloaded once (res-bundles.mjs says how an entry reads)
+//   appFiles(root, id)  -> every file of that app, from the repo's top
+//
+//   node android/tools/game-apps.mjs <id> <repo> <web dir>    copies them there (run by the build)
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { dirname, join, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkWeb } from './check-web.mjs';
+import { RIGGED } from '../../src/chars/cast/rigged.js';
+import { FLEETS } from '../../games/lms/fleets.js';
+import { FIRST, DEALER, PEOPLE, relicLines } from '../../games/relic/words.js';
+import { hasVoice, lineKey } from '../../src/chars/voice.js';
+
+const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
+const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
+const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
+const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html
+const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
+const along = [...readFileSync(new URL('../../games/race/view.js', import.meta.url), 'utf8').matchAll(/\{ id: '([\w-]+)', s: /g)].map((m) => m[1]); // what stands along the track
+const sellers = [...new Set([DEALER, FIRST, ...Object.keys(PEOPLE)])], lines = relicLines(); // only what they say in this game, not every line they have
+const said = (id) => [`src/chars/voices/${id}/mouth.json`, ...[...new Set(lines[id] ?? [])].filter((t) => hasVoice(id, t)).map((t) => `src/chars/voices/${id}/${lineKey(t)}.ogg`)];
+
+export const GAME_APPS = {
+  brawl: {
+    name: 'Pointella Brawl', page: 'games/brawl.html', release: 'brawl', apk: 'pointella-brawl.apk',
+    about: 'The fighting game: ten fighters, eleven fleets for the hypers.',
+    files: ['games/brawl/art/*.webp', 'src/chars/gear/models/*.glb', 'src/chars/moves/more.bin',
+      ...fighters.flatMap((id) => [...person(id), `src/chars/cast/models/${id}/paint.png`, `src/chars/gear/portraits/${id}.jpg`]),
+      ...Object.values(FLEETS).flatMap((f) => [f.ms, ...f.fleet, ...FLAGS.map((x) => `${f.flags}-${x}`)]).flatMap(light)],
+    bundles: [
+      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/more.bin'] },
+      { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png'] },
+      { id: 'ships', title: '', files: ['src/ships/game/*'] },
+    ],
+  },
+  race: {
+    name: 'Pointella Racer', page: 'games/race.html', release: 'gate-racer', apk: 'pointella-racer.apk',
+    about: 'Gate Racer: six ships, three laps, gates that push and rifts to shorter ways.',
+    files: ['media/music/rift.mp3', ...[...darts, ...along].flatMap(light), ...darts.flatMap((id) => [`src/ships/models/${id}/${id}.glb`, `src/ships/models/${id}/${id}-low.glb`])],
+    bundles: [
+      { id: 'ships', title: 'the ships', files: ['src/ships/game/*', 'src/ships/models/*/*.glb'] },
+      { id: 'music', title: '', files: ['media/music/*.mp3'] },
+    ],
+  },
+  relic: {
+    name: 'Relic Dealer', page: 'games/relic.html', release: 'relic-dealer', apk: 'pointella-relic.apk',
+    about: 'Ivan sells junk as ancient treasure: bluff your customers through the day.',
+    files: ['media/music/chill.mp3', 'src/chars/moves/more.bin', ...sellers.flatMap((id) => [...person(id), ...said(id)])],
+    bundles: [
+      { id: 'people', title: 'Ivan and his customers', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/more.bin'] },
+      { id: 'music', title: '', files: ['media/music/*.mp3'] },
+    ],
+  },
+};
+
+const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const ALWAYS = ['ui/update-bubble.css']; // the update bubble's look (games/game-app.js adds it when it is needed)
+
+// style sheets of a page, and the fonts and pictures they name
+function styles(root, page) {
+  const out = new Set(), at = (f, rel) => posix.join(posix.dirname(f), rel.split(/[?#]/)[0]);
+  const css = (f) => { if (out.has(f)) return; out.add(f); for (const m of readFileSync(join(root, f), 'utf8').matchAll(/url\(\s*['"]?(\.[^'")]+)['"]?\s*\)/g)) out.add(at(f, m[1])); };
+  for (const m of readFileSync(join(root, page), 'utf8').matchAll(/<link\b[^>]*\bhref=["']([^"':]+\.css)["']/g)) css(at(page, m[1]));
+  for (const f of ALWAYS) css(f);
+  return [...out];
+}
+
+export function appFiles(root, id) {
+  const A = GAME_APPS[id], { missing, files } = checkWeb(root, [A.page]);
+  if (missing.length) throw new Error(`${id}: ${missing.map((m) => `${m.file} (wanted by ${m.by})`).join(', ')}`);
+  const named = A.files.flatMap((f) => {
+    if (!f.includes('*')) return [f];
+    const dir = posix.dirname(f), [a, b] = posix.basename(f).split('*'), hit = readdirSync(join(root, dir)).filter((n) => n.startsWith(a) && n.endsWith(b));
+    if (!hit.length) throw new Error(`${id}: nothing is ${f}`);
+    return hit.map((n) => `${dir}/${n}`);
+  });
+  const all = [...new Set([A.page, ...files, ...styles(root, A.page), ...named])].sort(), gone = all.filter((f) => !existsSync(join(root, f)));
+  if (gone.length) throw new Error(`${id}: not in the repo: ${gone.join(', ')}`);
+  return all;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [id, root = TOP, web] = process.argv.slice(2);
+  if (!GAME_APPS[id] || !web) { console.error(`usage: node game-apps.mjs <${Object.keys(GAME_APPS).join('|')}> <repo> <web dir>`); process.exit(2); }
+  rmSync(web, { recursive: true, force: true }); mkdirSync(web, { recursive: true });
+  const files = appFiles(root, id);
+  for (const f of files) cpSync(join(root, f), join(web, f));
+  if (existsSync(join(root, 'android/vendor'))) cpSync(join(root, 'android/vendor'), join(web, 'vendor'), { recursive: true }); // three.js, offline (fetch-vendor.sh)
+  console.log(`${GAME_APPS[id].name}: ${files.length} files`);
+}

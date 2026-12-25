@@ -10,10 +10,8 @@
      left asks right      asks: help asks, right of the camera discs
      low  low  right      low: the chat line at the left, the skills in the middle of the screen
    (upright: the chat line and the skills on a row each. Phex: "put the chat bottom left and the minimap top right") */
-/* the camera hole's strip: what the browser says, or the app (Cutout.java sets --cut-*). Grounds and the map go
-   under it, buttons and text stay clear of it (insets() in hud.js reads the same from #hud's padding) */
-:root { --in-l: max(env(safe-area-inset-left, 0px), var(--cut-l, 0px)); --in-r: max(env(safe-area-inset-right, 0px), var(--cut-r, 0px));
-  --in-t: max(env(safe-area-inset-top, 0px), var(--cut-t, 0px)); --in-b: max(env(safe-area-inset-bottom, 0px), var(--cut-b, 0px)); }
+/* --in-*: the camera hole's strip (ui/brand.css). Grounds and the map go under it, buttons and text stay clear of it
+   (insets() in hud.js reads the same from #hud's padding) */
 #hud { position: fixed; inset: 0; box-sizing: border-box; pointer-events: none; display: grid; gap: 6px 10px;
   /* the sides: right up to the edge (Phex drew the fleets onto it), or to the camera's strip where there is one */
   padding: max(6px, var(--in-t)) max(8px, var(--in-r)) max(8px, var(--in-b)) max(8px, var(--in-l));

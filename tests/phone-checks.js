@@ -14,6 +14,7 @@ const AWAY = ['Open it and wait until the picture is there.', 'Switch to another
 const onEngine = (id, title, page) => ({ id: `engine-${id}`, group: 'Back from another app', title, page, steps: AWAY, ask: BACK, gap: ENGINE });
 
 export const CHECKS = [
+  { id: 'game-apps', group: 'Games', title: 'The mini-games as apps', page: '', steps: ['On the start page, under Games, install the Brawl, Racer or Relic app.', 'Open it online and wait until it has played one game.', 'After a few minutes turn flight mode on, close it and open it again.'], ask: 'Does it play without a connection, and are all buttons clear of the camera hole?', gap: 'The mini-games\' apps' },
   onEngine('brawl', 'Brawl', 'games/brawl.html'),
   onEngine('rigged', 'Characters', 'games/rigged.html'),
   onEngine('race', 'Gate Racer', 'games/race.html'),

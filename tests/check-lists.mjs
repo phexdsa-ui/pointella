@@ -11,7 +11,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,6 +22,7 @@ import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
+import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { takeOut, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
@@ -248,6 +249,28 @@ export function flavourIconProblems({ gradle, bytes }) {
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
+}
+
+// ---- the mini-games' own apps (android/games, docs/game-apps.md): each is complete, and its big files leave the APK ----
+{
+  const read = (f) => { try { return readFileSync(join(ROOT, f), 'utf8'); } catch { return ''; } };
+  const gradle = read('android/games/build.gradle.kts'), ci = read('.github/workflows/android-overlay.yml'), bad = [], seen = new Map();
+  for (const [id, A] of Object.entries(GAME_APPS)) {
+    let files = []; try { files = appFiles(ROOT, id); } catch (e) { bad.push(e.message); continue; }
+    const res = A.bundles.map((b) => b.files.map(globRe)), big = files.filter((f) => /\.(glb|mp3)$/.test(f) || statSync(join(ROOT, f)).size > 1e6);
+    for (const f of big) if (!res.some((r) => r.some((x) => x.test(f)))) bad.push(`${id}: ${f} stays in the APK`);
+    for (const [i, r] of res.entries()) if (!files.some((f) => r.some((x) => x.test(f)))) bad.push(`${id}: its bundle ${A.bundles[i].id} is empty`);
+    const xml = read(`android/games/src/${id}/res/values/dice.xml`), said = (n) => new RegExp(`name="${n}"[^>]*>([^<]+)<`).exec(xml)?.[1];
+    for (const [n, v] of [['dice_page', A.page], ['dice_release', A.release], ['dice_apk', A.apk]]) if (said(n) !== v) bad.push(`${id}: ${n} is ${said(n)}, not ${v}`);
+    if (!gradle.includes(`"${id}" to "${A.name}"`)) bad.push(`${id}: not in android/games/build.gradle.kts as ${A.name}`);
+    if (!ci.includes(`game ${id} ${A.release} ${A.apk} "${A.name}"`)) bad.push(`${id}: the workflow does not publish it as ${A.release}, ${A.apk}, ${A.name}`);
+    if (!home?.FEATURED?.some?.((f) => f.apks?.some((a) => a.release === A.release && a.asset === A.apk))) bad.push(`${id}: no link to its app in home.js`);
+    for (const dpi of ICON_DENSITIES) for (const n of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
+      const f = `android/games/src/${id}/res/mipmap-${dpi}/${n}`, b = existsSync(join(ROOT, f)) ? createHash('sha256').update(readFileSync(join(ROOT, f))).digest('hex') : null;
+      if (!b) bad.push(`${id} has no mipmap-${dpi}/${n}`); else if (seen.has(b)) bad.push(`${f} is the same as ${seen.get(b)}`); seen.set(b, f);
+    }
+  }
+  check(`the mini-games' apps (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
 }
 
 // ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
