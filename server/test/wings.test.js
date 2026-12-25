@@ -323,7 +323,7 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   run(0.2);
   const annPid = m0().seats.get(ann.token).pid;
   assert.ok(bob.got.some((x) => x.t === 'seat' && x.pid === annPid && x.deco), 'Bob sees what Ann wears');
-  ann.say({ t: 'treasure', do: 'buy', id: 'crown-gold' });
+  ann.say({ t: 'treasure', do: 'buy', id: a.id === 'crown-gold' ? 'halo-gold' : 'crown-gold' });   // one the treasure did not hold: a look you have is refused for that
   assert.match(ann.last('no').why, /dust/, 'a look for dust needs 10');
   const copy = JSON.parse(JSON.stringify(gx.copy(lobby.matches)));
   const g2 = createGalaxy({ seed: 1 }); g2.take(copy);
