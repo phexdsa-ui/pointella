@@ -9,7 +9,6 @@ export default {
     eyes: [[-0.134, 0.206, -0.254, 0.204, 0.24, 0.18], [0.13, 0.216, 0.244, 0.214, 0.244, 0.191]],
   },
   moods: {
-    joy: {smile: 0.75},
     fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
   },
 };

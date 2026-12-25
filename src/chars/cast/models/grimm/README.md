@@ -29,5 +29,5 @@ A huge bald undead space raider with a grey beard in a hazard-yellow salvage ves
 His lips were shut in the picture, which tears when the jaw opens: a small dark gap was painted between them before
 Rodin saw it.
 
-Known marks: the neck ring is stiff, so his chin comes close to it when he looks down. No voice yet (`unvoiced`), no colour map (`paint.png`), so no gear and no
+Known marks: the neck ring is stiff, so his chin comes close to it when he looks down. No colour map (`paint.png`), so no gear and no
 commander, and not in Brawl (`guest`).
