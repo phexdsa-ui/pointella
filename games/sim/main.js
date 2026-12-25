@@ -4,6 +4,7 @@
 import { FLAGS, RULES, TEAMS, TYPE_IDS, TYPES } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
 import { dotIcon, dotIcons } from '../lms/icons.js';
+import { createFps } from '../../ui/fps.js';
 import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
@@ -115,6 +116,9 @@ const fp = createFightPage({
   ],
   onLeave: () => { $('setup').hidden = false; },
 });
+// how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
+const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
+const fps = createFps({ into: meter, info: () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''} · ${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles` : ''; } });
 // the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
 async function ships(say = false) {
   const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;
@@ -130,10 +134,12 @@ async function start() {
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
 function tick(now) {
-  requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) return;
+  requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) { fps.pause(); return; }
+  const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
   if (ready && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  fp.frame(dt, b.g.events.splice(0), gap);
+  const t1 = performance.now(); fp.frame(dt, b.g.events.splice(0), gap);
+  if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);
 
@@ -145,4 +151,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; } };
+if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; } };

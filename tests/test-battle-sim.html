@@ -10,6 +10,7 @@
     - the fight in 3D, slow, the end with the ships left, again, back to setup; a mass battle of 1,200 ships
     - from the Aerie: its key on the board, your ships in it, Close
     - the app (android/sim): its ships with a word how far, the bubble for a newer build
+    - how fast it runs, in the corner, a tap for the details
     - Quality: Normal first, High brings the finer ships and draws them near the camera, also in a running fight
     - nothing overlaps at six sizes
 -->
@@ -105,17 +106,18 @@ try {
   { const L = await win.eval("import('../games/lms/ship-art.js')"), k = [...Array(400).keys()].find((i) => L.highShip(i)), a = L.shipArt.ships[k], h = L.highShip(k); check('…with more triangles and a sharper picture than the light one', h.lods[0].n > a.lods[0].n * 2 && h.picture.width >= a.picture.width * 2, `${a.picture.width} -> ${h.picture.width}`); }
   await tap($('.fp-fine'), { win }); await until(() => f3.state.high === 0, 5000); check('a second tap: Normal again', !S.fine && f3.state.high === 0); f3.view.want /= 0.4; f3.view.dist = f3.view.want;
   check('your three fleets at the side', doc.querySelectorAll('.fp-fl').length === 3);
-  await sizes('the fight', '#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
+  await sizes('the fight', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
+  { const e = $('#fight #fps'); await until(() => /^\d+ fps$/.test(e.textContent), 8000); check('how fast it runs, in the corner', /^[1-9]\d* fps$/.test(e.textContent), e.textContent); await tap(e, { win }); await until(() => /ships/.test(e.textContent), 8000); check('…a tap: ms a frame, ships and triangles', /ms \(95%/.test(e.textContent) && /rules [\d.]+ · 3D [\d.]+/.test(e.textContent) && /\d+ ships · [\d.]+ M triangles/.test(e.textContent), e.textContent.replace(/\n/g, ' | ')); await sizes('the fight with the details open', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d'); await tap(e, { win }); check('…another tap: only the rate', /^\d+ fps$/.test(e.textContent), e.textContent); }
   check('as fast as the game to begin with', S.pace === 1 && !$('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win }); check('Slow: half as fast', S.pace === 0.5 && $('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win });
   await until(() => S.fp.over, 40000); check('the end says who won and what is left', /wins|over/.test(S.fp.over) && (/of 60 ships left/.test($('.fp-end').textContent) || !/wins/.test(S.fp.over)), $('.fp-end').textContent);
-  await sizes('the end', '#fight .fp-name, #fight .fp-close, #fight .fp-end, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
+  await sizes('the end', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-end, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
   await tap($('.fp-again'), { win }); await until(() => !S.fp.over && S.fp.isOpen && f3.state.ships > 40, 8000); check('Again: the same sides anew', !S.fp.over && S.b.g.T < 5 && !seen($('.fp-end')));
   await tap($('.fp-setup'), { win }); check('Setup goes back', !S.fp.isOpen && seen($('#setup')));
   await tap($('[data-size=mass]'), { win }); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.ships >= 1200, 20000);
   check('a mass battle shows all 1,200 ships and 60 flagships', f3.state.ships === 1260, `${f3.state.ships}`);
   await tap($('.fp-setup'), { win }); S.hold = false; await tap($('#many [data-n="4"]'), { win }); await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.k >= 1 && f3.state.ships > 100, 30000);
   check('four sides in 3D: four numbers in their colours, your fleets at the side', doc.querySelectorAll('.fp-sides b').length === 4 && [...doc.querySelectorAll('.fp-sides b')].every((e) => /^\d+$/.test(e.textContent)) && doc.querySelectorAll('.fp-fl').length === 3 && f3.state.boxes === 0, $('.fp-sides').textContent);
-  await sizes('four sides fighting', '#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d'); await tap($('.fp-setup'), { win });
+  await sizes('four sides fighting', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d'); await tap($('.fp-setup'), { win });
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
 
   section('the app');

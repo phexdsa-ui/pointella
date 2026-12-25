@@ -114,7 +114,8 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- Keys: Setup, Slow (half speed), High (quality), Again.
+- Keys: Setup, Slow (half speed), High (quality), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
+  Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships and the triangles.
 - The end says who won and how many of its ships are left.
 
 Choices, for Phex to confirm: the four sizes and their numbers, the limits of 30, 20 and 15 fleets, no motherships, monsters, levels or

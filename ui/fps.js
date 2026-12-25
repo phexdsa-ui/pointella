@@ -1,5 +1,5 @@
 // A frame counter for a phone: a small touch field top left ("60 fps"); a tap opens the details, another closes them.
-// Last Man Standing shows it with ?fps, Brawl always. Twice a second:
+// Last Man Standing shows it with ?fps, Brawl, Gate Racer and the battle simulator always. Twice a second:
 //   58 fps · 17 ms (95% 24)          frames a second, frame interval median and 95th percentile
 //   rules 1.2 · map 6.0 · gpu 0.4     ms a frame for each part the loop times (fps.add)
 //   gpu on · 9,200 dots · Adreno 740  the map's GPU dots (gl-dots.js), how many, the GPU's name
@@ -8,6 +8,7 @@
 //   slowest 24 ms                      without map parts: the longest frame of the last two seconds
 //   build 497                         the site's build these files are from (docs/fresh-files.md); "local copy" elsewhere
 // createFps({ info: () => '', into, open }): into: an element it goes in (else it is fixed in the corner); open: with details
+//   fps.pause()    what runs stops for a while (a menu): the time until the next frame does not count
 // docs/lms/performance.md says how to read it.
 import { buildOf } from './fresh.js';
 
@@ -26,7 +27,7 @@ export function createFps({ info = () => '', into = null, open = false } = {}) {
   const el = document.createElement('button'); el.type = 'button'; el.id = 'fps'; el.style.cssText = (into ? '' : CORNER) + STYLE; (into ?? document.body).append(el);
   let rate = '… fps', more = '', recent = [];
   const show = () => { el.textContent = fps.open && more ? `${rate}${more}` : rate; el.setAttribute('aria-expanded', String(fps.open)); el.setAttribute('aria-label', `${rate}, ${fps.open ? 'hide' : 'show'} details`); };
-  let gaps = [], parts = new Map(), frames = 0, last = 0, shown = 0, mapSum = new Map(), worst = null;
+  let gaps = [], parts = new Map(), frames = 0, last = 0, shown = 0, mapSum = new Map(), worst = null, paused = false;
   const fps = {
     el, open,
     add(name, ms) { parts.set(name, (parts.get(name) ?? 0) + ms); },
@@ -36,8 +37,10 @@ export function createFps({ info = () => '', into = null, open = false } = {}) {
       for (const [k, v] of m) mapSum.set(k, (mapSum.get(k) ?? 0) + v);
       if (!worst || ms > worst.ms) worst = { ms, parts: [...m] };
     },
+    pause() { paused = true; },
     // once a frame, with the rAF time
     frame(now) {
+      if (paused) { paused = false; gaps = []; recent = []; parts = new Map(); frames = 0; last = shown = now; return; }
       if (last) gaps.push(now - last);
       last = now; frames++;
       if (now - shown < 500) return;
