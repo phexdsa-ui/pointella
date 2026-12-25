@@ -9,7 +9,7 @@ nothing for them.
 | --- | --- | --- |
 | Server | `live` | the OVH server ([lms-vps.md](lms-vps.md)); `pointella-lms` on Render as the fallback (`render.yaml`) |
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
-| App | `live` | release `lms` (`pointella-lms.apk`) |
+| App | `live` | release `lms` (`pointella-lms.apk`); the battle simulator's own app follows `main` (release `battle-sim`) |
 | Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |
 | Newest page | `main` | `games/lms.html?dev` (plays on the dev server), `games/lms.html?galaxy` (the galaxy on the dev server; the released game's Chill opens the galaxy on the live server), and the test pages |
 

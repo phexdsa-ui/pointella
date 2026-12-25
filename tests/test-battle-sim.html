@@ -5,10 +5,11 @@
 <title>Battle simulator test</title>
 <!--
   The battle simulator (games/battle-sim.html, games/sim/, docs/lms/battles.md), with touches:
-    - its battles: all fleets in one fight at once, by the game's rules; equal sides win about as often
+    - its battles: all fleets in one fight at once, by the game's rules; equal sides win about as often; three and four sides
     - setting up: presets, +1 and +10, the faction strip, flagships, hit points, a random rival, swap; kept on the device
     - the fight in 3D, slow, the end with the ships left, again, back to setup; a mass battle of 1,200 ships
     - from the Aerie: its key on the board, your ships in it, Close
+    - the app (android/sim): its ships with a word how far, the bubble for a newer build
     - nothing overlaps at six sizes
 -->
 <style>
@@ -19,7 +20,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
-import { clean, count, createBattle, MAX_FLEETS, MIXES, mixed, SIZES } from '../games/sim/battle.js';
+import { apart, clean, count, createBattle, MAX_FLEETS, maxFor, MIXES, mixed, SIZES } from '../games/sim/battle.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
 const side = (team, ships, n, flag = 'mix') => ({ team, ships, flag, n: { dart: 0, lance: 0, ward: 0, ...n } });
@@ -49,6 +50,17 @@ try {
   const c = clean({ team: 9, ships: 'nope', flag: 'x', n: { dart: 99, lance: -4 } }, side(1, 'terran', { ward: 1 }));
   check('a broken side is put right', c.team === 1 && c.ships === 'terran' && c.flag === 'mix' && count(c) === MAX_FLEETS && c.n.lance === 0);
 
+  const four = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']], sidesOf = (n, fleets) => four.slice(0, n).map(([team, ships]) => side(team, ships, fleets));
+  for (const n of [3, 4]) {
+    const b = createBattle(sidesOf(n, mixed(maxFor(n), MIXES[0])), 7), all = b.fleets.flat();
+    check(`${n} sides, ${maxFor(n)} fleets each: all in one fight, everybody an enemy, 1,200 ships`, b.g.battles.length === 1 && all.length === 60 && all.every((f) => f.battle && f.ships === 20) && b.fleets.every((x, i) => b.fleets.slice(i + 1).every((y) => b.g.hostile(x[0].owner, y[0].owner))));
+    check('…you lead the first side', b.g.P(b.me).name === 'You' && b.fleets[0][0].owner === b.me);
+    const w = Array(4).fill(0); for (let i = 1; i <= 40; i++) { const t = fightOut(createBattle(sidesOf(n, { dart: 1 }), i)); if (t != null) w[t]++; }
+    check(`…and each of ${n} equal sides wins some of 40`, four.slice(0, n).every(([t]) => w[t] >= 2), w.join());
+  }
+  const big = clean(side(0, 'gravity', { dart: 20, ward: 10 }), side(0, 'gravity', { dart: 1 }), 15); check('a side too big for four: fewer, in the same shares', big.n.dart === 10 && big.n.ward === 5 && big.n.lance === 0);
+  const own = apart([side(1, 'terran', { dart: 1 }), side(1, 'thorn', { dart: 2 }), side(2, 'regal', { dart: 3 })]); check('every side its own colour', new Set(own.map((s) => s.team)).size === 3 && own[0].ships === 'terran' && count(own[1]) === 2);
+
   section('setting up');
   localStorage.removeItem('lms.sim'); localStorage.removeItem('lms.sim.hp'); await openSim();
   const pickSide = (i) => tap($(`.card[data-side="${i}"]`), { win }), row = (t) => $(`#rows [data-type=${t}]`), by = (t, d) => tap(row(t).querySelector(`.by${d}`), { win }), sum = (i) => $(`.card[data-side="${i}"] .sum`).textContent;
@@ -69,11 +81,18 @@ try {
   await tap($('[data-flag=shift]'), { win }); check('one flagship for all', S.sides[0].flag === 'shift' && $('[data-flag=shift]').classList.contains('on'));
   await tap($('#chance'), { win }); check('a random rival has as many fleets as you', count(S.sides[1]) === count(S.sides[0]) && S.sides[1].team !== S.sides[0].team);
   const [a, b] = JSON.parse(JSON.stringify(S.sides)); await tap($('#swap'), { win }); check('Swap', JSON.stringify(S.sides) === JSON.stringify([b, a]));
-  check('ten times the hit points to begin with', S.hp === 10 && $('[data-hp="10"]').classList.contains('on')); await tap($('[data-hp="1"]'), { win }); check('1x: as in the game', S.hp === 1);
-  await openSim(); check('it is all there again next time', JSON.stringify(S.sides) === JSON.stringify([b, a]) && S.hp === 1); check('no Close outside the game', !seen($('#leave')));
   // what the strips and the lower part have scrolled away is not on the screen: only what is whole inside them counts
   const inView = () => { const box = $('#edit').getBoundingClientRect(); for (const e of doc.querySelectorAll('#edit .row, #edit .strip, #edit .lab')) { const r = e.getBoundingClientRect(); e.toggleAttribute('data-in', r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5); } };
-  for (const at of [0, 9999]) { await sizes(`setting up${at ? ', scrolled down' : ''}`, '#head h1, #head .pt-disc, #sizes button, .card, .vs, [data-in] .kind, [data-in] .stp button, [data-in] .n, .lab[data-in], .strip[data-in], #life, #go .pt-disc, #go .lms-lbl', () => { $('#edit').scrollTop = at; inView(); }); }
+  const UI = '#head h1, #head .pt-disc, #sizes button, .card, .vs, [data-in] .kind, [data-in] .stp button, [data-in] .n, .lab[data-in], .strip[data-in], #life .chip, #go .pt-disc, #go .lms-lbl';
+  const sides = (n) => tap($(`#many [data-n="${n}"]`), { win }), teams = () => new Set(S.sides.map((s) => s.team)).size;
+  await tap($('[data-size=mass]'), { win }); await sides(4); check('4 sides: four cards, four colours, fifteen fleets each', doc.querySelectorAll('.card').length === 4 && teams() === 4 && S.sides.every((s) => count(s) === 15) && $('[data-size=mass]').classList.contains('on') && $('[data-size=mass] b').textContent === '4 × 15' && !$('.vs'));
+  await pickSide(3); check('a tap on the fourth: its settings', S.at === 3 && row('dart').querySelector('.by1').disabled); { const was = S.sides.map((s) => s.team), mine = was[3], f = fac('gravity', 0); f.scrollIntoView({ inline: 'center' }); await wait(80); await tap(f, { win }); check('…a colour another side has: they trade', S.sides[3].team === 0 && S.sides[was.indexOf(0)].team === mine && teams() === 4); }
+  await tap($('[data-size=battle]'), { win }); await tap($('#chance'), { win }); check('Random: three others by chance, each its own colour', teams() === 4 && S.sides.every((s) => count(s) === 10));
+  const inView4 = () => { $('#edit').scrollTop = 0; inView(); }; for (const n of [4, 3]) { await sides(n); await sizes(`setting up ${n} sides`, UI, inView4); check(`${n} sides: every word is inside its card`, [...doc.querySelectorAll('.card span')].every((e) => { const r = e.getBoundingClientRect(), c = e.parentNode.getBoundingClientRect(); return r.right <= c.right && r.left >= c.left && r.top >= c.top && r.bottom <= c.bottom; })); }
+  await sides(2); check('back to 2: the one you looked at is there', S.sides.length === 2 && S.at < 2 && !!$('.vs')); S.sides.splice(0, 2, b, a); S.paint();
+  check('ten times the hit points to begin with', S.hp === 10 && $('[data-hp="10"]').classList.contains('on')); await tap($('[data-hp="1"]'), { win }); check('1x: as in the game', S.hp === 1);
+  await openSim(); check('it is all there again next time', JSON.stringify(S.sides) === JSON.stringify([b, a]) && S.hp === 1); check('no Close outside the game', !seen($('#leave')));
+  for (const at of [0, 9999]) { await sizes(`setting up${at ? ', scrolled down' : ''}`, UI, () => { $('#edit').scrollTop = at; inView(); }); }
   frame.style.width = '360px'; frame.style.height = '640px'; await wait(150); check('keys are big enough for a finger', [...doc.querySelectorAll('.stp button, .chip, .fac, .preset, .card, #go .pt-disc')].every((e) => { const r = e.getBoundingClientRect(); return r.width >= 38 && r.height >= 38; })); frame.style.width = '412px'; frame.style.height = '780px';
 
   section('the fight');
@@ -89,7 +108,18 @@ try {
   await tap($('.fp-setup'), { win }); check('Setup goes back', !S.fp.isOpen && seen($('#setup')));
   await tap($('[data-size=mass]'), { win }); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.ships >= 1200, 20000);
   check('a mass battle shows all 1,200 ships and 60 flagships', f3.state.ships === 1260, `${f3.state.ships}`);
+  await tap($('.fp-setup'), { win }); S.hold = false; await tap($('#many [data-n="4"]'), { win }); await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.k >= 1 && f3.state.ships > 100, 30000);
+  check('four sides in 3D: four numbers in their colours, your fleets at the side', doc.querySelectorAll('.fp-sides b').length === 4 && [...doc.querySelectorAll('.fp-sides b')].every((e) => /^\d+$/.test(e.textContent)) && doc.querySelectorAll('.fp-fl').length === 3 && f3.state.boxes === 0, $('.fp-sides').textContent);
+  await sizes('four sides fighting', '#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d'); await tap($('.fp-setup'), { win });
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
+
+  section('the app');
+  check('it tells the app that its pages run', win.__started === true);
+  const calls = []; win.Android = { update: () => calls.push('update') }; await win.diceUpdate({ latest: 12000, mine: 11000, build: 2000, name: 'Pointella Battle' }); await until(() => seen($('#upd')) && /2000|newer|new/i.test($('#upd').textContent), 5000);
+  { const r = $('#upd').getBoundingClientRect(); check('a newer build: the bubble, on the screen', seen($('#upd')) && r.width > 100 && r.left >= 0 && r.right <= win.innerWidth && r.top >= 0, $('#upd').textContent); } await tap($('#upd'), { win }); check('a tap on it updates', calls.join() === 'update', calls.join());
+  const text = async (f) => (await fetch(`../${f}`)).text(), [gradle, res, ci, sets] = await Promise.all(['android/sim/build.gradle.kts', 'android/sim/src/main/res/values/dice.xml', '.github/workflows/android-overlay.yml', 'android/settings.gradle.kts'].map(text));
+  check('the app is its own module: this page, its own id and release', /":sim"/.test(sets) && gradle.includes('applicationId = "com.phex.pointella.sim"') && ['games/battle-sim.html', 'battle-sim', 'pointella-battle.apk', 'true'].every((x) => res.includes(`>${x}<`)));
+  check('…built, checked, signed and published', ['check-web.mjs android/sim/build/generated/web/web games/battle-sim.html', 'gh release create battle-sim pointella-battle.apk $WEB_SIM', 'android/sim/build/res-out', 'android/sim/build/web-out/web-sim.json packs-out'].every((x) => ci.includes(x)));
 
   section('from the Aerie');
   frame.remove(); frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&mode=chill'; document.body.append(frame);
