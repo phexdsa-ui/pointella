@@ -171,6 +171,7 @@
   #teamAbout { font-size: 12px !important; color: var(--ink-muted); text-align: center !important; margin: 2px 0 6px !important; }
   #matchBox[hidden], #tabs [hidden], #lobby[hidden], #room[hidden] { display: none; }
   .netRow { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin: 0 0 8px; text-align: left; font-size: 14px; }
+  #netPlayer { margin: 0 0 8px; justify-self: center; }
   .netRow.two { grid-template-columns: 1fr 84px auto; margin-top: 8px; }
   #lobby .netRow .pt-btn { justify-content: center; white-space: nowrap; padding: 0 12px; }   /* a 320 px phone: the row fits with room to spare */
   .netRow input { min-width: 0; height: 40px; padding: 0 14px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
@@ -244,6 +245,7 @@
     <button class="pt-disc me" id="meShare" title="Share the link"></button>
     <button class="pt-disc me" id="meTester" title="Testers: type the tester code"></button>
     <button class="pt-disc me" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
+    <button class="pt-disc me" id="mePlayer" title="You: your number for friends, a recovery code for a new phone" hidden></button>
     <button class="pt-disc me" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
@@ -303,6 +305,7 @@
           <div id="setup" aria-label="Your five fleets"></div>
           <p id="setupAbout"></p>
           <label class="netRow" id="nameRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+          <button class="pt-key" id="netPlayer" type="button" data-ic="me" title="You: your number, a recovery code for a new phone"><span>Recovery code</span></button>
           <div id="lobby">
             <div class="netRow two"><button class="pt-btn" id="netMake">New room</button><input id="netCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="pt-btn" id="netJoin">Join</button></div>
             <p class="small">A room is for friends: only people who type its code can join.</p>

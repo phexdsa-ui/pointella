@@ -42,6 +42,8 @@ export function createIds() {
       if (!v) { do v = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join(''); while (used.has(v)); ids.set(token, v); used.add(v); }
       return v;
     },
+    // the same person under a new token (people.js): their id stays
+    rekey(was, token) { const v = ids.get(was); if (v) { ids.delete(was); ids.set(token, v); } },
     copy: () => [...ids],
     take(list) { if (Array.isArray(list)) for (const e of list) if (Array.isArray(e) && TOKEN.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{12}$/.test(e[1]) && !ids.has(e[0]) && !used.has(e[1])) { ids.set(e[0], e[1]); used.add(e[1]); } },
   };
@@ -226,6 +228,18 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
     points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) { rerank(); w.points += p; w.week = (w.week ?? 0) + p; } },
     named(token, pname) { const w = wings.get(of.get(token)); if (w && typeof pname === 'string') w.members.get(token).name = pname.slice(0, 16); },
+    // a person's key is another one now (people.js): their Wing, role, place in line and reports stay
+    rekey(was, token) {
+      if (of.has(was)) { of.set(token, of.get(was)); of.delete(was); }
+      const map = (m) => new Map([...m].map(([t, v]) => [t === was ? token : t, v])), set = (s) => new Set([...s].map((t) => (t === was ? token : t)));
+      for (const w of wings.values()) {
+        if (w.founder === was) w.founder = token;
+        if (w.members.has(was)) w.members = map(w.members);
+        if (w.apps.has(was)) w.apps = map(w.apps);
+        if (w.stewards.has(was)) w.stewards = set(w.stewards);
+        if (w.reports.has(was)) w.reports = set(w.reports);
+      }
+    },
     get size() { return wings.size; },
     copy: () => ({ next, ranked, ranks: [...ranks], held: [...held], wings: [...wings.values()].map((w) => ({ ...w, stewards: [...w.stewards], members: [...w.members], apps: [...w.apps], reports: [...w.reports] })) }),
     // a phone's copy: Wings this server does not know yet (by id), their members if not in another Wing already

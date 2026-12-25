@@ -118,7 +118,7 @@ phexdsa-ui.github.io and the app may connect; other origins go in `ORIGINS`
 - 750 free instance hours a month for the whole workspace: one service always
   on fits, two don't. Both sleep when nobody is on; don't keep them awake.
   When the hours are used up, both stop until the next month.
-- No persistent disk. The server writes nothing and keeps matches in memory;
+- No persistent disk. The server writes nothing there (no `DATA_DIR`, [lms/people.md](lms/people.md)) and keeps matches in memory;
   over a restart the phones carry them (the takeover, above).
 - 512 MB RAM, 0.1 CPU. Measured 2026-12-15: 50 a team at full speed, 100 a
   team at 12.6 of 20 ticks a second, so `MAX_SEATS` is 200.

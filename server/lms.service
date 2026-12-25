@@ -1,0 +1,12 @@
+[Unit]
+Description=Last Man Standing server
+[Service]
+WorkingDirectory=%h/app/server
+Environment=DATA_DIR=%h/data
+EnvironmentFile=%h/lms.env
+ExecStart=/opt/node/bin/node --experimental-sqlite lms/main.js
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+[Install]
+WantedBy=default.target
