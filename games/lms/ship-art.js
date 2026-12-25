@@ -25,6 +25,7 @@
 import { FLAG_IDS, TEAMS } from './rules.js';
 import { FLEETS, TEAM_FLEETS, fleetOk } from './fleets.js';
 import { steady, steadyFetch } from '../../src/res/steady.js';
+import { readLight } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
 
 export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS[id] })));   // the fleet each team flies until its player picks another
@@ -68,14 +69,7 @@ export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return 
 export function beastModel(id) { const n = LIST.indexOf(id, BEAST0); return shipArt.ships[n] ? n : -1; }
 export function rimShip(id) { const n = LIST.indexOf(id, RIM0); return shipArt.ships[n] ? n : -1; }
 
-// a mesh file (its layout: tools/model-kit/game.mjs)
-export function readShip(buffer) {
-  const h = new Uint32Array(buffer, 0, 5);
-  if (h[0] !== 0x31504853) throw new Error('not a ship mesh');
-  const corners = h[1], at = 20 + corners * 16, lods = []; let from = 0;
-  for (const n of [h[2], h[3], h[4]]) { lods.push({ from, n }); from += n; }
-  return { corners, mesh: new Uint8Array(buffer, 20, corners * 16), index: new Uint16Array(buffer, at, from), lods };
-}
+export const readShip = readLight;   // a mesh file
 const asked = () => { try { return new URLSearchParams(location.search).get('ships') !== '0'; } catch { return false; } };
 const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
 const pictureOf = (url) => steady(async () => { const p = new Image(); p.src = url; await p.decode(); return p; });
