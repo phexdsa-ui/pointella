@@ -25,6 +25,8 @@ import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { takeOut, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
+import { FLEETS } from '../games/lms/fleets.js';
+import { FLAG_IDS } from '../games/lms/rules.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -239,6 +241,10 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
+  const simGradle = rd('android/sim/build.gradle.kts') || '', simApp = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: simGradle, gradlePath: 'android/sim/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  check('the battle simulator\'s own app carries every file its page loads', !simApp.length, simApp.join('\n'));
+  const simShips = [...simGradle.matchAll(/"src\/ships\/game\/([^"]+)"/g)].map((m) => globRe(m[1])), shipFiles = Object.values(FLEETS).flatMap((f) => [f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet]).flatMap((id) => [`${id}.bin`, `${id}.webp`]);
+  check('... and every ship of all the factions, and nothing else of the map', shipFiles.every((f) => existsSync(join(ROOT, 'src/ships/game', f)) && simShips.some((r) => r.test(f))) && !simShips.some((r) => r.test('kraken.bin') || r.test('station.bin') || r.test('raider.bin')), shipFiles.filter((f) => !simShips.some((r) => r.test(f))).join('\n'));
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));

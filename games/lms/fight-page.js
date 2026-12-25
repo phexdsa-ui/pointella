@@ -78,7 +78,8 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const teamName = (t) => TEAMS[t]?.name ?? '';
   const ordered = (fight) => { const g = game(), mine = g.P(me())?.team; return sidesOf(g, fight).sort((a, b) => (b.team === mine) - (a.team === mine) || (b.team >= 0) - (a.team >= 0)); };   // yours first
   function score(el, fight, words = true, more = '') {   // who fights, with how many ships
-    const h = ordered(fight).map((s) => (s.team < 0 ? `<b style="color:${MONSTER_COLOUR[fight.m.kind]}"><i class="ti" data-ic="monster"></i>${Math.ceil(s.k * 100)}%</b>` : `<b style="color:${TEAMS[s.team].color}">${words ? `${teamName(s.team)} ` : ''}${s.ships}</b>`)).join('') + more;
+    const all = ordered(fight); if (all.length > 2) words = false;   // three or four names do not fit a phone: their colours say it
+    const h = all.map((s) => (s.team < 0 ? `<b style="color:${MONSTER_COLOUR[fight.m.kind]}"><i class="ti" data-ic="monster"></i>${Math.ceil(s.k * 100)}%</b>` : `<b style="color:${TEAMS[s.team].color}">${words ? `${teamName(s.team)} ` : ''}${s.ships}</b>`)).join('') + more;
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; dotIcons(el); }
   }
   function tick(t, at) {

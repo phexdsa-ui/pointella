@@ -3,7 +3,8 @@
 #   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
 #               and releases "dice" (pointella-dice.apk) and "dice-tower"
 #               (pointella-tower.apk, the dice flavours), and release "packs"
-#               (one zip per pack of packs/ + packs.json, Settings › Packs)
+#               (one zip per pack of packs/ + packs.json, Settings › Packs),
+#               and release "battle-sim" (pointella-battle.apk, the battle simulator)
 #   live     -> release "lms" only (pointella-lms.apk, Last Man Standing)
 #   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
@@ -116,6 +117,10 @@ jobs:
       - name: Check Last Man Standing's page
         run: node android/tools/check-web.mjs android/lms/build/generated/web/web games/lms.html
 
+      # And for the battle simulator's app (android/sim).
+      - name: Check the battle simulator's page
+        run: node android/tools/check-web.mjs android/sim/build/generated/web/web games/battle-sim.html
+
       # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
       - name: Build packs
         run: python3 -I android/tools/build-packs.py packs packs-out
@@ -125,7 +130,7 @@ jobs:
       - name: Sign the sets and the packs' catalog
         env:
           WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
-        run: node android/tools/sign-sets.mjs android/app/build/web-out/web-app.json android/lms/build/web-out/web-lms.json packs-out/packs.json
+        run: node android/tools/sign-sets.mjs android/app/build/web-out/web-app.json android/lms/build/web-out/web-lms.json android/sim/build/web-out/web-sim.json packs-out/packs.json
 
       - name: Name the APKs
         run: |
@@ -133,6 +138,7 @@ jobs:
           cp android/dice/build/outputs/apk/crosses/debug/dice-crosses-debug.apk pointella-dice.apk
           cp android/dice/build/outputs/apk/tower/debug/dice-tower-debug.apk pointella-tower.apk
           cp android/lms/build/outputs/apk/debug/lms-debug.apk pointella-lms.apk
+          cp android/sim/build/outputs/apk/debug/sim-debug.apk pointella-battle.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -142,13 +148,14 @@ jobs:
             pointella-dice.apk
             pointella-tower.apk
             pointella-lms.apk
+            pointella-battle.apk
             packs-out/*
 
       # The big files kept out of the APKs, before an APK that asks for them is out (docs/resources.md).
       - name: Put the big files into the release "res"
         env:
           GH_TOKEN: ${{ github.token }}
-        run: android/tools/upload-res.sh android/app/build/res-out android/lms/build/res-out
+        run: android/tools/upload-res.sh android/app/build/res-out android/lms/build/res-out android/sim/build/res-out
 
       - name: Publish for download
         env:
@@ -156,9 +163,10 @@ jobs:
         run: |
           VC=$((10000 + GITHUB_RUN_NUMBER))
           if [ "${POINTELLA_AHEAD:-0}" -gt 0 ]; then VC=$((VC + POINTELLA_AHEAD + 1)); fi # the set's
-          WEB_APP=""; WEB_LMS=""
+          WEB_APP=""; WEB_LMS=""; WEB_SIM=""
           if [ -f android/app/build/web-out/web-app.json.sig ]; then WEB_APP=$(ls android/app/build/web-out/web-app.*); fi
           if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi
+          if [ -f android/sim/build/web-out/web-sim.json.sig ]; then WEB_SIM=$(ls android/sim/build/web-out/web-sim.*); fi
           if [ "${GITHUB_REF}" = "refs/heads/live" ]; then
             gh release delete lms --cleanup-tag --yes || true
             gh release create lms pointella-lms.apk $WEB_LMS --latest=false \
@@ -182,8 +190,12 @@ jobs:
             gh release create dice-tower pointella-tower.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Tower" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-tower.apk, open it and allow installing from this source. It opens on the tower table: two D20s (🐾 crit, 20 fumble) and a D6 set; ⌂ shows all games and the editor."
+            gh release delete battle-sim --cleanup-tag --yes || true
+            gh release create battle-sim pointella-battle.apk $WEB_SIM --latest=false \
+              --target "$GITHUB_SHA" --title "Pointella Battle" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-battle.apk, open it and allow installing from this source. The battle simulator: two to four factions fight in 3D. The first start downloads the ships once (27 MB), then it plays offline."
           else
-            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk $WEB_APP $WEB_LMS"
+            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk $WEB_APP $WEB_LMS $WEB_SIM"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
           gh release create "$TAG" $FILES $PRE --latest=false \
