@@ -11,6 +11,7 @@
 //   social.person(token, id)   one person as they may see them, with what is between the two; null: nobody
 //   social.blocks(token, other)   token has other (a token) on the blacklist
 //   social.friends(token, other)
+//   social.erase(id)       a person goes, from everybody's lists too
 //   social.met(tokens)     these people are in one match now
 //
 // Phex's plan: friends on any team, only your own team sees where you are; a blocked person is not told.
@@ -105,6 +106,10 @@ export function createSocial({ disk = null, people, now = () => Date.now(), live
     person(token, id) { const me = people.touch(token); return typeof id === 'string' && id !== me.id ? shown(me, rec(me.id), id) : null; },
     blocks(token, other) { const a = people.of(token), b = people.of(other); return !!a && !!b && has(rec(a.id).blocked, b.id); },
     friends(token, other) { const a = people.of(token), b = people.of(other); return !!a && !!b && has(rec(a.id).friends, b.id); },
+    erase(id) {
+      all.delete(id); disk?.del('social', id); lately.delete(id); asked.delete(id);
+      for (const [other, r] of all) if (['friends', 'asks', 'sent', 'blocked'].some((k) => has(r, k) && has(r[k], id))) { for (const k of ['friends', 'asks', 'sent', 'blocked']) delete r[k][id]; keep(other, r); }
+    },
     met(tokens) {
       const ids = tokens.map((t) => people.of(t)?.id).filter(Boolean);
       for (const id of ids) lately.set(id, [...new Set([...ids.filter((x) => x !== id), ...(lately.get(id) ?? [])])].slice(0, SOCIAL.met));

@@ -58,6 +58,8 @@
 //                       the server hears it arrived, so a lost connection in between loses nobody
 //   net.people(m)       friends and the blacklist (docs/lms/friends.md): {} asks for the page, else { do, who, ... };
 //                       onPeople(state), onPerson({ who, person }); net.whos: Map(pid -> public id) of the people in your match
+//   net.mail(m)         the mail (docs/lms/mail.md): {} asks for it, else { do, ... }; onMail({ list, unread, only, got }), onMailed(to)
+//   net.erase()         everything the server has of you goes; then onErased(), a stranger from the next connection on
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
 //                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
 //
@@ -80,7 +82,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onPeople = () => {}, onPerson = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -140,6 +142,9 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     code(m) { onCode(m.code); },
     people: (m) => onPeople(m),
     person: (m) => onPerson(m),
+    mail: (m) => onMail(m),
+    mailed: (m) => onMailed(m.to),
+    erased() { net.close(); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
     recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name); },
     welcome(m) { try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
@@ -224,6 +229,8 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     commander(m) { say({ ...m, t: 'commander' }); },
     me() { say({ t: 'me' }); },
     people(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'people' }); return up; },
+    mail(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'mail' }); return up; },
+    erase() { const up = ws?.readyState === 1; say({ t: 'erase', sure: true }); return up; },
     newCode() { say({ t: 'code' }); },
     recover(code) { const up = ws?.readyState === 1; say({ t: 'recover', code }); return up; },
     tellShips,

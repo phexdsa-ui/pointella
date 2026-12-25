@@ -14,6 +14,7 @@
 //   people.stale(token)           this key was made before keys were kept: hand out a new one
 //   people.stay(token)            the phone could not take a new one: it stays, and is asked again next time
 //   people.rekey(old, token)      the person's key is another one now; the old one is worth nothing from here on
+//   people.erase(token)          the person goes; their key opens nothing any more, also in copies on phones
 //   people.retired(token)         an old key
 //   people.renewed(copy)          a copy from a phone (galaxy or match) with every old key in it replaced
 //
@@ -76,6 +77,12 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
       if (!p) return;
       people.delete(was); disk?.del('people', was);
       p.token = token; p.fresh = true; people.set(token, p); ids.set(p.id, token); if (p.code) codes.set(p.code, token); keep(p);
+    },
+    erase(token) {
+      const p = people.get(token);
+      old.set(token, ''); disk?.put('old', token, '');
+      if (!p) return;
+      people.delete(token); ids.delete(p.id); if (p.code) codes.delete(p.code); disk?.del('people', token);
     },
     retired: (token) => old.has(token),
     renewed(copy) {

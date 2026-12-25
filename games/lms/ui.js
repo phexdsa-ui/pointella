@@ -207,11 +207,11 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
-  'cam-home': 'Station', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
+  'cam-home': 'Station', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
   mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
@@ -1251,7 +1251,7 @@ function goPlace(p) {
   hint(`:teleport: Jump takes you to ${longText(sysInfo(p.sys))}`, 3000);
 }
 function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
-const placeCard = createPlaceCard({ before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: createKept('lms.places', KEEPS ? localStorage : null), onShare: sharePlace, onCopy: copyPlace, onGo: goPlace });
+const placeCard = createPlaceCard({ before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: createKept('lms.places', KEEPS ? localStorage : null), onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
@@ -1264,7 +1264,8 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : conn.recover(m.code)) : false), onCopy: copyText,
+const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'erase' ? conn.erase() : conn.recover(m.code)) : false), onCopy: copyText,
+  pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
 const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
   onGive: (n) => { if (net?.sys == null) { hint('Wings live in the galaxy online', 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(r.why, 3000); } });   // the Wing bank (step 3b): a logged command, online only
@@ -1431,6 +1432,9 @@ function mercToggle(on = !mercView.isOpen, tab) {
 function wingToggle(on = !wingView.isOpen) {
   if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
 }
+// ✉: the mail, the friends and you (people-view.js); a dot while there is something unread
+function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? `Mail and friends: ${n} new` : 'Mail and friends'; placeCard.mail(!!net); }
+$('cam-mail').addEventListener('click', () => peopleView.open(peopleView.asks && !peopleView.unread ? 'friends' : 'mail'));
 $('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
@@ -1948,10 +1952,13 @@ function openNet() {
     onWing: (st) => wingGot(st),
     onMe: (m) => peopleView.me(m),
     onPeople(m) {
-      const was = peopleView.asks; peopleView.take(m);
-      if (peopleView.asks > was) hint(`${m.asks.at(-1).name} wants to be your friend: tap your frame, then Player`, 4000);
+      const was = peopleView.asks; peopleView.take(m); mailShow();
+      if (peopleView.asks > was) hint(`${m.asks.at(-1).name} wants to be your friend`, 4000);
     },
     onPerson: (m) => peopleView.took(m),
+    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(`:mail: Mail from ${m.got.name}`, 3000); },
+    onMailed: (to) => peopleView.mailed(to),
+    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); mailShow(); openNet(); showLobby(); hint('Your data is deleted: you are new here', 4000); },
     onReported(n) { if (peopleView.isOpen) peopleView.say('Thank you: the report is sent'); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name
@@ -2004,6 +2011,7 @@ function leaveMatch() {
 }
 // in a room its size is fixed, and there are no other matches to pick
 function showNet() {
+  mailShow();
   $('matchBox').hidden = !!net; $('lobby').hidden = !!net; $('nameRow').hidden = !!net;
   $('room').hidden = !net;
   if (!net) $('go').disabled = false;
@@ -2153,8 +2161,8 @@ function takePicture(file) {
 // camera app's picture comes back here as a data URL (Phex: the frame's discs did nothing in the app)
 $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) window.Android.takePhoto(); else $('meFileCam').click(); });
 window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
-$('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('friends'); });
-$('netPlayer').addEventListener('click', () => peopleView.open());
+$('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
+$('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });

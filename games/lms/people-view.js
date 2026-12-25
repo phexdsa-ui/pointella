@@ -1,15 +1,19 @@
 // Last Man Standing: the People page (docs/lms/people.md, docs/lms/friends.md). Full screen over the HUD, like the
-// Wing page. Tabs: You (your name and number, the recovery code), Friends (requests, friends, people you met) and
-// Blocked. A tap on a person anywhere (a chat line, the Wing page, a commander, these lists) opens them here.
+// Wing page. Tabs: Mail (docs/lms/mail.md), Friends (requests, friends, people you met), Blocked and You (your name
+// and number, the recovery code, what is kept of you). A tap on a person anywhere (a chat line, the Wing page, a commander, these lists) opens them here.
 //
 //   const pv = createPeopleView({ before, send, onCopy, sysText, onGo })
 //     send(m): { t: 'me' } | { t: 'code' } | { t: 'recover', code } | { t: 'people', do, ... } to the server; false: not connected
 //     onCopy(text)          to the clipboard
+//     pills(node)           coordinates in a text become keys (chat.js); leads(): you may write to your whole Wing
 //     sysText(sys)          a system as text; onGo(sys): to that system
 //   pv.me(m)              the server's 'me': { kept, id, no, name, code } (kept false: this server keeps no players)
 //   pv.code(text)         the new recovery code: shown until the page closes, the server does not know it any more
 //   pv.take(m)            the server's 'people': { kept, friends, asks, sent, blocked, met, hide, said, done }
 //   pv.took(m)            its 'person': { who, person }
+//   pv.mail(m)            the server's 'mail': { list, unread, only, got }; pv.mailed(to): it is on its way
+//   pv.write({ who, name, text, re, wing })   a new mail; without who the page asks for whom
+//   pv.unread             mails not read yet
 //   pv.person(who, name)  open the page on one person; who: their public id
 //   pv.asks               how many wait for your answer
 //   pv.say(text)          a line under the page
@@ -20,15 +24,28 @@ import { dotIcon, dotIcons } from './icons.js';
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
 const ago = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
 
-export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', doc = document }) {
+export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, doc = document }) {
   const el = doc.createElement('div'); el.id = 'people'; el.hidden = true;
   el.innerHTML = `<div class="pp-in pt-panel">
   <div class="pp-top"><i class="ti" data-ic="friend"></i><b class="pp-title">People</b><button class="pt-key pp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs stack pp-tabs" role="tablist">
-    <button class="pt-tab" role="tab" data-tab="you" data-ic="me"><span>You</span></button>
+    <button class="pt-tab" role="tab" data-tab="mail" data-ic="mail"><span>Mail</span><b></b></button>
     <button class="pt-tab" role="tab" data-tab="friends" data-ic="friend"><span>Friends</span><b></b></button>
     <button class="pt-tab" role="tab" data-tab="blocked" data-ic="blocked"><span>Blocked</span></button>
+    <button class="pt-tab" role="tab" data-tab="you" data-ic="me"><span>You</span></button>
   </nav>
+  <div class="pp-pane pp-mail" hidden>
+    <div class="pp-keys"><button class="pt-key main pp-write" data-ic="mail" title="Write to someone"><span>Write</span></button><button class="pt-key pp-towing" data-ic="wing" title="Write to your whole Wing"><span>To the Wing</span></button></div>
+    <div class="pp-list"></div>
+    <label class="pp-hide pp-only"><input type="checkbox"> Only friends and my Wing may write to me</label>
+  </div>
+  <div class="pp-pane pp-letter" hidden></div>
+  <div class="pp-pane pp-new-mail" hidden>
+    <p class="pp-to"></p>
+    <div class="pp-whom"><input class="pp-in-to" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Name #1234" aria-label="To: name and number"><div class="pp-keys pp-picks"></div></div>
+    <textarea class="pp-text" maxlength="500" rows="6" placeholder="Your message" aria-label="Your message"></textarea>
+    <div class="pp-keys"><button class="pt-key pp-no-send" data-ic="back" title="Back"><span>Back</span></button><button class="pt-key main pp-send" data-ic="say" title="Send"><span>Send</span></button><span class="pp-left"></span></div>
+  </div>
   <div class="pp-pane pp-friends" hidden>
     <div class="pp-row"><input class="pp-in-name" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Name #1234" aria-label="Name and number"><button class="pt-btn pp-ask">Ask</button></div>
     <div class="pp-list"></div>
@@ -47,13 +64,16 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
       <h3>Have a code?</h3>
       <p class="pp-about">Then this phone plays as that person. Who you are here now is left behind.</p>
       <div class="pp-row"><input class="pp-in-code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code"><button class="pt-btn pp-use">Use it</button></div>
+      <h3>What is kept of you</h3>
+      <p class="pp-about">On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, and your mail. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+      <button class="pt-btn pp-erase">Delete my data</button>
     </div>
   </div>
   <p class="pp-say" role="status"></p></div>`;
   before.parentNode.insertBefore(el, before); dotIcons(el);
   const $ = (s) => el.querySelector(s);
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  let me = null, sure = '', tab = 'you', one = null, timer = 0;   // one: the person shown, { who, name, p }
+  let me = null, sure = '', tab = 'mail', one = null, timer = 0;   // one: the person shown, { who, name, p }
   let state = { friends: [], asks: [], sent: [], blocked: [], met: [], hide: false };
   let kept = true;     // sure: the key that waits for its second tap
   const say = (s) => { $('.pp-say').textContent = s; };
@@ -67,6 +87,54 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     $('.pp-name').textContent = me.name; $('.pp-no').textContent = `#${me.no}`;
     $('.pp-new').textContent = me.code ? 'Make a new code' : 'Make a code';
   }
+  // ---------- mail ----------
+  let post = { list: [], unread: 0, only: false }, letter = null, draft = null;   // letter: the n of the mail shown; draft: { who, name, re, wing }
+  const ICON = { player: 'mail', wing: 'wing', report: 'time', news: 'info' }, FROM = { report: 'While you were away', news: 'News' };
+  const from = (x) => FROM[x.kind] ?? (x.kind === 'wing' ? `[${x.tag}] ${x.name}` : x.name);
+  const first = (x) => (x.kind === 'news' ? x.title : x.kind === 'report' ? x.lines.at(-1)[1] : x.text).replace(/\s+/g, ' ');
+  function mails() {
+    el.querySelector('[data-tab="mail"] b').textContent = post.unread || '';
+    $('.pp-only input').checked = post.only; $('.pp-towing').hidden = !leads();
+    $('.pp-mail .pp-list').replaceChildren(...(post.list.length ? post.list.map((x) => {
+      const b = doc.createElement('button'), i = doc.createElement('i'); b.type = 'button'; b.className = `pp-who pp-item${x.read ? '' : ' new'}`; b.dataset.n = x.n; i.className = 'ti'; i.dataset.ic = ICON[x.kind];
+      b.append(i, text('b', '', from(x)), text('small', '', `${ago(Date.now() - x.at)}${x.kept ? ' · kept' : ''}`), text('span', 'pp-first', first(x)));
+      b.addEventListener('click', () => { letter = x.n; drawLetter(); show('letter'); if (!x.read) ask({ t: 'mail', do: 'read', n: x.n }); }); return b;
+    }) : [text('p', 'pp-about', 'No mail yet.')]));
+    dotIcons($('.pp-mail .pp-list'));
+  }
+  function drawLetter() {
+    const x = post.list.find((y) => y.n === letter); if (!x) { if (!$('.pp-letter').hidden) show('mail'); return; }
+    const top = doc.createElement('div'), body = text('div', 'pp-body', ''), keys = doc.createElement('div'); top.className = 'pp-card'; keys.className = 'pp-keys';
+    top.append(text('b', 'pp-name', x.kind === 'news' ? x.title : from(x)), text('span', 'pp-no', ago(Date.now() - x.at)));
+    if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago(Date.now() - at)}`)); return r; }).reverse());
+    else body.textContent = x.text;
+    pills(body);
+    keys.append(key('back', 'Back', 'Back to the mail', () => show('mail')));
+    if (x.from) keys.append(key('mail', 'Reply', `Answer ${x.name}`, () => api.write({ who: x.from, name: x.name, re: x.text }), 'main'), key('friend', 'Player', `${x.name}: friend, block, report`, () => api.person(x.from, x.name)));
+    if (x.kind !== 'news') keys.append(key(x.kept ? 'ok' : 'place', x.kept ? 'Kept' : 'Keep', x.kept ? 'Kept: tap to let it go after 30 days' : 'Keep it longer than 30 days', () => ask({ t: 'mail', do: 'keep', n: x.n, on: !x.kept })));
+    keys.append(key('takedown', 'Delete', 'Delete this mail', () => twice(`del ${x.n}`, 'Tap again to delete it', () => { letter = null; show('mail'); ask({ t: 'mail', do: 'del', n: x.n }); }), 'danger'));
+    $('.pp-letter').replaceChildren(top, ...(x.re ? [text('p', 'pp-re', `You wrote: ${x.re}`)] : []), body, keys);
+  }
+  function drawTo() {
+    $('.pp-to').textContent = draft.wing ? 'To your whole Wing' : draft.who ? `To ${draft.name}` : 'To';
+    $('.pp-whom').hidden = !!(draft.wing || draft.who);
+    $('.pp-picks').replaceChildren(...state.friends.slice(0, 30).map((p) => key('me', p.name, `To ${p.name}`, () => { draft.who = p.id; draft.name = p.name; drawTo(); $('.pp-text').focus(); })));
+  }
+  const left = () => { $('.pp-left').textContent = `${$('.pp-text').value.length}/500`; };
+  $('.pp-text').addEventListener('input', left);
+  $('.pp-write').addEventListener('click', () => api.write({}));
+  $('.pp-towing').addEventListener('click', () => api.write({ wing: true }));
+  $('.pp-only input').addEventListener('change', (e) => ask({ t: 'mail', do: 'only', on: e.target.checked }));
+  $('.pp-no-send').addEventListener('click', () => show(tab === 'you' ? 'mail' : tab));
+  $('.pp-send').addEventListener('click', () => {
+    const words = $('.pp-text').value.trim(), to = $('.pp-in-to').value.trim();
+    if (!words) { say('Write something first'); return; }
+    if (!draft.wing && !draft.who && !/#\s*\d{4}$/.test(to)) { say('To whom? A friend, or a name and its number, like Ann #4821'); return; }
+    say(''); ask({ t: 'mail', text: words, ...(draft.wing ? { do: 'wing' } : { do: 'send', ...(draft.who ? { who: draft.who } : { name: to }), ...(draft.re && { re: draft.re }) }) });
+  });
+  $('.pp-erase').addEventListener('click', () => twice('erase', 'Everything of you goes, on every phone, and cannot come back: bank, looks, Wing, friends, mail. Tap again to delete it', () => ask({ t: 'erase' })));
+  // a tapped place in a mail: the page makes way for the map
+  el.addEventListener('click', (e) => { if (e.target.closest('.at')) api.close(); }, true);
   // ---------- people in lists and one by one ----------
   const key = (ic, word, title, fn, cls = '') => { const b = doc.createElement('button'), s = doc.createElement('span'); b.type = 'button'; b.className = `pt-key ${cls}`; b.title = title; b.setAttribute('aria-label', title); s.textContent = word; b.append(s); dotIcon(b, ic); b.addEventListener('click', fn); return b; };
   const text = (tag, cls, s) => { const n = doc.createElement(tag); n.className = cls; n.textContent = s; return n; };
@@ -96,8 +164,9 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     const card = doc.createElement('div'); card.className = 'pp-card';
     const nm = text('b', 'pp-name', `${p?.tag ? `[${p.tag}] ` : ''}${p?.name ?? one.name ?? ''}`); if (p) nm.style.color = colorOf(p.team);
     card.append(nm, text('span', 'pp-no', p ? `#${p.no}` : ''));
-    const keys = doc.createElement('div'); keys.className = 'pp-keys'; keys.append(key('back', 'Back', 'Back', () => show(tab === 'you' ? 'friends' : tab)));
+    const keys = doc.createElement('div'); keys.className = 'pp-keys'; keys.append(key('back', 'Back', 'Back', () => show(tab === 'you' || tab === 'mail' ? (letter ? 'letter' : 'friends') : tab)));
     if (!p) { box.replaceChildren(card, text('p', 'pp-about', one.gone ? 'That player is gone.' : 'Looking…'), keys); return; }
+    if (!p.blocked) keys.append(key('mail', 'Write', `Write to ${p.name}`, () => api.write({ who: id, name: p.name })));
     const more = [];
     if (p.friend === 'yes') {
       const note = doc.createElement('input'); note.className = 'pp-note'; note.maxLength = 60; note.value = p.note; note.placeholder = 'A note, only for you'; note.setAttribute('aria-label', 'Your note'); note.autocomplete = 'off'; note.enterKeyHint = 'done';
@@ -118,14 +187,16 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     reporting.append(why, go);
     box.replaceChildren(card, ...more, keys, reporting);
   }
+  const SUB = ['one', 'letter', 'new-mail'];   // pages under a tab
   function show(t) {
-    if (t !== 'one') { tab = t; one = null; }
+    if (!SUB.includes(t)) { tab = t; one = null; letter = null; }
     sure = ''; say('');
     for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-    for (const p of ['you', 'friends', 'blocked', 'one']) $(`.pp-${p}`).hidden = p !== t;
+    for (const p of ['mail', 'you', 'friends', 'blocked', ...SUB]) $(`.pp-${p}`).hidden = p !== t;
+    if (t === 'letter' || t === 'new-mail') { const b = el.querySelector('[data-tab="mail"]'); b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
     if (!kept && t !== 'you') show('you');
   }
-  for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) b.addEventListener('click', () => { show(b.dataset.tab); if (b.dataset.tab !== 'you') ask({ t: 'people' }); });
+  for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) b.addEventListener('click', () => { show(b.dataset.tab); if (b.dataset.tab !== 'you') ask({ t: b.dataset.tab === 'mail' ? 'mail' : 'people' }); });
   const askName = () => { const v = $('.pp-in-name').value.trim(); if (!/#\s*\d{4}$/.test(v)) { say('A name and its number, like Ann #4821'); return; } ask({ t: 'people', do: 'ask', name: v }); };
   $('.pp-ask').addEventListener('click', askName);
   $('.pp-in-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') askName(); });
@@ -145,12 +216,20 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   const api = {
     el, say,
     get isOpen() { return !el.hidden; },
+    get unread() { return post.unread; },
+    mail(m) { if (m.kept === false) return; post = { ...post, ...m }; mails(); if (letter !== null) drawLetter(); },
+    mailed(to) { if (el.hidden) return; $('.pp-text').value = ''; $('.pp-in-to').value = ''; left(); show(letter !== null ? 'letter' : tab === 'you' ? 'mail' : tab); say(`Sent to ${to}`); },
+    write({ who = null, name = '', text: words = '', re = '', wing = false }) {
+      if (el.hidden) api.open('mail');
+      draft = { who, name, re, wing }; if (words) $('.pp-text').value = `${words} `; drawTo(); left(); show('new-mail');
+    },
     get asks() { return state.asks.length; },
     me(m) { me = m; kept = !!m.kept; paint(); },
     take(m) {
       kept = m.kept !== false; if (!kept) { if (!el.hidden) show('you'); return; }
       state = { ...state, ...m }; lists();
       if (m.done === 'ask') $('.pp-in-name').value = '';
+      if (draft && !$('.pp-new-mail').hidden && !draft.who) drawTo();
       if (el.hidden) return;
       if (m.done) sure = '';
       if (m.said || m.done) say(m.said ?? '');
@@ -159,11 +238,11 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     took(m) { if (one?.who !== m.who) return; one.p = m.person; one.gone = !m.person; drawOne(); },
     person(who, name = '') { if (el.hidden) api.open('friends'); one = { who, name, p: null }; $('.pp-one').replaceChildren(); drawOne(); show('one'); ask({ t: 'people', do: 'look', who }); },
     code(text) { $('.pp-code').textContent = text; $('.pp-codebox').hidden = false; me = { ...me, code: true }; paint(); say(''); },
-    open(t = 'you') {
-      el.hidden = false; show(t); paint(); lists(); ask({ t: 'me' }); if (t !== 'you') ask({ t: 'people' });
+    open(t = 'mail') {
+      el.hidden = false; show(t); paint(); lists(); mails(); ask({ t: 'me' }); ask({ t: 'people' }); ask({ t: 'mail' });
       clearInterval(timer); timer = setInterval(() => { if (tab === 'friends' || one) ask({ t: 'people' }); }, EVERY_MS);
     },
-    close() { el.hidden = true; clearInterval(timer); one = null; $('.pp-code').textContent = ''; $('.pp-codebox').hidden = true; $('.pp-in-code').value = ''; },
+    close() { el.hidden = true; clearInterval(timer); one = null; letter = null; $('.pp-code').textContent = ''; $('.pp-codebox').hidden = true; $('.pp-in-code').value = ''; },
   };
   return api;
 }

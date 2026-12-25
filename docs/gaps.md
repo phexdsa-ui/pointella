@@ -10,8 +10,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
-  the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places. The card
-  gets a mail key with the mail.
+  the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places.
+- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
+  address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
+  seven days. No push message when the game is shut. Confirm the choices marked there.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone or on the OVH server (its disk starts with the next

@@ -13,6 +13,7 @@ part with its own files and its own test.
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
 | 🏗 page | `games/lms/built-view.js` full screen over the HUD ([below](#pages-from-your-frame-full-screen-with-a-title)) |
 | Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` camera disc shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
+| Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. From the fourth camera disc on, a phone on its side shows them in two columns |
 | 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) right of the camera discs, under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
 | Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `ui.js`), ⌂ ⚡ All in a row under its left end ([rift-breach.md](rift-breach.md)) |
 | Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |

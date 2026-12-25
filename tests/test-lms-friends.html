@@ -70,7 +70,7 @@ try {
   const mine = bob.last('people').met[0];
   bob.say({ t: 'people', do: 'ask', who: mine.id });
   check('the pill tells who asks', await until(() => /Bob wants to be your friend/.test($('hintText').textContent), 3000));
-  await tap($('cam-me')); await wait(100); await tap($('mePlayer'));
+  await tap($('cam-mail')); await tap(q('[data-tab="friends"]'));
   check('Friends opens, with one waiting', await until(() => vis(q('.pp-friends')) && q('[data-tab="friends"] b').textContent === '1', 3000));
   const row = (n) => [...d.querySelectorAll('#people .pp-person')].find((r) => vis(r) && r.textContent.includes(n));
   check('a stranger\'s row says nothing of where they are', !/online|M01/.test(row('Bob').textContent), row('Bob').textContent);

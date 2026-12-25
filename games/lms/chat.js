@@ -226,6 +226,7 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
   addEventListener('resize', () => { if (!box.hidden && !box.classList.contains('typing')) place(); });
   form.addEventListener('input', () => { if (!input.value.trim() && box.classList.contains('draft')) api.toggle(false); });
   const api = {
+    pills,   // also for the mail (people-view.js): the coordinates in what is under a node become pills
     get tab() { return tab; },
     show,
     game(game, pid, net) {

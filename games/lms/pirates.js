@@ -69,7 +69,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
       ev({ type: 'haulerLost', kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
     } else {
       g.structs.splice(g.structs.indexOf(o), 1);
-      ev({ type: 'structLost', kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
+      ev({ type: 'structLost', id: o.id, kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
     }
   }
   const step = (p, tx, ty, v) => {

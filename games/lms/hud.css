@@ -915,3 +915,26 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #chat .lines .who { padding: 4px 0; margin: -4px 0; }
 #wings .wg-row .who { min-height: 36px; font-weight: 500; }
 #cmdCard .cc-person { min-height: 44px; margin-top: 4px; }
+/* the mail (docs/lms/mail.md) */
+#people textarea { box-sizing: border-box; width: 100%; flex: none; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); font: 500 16px/1.35 var(--font-text); resize: vertical; }
+#people .pp-new-mail, #people .pp-letter > *, #people .pp-new-mail > * { flex-shrink: 0; }
+#people .pp-new-mail { flex-shrink: 1; }
+#people .pp-to, #people .pp-letter .pp-name { font: 400 16px/1.2 var(--font-display); }
+#people .pp-whom { display: flex; flex-direction: column; gap: 8px; }
+#people .pp-whom input { flex: none; }
+#people .pp-left { align-self: center; margin-left: auto; color: var(--ink-muted); font-size: 13px; }
+#people .pp-item .ti { width: 20px; height: 20px; flex: none; align-self: center; }
+#people .pp-item .pp-first { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-weight: 400; }
+#people .pp-item.new { border-color: var(--dot); }
+#people .pp-item.new .pp-first { color: var(--ink); }
+#people .pp-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; user-select: text; -webkit-user-select: text; }
+#people .pp-body p { margin: 0 0 8px; }
+#people .pp-body small, #people .pp-re { color: var(--ink-muted); }
+#people .pp-re { padding-left: 10px; border-left: 3px dotted var(--rim-strong); overflow-wrap: anywhere; }
+#cam-mail.new::after { content: ''; position: absolute; right: 0; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
+/* a phone on its side has no room for five discs in one column: from the fourth on, two */
+@media (max-height: 420px) { #cams:has(> :nth-child(4 of :not([hidden]))) { display: grid; grid-template-columns: auto auto; gap: 12px 14px; } }
+#people .at { padding: 7px 12px; }
+/* the count sits in the tab's corner, so the icon keeps its place */
+#people .pt-tab { position: relative; }
+#people .pt-tab b { position: absolute; right: 6px; top: 6px; margin: 0; }
