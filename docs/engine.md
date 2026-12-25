@@ -14,6 +14,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `stage.js` | the 3D view: starts three.js, fits its element, runs the frames, fewer pixels on a slow phone, the picture back after lost graphics memory | new |
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
+| `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
 | `version.js` | the engine's version | new |
 
 ```js
@@ -43,7 +44,8 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 - The frames stop, so a game stands still; the time away is in no frame.
 - After 0.4 s a note says "The picture is coming back…"; after 6 s it offers **Load again** (times and words are choices made while building).
 - When the memory is back, three.js sends models and textures again by itself. What a page once **drew into a texture**
-  (surroundings from `PMREMGenerator`, a shadow drawn once) is empty then: the page draws it again in `onBack`. Brawl has none.
+  (surroundings from `PMREMGenerator`, a shadow drawn once) is empty then: the page draws it again in `onBack`. For what polished things mirror, `createSurroundings(stage)` does it: `get(name, scene, blur)` for the
+  texture, `again()` in `onBack`. Brawl has none, Gate Racer's own ship does.
 
 `tests/test-engine.html` takes the memory away with `WEBGL_lose_context`, in a small scene and in a fight, and compares the pictures.
 
@@ -58,7 +60,8 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 | Brawl | on it (first, since Phex knows how it feels) |
 | Lip tool | on it, from its first day ([voices.md](voices.md), "Fixed by hand") |
 | Rigged characters | on it. The dots have a canvas and memory of their own: they take the view's frames and size, and a character in dots is built again when that memory is back |
-| Gate Racer, Relic dealer, ships, beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
+| Gate Racer | on it. A slow phone gets fewer pixels only while a race runs; paused, it is drawn again after a turn of the phone or lost memory |
+| Relic dealer, ships, beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
 | Dice table | last: its own shadows, its second and third view |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 

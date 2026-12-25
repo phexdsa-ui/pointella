@@ -85,7 +85,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 // Gate Racer (docs/gate-racer.md): six ships, three laps, gates that push and rifts to other tracks.
 // ?fleet=<id>&colour=<n> your ship; ?voice=0 no sound; ?music=0; ?seed=<n> the same rivals; ?px=1 pixels a dot of the screen (at most 2);
 // ?hero=0 only the light model of your ship; ?laps=<n>; ?auto=1 it flies by itself
-// tests read window.__race (race, view, mode, loading, error, frames, hold: the clock stands, run(s): so much further, happened)
+// tests read window.__race (race, view, stage: src/engine/stage.js, mode, loading, error, frames, hold: the clock stands, run(s): so much further, happened)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FLEETS } from './lms/fleets.js';
@@ -95,11 +95,14 @@ import { createView } from './race/view.js';
 import { loadPiece } from './race/models.js';
 import { createRaceSound } from './race/sound.js';
 import { createMusic, musicButton } from '../src/audio/music.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
+import { createSurroundings } from '../src/engine/surroundings.js';
 import { shineOf } from '../src/ships/ships.js';
 import { studio } from '../src/ships/studio.js';
 import { dotsMaterial, dropShip, loadShip, mirror, teamShip } from '../src/ships/load-ship.js';
 import { createFps } from '../ui/fps.js';
-import { dressKeys, lit, onStage, pickRow, viewKey } from '../ui/viewer.js';
+import { dressKeys, lit, pickRow, viewKey } from '../ui/viewer.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
 const COLOURS = [['Mint', '#5ef0a0'], ['Rose', '#ff4fa3'], ['Amber', '#ffd166'], ['Lilac', '#b388eb'], ['Sky', '#4fd1ff'], ['Coral', '#ff7b54']];
@@ -114,10 +117,12 @@ const S = window.__race = { mode: 'load', loading: true, error: null, race: null
 const sound = S.sound = createRaceSound(); sound.on = q.get('voice') !== '0' && kept.sound !== false;
 const music = createMusic({ base: '../', allowed: q.get('music') !== '0' && q.get('voice') !== '0' });
 
-const three = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); three.outputColorSpace = THREE.SRGBColorSpace;
-const course = createCourse(), view = S.view = createView(three, course); if (+q.get('laps') > 0) course.laps = +q.get('laps');
-for (let i = 0; i < 12; i++) $('dots').append(document.createElement('i'));
-const step = async (at, text) => { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+const course = createCourse(), view = S.view = createView(course); if (+q.get('laps') > 0) course.laps = +q.get('laps');
+// the view, the frames, fewer pixels on a slow phone, the picture back after the phone took its memory
+const engine = S.stage = createStage({ canvas, host: stage, scene: view.scene, cam: view.camera, pixels: q.get('px'), options: { alpha: false }, onFrame: tick, onLost: () => sound.engine(0, false), onBack: back,
+  onSize: (w, h, px) => { view.size(w, h, px); view.camera.updateProjectionMatrix(); if (S.race && (S.paused || S.hold)) engine.draw(); } }); // standing still nothing else draws it
+const around = createSurroundings(engine);
+const step = createLoader({ dots: $('dots'), msg: $('msg') });
 const dartOf = (fleet) => FLEETS[fleet].fleet[0];
 let seed = +(q.get('seed') || 0) || (Date.now() % 1e6), field = [];
 
@@ -134,16 +139,18 @@ async function line() { // everyone on the grid
   hero(); return true;
 }
 // your ship as on the ships page, when it has come (up to 10 MB); until then, and where it is not to be had, its light model
-const HERO = new Map(), DOTS = dotsMaterial(1.5, { team: { value: new THREE.Color() } }); let room = null, strips = null;
+const HERO = new Map(), DOTS = dotsMaterial(1.5, { team: { value: new THREE.Color() } }); 
 async function hero() {
   if (q.get('hero') === '0') return; const id = dartOf(S.fleet), mine = casting;
   try {
-    if (!HERO.has(id)) HERO.set(id, loadShip(id, DOTS, { len: 3.5 }).then((s) => { const shine = shineOf(id), pm = new THREE.PMREMGenerator(three); mirror(s, shine ? (strips ??= pm.fromScene(studio(), 0.015).texture) : (room ??= pm.fromScene(new RoomEnvironment(), 0.02).texture), shine || undefined); return s; }));
+    if (!HERO.has(id)) HERO.set(id, loadShip(id, DOTS, { len: 3.5 }).then((s) => { const shine = shineOf(id); mirror(s, shine ? around.get('studio', studio, 0.015) : around.get('room', () => new RoomEnvironment(), 0.02), shine || undefined); return s; }));
     const s = await HERO.get(id); if (mine !== casting) return;
     const { root, dots } = teamShip(s, { value: new THREE.Color(COLOURS[S.colour][1]) }, DOTS); dots.visible = false; view.setHero(root); S.heroFor = id;
     for (const [k, p] of HERO) if (k !== id) { HERO.delete(k); p.then(dropShip, () => {}); }
   } catch { HERO.delete(id); }
 }
+// the graphics memory was away: what the ships mirror is drawn anew, on your ship and on the one kept for the next line-up
+async function back() { const kept = (await Promise.allSettled([...HERO.values()])).flatMap((p) => (p.value ? [p.value.model] : [])); around.again(kept); if (S.race) engine.draw(); }
 
 // ---- the start, the race, the result ----
 function mode(m) {
@@ -225,21 +232,19 @@ $('full').onclick = async () => { try { if (document.fullscreenElement) await do
 document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
 dressKeys(document); show();
 
-const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2)))), fps = S.fps = createFps({ into: $('meter') });
-onStage(stage, (w, h) => { three.setPixelRatio(px); three.setSize(w, h, false); view.size(w, h, px); view.camera.updateProjectionMatrix(); });
-let last = 0;
-function tick(now) {
-  requestAnimationFrame(tick); const gap = now - last; last = now; if (S.loading || S.error) return; const t0 = performance.now();
-  if (!S.hold && !S.paused) { advance(Math.min(0.05, gap / 1000)); three.render(view.scene, view.camera); S.frames++; }
+const fps = S.fps = createFps({ into: $('meter') }); engine.fit();
+function tick(now, gap) {
+  if (S.loading || S.error) return; const t0 = performance.now();
+  if (!S.hold && !S.paused) { advance(Math.min(0.05, gap / 1000)); engine.draw(); S.frames++; if (S.mode === 'race') engine.judge(gap); }
   fps.add('code', performance.now() - t0); fps.frame(now);
 }
-S.run = (secs, draw = true) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); if (draw) three.render(view.scene, view.camera); };
+S.run = (secs, draw = true) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); if (draw) engine.draw(); };
 function fail(e) { S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the race: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 (async () => {
-  await step(0.15, 'Loading the ships…'); await line(); await step(0.7, 'Building the track…'); await three.compileAsync(view.scene, view.camera).catch(() => {}); await step(1, 'Ready');
+  await step(0.15, 'Loading the ships…'); await line(); await step(0.7, 'Building the track…'); await engine.three.compileAsync(view.scene, view.camera).catch(() => {}); await step(1, 'Ready');
   $('load').hidden = true; S.loading = false; await choose(); view.dress();
 })().catch(fail);
-requestAnimationFrame(tick);
+engine.start();
 </script>
 </body>
 </html>
