@@ -5,7 +5,10 @@
 //   side = { team, ships, flag, n: { dart, lance, ward } }    flag: a flagship's modifier, or 'mix' (all five in turn)
 //   count(side)                its fleets
 //   clean(side, was)           a side put right (from storage, from a link): 1 to MAX_FLEETS fleets, ships its colour may fly
-//   createBattle([a, b], seed) { g, step(dt), key, sides, fleets: [a's, b's], left(i), of(i) }   g: the game, already fighting;
+//   MIXES                      what a side's fleets are made of: { id, name, icon, of: { dart, lance, ward } } shares
+//   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
+//   HP                         how many times the game's hit points a ship can have here
+//   createBattle([a, b], seed, hp) { g, step(dt), key, sides, fleets: [a's, b's], left(i), of(i) }   g: the game, already fighting;
 //                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; the first
 //                              player of side 0 is you (id 0)
 import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
@@ -15,6 +18,14 @@ import { fightsOf } from '../lms/fights.js';
 export const MAX_FLEETS = 30, PER = 5;
 const N = (dart, lance, ward) => Object.freeze({ dart, lance, ward });
 export const SIZES = Object.freeze([{ id: 'duel', name: 'Duel', n: N(1, 0, 0) }, { id: 'skirmish', name: 'Skirmish', n: N(1, 1, 1) }, { id: 'battle', name: 'Battle', n: N(4, 3, 3) }, { id: 'mass', name: 'Mass battle', n: N(10, 10, 10) }]);
+export const MIXES = Object.freeze([{ id: 'mixed', name: 'Mixed', icon: 'modifier', of: N(1, 1, 1) }, { id: 'darts', name: 'Darts', icon: 'dart', of: N(1, 0, 0) }, { id: 'lances', name: 'Lances', icon: 'lance', of: N(0, 1, 0) }, { id: 'wards', name: 'Wards', icon: 'ward', of: N(0, 0, 1) }]);
+export function mixed(n, { of }) {   // what does not divide goes to the first
+  const all = TYPE_IDS.reduce((a, t) => a + of[t], 0), out = {}; let left = n;
+  for (const t of TYPE_IDS) left -= out[t] = Math.floor(n * of[t] / all);
+  for (const t of TYPE_IDS) if (left > 0 && of[t]) { out[t]++; left--; }
+  return out;
+}
+export const HP = Object.freeze([1, 3, 10]);   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
 export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
@@ -26,9 +37,10 @@ export function clean(side, was) {
   return { team, ships: fleetOk(team, side?.ships) ? side.ships : TEAM_FLEETS[team][0], flag: FLAG_CHOICES.includes(side?.flag) ? side.flag : 'mix', n };
 }
 
-export function createBattle(sides, seed = 1) {
+export function createBattle(sides, seed = 1, hp = 1) {
   const players = sides.flatMap((s, i) => Array.from({ length: Math.ceil(count(s) / PER) }, (_, k) => ({ team: s.team, bot: true, name: i || k ? `${i ? 'Rival' : 'Ally'} ${k + 1}` : 'You' })));
   const g = createGame({ seed, players, teamSize: RULES.teamSize });
+  for (const p of g.players) g.testDmg[p.id] = 1 / hp;   // everybody hits that much softer: the same as more hit points
   g.rocks.length = g.bonuses.length = g.monsters.length = g.zones.length = 0;
   let pid = 0;
   const own = sides.map((s, i) => {

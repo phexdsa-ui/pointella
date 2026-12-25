@@ -18,35 +18,46 @@ body { --in-l: env(safe-area-inset-left, 0px); --in-r: env(safe-area-inset-right
 #head h1 { flex: 1; margin: 0; font: 400 clamp(17px, 5vw, 24px)/1 var(--font-display); }
 .pt-disc { position: relative; background: rgba(18, 24, 48, .82); }
 #head .pt-disc { width: 44px; height: 44px; flex: none; } #head .pt-disc canvas.di { width: 24px; height: 24px; }
-#sizes { display: flex; justify-content: center; gap: 4px; flex: none; }
-#sizes button { min-height: 44px; padding: 0 10px 8px; border: 0; background: radial-gradient(circle, var(--rim-strong) 1.3px, transparent 1.8px) 50% calc(100% - 4px) / 8px 6px repeat-x; background-size: 8px 6px; color: var(--ink-muted); font: 500 15px/1.1 var(--font-text); cursor: pointer; }
-#sizes button.on { color: var(--ink); background-image: radial-gradient(circle, var(--dot) 2px, transparent 2.6px); }
-#sides { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 900px; margin: 0 auto; align-content: center; }
-.side { --c: var(--dot); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.who { font: 400 15px/1 var(--font-display); color: var(--c); }
-.pic { position: relative; width: 100%; max-width: 230px; height: clamp(70px, 19vh, 150px); display: grid; place-items: center; }
-.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.pic button { position: absolute; top: 50%; margin-top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; } .pic .prev { left: 0; } .pic .next { right: 0; }
-.pic button canvas.di { width: 24px; height: 24px; }
-.name { font: 500 15px/1 var(--font-text); }
-.step { display: grid; grid-template-columns: 44px 58px 44px; align-items: center; justify-items: center; }
-.step .pt-disc { width: 40px; height: 40px; } .step .pt-disc canvas.di { width: 20px; height: 20px; }
-.step .v { display: flex; align-items: center; gap: 5px; font: 400 18px/1 var(--font-display); font-variant-numeric: tabular-nums; } .step .ti { width: 24px; height: 24px; }
-.step .pt-disc[disabled] { opacity: .35; }
-.flagk { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; border: 1.5px solid var(--rim-strong); background: rgba(18, 24, 48, .82); color: var(--ink); font: 500 13px/1 var(--font-text); cursor: pointer; } .flagk .ti { width: 22px; height: 22px; }
-.sum { font: 500 13px/1 var(--font-text); color: var(--ink-muted); }
-#go { flex: none; display: flex; justify-content: center; gap: 30px; padding-bottom: 16px; }
+#setup button { -webkit-tap-highlight-color: transparent; cursor: pointer; } #setup button[disabled] { cursor: default; }
+/* presets */
+#sizes { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.preset { min-height: 48px; padding: 0 2px; border-radius: 16px; border: 1.5px solid var(--rim); background: var(--night-700); color: var(--ink-muted); display: grid; align-content: center; justify-items: center; gap: 4px; font: 500 12px/1 var(--font-text); white-space: nowrap; }
+.preset b { font: 400 15px/1 var(--font-display); color: var(--ink); } .preset.on { border-color: var(--dot); background: rgba(23, 48, 98, .85); box-shadow: var(--glow-dot); color: var(--ink); }
+/* the two sides, facing each other */
+#sides { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); align-items: center; gap: 6px; } .vs { width: 30px; height: 30px; }
+.card { --c: var(--dot); position: relative; min-width: 0; height: 128px; padding: 0 0 9px; border-radius: 20px; border: 1.5px solid var(--rim); background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 20%, transparent), transparent 68%) var(--night-800); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; overflow: hidden; }
+.card img { position: absolute; inset: 6px 4px 36px; width: calc(100% - 8px); height: calc(100% - 42px); object-fit: contain; pointer-events: none; } .card[data-side="1"] img { transform: scaleX(-1); }
+.card .who { position: absolute; left: 11px; top: 9px; z-index: 1; font: 400 12px/1 var(--font-display); color: var(--c); } .card .name { font: 600 15px/1 var(--font-text); } .card .sum { font: 500 12px/1 var(--font-text); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.card.on { border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 38%, transparent); }
+/* the side you tapped */
+#edit { --c: var(--dot); flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
+.strip { flex: none; display: flex; gap: 7px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; position: relative; margin: 0 -10px; padding: 0 10px; -webkit-mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); }
+#edit::-webkit-scrollbar, .strip::-webkit-scrollbar { display: none; }
+.fac { flex: none; width: 88px; height: 74px; padding: 0 0 6px; border-radius: 14px; border: 1.5px solid var(--rim); background: var(--night-800); color: var(--ink-muted); font: 500 12px/1 var(--font-text); display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.fac img { width: 100%; height: 52px; object-fit: contain; pointer-events: none; } .fac span { border-bottom: 2px dotted var(--c); padding-bottom: 2px; } .fac.on { border-color: var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 14%, var(--night-800)); }
+#rows { flex: none; display: grid; gap: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .kind { display: flex; align-items: center; gap: 7px; font: 500 15px/1 var(--font-text); flex: none; min-width: 86px; } .kind .ti { width: 26px; height: 26px; flex: none; } .row.none .kind { opacity: .55; }
+.stp { flex: 0 1 270px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(38px, 1fr)) minmax(38px, 1fr) repeat(2, minmax(38px, 1fr)); align-items: center; height: 44px; border-radius: 22px; border: 1.5px solid var(--rim-strong); background: var(--night-700); overflow: hidden; }
+.stp button { height: 100%; padding: 0; border: 0; background: none; color: var(--dot-soft); font: 600 16px/1 var(--font-text); } .stp button:active { background: rgba(64, 140, 255, .3); } .stp button[disabled] { color: var(--ink-muted); opacity: .35; }
+.stp .n { text-align: center; font: 400 20px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); } .row.none .n { color: var(--ink-muted); }
+.chip { flex: none; height: 40px; padding: 0 13px 0 9px; border-radius: 20px; border: 1.5px solid var(--rim); background: var(--night-700); color: var(--ink-muted); font: 500 14px/1 var(--font-text); display: inline-flex; align-items: center; gap: 6px; } .chip .ti { width: 20px; height: 20px; } .chip.on { border-color: var(--dot); color: var(--ink); background: rgba(23, 48, 98, .85); }
+.lab { flex: none; font: 500 13px/1 var(--font-text); color: var(--ink-muted); margin-bottom: -5px; }
+#life { flex: none; display: flex; align-items: center; justify-content: center; gap: 7px; font: 500 14px/1 var(--font-text); color: var(--ink-muted); } #hps { display: flex; gap: 6px; } #hps .chip { min-width: 50px; justify-content: center; padding: 0 8px; }
+#go { flex: none; display: flex; justify-content: center; align-items: center; gap: 30px; padding-bottom: 16px; }
 #go .pt-disc { width: 54px; height: 54px; } #go .pt-disc canvas.di { width: 32px; height: 32px; }
-#go #fightKey { width: 66px; height: 66px; margin-top: -6px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 40px; height: 40px; }
-#go .pt-disc { align-self: center; }
+#go #fightKey { width: 66px; height: 66px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 40px; height: 40px; }
 #hintLine { position: fixed; z-index: 30; left: 50%; bottom: calc(max(8px, var(--in-b)) + 100px); transform: translateX(-50%); padding: 8px 14px; border-radius: 18px; background: rgba(10, 14, 31, .94); font: 500 14px/1.2 var(--font-text); pointer-events: none; }
-/* on its side: the picture beside the numbers */
-@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
-  #setup { gap: 4px; } #sizes { position: absolute; left: 0; right: 0; top: max(8px, var(--in-t)); width: max-content; margin: 0 auto; } #head h1 { max-width: 118px; font-size: 14px; line-height: 1.15; } #head .pt-disc { margin-left: auto; } #head h1 { flex: none; }
-  .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 4px 10px; align-items: center; justify-items: center; }
-  .side .pic { grid-row: 1 / 4; height: 122px; } .side .name { grid-column: 1; grid-row: 4; } .side .flagk { grid-column: 1; grid-row: 5; }
-  .side .who { display: none; } .side .step { grid-column: 2; } .side .sum { grid-column: 2; grid-row: 4; }
+#setup { max-width: 640px; margin: 0 auto; }
+@media (min-height: 800px) and (max-aspect-ratio: 1/1) { .card { height: 188px; } .fac { width: 104px; height: 92px; } .fac img { height: 68px; } #rows { gap: 11px; } #edit { gap: 13px; } }
+@media (max-height: 640px) and (max-aspect-ratio: 1/1) { #setup { gap: 7px; } .card { height: 96px; } .card img { translate: 15px 0; } #edit { gap: 8px; } }
+/* on its side: the battle left, the side you tapped right */
+@media (min-aspect-ratio: 1/1) {
+  #setup { max-width: 1000px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 8px 18px; align-content: center; }
+  #setup > * { grid-column: 1; } #setup > #edit { grid-column: 2; grid-row: 1 / 6; justify-content: safe center; } .card { height: 100%; } #sides { grid-template-rows: minmax(84px, 190px); align-content: center; }
+  .strip { margin: 0; } #rows, .lab { padding: 0 10px; }
 }
+@media (min-aspect-ratio: 1/1) and (max-height: 400px) { #head .pt-disc { width: 40px; height: 40px; } .card img { translate: 15px 0; } .fac { height: 66px; } .fac img { height: 44px; } #rows { gap: 5px; } #edit { gap: 7px; } .stp { height: 40px; } #go .pt-disc { width: 46px; height: 46px; } #go #fightKey { width: 56px; height: 56px; } .preset { min-height: 42px; } #setup { gap: 5px 18px; } }
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) { #setup { grid-template-rows: auto auto 190px auto auto; } }
 </style>
 </head>
 <body>
@@ -54,7 +65,15 @@ body { --in-l: env(safe-area-inset-left, 0px); --in-r: env(safe-area-inset-right
 <div id="setup">
   <div id="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
   <div id="sizes" role="group" aria-label="How big"></div>
-  <div id="sides"></div>
+  <div id="sides" role="group" aria-label="The two sides"></div>
+  <div id="edit">
+    <div id="facs" class="strip" role="group" aria-label="Faction"></div>
+    <div id="mixes" class="strip" role="group" aria-label="What the fleets are"></div>
+    <div id="rows"></div>
+    <span class="lab">Flagships</span>
+    <div id="flags" class="strip" role="group" aria-label="Flagships"></div>
+  </div>
+  <div id="life">Hit points <div id="hps" role="group" aria-label="Hit points"></div></div>
   <div id="go"><button id="chance" class="pt-disc" title="A rival drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="swap" class="pt-disc" title="Swap the sides' fleets" data-ic="shift"></button></div>
 </div>
 <div id="after"></div>
