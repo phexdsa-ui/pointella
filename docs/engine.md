@@ -45,7 +45,7 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 - After 0.4 s a note says "The picture is coming back…"; after 6 s it offers **Load again** (times and words are choices made while building).
 - When the memory is back, three.js sends models and textures again by itself. What a page once **drew into a texture**
   (surroundings from `PMREMGenerator`, a shadow drawn once) is empty then: the page draws it again in `onBack`. For what polished things mirror, `createSurroundings(stage)` does it: `get(name, scene, blur)` for the
-  texture, `again()` in `onBack`. Brawl has none, Gate Racer's own ship does.
+  texture, `again()` in `onBack`. Brawl has none, Gate Racer's own ship and the ships page do.
 
 `tests/test-engine.html` takes the memory away with `WEBGL_lose_context`, in a small scene and in a fight, and compares the pictures.
 
@@ -61,7 +61,8 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 | Lip tool | on it, from its first day ([voices.md](voices.md), "Fixed by hand") |
 | Rigged characters | on it. The dots have a canvas and memory of their own: they take the view's frames and size, and a character in dots is built again when that memory is back |
 | Gate Racer | on it. A slow phone gets fewer pixels only while a race runs; paused, it is drawn again after a turn of the phone or lost memory |
-| Relic dealer, ships, beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
+| Ships | on it. The full model keeps all its pixels, as it is there to be looked at closely (a choice made while building); Battle and Play all wait while the memory is gone |
+| Relic dealer, beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
 | Dice table | last: its own shadows, its second and third view |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 
