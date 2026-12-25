@@ -178,6 +178,7 @@ import { createThuds } from '../src/story/thuds.js';
 import { createTalker } from '../src/chars/talk.js';
 import { createFps } from '../ui/fps.js';
 import { dressKeys, lit, viewKey } from '../ui/viewer.js';
+import { iconTime } from './lms/icons.js';
 import { createGestures } from './brawl/gestures.js';
 import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
 import { createHyper } from './brawl/hyper.js';
@@ -360,7 +361,7 @@ function tick(now, gap) {
   const t0 = performance.now(); gestures.tick(t0 / 1000);
   if (!S.hold && !S.menu) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); view.draw(); S.frames++; }
   if (now > counted && !S.menu && !S.hold && !S.slow) view.judge(gap);
-  trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.frame(now); }
+  trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.add('icons', iconTime()); fps.frame(now); }
 }
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); view.draw(); };
 

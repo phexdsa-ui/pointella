@@ -194,7 +194,7 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 ## The page
 
 - In a fight, at the top: names, health, charges and rounds won, the time, then Menu, Again, Slow, Highlights, Sound, Full screen; under them on the left the frames a second, a
-  small touch field (`ui/fps.js`) that opens to the slowest frame and how long the code takes. On Phex's phone (2026-12-23): 120 fps,
+  small touch field (`ui/fps.js`) that opens to the slowest frame and how long the code and, beside it, the icons take. On Phex's phone (2026-12-23): 120 fps,
   code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
 - `?a=<id>&b=<id>` who, `?rival=train|easy|normal|hard`: any of them starts at once, without the menu. `?seed=` the rival's chance, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
 - The camera stands side-on to the two and stays on its side when they change places.
