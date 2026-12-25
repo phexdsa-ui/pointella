@@ -64,6 +64,7 @@ import { createWatchView } from './watch-view.js';
 import { fleetState } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
 import { createPlaceCard } from './place-card.js';
+import { createPeopleView } from './people-view.js';
 import { createKept, longText, shortText } from './places.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
@@ -206,12 +207,12 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
   'cam-home': 'Station', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
-  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs' };
+  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -1225,9 +1226,11 @@ let goNext = null;   // a place in another system: shown when you get there
 function sharePlace(p) {   // into the text you are writing; the name comes back where it is read, for who knows the system
   if (!chat.put(shortText(placeOf(p)))) hint('Your text is full', 2000);
 }
-async function copyPlace(p) {
-  const text = longText(placeOf(p));
-  try { await navigator.clipboard.writeText(text); hint('Copied', 1400); } catch { hint(text, 5000); }
+const copyPlace = (p) => copyText(longText(placeOf(p)));
+async function copyText(text) {
+  let say = 'Copied', ms = 1400;
+  try { await navigator.clipboard.writeText(text); } catch { say = text; ms = 5000; }
+  if (peopleView.isOpen) peopleView.say(say); else hint(say, ms);   // the page lies over the hint
 }
 function showSpot(p) {
   if (galView?.isOpen) galCloseFn();
@@ -1259,6 +1262,8 @@ function builtToggle(on = !builtView.isOpen) {
 $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
+// the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
+const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : conn.recover(m.code)) : false), onCopy: copyText });
 const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1) }), onHangar: () => { wingView.close(); hangarView.open(looks); },
   onGive: (n) => { if (net?.sys == null) { hint('Wings live in the galaxy online', 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(r.why, 3000); } });   // the Wing bank (step 3b): a logged command, online only
 // the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
@@ -1902,7 +1907,7 @@ let lobby = null;  // what the server last said about it: { matches, people, tea
 // modes"): your own galaxy, or a match with bots. With no server at all it is on and stays on
 const OFF_KEY = 'lms.offline';
 let offline = kept(OFF_KEY) === true && !['galaxy', 'match', 'rift'].some((k) => q.has(k));   // a shared link is an ask to play with others: it goes online this once, your switch stays as it was (choice)
-const netSay = (text) => { $('netSay').textContent = text; hint(text, 3000); };
+const netSay = (text) => { $('netSay').textContent = text; if (peopleView.isOpen) peopleView.say(text); hint(text, 3000); };
 const netName = () => { const n = $('netName').value.trim(); try { localStorage.setItem(NAME_KEY, n); } catch { /* private mode */ } return n; };
 // the start screen connects as it opens (who is there, the open matches), unless you play offline
 function openNet() {
@@ -1939,6 +1944,14 @@ function openNet() {
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
+    onMe: (m) => peopleView.me(m),
+    onCode: (code) => peopleView.code(code),
+    // this phone has another person's key now: a fresh connection as them, with their name
+    onRecovered(name) {
+      conn = null; lobby = null; if (net) leaveMatch();
+      const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
+      peopleView.close(); openNet(); showLobby(); hint(`Welcome back${n ? `, ${n}` : ''}`, 3000);
+    },
     onLooks: (m) => looksGot(m),
     onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
@@ -1991,6 +2004,7 @@ function showNet() {
 let said = '';   // the line showLobby wrote: anything else in it (a wrong code, a match that is gone) stays until your next pick
 function showLobby(fresh = false) {
   document.body.toggleAttribute('data-offline', isOffline());
+  $('netPlayer').hidden = !!net || isOffline();
   $('offline').setAttribute('aria-checked', String(isOffline())); $('offline').firstElementChild.classList.toggle('on', isOffline()); $('offline').disabled = !SERVER;
   if (net || running) return;
   const chillOn = g.mode === 'chill', on = !!lobby, team = g.P(ME).team, arm = conn?.arm, move = chillOn && on && isTeam(arm) && arm !== team;
@@ -2069,6 +2083,7 @@ function openProfile() {
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
   $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
   $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
+  $('mePlayer').hidden = !conn;   // who you are for the server
   $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
   placeMe();
 }
@@ -2130,6 +2145,8 @@ function takePicture(file) {
 // camera app's picture comes back here as a data URL (Phex: the frame's discs did nothing in the app)
 $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) window.Android.takePhoto(); else $('meFileCam').click(); });
 window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
+$('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open(); });
+$('netPlayer').addEventListener('click', () => peopleView.open());
 $('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });
@@ -2393,7 +2410,7 @@ logoStill.then(() => boot?.done).then((how) => {
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { peopleView, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

@@ -874,3 +874,25 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #place .pl-go { font: 400 11px/1.1 var(--font-display); padding: 0 8px; }
 #place .pl-off { padding: 0; }
 #placePin { position: fixed; left: -15px; top: -15px; z-index: 3; width: 30px; height: 30px; box-sizing: border-box; border: 4px dotted var(--dot); border-radius: 50%; filter: drop-shadow(0 0 5px var(--dot)); pointer-events: none; }
+
+/* ---------- the People page (people-view.js, docs/lms/people.md): full screen over the HUD and the start screen ---------- */
+#people { position: fixed; inset: 0; z-index: 40; box-sizing: border-box; padding: max(8px, var(--in-t)) max(8px, var(--in-r)) max(8px, var(--in-b)) max(8px, var(--in-l)); background: rgba(5, 8, 18, .96); display: flex; justify-content: center; }
+#people[hidden], #people [hidden] { display: none !important; }
+#people .pp-in { flex: 1; max-width: 720px; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 18px; color: var(--ink); font: 400 15px/1.35 var(--font-text); }
+#people .pp-top { display: flex; align-items: center; gap: 10px; flex: none; }
+#people .pp-top .ti { width: 34px; height: 34px; flex: none; }
+#people .pp-title { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); }
+#people .pt-key { min-width: 44px; min-height: 44px; }
+#people .pp-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+#people .pp-kept { display: flex; flex-direction: column; gap: 10px; }
+#people h3 { margin: 10px 0 0; font: 400 14px/1.1 var(--font-display); color: var(--dot-soft); }
+#people p { margin: 0; }
+#people .pp-about, #people .pp-no { color: var(--ink-muted); }
+#people .pp-card, #people .pp-codebox, #people .pp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#people .pp-name { font: 400 20px/1.1 var(--font-display); overflow-wrap: anywhere; }
+#people .pp-no { font: 400 16px/1.1 var(--font-display); flex: 1; }
+#people .pp-code { flex: 1; font: 400 16px/1.3 var(--font-display); color: var(--mood-mint); user-select: text; -webkit-user-select: text; }
+#people .pt-btn { min-height: 44px; justify-content: center; }
+#people input { flex: 1 1 200px; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); font: 500 16px/1 var(--font-text); }
+#people .pp-in-code { text-transform: uppercase; }
+#people .pp-say { flex: none; min-height: 1.35em; color: var(--mood-amber); }

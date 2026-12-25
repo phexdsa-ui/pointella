@@ -14,6 +14,8 @@ git archive "$REF" server games ui src test-errors.js version.js | ssh -i "$KEY"
   rm -rf app.new && mkdir app.new && tar -x -C app.new
   cd app.new/server && PATH=/opt/node/bin:$PATH npm ci --omit=dev --no-audit --no-fund --loglevel=error --update-notifier=false && cd
   rm -rf app.old; if [ -d app ]; then mv app app.old; fi; mv app.new app
+  mkdir -p data .config/systemd/user && chmod 700 data   # what the server keeps (docs/lms/people.md): no release touches it
+  cp app/server/lms.service .config/systemd/user/lms.service
   systemctl --user daemon-reload; systemctl --user enable -q lms; systemctl --user restart lms
   for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; curl -fs -m 3 http://127.0.0.1:8080/health && echo && exit 0; done
   echo "the server did not come up:"; journalctl --user -u lms -n 30 --no-pager; exit 1'

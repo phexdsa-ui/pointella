@@ -42,13 +42,15 @@ if [ ! -f "$ENV" ]; then
   chown lms:lms "$ENV"
 fi
 install -d -o lms -g lms /home/lms/.config /home/lms/.config/systemd /home/lms/.config/systemd/user
+# the same as server/lms.service, which every deploy puts there again
 cat > /home/lms/.config/systemd/user/lms.service <<'UNIT'
 [Unit]
 Description=Last Man Standing server
 [Service]
 WorkingDirectory=%h/app/server
+Environment=DATA_DIR=%h/data
 EnvironmentFile=%h/lms.env
-ExecStart=/opt/node/bin/node lms/main.js
+ExecStart=/opt/node/bin/node --experimental-sqlite lms/main.js
 Restart=always
 RestartSec=2
 TimeoutStopSec=20
