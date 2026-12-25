@@ -254,7 +254,9 @@ it came from (`p.found[kind]`); they are carried on a jump.
    and structure built; the others start when what earns them exists.
    **Not yet**: the Wing bank (moves to step 3: putting resources in is a
    rules command, and it is only spent on the hall), the crest badge beside
-   names. Tests: `server/test/wings.test.js`, `tests/test-lms-wings.html`.
+   names. People on the Wing page go by a public id (`gx.idOf`, random, kept
+   in the galaxy copy); the token a phone signs in with goes to that phone
+   alone. Tests: `server/test/wings.test.js`, `tests/test-lms-wings.html`.
 2. **The hall model and editor** (**built**): `games/lms/hall.js` (the
    recipe with no DOM, so the server can check it in step 3: choices,
    presets, `cleanRecipe` with tier limits, locks and earned trophies,

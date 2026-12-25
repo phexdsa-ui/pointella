@@ -2,11 +2,14 @@
 // match.js passes messages in, this keeps the Wings and answers with what each person may see.
 // The rules both sides share (names, tags, the filter, crests, levels) are in games/lms/wings.js.
 //
-//   const wings = createWings({ now, seen })   seen(token): that person's commander as others see them (docs/gear.md), or null
+//   const wings = createWings({ now, seen, idOf })   seen(token): that person's commander as others see them (docs/gear.md), or null
+//                                      idOf(token): their public id. A token is the login of a phone: it never goes to another one,
+//                                      so what a view calls who, and what a phone sends back as who, is this id
 //   wings.act(token, team, pname, m)   m: { do, ... } from a phone; { ok, why, touched: [tokens to tell] }
 //     do: found { name, tag, crest } · apply { id } · unapply { id } · accept { who } · decline { who }
 //         leave · kick { who } · steward { who, on } · rename { name, tag } · crest { crest } · report { id }
 //   wings.view(token, team)            { mine, list, applied } for that person (see below)
+//   wings.idOf(token)                  their public id (above)
 //   wings.of(token) / tagOf(token)     the Wing's id / its tag ('' when none, '????' while hidden)
 //   wings.members(id)                  the tokens of a Wing
 //   wings.points(token, kind, n)       a member earned the Wing points (WING_POINTS)
@@ -30,7 +33,21 @@ import { WING, wingName, wingTag, nameKey, crestOk, crestFrom, wingLevel, hallTi
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
-export function createWings({ now = () => Date.now(), seen = () => null } = {}) {
+// public ids, a random one for each token (galaxy.js keeps them): nothing about the token can be read from one
+export function createIds() {
+  const ids = new Map(), used = new Set();
+  return {
+    of(token) {
+      let v = ids.get(token);
+      if (!v) { do v = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join(''); while (used.has(v)); ids.set(token, v); used.add(v); }
+      return v;
+    },
+    copy: () => [...ids],
+    take(list) { if (Array.isArray(list)) for (const e of list) if (Array.isArray(e) && TOKEN.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{12}$/.test(e[1]) && !ids.has(e[0]) && !used.has(e[1])) { ids.set(e[0], e[1]); used.add(e[1]); } },
+  };
+}
+
+export function createWings({ now = () => Date.now(), seen = () => null, idOf = createIds().of } = {}) {
   const wings = new Map();    // id -> wing
   const of = new Map();       // token -> wing id
   const held = new Map();     // tag -> until (ms): a tag given up stays reserved a while
@@ -76,7 +93,7 @@ export function createWings({ now = () => Date.now(), seen = () => null } = {}) 
     act(token, team, pname, m) {
       if (!m || typeof m !== 'object' || typeof token !== 'string') return no('?');
       const mine = wings.get(of.get(token)), name = typeof pname === 'string' ? pname.slice(0, 16) : 'Player';
-      const them = typeof m.who === 'string' && TOKEN.test(m.who) ? m.who : null;
+      const them = mine && typeof m.who === 'string' ? [...mine.members.keys(), ...mine.apps.keys()].find((t) => idOf(t) === m.who) ?? null : null;
       switch (m.do) {
         case 'found': {
           if (mine) return no('Leave your Wing first');
@@ -182,13 +199,14 @@ export function createWings({ now = () => Date.now(), seen = () => null } = {}) 
       const w = wings.get(of.get(token));
       const mine = w && { ...summary(w), team: w.team, role: role(w, token), hidden: w.hidden,
         renameIn: Math.max(0, WING.renameMs - (now() - w.renamed)), realName: w.name, realTag: w.tag,
-        members: [...w.members].map(([t, x]) => ({ who: t, name: x.name, role: role(w, t), me: t === token, ...(seen(t) && { cmd: seen(t) }) })).sort((a, b) => ['founder', 'steward', 'member'].indexOf(a.role) - ['founder', 'steward', 'member'].indexOf(b.role) || a.name.localeCompare(b.name)),
-        ...(leads(w, token) && { apps: [...w.apps].map(([t, x]) => ({ who: t, name: x.name })) }) };
+        members: [...w.members].map(([t, x]) => ({ who: idOf(t), name: x.name, role: role(w, t), me: t === token, ...(seen(t) && { cmd: seen(t) }) })).sort((a, b) => ['founder', 'steward', 'member'].indexOf(a.role) - ['founder', 'steward', 'member'].indexOf(b.role) || a.name.localeCompare(b.name)),
+        ...(leads(w, token) && { apps: [...w.apps].map(([t, x]) => ({ who: idOf(t), name: x.name })) }) };
       const list = [...wings.values()].filter((x) => x.team === team).map(summary).sort((a, b) => b.points - a.points || b.n - a.n || a.id - b.id);
       const applied = [...wings.values()].filter((x) => x.apps.has(token)).map((x) => x.id);
       return { mine: mine || null, list, applied };
     },
     of: (token) => of.get(token) ?? null,
+    idOf,
     crestOf: (token) => wings.get(of.get(token))?.crest ?? null,
     places(team) {
       rerank();
