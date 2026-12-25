@@ -139,8 +139,9 @@ export const FEATURED = [
   },
   {
     section: 'games', kind: 'page', title: 'Battle simulator',
-    about: 'Set up two sides, from a duel to a mass battle of 1,200 ships, and watch them fight in 3D by the rules of Last Man Standing.',
+    about: 'Set up two to four factions, from a duel to a mass battle of 1,200 ships, and watch them fight in 3D by the rules of Last Man Standing.',
     file: 'games/battle-sim.html', card: 'thumbs/battle-sim.jpg', go: 'Play',
+    apks: [{ label: 'Battle app', release: 'battle-sim', asset: 'pointella-battle.apk' }],
   },
   {
     section: 'games', kind: 'page', title: 'Brawl',
@@ -209,6 +210,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-25', title: 'Four factions, one battle', pic: 'thumbs/battle-sim.jpg', text: 'The battle simulator takes up to four sides now, everybody against everybody, and it is an Android app of its own.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Battle simulator', pic: 'thumbs/battle-sim.jpg', text: 'Pick the ships of two sides, one fleet each or thirty, and watch them charge at each other in 3D.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Fix the lips by hand', pic: 'thumbs/lip-tool.jpg', text: 'The Lip tool shows every sound of a spoken line on a strip under the face. Pick another mouth shape, pull it longer or shorter, and hear it, slowly too.', page: 'games/lips.html' },
   { date: '2026-12-24', title: 'Four raiders, long dead', pic: 'thumbs/raiders.jpg', text: 'Grimm, Echo, Viktor and Rivet: undead space raiders with glowing eyes and voices of their own, ready for the story scenes.', page: 'games/scene.html?left=grimm&right=echo' },

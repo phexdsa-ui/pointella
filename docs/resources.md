@@ -14,6 +14,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | --- | --- | --- |
 | Pointella | all pages and scripts, the faces, the singer's first song | the voice filter (Listen, 26 MB), the face tracking (Me, 19 MB), the two library songs (one at a time) |
 | Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; the commander's characters and gear, one at a time, when looked at |
+| Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
 | Dice, Tower | everything (1.4 MB) | nothing |
 
 - So the floater, the dice and a match work offline right after installing.
@@ -101,8 +102,8 @@ update that changed only pages and scripts is one download of 1 to 2 MB with no
 install; a change to the Android part still needs the new APK. Same bubble, same
 tap: the app takes the set when it fits, else the APK.
 
-**What a build makes** (`android/tools/web-set.mjs`, for Pointella and Last Man
-Standing; the dice apps are 1.4 MB and stay as they are, *choice made while
+**What a build makes** (`android/tools/web-set.mjs`, for Pointella, Last Man
+Standing and Pointella Battle; the dice apps are 1.4 MB and stay as they are, *choice made while
 building*). Beside the APK in the same release:
 
 | File | What it is |

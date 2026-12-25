@@ -26,4 +26,6 @@ export const BUNDLES = {
     { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
+  // the battle simulator: all its ships come with the first one, so it plays offline from then on (its page says how far)
+  sim: [{ id: 'ships', title: '', files: ['src/ships/game/*'] }],
 };
