@@ -86,8 +86,10 @@ try {
 
   section('on the engine');
   { const g = () => s().stage, note = () => d().querySelector('[data-engine="lost"]'), px = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 40; g().draw(); x.drawImage(el('gl'), 0, 0, 40, 40); return x.getImageData(0, 0, 40, 40).data; }, apart = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length;
-    frame.src = '../games/race.html?voice=0&px=0.5&fleet=relic&laps=1&seed=7'; await until(() => W().location.search.includes("relic") && s() && !s().loading, 60000);
-    check('your ship comes as on the ships page', await until(() => s().heroFor, 60000), s().error); await until(() => s().view.seen.pieces >= 15, 30000);
+    frame.src = '../games/race.html?voice=0&px=0.5&fleet=relic&colour=0&laps=1&seed=7'; await until(() => W().location.search.includes("relic") && s() && !s().loading, 60000);
+    check('your ship comes as on the ships page', await until(() => s().heroFor, 60000), s().error);
+    { await wait(300); const all = []; s().view.scene.traverse((o) => { if (o.isPoints && o.material.uniforms?.uTeam) all.push(o); }); const P = all[0], u = P?.material.uniforms; let shown = !!P; for (let o = P; o; o = o.parent) shown &&= o.visible;
+      check('... with its highlight dots, in your colour, as big as the picture needs (they once went when it had loaded)', all.length === 1 && shown && P.geometry.attributes.position.count > 500 && u.uTeam.value.g > u.uTeam.value.r && u.uScale.value === s().view.uScale.value && u.uTime.value > 0, `${all.length} ${shown} ${u?.uTeam.value.toArray()} ${u?.uScale.value}`); } await until(() => s().view.seen.pieces >= 15, 30000);
     await tap(el('go')); await until(() => s().mode === 'race', 8000); s().hold = true; s().run(4); const at = s().race.t, was = px(); check('the race is in the picture', was.reduce((n, x) => n + x, 0) / was.length > 70);
     const ext = g().three.getContext().getExtension('WEBGL_lose_context'); s().hold = false; const kept = s().race.t; ext.loseContext(); await until(() => g().lost, 3000); const t0 = s().race.t, f0 = s().frames; await wait(700);
     check('its memory taken: the race stands and says why', s().race.t === t0 && s().frames === f0 && !!note(), `${at} ${kept} ${t0} ${s().race.t}`);

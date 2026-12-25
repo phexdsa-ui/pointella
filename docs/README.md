@@ -50,7 +50,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/people.md](lms/people.md) | Last Man Standing: who the players are for the server: name and number, keys, the recovery code, what is kept on the server's disk and its backups. |
 | [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
 | [lms/coordinates.md](lms/coordinates.md) | Last Man Standing: coordinates: every system's sector number, a spot's numbers, the card of a spot, coordinates in the chat that take you there, places you keep. |
-| [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator in the Aerie. |
+| [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator (two to four sides) in the Aerie and as its own app. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (three fleets a team to choose from), slanted over the flat map, turning. Built: motherships, flagships, fleets, convoys, pirates and buildings. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |

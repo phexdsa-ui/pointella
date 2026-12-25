@@ -61,7 +61,9 @@ try {
   ext.restoreContext(); { const n = frames.length; check('back: told once, the note is gone, frames come', await until(() => came === 1 && !v.lost && !notice() && frames.length > n + 2, 5000), `${came} ${v.lost}`); check('the time away is not in a frame', frames[n] === 0, frames[n]); }
   v.draw(); { const d = apart(before, seen(canvas)); check('the same picture as before, with its texture', d < 2, d); }
   ext.loseContext(); check('it does not come back: a key loads the page again', await until(() => notice()?.querySelector('button'), 9000)); { const b = notice().querySelector('button'), r = b.getBoundingClientRect(); check('big enough for a finger', r.height >= 40 && r.width >= 40, `${r.width} ${r.height}`); await tap(b); check('a tap on it does', again === 1, again); }
-  ext.restoreContext(); await until(() => !v.lost, 3000); ext.loseContext(); await until(() => v.lost, 3000); v.dispose(); await wait(600); check('put away: no note and no frames left behind', !notice()); box.hidden = true;
+  ext.restoreContext(); await until(() => !v.lost, 3000); v.three.setClearColor(0x204060, 0.5); ext.loseContext(); await until(() => v.lost, 3000); ext.restoreContext(); await until(() => !v.lost, 3000);
+  { const c = v.three.getClearColor(new THREE.Color()).getHex(), a = v.three.getClearAlpha(); check('the colour behind everything is kept too', c === 0x204060 && a === 0.5, `${c.toString(16)} ${a}`); }
+  ext.loseContext(); await until(() => v.lost, 3000); v.dispose(); await wait(600); check('put away: no note and no frames left behind', !notice()); box.hidden = true;
 
   section('what polished things mirror');
   { const c2 = document.createElement('canvas'), h2 = document.createElement('div'); h2.style.cssText = 'position:fixed;left:0;bottom:0;width:120px;height:120px'; h2.append(c2); document.body.append(h2);

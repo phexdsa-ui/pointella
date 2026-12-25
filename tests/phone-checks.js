@@ -9,7 +9,16 @@
 //   ask    the question the two keys answer
 //   gap    how its line in docs/gaps.md begins: tests/check-lists.mjs fails when that line is gone,
 //          so a check never outlives its gap
+// The pages on our engine (docs/engine.md): the same check for each, a page that moves over gets a line here.
+const AWAY = ['Open it and wait until the picture is there.', 'Switch to another app and use it for two minutes, best one that needs a lot of memory.', 'Come back.'], BACK = 'Is the picture there again by itself, and does it go on?', ENGINE = "The engine's core";
+const onEngine = (id, title, page) => ({ id: `engine-${id}`, group: 'Back from another app', title, page, steps: AWAY, ask: BACK, gap: ENGINE });
+
 export const CHECKS = [
+  onEngine('brawl', 'Brawl', 'games/brawl.html'),
+  onEngine('rigged', 'Characters', 'games/rigged.html'),
+  onEngine('race', 'Gate Racer', 'games/race.html'),
+  onEngine('ships', 'Ships', 'games/ships.html'),
+  onEngine('relic', 'Relic dealer', 'games/relic.html'),
   { id: 'relic', group: 'Games', title: 'Relic dealer', page: 'games/relic.html', steps: ['Tap Play and listen to the first customer.', 'Pick a tale and an answer.', 'Drag up slowly and watch the face, then tap Sell.'], ask: 'Can you read the face, and is it smooth?', gap: 'Relic dealer' },
   { id: 'race', group: 'Games', title: 'Gate Racer', page: 'games/race.html', steps: ['Pick a ship and a colour, then tap Start.', 'Slide your thumb to fly through the lit gates.', 'Follow the row of coloured dots into a rift.', 'Fly to the end, then tap Again with the phone on its side.'], ask: 'Does the ship go where your thumb goes, and is it smooth?', gap: 'Gate Racer' },
   { id: 'brawl', group: 'Games', title: 'Brawl', page: 'games/brawl.html', steps: ['Turn the phone on its side and tap the full screen key.', 'Pick your fighter, then a rival and Normal, and fight a whole fight: rest a finger to block. Say whether the rival is too easy or too hard.', 'At the end: a tap goes on, a swipe chooses fighters. Lose one, and tap while Continue counts.', 'Menu, then Practice: tap three times, then swipe in all four directions.', 'Swipe up to jump, then tap or swipe in the air. Swipe down, then up, and jump after the rival.', 'Rest a finger, then slide it: walk, duck.', 'Swipe down and turn to the rival; stay there for a hyper, longer with a full bar for the ultra.', 'Tap the shirt key: dress both fighters, turn them with a finger, pick another fleet and color, then Done. The select screen and the win show them dressed.'], ask: 'Does it do what your finger meant, and is it smooth?', gap: 'Brawl' },

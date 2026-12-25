@@ -3,7 +3,8 @@
 // tools/model-kit/game.mjs), drawn with plain WebGL2: seen from a slant while the map stays flat, lit from the upper
 // left, their glowing parts in the team colour. Three meshes a ship, the fewest triangles for the smallest.
 //
-//   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
+//   loadShipArt({ fleetsOnly })   starts loading (once); true when the ships are ready, false when they stay dots;
+//                          fleetsOnly: without the Rim's ships, buildings and beasts (the battle simulator)
 //   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
 //   shipArt.all            settles when all others are there too (they load after the motherships)
 //   shipArt.n, shipArt.of  how many of those are there, for a loading bar
@@ -91,15 +92,16 @@ export async function loadFleet(team, fleet) {
   if (e >= 0) await Promise.all(Array.from({ length: NINE }, (_, i) => fetchShip(EXTRA0 + e * NINE + i)));
 }
 let loading = null;
-export function loadShipArt() {
+export function loadShipArt({ fleetsOnly = false } = {}) {
+  const to = fleetsOnly ? RIM0 : EXTRA0;
   return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
-    const there = (s) => { shipArt.n++; return s; }; shipArt.of = EXTRA0;
+    const there = (s) => { shipArt.n++; return s; }; shipArt.of = to;
     shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms).then(there)));
     // the others one by one as they come; one that does not load stays dots
-    shipArt.all = Promise.all(LIST.slice(FLAGS0, EXTRA0).map((id, i) =>
+    shipArt.all = Promise.all(LIST.slice(FLAGS0, to).map((id, i) =>
       load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e)).then(there)));
     return (shipArt.ready = true);
-  })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
+  })().catch((e) => { console.warn('ships:', e?.message ?? e); if (fleetsOnly) loading = null; return false; }));   // the simulator asks again with the next fight
 }
 
 const VS = `#version 300 es

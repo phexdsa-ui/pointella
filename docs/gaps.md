@@ -21,10 +21,12 @@ against the code, and what was closed is noted under [Solved](#solved).
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: does a mass battle (1,200 ships) run
-  smoothly? Confirm its choices: the sizes, 30 fleets at most, slow at first, no motherships or monsters in it.
+  smoothly? Confirm its choices: the sizes, 30, 20 or 15 fleets at most with two, three or four sides, no motherships or monsters in it.
+- Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a
+  start offline after it, the update bubble, the icon and the name (both choices).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
-- The engine's core ([engine.md](engine.md)): Brawl, the Characters page, Gate Racer and the ships page: leave them for another app for a while
+- The engine's core ([engine.md](engine.md)): Brawl, the Characters page, Gate Racer, the ships page and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
