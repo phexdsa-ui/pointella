@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
+  right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera. A system you only watch shows the markers, but a tap there does nothing yet.

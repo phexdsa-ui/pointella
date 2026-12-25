@@ -1,6 +1,7 @@
 // Gives every recorded line its mouth shapes (docs/voices.md, "Mouth shapes"): finds when each sound of
 // the line is said in its file (visemes.py) and writes voices/<character>/mouth.json:
 //   { "<line key>": ["<key of the recording>", "<shapes>"] }     (read by ../visemes.js)
+// A line fixed by hand (a third part, "hand": fix-mouth.mjs) is kept, with --again too, until its recording changes.
 // Run it after render.mjs. Only lines whose recording is new or changed are done again (--again: all).
 //   node src/chars/voices/visemes.mjs --model <folder> --python <python> [--only <character>] [--again]
 // Setup (outside the repo): python -m venv v && v/bin/pip install torch transformers phonemizer espeakng-loader numpy;
@@ -12,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VOICES, lineKey } from '../voice.js';
 import { fileKey } from '../visemes.js';
+import { HAND, keepsEntry } from '../lip-edit.js';
 import { spokenLines } from './lines.js';
 import { MONSTERS, MONSTER_IDS } from '../../../games/lms/rules.js';
 
@@ -30,7 +32,8 @@ for (const [id, V] of Object.entries(VOICES)) {
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ogg')).sort()) {
     const key = f.slice(0, -4), ogg = path.join(dir, f), made = fileKey(fs.readFileSync(ogg));
     if (!texts.has(key)) continue; // no longer said
-    if (!again && old[key]?.[0] === made) { M[key] = old[key]; continue; }
+    if (keepsEntry(old[key], made, again)) { M[key] = old[key]; continue; }
+    if (old[key]?.[2] === HAND) console.warn(`${id}/${key}: recorded again, so its shapes fixed by hand are made anew: "${texts.get(key)}"`);
     M[key] = [made, '']; job.push({ id, key, file: ogg, text: texts.get(key), lang: V.lang ?? 'en-us' });
   }
 }

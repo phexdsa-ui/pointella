@@ -326,6 +326,11 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `giftsack` | Sack of presents | amber, coral, mint, ink | gear for the back |  |
 | `candycane` | Candy cane | ink, coral | gear for the hand |  |
 | `reindeer` | Little reindeer | amber, ink, coral | gear that flies beside you |  |
+| `hear` | Play | dot, amber | play or stop a line (the Lip tool) |  |
+| `slow` | Slow | soft, amber | at half the speed (the Lip tool) |  |
+| `around` | Around here | amber, sky | only this sound and what is next to it (the Lip tool) |  |
+| `split` | Split | sky, amber, ink | one block becomes two (the Lip tool) |  |
+| `takeout` | Remove | coral, steel | a block goes (the Lip tool) |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |
 | `save` | Save | steel, mint | a file to keep |  |
