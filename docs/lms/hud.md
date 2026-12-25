@@ -120,6 +120,18 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
 - The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
+## The fleet marker
+
+Your own fleets carry a mark on the map (`games/lms/fleet-mark.js`): a thin ring of fine blue dots, turning
+slowly, with a small dot in the middle, under the ships. Phex, 2026-12-25: "our fleet marker is way too fat and
+its filled glow is disturbing", with a picture of a see-through ring and dot, "way less present".
+
+- Nothing is filled: a selected fleet is the same mark, brighter (**choice**: 75% against 45%).
+- The ring is about a third smaller than before and lies inside the fleet, round Wards just outside their
+  circle of ships; the number stands above it (**choice**).
+- At home only a selected fleet has a mark, the ring alone, so the mothership stays clear (**choice**).
+- Test: `tests/test-lms-mark.html`.
+
 ## The camera hole
 
 The map and the grounds of the full screen pages go to the very edge of the screen, under the camera hole;

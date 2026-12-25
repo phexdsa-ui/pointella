@@ -36,6 +36,7 @@ import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from './icons.js';
+import { drawFleetMark, fleetMarkR } from './fleet-mark.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -558,16 +559,10 @@ export function createView(canvas, g, opts = {}) {
         let ax = f.x, ay = f.y;
         for (const w of f.path) { dottedLine(ax, ay, w.x, w.y, BLUE, { step: 9, size: 1, a: 0.35, off: (T * 3) % 1 }); ax = w.x; ay = w.y; }
       }
-      // halo when selected
-      if (view.selected.has(f.id)) { ctx.fillStyle = 'rgba(64,140,255,0.22)'; ctx.beginPath(); dotPath(sx, sy, Math.max(16, 44 * sc)); ctx.fill(); }
-      // your own fleets out on the map: a turning ring of blue dots (Phex: "own fleets need circles")
-      if (f.owner === me && !docked) {
-        const rr = Math.max(18, 46 * sc), m = Math.max(12, Math.min(40, Math.round(rr * 0.6)));
-        ctx.fillStyle = view.selected.has(f.id) ? BLUE : alpha(BLUE, 0.7);
-        ctx.beginPath();
-        for (let k = 0; k < m; k++) { const a = k / m * 6.283 + T * 0.6; dotPath(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr, view.selected.has(f.id) ? 2 : 1.5); }
-        ctx.fill();
-      }
+      // your own fleets' mark: a thin see-through ring with a dot in the middle, brighter when selected (Phex: "own
+      // fleets need circles", "way too fat and its filled glow is disturbing")
+      const markR = docked ? Math.max(12, 44 * sc) : fleetMarkR(sc, f.type);
+      if (f.owner === me || view.selected.has(f.id)) drawFleetMark(ctx, sx, sy, markR, T, BLUE, { on: view.selected.has(f.id), docked });
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
       const ss = 5 * sc, head = Math.atan2(sin, cos), look3 = view.fleetOf?.(f.owner) ?? null;   // look3: the ships its player picked (fleets.js)
       // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
@@ -666,7 +661,7 @@ export function createView(canvas, g, opts = {}) {
       if (f.owner === me && f.state !== 'home') {
         ctx.font = '600 11px Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = C.ink;
-        ctx.fillText(String(f.idx + 1), sx, sy - Math.max(14, 34 * sc));
+        ctx.fillText(String(f.idx + 1), sx, sy - Math.max(34 * sc, markR + 9));
       }
     }
   }
