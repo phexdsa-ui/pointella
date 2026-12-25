@@ -115,6 +115,8 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   names them, the app downloads each once by its hash, the site loads them with
   `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
   the release `res`.
+- The mini-games' apps (`android/games`, [docs/game-apps.md](docs/game-apps.md)): a page that loads a new kind of file by a name built at run
+  time gets it in `android/tools/game-apps.mjs`; imports, style sheets and fonts are found by themselves.
 - Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):
   quiet check, update bubble, update in the app, and it opens again by itself
   after the install. A new APK builds on `android/shell` and `SelfUpdate`;

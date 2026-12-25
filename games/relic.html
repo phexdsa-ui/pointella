@@ -88,6 +88,7 @@ import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { moodOf } from '../src/chars/talk.js';
 import { createMusic } from '../src/audio/music.js';
 import { createKit } from './kit.js';
+import { gameApp } from './game-app.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { dotIcons, dotIcon, ti } from './lms/icons.js';
 import { GOODS, PEOPLE, TOPICS, TONES, IVAN, DEALER, doubtOf } from './relic/words.js';
@@ -287,7 +288,7 @@ function tick(now, gap) { // the engine's frames: none while the picture is lost
   if (!['load', 'title', 'end'].includes(S.stage)) shop.engine.judge(gap);
   music.play(document.hidden ? null : 'chill', { duck: !!line?.v }); advance(dt); shop.draw(); S.frames++;
 }
-shop.engine.start();
+shop.engine.start(); (S.asApp = () => gameApp({ busy: () => !['load', 'title', 'end'].includes(S.stage) }))();
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * 30); i++) advance(1 / 30); shop.draw(); };
 (async () => { await Promise.all([loadMore(), document.fonts.load('700 60px Fredoka').catch(() => {})]); shop.set({ dealer: await shop.person(DEALER, { step: step(0, 0.5) }) }); await open(); })().catch(fail);
 </script>

@@ -10,6 +10,8 @@
 //   files   which files, from the app's web folder: * inside a folder, ** any folders
 //
 // Scripts and pages come another way (docs/resources.md, "Pages and scripts").
+import { GAME_APPS } from './game-apps.mjs';
+
 export const BUNDLES = {
   app: [
     { id: 'voice-filter', title: 'the voice filter', files: ['models/vocals.onnx'] },
@@ -28,4 +30,6 @@ export const BUNDLES = {
   ],
   // the battle simulator: all its ships come with the first one, so it plays offline from then on (its page says how far)
   sim: [{ id: 'ships', title: '', files: ['src/ships/game/*'] }],
+  // the mini-games' own apps (android/games): brawl, race, relic
+  ...Object.fromEntries(Object.entries(GAME_APPS).map(([id, A]) => [id, A.bundles])),
 };

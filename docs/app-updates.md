@@ -1,7 +1,7 @@
 # App updates: check, bubble, restart
 
 The standard every Pointella APK follows (Pointella, Pointella Dice,
-Pointella Tower, Last Man Standing, Pointella Battle, and any new one).
+Pointella Tower, Last Man Standing, Pointella Battle, the mini-games' apps, and any new one).
 
 Phex 2026-12-16: "pointella main app supports auto restart after update.
 that shall be like update check standard for all APKs."

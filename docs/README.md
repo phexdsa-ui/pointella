@@ -10,6 +10,7 @@ request keeps these true and extends them: what to update is listed in
 | --- | --- |
 | [engine.md](engine.md) | Our own engine (`src/engine/`): the 3D view every page can start on, speed control, the picture back after lost graphics memory, which pages are on it, what comes next. |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
+| [game-apps.md](game-apps.md) | Brawl, Gate Racer and Relic dealer as Android apps of their own: what is in them, how the build finds their files, how to add one. |
 | [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |

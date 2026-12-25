@@ -43,6 +43,10 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  {
+    file: 'tests/test-game-apps.html', title: 'The mini-games as apps', group: 'games', limit: 480000,
+    about: 'Brawl, Gate Racer and Relic dealer as apps: no full screen key, clear of the camera hole, the update bubble only between games.',
+  },
   { file: 'tests/test-lms-events.html', title: 'LMS events', group: 'lms', limit: 120000, about: 'The events (games/lms/event-list.js, server/lms/events.js, docs/lms/events.md), with touches and more players: one for everybody answered, a Wing event made at the place looked at, a friend invited, the countdown, the mail when it starts, cancelling.' },
   { file: 'tests/test-lms-mail.html', title: 'LMS mail', group: 'lms', limit: 120000, about: 'The mail (games/lms/people-view.js, server/lms/mail.js, docs/lms/mail.md), with touches and a second player: the Mail disc and its dot, news, a letter with a place to tap, an answer, a place from the map into a mail, the whole Wing, what happened while you were away, Delete my data.' },
   { file: 'tests/test-lms-friends.html', title: 'LMS friends', group: 'lms', limit: 120000, about: 'Friends and the blacklist (games/lms/people-view.js, server/lms/social.js, docs/lms/friends.md), with touches and a second player: a request, who is online and where, a note, a report, a name in the chat opens the person, Block stops their lines, Unblock, appear offline.' },
