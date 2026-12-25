@@ -320,6 +320,12 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   } finally { rmSync(web, { recursive: true, force: true }); }
 }
 
+// ---- a workflow that downloads the repo by hand gives up on a hung download and tries again (docs/testing.md) ----
+{
+  const dir = join(ROOT, '.github/workflows'), bad = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).flatMap((f) => readFileSync(join(dir, f), 'utf8').split('\n').map((l, i) => [l, `${f}:${i + 1}`])).filter(([l]) => /\bgit fetch\b/.test(l) && !/for n in .*timeout \d+ git fetch/.test(l)).map(([, at]) => at);
+  check('every workflow gives up on a hung download of the repo and tries again', !bad.length, bad.join('\n'));
+}
+
 // ---- the newer ships' models stay out of the published site (docs/resources.md, "Left in the repo") ----
 {
   const lms = readFileSync(join(ROOT, 'android/lms/build.gradle.kts'), 'utf8'), flown = Object.keys(SHIPS).filter((id) => lms.includes(`src/ships/models/${id}/`));
