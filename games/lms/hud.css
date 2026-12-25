@@ -893,6 +893,25 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people .pp-no { font: 400 16px/1.1 var(--font-display); flex: 1; }
 #people .pp-code { flex: 1; font: 400 16px/1.3 var(--font-display); color: var(--mood-mint); user-select: text; -webkit-user-select: text; }
 #people .pt-btn { min-height: 44px; justify-content: center; }
-#people input { flex: 1 1 200px; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); font: 500 16px/1 var(--font-text); }
+#people input { flex: 1 1 140px; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); font: 500 16px/1 var(--font-text); }
 #people .pp-in-code { text-transform: uppercase; }
 #people .pp-say { flex: none; min-height: 1.35em; color: var(--mood-amber); }
+/* people in lists and one by one (docs/lms/friends.md) */
+#people .pp-tabs { flex: none; }
+#people .pp-note { flex: none; }
+#people .pp-list { display: flex; flex-direction: column; gap: 6px; }
+#people .pp-person { display: flex; align-items: center; gap: 6px; }
+#people .pp-who { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 2px 8px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-800); color: var(--ink); font: 500 15px/1.2 var(--font-text); text-align: left; cursor: pointer; }
+#people .pp-who b { min-width: 0; overflow-wrap: anywhere; }
+#people .pp-who .pp-no { flex: none; font-size: 12px; }
+#people .pp-who small { font-size: 13px; color: var(--ink-muted); }
+#people .pp-who small.on, #people .pp-state { color: var(--mood-mint); }
+#people .pp-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+#people .pp-hide { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#people .pp-hide input { flex: none; width: 22px; height: 22px; accent-color: var(--dot); }
+#people .pp-one .pp-row, #people .pp-friends > .pp-row { flex: none; }
+/* a person's name in the chat or a list, to tap */
+.who { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+#chat .lines .who { padding: 4px 0; margin: -4px 0; }
+#wings .wg-row .who { min-height: 36px; font-weight: 500; }
+#cmdCard .cc-person { min-height: 44px; margin-top: 4px; }

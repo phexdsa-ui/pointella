@@ -56,7 +56,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-196 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+198 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -247,6 +247,8 @@ nothing in the game uses the new drawings yet.
 
 | Key | Icon | Colours | Used for | Was |
 |---|---|---|---|---|
+| `friend` | Friends | dot, mint, rose | the People page, add a friend ([lms/friends.md](lms/friends.md)) |  |
+| `blocked` | Blocked | steel, bad | the blacklist, block someone |  |
 | `photo` | Take a photo | sky, ink, dot | 📷 | 📷 emoji |
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |

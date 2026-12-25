@@ -12,6 +12,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
   the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places. The card
   gets a mail key with the mail.
+- Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
+  yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone or on the OVH server (its disk starts with the next
   release; tried here with the same Node, 22.12). The backups are on the same machine: a copy on Phex's PC would cover losing the server. Confirm
   the choices marked there: no email, name and four digits, the limits.
@@ -189,7 +191,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
-- Last Man Standing online: there is no way to mute someone. While the server
+- Last Man Standing online: while the server
   restarts for a release, a phone that drops out of the old one can
   restart the match from an older copy on the new one.
 - Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).

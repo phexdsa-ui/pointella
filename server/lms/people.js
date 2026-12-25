@@ -8,6 +8,7 @@
 //   people.touch(token, name, team)   they play: makes their record, keeps the newest name, team and time
 //   people.of(token)              { token, id, no, name, team, seen, made, fresh, code } or null
 //   people.card(token)            what others may see: { id, no, name, team }; "Ann #4821" is name and no
+//   people.byId(id)               the record behind a public id, or null; people.find('Ann #4821') by name and number
 //   people.newCode(token)         a new recovery code (the one before stops working); it is told once and not kept
 //   people.byCode(text)           the token a code belongs to, or null
 //   people.stale(token)           this key was made before keys were kept: hand out a new one
@@ -35,9 +36,9 @@ export const cleanCode = (text) => { const s = String(text ?? '').toUpperCase().
 export const showCode = (s) => s.match(/.{4}/g).join('-');
 
 export function createPeople({ disk = null, idOf = createIds().of, now = () => Date.now(), hash = (s) => s } = {}) {
-  const people = new Map(), codes = new Map(), old = new Map();   // token -> record; hash -> token; old token -> the one after it
+  const people = new Map(), ids = new Map(), codes = new Map(), old = new Map();   // token -> record; hash -> token; old token -> the one after it
   const keep = (p) => { const { token, ...rest } = p; disk?.put('people', token, rest); };
-  for (const [token, p] of disk?.all('people') ?? []) { people.set(token, { ...p, token }); if (p.code) codes.set(p.code, token); }
+  for (const [token, p] of disk?.all('people') ?? []) { people.set(token, { ...p, token }); ids.set(p.id, token); if (p.code) codes.set(p.code, token); }
   for (const [token, to] of disk?.all('old') ?? []) old.set(token, to);
 
   const api = {
@@ -46,7 +47,7 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
     of: (token) => people.get(token) ?? null,
     touch(token, name = null, team = null) {
       let p = people.get(token);
-      if (!p) { p = { token, id: idOf(token), no: 1000 + (new Uint32Array(random(4).buffer)[0] % 9000), name: 'Player', team: null, seen: 0, made: now(), fresh: true, code: null }; people.set(token, p); }
+      if (!p) { p = { token, id: idOf(token), no: 1000 + (new Uint32Array(random(4).buffer)[0] % 9000), name: 'Player', team: null, seen: 0, made: now(), fresh: true, code: null }; people.set(token, p); ids.set(p.id, token); }
       const news = (name && name !== p.name) || (team !== null && team !== p.team);
       if (name) p.name = name;
       if (team !== null) p.team = team;
@@ -54,6 +55,12 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
       return p;
     },
     card(token) { const p = people.get(token); return p ? { id: p.id, no: p.no, name: p.name, team: p.team } : null; },
+    byId: (id) => people.get(ids.get(id)) ?? null,
+    find(text) {
+      const m = /^\s*(.+?)\s*#\s*(\d{4})\s*$/.exec(String(text)); if (!m) return null;
+      const name = m[1].toLowerCase(), no = Number(m[2]);
+      return [...people.values()].filter((p) => p.no === no && p.name.toLowerCase() === name).sort((a, b) => b.seen - a.seen)[0] ?? null;
+    },
     newCode(token) {
       const p = api.touch(token), code = letters(CODE);
       if (p.code) codes.delete(p.code);
@@ -68,7 +75,7 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
       old.set(was, token); disk?.put('old', was, token);
       if (!p) return;
       people.delete(was); disk?.del('people', was);
-      p.token = token; p.fresh = true; people.set(token, p); if (p.code) codes.set(p.code, token); keep(p);
+      p.token = token; p.fresh = true; people.set(token, p); ids.set(p.id, token); if (p.code) codes.set(p.code, token); keep(p);
     },
     retired: (token) => old.has(token),
     renewed(copy) {

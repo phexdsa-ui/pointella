@@ -49,7 +49,7 @@ async function open(query) {
   d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
   safeCapture(w);
 }
-const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button, #people input')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button, #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
 try {
   section('in the galaxy: your player from your frame');
   await open('&galaxy');
@@ -58,7 +58,7 @@ try {
   if (L.galView.isOpen) $('cam-galaxy').click();
   await tap($('cam-me')); await wait(100);
   check('a Player disc beside your others', vis($('mePlayer')) && $('mePlayer').textContent.includes('Player'));
-  await tap($('mePlayer'));
+  await tap($('mePlayer')); await tap(q('[data-tab="you"]'));
   check('the page has your name and number', await until(() => vis(q('.pp-name')) && /^#\d{4}$/.test(q('.pp-no').textContent), 3000), q('.pp-no').textContent);
   check('no code yet', !vis(q('.pp-codebox')) && q('.pp-new').textContent === 'Make a code');
   await tap(q('.pp-new'));

@@ -224,6 +224,7 @@ const chat = createChat({ box: $('chat'), bar: $('chatBar'),
     if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to, tester: isTester() }); return true; }
     const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
   },
+  onWho: (who, name) => peopleView.person(who, name),
   onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); },
   codes: () => (inGalaxy() ? galView.codes : null), nameOf: (sys) => galView.nameFor(sys), onPlace: (p) => goPlace(p) });
 $('chatBar').addEventListener('click', () => chat.toggle(true));
@@ -846,7 +847,7 @@ function tapMap(sx, sy) {
   if (!mode && shielded) { closeRing(); openBrk(shielded); return; }
   // someone's commander under their name: a tap on the picture shows them large (docs/gear.md); not while fleets are being sent somewhere
   const seen = !mode && view.faces.find((f) => Math.hypot(f.x - sx, f.y - sy) < 20);
-  if (seen) { const cmd = net?.cmds?.get(seen.pid), p = g.P(seen.pid); if (cmd) { closeRing(); card.open({ name: p.name, cmd, color: teamColor(p.team) }); return; } }
+  if (seen) { const cmd = net?.cmds?.get(seen.pid), p = g.P(seen.pid); if (cmd) { closeRing(); card.open({ name: p.name, cmd, color: teamColor(p.team), who: seen.pid === ME ? null : net.whos.get(seen.pid) }); return; } }
   closeBrk();
   if (mode === 'help') {
     const mine = Math.hypot(w.x - g.P(ME).x, w.y - g.P(ME).y) < Math.max(140, 30 / view.cam.z);
@@ -1263,8 +1264,9 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : conn.recover(m.code)) : false), onCopy: copyText });
-const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1) }), onHangar: () => { wingView.close(); hangarView.open(looks); },
+const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : conn.recover(m.code)) : false), onCopy: copyText,
+  sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
+const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
   onGive: (n) => { if (net?.sys == null) { hint('Wings live in the galaxy online', 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(r.why, 3000); } });   // the Wing bank (step 3b): a logged command, online only
 // the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
 const HALL_KEY = 'lms.hall';
@@ -1308,7 +1310,7 @@ function commanderTell(now = false) {   // to the server, once the taps have set
   cmdTimer = setTimeout(() => { if (!online() || !commander.who) return; const m = packCommander(commander), s = JSON.stringify(m); if (s === cmdSent) return; cmdSent = s; conn?.commander?.(m); }, now ? 0 : 600);
 }
 function commanderSet(c) { commander = c; saveCommander(localStorage, c); commanderTell(); }
-const card = createCommanderCard({ before: $('hud') });
+const card = createCommanderCard({ before: $('hud'), onWho: (who, name) => peopleView.person(who, name) });
 const facePics = new Map();   // who -> their small picture, loaded when someone here shows them
 function faceOf(pid) {
   const cmd = net?.cmds?.get(pid); if (!cmd) return null;
@@ -1945,6 +1947,12 @@ function openNet() {
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
     onMe: (m) => peopleView.me(m),
+    onPeople(m) {
+      const was = peopleView.asks; peopleView.take(m);
+      if (peopleView.asks > was) hint(`${m.asks.at(-1).name} wants to be your friend: tap your frame, then Player`, 4000);
+    },
+    onPerson: (m) => peopleView.took(m),
+    onReported(n) { if (peopleView.isOpen) peopleView.say('Thank you: the report is sent'); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name
     onRecovered(name) {
@@ -2145,7 +2153,7 @@ function takePicture(file) {
 // camera app's picture comes back here as a data URL (Phex: the frame's discs did nothing in the app)
 $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) window.Android.takePhoto(); else $('meFileCam').click(); });
 window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
-$('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open(); });
+$('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('friends'); });
 $('netPlayer').addEventListener('click', () => peopleView.open());
 $('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });

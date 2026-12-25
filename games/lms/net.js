@@ -56,6 +56,8 @@
 //                       net.recover(code): that person's key for this phone; the net hangs up and onRecovered() says to
 //                       connect again (a wrong code: onSay). A key the server replaces (newkey) is written down before
 //                       the server hears it arrived, so a lost connection in between loses nobody
+//   net.people(m)       friends and the blacklist (docs/lms/friends.md): {} asks for the page, else { do, who, ... };
+//                       onPeople(state), onPerson({ who, person }); net.whos: Map(pid -> public id) of the people in your match
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
 //                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
 //
@@ -78,7 +80,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onPeople = () => {}, onPerson = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -107,6 +109,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     net.tags = new Map(m.tags ?? []);
     net.hall = m.hall ?? null; net.halls = m.halls ?? null;
     net.decos = new Map(m.decos ?? []); if (m.looks !== undefined) { net.looks = m.looks; onLooks({ looks: m.looks, start: true, commander: m.commander ?? null }); }
+    net.whos = new Map(m.whos ?? []);
     net.cmds = new Map(m.cmds ?? []); net.ships = new Map(m.ships ?? []);
     if (match === m.match) { rep.load(m.n, m.state); tellShips(); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
@@ -135,6 +138,8 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     newkey(m) { try { localStorage.setItem(NEXT, m.token); } catch { /* private mode: it stays with the old one */ } say({ t: 'keyed', ok: next() === m.token }); },
     me(m) { onMe(m); },
     code(m) { onCode(m.code); },
+    people: (m) => onPeople(m),
+    person: (m) => onPerson(m),
     recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name); },
     welcome(m) { try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
@@ -169,7 +174,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
-    seat(m) { const p = net.g?.P(m.pid); if (!p) return; if (m.tag) net.tags.set(m.pid, m.tag); else net.tags.delete(m.pid); if (m.deco) net.decos.set(m.pid, m.deco); else net.decos.delete(m.pid); if (m.cmd) net.cmds.set(m.pid, m.cmd); else net.cmds.delete(m.pid); if (m.ships) net.ships.set(m.pid, m.ships); else net.ships.delete(m.pid); const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
+    seat(m) { const p = net.g?.P(m.pid); if (!p) return; if (m.tag) net.tags.set(m.pid, m.tag); else net.tags.delete(m.pid); if (m.who) net.whos.set(m.pid, m.who); else net.whos.delete(m.pid); if (m.deco) net.decos.set(m.pid, m.deco); else net.decos.delete(m.pid); if (m.cmd) net.cmds.set(m.pid, m.cmd); else net.cmds.delete(m.pid); if (m.ships) net.ships.set(m.pid, m.ships); else net.ships.delete(m.pid); const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
     tester(m) { onTester(!!m.ok); },
     reported(m) { onReported(m.n); },
     chat: onChat,
@@ -197,7 +202,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   }
 
   const net = {
-    g: null, pid: -1, mode: null, arm: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(), ships: new Map(),
+    g: null, pid: -1, mode: null, arm: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(), ships: new Map(), whos: new Map(),
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -218,6 +223,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     treasure(m = null) { say({ t: 'treasure', ...(m ?? {}) }); },
     commander(m) { say({ ...m, t: 'commander' }); },
     me() { say({ t: 'me' }); },
+    people(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'people' }); return up; },
     newCode() { say({ t: 'code' }); },
     recover(code) { const up = ws?.readyState === 1; say({ t: 'recover', code }); return up; },
     tellShips,
