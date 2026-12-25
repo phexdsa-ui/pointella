@@ -9,6 +9,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
+- Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
+  big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
+  sieges and monster fights have a marker too, the camera. A system you only watch shows the markers, but a tap there does nothing yet.
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
 - The engine's core ([engine.md](engine.md)): Brawl and the Characters page: leave them for another app for a while

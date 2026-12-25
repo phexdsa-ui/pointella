@@ -9,6 +9,7 @@ import { FLEETS } from '../lms/fleets.js';
 import { SHIP_TEAMS } from '../../src/ships/ships.js';
 import { steady, steadyFetch } from '../../src/res/steady.js';
 import { dotsMaterial } from '../../src/ships/load-ship.js';
+import { lightGeometry, readLight } from '../../src/ships/light-mesh.js';
 
 export const DEFAULT_FLEET = 'orb'; // Phex: "especially Orb are in (must be a default)"
 export const FLEET_IDS = [DEFAULT_FLEET, ...Object.keys(FLEETS).filter((id) => id !== DEFAULT_FLEET)];
@@ -26,17 +27,7 @@ const at = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
 async function part(id, tint, lines, myTurn) {
   const [r, map] = await Promise.all([steadyFetch(at(`${id}.bin`)), steady(() => new THREE.TextureLoader().loadAsync(at(`${id}.webp`)))]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
-  const buf = await r.arrayBuffer(), done = await myTurn(); try { const h = new Uint32Array(buf, 0, 5); if (h[0] !== 0x31504853) throw new Error(`${id}: not a ship mesh`); // its layout: tools/model-kit/game.mjs
-  const n = h[1], from = 20 + n * 16, near = new Uint16Array(buf, from, h[2]), far = new Uint16Array(buf, from + h[2] * 2, h[3]);
-  const raw = new Int16Array(buf, 20, n * 8), uv = new Uint16Array(buf, 20, n * 8), nb = new Int8Array(buf, 20, n * 16), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tex = new Float32Array(n * 2), glow = new Float32Array(n);
-  for (let i = 0; i < n; i++) { // nose +x, right +z there; here the nose is +z
-    pos[i * 3] = -raw[i * 8 + 2] / 65534; pos[i * 3 + 1] = raw[i * 8 + 1] / 65534; pos[i * 3 + 2] = raw[i * 8] / 65534; glow[i] = raw[i * 8 + 3] > 0 ? 1 : 0;
-    tex[i * 2] = uv[i * 8 + 4] / 65535; tex[i * 2 + 1] = uv[i * 8 + 5] / 65535;
-    nor[i * 3] = -nb[i * 16 + 14] / 127; nor[i * 3 + 1] = nb[i * 16 + 13] / 127; nor[i * 3 + 2] = nb[i * 16 + 12] / 127;
-  }
-  const g = new THREE.BufferGeometry();
-  for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', tex, 2], ['aGlow', glow, 1]]) g.setAttribute(k, new THREE.BufferAttribute(a, s));
-  g.setIndex(new THREE.BufferAttribute(near, 1)); g.computeBoundingSphere();
+  const buf = await r.arrayBuffer(), done = await myTurn(); try { const s = readLight(buf, id), g = lightGeometry(THREE, s, 0), far = s.index.slice(s.lods[1].from, s.lods[1].from + s.lods[1].n);
   map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0.15, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => { // its lights, as the game's map draws them (ship-art.js)
