@@ -13,6 +13,7 @@
 //   view.toWorld(sx, sy) / view.toScreen(wx, wy)
 //   view.selected                 Set of fleet ids drawn with the blue halo
 //   view.field                    the playfield
+//   view.fightMarks               the battle centres drawn this frame: [{ key, x, y }] on screen, for a tap (fights.js)
 //   view.target                   { pid } or null: a mothership marked from a help ask,
 //                                 amber rings round it and a dotted trail from yours
 
@@ -36,6 +37,7 @@ import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from './icons.js';
+import { fightsOf, sidesOf } from './fights.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -115,6 +117,7 @@ export function createView(canvas, g, opts = {}) {
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
   const view = {
+    fightMarks: [],
     faces: [],   // the commanders' small pictures drawn this frame: [{ pid, x, y }]
     cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null, planet: -1,   // planet: the selected body (planet-card.js)
     plan: null,   // the build ring's pick: { kind, x, y, team, bad, dep }, its range drawn round the spot (drawPlan)
@@ -519,6 +522,32 @@ export function createView(canvas, g, opts = {}) {
     }
   }
 
+  // the centre of every fight, over the ships (docs/lms/battles.md; Phex: "a clear battle center indicator which can be
+  // selected"): crossed blades in a thin ring of dots that is split like the fight, by ships, in the teams' colours (a
+  // monster's part is its health). In the open it stands on the centre, at a mothership or a monster above it. Far out only
+  // your own fights have one, and of two that would touch, the nearer to you.
+  const MARK_R = 17, MARK_GAP = 44;
+  function drawFightMarks() {
+    const out = view.fightMarks; out.length = 0;
+    if (!g.battles.length && !g.fleets.some((f) => f.state === 'monster')) return;
+    const mine = (q) => q.units.some((f) => f.owner === me) || q.ms?.id === me, home = g.P(me), far = 62 * P.z < LOD;
+    const list = fightsOf(g).map((q) => ({ q, own: mine(q), d: Math.hypot(q.x - home.x, q.y - home.y) })).filter((o) => o.own || !far).sort((a, b) => b.own - a.own || a.d - b.d);
+    for (const { q, own } of list) {
+      const [x, cy] = S(q.x, q.y), up = q.m ? Math.max(8, MON_R * P.z) * 2.8 + 32 : q.ms ? Math.max(12, 62 * P.z) * 1.7 + 24 : 0, y = cy - Math.min(170, up);
+      if (!onScreen(x, y, MARK_R + 4) || out.some((o) => Math.hypot(o.x - x, o.y - y) < MARK_GAP)) continue;
+      out.push({ key: q.key, x, y });
+      ctx.fillStyle = 'rgba(5,7,15,0.62)'; ctx.beginPath(); dotPath(x, y, MARK_R - 1); ctx.fill();
+      const n = 30, sides = sidesOf(g, q), kinds = q.m ? [{ c: MONSTER_COLOUR[q.m.kind], k: sides.at(-1).k }] : sides.map((s) => ({ c: teamColor(s.team), k: s.k }));
+      const beat = 1 + 0.05 * Math.sin(T * 5), all = q.m ? [...kinds, { c: C['ink-muted'], k: 1 }] : kinds; let from = 0;
+      for (const [j, { c, k }] of all.entries()) {
+        const to = j === all.length - 1 ? n : Math.min(n, Math.round(from + k * n)); ctx.fillStyle = c; ctx.beginPath();
+        for (let i = from; i < to; i++) { const a = -Math.PI / 2 + i / n * Math.PI * 2; dotPath(x + Math.cos(a) * MARK_R * beat, y + Math.sin(a) * MARK_R * beat, own ? 1.7 : 1.3); }
+        ctx.fill(); from = to;
+      }
+      drawIcon(ctx, 'attack', x, y, 19, T);
+    }
+  }
+
   // what a fighting fleet shoots at, on screen: the mothership it besieges, the monster, or the
   // far side of its battle. Null when it isn't fighting, or too far out to show the shots.
   const fxScale = (sc) => Math.max(0.5, Math.min(1.4, sc * 1.6));
@@ -748,7 +777,7 @@ export function createView(canvas, g, opts = {}) {
     if (g.bld) drawHaulers(ctx, g, { S, z: P.z, t: T, W, H });   // chill: convoys and drones
     if (g.pir) drawPirates(ctx, g, { S, z: P.z, t: T, W, H });   // chill: pirates
     lap?.('chill');
-    drawMarks(dt); lap?.('marks');
+    drawMarks(dt); drawFightMarks(); lap?.('marks');
     drawTarget();
     drawAim();
     drawTpPreview();

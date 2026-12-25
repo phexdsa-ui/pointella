@@ -295,6 +295,7 @@ Before 2026-12-23: [Setup](../mocks/lms/setup.jpg).
   slam and shockwave, the maw's pull, the wyrm's fire cone, the hive's diving
   drones, the spider's web and venom, the watcher's charged sweeping beam.
   Since 2026-12-23 as real effects ([../beasts.md](../beasts.md), "Effects").
+- Every fight has a centre you can tap: join it, or see it in 3D ([battles.md](battles.md)).
 - Shots show from zoom 0.12 in; further out, battles stay plain dots.
 
 Motherships from their 3D models, one faction a team ([model-ships.md](model-ships.md));

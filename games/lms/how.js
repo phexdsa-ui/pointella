@@ -78,6 +78,7 @@ const fight = (id) => (g, w, h, t) => {
 const send = (once) => ({ id: 'send', name: once ? 'One tap sends them' : 'Tap twice to send', draw: (g, w, h, t) => { const u = (t % 4) / 4, x = w * (0.2 + 0.55 * u); way(g, w * 0.2, h * 0.6, w * 0.78, h * 0.4, C.dot, t); taps(g, w * 0.78, h * 0.4, t, !once); ship(g, x, h * 0.6 - h * 0.2 * u * 0.95, min(w, h) * 0.03, t, 'dart', -0.15); },
   about: `Pick your fleets on the discs at the right edge, then ${once ? 'tap the map once' : 'tap the map twice, quickly: the first tap aims, the second sends'}.`,
   steps: [['send', 'Tap a fleet disc to pick or unpick it. :all: picks all of them or none.'], ['all', 'Double tap a disc for only that fleet. Swipe along the discs for a group.'],
+    ['attack', 'Crossed blades mark a fight. Tap them to join, or to see it in 3D.'],
     ['target', 'What you tap says what they do: fight an enemy or a monster, fetch a bonus, join a fight, or just fly there. Your mothership means home.'],
     ['map', 'Drag to look round, pinch to zoom. The minimap jumps to where you tap it.']] });
 const ring = { id: 'ring', name: 'The ring round a fleet', draw: (g, w, h, t) => { const s = min(w, h), r = s * 0.33; ship(g, w / 2, h / 2, s * 0.04, t, 'lance', 0); ['send', 'home', 'retreat', 'boost', 'group'].forEach((k, i) => { const a = -Math.PI / 2 + (i - 2) * 0.75; icon(g, k, w / 2 + cos(a) * r, h / 2 + sin(a) * r + s * 0.06, s * 0.075, t); }); dots(g, w / 2, h / 2, s * 0.2, C.dot, 30, 1.4, t * 0.3, 0.7); },
