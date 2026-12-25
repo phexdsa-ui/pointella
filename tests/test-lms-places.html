@@ -1,0 +1,177 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing coordinates test</title>
+<!--
+  Coordinates (docs/lms/coordinates.md; Phex: "We need coordinates (at postings, when clicking places)", "Systems need
+  numbers based on sectors / can be alphanumeric. Long name posts (Name + number) where there is place."):
+    - games/lms/places.js: every system has its own number, the same on every page; a spot's numbers and back;
+      which words in a text are a place and which are not
+    - the page in the galaxy (offline), with touches: hold the map for a spot's card, a tap with no fleet picked opens
+      it too; into the chat, sent, tapped: the camera goes there; the short form on the shut chat; a place in another
+      system opens the galaxy map on it, Jump goes there and shows the spot; keep, name, forget; the planet card's and
+      the board's numbers
+    - a battle has no systems: only the numbers
+  On a phone: how the hold feels, and Copy in the app, are for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { createKept, findPlaces, longText, sectorCodes, shortText, xyText } from '../games/lms/places.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem('lms.places');
+
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow;
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win);
+  return { frame, win, doc: frame.contentDocument, L: win.__lms, $: (id) => frame.contentDocument.getElementById(id), q: (s) => frame.contentDocument.querySelector(s) };
+}
+const near = (a, b, d = 60) => Math.abs(a - b) <= d;
+
+try {
+  section('sector numbers');
+  for (const seed of [1, 2, 3]) {
+    const gal = buildGalaxy(seed), codes = sectorCodes(gal), ids = (list) => list.map((i) => codes[i]);
+    check(`galaxy ${seed}: every one of ${gal.systems.length} systems has a number of its own`, codes.length === gal.systems.length && codes.every((c) => /^[A-Z]{1,2}\d\d$/.test(c)) && new Set(codes).size === codes.length);
+    check('…the Heart is C00, the homes M01 R01 A01 L01, the Aeries M00 R00 A00 L00', codes[gal.systems.find((s) => s.heart).id] === 'C00' && ids(gal.homes).join() === 'M01,R01,A01,L01' && ids(gal.aeries).join() === 'M00,R00,A00,L00', ids(gal.homes).join());
+    check('…the letters say the sector', gal.fronts.every((f, k) => f.every((i) => codes[i].startsWith(['MR', 'RA', 'AL', 'LM'][k]))) && gal.islands.every((o, k) => o.wild.every((i) => codes[i].startsWith(`${'MRAL'[k]}W`))) && ids(gal.halls[1]).join() === Array.from({ length: 15 }, (_, i) => `RH${String(i + 1).padStart(2, '0')}`).join());
+    check('…and are the same each time', sectorCodes(buildGalaxy(seed)).join() === codes.join());
+  }
+
+  section('a spot in numbers, and back');
+  check('the middle is 500:500, one step is 100 map units, always three digits', xyText(0, 0) === '500:500' && xyText(1200, -1240) === '512:488' && xyText(-49000, 0) === '010:500', `${xyText(1200, -1240)} ${xyText(-49000, 0)}`);
+  const spot = { code: 'C25', name: 'Solcae', x: 1200, y: -1200 };
+  check('short: C25 512:488, long: Solcae C25 · 512:488', shortText(spot) === 'C25 512:488' && longText(spot) === 'Solcae C25 · 512:488', longText(spot));
+  check('no name yet: only the number; no system: only the spot', longText({ ...spot, name: '' }) === 'C25 · 512:488' && longText({ x: 1200, y: -1200 }) === '512:488');
+  const codes = sectorCodes(buildGalaxy(1)), sys = codes.indexOf('C25');
+  const one = (text, c = codes) => { const f = findPlaces(text, c); return f.length === 1 ? f[0] : null; };
+  for (const text of ['meet at C25 512:488 now', 'Solcae C25 · 512:488', 'C25,512:488!', '(C25 512:488)']) {
+    const p = one(text); check(`"${text}": found`, p?.sys === sys && p.x === 1200 && p.y === -1200 && /^C25.*488$/.test(text.slice(p.i, p.i + p.len)), JSON.stringify(p));
+  }
+  { const p = one('go 512:488'); check('only the numbers: the system you are in', p?.sys === null && p.x === 1200 && p.i === 3); }
+  { const p = one('help in MR07'); check('only a system', p?.sys === codes.indexOf('MR07') && p.x === null); }
+  check('two in one text', findPlaces('from M01 to C00 500:500', codes).map((p) => p.code).join() === 'M01,C00');
+  for (const text of ['at 10:30', 'score 100:2000', 'a1:512:488', 'XC25', 'C99', 'C250', 'c25', 'R2D2', 'x512:488', '']) check(`"${text}": no place`, findPlaces(text, codes).length === 0, JSON.stringify(findPlaces(text, codes)));
+  { const p = one('C25 512:488', null); check('outside the galaxy only the numbers count', p?.sys === null && p.i === 4 && p.len === 7 && findPlaces('C25', null).length === 0, JSON.stringify(p)); }
+  {
+    const box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }, a = createKept('k', store), p = { sys: 3, x: 100, y: 200 };
+    check('kept once, found again by a new page', a.add(p) && !a.add({ ...p }) && createKept('k', store).has(p) && !createKept('k', store).has({ ...p, sys: 4 }));
+    a.name(p, 'Our wall '); check('…with its name', createKept('k', store).list[0].name === 'Our wall'); a.drop(p); check('…and forgotten', !createKept('k', store).has(p));
+    box.set('k', '{broken'); check('a broken store is an empty one', createKept('k', store).list.length === 0);
+  }
+
+  section('in the galaxy, with touches');
+  const G = await open('&galaxy&offline&keep'), { L, $, q, doc, win } = G;
+  await until(() => L.galView, 5000); L.speed = 0;
+  if (L.galView.isOpen) { await tap($('cam-galaxy')); await until(() => !L.galView.isOpen); }
+  const gal = buildGalaxy(1), here = L.galHere, code = codes[here], name = gal.systems[here].name, P = L.placeCard;
+  check('you are in your home system', L.hereSys() === here && /^[MRAL]01$/.test(code), `${L.hereSys()} ${code}`);
+  const map = $('map'), at = { x: 230, y: 330 };
+  const spotAt = (a) => L.view.toWorld(a.x, a.y);
+  const nothing = (a) => { const w = spotAt(a); return L.g.players.every((p) => Math.hypot(p.x - w.x, p.y - w.y) > 200); };
+  L.view.cam.x = 3000; L.view.cam.y = 3000; await wait(120);
+  check('fleets are picked, as at the start', L.view.selected.size === 5 && nothing(at));
+  await tap(map, { win, at }); await wait(60);
+  check('a tap with fleets picked aims as before, no card', !!L.view.aim && !P.isOpen);
+  await until(() => !L.view.aim, 2000);
+  const w0 = spotAt(at);
+  await tap(map, { win, at, hold: 700 });
+  check('held: the card of that spot', P.isOpen && near(P.spot.x, w0.x) && near(P.spot.y, w0.y) && !L.view.aim, JSON.stringify(P.spot));
+  check('…with the long form: name, number, spot', q('#place .pl-name').textContent === `${name} ${code} · ${xyText(w0.x, w0.y)}`, q('#place .pl-name').textContent);
+  const inside = (el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight; };
+  check('…on screen, its keys big enough', inside($('place')) && [...doc.querySelectorAll('#place .pl-keys button')].every((b) => b.getBoundingClientRect().width >= 40 && b.getBoundingClientRect().height >= 40));
+  const pin = $('placePin').getBoundingClientRect(); check('…and a ring of dots on the spot', near(pin.left + pin.width / 2, at.x, 3) && near(pin.top + pin.height / 2, at.y, 3), `${pin.left} ${pin.top}`);
+  for (const [x, y] of [[15, 200], [395, 560], [200, 12]]) { P.open(spotAt({ x, y }).x, spotAt({ x, y }).y); check(`a spot near the edge (${x}, ${y}): the whole card on screen`, inside($('place'))); }
+  P.open(w0.x, w0.y); await wait(60);
+  await drag(map, at, { x: at.x + 60, y: at.y }, { win }); await wait(60);
+  const pin2 = $('placePin').getBoundingClientRect(); check('the map dragged: the ring stays on its spot', P.isOpen && near(pin2.left + 15, at.x + 60, 14), `${pin2.left}`);
+  L.view.cam.x -= 9000; await wait(100); check('the spot far off the screen: shut', !P.isOpen);
+
+  section('into the chat and back');
+  const input = q('#chat input'), send = q('#chat form button');
+  L.view.cam.x = 3000; L.view.cam.y = 3000; await wait(100);
+  await tap(map, { win, at, hold: 700 }); const w1 = P.spot;
+  await tap(q('#place [data-do="share"]'));
+  check('the chat key: the chat opens with the short form in the text line', !$('chat').hidden && input.value === `${code} ${xyText(w1.x, w1.y)}` && !P.isOpen, input.value);
+  input.value = `meet at ${input.value}`; await tap(send); await until(() => q('#chat .lines.team .at'), 2000);
+  const pill = [...doc.querySelectorAll('#chat .lines.team .at')].at(-1);
+  check('sent: the text has a pill in the long form', pill?.textContent === `${name} ${code} · ${xyText(w1.x, w1.y)}` && /meet at/.test(pill.parentNode.textContent), pill?.textContent);
+  $('chat').hidden || await tap($('chatClose'));
+  const shut = q('#chatBar .bl:last-child .at'); check('the shut chat shows the short form', shut?.textContent === `${code} ${xyText(w1.x, w1.y)}` && shut.tagName === 'SPAN', shut?.textContent);
+  L.view.cam.x = -2000; L.view.cam.y = 0; await tap($('chatBar')); await wait(60);
+  await tap(pill); await wait(100);
+  check('a tap on it: the camera goes there and the spot is marked', near(L.view.cam.x, w1.x, 80) && near(L.view.cam.y, w1.y, 80) && P.isOpen, `${L.view.cam.x} ${L.view.cam.y}`);
+  P.close();
+  L.chat.message({ pid: L.ME, name: 'Ann', text: `${name} ${code} is <b>calm</b> at 10:30`, to: 'team' });
+  const row = q('#chat .lines.team').lastElementChild; check('a name already written is not said twice; the rest stays as typed', row.querySelector('.at').textContent === code && row.textContent.includes(`${name} ${code} is <b>calm</b> at 10:30`), row.textContent);
+
+  section('a place in another system');
+  const other = gal.islands[0].ids.find((i) => i !== here), oc = codes[other], spot2 = `${oc} 520:510`;
+  L.galView.setKnown(new Set([here]));
+  L.chat.message({ pid: L.ME, name: 'Ann', text: `look ${spot2}`, to: 'team' });
+  let far = q('#chat .lines.team').lastElementChild.querySelector('.at');
+  check('not found by your team: its number, never its name', far.textContent === `${oc} · 520:510`, far.textContent);
+  L.galView.setKnown(null);
+  L.chat.message({ pid: L.ME, name: 'Ann', text: `look ${spot2}`, to: 'team' });
+  far = q('#chat .lines.team').lastElementChild.querySelector('.at');
+  if ($('chat').hidden) await tap($('chatBar'));
+  await tap(far); await until(() => L.galView.isOpen, 2000); await wait(150);
+  check('a tap: the galaxy map opens on that system', L.galView.isOpen && L.galView.picked === other && !$('gk-visit').disabled);
+  const s2 = L.galView.at(other); check('…in view', s2[0] > 0 && s2[0] < win.innerWidth && s2[1] > 0 && s2[1] < win.innerHeight, String(s2));
+  check('the board has its number', q('.gb-at').textContent === oc && q('.gb-name').textContent === gal.systems[other].name);
+  L.chat.toggle(false); input.value = '';
+  await tap(q('.gb-at')); check('…a tap puts it in the chat', input.value === oc && !$('chat').hidden, input.value); input.value = ''; L.chat.toggle(false);
+  await tap($('gk-visit')); await until(() => L.hereSys() === other, 4000); await wait(200);
+  check('Jump: you are there, the camera on the spot, its card open', L.hereSys() === other && near(L.view.cam.x, 2000, 5) && near(L.view.cam.y, 1000, 5) && P.isOpen && q('#place .pl-name').textContent === `${gal.systems[other].name} ${oc} · 520:510`, `${L.view.cam.x} ${L.view.cam.y} ${q('#place .pl-name').textContent}`);
+
+  section('places you keep');
+  L.speed = 0;
+  await tap(q('#place [data-do="keep"]')); await tap(q('#place [data-do="list"]'));
+  check('kept: in the list, on this phone', doc.querySelectorAll('#place .pl-row').length === 1 && JSON.parse(localStorage.getItem('lms.places')).length === 1 && q('#place [data-do="keep"]').classList.contains('on'));
+  check('…the card with its list is on screen', inside($('place')));
+  const nm = q('#place .pl-row input'); nm.focus(); nm.value = 'Good ore'; nm.dispatchEvent(new win.Event('change')); nm.blur();
+  check('…with a name of yours', JSON.parse(localStorage.getItem('lms.places'))[0].name === 'Good ore');
+  L.view.cam.x = 0; L.view.cam.y = 0; P.open(0, 0); await wait(60); await tap(q('#place [data-do="list"]')); await tap(q('#place .pl-go')); await wait(100);
+  check('a tap on it goes there', near(L.view.cam.x, 2000, 5) && near(L.view.cam.y, 1000, 5));
+  await tap(q('#place [data-do="list"]')); await tap(q('#place .pl-off')); check('✕ forgets it', JSON.parse(localStorage.getItem('lms.places')).length === 0 && q('#place .pl-list').hidden);
+  await tap(q('#place [data-do="close"]')); check('✕ on the card shuts it', $('place').hidden && $('placePin').hidden);
+
+  section('no fleet picked, and the planet card');
+  L.view.selected.clear(); L.view.cam.x = 3000; L.view.cam.y = 3000; L.view.cam.z = 0.4; await wait(100);
+  let free = null; for (let x = 120; x < 300 && !free; x += 20) for (let y = 250; y < 480; y += 20) { const w = spotAt({ x, y }); if (nothing({ x, y }) && L.g.sys.bodies.every((o, k) => { const p = L.g.sys.at(k); return Math.hypot(p.x - w.x, p.y - w.y) > o.r + 150; }) && [...L.g.monsters].every((m) => Math.hypot(m.x - w.x, m.y - w.y) > 300)) { free = { x, y }; break; } }
+  await tap(map, { win, at: free }); check('a tap on empty map: the card', P.isOpen);
+  await tap(map, { win, at: free }); check('a second tap on it shuts it', !P.isOpen);
+  const k = L.g.sys.bodies.findIndex((o) => o.kind === 'planet'); L.planetOpen(k); const b = L.g.sys.at(k);
+  check('the planet card has its numbers', q('#planet .pc-at').textContent === xyText(b.x, b.y), q('#planet .pc-at').textContent);
+  await tap(q('#planet .pc-at')); check('…a tap puts them in the chat', input.value === `${oc} ${xyText(b.x, b.y)}`, input.value);
+  input.value = 'x'.repeat(138); await tap(q('#planet .pc-at')); check('a full text line stays as it is', input.value === 'x'.repeat(138)); input.value = '';
+  G.frame.remove();
+
+  section('a battle: no systems, only the numbers');
+  const B = await open('');
+  B.L.speed = 0; B.L.view.cam.x = B.L.view.cam.y = 0; await wait(120);
+  await tap(B.$('map'), { win: B.win, at, hold: 700 });
+  check('the card shows the numbers alone', /^\d{3}:\d{3}$/.test(B.q('#place .pl-name').textContent), B.q('#place .pl-name').textContent);
+  B.L.placeCard.close(); B.L.chat.message({ pid: B.L.ME, name: 'Ann', text: 'B12 or C25 510:490', to: 'team' });
+  const bp = B.q('#chat .lines.team').lastElementChild.querySelectorAll('.at'); check('in the chat only the numbers are a place', bp.length === 1 && bp[0].textContent === '510:490', [...bp].map((x) => x.textContent).join());
+  await tap(B.$('chatBar')); await tap(bp[0]); await wait(80); check('…and a tap goes there', near(B.L.view.cam.x, 1000, 5) && near(B.L.view.cam.y, -1000, 5));
+  B.frame.remove();
+} catch (e) { check(`no error: ${e?.message ?? e}`, false, e?.stack ?? ''); }
+restore();
+t.done();
+</script>

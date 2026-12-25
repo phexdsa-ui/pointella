@@ -20,6 +20,7 @@ part with its own files and its own test.
 | Chat | `games/lms/chat.js` (where the open chat sits) |
 | Rings and arcs | `games/lms/ring.js`, `.lms-ring` and `.lms-arc` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
+| A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
 | What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
 | Test | `tests/test-lms-hud.html` |
@@ -39,8 +40,8 @@ window and the skills sit at the bottom again:
   Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
   name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
   foot while your frame is open, and a tester's badge
-  ([testers.md](testers.md)) sits on the frame's top left corner. The open chat and the
-  planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
+  ([testers.md](testers.md)) sits on the frame's top left corner. The open chat, the card of a
+  spot ([coordinates.md](coordinates.md)) and the planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
   stay on screen.
 - **Everything is on screen.**
 - **Every disc is big enough to tap**: 30 px at least.

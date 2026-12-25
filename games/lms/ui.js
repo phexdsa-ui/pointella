@@ -63,6 +63,8 @@ import { createSimDoor } from './sim-door.js';
 import { createWatchView } from './watch-view.js';
 import { fleetState } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
+import { createPlaceCard } from './place-card.js';
+import { createKept, longText, shortText } from './places.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
 import { HOW } from './how.js';
@@ -165,7 +167,7 @@ function showGame() {
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
-  closeBrk(); fightPage?.reset();
+  closeBrk(); fightPage?.reset(); placeCard?.close();
   focusHome();
   buildSide();
   selectAll();
@@ -221,7 +223,8 @@ const chat = createChat({ box: $('chat'), bar: $('chatBar'),
     if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to, tester: isTester() }); return true; }
     const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
   },
-  onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
+  onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); },
+  codes: () => (inGalaxy() ? galView.codes : null), nameOf: (sys) => galView.nameFor(sys), onPlace: (p) => goPlace(p) });
 $('chatBar').addEventListener('click', () => chat.toggle(true));
 $('chatClose').addEventListener('click', () => chat.toggle(false));
 
@@ -809,6 +812,7 @@ export function targetAt(w) {
 const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
+let selectHints = 0;
 const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
 const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
 const quickAction = () => !!g.rift;   // one tap acts: on in Rift Breach (Phex), the double tap elsewhere
@@ -816,6 +820,8 @@ let aimAt = null;
 const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
+  const was = placeCard.spot && view.toScreen(placeCard.spot.x, placeCard.spot.y);   // a tap shuts the coordinates' card and does its own job
+  placeCard.close();
   if (mode) fightPage.close();
   if (mode === 'build') { openBuild(w); return; }
   if (mode === 'teleport') { teleportAt(w); return; }
@@ -873,7 +879,9 @@ function tapMap(sx, sy) {
     const k = g.sys ? bodyAt(g, w.x, w.y, Math.max(30, 20 / view.cam.z)) : -1;
     if (k >= 0) { planetOpen(k === view.planet ? -1 : k); return; }   // a tap on the selected one again shuts it
     if (planetCard?.isOpen) { planetOpen(-1); return; }   // a tap on empty map shuts the card
-    hint('Select fleets in the sidebar first');
+    if (was && Math.hypot(was.x - sx, was.y - sy) < AIM_PX) return;   // on its own spot: only shut
+    placeCard.open(w.x, w.y);   // empty map: where it is (Phex: "coordinates (at postings, when clicking places)")
+    if (selectHints++ < 2) hint('Select fleets in the sidebar first');   // the first two times (choice): the card is the answer now
     return;
   }
   // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
@@ -896,7 +904,8 @@ function tapMap(sx, sy) {
 
 // drag to look, pinch to zoom, tap to order
 const pts = new Map();
-let pan = null, pinch = null;
+let pan = null, pinch = null, placeHold = 0;
+const PLACE_HOLD_MS = 550;   // as long as the fleet discs' long tap
 const canvas = $('map');
 canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
@@ -905,6 +914,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pts.size === 1 && mode === 'teleport' && !g.over) {
     const at = { x: e.clientX, y: e.clientY };
     tpHold = { on: false, timer: setTimeout(() => { if (!tpHold) return; tpHold.on = true; const p = pts.values().next().value ?? at; tpPreview(view.toWorld(p.x, p.y)); }, TP_HOLD_MS) };
+  } else if (pts.size === 1 && !mode && !g.over && !opening?.isOn && !watchView.isOn) {
+    // held on the map: its coordinates, also with fleets picked, where a tap aims
+    const p = pan; clearTimeout(placeHold);
+    placeHold = setTimeout(() => { if (pan !== p || p.moved || mode) return; p.moved = true; const w = view.toWorld(p.x, p.y); aimAt = null; view.aim = null; closeRing(); closeBrk(); fightPage.close(); planetOpen(-1); placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
   } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; view.tpPreview = null; }
   if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
@@ -924,7 +937,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const lift = (e) => {
   if (!pts.has(e.pointerId)) return;
-  pts.delete(e.pointerId);
+  pts.delete(e.pointerId); clearTimeout(placeHold);
   if (tpHold) {
     const held = tpHold.on; clearTimeout(tpHold.timer); tpHold = null;
     if (held) { view.tpPreview = null; if (e.type === 'pointerup' && !g.over && mode === 'teleport') teleportAt(view.toWorld(e.clientX, e.clientY)); if (!pts.size) { pan = null; pinch = null; } return; }
@@ -1158,7 +1171,7 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 // the planet card: Fight the guard and Mine send your fleets at home (rules commands, like a send)
 let planetT = 0;
-planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onAct(act, k, kind) {
+planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onShare: (x, y) => sharePlace({ sys: hereSys(), x, y }), onAct(act, k, kind) {
   if (act === 'up') {   // a planet upgrade (planets.md): build it, or raise it a level; the team bank pays (Phex)
     const s = g.structs.find((q) => q.kind === kind && q.on === k), q = g.sys.at(k), name = STRUCT[kind].name;
     const r = s ? g.upgrade(ME, s.id) : g.build(ME, kind, q.x, q.y);
@@ -1202,6 +1215,39 @@ function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
   closeRing(); closeBrk(); aimAt = null; view.aim = null; if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
 }
+// ---------- coordinates (places.js, docs/lms/coordinates.md) ----------
+const inGalaxy = () => !!galView && g.mode === 'chill' && (net ? !!net.gal : galHere >= 0);
+const hereSys = () => (inGalaxy() ? (net ? net.sys : galHere) : null);
+const sysInfo = (sys) => (inGalaxy() ? { code: galView.codes[sys], name: galView.nameFor(sys) } : {});
+const numbered = (s) => `${s.name} ${galView.codes[s.id]}`;   // a system in a sentence: its name and its number
+const placeOf = (p) => ({ ...(p.sys === null ? {} : sysInfo(p.sys)), x: p.x ?? undefined, y: p.y ?? undefined });
+let goNext = null;   // a place in another system: shown when you get there
+function sharePlace(p) {   // into the text you are writing; the name comes back where it is read, for who knows the system
+  if (!chat.put(shortText(placeOf(p)))) hint('Your text is full', 2000);
+}
+async function copyPlace(p) {
+  const text = longText(placeOf(p));
+  try { await navigator.clipboard.writeText(text); hint('Copied', 1400); } catch { hint(text, 5000); }
+}
+function showSpot(p) {
+  if (galView?.isOpen) galCloseFn();
+  if (watchView.isOn) watchStop();
+  if (p.x === null) return;
+  planetOpen(-1); closeRing(); closeBrk(); fightPage.close();
+  view.cam.x = p.x; view.cam.y = p.y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam();
+  placeCard.open(p.x, p.y);
+}
+function goPlace(p) {
+  const here = hereSys();
+  if (p.sys !== null && here === null) { hint('That is in the galaxy: play Chill to go there', 2600); return; }
+  if (p.sys === null || p.sys === here) { if (p.x === null) hint('You are in this system', 1800); showSpot(p); return; }
+  goNext = p.x === null ? null : p;   // another system: the galaxy map on it, Jump goes there
+  placeCard.close(); if (!galView.isOpen) galShowFn();
+  galView.look(p.sys, Math.max(galView.cam.z, 6)); galView.pick(p.sys);
+  hint(`:teleport: Jump takes you to ${longText(sysInfo(p.sys))}`, 3000);
+}
+function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
+const placeCard = createPlaceCard({ before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: createKept('lms.places', KEEPS ? localStorage : null), onShare: sharePlace, onCopy: copyPlace, onGo: goPlace });
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
@@ -1728,6 +1774,7 @@ function loop(now) {
       updateRing(now / 1000);
       updateBuild(now / 1000);
       updateBrk();
+      placeCard.tick();
       fightPage.tick(now / 1000, (f) => view.fightMarks.find((m) => m.key === f.key) ?? view.toScreen(f.x, f.y));
     });
     drawEdge(dt, now / 1000);
@@ -1884,7 +1931,7 @@ function openNet() {
     onPrize(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
       const mine = m.team === g.P(ME)?.team;
-      chat.news(`${TEAMS[m.team].name} took the prize ${s.name}${mine ? ': +10% mining for your team' : ''}`, m.team);
+      chat.news(`${TEAMS[m.team].name} took the prize ${numbered(s)}${mine ? ': +10% mining for your team' : ''}`, m.team);
       if (mine) hint(`Prize taken: ${s.name}`, 3000);
     },
     // the walls: your team opened one (walls.js), told in the Team chat
@@ -1900,7 +1947,7 @@ function openNet() {
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
       const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
-      chat.news(mine ? `You found ${s.name}` : `${m.by} found ${s.name}`, m.team);
+      chat.news(mine ? `You found ${numbered(s)}` : `${m.by} found ${numbered(s)}`, m.team);
       if (mine) hint(`New system found: ${s.name}`, 3000);
     },
     onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
@@ -2226,7 +2273,7 @@ function makeGalaxy() {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
-  galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
+  galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
   $('cams').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
@@ -2239,7 +2286,7 @@ function makeGalaxy() {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.gauges.fit(); };
+  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.gauges.fit(); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.gauges.fit(); };   // ⌂ ⚡ All come and go: the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
@@ -2251,16 +2298,17 @@ function makeGalaxy() {
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
     if (net?.gal) { const shut = net.explore ? [] : [...border(galaxy, g.P(ME).team, s.id), ...crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w))];
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
-      const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
+      const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${numbered(s)}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
-    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie]?.name ?? 'a team'}'s Aerie, the Merc dock` : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); };
+    hint(`${numbered(s)}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie]?.name ?? 'a team'}'s Aerie, the Merc dock` : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); arrived(); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
     if (galView.isOpen && !opening?.isOn) closeGal();   // the opening scene closes it itself
     if (dockNext) setTimeout(dockHere, 200);   // the Mercs page's hot link: arrived in your Aerie
-    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
+    const s = galaxy.systems[n.sys]; if (s) hint(`${numbered(s)}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
+    arrived();
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
   // waits a dotted amber ring turns round 🌌 and the galaxy map says how long; you play your home offline meanwhile
@@ -2295,7 +2343,7 @@ if (q.has('galaxy')) enterGalaxy();
 // The tester disc round your frame: without the badge the name field takes the code, with it the Tester tab opens.
 // The badge: on the frame's corner, before your name in the chat; online the others see it there and in who is in.
 const testerTab = createTesterTab({ $, hint,
-  info: () => ({ g, me: ME, net, server: SERVER, version: verText, released: RELEASED, seed: net ? null : seedNow, sysName: galaxy?.systems[net?.sys ?? galHere]?.name ?? '' }),
+  info: () => ({ g, me: ME, net, server: SERVER, version: verText, released: RELEASED, seed: net ? null : seedNow, sysName: galaxy?.systems[net?.sys ?? galHere] ? numbered(galaxy.systems[net?.sys ?? galHere]) : '' }),
   setSpeed: (v) => { speed = net ? 1 : v; }, onChange: () => showTester() });
 function showTester() {
   const on = isTester();
@@ -2345,7 +2393,7 @@ logoStill.then(() => boot?.done).then((how) => {
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

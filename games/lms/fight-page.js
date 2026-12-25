@@ -23,6 +23,7 @@ import { fleetState } from './fleet-state.js';
 import { createRush, fightOf, freeFor, headed, sidesOf, targetOf } from './fights.js';
 import { BOSS } from './battle-fx.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
@@ -76,15 +77,15 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   function close() { key = null; ring.hidden = true; ring.replaceChildren(); }
   const teamName = (t) => TEAMS[t]?.name ?? '';
   const ordered = (fight) => { const g = game(), mine = g.P(me())?.team; return sidesOf(g, fight).sort((a, b) => (b.team === mine) - (a.team === mine) || (b.team >= 0) - (a.team >= 0)); };   // yours first
-  function score(el, fight, words = true) {   // who fights, with how many ships
-    const h = ordered(fight).map((s) => (s.team < 0 ? `<b style="color:${MONSTER_COLOUR[fight.m.kind]}"><i class="ti" data-ic="monster"></i>${Math.ceil(s.k * 100)}%</b>` : `<b style="color:${TEAMS[s.team].color}">${words ? `${teamName(s.team)} ` : ''}${s.ships}</b>`)).join('');
+  function score(el, fight, words = true, more = '') {   // who fights, with how many ships
+    const h = ordered(fight).map((s) => (s.team < 0 ? `<b style="color:${MONSTER_COLOUR[fight.m.kind]}"><i class="ti" data-ic="monster"></i>${Math.ceil(s.k * 100)}%</b>` : `<b style="color:${TEAMS[s.team].color}">${words ? `${teamName(s.team)} ` : ''}${s.ships}</b>`)).join('') + more;
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; dotIcons(el); }
   }
   function tick(t, at) {
     rush?.tick(); if (!key) return;
     const fight = now(); if (!fight || game().over) { close(); return; }
     ring.querySelector('[data-id="retreat"]').disabled = !leaving(fight).length;
-    score(ring.querySelector('.sum'), fight, false);
+    score(ring.querySelector('.sum'), fight, false, `<small>${xyText(fight.x, fight.y)}</small>`);
     keepOn(ring, at(fight), { all: 112, right: 62, bottom: 36 });
     drawHalo(ring.querySelector('.halo'), t, FLEET_HALO);
   }

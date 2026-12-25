@@ -9,6 +9,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
+- Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
+  the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places. Next in the
+  plan, waiting on Phex: friends, blacklist, mail and events; the card then gets a mail key.
 - Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.

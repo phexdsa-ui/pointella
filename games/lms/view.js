@@ -39,6 +39,7 @@ import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn,
 import { drawIcon, BONUS_ICON } from './icons.js';
 import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
 import { fightsOf, sidesOf } from './fights.js';
+import { xyText } from './places.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -822,6 +823,8 @@ export function createView(canvas, g, opts = {}) {
     ctx.fillStyle = alpha(a.color, 0.95 - 0.35 * u); ctx.beginPath();
     for (let k = 0; k < n; k++) { const t = k / n * 6.2832 + spin; dotPath(sx + Math.cos(t) * r, sy + Math.sin(t) * r, k % 3 === 0 ? 3.4 : 2.2); }
     dotPath(sx, sy, 4); ctx.fill();
+    // where it is, in numbers, under the ring's widest (docs/lms/coordinates.md)
+    ctx.font = '400 13px Bungee, Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = C.ink; ctx.fillText(xyText(a.x, a.y), sx, sy + 70);
     ctx.fillStyle = alpha(a.color, 0.55 * (1 - u)); ctx.beginPath();
     for (const id of a.fids) {
       const f = g.F(id), o = f && (f.state === 'home' ? g.P(f.owner) : f); if (!o) continue;
