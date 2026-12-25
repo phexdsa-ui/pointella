@@ -80,7 +80,7 @@ const send = (once) => ({ id: 'send', name: once ? 'One tap sends them' : 'Tap t
   steps: [['send', 'Tap a fleet disc to pick or unpick it. :all: picks all of them or none.'], ['all', 'Double tap a disc for only that fleet. Swipe along the discs for a group.'],
     ['attack', 'Crossed blades mark a fight. Tap them to join, or to see it in 3D.'],
     ['target', 'What you tap says what they do: fight an enemy or a monster, fetch a bonus, join a fight, or just fly there. Your mothership means home.'],
-    ['map', 'Drag to look round, pinch to zoom. The minimap jumps to where you tap it.']] });
+    ['map', 'Drag to look round, pinch to zoom. The minimap jumps to where you tap it.'], ['place', 'Hold a finger on the map for its coordinates: send them in the chat, a tap on them goes there.']] });
 const ring = { id: 'ring', name: 'The ring round a fleet', draw: (g, w, h, t) => { const s = min(w, h), r = s * 0.33; ship(g, w / 2, h / 2, s * 0.04, t, 'lance', 0); ['send', 'home', 'retreat', 'boost', 'group'].forEach((k, i) => { const a = -Math.PI / 2 + (i - 2) * 0.75; icon(g, k, w / 2 + cos(a) * r, h / 2 + sin(a) * r + s * 0.06, s * 0.075, t); }); dots(g, w / 2, h / 2, s * 0.2, C.dot, 30, 1.4, t * 0.3, 0.7); },
   about: 'A long tap on a disc, or a tap on your fleet on the map, looks at it and opens its ring. With a ring open, a long tap on a disc sends that fleet home.',
   steps: [['send', 'Send only this fleet: then tap where.'], ['home', 'Fly home. The big :home: under :all: brings all picked fleets.'], ['retreat', `Out of a fight and home in ${RULES.retreatS} s, for ${RULES.retreatLoss * 100}% of its ships.`],

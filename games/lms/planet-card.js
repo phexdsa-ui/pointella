@@ -4,7 +4,8 @@
 // and two keys: Fight the guard, Mine (your fleets at home go). Step 2: who holds it, its suppression network
 // (health, power), and Build network once its guard is beaten (the team bank pays: Phex).
 //
-//   const pc = createPlanetCard({ before, game, me, onAct, onClose })   onAct(act, k) -> { ok, why, ... }; onClose: ✕
+//   const pc = createPlanetCard({ before, game, me, onAct, onClose, onShare })   onAct(act, k) -> { ok, why, ... }; onClose: ✕;
+//                                                              onShare(x, y): its coordinates tapped (docs/lms/coordinates.md)
 //   pc.open(k) / pc.close() / pc.isOpen / pc.k / pc.tick()     tick: a few times a second while open
 //   bodyAt(g, x, y, slack)                                     the planet or moon at a map spot (or -1)
 //   drawSelected(ctx, g, k, S, z, t)                           the ring of dots round body k
@@ -13,6 +14,7 @@ import { BRAND } from '../../ui/brand.js';
 import { MONSTERS, TEAMS } from './rules.js';
 import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
 import { dotIcons, ti, res } from './icons.js';
+import { xyText } from './places.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -65,9 +67,9 @@ export function drawSelected(ctx, g, k, S, z, t) {
   ctx.restore();
 }
 
-export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false }), onClose = () => {}, doc = document }) {
+export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false }), onClose = () => {}, onShare = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'planet'; el.className = 'pt-panel'; el.hidden = true;
-  el.innerHTML = `<div class="pc-top"><i class="pc-orb"></i><b class="pc-name"></b><span class="pc-kind"></span><button class="pt-key pc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+  el.innerHTML = `<div class="pc-top"><i class="pc-orb"></i><b class="pc-name"></b><button class="at pc-at" title="Put where it is now in the chat"></button><span class="pc-kind"></span><button class="pt-key pc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
     <div class="pc-guard"></div>
     <div class="pc-held"></div>
     <div class="pc-deps"></div>
@@ -83,6 +85,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     const c = cardOf(g(), k, ME()); if (!c) { api.close(); return; }
     $('.pc-orb').style.setProperty('--c', LOOK[c.look] ?? C.dot);
     $('.pc-name').textContent = c.name;
+    const at = g().sys.at(k); $('.pc-at').textContent = xyText(at.x, at.y);   // it goes round the sun: where it is now
     put($('.pc-kind'), ti('planet'));
     $('.pc-kind').title = c.kind === 'moon' ? 'Moon' : 'Planet';
     const gd = c.guard;
@@ -114,6 +117,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     tick() { if (!el.hidden) fill(); },
     el,
   };
+  $('.pc-at').addEventListener('click', () => { if (k >= 0) { const at = g().sys.at(k); onShare(at.x, at.y); } });
   $('.pc-close').addEventListener('click', () => { api.close(); onClose(); });
   for (const b of el.querySelectorAll('.pc-act')) b.addEventListener('click', () => { if (k >= 0) { onAct(b.dataset.act, k); fill(); } });
   // a planet upgrade: build it, or its next level (step 3)

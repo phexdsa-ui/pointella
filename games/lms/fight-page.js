@@ -18,6 +18,7 @@ import { addHalo, drawHalo, keepOn, ringDisc, FLEET_HALO } from './ring.js';
 import { createRush, fightOf, freeFor, headed, sidesOf, targetOf } from './fights.js';
 import { BOSS } from './battle-fx.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
@@ -70,15 +71,15 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   }
   function close() { key = null; ring.hidden = true; ring.replaceChildren(); }
   const teamName = (t) => TEAMS[t]?.name ?? '';
-  function score(el, fight) {   // who fights, with how many ships
-    const h = sidesOf(game(), fight).map((s) => (s.team < 0 ? `<b style="color:${MONSTER_COLOUR[fight.m.kind]}"><i class="ti" data-ic="monster"></i>${Math.ceil(s.k * 100)}%</b>` : `<b style="color:${TEAMS[s.team].color}">${teamName(s.team)} ${s.ships}</b>`)).join('');
+  function score(el, fight, more = '') {   // who fights, with how many ships
+    const h = sidesOf(game(), fight).map((s) => (s.team < 0 ? `<b style="color:${MONSTER_COLOUR[fight.m.kind]}"><i class="ti" data-ic="monster"></i>${Math.ceil(s.k * 100)}%</b>` : `<b style="color:${TEAMS[s.team].color}">${teamName(s.team)} ${s.ships}</b>`)).join('') + more;
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; dotIcons(el); }
   }
   function tick(t, at) {
     rush?.tick(); if (!key) return;
     const fight = now(); if (!fight || game().over) { close(); return; }
     ring.querySelector('[data-id="retreat"]').disabled = !leaving(fight).length;
-    score(ring.querySelector('.sum'), fight);
+    score(ring.querySelector('.sum'), fight, `<small>${xyText(fight.x, fight.y)}</small>`);
     keepOn(ring, at(fight), { all: FLEET_HALO.r + 34, right: 70, bottom: 30 });
     drawHalo(ring.querySelector('.halo'), t, FLEET_HALO);
   }

@@ -71,6 +71,7 @@ nothing in the game uses the new drawings yet.
 | `whole` | Whole map | soft, amber, peri | zoom out to all | one pale colour |
 | `me` | You | dot, ink, team | camera to your mothership |  |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
+| `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |
 | `all` | All fleets | dot, mint, ink | select every fleet |  |

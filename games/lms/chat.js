@@ -6,13 +6,16 @@
 // Wing (docs/lms/wings.md): your Wing's people, wherever they are in the galaxy. A person's Wing tag goes before
 // their name ([SKYT] Ann).
 //
-//   const chat = createChat({ box, bar, onSend, onLook });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
+//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
+//                                 coordinates in a text (places.js, docs/lms/coordinates.md) become a pill to tap: codes(): the
+//                                 galaxy's sector numbers or null, nameOf(sys): a system's name or '', onPlace({ sys, x, y }): the tap
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
 //   chat.message({ pid, name, text, to, tag, team, me, tester })   chat.news(text, team)   online: something about a person;
 //                                 tester: the tester badge before the name (docs/lms/testers.md); tag: the Wing tag (docs/lms/wings.md)
 //   chat.wing(on)                 show or hide the Wing tab
 //   chat.toggle()
+//   chat.put(text)                open, with text added to what is being written (a place from the map)
 //
 // The text field is at the bottom, the newest line right above it (Phex: "put
 // the textfield to enter and send at the bottom"); while a phone's keyboard
@@ -23,6 +26,7 @@ import { insets } from './hud.js';
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons, iconText } from './icons.js';
 import { STRUCT } from './build.js';
+import { findPlaces, longText, shortText, xyText } from './places.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
@@ -90,7 +94,7 @@ export function teamEvent(g, me, e) {
   }
 }
 
-export function createChat({ box, bar, onSend, onLook }) {
+export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {} }) {
   const TABS = ['team', 'match', 'wing'];
   const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
   const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
@@ -114,7 +118,27 @@ export function createChat({ box, bar, onSend, onLook }) {
     r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
     const prev = bar.querySelector('.bl:last-child');
     bar.replaceChildren(...(prev ? [prev, r] : [r]));
+    // one line has no room: only the numbers, and the tap opens the chat like the rest of it
+    for (const b of r.querySelectorAll('.at')) { const s = document.createElement('span'); s.className = 'at'; s.textContent = b.dataset.short; b.replaceWith(s); }
     dotIcons(r);
+  }
+  // the coordinates in a text turn into pills; a name already written before its number is not said twice
+  function pills(root) {
+    const nodes = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const n of nodes) {
+      const text = n.data, found = findPlaces(text, codes()); if (!found.length) continue;
+      const parts = []; let from = 0;
+      for (const p of found) {
+        const before = text.slice(from, p.i), name = p.sys === null ? '' : nameOf(p.sys);
+        const spot = { code: p.code, x: p.x ?? undefined, y: p.y ?? undefined };
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'at'; b.title = 'Go there';
+        b.textContent = longText({ ...spot, name: before.trimEnd().endsWith(name) ? '' : name }); b.dataset.short = shortText(spot);
+        b.addEventListener('click', () => onPlace({ sys: p.sys, x: p.x, y: p.y }));
+        parts.push(before, b); from = p.i + p.len;
+      }
+      n.replaceWith(...parts, text.slice(from));
+    }
   }
   function line(where, text, team, name, at0, tester = false) {   // name: a person said it; tester: wears the badge
     const row = document.createElement('div');
@@ -123,13 +147,16 @@ export function createChat({ box, bar, onSend, onLook }) {
     at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
     if (name) { const b = document.createElement('b'); if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } b.append(`${name}: `); body.append(b); }
-    if (name) body.append(text);   // what people type stays as typed
-    else { body.insertAdjacentHTML('beforeend', iconText(text)); dotIcons(body); }   // the game's own lines: icons, resources in colour
+    const words = document.createElement('template');
+    if (name) words.content.append(text);   // what people type stays as typed
+    else words.innerHTML = iconText(text);   // the game's own lines: icons, resources in colour
+    pills(words.content); body.append(words.content); if (!name) dotIcons(body);
     row.append(at, dot, body);
     if (at0 && Number.isFinite(at0.x) && Number.isFinite(at0.y)) {
       const look = document.createElement('button');
       look.className = 'loc'; look.title = 'Look there';
       look.addEventListener('click', () => onLook?.(at0.x, at0.y));
+      const num = document.createElement('span'); num.textContent = xyText(at0.x, at0.y); look.append(num);
       row.append(look); dotIcon(look, 'target');
     }
     const l = lists[where], low = atEnd(l);   // reading further up: stay there
@@ -226,6 +253,12 @@ export function createChat({ box, bar, onSend, onLook }) {
       box.hidden = !on && !draft; bar.hidden = on || draft;
       if (on) show(barTab ?? tab);
       else input.blur();
+    },
+    put(text) {
+      if (box.hidden || box.classList.contains('draft')) api.toggle(true);
+      const was = input.value.trimEnd(), all = was ? `${was} ${text}` : text;
+      if (all.length > input.maxLength) return false;
+      input.value = all; return true;
     },
   };
   return api;
