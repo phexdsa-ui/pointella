@@ -176,7 +176,7 @@ async function show(who) {
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
   }
   c.actor = createActor(c); // at rest still
-  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } }); headroom(c);
+  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35, whole: true } }); headroom(c);
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
   cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });

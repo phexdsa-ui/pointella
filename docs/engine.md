@@ -56,6 +56,7 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 | Page | |
 | --- | --- |
 | Brawl | on it (first, since Phex knows how it feels) |
+| Lip tool | on it, from its first day ([voices.md](voices.md), "Fixed by hand") |
 | Rigged characters | on it. The dots have a canvas and memory of their own: they take the view's frames and size, and a character in dots is built again when that memory is back |
 | Gate Racer, Relic dealer, ships, beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
 | Dice table | last: its own shadows, its second and third view |
@@ -73,6 +74,5 @@ it, the last when none has to. All pages live in this repo and move in the same 
 In the order agreed with Phex:
 
 1. The other pages, one at a time; with the second and third, what they share too: camera, lights, touch.
-2. The **Lip tool**, the first tool built on it: a voice line on a timeline, one wrong mouth shape fixed by hand.
-3. A speed test that warns when a change makes things slower.
-4. Textures that stay compressed on the graphics card: about a quarter of the memory.
+2. A speed test that warns when a change makes things slower.
+3. Textures that stay compressed on the graphics card: about a quarter of the memory.

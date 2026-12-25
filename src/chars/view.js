@@ -1,10 +1,11 @@
-// The orbit camera of the characters' pages: createView({ nose, yaw, camera: { target, pitch, dist } }).
+// The orbit camera of the characters' pages: createView({ nose, yaw, camera: { target, pitch, dist, whole } }).
 const sub = (a, b) => a.map((x, i) => x - b[i]);
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
-// Orbit camera round a target; the bust fills the screen's short side.
+// Orbit camera round a target; the bust fills the screen's short side. camera.whole: no closer than its height needs, on a
+// nearly square screen too (a standing figure keeps its feet).
 export function createView(cast) {
   const c = cast.camera ?? {}, nose = cast.nose;
   const view = {
@@ -17,7 +18,7 @@ export function createView(cast) {
       view.position = e;
       const f = norm(sub(T, e)), s = norm(cross(f, [0, 1, 0])), u = cross(s, f);
       const V = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot3(s, e), -dot3(u, e), dot3(f, e), 1];
-      const fovY = w > h ? view.fov : 2 * Math.atan(Math.tan(view.fov / 2) * Math.min(1.5, (h / w) * 0.66));
+      const fovY = w > h ? view.fov : 2 * Math.atan(Math.tan(view.fov / 2) * Math.min(1.5, Math.max(c.whole ? 1 : 0, (h / w) * 0.66)));
       const t = 1 / Math.tan(fovY / 2), a = w / h, n = 0.5, fa = 200;
       const P = [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, (2 * fa * n) / (n - fa), 0];
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {

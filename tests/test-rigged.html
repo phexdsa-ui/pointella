@@ -151,6 +151,15 @@ try {
   { const bear = ids.find((x) => RIGGED[x].draftFace);
     if (bear) { await tap(d().querySelector(`#cast [data-who="${bear}"]`)); await until(() => s().who === bear && !s().loading, 90000); await tap(tour);
       check(`${RIGGED[bear].title} stays silent in Play all (his face does not talk yet)`, await until(() => s().tour && s().who === bear, 3000) && !s().line && d().getElementById('say').hidden); await tap(tour); } }
+  section('all of them in the picture');
+  { // a phone whose picture is nearly square: the boots were cut off (2026-12-25)
+    const id = 'captain', was = frame.style.cssText; frame.style.width = '412px'; frame.style.height = '780px';
+    await tap(d().querySelector(`#cast [data-who="${id}"]`)); await until(() => s().who === id && !s().loading, 90000); await wait(300);
+    const pos = snap(), m = s().view.viewProjection, at = (i) => { const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]]; return (m[1] * x + m[5] * y + m[9] * z + m[13]) / (m[3] * x + m[7] * y + m[11] * z + m[15]); };
+    let low = 9, high = -9; for (let i = 0; i < pos.length; i += 3) { const y = at(i); low = Math.min(low, y); high = Math.max(high, y); }
+    check('from the hair to the boots, on a phone 412 wide', low > -0.98 && high < 0.98, `${low.toFixed(2)} to ${high.toFixed(2)} (the picture: -1 to 1)`);
+    frame.style.cssText = was;
+  }
   section('a tour opened by a link: sound on, waiting for a tap');
   frame.src = `../games/rigged.html?who=${ids[0]}&look=dots&tour=1&tourSecs=30`;
   check('loads with Play all on', await until(() => s()?.who === ids[0] && s().tour && !s().loading, 90000), s()?.error);
