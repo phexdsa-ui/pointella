@@ -238,6 +238,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   // engaging too. but at the moment they all fly zig zag"). Every side flies as one, all its fleets the same way, round the middle. Now and
   // then a fleet leaves the line for a pass: one wide even curve to its enemy, by it, and back to its own place. Looks only: who shoots at
   // whom stays the game's. Moves s.pos, answers the way it faces.
+  const TURN = 1.2;     // rad a second, the hardest a fleet turns
   const ORBIT = 0.09;   // rad a second the battle turns
   const PASS = { dart: { deep: 0.88, s: 13, turn: 0.55 }, lance: { deep: 0.6, s: 17, turn: 0.95 }, ward: { deep: 0.42, s: 20, turn: 0.4 } };   // how far to the enemy, how long, and how far the line faces it
   const OUT = 0.22;     // that part of a side's fleets is out on a pass at a time; with one or two fleets nearly always one
@@ -295,7 +296,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     s.base.lerp(spot(f.x, f.y, s.y, t1), 1 - Math.exp(-dt * 5)); s.used = T; s.c = c; s.f = f;
     const aim = inIt && f.retreat <= 0 ? aimOf(fight, f) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
     const want = engage(f, s, aim, dt, fight), was = s.a;
-    s.a += Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 1.7)); if (dt > 0) s.bank += (Math.max(-0.7, Math.min(0.7, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3)); const cos = Math.cos(s.a), sin = Math.sin(s.a);
+    s.a += Math.max(-TURN * dt, Math.min(TURN * dt, Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 1.7)))); if (dt > 0) s.bank += (Math.max(-0.7, Math.min(0.7, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3)); const cos = Math.cos(s.a), sin = Math.sin(s.a);
     // ships the game took since the last frame blow up where they were
     for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85, c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship); }
     // it leaves the line for a pass: its engines full for a moment, and a flash and a ring where there is room for it
