@@ -1,0 +1,24 @@
+// What each 3D page may cost (docs/engine.md, "What a page costs"), read by tests/test-speed.html.
+//   calls      draw calls a frame
+//   triangles  thousands a frame
+//   points     thousands of dots a frame
+//   sent       kB of models and pictures handed to the graphics card a frame: what a script moves dot by dot shows here
+//   memory     MB on the graphics card: pictures, models and what is drawn into
+//   code       ms of script a frame, on a machine as fast as the one it was measured on; only a rough guard (see the page)
+// The numbers are what was measured; the test allows SLACK more. Over it, first try to make the change cheaper; when it is worth
+// its price, put the new number here in the same pull request and say why in it. A page that got cheaper: lower its number.
+export const SLACK = 1.2;
+export const PAGES = [
+  { id: 'brawl', calls: 11, triangles: 699, points: 26.5, sent: 152.8, memory: 105, code: 1.8 },
+  { id: 'characters', calls: 3, triangles: 348, points: 4.4, sent: 6.4, memory: 52, code: 0.9 },
+  { id: 'racer', calls: 18, triangles: 91, points: 24.6, sent: 30.4, memory: 33, code: 0.9 },
+  { id: 'relic', calls: 332, triangles: 582, points: 22.6, sent: 4.1, memory: 75, code: 3.6 },
+  { id: 'ships', calls: 2, triangles: 300, points: 8.4, sent: 0, memory: 23, code: 0.5 },
+  { id: 'monsters', calls: 1, triangles: 300, points: 0, sent: 0, memory: 31, code: 0.5 },
+  { id: 'buildings', calls: 2, triangles: 298, points: 73, sent: 0, memory: 14, code: 0.5 },
+  { id: 'face', calls: 2, triangles: 340, points: 0, sent: 4.1, memory: 59, code: 0.9 },
+  { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
+  { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
+  { id: 'scene', calls: 7, triangles: 688, points: 59.4, sent: 0, memory: 175, code: 1.8 },
+  { id: 'dice', calls: 74, triangles: 12, points: 0, sent: 44.8, memory: 32, code: 2.7 },
+];

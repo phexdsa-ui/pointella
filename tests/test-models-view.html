@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: monsters and buildings on the engine</title>
+<!--
+  The monsters page and the buildings page (games/beasts.html, builds.html) on the engine (docs/engine.md), with simulated touches
+  in a phone-sized frame: the phone takes the graphics memory and gives it back: the very same picture, with what shiny skin
+  mirrors; Play all does not count the time away; two fingers zoom; a slow phone gets fewer pixels.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="monsters or buildings page"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const d = () => frame.contentDocument, el = (id) => d().getElementById(id);
+const PAGES = [['Monsters', 'beasts', 'beast', '__beasts', 'kraken'], ['Buildings', 'builds', 'build', '__builds', 'station']];
+try {
+  for (const [title, page, what, name, one] of PAGES) {
+    const s = () => frame.contentWindow[name], g = () => s().stage;
+    const open = async (query, id) => { if (s()) s().stale = true; frame.src = `../games/${page}.html?${what}=${id}&${query}`; return until(() => s() && !s().stale && s()[what] === id && s().frames > 3, 90000); };
+    const px = () => { const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 60; g().draw(); x.drawImage(el('gl'), 0, 0, 60, 60); return x.getImageData(0, 0, 60, 60).data; };
+    const apart = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length, seen = (a) => a.reduce((n, v, i) => n + (i % 4 === 3 && v > 100), 0);
+    let ext;
+    const take = async () => { ext = g().three.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => g().lost, 3000); };
+    const give = async () => { ext.restoreContext(); const ok = await until(() => !g().lost, 5000); await wait(300); return ok; };
+
+    section(`${title}: the memory taken and given back`);
+    check('one comes', await open('px=1', one), s()?.error);
+    await tap(el('spin')); if (s().highlights) await tap(el('lights')); if (el('move')) await tap(el('move')); await wait(200); // it stands still, without the running light: the same picture every frame
+    const was = px(); check('it is in the picture', seen(was) > 100, seen(was));
+    await take(); const f = s().frames; await wait(700);
+    check('taken: nothing is drawn, and it says why', s().frames === f && !!d().querySelector('[data-engine="lost"]'), `${f} ${s().frames}`);
+    check('given back: it goes on', await give() && await until(() => s().frames > f + 2, 10000) && !d().querySelector('[data-engine="lost"]'));
+    { const n = apart(was, px()); check('... with the very same picture', n < 0.5, n.toFixed(2)); }
+
+    section(`${title}: two fingers zoom`);
+    { const cv = el('gl'), W = frame.contentWindow, put = (type, id, x) => cv.dispatchEvent(new W.PointerEvent(type, { pointerId: id, clientX: x, clientY: 300, bubbles: true })), yaw = s().yaw, whole = seen(px());
+      put('pointerdown', 1, 160); put('pointerdown', 2, 200); put('pointermove', 2, 230); await wait(200); const near = seen(px());
+      check('apart: nearer, and it does not turn', near > whole * 1.3 && s().yaw === yaw, `${whole} ${near}`); put('pointerup', 1, 160); put('pointerup', 2, 230); }
+
+    section(`${title}: Play all waits`);
+    check('it plays', await open('px=1&tour=1&tourSecs=25', one) && s().tour, s()?.error);
+    { const into = () => frame.contentWindow.performance.now() - s().shownAt, at = performance.now(), a = into(); await take(); await wait(1500); await give(); const away = performance.now() - at, b = into();
+      check('the time away does not count', s()[what] === one && b - a < away - 1200, `${Math.round(a)} -> ${Math.round(b)}, away ${Math.round(away)} ms`); }
+
+    section(`${title}: a slow phone`);
+    check('the page opens with the pixels of the screen', await open('', one) && g().pixels === Math.min(2, Math.max(0.5, devicePixelRatio)), g()?.pixels);
+    { let asked = 0; const real = g().judge; g().judge = () => { asked++; }; check('its frames count', await until(() => asked > 3, 10000), asked); g().judge = real; g().stop();
+      for (let i = 0; i < 600; i++) g().judge(40); check('fewer pixels, not under 0.8', g().pixels === 0.8 && el('gl').width === Math.floor(g().width * 0.8), `${g().pixels} ${el('gl').width} ${g().width}`); }
+    { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>

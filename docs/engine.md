@@ -15,6 +15,10 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
+| `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom, the wheel, turning by itself, the camera so far off that it is whole | the ships page |
+| `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
+| `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
+| `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
 | `version.js` | the engine's version | new |
 
 ```js
@@ -42,6 +46,7 @@ repair, and a web page can't ask for 120 Hz. It is a real slowdown when it stays
 A phone may take a page's graphics memory away, mostly while another app is in front. Without help the picture stays black.
 
 - The frames stop, so a game stands still; the time away is in no frame.
+- A second view on the same page (`quiet`) says nothing, so there is one note at most.
 - After 0.4 s a note says "The picture is coming back…"; after 6 s it offers **Load again** (times and words are choices made while building).
 - When the memory is back, three.js sends models and textures again by itself, and the engine sets the clear colour again, which three.js forgets. What a page once **drew into a texture**
   (surroundings from `PMREMGenerator`, a shadow drawn once) is empty then: the page draws it again in `onBack`. For what polished things mirror, `createSurroundings(stage)` does it: `get(name, scene, blur)` for the
@@ -49,9 +54,45 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 
 `tests/test-engine.html` takes the memory away with `WEBGL_lose_context`, in a small scene and in a fight, and compares the pictures.
 
+## Looking at one thing
+
+`const orbit = createOrbit(canvas)`, then every frame `orbit.spin(dt)` (it turns by itself, not under a finger) and `orbit.place(view.cam, size)`:
+the camera goes round the middle, far enough that a thing `size` long is whole in the picture, upright or on its side. How near and far the zoom
+goes is the page's (`nearest`, `farthest`). The ships, monsters and buildings pages use it, so two fingers zoom on all three now; the character
+and ship designers build on it.
+
+## Light
+
+`light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
+A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
+
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.
+
+## What a page costs
+
+`stage.cost` says what the last frame asked of the graphics card and what lies in its memory (`meter.js`): draw calls, triangles, dots,
+bytes sent, MB of pictures and models. It counts and does not time, so the numbers are the same on every machine.
+
+`tests/test-speed.html` opens every 3D page and holds them against `tests/speed-limits.js`, a fifth more allowed. It is part of the
+browser tests, so a change that makes a page dearer turns its pull request red. Then: make it cheaper, or put the new number into the
+file and say in the pull request why it is worth it. `?table` prints the numbers as they are, `?only=ships,dice` just some pages.
+Script time is only a rough guard, since GitHub's machines are slow and uneven. How smooth a page is, only a phone shows.
+
+## Compressed pictures
+
+`squeeze(model)` and `pack(texture)` in `squeeze.js`: a model's pictures stay compressed on the graphics card, at a quarter of the
+memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 93 to 26, a talking face's from 145 to 45.
+
+- The files stay the small JPEG and WebP ones, so downloads do not grow. The graphics card packs each picture once, on arrival.
+- Phones get ASTC 4 x 4, PCs BC7. A card that knows neither keeps the plain picture.
+- Each block of 4 x 4 pixels keeps two colours and how much of each every pixel has. Colours and bumps look the same to the eye;
+  rough and metal, which share one picture, lose the most.
+- Call it before anything copies the model's materials, and after everything that reads pixels from its pictures.
+  Whoever reads them later (some tests, the gear's paint baking) loads with `{ plain: true }`.
+- Not packed: gear (Jade's dots read its pixels), see-through pictures, those under 128 px, and the battle map's own pictures.
+- `?squeeze=off` in a page's address shows it with plain pictures, to compare.
 
 ## Which pages are on it
 
@@ -63,8 +104,14 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 | Gate Racer | on it. A slow phone gets fewer pixels only while a race runs; paused, it is drawn again after a turn of the phone or lost memory |
 | Ships | on it. The full model keeps all its pixels, as it is there to be looked at closely (a choice made while building); Battle and Play all wait while the memory is gone |
 | Relic dealer | on it. A customer's patience waits while the memory is gone; only the frames of a deal count for the speed control |
-| Beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
-| Dice table | last: its own shadows, its second and third view |
+| Monsters, buildings | on it. Play all does not count the time the memory is gone |
+| Face tool | on it. The face is drawn only when something changed; the points' canvas is as sharp as the picture. Only Moods, where it moves, counts for the speed control |
+| Talking frame | on it, with its three looks; the dots as on the characters page |
+| Staged fight | on it. The fight waits while the memory is gone |
+| Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
+| Story scene | on it: the ships' view runs the frames, the two people's views follow its pixels. The scene stands still while the memory is gone |
+| The opening (`games/lms/opening-3d.js`) | on it, drawn by the opening's own frames. While the memory is gone it goes on with the flat ships, as on a phone without WebGL2 |
+| Dice table | on it, with its still pictures and the workshop's die as views of their own. The table draws only when something moves; only rolling dice count for the speed control. Dice in the air wait while the memory is gone |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 
 What still needs a look on a real phone is in one place: the start page's **Phone check**, "Back from another app", a line for each page on the engine (`tests/phone-checks.js`).
@@ -80,6 +127,5 @@ it, the last when none has to. All pages live in this repo and move in the same 
 
 In the order agreed with Phex:
 
-1. The other pages, one at a time; with the second and third, what they share too: camera, lights, touch.
-2. A speed test that warns when a change makes things slower.
-3. Textures that stay compressed on the graphics card: about a quarter of the memory.
+1. The character and ship designers build on it. Phex, 2026-12-26: "we better do it after the generalisation of the core is finished".
+2. The packer for the 3D battles of Last Man Standing, if their memory is ever a problem on a phone.

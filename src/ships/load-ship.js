@@ -20,6 +20,7 @@
 //                             { paint: false }: only the highlights take it (the warp portal's swirl keeps its colours)
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../chars/sample.js';
+import { squeeze } from '../engine/squeeze.js';
 import { SHIPS, shipFiles } from './ships.js';
 
 export function dotsMaterial(size = 3.4, { team = null } = {}) {
@@ -54,10 +55,10 @@ export function shipDetail(ship) {
   return { faces, texture };
 }
 
-export async function loadModel(S, f, material, { step = async () => {}, len = 10 } = {}) {
+export async function loadModel(S, f, material, { step = async () => {}, len = 10, plain = false } = {}) { // plain: its pictures stay readable, not packed (tests, baking)
   await step(0.1, `Downloading the ${S.title}…`);
   const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
-  await step(0.6, 'Drawing the highlights…');
+  if (!plain) await squeeze(model); await step(0.6, 'Drawing the highlights…');
   const group = new THREE.Group(); group.add(model); model.rotation.y = S.turn ?? Math.PI / 2; // the nose (the pointed end; Tripo's "front" was the tail) to +z
   const b0 = new THREE.Box3().setFromObject(group), s = len / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
   group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);

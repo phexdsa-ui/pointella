@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: faces, gear and the staged fight on the engine</title>
+<!--
+  The Face tool, the talking frame, the staged fight (games/face.html, talk.html, fight.html) and the gear view of the Hangar's
+  commander tab (src/chars/gear/stage.js) on the engine (docs/engine.md), in a phone-sized frame: the phone takes the graphics
+  memory and gives it back: the very same picture, in three.js and in dots; the fight waits meanwhile; a slow phone gets fewer pixels.
+-->
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* what is under test stays on screen (offscreen frames stop drawing) */
+  #stage, #host { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+  #host canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<div id="host" hidden></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { LEAST } from '../src/engine/stage.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), host = document.getElementById('host');
+const d = () => frame.contentDocument, el = (id) => d().getElementById(id);
+const small = (cv) => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 60; g.drawImage(cv, 0, 0, 60, 60); return g.getImageData(0, 0, 60, 60).data; };
+const apart = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length, seen = (a) => a.reduce((n, v, i) => n + (i % 4 === 3 && v > 100), 0);
+// a character built again has its dots elsewhere on the skin (also when nothing was lost): as much of the picture and as much light
+const alike = (a, b) => { const sum = (x) => x.reduce((n, v) => n + v, 0); return Math.abs(sum(a) / sum(b) - 1) < 0.1 && Math.abs(seen(a) / seen(b) - 1) < 0.15; };
+const note = (doc) => doc.querySelector('[data-engine="lost"]');
+const slow = (v) => { v.stop(); for (let i = 0; i < 600; i++) v.judge(40); return v.pixels === LEAST; };
+let ext;
+const take = async (v, gl = v.three.getContext()) => { ext = gl.getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => gl.isContextLost(), 3000); await wait(100); };
+const give = async (v) => { ext.restoreContext(); const ok = await until(() => !v.lost, 5000); await wait(300); return ok; };
+try {
+  const open = async (url, name, ready) => { const w0 = frame.contentWindow; if (w0[name]) w0[name].stale = true; frame.src = url; return until(() => { const s = frame.contentWindow[name]; return s && !s.stale && ready(s); }, 120000); };
+  const errors = () => { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); };
+
+  section('Face tool');
+  { const s = () => frame.contentWindow.__face, v = () => s().stage;
+    check('it opens', await open('../games/face.html?who=mechanic&voice=0&px=1', '__face', (x) => x.ready && x.frames > 0), s()?.error); await wait(300);
+    const shot = () => small(s().shot({})), was = shot(); check('the face is in the picture', seen(was) > 500 && apart(was, small(document.createElement('canvas'))) > 20);
+    await take(v()); await wait(600); check('the memory taken: it says so', v().lost && !!note(d()));
+    const n = s().frames; check('given back: drawn again by itself, though nothing moves', await give(v()) && await until(() => s().frames > n, 5000) && !note(d()));
+    { const a = apart(was, shot()); check('... the very same face', a < 0.5, a.toFixed(2)); }
+    check('the points\' canvas is as large as the picture', el('marks').width === el('view').width && el('marks').height === el('view').height);
+    await tap(d().querySelector('[data-tab="moods"]')); check('Moods: its frames count for the speed control', await (async () => { let n = 0; const real = v().judge; v().judge = () => { n++; }; const ok = await until(() => n > 3, 10000); v().judge = real; return ok; })());
+    errors(); }
+
+  section('talking frame');
+  { const s = () => frame.contentWindow.__talk, v = () => s().stage, shot = () => { const p = s().shot({}, 1), c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(p.data, p.w, p.h), 0, 0); s().release(); return small(c); };
+    check('it opens, textured', await open('../games/talk.html?who=mechanic&voice=0&px=1&view=textured', '__talk', (x) => x.ready && x.textured && x.frames > 3 && el('load').hidden), s()?.error); await wait(200);
+    const tex = shot(); s().setView('model'); await wait(100); const plain = shot(); s().setView('dots'); await wait(100); const dots = shot();
+    check('three looks, each in the picture', [tex, plain, dots].every((a) => seen(a) > 100) && apart(tex, plain) > 2 && apart(plain, dots) > 2, [tex, plain, dots].map(seen).join());
+    s().setView('textured'); await take(v()); const f = s().frames; await wait(600); check('the models\' memory taken: it waits and says so', s().frames === f && !!note(d()), s().frames - f);
+    check('given back: it goes on', await give(v()) && await until(() => s().frames > f + 2, 10000));
+    { const a = apart(tex, shot()); s().setView('model'); await wait(100); const b = apart(plain, shot()); check('... textured and plain as before', a < 0.5 && b < 0.5, `${a.toFixed(2)} ${b.toFixed(2)}`); }
+    s().setView('dots'); await wait(100); await take(v(), el('dots').getContext('webgl2')); ext.restoreContext();
+    check('the dots\' memory taken and given back: the character is built again', await until(() => !s().ready, 10000) && await until(() => s().ready && el('load').hidden, 120000), s().error); await wait(200);
+    { const b = shot(); check('... in dots as before', alike(dots, b), `${seen(dots)} ${seen(b)}`); }
+    errors();
+    check('a slow phone: fewer pixels, for the dots too', await open('../games/talk.html?who=mechanic&voice=0', '__talk', (x) => x.ready && x.frames > 3) && slow(v()) && el('dots').width === el('model').width && el('dots').width === Math.floor(v().width * LEAST), `${v().pixels} ${el('dots').width}`); }
+
+  section('staged fight');
+  { const s = () => frame.contentWindow.__fight, v = () => s().stage;
+    check('it opens', await open('../games/fight.html?voice=0&music=0&px=0.5&t=6&hold=1', '__fight', (x) => x.fight && !x.loading && x.frames > 2), s()?.error); await wait(1500); // the faces come to rest
+    const shot = () => { v().draw(); return small(el('gl')); }, was = shot(); check('both are in the picture', seen(was) > 100, seen(was));
+    s().hold = false; await wait(300); await take(v()); const at = s().t; await wait(700); check('the memory taken: the fight waits and says so', s().t === at && !!note(d()), s().t - at);
+    check('given back: it goes on', await give(v()) && await until(() => s().t > at, 10000)); s().hold = true; s().seek(6); await wait(1500);
+    { const a = apart(was, shot()); check('the same moment looks as before', a < 3, a.toFixed(2)); }
+    errors();
+    check('a slow phone: fewer pixels', await open('../games/fight.html?voice=0&music=0&hold=1', '__fight', (x) => x.fight && !x.loading && x.frames > 2) && slow(v()), v()?.pixels); }
+
+  section('the gear view');
+  frame.src = 'about:blank'; frame.hidden = true; host.hidden = false;
+  { const { createStage } = await import('../src/chars/gear/stage.js'), st = createStage({ host }), [solid, dots] = host.querySelectorAll('canvas'), pic = () => small(st.portrait(120));
+    st.run(); check('a dressed character comes', await st.show('mechanic', { scheme: 'christmas' }) && await until(() => st.frames > 3, 10000), st.error);
+    const was = pic(), full = solid.width; check('its portrait is there, and the picture has its size again', seen(was) > 1000 && solid.width === Math.floor(host.clientWidth * st.stage.pixels), `${solid.width} ${full}`);
+    await take(st.stage); const f = st.frames; await wait(600); check('the memory taken: it waits, no portrait then', st.frames === f && st.portrait() === null && !!note(document));
+    check('given back: it goes on', await give(st.stage) && await until(() => st.frames > f + 2, 10000)); { const a = apart(was, pic()); check('... as before', a < 0.5, a.toFixed(2)); }
+    st.stop(); { const n = st.frames; await wait(200); check('stopped, it holds still', st.frames === n); st.run(); }
+    check('Jade comes in dots', await st.show('green-man', {}) && await until(() => st.frames > f + 5, 10000) && !dots.hidden && solid.hidden, st.error); const jade = pic();
+    await take(st.stage, dots.getContext('webgl2')); ext.restoreContext(); check('the dots\' memory taken and given back: built again', await until(() => st.busy, 5000) && await until(() => !st.busy && st.who === 'green-man', 60000), st.error); { const b = pic(); check('... as before', alike(jade, b), `${seen(jade)} ${seen(b)}`); }
+    check('a slow phone: fewer pixels for both canvases', slow(st.stage) && dots.width === solid.width && solid.width === Math.floor(host.clientWidth * LEAST), `${st.stage.pixels} ${dots.width}`);
+    st.free(); host.hidden = true; }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>

@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: what each 3D page costs</title>
+<!--
+  The speed test (docs/engine.md, "What a page costs"): every 3D page once, in a phone-sized frame. What it asks of the graphics
+  card is counted, not timed, so it is the same on every machine: draw calls, triangles, dots, bytes sent a frame, memory. Each
+  must stay under the page's numbers in speed-limits.js. The script's time is only a rough guard, held against a fixed piece of
+  work done on the same machine. How smooth it is on a phone, only a phone shows (tests/phone.html).
+  ?only=<page>,<page> just those; ?table the numbers as they are now, to put into speed-limits.js.
+-->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="module">
+import { createChecks, until, wait, tap, frameErrors, keepStorage } from './test-touch.js';
+import { PAGES, SLACK } from './speed-limits.js';
+import { createMeter } from '../src/engine/meter.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), W = () => frame.contentWindow;
+const q = new URLSearchParams(location.search), FRAMES = 30, WORK = 32; // WORK: ms the fixed work took where the numbers were measured
+const middle = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+// a fixed piece of work, so that a slow machine is not taken for a slow page
+const work = () => { const a = new Float32Array(3e4), t0 = performance.now(); for (let k = 0; k < 40; k++) for (let i = 0; i < a.length; i++) a[i] = Math.sin(i + k) * 0.5 + a[(i * 7) % a.length] * 0.5; return performance.now() - t0; };
+// each page: where, when it is there, and what to do first
+const OPEN = {
+  brawl: ['brawl.html?voice=0&fleet=orb&color=own&rival=train', (w) => !w.__brawl.loading && w.__brawl.hyper.ready],
+  characters: ['rigged.html?voice=0&who=captain', (w) => w.__rigged.who === 'captain' && !w.__rigged.loading && w.__rigged.textured],
+  racer: ['race.html?voice=0&laps=1&seed=7', (w) => !w.__race.loading],
+  relic: ['relic.html?voice=0&quick=1&seed=3', (w) => !w.__relic.loading],
+  ships: ['ships.html?', (w) => w.__ships.ship && w.__ships.frames > 3],
+  monsters: ['beasts.html?beast=kraken', (w) => w.__beasts.beast === 'kraken'],
+  buildings: ['builds.html?build=station', (w) => w.__builds.build === 'station'],
+  face: ['face.html?who=mechanic&tab=moods', (w) => w.__face.ready],
+  talk: ['talk.html?who=mechanic&view=textured&talk=1&voice=0', (w) => w.__talk.ready && w.__talk.textured],
+  fight: ['fight.html?', (w) => !w.__fight.loading && w.__fight.frames > 3],
+  scene: ['scene.html?seed=3&ships=3&full=0&voice=0&fs=0&left=mechanic&right=captain', (w) => w.__scene.ready && w.__scene.frames > 3 && w.__scene.people.left?.frames > 3 && w.__scene.people.right?.frames > 3],
+  dice: ['dice.html?', (w) => w.__diceReady && w.__dice, async (w) => { w.__dice.play('s1'); await wait(500); tap(w.document.getElementById('roll'), { win: w }); await until(() => w.__dice.state().rolling, 5000); }],
+};
+const done = keepStorage(); for (const k of ['dicetable:v2', 'dicetable:best']) localStorage.removeItem(k); localStorage.setItem('dicetable:mute', '1');
+const table = [];
+try {
+  const pages = Object.keys(OPEN).filter((id) => !q.get('only') || q.get('only').split(',').includes(id));
+  if (!q.get('only')) check('every page has its numbers', Object.keys(OPEN).join() === PAGES.map((p) => p.id).join(), PAGES.map((p) => p.id).join());
+  for (const id of pages) {
+    const [url, ready, first] = OPEN[id], limit = PAGES.find((p) => p.id === id);
+    section(id);
+    frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../games/${url}&px=1`;
+    if (!check('it is there', await until(() => W().__stages?.size && ready(W()), 150000))) continue;
+    await first?.(W()); await wait(first ? 0 : 1500);
+    const rows = [], took = [];
+    for (let i = 0; i < FRAMES; i++) { await new Promise((r) => W().requestAnimationFrame(r)); const c = [...W().__stages].map((s) => s.cost); rows.push(Object.fromEntries(Object.keys(c[0]).map((k) => [k, c.reduce((n, x) => n + x[k], 0)]))); if (i % 6 === 0) took.push(work()); }
+    // a page that draws only when something moved has empty frames between: those do not count
+    const of = (k) => middle((rows.some((r) => r.calls) ? rows.filter((r) => r.calls) : rows).map((r) => r[k])), end = rows.at(-1), slow = Math.max(1, middle(took) / WORK);
+    const now = { calls: of('calls'), triangles: Math.round(of('triangles') / 1e3), points: +(of('points') / 1e3).toFixed(1), sent: +(of('sent') / 1e3).toFixed(1), memory: Math.round((end.textures + end.targets + end.models) / 1e6), code: +(of('code') / slow).toFixed(1) };
+    table.push(`  { id: '${id}', ${Object.entries(now).map(([k, v]) => `${k}: ${v}`).join(', ')} },`);
+    if (!limit) continue;
+    check('something is drawn', now.calls > 0);
+    // a little room on top for small numbers: one call more, half a thousand dots, 2 kB
+    const ROOM = { calls: 2, triangles: 5, points: 0.5, sent: 2, memory: 5 };
+    for (const k in ROOM) check(`${k}: ${now[k]}, was ${limit[k]}`, now[k] <= Math.max(limit[k] * SLACK, limit[k] + ROOM[k]), `over it: make it cheaper, or say in the pull request why it is worth it and put ${now[k]} into speed-limits.js`);
+    check(`code: ${now.code} ms, was ${limit.code}`, now.code <= Math.max(limit.code * 4, limit.code + 4), 'the script takes far longer than it did');
+    { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
+
+  section('the meter itself');
+  { // counted by hand: a picture of 256 x 256 with its smaller copies, and a model sent anew
+    const THREE = await import('three'), three = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') }), m = createMeter(three), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(); cam.position.z = 3;
+    const pic = new THREE.DataTexture(new Uint8Array(256 * 256 * 4), 256, 256); pic.generateMipmaps = true; pic.minFilter = THREE.LinearMipmapLinearFilter; pic.needsUpdate = true;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ map: pic })); scene.add(box); const before = m.memory.textures; three.render(scene, cam); m.frame(1);
+    check('a box: one call, twelve triangles', m.last.calls === 1 && m.last.triangles === 12, JSON.stringify(m.last)); check('its picture with the smaller copies: a third more than its pixels', m.memory.textures - before === 349524, m.memory.textures - before);
+    three.render(scene, cam); m.frame(1); check('nothing changed: nothing sent', m.last.sent === 0, m.last.sent);
+    box.geometry.attributes.position.needsUpdate = true; three.render(scene, cam); m.frame(1); check('its points moved by script: they are sent anew', m.last.sent === 24 * 3 * 4, m.last.sent);
+    pic.dispose(); check('the picture thrown away: its memory is free', m.memory.textures === before); m.clear(); check('the memory lost: nothing is left', m.memory.models === 0); three.dispose(); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+finally { frame.src = 'about:blank'; done(); }
+if (q.has('table')) document.body.append(Object.assign(document.createElement('pre'), { id: 'table', textContent: table.join('\n') }));
+t.done();
+</script>

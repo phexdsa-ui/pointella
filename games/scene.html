@@ -104,6 +104,10 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
 import { dressKeys } from '../ui/viewer.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
+import { createSurroundings } from '../src/engine/surroundings.js';
+import { light } from '../src/engine/lights.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeScene, nearestFull } from '../src/story/scene.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -128,24 +132,19 @@ const TYPE = 38; // letters a second
 const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {}, mode: ['boss', 'core', 'story'].includes(q.get('mode')) ? q.get('mode') : 'flyby', boss: null, core: null, story: null };
 
 // ---- loading, as a row of dots
-const N = 12;
-for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
-async function step(at, text) {
-  state.steps.push(text);
-  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
-  $('msg').textContent = text;
-  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-}
+const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (at, text) => { state.steps.push(text); return load(at, text); };
 const part = (a, b) => (at, text) => step(a + (b - a) * at, text); // one loading job's share of the row
 
 // ---- the ships behind: three.js on the whole screen, the camera looking down -z
 const LEN = 10, FOV = 40;
-const renderer = new THREE.WebGLRenderer({ canvas: $('space'), antialias: true, alpha: true });
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+// The engine's view (src/engine/, docs/engine.md) starts it, runs the frames of the whole scene and gives a slow phone fewer pixels; the
+// people's frames are views of their own that follow it. While the picture is lost the scene stands still.
+let goneAt = 0;
 const space = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 600);
-space.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
-const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); space.add(key);
-const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); space.add(rim);
+const engine = state.stage = createStage({ canvas: $('space'), host: $('stage'), scene: space, cam: camera, pixels: q.get('px'), onFrame: frame, onSize: size,
+  onLost: () => { goneAt = performance.now(); },
+  onBack: () => { const away = performance.now() - goneAt; playT0 += away; typedAt += away; nextAt += away; surroundings.again(Object.values(loaded).map((sh) => sh.root)); } });
+light(space, 'things');
 const DOTS = dotsMaterial(4);
 { // far stars
   const p = [], r = Math.random; for (let i = 0; i < 1500; i++) p.push((r() - 0.5) * 900, (r() - 0.5) * 600, -300 - r() * 200);
@@ -157,8 +156,8 @@ const DOTS = dotsMaterial(4);
 const FULL_MAX = 6;
 const fullMax = q.get('full') === '1' ? Infinity : q.get('full') === '0' || matchMedia('(pointer: coarse)').matches ? 0 : FULL_MAX;
 const loaded = {}; // ship id, or id + '/full' -> loadShip result; the light ones are kept between scenes
-const surroundings = {}; // what metal mirrors, as on the ships page: a room, or the studio for polished fleets
-const around = (name) => (surroundings[name] ??= new THREE.PMREMGenerator(renderer).fromScene(name === 'studio' ? studio() : new RoomEnvironment(), name === 'studio' ? 0.015 : 0.02).texture);
+const surroundings = createSurroundings(engine); // what metal mirrors, as on the ships page: a room, or the studio for polished fleets
+const around = (name) => (name === 'studio' ? surroundings.get(name, studio, 0.015) : surroundings.get(name, () => new RoomEnvironment(), 0.02));
 async function getShip(id, full, stepper) {
   const key = full ? `${id}/full` : id;
   if (loaded[key]) return loaded[key];
@@ -369,14 +368,15 @@ const people = { left: null, right: null };
 const talkers = {}; // a talker a side (src/chars/talk.js): its face's parameters, eased from frame to frame
 function frameOf(side) {
   const el = $(side), canvas = el.querySelector('canvas'), tex = el.querySelector('canvas.tex');
-  const renderer = new THREE.WebGLRenderer({ canvas: tex, antialias: true, alpha: true }); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
-  const k = new THREE.DirectionalLight(0xfff2e0, 2.4); k.position.set(-3, 6, 8); scene.add(k);
-  const r = new THREE.DirectionalLight(0x7fa2ff, 1.5); r.position.set(6, 3, -8); scene.add(r);
-  return { el, canvas, tex, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), three: { renderer, scene, cam } };
+  const view = createStage({ canvas: tex, host: el, pixels: q.get('px'), quiet: true, onSize: () => { canvas.width = tex.width; canvas.height = tex.height; } });
+  light(view.scene, 'people');
+  // the dots' memory is their own: what they are drawn with went with it, the character is built again
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => { const c = people[side]; if (c && !c.model) seat(side, c.who, playing).catch((e) => { state.error = String(e?.message ?? e); }); });
+  return { el, canvas, tex, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), view };
 }
 const frames = { left: frameOf('left'), right: frameOf('right') };
+state.views = { left: frames.left.view, right: frames.right.view }; // tests
 
 // ---- the voices (docs/voices.md): each line said in its speaker's own voice, the words typed as it
 // says them; sound starts on the first touch (a browser's rule), until then the lines type without it.
@@ -451,6 +451,19 @@ setMode(state.mode);
 
 // ---- a scene: load what it needs (kept when already there), then play it
 let playing = 0, lastOpts = {};
+// one of the two in its frame, for scene number `my`; false: another scene began meanwhile
+async function seat(side, who, my, stepper = async () => {}) {
+  people[side]?.dispose?.(); people[side] = null;
+  const F = frames[side], textured = LOOK === 'textured' && !!RIGGED[who].texture;
+  const c = textured ? await buildTextured(F.view.scene, who, { step: stepper, jaw: true }) : await buildRigged(F.gl, who, { step: stepper, density: +(q.get('n') || 140), jaw: true });
+  if (my !== playing) { c.dispose?.(); return false; }
+  c.who = who; F.canvas.hidden = textured; F.tex.hidden = !textured;
+  const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
+  c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25 * fk, -0.2 * fk], pitch: 0.04, dist: 4.6 * fk } });
+  people[side] = c;
+  state.people[side] = { nose: c.nose, uJaw: c.face?.uniforms?.uJawA ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.face.jaw.filter((x) => x > 0).length, view: c.view };
+  return true;
+}
 async function play(opts) {
   const my = ++playing; lastOpts = opts; voice.stop(); state.saying = null;
   const S = makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
@@ -483,15 +496,7 @@ async function play(opts) {
     for (const [k, side] of sides.entries()) {
       const who = S[side];
       if (people[side]?.who === who) { state.people[side].frames = 0; continue; }
-      people[side]?.dispose?.(); people[side] = null;
-      const F = frames[side], textured = LOOK === 'textured' && !!RIGGED[who].texture, stepK = part(0.2 + 0.4 * k, 0.6 + 0.4 * k);
-      const c = textured ? await buildTextured(F.three.scene, who, { step: stepK, jaw: true }) : await buildRigged(F.gl, who, { step: stepK, density: +(q.get('n') || 140), jaw: true });
-      if (my !== playing) { c.dispose?.(); return; }
-      c.who = who; F.canvas.hidden = textured; F.tex.hidden = !textured;
-      const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
-      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25 * fk, -0.2 * fk], pitch: 0.04, dist: 4.6 * fk } });
-      people[side] = c;
-      state.people[side] = { nose: c.nose, uJaw: c.face?.uniforms?.uJawA ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.face.jaw.filter((x) => x > 0).length, view: c.view };
+      if (!await seat(side, who, my, part(0.2 + 0.4 * k, 0.6 + 0.4 * k))) return;
     }
     await step(1, 'Ready');
     if (my !== playing) return;
@@ -506,23 +511,20 @@ async function play(opts) {
 }
 
 // ---- drawing
-function size() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  const st = $('stage').getBoundingClientRect(), w = Math.max(1, st.width), h = Math.max(1, st.height);
-  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = h * dpr;
-  skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - st.top) / h;
+function size(w, h, px) {
+  DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = h * px;
+  for (const F of Object.values(frames)) { F.view.fit(); F.view.pixels = px; }
+  skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - $('stage').getBoundingClientRect().top) / h;
 }
-addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); size();
-(function frame(now) {
-  requestAnimationFrame(frame);
-  const t = (now - playT0) / 1000, dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000) * (+q.get('speed') || 1); frame.last = now;
+function frame(now, gap) {
+  if (state.ready) engine.judge(gap);
+  const t = (now - playT0) / 1000, dt = Math.min(0.1, gap / 1000) * (+q.get('speed') || 1);
   if (state.scene?.mode === 'story') { if (state.story) { const St = state.story; St.t += dt; const P = storyTimes(St.beats); for (const fl of flights) placeCore(fl, St.t, P); updateCore(dt, St.t); } }
   else if (state.scene?.mode === 'core') { if (state.core) { for (const fl of flights) placeCore(fl, t); updateCore(dt, t); } }
   else if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
   else for (const fl of flights) placeFlight(fl, t);
   DOTS.uniforms.uTime.value = TEAM_DOTS.uniforms.uTime.value = now / 1000;
-  renderer.render(space, camera);
+  engine.draw();
   if (!state.ready) return;
   state.frames++;
   // the words come letter by letter
@@ -539,7 +541,6 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
     if (follow) log.scrollTop = log.scrollHeight;
   } else if (state.auto && now > nextAt && state.scene.mode !== 'story') showLine(state.line + 1);
   // the people: an idle sway, the one talking nods a little and moves the jaw
-  const dpr = Math.min(devicePixelRatio || 1, 2);
   for (const side of ['left', 'right']) {
     const c = people[side], F = frames[side]; if (!c) continue;
     const line = state.scene.lines[state.line], talking = side === line?.side && state.typing; // the line now (it may have changed this frame)
@@ -550,27 +551,26 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
     talkTurns(turns, t, params, talking);
     poseBones(c.rest, turns);
     const jaw = params.jawOpen; (state.jawNow ??= {})[side] = jaw;
-    const box = F.el.getBoundingClientRect(), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+    const w = F.tex.width, h = F.tex.height;
     if (c.model) { // textured: the skinned model and the highlights move on the graphics chip (as games/rigged.html)
       c.update(); c.view.update(w, h);
-      const { renderer, scene, cam } = F.three, v = c.view, T = v.target;
-      if (F.tex.width !== w || F.tex.height !== h) renderer.setSize(w, h, false);
+      const { cam } = F.view, v = c.view, T = v.target;
       cam.position.fromArray(v.position); cam.lookAt(T[0], T[1], T[2]);
       cam.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; cam.aspect = w / h; cam.updateProjectionMatrix(); // the dots' lens
       c.highlights.material.uniforms.uScale.value = v.focal; c.face.set(params);
-      renderer.render(scene, cam);
+      F.view.draw();
     } else {
       skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
       c.face.apply(c.dots.pos, params);
       c.draw.update(c.dots.pos, c.dots.dir);
-      if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
       c.view.update(w, h);
       c.draw(c.view, STILL, t);
     }
     const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
     const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests
   }
-})(performance.now());
+}
+engine.start();
 
 const num = (k) => (q.has(k) ? +q.get(k) : undefined);
 const parade = q.get('parade')?.split(',').filter((id) => id in SHIPS) ?? null; // ?parade=<ship>,<ship>: these fly past in a row (promo)

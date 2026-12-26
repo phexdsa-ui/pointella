@@ -55,6 +55,8 @@
 import * as THREE from 'three';
 import { SHIPS, shineOf, SHIP_TEAMS } from '../src/ships/ships.js';
 import { createStage } from '../src/engine/stage.js';
+import { createOrbit } from '../src/engine/orbit.js';
+import { light } from '../src/engine/lights.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
 import { createLoader } from '../src/engine/loader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -65,7 +67,7 @@ import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
-const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, full: q.get('full') === '1', detail: null, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
+const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, steps: [], error: null, spin: true, highlights: true, full: q.get('full') === '1', detail: null, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', dusk: 'Dusk fleet', orb: 'Orb fleet', aexes: 'Aexes fleet', reef: 'Reef fleet', regal: 'Regal fleet', relic: 'Relic fleet', rim: 'Rim fleet', flagship: 'Flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
@@ -79,9 +81,9 @@ const engine = state.stage = createStage({ canvas, host: $('stage'), cam: new TH
   onLost: () => { goneAt = performance.now(); },
   onBack: () => { state.shownAt += performance.now() - Math.max(goneAt, state.shownAt); around.again([...ASSETS.values()].map((a) => a.ship.root)); }, // Play all goes on where it was; what metal mirrors is drawn anew
 }), { scene, cam: camera } = engine;
-scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
-const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
-const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
+light(scene, 'things');
+const orbit = createOrbit(canvas, { pitch: 0.35, nearest: 0.2 }); // one finger turns the ship, two zoom (the wheel on a computer)
+Object.defineProperties(state, { yaw: { get: () => orbit.yaw, set: (y) => { orbit.yaw = y; } }, zoom: { get: () => orbit.zoom } });
 // what metal parts mirror (only ships whose file says what is metal; the others look as before)
 const around = createSurroundings(engine), room = () => around.get('room', () => new RoomEnvironment(), 0.02);
 const studioLight = () => around.get('studio', studio, 0.015); // for polished fleets (shineOf), made when the first one comes
@@ -260,36 +262,12 @@ function tourStep(now) {
   state.tourOffset = off;
 }
 
-// One finger turns the ship, two zoom (the wheel on a computer).
-let drag = null, pinch = 0, pitch = 0.35, dist = 1;
-const fingers = new Map(), zoom = (k) => { state.zoom = dist = Math.max(0.2, Math.min(3, dist * k)); };
-const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-canvas.addEventListener('pointerdown', (e) => {
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ }
-  drag = fingers.size === 1 ? { x: e.clientX, y: e.clientY } : null; pinch = fingers.size === 2 ? apart() : 0;
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!fingers.has(e.pointerId)) return;
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pinch) { const now = apart(); if (now > 0) { zoom(pinch / now); pinch = now; } return; }
-  if (!drag) return;
-  state.yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY };
-});
-for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
-  fingers.delete(e.pointerId); pinch = fingers.size === 2 ? apart() : 0;
-  const [left] = fingers.values(); drag = fingers.size === 1 ? { ...left } : null; // one finger stays: it turns on from where it is
-});
-canvas.addEventListener('wheel', (e) => { zoom(1 + Math.sign(e.deltaY) * 0.1); e.preventDefault(); }, { passive: false });
-
 function frame(now, gap) {
   if (!state.loading && !state.detail?.full) engine.judge(gap); // the full model is there to be looked at closely: it keeps its pixels
   if (state.tour && cur && !state.loading) tourStep(now);
   const dt = q.has('fixed') ? 1 / 60 : Math.min(0.1, gap / 1000); // ?fixed: every frame 1/60 s (pictures from a slow machine)
-  if (state.spin && !fingers.size) state.yaw += dt * 0.3;
-  const fit = Math.min(Math.tan(16 * Math.PI / 180), Math.tan(16 * Math.PI / 180) * camera.aspect); // the narrower of the two view angles
-  const far = ((battle ? GAP * 2 + LEN : LEN) / 2) / fit * 1.15; // a battle shows both ships
-  const r = Math.max(LEN * 0.65, far * dist); // zoomed in all the way it stays outside the hull
-  camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
+  if (state.spin) orbit.spin(dt);
+  const r = orbit.place(camera, battle ? GAP * 2 + LEN : LEN, { room: 1.15, least: LEN * 0.65 }); // a battle shows both ships; zoomed in all the way it stays outside the hull
   DOTS.uniforms.uTime.value = now / 1000;
   if (battle) {
     battle.setScale(DOTS.uniforms.uScale.value, r); // dots nearer than the middle of the fight glow brighter
