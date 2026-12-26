@@ -98,7 +98,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
 
   // ---------- the page ----------
   const el = doc.createElement('div'); el.id = 'fight'; el.hidden = true;
-  el.innerHTML = `<canvas class="fp-3d" title="Drag to look round, pinch to zoom, tap a fleet to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
+  el.innerHTML = `<canvas class="fp-3d" title="Drag to move, two fingers zoom, turn and tilt, tap a fleet to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
   <div class="fp-top"><i class="ti" data-ic="attack"></i><b class="fp-name"></b><button class="pt-disc fp-close" data-ic="close" title="Back to the map" aria-label="Back to the map"></button></div>
   <div class="fp-score"><i class="fp-bar"></i><span class="fp-sides"></span></div><p class="fp-end" role="status" hidden></p>
   <button class="pt-disc fp-flat" data-ic="above" title="Straight from above, like the map"></button><div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
@@ -114,24 +114,45 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   ];
   for (const k of KEYS) { const b = doc.createElement('button'); b.className = `pt-disc fp-${k.id}${k.main ? ' lit' : ''}`; b.title = k.title; dotIcon(b, k.icon); discLabel(b, k.label); b.addEventListener('click', () => k.run(b)); $('.fp-keys').append(b); }
   const showKeys = (when) => { for (const k of KEYS) $(`.fp-${k.id}`).hidden = !!k.when && k.when !== when; };
-  // your fingers (fight-camera.js): one looks round, from above it moves; two zoom to the spot between them and move; a tap on a fleet
-  // follows it, one beside lets it go; two taps fly to that spot. With a mouse: the wheel, and the right button or Shift moves
-  const pts = new Map(), SLACK = 9, TAP_MS = 350; let pinch = null, tap = null, tapped = null;
+  // your fingers (fight-camera.js), as on a map (Phex: "it rotates most of the time ... no better solution for rotation and moving
+  // camera?"): one moves; two zoom to the spot between them, turned they turn it, both up or down tilt it. A tap on a fleet follows it,
+  // one beside lets it go; two taps fly to that spot. With a mouse: the wheel zooms, the right button or Shift turns and tilts
+  const pts = new Map(), SLACK = 9, TAP_MS = 350, TWIST = 0.16; let pinch = null, tap = null, tapped = null, fling = null;
   const spot = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const two = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  const two = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
+  const begin = () => { const n = two(); f3?.camera.grab(n.x, n.y); return { ...n, from: n, does: null, turns: false, starts: [...pts.values()].map((q) => ({ ...q })) }; };
+  // what two fingers do is settled by their first px: both the same way up or down is a tilt, all else holds the picture
+  function pinched(c) {
+    const n = two(), p = pinch, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), [a, b] = [...pts.values()].map((q, i) => ({ x: q.x - p.starts[i].x, y: q.y - p.starts[i].y }));
+    if (!p.does) {
+      if (Math.max(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < SLACK) return;
+      const both = a.y * b.y > 0 && Math.min(Math.abs(a.y), Math.abs(b.y)) > 3, one = !both && Math.min(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < 3; if (one && Math.max(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < SLACK * 2) return;   // the other one has not moved yet
+      p.does = both && !c.flat && Math.abs(n.d - p.from.d) < Math.abs(n.y - p.from.y) * 0.6 && Math.abs(n.x - p.from.x) < Math.abs(n.y - p.from.y) ? 'tilt' : 'hold';
+    }
+    if (p.does === 'tilt') c.tilt(n.y - p.y);
+    else {
+      if (c.fid == null) c.pan(n.x - p.x, n.y - p.y); if (n.d > 8 && p.d > 8) c.zoom(p.d / n.d, n.x, n.y);
+      if (p.turns) c.twist(wrap(n.a - p.a), n.x, n.y); else if (Math.abs(wrap(n.a - p.from.a)) > TWIST) p.turns = true;   // a pinch is never quite straight: it turns only when you mean it
+    }
+    Object.assign(p, n);
+  }
   canvas.addEventListener('pointerdown', (e) => {
-    try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } const p = spot(e); pts.set(e.pointerId, p); f3?.camera.hold(pts.size);
-    tap = pts.size === 1 ? { ...p, at: e.timeStamp, moves: e.button === 2 || e.shiftKey } : null; pinch = pts.size === 2 ? two() : null; if (pinch) f3?.camera.grab(pinch.x, pinch.y);
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } const p = spot(e); pts.set(e.pointerId, p); f3?.camera.hold(pts.size); fling = null;
+    tap = pts.size === 1 ? { ...p, at: e.timeStamp, turns: e.button === 2 || e.shiftKey } : null; pinch = pts.size === 2 ? begin() : null; if (tap) f3?.camera.grab(p.x, p.y);
   });
   canvas.addEventListener('pointermove', (e) => {
     const p = pts.get(e.pointerId); if (!p || !f3) return; const q = spot(e), dx = q.x - p.x, dy = q.y - p.y;
     if (tap && !tap.far) { if (Math.hypot(q.x - tap.x, q.y - tap.y) < SLACK) return; tap.far = true; }   // a finger that taps is never quite still
     Object.assign(p, q); const c = f3.camera;
-    if (pts.size === 1) { if (tap?.moves) c.pan(dx, dy); else c.orbit(dx, dy); }
-    else if (pts.size === 2 && pinch) { const n = two(); c.pan(n.x - pinch.x, n.y - pinch.y); if (n.d > 8 && pinch.d > 8) c.zoom(pinch.d / n.d, n.x, n.y); pinch = n; }
+    if (pts.size === 1) {
+      if (tap?.turns) { c.orbit(dx, dy); return; } c.pan(dx, dy);
+      const ms = Math.max(1, e.timeStamp - (fling?.at ?? e.timeStamp - 16)), k = Math.min(1, ms / 60), v = fling ?? { x: 0, y: 0 }; fling = { x: v.x + (dx / ms - v.x) * k, y: v.y + (dy / ms - v.y) * k, at: e.timeStamp };
+    } else if (pts.size === 2 && pinch) pinched(c);
   });
   const up = (e) => {
-    if (!pts.delete(e.pointerId)) return; f3?.camera.hold(pts.size); pinch = pts.size === 2 ? two() : null; const t = tap; if (!pts.size) tap = null;
+    if (!pts.delete(e.pointerId)) return; f3?.camera.hold(pts.size); pinch = pts.size === 2 ? begin() : null; const t = tap; if (!pts.size) tap = null;
+    if (!pts.size && fling && f3 && e.timeStamp - fling.at < 60 && Math.hypot(fling.x, fling.y) > 0.25) f3.camera.pan(fling.x * 130, fling.y * 130);   // let go while moving: it glides on a little
+    if (pts.size === 1 && f3) { const [q] = pts.values(); f3.camera.grab(q.x, q.y); } fling = null;
     if (e.type !== 'pointerup' || !t || t.far || pts.size || e.timeStamp - t.at > TAP_MS || !f3) return;
     const c = f3.camera, again = tapped && e.timeStamp - tapped.at < TAP_MS && Math.hypot(t.x - tapped.x, t.y - tapped.y) < 40; tapped = again ? null : { ...t, at: e.timeStamp };
     if (again) c.dive(t.x, t.y); else { const fid = c.pick(t.x, t.y); if (fid !== c.fid) c.follow(fid); }
@@ -150,8 +171,12 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details }));
       const got = await making; if (open !== k) return;
       const still = fightOf(game(), k); if (!still) { leave(); hint('That fight is over'); return; }
-      f3 = got; f3.show(game(), still, me()); paintFlat(); $('.fp-wait').textContent = '';
+      f3 = got; f3.show(game(), still, me()); paintFlat(); explain(); $('.fp-wait').textContent = '';
     } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
+  }
+  function explain() {   // once on this phone
+    try { if (localStorage.getItem('lms-fight-touch')) return; localStorage.setItem('lms-fight-touch', '1'); } catch { return; }
+    hint('One finger moves. Two fingers zoom, turn and tilt', 6000);
   }
   function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; pts.clear(); if (from) onLeave(); }
   function paint(fight) {
