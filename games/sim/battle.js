@@ -42,7 +42,7 @@ export function clean(side, was) {
   for (const t of TYPE_IDS) n[t] = Math.max(0, Math.floor(Number(side?.n?.[t] ?? was.n[t])) || 0);
   // kept before there was a mix: more than one fleet, all of a type, are that; anything else is mixed
   const all = count({ n }), mix = mixById(side?.mix)?.id ?? (all > 1 && MIXES.find((m) => TYPE_IDS.every((t) => mixed(all, m)[t] === n[t]))?.id) ?? 'mixed';
-  return resize({ team, ships: fleetOk(team, side?.ships) ? side.ships : TEAM_FLEETS[team][0], flag: FLAG_CHOICES.includes(side?.flag) ? side.flag : 'mix', mix: mix || 'mixed' }, all);
+  return resize({ team, ships: fleetOk(team, side?.ships) ? side.ships : TEAM_FLEETS[team][0], flag: FLAG_CHOICES.includes(side?.flag) ? side.flag : 'mix', mix: mix || 'mixed', whole: side?.whole === true }, all);
 }
 export function apart(sides) {
   const out = [];
