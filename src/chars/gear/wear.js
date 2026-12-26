@@ -4,9 +4,11 @@
 //                                                    root: a group that carries the body about (games/brawl.html), still
 //                                                    in the middle; without it the body is not moved or turned
 //     await outfit.set({ gear: ['visor', 'jet'], scheme: 'ember', glow: 'sky' })   (cleanOutfit's shape)
+//     outfit.refit(id, n)   a worn piece put off its own place by n (fit.js), in whatever pose (the Character designer)
 //     outfit.worn       the pieces on the body now: { id: THREE.Object3D }, a pair by its left one
 //                                                    ground: the ground's height in the world, when the body can sink
 //                                                    against it (ducking in Brawl)
+//     outfit.partsOf(id)    its objects (a pair: left, right)
 //     outfit.tick(t)    after every pose: keeps what the hand holds out of the body (clear.js), then what hangs, floats
 //                       or goes along with an arm
 //     outfit.clear      that keeper
@@ -63,9 +65,16 @@ export function createOutfit(c, who, { crest = null, root = null, ground = null 
       for (let i = 0; i < col.array.length; i += 3) for (let k = 0; k < 3; k++) col.array[i + k] = hex ? own[i + 2] * [glow.value.r, glow.value.g, glow.value.b][k] : own[i + k];
       col.needsUpdate = true;
       for (const id of Object.keys(worn)) if (!o.gear.includes(id)) { for (const p of on[id].parts) p.object.removeFromParent(); delete worn[id]; delete on[id]; if (GEAR[id].slot === 'hand') clear.hold(null); }
-      for (const id of o.gear) { const m = await made[id]; m.shine(); if (!worn[id]) { for (const p of m.parts) hang(p); if (GEAR[id].slot === 'hand') { const p = m.parts[0]; clear.hold(p.object, p.fit, { up: p.up }); } worn[id] = m.parts[0].object; on[id] = m; } }
+      for (const id of o.gear) { const m = await made[id]; m.shine(); if (!worn[id]) { for (const p of m.parts) hang(p); if (GEAR[id].slot === 'hand') hold(m.parts[0]); worn[id] = m.parts[0].object; on[id] = m; } }
       O.over = Math.max(0, ...o.gear.map((id) => on[id].over)); O.outfit = o;
     },
+    refit(id, n) {
+      const m = on[id]; if (!m) return;
+      for (const p of m.parts) { p.object.removeFromParent(); for (const k of ['fit', 'up', 'at', 'turn']) delete p[k]; }
+      m.fit(n); m.over = over(m, body); for (const p of m.parts) hang(p); if (GEAR[id].slot === 'hand') hold(m.parts[0]);
+      O.over = Math.max(0, ...Object.values(on).map((x) => x.over));
+    },
+    partsOf: (id) => on[id]?.parts.map((p) => p.object) ?? [],
     get grips() { return O.outfit.gear.some((id) => worn[id] && GEAR[id].slot === 'hand'); },
     tick(t) { clear.tick(t); for (const m of Object.values(on)) { m.tick(t); for (const p of m.parts) follow(p, t); } },
     scale(k) { for (const m of Object.values(on)) m.scale(k); },
@@ -74,6 +83,7 @@ export function createOutfit(c, who, { crest = null, root = null, ground = null 
   };
   // onto a bone in whatever pose it is in: the piece was placed on the body at rest
   const rest = Object.fromEntries(Object.entries(body.bones).map(([n, b]) => [n, b.matrixWorld.clone()])), turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m));
+  const fist = body.hand.at.clone().applyMatrix4(rest.R_Hand.clone().invert()), hold = (p) => clear.hold(p.object, p.fit, { up: p.up, at: fist });
   function hang(p) {
     const o = p.object;
     if (p.float) { p.at ??= o.position.clone().sub(new THREE.Vector3().setFromMatrixPosition(rest.Spine02)); p.turn ??= o.rotation.y; body.root.add(o); return; }

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Character designer · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* The Character designer (docs/designer.md). Outfit: what the character wears; Place: a piece dragged, turned and resized
+   where it sits or how the hand holds it; Check: every move played, and where something goes through the body. */
+#grab, #spot { position: absolute; left: 0; top: 0; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; background: var(--dot); box-shadow: var(--glow-dot); }
+#spot { background: var(--mood-coral); box-shadow: 0 0 14px var(--mood-coral); }
+#tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; padding: 0 14px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); text-shadow: 0 1px 4px #000; pointer-events: none; }
+#tip.bad { color: var(--mood-coral); }
+.part { display: flex; flex-direction: column; gap: 8px; }
+.vw-keys a.pt-key { text-decoration: none; }
+#gear .pt-key canvas.di { width: 20px; height: 20px; }
+#found { justify-content: flex-start; min-height: 40px; }
+#found i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: currentColor; box-shadow: 0 0 8px currentColor; }
+#found p { margin: auto; font-size: 13px; color: var(--ink-muted); }
+@media (orientation: portrait) and (max-height: 720px) { .vw-keys .pt-key { height: 46px; gap: 2px; } .vw-keys .pt-key canvas.di { width: 20px; height: 20px; } #sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; } }
+#modes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (orientation: landscape) and (max-height: 560px) { #modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top"><div id="cast" class="vw-pick"></div></div>
+  <div class="vw-stage" id="stage">
+    <canvas id="view"></canvas>
+    <i id="grab" hidden></i><i id="spot" hidden></i>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+    <div id="tip" aria-live="polite"></div>
+  </div>
+  <div class="vw-dock">
+    <div id="tabs" class="pt-tabs" role="tablist" aria-label="What to do">
+      <button class="pt-tab" role="tab" data-tab="outfit" data-ic="outfit"><span>Outfit</span></button>
+      <button class="pt-tab" role="tab" data-tab="place" data-ic="closeup"><span>Place</span></button>
+      <button class="pt-tab" role="tab" data-tab="check" data-ic="search"><span>Check</span></button>
+    </div>
+    <div class="part" data-part="outfit">
+      <div id="gear" class="vw-pick" role="group" aria-label="Gear"></div>
+      <div id="tools" class="vw-keys" role="group" aria-label="The other tools for this character">
+        <a class="pt-key" id="toFace" data-ic="face"><span>Face tool</span></a>
+        <a class="pt-key" id="toLips" data-ic="mouth"><span>Lip tool</span></a>
+        <a class="pt-key" id="toMoves" data-ic="moves"><span>Characters</span></a>
+      </div>
+    </div>
+    <div class="part" data-part="place">
+      <div id="modes" class="vw-keys">
+        <button class="pt-key" data-mode="move" data-ic="moves"><span>Move</span></button>
+        <button class="pt-key" data-mode="turn" data-ic="turn"><span>Turn</span></button>
+        <button class="pt-key" data-mode="size" data-ic="range"><span>Size</span></button>
+        <button class="pt-key" id="near" data-ic="closeup"><span>Close</span></button>
+        <button class="pt-key" id="pose" data-ic="idle"><span>Stand</span></button>
+      </div>
+      <div id="sliders" class="vw-sliders"></div>
+    </div>
+    <div class="part" data-part="check">
+      <div class="vw-keys">
+        <button class="pt-key" id="run" data-ic="search"><span>Check all</span></button>
+        <button class="pt-key" id="play" data-ic="hear"><span>Play</span></button>
+        <button class="pt-key" id="raw" data-ic="film"><span>Recorded</span></button>
+      </div>
+      <div id="found" class="vw-pick" role="group" aria-label="Where something goes through"></div>
+      <div class="vw-sliders"><label><span>Moment</span><b id="when">0.0 s</b><input id="moment" type="range" min="0" max="1" step="0.01" value="0"></label></div>
+    </div>
+    <div id="keys" class="vw-keys">
+      <button class="pt-key" id="undo" data-ic="undo"><span>Undo</span></button>
+      <button class="pt-key" id="reset" data-ic="reset"><span>Reset</span></button>
+      <button class="pt-key" id="copy" data-ic="copy"><span>Copy</span></button>
+      <button class="pt-key" id="save" data-ic="save"><span>Save</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The Character designer (docs/designer.md). ?who=<id>&gear=blade,jet&tab=outfit|place|check&piece=<id>&pose=<one of POSES>;
+// tests read window.__designer. What is set is kept on this device until it is saved as src/chars/gear/fits.js.
+import * as THREE from 'three';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { createActor } from '../src/chars/moves/play.js';
+import { loadMore } from '../src/chars/moves/load-more.js';
+import { createOutfit } from '../src/chars/gear/wear.js';
+import { GEAR, SLOTS, canDress, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
+import { FITS } from '../src/chars/gear/fits.js';
+import { LIMITS, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+import { spread, pick } from '../src/chars/gear/clear.js';
+import { createCheck, titleOf, secsOf, MOVE_LIST, THROUGH } from '../src/chars/gear/check.js';
+import { createStage } from '../src/engine/stage.js';
+import { createOrbit } from '../src/engine/orbit.js';
+import { createLoader } from '../src/engine/loader.js';
+import { light } from '../src/engine/lights.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
+const CAST = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && canDress(id)); // Jade is drawn in dots: his gear is made anew with every change, too slow to drag
+const KEEP = 'pointella.designer', WEAR = 'pointella-outfits'; // what is set and not saved to the file yet; what each wears, shared with the Characters page
+const POSES = { stand: ['Stand', 'fall', 0], arms: ['Arms out', null, 0], guard: ['Guard', 'block', 0.3], strike: ['Strike', 'punch', 1.35], walk: ['Walk', 'walk', 0.25] };
+const TABS = ['outfit', 'place', 'check'], REACH = 40, CM = 18; // px round a piece that still take it; a person of 1.8 m is 10 tall here
+const TIPS = { outfit: 'Tap a piece to put it on, tap it again to take it off', move: 'Drag the piece to where it belongs, or beside it to turn the picture', turn: 'Drag on the piece to turn it, sideways and up or down', size: 'Drag on the piece: up is bigger, down is smaller' };
+const state = window.__designer = { who: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'outfit', piece: q.get('piece'), mode: 'move', pose: q.get('pose') in POSES ? q.get('pose') : 'stand', near: true,
+  fits: {}, move: 'block', at: 0, playing: false, raw: false, checking: 0, found: null, saved: null, frames: 0 };
+const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
+
+// ---- the picture
+let c = null, check = null, last = performance.now();
+const engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), pixels: q.get('px'), onFrame: (now, gap) => { if (c && !state.checking) engine.judge(gap); draw(now); } }), { scene: world, cam } = engine;
+light(world, 'people');
+
+// the finger on the piece goes to the piece, everywhere else to the picture: this listener stands before the orbit's
+let drag = null;
+const canvas = $('view'), here = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+$('stage').addEventListener('pointerdown', (e) => {
+  if (drag) return e.stopPropagation(); // a second finger while a piece is held does nothing
+  if (e.target !== canvas || state.tab !== 'place' || !state.ready || !state.piece || orbit.held) return;
+  const hit = nearest(...here(e)); if (!hit) return;
+  e.stopPropagation(); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ }
+  const o = c.outfit.partsOf(state.piece)[hit.part], [x, y] = here(e), mirrored = o.scale.x < 0, q0 = o.getWorldQuaternion(new THREE.Quaternion());
+  drag = { id: e.pointerId, x, y, was: copyOf(state.fits), from: copyOf(fitNow()), mirrored, q0, perPx: 2 * Math.tan(cam.fov * Math.PI / 360) * o.getWorldPosition(new THREE.Vector3()).applyMatrix4(cam.matrixWorldInverse).z * -1 / engine.height, moved: false };
+  c.outfit.clear.off = true; // the piece as it is held, not as it would be turned out of the way
+}, true);
+$('stage').addEventListener('pointermove', (e) => {
+  if (!drag) return; e.stopPropagation(); if (drag.id !== e.pointerId) return;
+  const [x, y] = here(e), dx = x - drag.x, dy = y - drag.y; if (!drag.moved) { if (Math.hypot(dx, dy) < 3) return; drag.moved = true; remember(drag.was); }
+  const n = copyOf(drag.from), s = drag.mirrored ? -1 : 1, right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+  const own = drag.q0.clone().multiply(turnOf(n, drag.mirrored).invert()); // its own axes as they stand in the world now, before its turn
+  if (state.mode === 'move') { const v = right.multiplyScalar(dx).addScaledVector(up, -dy).multiplyScalar(drag.perPx).applyQuaternion(own.invert()); n.move = (n.move ?? [0, 0, 0]).map((m, i) => m + [s * v.x, v.y, v.z][i]); }
+  else if (state.mode === 'turn') { const R = new THREE.Quaternion().setFromAxisAngle(up, dx * 0.01).multiply(new THREE.Quaternion().setFromAxisAngle(right, dy * 0.01)); setTurn(n, own.clone().invert().multiply(R).multiply(drag.q0), drag.mirrored); }
+  else n.size = (n.size ?? 1) * Math.exp(-dy / 160);
+  put(n);
+}, true);
+for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => { if (!drag) return; e.stopPropagation(); if (drag.id !== e.pointerId) return; const d = drag; drag = null; c.outfit.clear.off = state.raw; if (d.moved) changed(); }, true);
+const orbit = state.orbit = createOrbit(canvas, { yaw: 0.5, pitch: 0.12, nearest: 0.35, farthest: 2 });
+
+// where the piece is on the screen: some of its points, those of the nearer hand or shoulder counted for that one
+const PTS = new Map(), v = new THREE.Vector3();
+const toScreen = (p) => { p.project(cam); return [(p.x + 1) / 2 * engine.width, (1 - p.y) / 2 * engine.height]; };
+function pointsOf(o) { if (!PTS.has(o)) PTS.set(o, pick(spread(o, new THREE.Matrix4()).all, new THREE.Vector3(), 70)); return PTS.get(o); }
+function nearest(x, y) {
+  let best = null;
+  c.outfit.partsOf(state.piece).forEach((o, part) => { for (const p of pointsOf(o)) { const [a, b] = toScreen(v.copy(p).applyMatrix4(o.matrixWorld)), d = Math.hypot(a - x, b - y); if (d < REACH && d < (best?.d ?? Infinity)) best = { part, d }; } });
+  return best;
+}
+
+// ---- what is set
+const fitNow = () => state.fits[state.who]?.[state.piece] ?? {}, undos = [];
+const remember = (was = copyOf(state.fits)) => { undos.push(was); if (undos.length > 60) undos.shift(); };
+function put(n) { // the piece in hand gets n; shown at once
+  const t = tidyFit(n); if (t) (state.fits[state.who] ??= {})[state.piece] = t; else delete state.fits[state.who]?.[state.piece];
+  c.outfit.refit(state.piece, t); sliderValues();
+}
+function changed() {
+  state.found = null; fillFound(); showKeys(); sliderValues(); settled();
+  try { const t = tidyFits(state.fits); if (fitsText(t) === fitsText(FITS)) localStorage.removeItem(KEEP); else localStorage.setItem(KEEP, JSON.stringify(t)); } catch { /* no storage: the page still works */ }
+}
+const settled = () => { if (check) { check.rest(); state.settle = true; } }; // what already touches when nothing moves, after every change
+function setFits(all) { state.fits = copyOf(all); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
+const fileFit = () => FITS[state.who]?.[state.piece] ?? null, same = (a, b) => JSON.stringify(tidyFit(a)) === JSON.stringify(tidyFit(b));
+function showKeys() { $('undo').disabled = !undos.length; $('reset').disabled = !state.piece || same(fitNow(), fileFit()); $('play').disabled = $('run').disabled = !state.ready; }
+function tip(text = null, bad = false) { $('tip').textContent = text ?? (state.tab === 'outfit' ? TIPS.outfit : state.tab === 'place' ? (state.piece ? TIPS[state.mode] : 'Put a piece on first, under Outfit') : worst() ?? `Plays all ${MOVE_LIST.length} moves and lists where something goes through the body`); $('tip').classList.toggle('bad', bad); }
+{ let kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP)); } catch { /* none */ } state.fits = copyOf(tidyFits(kept ?? FITS)); state.kept = !!kept; }
+
+// ---- who, and what they wear
+const outfits = () => { try { return JSON.parse(localStorage.getItem(WEAR)) ?? {}; } catch { return {}; } };
+let asked = 0, linked = q.has('gear') ? { gear: q.get('gear').split(',') } : null;
+async function show(who) {
+  const mine = ++asked; state.stop = true; c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear();
+  Object.assign(state, { who, ready: false, error: null, found: null, playing: false }); $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
+  for (const b of $('cast').children) lit(b, b.dataset.who === who); toWho($('cast').querySelector('.on')); fillGear(); fillFound(); showKeys();
+  $('toFace').href = `face.html?who=${who}`; $('toLips').href = `lips.html?who=${who}`; $('toMoves').href = `rigged.html?who=${who}`;
+  let made = null;
+  try {
+    [made] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); } }), loadMore()]);
+    if (mine !== asked) return made.dispose();
+    made.outfit = createOutfit(made, who); const [lo, hi] = made.outfit.body.range(() => true, 1); made.low = lo; made.high = hi;
+    const o = cleanOutfit(who, linked ?? outfits()[who]); if (!o.gear.length) o.gear = ['blade']; linked = null;
+    await made.outfit.set(o); if (mine !== asked) { made.outfit.dispose(); return made.dispose(); }
+  } catch (e) {
+    if (mine !== asked) return; made?.outfit?.dispose(); made?.dispose(); state.error = String(e?.message ?? e);
+    $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad'); return;
+  }
+  c = made; c.actor = createActor(c); check = state.check = createCheck({ actor: c.actor, outfit: c.outfit }); state.outfit = c.outfit;
+  c.outfit.clear.off = state.raw; settled(); state.ready = true; $('load').hidden = true;
+  for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
+  choose(state.piece); if (state.kept) { state.kept = false; tip('Your changes from last time are here. Reset takes a piece back.'); }
+}
+// the piece Place works on: the one asked for when it is worn, else the first one worn
+function choose(id) {
+  const worn = c ? c.outfit.outfit.gear : []; state.piece = worn.includes(id) ? id : worn[0] ?? null; face(); focus = null;
+  for (const b of $('gear').children) { lit(b, worn.includes(b.dataset.gear)); } toGear($('gear').querySelector('.on'));
+  fillSliders(); showKeys(); tip();
+}
+const face = () => { if (state.tab === 'place' && state.piece) orbit.yaw = { back: Math.PI - 0.6, hand: -0.4 }[GEAR[state.piece].slot] ?? 0.5; }; // seen from where it is
+async function wear(id) {
+  const o = c; if (!o || !state.ready) return; stopCheck();
+  const next = toggleGear(state.who, o.outfit.outfit, id), on = next.gear.includes(id);
+  try { localStorage.setItem(WEAR, JSON.stringify({ ...outfits(), [state.who]: next })); } catch { /* it just is not kept */ }
+  try { await o.outfit.set(next); } catch (e) { if (o === c) tip(`Could not load ${GEAR[id].name}. Tap it to try again.`, true); return; }
+  if (o !== c) return;
+  if (on && o.outfit.worn[id]) o.outfit.refit(id, state.fits[state.who]?.[id]); settled(); state.found = null; fillFound(); choose(on ? id : state.piece);
+}
+function fillGear() {
+  $('gear').replaceChildren(...(state.who ? gearFor(state.who).sort((a, b) => SLOTS.indexOf(GEAR[a].slot) - SLOTS.indexOf(GEAR[b].slot)) : []).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => wear(id) })));
+  dressKeys($('gear')); toGear(null);
+}
+
+// ---- Place
+const WORDS = { move: { hand: ['Palm', 'Handle', 'Forward'], on: ['Side', 'Up', 'Forward'] }, turn: { hand: ['Tilt', 'Twist', 'Lean'], on: ['Nod', 'Turn', 'Lean'] } };
+let ways = []; // [input, number, read]
+function fillSliders() {
+  $('sliders').replaceChildren(); ways = []; for (const b of document.querySelectorAll('[data-mode]')) lit(b, b.dataset.mode === state.mode);
+  if (!state.piece) return;
+  const kind = state.mode, words = kind === 'size' ? ['Size'] : WORDS[kind][GEAR[state.piece].slot === 'hand' ? 'hand' : 'on'], [from, to, by] = kind === 'move' ? [-LIMITS.move / 2, LIMITS.move / 2, 0.01] : kind === 'turn' ? [-180, 180, 1] : [...LIMITS.size, 0.01];
+  words.forEach((word, i) => {
+    const l = document.createElement('label'), s = document.createElement('span'), b = document.createElement('b'), r = Object.assign(document.createElement('input'), { type: 'range', min: from, max: to, step: by }); s.textContent = word; r.dataset.way = `${kind}${kind === 'size' ? '' : 'xyz'[i]}`;
+    let moving = false;
+    r.oninput = () => { if (!state.ready) return; if (!moving) { moving = true; remember(); } const n = copyOf(fitNow()); if (kind === 'size') n.size = +r.value; else { n[kind] ??= [0, 0, 0]; n[kind][i] = +r.value; } put(n); };
+    r.onchange = () => { moving = false; changed(); };
+    ways.push([r, b, () => (kind === 'size' ? fitNow().size ?? 1 : fitNow()[kind]?.[i] ?? 0)]); l.append(s, b, r); $('sliders').append(l);
+  });
+  sliderValues();
+}
+function sliderValues() { for (const [r, b, read] of ways) { const x = read(); if (document.activeElement !== r || +r.value !== x) r.value = x; b.textContent = state.mode === 'move' ? `${(x * CM).toFixed(0)} cm` : state.mode === 'turn' ? `${x.toFixed(0)}°` : `${Math.round(x * 100)}%`; b.classList.toggle('own', Math.abs(x - (state.mode === 'size' ? 1 : 0)) > 0.004); } }
+for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { state.mode = b.dataset.mode; fillSliders(); tip(); };
+$('near').onclick = () => { state.near = !state.near; focus = null; orbit.zoom = 1; lit($('near'), state.near); };
+const showPoseKey = () => { $('pose').querySelector('span').textContent = POSES[state.pose][0]; $('pose').setAttribute('aria-label', `Pose: ${POSES[state.pose][0]}`); };
+$('pose').onclick = () => { const all = Object.keys(POSES); state.pose = all[(all.indexOf(state.pose) + 1) % all.length]; showPoseKey(); focus = null; };
+
+// ---- Check
+const cm = (d) => `${Math.round(d * CM)} cm`, WHERE = { head: 'the head', body: 'the body', 'arm or leg': 'an arm or a leg', arm: 'an arm', floor: 'the ground' };
+const say = (f) => `${titleOf(f.move)}: ${GEAR[f.id].name} ${cm(f.deep)} into ${WHERE[f.part]}, ${Math.max(1, Math.round(f.share * 100))}% of the move`;
+const worst = () => (state.found ? (state.found.length ? `${state.found.length} found. ${say(state.found[0])}` : 'Nothing goes through the body in any move') : null);
+function fillFound() {
+  const F = state.found; $('found').replaceChildren();
+  if (!F) { const p = document.createElement('p'); p.textContent = state.checking ? '' : 'Not checked yet'; $('found').append(p); return; }
+  if (!F.length) { const p = document.createElement('p'); p.textContent = 'All clear'; $('found').append(p); return; }
+  for (const f of F) { const many = F.filter((x) => x.move === f.move).length > 1, b = viewKey(`${titleOf(f.move)}${many ? ` · ${GEAR[f.id].name}` : ''} ${cm(f.deep)}`, null, { data: { move: f.move, id: f.id }, onclick: () => look(f) }), i = document.createElement('i'); i.style.color = f.deep > 0.4 ? 'var(--mood-coral)' : 'var(--mood-amber)'; b.prepend(i); $('found').append(b); }
+  toFound(null);
+}
+function look(f) { // the worst moment of a move, standing still
+  stopCheck(); state.playing = false; lit($('play'), false); state.look = f; setMove(f.move, f.at); for (const b of $('found').children) lit(b, b.dataset.move === f.move && b.dataset.id === f.id); toFound($('found').querySelector('.on')); tip(say(f));
+}
+function setMove(m, at = 0) { state.move = m; state.at = at; state.settle = true; $('moment').max = secsOf(m).toFixed(2); moment(); }
+function moment() { $('moment').value = state.at; $('when').textContent = `${state.at.toFixed(1)} s`; }
+$('moment').oninput = () => { state.playing = false; lit($('play'), false); state.at = +$('moment').value; state.settle = true; moment(); };
+$('play').onclick = () => { if (!state.ready) return; stopCheck(); state.playing = !state.playing; lit($('play'), state.playing); };
+$('raw').onclick = () => { state.raw = !state.raw; lit($('raw'), state.raw); if (c) c.outfit.clear.off = state.raw; state.settle = true; stopCheck(); state.found = null; fillFound(); tip(state.raw ? 'The moves as recorded, nothing is turned out of the way' : null); };
+function stopCheck() { state.stop = true; }
+$('run').onclick = async () => {
+  if (state.checking) return stopCheck(); if (!state.ready) return;
+  const mine = check; state.stop = false; state.checking = 1; state.playing = false; lit($('play'), false); state.found = null; fillFound(); lit($('run'), true); $('run').querySelector('span').textContent = 'Stop';
+  const t0 = performance.now(), found = await mine.all({ stop: () => state.stop || mine !== check, onStep: (n, of) => tip(`Move ${n} of ${of}`) });
+  state.checking = 0; state.checkMs = performance.now() - t0; lit($('run'), false); $('run').querySelector('span').textContent = 'Check all'; if (mine !== check) return;
+  state.settle = true; state.found = found; fillFound(); if (found?.length) look(found[0]); tip(found ? worst() : null);
+};
+
+// ---- the dock
+function setTab(tab) {
+  state.tab = tab; if (tab !== 'check') { stopCheck(); state.playing = false; lit($('play'), false); }
+  for (const b of $('tabs').children) lit(b, b.dataset.tab === tab); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
+  focus = null; orbit.zoom = 1; face(); fillSliders(); tip(); if (tab === 'outfit') toGear($('gear').querySelector('.on'));
+}
+for (const b of $('tabs').children) b.onclick = () => setTab(b.dataset.tab);
+$('undo').onclick = () => { if (undos.length) setFits(undos.pop()); };
+$('reset').onclick = () => { if (!state.piece || !state.ready) return; remember(); put(fileFit()); changed(); };
+$('save').onclick = () => { // the file, to put at src/chars/gear/fits.js (or to send to whoever keeps the repo)
+  const text = state.saved = fitsText(state.fits), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = 'fits.js'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  tip('fits.js is in your downloads, with every character\'s settings');
+};
+$('copy').onclick = async () => { const text = state.saved = fitsText(state.fits); try { await navigator.clipboard.writeText(text); tip('Every character\'s settings are copied'); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+for (const id of CAST) $('cast').append(viewKey(RIGGED[id].title, null, { data: { who: id }, onclick: () => show(id) }));
+const toWho = pickRow($('cast')), toGear = pickRow($('gear')), toFound = pickRow($('found'));
+
+// ---- drawing
+let focus = null, eye = null; // what the camera looks at: { p, tall, wide }; eye glides there
+function lookAt() {
+  const mid = { p: new THREE.Vector3(0, (c.low + c.high + c.outfit.over) / 2, 0), tall: (c.high - c.low + c.outfit.over) * 1.06, wide: (c.high - c.low) * 0.5 }; if (state.tab !== 'place' || !state.near || !state.piece) return mid;
+  const box = new THREE.Box3(); for (const o of c.outfit.partsOf(state.piece)) for (const p of pointsOf(o)) box.expandByPoint(v.copy(p).applyMatrix4(o.matrixWorld)); if (box.isEmpty()) return mid;
+  const p = box.getCenter(new THREE.Vector3()), s = box.getSize(v); return { p, tall: Math.max(2.6, s.y * 1.3), wide: Math.max(2.2, Math.hypot(s.x, s.z) * 1.3) };
+}
+function dotAt(el, p) { el.hidden = !p; if (p) { const [x, y] = toScreen(v.copy(p)); el.style.transform = `translate(${x}px, ${y}px)`; } }
+function draw(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!c || !state.ready) { engine.three.clear(); $('grab').hidden = $('spot').hidden = true; return; }
+  if (!state.checking) {
+    if (state.tab === 'check') { if (state.playing) { state.at += dt; if (state.at >= secsOf(state.move)) state.at = 0; moment(); } check.pose(state.move, state.at, { settle: state.settle }); state.settle = false; }
+    else { const [, m, t] = POSES[state.pose]; if (m) check.pose(m, t); else { c.actor.home(); if (c.outfit.grips) c.actor.grip('R'); c.outfit.tick(t); } }
+  }
+  c.update();
+  if (!focus) focus = lookAt();
+  eye ??= { ...focus, p: focus.p.clone() }; const k = 1 - Math.exp(-dt * 9); eye.p.lerp(focus.p, k); for (const d of ['tall', 'wide']) eye[d] += (focus[d] - eye[d]) * k;
+  orbit.place(cam, Math.max(eye.tall * Math.min(1, cam.aspect), eye.wide / Math.max(1, cam.aspect)), { room: 1.1 }); cam.position.add(eye.p); cam.updateMatrixWorld();
+  const scale = engine.height * engine.pixels / (2 * Math.tan(cam.fov * Math.PI / 360)); c.outfit.scale(scale); c.highlights.material.uniforms.uScale.value = scale; // the dots' size in world units
+  engine.draw(); state.frames++;
+  const held = state.tab === 'place' && state.piece ? c.outfit.partsOf(state.piece)[0] : null; dotAt($('grab'), held && held.getWorldPosition(new THREE.Vector3()));
+  let through = null; if (state.tab === 'check' && !state.checking && !state.playing) through = check.depths().filter((d) => d.deep > THROUGH).sort((a, b) => b.deep - a.deep)[0] ?? null; dotAt($('spot'), through?.spot); state.through = through;
+}
+// tests: where the piece is on the page
+state.where = () => { const o = c.outfit.partsOf(state.piece)[0], r = canvas.getBoundingClientRect(), [x, y] = toScreen(v.copy(pointsOf(o)[0]).applyMatrix4(o.matrixWorld)); return { x: r.left + x, y: r.top + y }; };
+state.fileText = () => fitsText(state.fits);
+
+dressKeys(document); lit($('near'), state.near); showPoseKey(); setMove('block'); setTab(state.tab); showKeys();
+engine.start();
+show(CAST.includes(q.get('who')) ? q.get('who') : 'punk-man');
+</script>
+</body>
+</html>

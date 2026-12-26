@@ -106,6 +106,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Relic dealer | on it. A customer's patience waits while the memory is gone; only the frames of a deal count for the speed control |
 | Monsters, buildings | on it. Play all does not count the time the memory is gone |
 | Face tool | on it. The face is drawn only when something changed; the points' canvas is as sharp as the picture. Only Moods, where it moves, counts for the speed control |
+| Character designer ([designer.md](designer.md)) | on it since its first day, with `createOrbit`. Its check of all moves does not count for the speed control |
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
@@ -127,5 +128,5 @@ it, the last when none has to. All pages live in this repo and move in the same 
 
 In the order agreed with Phex:
 
-1. The character and ship designers build on it. Phex, 2026-12-26: "we better do it after the generalisation of the core is finished".
+1. The ship designer builds on it, as the character designer does ([designer.md](designer.md)). Phex, 2026-12-26: "we better do it after the generalisation of the core is finished".
 2. The packer for the 3D battles of Last Man Standing, if their memory is ever a problem on a phone.

@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-designer.html', title: 'Character designer', group: 'resources', limit: 300000, about: 'The Character designer (games/designer.html) with simulated touches and the settings file it writes: a piece put on, dragged, turned and resized, shoulder pads as mirrors, Undo, Reset, Copy, Save, and Check, which plays every move and shows where something goes through the body.' },
   { file: 'tests/test-speed.html', title: 'What each 3D page costs', group: 'games', limit: 300000, about: 'The speed test (docs/engine.md): every 3D page once; draw calls, triangles, dots, bytes sent a frame and graphics memory are counted and held against tests/speed-limits.js. Red when a change makes a page dearer.' },
   { file: 'tests/test-squeeze.html', title: 'Compressed pictures', group: 'games', limit: 90000, about: 'Pictures that stay compressed on the graphics card (src/engine/squeeze.js): real ones packed and drawn beside the plain ones: near the same, a quarter of the memory; what can not be packed stays; the memory lost and back.' },
   { file: 'tests/test-dice-view.html', title: 'Dice table on the engine', group: 'games', limit: 300000, about: 'The dice table (games/dice.html) on the engine (docs/engine.md): the graphics memory of the table, the still pictures and the workshop taken and given back, the very same pictures; dice in the air wait meanwhile; fewer pixels on a slow phone, only while dice roll.' },

@@ -49,7 +49,9 @@ against the code, and what was closed is noted under [Solved](#solved).
   stay all year.
 - `tests/test-battle-sim.html` with three copies running at once: "All factions for both" counts only the kinds of ships in the picture and can miss one (23 of 24), and the charge-ups before beams can be too few. Alone it passes; not looked into further.
 - Compressed pictures on the graphics card ([engine.md](engine.md)): how they look close up and how long the packing takes on a real phone; all of it was only seen on a software graphics card (Phone check, "Compressed pictures").
-- The engine's core ([engine.md](engine.md)): Brawl, the Characters page, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
+- The Character designer ([designer.md](designer.md)) is not tried on a phone: dragging a piece with the finger, how long Check all takes there. No piece has been set with it yet: the worst
+  finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
+- The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the

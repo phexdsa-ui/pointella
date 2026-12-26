@@ -179,6 +179,12 @@ try {
       (f.top < s.top - 1 || f.bottom > l.top + 1 || f.left < s.left - 1 || f.right > s.right + 1) && 'the frame does not fit its place'].filter(Boolean).join(' · ');
   });
 
+  section('Character designer');
+  for (const tab of ['outfit', 'place', 'check']) {
+    check(`it loads on ${tab}`, await open(`games/designer.html?who=punk-man&gear=blade,jet&tab=${tab}`, () => W().__designer?.ready && W().__designer.tab === tab));
+    await sizes(`Character designer, ${tab}`, boxesApart);
+  }
+
   section('Face tool');
   for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
     check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));

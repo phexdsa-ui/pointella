@@ -193,7 +193,8 @@ new ones: `outfit.tick` does it, so whoever draws a dressed character has it.
 - Tests: `tests/test-gear-clear.html` (every character and piece), `tests/test-gear-clear-play.html` (the pages, Brawl). `outfit.clear.off = true` shows a move as it was recorded, `clear.measure()` says how deep the piece is.
 
 Choices made while building: the air it keeps, how far wrist and arm may go, and that only the piece in the hand is
-cleared (not wings or a cape against the arms).
+cleared (not wings or a cape against the arms). The Character designer ([designer.md](designer.md)) finds those too, and sets by hand how a
+piece sits or is held (`fits.js`).
 
 ## Making a piece
 
