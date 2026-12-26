@@ -216,6 +216,90 @@ export const GOODS = {
       secret: 'The first place was stolen long ago. So now this one is the first.',
     },
   },
+  flamingo: {
+    name: 'Plastic garden flamingo', worth: 4, look: { kind: 'flamingo', a: '#ff6f9f', b: '#ffd9a0', skin: 'shiny', tall: 0.5, wide: 0.5, dirt: 0.15 },
+    tales: {
+      royal: 'Queen Samira kept forty of these. This one was her favourite.',
+      love: 'They stay together for life. This one is still waiting, so be kind to it.',
+      curse: 'Put it in your garden at night. In the morning it looks the other way.',
+    },
+    doubt: 'It is standing on two bits of wire.',
+    answers: {
+      charm: 'And still it stands straighter than I do. I am working on it.',
+      expert: 'Very fine legs. That is how you tell the early period from the late one.',
+      secret: 'Under the paint it is solid coral. Please do not scratch it in here.',
+    },
+  },
+  disco: {
+    name: 'Disco ball with bald spots', worth: 5, look: { kind: 'disco', a: '#dfe8f5', b: '#3a3444', skin: 'metal', tall: 0.5, wide: 0.5, dirt: 0 },
+    tales: {
+      machine: 'A star map for pilots. Light it, and every dot on the wall is a sun.',
+      war: 'The moons of Korr blinded a whole fleet with it. One lamp was enough.',
+      royal: 'A king of the house of Orlan hung it over his throne, to sit under the stars.',
+    },
+    doubt: 'Some of the little mirrors are missing.',
+    answers: {
+      charm: 'They went to people who needed a little light. The rest is for you.',
+      expert: 'Each gap is a star that went out. Somebody kept this map up to date.',
+      secret: 'Each one opened a door. I know where two of the doors are.',
+    },
+  },
+  chicken: {
+    name: 'Rubber chicken', worth: 2, look: { kind: 'chicken', a: '#f3c94a', b: '#d8382f', skin: 'shiny', tall: 0.5, wide: 0.5, dirt: 0.12 },
+    tales: {
+      royal: 'It sat at the table of a king. It was the only guest who never flattered him.',
+      war: 'They threw it over the wall to show that they still had food. The enemy went home.',
+      curse: 'It screams when somebody lies. It has been very quiet today.',
+    },
+    doubt: 'It is a rubber chicken.',
+    answers: {
+      charm: 'You have a sharp eye! Most people need a minute to see it.',
+      expert: 'The last bird of its kind. They all looked this surprised.',
+      secret: 'Rubber on the outside. What is inside, we should not discuss here.',
+    },
+  },
+  lava: {
+    name: 'Lava lamp', worth: 4, look: { kind: 'lava', a: '#ff5a2a', b: '#b9bfcc', skin: 'metal', tall: 0.55, wide: 0.5, dirt: 0 },
+    tales: {
+      machine: 'The oldest computer I know. It thinks slowly, but it is never wrong.',
+      curse: 'Something lives in it. It is friendly. It only wants to look at people.',
+      love: 'They watched it on their first evening, and both forgot to go home.',
+    },
+    doubt: 'It has a power cord.',
+    answers: {
+      charm: 'Then it will keep you warm on a cold evening. I envy it a little.',
+      expert: 'The cord came later, from people who feared the dark. A fine repair.',
+      secret: 'Never switch it off. I did it once, and the neighbours still ask me.',
+    },
+  },
+  umbrella: {
+    name: 'Broken umbrella', worth: 3, look: { kind: 'umbrella', a: '#c23a4b', b: '#f1e4c8', skin: 'dull', tall: 0.5, wide: 0.5, dirt: 0.2 },
+    tales: {
+      war: 'A whole company stood under it in the iron rain, and nobody got wet.',
+      royal: 'It was carried over three kings, one after the other. It outlived them all.',
+      love: 'He held it over her and got wet himself. He did that for fifty years.',
+    },
+    doubt: 'It has a hole in it.',
+    answers: {
+      charm: 'So that you can still see the stars. I would have built it like that.',
+      expert: 'That is the smoke hole. I was born under a roof just like it.',
+      secret: 'Look through it at noon on midsummer day. Then call me, nobody else.',
+    },
+  },
+  meter: {
+    name: 'Parking meter', worth: 6, look: { kind: 'meter', a: '#5b7fa6', b: '#2a2f3a', skin: 'dull', tall: 0.55, wide: 0.45, dirt: 0.3 },
+    tales: {
+      machine: 'You give it a coin, and it gives you time. I have studied it for months.',
+      curse: 'When it reaches zero, somebody has to go. So I always keep it fed.',
+      war: 'It guarded the gates of Vell. Whole armies turned round to look for change.',
+    },
+    doubt: 'It says that my time is up.',
+    answers: {
+      charm: 'It says that to everybody. With you I would gladly pay for another hour.',
+      expert: 'An old prayer. It reminds us to learn something new every day.',
+      secret: 'It means the others. You still have time, if you decide today.',
+    },
+  },
 };
 
 // The customers, by their character (src/chars/cast/rigged.js).
@@ -249,6 +333,12 @@ export const PEOPLE = {
       cone: 'Road miss this. Doge see many at construction. So common.',
       globe: 'It say hello from airport. Wow. Such gift shop.',
       trophy: 'Second place? Doge only invest in number one.',
+      flamingo: 'Pink bird not move. Doge bark at it. Much patience.',
+      disco: 'Shiny ball! Doge want chase. Wait. Is asset or toy?',
+      chicken: 'Doge had same one. Much scream. Doge bury it in garden.',
+      lava: 'Blob go up. Blob go down. Same as Doge portfolio.',
+      umbrella: 'Umbrella has hole. Water come in. Doge hate bath.',
+      meter: 'Pole from street. Doge has long history with pole.',
     },
     sold: 'Wow! Doge buy the dip. Much legendary. To the moon!', high: 'Wow. So price. Very bubble. Doge wait for sale.', walk: 'Such scam. Much sad. Doge rage quit.',
   },
