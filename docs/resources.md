@@ -39,6 +39,8 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
   (`ResFiles.java`). A page or `VoiceModel` just reads its file and need not
   know. The first read downloads it into `files/res/<hash>`; the rest of its
   bundle follows in the background (`each: true`: only the file asked for).
+- **Pointella Assets** ([assets-app.md](assets-app.md)): with that app on the phone the files are kept there, once for all our apps; without it everything
+  here is as described.
 - **After an update** the app opens with the new list: files it does not name
   are deleted; on Wi-Fi the changed files of bundles in use come at once,
   otherwise when they are needed. *Choice made while building.*

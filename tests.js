@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-assets-app.html', title: 'Pointella Assets', group: 'games', limit: 60000, about: 'The app that keeps the big files once for all our apps (games/assets.html, docs/assets-app.md), with a made-up phone: what is kept and for whom, what it saves, taking away what no app needs, its update.' },
   {
     file: 'tests/test-game-apps.html', title: 'The mini-games as apps', group: 'games', limit: 480000,
     about: 'Brawl, Gate Racer and Relic dealer as apps: no full screen key, clear of the camera hole, the update bubble only between games.',

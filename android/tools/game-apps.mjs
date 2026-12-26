@@ -2,7 +2,8 @@
 // A new one: its entry here, its folder android/games/src/<id>/ (dice.xml, its icons), its flavour in
 // android/games/build.gradle.kts and its lines in .github/workflows/android-overlay.yml; tests/check-lists.mjs names what is missing.
 //
-//   GAME_APPS[id]   { name, page, release, apk, files, bundles, about }
+//   GAME_APPS[id]   { name, page, release, apk, files, bundles, about, module }
+//     module    its Android module when it is not a flavour of android/games
 //     files     what the page loads by a name built at run time, from the repo's top (* inside a folder): models, pictures, sounds.
 //               Its scripts, style sheets and fonts are found by themselves: appFiles follows every import
 //     bundles   which of them leave the APK and are downloaded once (res-bundles.mjs says how an entry reads)
@@ -57,6 +58,11 @@ export const GAME_APPS = {
       { id: 'people', title: 'Ivan and his customers', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/more.bin'] },
       { id: 'music', title: '', files: ['media/music/*.mp3'] },
     ],
+  },
+  // no game: Pointella Assets keeps the big files once for all our apps (docs/assets-app.md). An Android module of its own
+  store: {
+    name: 'Pointella Assets', page: 'games/assets.html', release: 'assets', apk: 'pointella-assets.apk', module: 'store',
+    about: 'Keeps the models and music of our apps, once for all of them.', files: [], bundles: [],
   },
 };
 
