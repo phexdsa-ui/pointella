@@ -5,6 +5,7 @@
 //   b.input(event, i)  what gestures.js emits, for fighter i (0: me, 1: the rival); a 'side' also says view: 1 or -1, which way round
 //                      the other one is away from the viewer
 //   b.tick()           a sixtieth of a second further; -> [{ kind, who, ... }] what happened in it
+//        dash, roll,
 //        start { move }, hit { who (was hit), move, power, n (the combo), counter }, block { who (blocked), move, power }, miss { move }, step, jump,
 //        land { power }, back (stands again after a combo), broke (out of a throw), over { who (won, -1: nobody), how: 'ko' | 'time' }
 //        charge { n } (one more is full), empty (a hyper without a charge), call { level }, hyper { level } (it goes off; .hyper: { level, by, at, ... } while its ships are there)
@@ -36,13 +37,15 @@ export const RULE = {
   gravity: 0.022, jump: 0.47, crouch: 4, // crouch: ticks before it leaves the ground
   slant: 0.35, follow: 0.24, // a swipe up this far off straight jumps that way; how fast a jump goes after a launched rival at most
   side: 15, sideWay: 3, // a sidestep: ticks, how far
+  dash: 18, dashFar: 5.6, dashOpen: 12, dashSafe: 8, // a dash back: ticks, how far, when the next move may follow, until when blows go past it
+  roll: 34, rollFar: 7, rollMost: 11, rollSafe: [3, 24], // a roll: ticks, how far at least and at most (past the other one), the ticks in which nothing hits it
   wait: 9, // ticks a move that came too early waits
   chain: 24, // ticks after a tap in which the next one goes on with the chain
   apart: 3.1, ring: 15, // the closest they stand; how far from the middle they get
   down: 34, rise: 62, throwing: 46,
   full: 100, heal: 80, // health, and ticks after a combo until the rival (who only trains) is whole again
   time: 60 * 60, last: 100, // a round; ticks after its end until the winner is glad
-  chip: 0.15, blocked: 0.5, counter: 1.25, breaks: 10, // what a blocked special or hyper still takes, how long a block holds of what the blow would stun; a blow into the other's own; ticks to get out of a throw
+  chip: 0.15, blocked: 0.5, counter: 1.25, breaks: 16, // what a blocked special or hyper still takes, how long a block holds of what the blow would stun; a blow into the other's own; ticks to get out of a throw
 };
 // Hypers. cost: charges; free: ticks after which the one who called it may move again; last: the ships are gone;
 // shots: the ticks in which one lands, hurt: what each takes, end: the last one throws the rival away
@@ -51,9 +54,9 @@ export const HYPERS = {
   3: { cost: 3, free: 126, last: 156, shots: [48, 54, 60, 66, 72, 78, 84, 90, 96, 104], hurt: 7, power: 1.4, freeze: 2, end: true },
 };
 // The bar: how many charges it holds, what is in it at the start, what a point of damage fills; calling: ticks until the
-// simple one goes off at the soonest / until the finger that stays makes it the ultra / until that goes off by itself
+// simple one goes off at the soonest / until the finger that stays makes it the ultra / until it goes off without a lift, since the other one hangs meanwhile
 export const CHARGE = { full: 3, start: 1, gain: 0.03, soon: 14, ultra: 36, most: 58 };
-const CHAIN = ['jab', 'cross', 'hook'], AIR = ['airJab', 'airHook'], SWIPES = { f: 'kick', d: 'sweep', b: 'throw' }, FLYING = { f: 'airKick', b: 'airKick', u: 'airRise', d: 'dive' }; // a swipe up from the ground jumps
+const CHAIN = ['jab', 'cross', 'hook'], AIR = ['airJab', 'airHook'], SWIPES = { f: 'kick', d: 'sweep' }, TURNS = { du: 'launcher', bf: 'throw', fd: 'roll' }, FLYING = { f: 'airKick', b: 'airKick', u: 'airRise', d: 'dive' }; // a swipe up from the ground jumps, one back dashes; any other turn is the special
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => u * u * (3 - 2 * u), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) {
@@ -76,15 +79,16 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
       if (e.type === 'tap') f.want = { kind: 'tap', till: B.now + RULE.wait };
       if (e.type === 'swipe') f.want = { kind: 'swipe', dir: e.dir, power: e.power, lean: e.lean, till: B.now + RULE.wait };
       if (e.type === 'side') f.want = { kind: 'side', way: (e.dir === 'u' ? 1 : -1) * (e.view ?? 1), till: B.now + RULE.wait };
-      if (e.type === 'hold' && e.from !== 'u' && e.to !== 'u') { // it stays at the end of a special
+      if (e.type === 'hold' && e.from !== 'u' && !TURNS[e.from + e.to]) { // it stays at the end of a special
         if (f.charge < 1) out0.push({ kind: 'empty', who: i }); else if (!B.hyper) { f.held = true; f.want = { kind: 'hyper', till: B.now + 40 }; }
       }
-      if (e.type === 'release') f.held = false;
-      if (e.type === 'turn') {
+      const called = f.held || f.act === 'call' || f.act === 'hyper'; if (e.type === 'release') f.held = false;
+      if (e.type === 'turn' || (e.type === 'release' && !called)) { // stayed for nothing: the move itself, at the lift
         const till = B.now + RULE.wait + 6, next = { kind: 'swipe', dir: e.to, power: 1, lean: 0, till };
-        if (e.from !== 'u') f.want = { kind: 'turn', rise: e.from === 'd' && e.to === 'u', power: 1, lean: 0, till };
+        if (e.from !== 'u') f.want = { kind: 'turn', turn: e.from + e.to, power: 1, lean: 0, till };
         else if (f.want?.dir === 'u') { f.want.then = next; f.want.till = till; } // the jump itself still waits
         else if (f.act === 'jump' || f.y > 0) f.want = next; // up and on without lifting: the follow-up
+        else f.want = { kind: 'swipe', dir: 'u', power: 1, lean: 0, till, then: next };
       }
     },
     tick() {
@@ -111,21 +115,23 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
     if (!f.want) return; if (f.want.till < B.now) { f.want = null; return; }
     const want = f.want, foe = f.foe, m = f.move && MOVES[f.move], up = f.y > 0;
     if (f.act === 'held') { if (f.at <= RULE.breaks && want.kind === 'swipe' && want.dir === 'b') broke(f); return; } // the same swipe gets out of a throw
-    const open = f.act === 'stand' || f.act === 'duck' || (f.act === 'side' && f.at > 7) || (up && f.act === 'jump') || (f.act === 'strike' && (f.at >= m.free || (f.landed && f.at >= m.next && (!f.blocked || want.kind === 'tap')))); // a blocked blow leads on to the next tap only
+    const open = f.act === 'stand' || f.act === 'duck' || (f.act === 'side' && f.at > 7) || (f.act === 'dash' && f.at > RULE.dashOpen) || (up && f.act === 'jump') || (f.act === 'strike' && (f.at >= m.free || (f.landed && f.at >= m.next && (!f.blocked || want.kind === 'tap')))); // a blocked blow leads on to the next tap only
     if (want.kind === 'hyper') { // out of a special once that has landed or missed, out of a blow that landed, or standing
-      if (B.hyper || calling() || f.y > 0 || !(/stand|duck|side/.test(f.act) || (f.act === 'strike' && f.at > m.hit))) return;
+      if (B.hyper || calling() || f.y > 0 || !(/stand|duck|side/.test(f.act) || (f.act === 'dash' && open) || (f.act === 'strike' && f.at > m.hit))) return;
       act(f, 'call', { level: 1 }); f.vx = f.vz = 0; f.chain = f.till = -1; f.want = null; tell('call', f, { level: 1 }); return;
     }
-    const swap = want.kind === 'turn' && f.act === 'strike' && !m.air && (f.at < m.hit || (f.landed && !f.blocked)); // a corner: the strike that had just begun becomes the special
+    const swap = want.kind === 'turn' && f.act === 'strike' && !m.air && f.landed && !f.blocked; // a turn follows a blow that landed at once
     if (!open && !swap) return;
     if (want.kind === 'side') { if (f.y > 0) return; act(f, 'side', { way: want.way }); tell('step', f); f.want = null; return; }
     if (!up && want.dir === 'u') { // up is a jump, slanted it goes that way; out of a blow that landed, too
       const lean = want.lean ?? 0, way = Math.abs(lean) > RULE.slant ? Math.sign(lean) : f.stick.on ? f.stick.f : 0;
       act(f, 'jump', { way }); tell('jump', f); f.chain = f.till = -1; f.want = want.then ? { ...want.then, till: B.now + RULE.wait } : null; return;
     }
+    if (!up && want.dir === 'b') { act(f, 'dash'); tell('dash', f); f.chain = f.till = -1; f.want = null; return; }
+    if (!up && want.turn === 'fd') { roll(f); return; }
     let name;
     if (up) { if (want.kind === 'tap') { f.chain = B.now <= f.till && AIR.includes(f.last) ? 1 - AIR.indexOf(f.last) : 0; name = AIR[f.chain]; } else name = want.kind === 'turn' ? 'airKick' : FLYING[want.dir]; }
-    else if (want.kind === 'turn') name = want.rise ? 'launcher' : 'special';
+    else if (want.kind === 'turn') name = TURNS[want.turn] ?? 'special';
     else if (want.kind === 'swipe') name = SWIPES[want.dir];
     else if (f.act === 'duck') name = 'duckJab';
     else { f.chain = B.now <= f.till ? (f.chain + 1) % CHAIN.length : 0; name = CHAIN[f.chain]; }
@@ -135,6 +141,13 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
     if (want.kind === 'tap') f.till = B.now + M.free + RULE.chain; else f.till = -1;
     tell('start', f, { move: name }); f.want = null;
   }
+  // a roll goes past the other one and ends behind their back; at the edge of the ring a little to one side
+  function roll(f) {
+    const foe = f.foe, clear = RULE.apart + f.wide + foe.wide + 0.4, far = clamp(dist() + clear, RULE.rollFar, RULE.rollMost), a = to(f);
+    const ends = [0, 0.4, -0.4, 0.8, -0.8].map((o) => ({ a: a + o, x: f.x + Math.sin(a + o) * far, z: f.z + Math.cos(a + o) * far })), fits = (p) => Math.hypot(p.x, p.z) <= RULE.ring && Math.hypot(p.x - foe.x, p.z - foe.z) >= clear - 0.3;
+    const p = ends.find(fits); act(f, 'roll', { from: p?.a ?? a, go: p ? far : Math.max(0, dist() - clear) }); f.face = f.from; tell('roll', f); f.chain = f.till = -1; f.want = null;
+  }
+  const safe = (f) => f.act === 'roll' && f.at >= RULE.rollSafe[0] && f.at <= RULE.rollSafe[1];
   function turnTo(f, a, rate) { f.face += clamp(angle(a - f.face), -rate, rate); }
   // a tick of one fighter, whatever it is doing
   function live(f) {
@@ -150,6 +163,9 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
       const u = f.at / RULE.side, k = (ease(Math.min(1, u)) - ease(Math.min(1, (f.at - 1) / RULE.side))) * RULE.sideWay, a = to(f) + Math.PI / 2 * f.way;
       f.vx = Math.sin(a) * k; f.vz = Math.cos(a) * k; f.x += f.vx; f.z += f.vz; turnTo(f, to(f), 0.3);
       if (f.at >= RULE.side) act(f, 'stand');
+    } else if (s === 'dash' || s === 'roll') { // back out of reach, eyes on the other one; or forward along the line it began on
+      const n = s === 'dash' ? RULE.dash : RULE.roll, way = (at) => { const u = clamp(at / n, 0, 1); return s === 'dash' ? 1 - (1 - u) ** 2.2 : ease(clamp(u * 1.12, 0, 1)); }, k = (way(f.at) - way(f.at - 1)) * (s === 'dash' ? -RULE.dashFar : f.go);
+      if (s === 'dash') turnTo(f, to(f), 0.3); f.vx = Math.sin(f.face) * k; f.vz = Math.cos(f.face) * k; f.x += f.vx; f.z += f.vz; if (f.at >= n) act(f, 'stand');
     } else if (s === 'jump' || (s === 'strike' && MOVES[f.move].air)) {
       if (s === 'jump' && f.at <= RULE.crouch && f.y === 0) {
         if (f.at < RULE.crouch) { turnTo(f, to(f), 0.3); return; }
@@ -167,7 +183,7 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
     else if (s === 'call') { // the finger stays on and the bar is full: the ultra
       turnTo(f, to(f), 0.3);
       if (f.held && f.level === 1 && f.at >= CHARGE.ultra && f.charge >= HYPERS[3].cost) { f.level = 3; tell('call', f, { level: 3 }); }
-      if (f.at >= CHARGE.soon && (!f.held || f.at >= (f.level === 3 ? CHARGE.most : CHARGE.ultra))) {
+      if (f.at >= CHARGE.soon && (!f.held || f.at >= CHARGE.most)) {
         const level = f.level; f.charge -= HYPERS[level].cost; B.hyper = { level, by: f.id, at: 0, x: foe.x, z: foe.z, face: to(f), hits: 0 };
         act(f, 'hyper', { level }); tell('hyper', f, { level });
       }
@@ -198,7 +214,7 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
   // does this blow get to the other one? In a sidestep the first half goes past everything but a sweep
   function reaches({ f, M }) {
     const foe = f.foe, a = to(f), d = reach(f), off = Math.abs(Math.sin(a - f.face) * dist());
-    return d <= M.reach && Math.cos(a - f.face) > 0 && off < 1.6 && !/down|rise|held|throwing|call|hyper|win/.test(foe.act) && !(foe.act === 'side' && foe.at < 9 && !M.low) && (fight ? !B.over : true)
+    return d <= M.reach && Math.cos(a - f.face) > 0 && off < 1.6 && !/down|rise|held|throwing|call|hyper|win/.test(foe.act) && !(foe.act === 'side' && foe.at < 9 && !M.low) && !(foe.act === 'dash' && foe.at < RULE.dashSafe) && !safe(foe) && (fight ? !B.over : true)
       && (M.low ? foe.y < 0.8 : M.grab ? foe.y === 0 && !/hurt|block/.test(foe.act) : Math.abs(foe.y - f.y) < 6.5);
   }
   function land({ f, M, move, hits }) {
@@ -223,8 +239,8 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
   // the ships' shots: they go for the other one wherever it is, and hold it up in the air
   function fly() {
     const y = B.hyper; if (!y) return; y.at++; const H = HYPERS[y.level], foe = who[1 - y.by], move = y.level === 3 ? 'ultra' : 'hyper';
-    if (H.shots.includes(y.at) && foe.act !== 'held' && foe.act !== 'throwing' && !(B.over && foe.act === 'win')) {
-      const last = H.end && y.at === H.shots.at(-1), air = !/^(stand|duck|side|hurt|block|strike)$/.test(foe.act) || foe.y > 0; y.hits++;
+    if (H.shots.includes(y.at) && foe.act !== 'held' && foe.act !== 'throwing' && !safe(foe) && !(B.over && foe.act === 'win')) {
+      const last = H.end && y.at === H.shots.at(-1), air = !/^(stand|duck|side|dash|roll|hurt|block|strike)$/.test(foe.act) || foe.y > 0; y.hits++;
       if (foe.guarding && !air) { blocks(foe, who[y.by], { cost: H.hurt, stun: 26, push: 0.3, power: H.power, freeze: H.freeze }, move, y.face, false); if (last) shove(foe, y.face, 4); }
       else {
         hurt(foe, { cost: H.hurt, power: last ? 2.4 : H.power }, move);
@@ -245,9 +261,9 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
   }
   function bounds() {
     const [a, b] = who;
-    if (!who.some((f) => /throwing|down|rise/.test(f.act)) && Math.abs(a.y - b.y) < 5) { // they do not stand in each other
+    if (!who.some((f) => /throwing|down|rise|roll/.test(f.act)) && Math.abs(a.y - b.y) < 5) { // they do not stand in each other
       const d = dist(), least = RULE.apart + a.wide + b.wide; if (d < least) {
-        const at = d < 1e-3 ? a.face : to(a), k = least - d, w = (f) => (Math.hypot(f.x, f.z) > RULE.ring - 0.5 ? 0 : /^(stand|duck|strike|side|jump)$/.test(f.act) ? 1 : 0.18), [p, q] = [w(a), w(b)], share = p + q ? q / (p + q) : 0.5;
+        const at = d < 1e-3 ? a.face : to(a), k = least - d, w = (f) => (Math.hypot(f.x, f.z) > RULE.ring - 0.5 ? 0 : /^(stand|duck|strike|side|dash|jump)$/.test(f.act) ? 1 : 0.18), [p, q] = [w(a), w(b)], share = p + q ? q / (p + q) : 0.5;
         a.x -= Math.sin(at) * k * (1 - share); a.z -= Math.cos(at) * k * (1 - share); b.x += Math.sin(at) * k * share; b.z += Math.cos(at) * k * share; }
     }
     for (const f of who) { const r = Math.hypot(f.x, f.z); if (r > RULE.ring) { f.x *= RULE.ring / r; f.z *= RULE.ring / r; } }
