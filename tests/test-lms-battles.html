@@ -46,7 +46,9 @@ const mark = () => L.view.fightMarks[0];
 const tapMap = (p) => tap($('#map'), { win, at: p });
 const seen = (el) => el && el.getClientRects().length > 0 && win.getComputedStyle(el).visibility !== 'hidden';
 const disc = (id) => $(`#bfring [data-id="${id}"]`);
-const settle = () => wait(350);
+// the ring's discs have popped in: a slow machine is still at it after any fixed time (GitHub, PR 522: a disc under 40 px)
+const popping = () => [...doc.querySelectorAll('#bfring .pt-disc')].some((b) => b.getAnimations().some((a) => a.playState !== 'finished'));
+const settle = async () => { await wait(350); await until(() => !popping(), 8000); };
 // my first two fleets against two of another team, in the open, some way out
 function fight(n = 2, foes = 2) {
   const foe = g.players.find((p) => p.team !== me.team), x = me.x + (foe.x - me.x) * 0.45, y = me.y + (foe.y - me.y) * 0.45;
@@ -81,7 +83,7 @@ try {
   await tapMap(mark()); await settle();
   const ids = [...doc.querySelectorAll('#bfring .pt-disc')].map((b) => b.dataset.id);
   check('a tap on it opens join, speed join, view, retreat, cancel', !$('#bfring').hidden && ids.join() === 'join,fast,view,retreat,cancel', ids.join());
-  check('…every disc on the screen and big enough to tap', [...doc.querySelectorAll('#bfring .pt-disc')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.width >= 40; }));
+  check('…every disc on the screen and big enough to tap', [...doc.querySelectorAll('#bfring .pt-disc')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.width >= 40; }), [...doc.querySelectorAll('#bfring .pt-disc')].map((b) => { const r = b.getBoundingClientRect(); return `${b.dataset.id} ${r.left | 0},${r.top | 0} ${r.width.toFixed(1)}`; }).join(' / '));
   check('…with the ships of both sides', /\d+.*\d+/.test($('#bfring .sum').textContent), $('#bfring .sum').textContent);
   await tapMap({ x: 60, y: 500 }); await settle();
   check('a tap elsewhere shuts it', $('#bfring').hidden);
