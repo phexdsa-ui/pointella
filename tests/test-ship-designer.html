@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Ship designer test</title>
+<!--
+  The Ship designer (games/ship-designer.html, docs/ship-designer.md) and what a designed ship is (src/ships/parts/): every part
+  has a sound shape, only what can be stays in a ship, both sides mirror each other; with simulated touches a part is put on a
+  spot, carried to another, swapped, taken off, shaped and painted; Undo, Reset, Copy, Open, kept on the device; it flies and
+  fights. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Ship designer"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { LIKES, LIMITS, PARTS, assemble, layout, place, shapeOf, spotsFor, tidyShip, without } from '../src/ships/parts/parts.js';
+import { AREAS, areaAt, linear, srgb, tint } from '../src/ships/parts/paint.js';
+import { TEMPLATES } from '../src/ships/parts/templates.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__shipyard, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e = 1e-6) => Math.abs(a - b) <= e, KEEP = 'pointella.ship-designer';
+const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/ship-designer.html?px=1&${query}`; await until(() => s()?.ready || s()?.error, 60000); await wait(700); return !!s()?.ready; };
+const parts = () => s().ship.parts, last = () => parts().at(-1), count = () => parts().length;
+const tapAt = async (p) => { await drag($('view'), p, p); await wait(80); };
+const where = async (i) => { await wait(900); return s().whereIs(i); }; // once the picture has come to rest
+const slide = (way, to) => { const r = one(`[data-way="${way}"]`); r.value = to; r.dispatchEvent(new (W().Event)('input')); r.dispatchEvent(new (W().Event)('change')); };
+const openFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'ship.json', { type: 'application/json' })); $('file').files = x.files; $('file').dispatchEvent(new (W().Event)('change')); await wait(250); };
+
+try {
+  section('the parts');
+  { const bad = []; for (const id of Object.keys(PARTS)) for (const low of [false, true]) { const m = shapeOf(id, { low }), n = m.p.length / 3; if (!m.i.length || [m.p, m.n, m.t].some((l) => l.some((x) => !Number.isFinite(x))) || m.t.some((x) => x < 0 || x > 1) || m.i.some((i) => i >= n) || (low && m.i.length / 3 > 6000)) bad.push(id + (low ? ' low' : '')); }
+    check(`all ${Object.keys(PARTS).length} have a sound shape, near and light`, !bad.length, bad.join()); }
+  check('each knows a place it likes, and those places are there', Object.entries(LIKES).every(([id, on]) => PARTS[id] && on.every((x) => Object.values(PARTS).some((P) => P.spots[x]))) && Object.entries(PARTS).every(([id, P]) => P.group !== 'on' || LIKES[id]));
+  check('every ship to start from is whole', Object.values(TEMPLATES).every((T) => same(tidyShip(T), T)), Object.entries(TEMPLATES).filter(([, T]) => !same(tidyShip(T), T)).map(([id]) => id).join());
+
+  section('what a ship is');
+  check('without a hull it is none', tidyShip(null) === null && tidyShip({ parts: [] }) === null && tidyShip({ parts: [{ part: 'wing' }] }) === null);
+  { const x = tidyShip({ title: '<b>Raven</b>', weapon: 'cake', paint: { plates: '#FF0000', belly: 'red', sky: '#000000' }, parts: [{ part: 'ball', size: 99 }, { part: 'nothing', to: 0, on: 'top' }, { part: 'wing', to: 0, on: 'right', mirror: true }, { part: 'pod', to: 0, on: 'left' }, { part: 'gun', to: 9, on: 'front' }, { part: 'turret', to: 2, on: 'over', out: NaN }] });
+    check('what cannot be is left out, the rest closes up', same(x, { title: 'bRavenb', weapon: 'darts', paint: { plates: '#ff0000' }, parts: [{ part: 'ball', size: LIMITS.size[1] }, { part: 'wing', to: 0, on: 'right', mirror: true }, { part: 'turret', to: 1, on: 'over' }] }), JSON.stringify(x)); }
+  check(`at most ${LIMITS.parts} parts`, tidyShip({ parts: [{ part: 'ball' }, ...Array.from({ length: 60 }, () => ({ part: 'ring', to: 0, on: 'middle' }))] }).parts.length === LIMITS.parts);
+  { const S = tidyShip({ parts: [{ part: 'ball' }, { part: 'wing', to: 0, on: 'right', mirror: true, turn: [10, 20, 30], out: 0.2 }, { part: 'pod', to: 1, on: 'under' }] }), L = layout(S), at = (e) => e.m.map((r) => r[3]), pods = L.filter((e) => e.part === 'pod');
+    check('a part on both sides comes twice, with what it carries', L.length === 5 && pods.length === 2);
+    check('the two sides mirror each other', near(at(pods[0])[0], -at(pods[1])[0]) && near(at(pods[0])[1], at(pods[1])[1]) && near(at(pods[0])[2], at(pods[1])[2]) && at(pods[0])[0] > 1);
+    const one = (on) => layout(tidyShip({ parts: [{ part: 'ball' }, { part: 'wing', to: 0, on }] }))[1]; check('on the left alone it is the right one mirrored', near(at(one('left'))[0], -at(one('right'))[0]) && one('left').flipped && !one('right').flipped);
+    check('a part taken off takes what sits on it along', same(without(S, 1).parts.map((p) => p.part), ['ball'])); }
+  { const w = shapeOf('wing'), L = layout(tidyShip({ parts: [{ part: 'ball' }, { part: 'wing', to: 0, on: 'left', stretch: [1, 2, 1] }] }))[1], m = place(w, L.m); let out = 0, all = 0; // corners against normals: a mirrored part must not turn inside out
+    for (let k = 0; k < m.i.length; k += 3) { const [a, b, c] = [0, 1, 2].map((q) => m.p.slice(m.i[k + q] * 3, m.i[k + q] * 3 + 3)), u = b.map((v, i) => v - a[i]), v = c.map((x, i) => x - a[i]), n = m.n.slice(m.i[k] * 3, m.i[k] * 3 + 3), x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], f = x[0] * n[0] + x[1] * n[1] + x[2] * n[2]; if (Math.hypot(...x) > 1e-7) { all++; if (f > 0) out++; } }
+    check('mirrored and stretched, its faces still look outward', out / all > 0.97, `${out}/${all}`); }
+  { const z = assemble(TEMPLATES.heron).p; let a = 9, b = -9; for (let i = 0; i < z.length; i += 3) { a = Math.min(a, z[i]); b = Math.max(b, z[i]); } check('a whole ship is as wide to the left as to the right', near(a, -b, 0.02), `${a.toFixed(3)} ${b.toFixed(3)}`); }
+  check('paint: an area is known by its place in the texture, windows and holes have none', areaAt(500, 500) === 0 && areaAt(1500, 500) === 1 && areaAt(100, 1100) === 2 && areaAt(1100, 1100) === 3 && areaAt(1900, 1100) === 4 && areaAt(1600, 1100) === -1 && areaAt(1600, 1400) === -1);
+  { const red = tint([0.16, 0.175, 0.2], 0, linear('#cc2222')).map(srgb), bare = tint([0.05, 0.05, 0.055], 3, linear('#22cc22')); check('a painted plate has about its colour; bare metal in a stripe stays', near(red[0], 0.8, 0.06) && red[1] < 0.2 && near(bare[1], 0.05, 0.02), red.map((v) => v.toFixed(2)).join()); }
+
+  section('Build, by touch');
+  localStorage.removeItem(KEEP); check('it loads', await open('ship=cruiser') && count() === 2, s()?.error);
+  check('nothing changed yet: Undo, Reset and Take off rest', $('undo').disabled && $('reset').disabled && $('remove').disabled);
+  { const top = s().spots().find((x) => x.i === 0 && x.on === 'top'); await tapAt(top); check('tap a glowing spot: it is picked, and the words say where', s().spot?.on === 'top' && /top of Ball/.test($('tip').textContent), `${JSON.stringify(s().spot)} ${$('tip').textContent}`); }
+  await tap(one('[data-kit="bridge"]')); check('tap Bridge: it stands there and is in hand', last().part === 'bridge' && last().on === 'top' && s().sel === 2 && !$('remove').disabled);
+  check('it is kept on the device', JSON.parse(localStorage.getItem(KEEP)).cruiser.parts.length === 3);
+  await tap(one('[data-kit="wing"]')); check('tap Wing with no spot picked: wings on both sides', last().part === 'wing' && last().on === 'right' && last().mirror === true && s().boxes().filter((b) => b.part === 'wing').length === 2);
+  { await tapAt(await where(2)); check('tap the bridge in the picture: it is in hand', s().sel === 2 && one('[data-kit="bridge"]').classList.contains('on')); }
+  { const from = await where(2), to = s().spots().find((x) => x.i === 0 && x.on === 'nose'), yaw = s().orbit.yaw; await drag($('view'), from, to, { ms: 1800 }); await wait(120); // slowly: the picture must not glide away under the finger
+    check('drag it: it goes to the spot under the finger, the picture stays', parts()[s().sel].part === 'bridge' && parts()[s().sel].on === 'nose' && s().orbit.yaw === yaw, JSON.stringify(parts()[s().sel])); }
+  await tap($('undo')); check('Undo takes it back', parts().find((p) => p.part === 'bridge').on === 'top');
+  { const yaw = s().orbit.yaw, r = $('view').getBoundingClientRect(); await drag($('view'), { x: r.left + 10, y: r.top + 20 }, { x: r.left + 90, y: r.top + 20 }); check('a drag beside the ship turns the picture', s().orbit.yaw !== yaw && count() === 4); s().orbit.yaw = yaw; await wait(100); }
+  { const i = parts().findIndex((p) => p.part === 'wing'); s().orbit.yaw = 0.75; await wait(100); await tapAt(await where(i)); await tap($('mirror')); check('Both sides off: one wing', s().sel === i && !parts()[i].mirror && s().boxes().filter((b) => b.part === 'wing').length === 1); await tap($('mirror')); check('and on again', parts()[i].mirror === true);
+    await tap($('swap')); await tap(one('[data-kit="pod"]')); check('Swap: engines take the place of the wings', parts()[i].part === 'pod' && parts()[i].mirror && count() === 4 && !s().swap); }
+  await tap($('remove')); check('Take off', !parts().some((p) => p.part === 'pod') && count() === 3);
+  await tap(one('[data-kit="ring"]')); check('a ring goes round the hull', last().part === 'ring' && last().on === 'middle' && last().to === 0);
+  { while (count() < LIMITS.parts && !$('tip').classList.contains('bad')) { one('[data-kit="turret"]').click(); if (count() > 30) break; } one('[data-kit="turret"]').click(); check('when no spot is free it says so', $('tip').classList.contains('bad') && $('tip').textContent.length > 20, $('tip').textContent); }
+  await tap($('reset')); check('Reset: the ship it started from, and nothing kept', same(s().ship, TEMPLATES.cruiser) && localStorage.getItem(KEEP) === null); await tap($('undo')); check('Undo brings mine back', count() > 4);
+
+  section('Shape and Paint');
+  await tap(one('[data-ship="kite"]')); await tap(one('[data-tab="shape"]')); await wait(150);
+  { slide('size', 100); const a = parts()[0].size; slide('stretch2', -100); check('Size and Long', a > 1 && parts()[0].stretch[2] < 1, JSON.stringify(parts()[0])); const wing = () => s().boxes().find((b) => b.part === 'wing'); await tapAt(await where(2)); check('tap a wing: it is in hand', s().sel === 2);
+    await tap(one('[data-mode="turn"]')); const was = wing().at; slide('out', 0.5); check('Out: it stands off', Math.abs(wing().at[0]) > Math.abs(was[0]) + 0.1, `${was} ${wing().at}`); slide('turn1', 30); check('Swing', parts()[2].turn[1] === 30); }
+  await tap($('undo')); check('Undo takes one step', !parts()[2].turn?.[1] && parts()[2].out === 0.5);
+  await tap(one('[data-tab="paint"]')); const pixel = () => { const e = s().stage; e.draw(); const g = e.three.getContext(), b = new Uint8Array(4 * 16), o = [0, 0, 0]; g.readPixels(e.three.domElement.width / 2 - 2, e.three.domElement.height / 2 - 2, 4, 4, g.RGBA, g.UNSIGNED_BYTE, b); b.forEach((v, i) => { if (i % 4 < 3) o[i % 4] += v / 16; }); return o; };
+  { const a = pixel(); slide('paint-h', 0); slide('paint-s', 0.9); slide('paint-l', 0.5); await wait(150); const b = pixel(); check('Plates painted red are red in the picture', b[0] > b[1] * 1.6 && a[0] < a[1] * 1.3, `${a.map(Math.round)} > ${b.map(Math.round)}`); check('its key shows the colour', /rgb\(2\d\d, 1\d, 1\d\)/.test(one('[data-area="plates"] i').style.color), one('[data-area="plates"] i').style.color); }
+  await tap(one('[data-area="light"]')); await tap(one('[data-team="rose"]')); check('the lights show the team colour', one('[data-area="light"] i').style.color === 'rgb(255, 79, 163)' && !s().ship.paint.light);
+
+  section('the file');
+  const mine = tidyShip(s().ship), now = () => tidyShip(s().ship); W().navigator.clipboard.writeText = async (x) => { s().copied = x; };
+  await tap($('copy')); await wait(50); check('Copy gives the ship as text', same(tidyShip(JSON.parse(s().copied)), mine));
+  W().HTMLAnchorElement.prototype.click = function () { s().file = this.download; }; await tap($('save')); check('Save gives a file', s().file === 'kite-ship.json' && s().saved === s().copied);
+  await openFile('{"parts": 3}'); check('Open: another file is refused, the ship stays', $('tip').classList.contains('bad') && same(now(), mine)); await tap(one('[data-ship="dart"]')); await openFile(s().copied); check('Open brings the ship back', same(now(), mine));
+  check('a page opened anew still has it', await open('ship=kite') && same(now(), mine));
+
+  section('Test');
+  await tap(one('[data-tab="test"]')); await tap($('fly')); { const a = s().stage.scene.children.find((o) => o.isGroup), p = a.position.clone(); check('Fly: engines run and it moves', s().jets > 0 && await until(() => a.position.distanceTo(p) > 0.05, 5000)); }
+  { const w = s().ship.weapon; await tap($('weapon')); check('Weapon: the next one', s().ship.weapon !== w && $('weapon').textContent.trim() !== ''); }
+  await tap($('fight')); check('Fight: the other ship comes, with both bars', await until(() => s().battle, 40000) && !$('hp').hidden && $('hp').querySelectorAll('.bar i').length === 40 && !s().flying, $('tip').textContent);
+  check('shots are fired', await until(() => s().battle.shots.length ? s().battle.shots[0] + s().battle.shots[1] > 0 : s().battle.shots > 0, 20000), JSON.stringify(s().battle?.shots));
+  await tap(one('[data-tab="build"]')); check('back to Build: the fight is over', !s().battle && $('hp').hidden && !s().fighting);
+  check('no errors on the page', !frameErrors(frame).length, frameErrors(frame).join(' | '));
+} catch (e) { check('the test ran to its end', false, e.stack); }
+restore(); frame.src = 'about:blank'; t.done();
+</script>

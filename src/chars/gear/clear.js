@@ -3,11 +3,14 @@
 // piece needs to pass; where that is not enough (a big head, a lantern that hangs), the arm swings out a little too.
 //   const clear = createClear(mesh, root, { ground })   the rigged mesh at rest, the group that carries the body about;
 //                                          ground: the ground's height in the world, when the body can sink against it (ducking)
-//     clear.hold(object, fit, { up })      what the hand holds now (null: nothing). fit: its matrix on the hand's bone;
+//     clear.hold(object, fit, { up, at })  what the hand holds now (null: nothing). fit: its matrix on the hand's bone; at: the
+//                                          fist's middle there (else where the piece hangs);
 //                                          up: its turn when it hangs upright in every move (a lantern), else it is stiff
 //     clear.tick(t)                        after the pose and the grip, before anything that reads the hand. A step in time
 //                                          that is no step (another picture) starts anew instead of gliding there
 //     clear.measure()                      how deep the piece is in the body as it stands: { head, body, limb, floor }
+//     clear.depth(object, pts, names)      how deep another piece is in some of the solids (check.js): pts in the object's own space
+//     clear.where                          the deepest spot in the world: .head, .body, .limb, .floor after measure(), .worn after depth()
 //     clear.turned  .swung                 how far the wrist and the arm are off the move, in radians
 //     clear.off                            true: hands off (tests, to see a move as it was recorded)
 // The body here is a few simple solids, measured once on the figure at rest: for the head and each part of the trunk how
@@ -53,13 +56,13 @@ function solidsOf(mesh, toRoot) {
 }
 
 // points spread over a piece, in the hand's space: each new one the farthest from those before
-function spread(object, fit) {
+export function spread(object, fit) {
   object.updateMatrixWorld(true);
   const all = [], inv = object.matrixWorld.clone().invert(), m = new THREE.Matrix4(), grip = V().setFromMatrixPosition(fit);
   object.traverse((o) => { const P = o.geometry?.attributes.position; if (!P) return; m.copy(fit).multiply(inv).multiply(o.matrixWorld); for (let i = 0, by = Math.max(1, Math.floor(P.count / 600)); i < P.count; i += by) all.push(V().fromBufferAttribute(P, i).applyMatrix4(m)); });
   return { all, grip };
 }
-function pick(all, from, n) {
+export function pick(all, from, n) {
   const out = [], d = all.map((p) => p.distanceToSquared(from));
   while (out.length < Math.min(n, all.length)) { let k = 0; for (let i = 1; i < d.length; i++) if (d[i] > d[k]) k = i; const p = all[k]; out.push(p); for (let i = 0; i < d.length; i++) d[i] = Math.min(d[i], all[i].distanceToSquared(p)); }
   return out;
@@ -88,19 +91,21 @@ export function createClear(mesh, root, { ground = null } = {}) {
   const swing = (v, to) => { const g = v.length(); if (g < 1e-4) return to.copy(H); M.makeRotationAxis(ax.copy(v).divideScalar(g), g); to.copy(H); to.elements[12] -= shoulder.x; to.elements[13] -= shoulder.y; to.elements[14] -= shoulder.z; to.premultiply(M); to.elements[12] += shoulder.x; to.elements[13] += shoulder.y; to.elements[14] += shoulder.z; return to; };
   const about = (u) => ax.copy(it.u).multiplyScalar(u.x).addScaledVector(it.v, u.y).normalize();
   const turn = (u, from, to) => { const g = u.length(); return g < 1e-4 ? to.copy(from) : to.copy(from).multiply(M.makeRotationAxis(about(u), g)); };
+  const keepSpot = (part, from, i) => { (C.where[part] ??= V()).fromArray(from, i); if (root) C.where[part].applyMatrix4(root.matrixWorld); };
+  // points at [x, y, z, ...] in the body's space against one solid: add(depth) for each near it (minus: outside)
+  function against(s, at, n, add) {
+    if (s.reach) { const e = s.to.elements, far = (s.max + ROOM) ** 2; for (let i = 0; i < n * 3; i += 3) { const X = at[i], Y = at[i + 1], Z = at[i + 2], x = e[0] * X + e[4] * Y + e[8] * Z + e[12], y = e[1] * X + e[5] * Y + e[9] * Z + e[13], z = e[2] * X + e[6] * Y + e[10] * Z + e[14], rr = x * x + y * y + z * z; if (rr < far) { const r = Math.sqrt(rr) || 1e-6; add(s.reach[bin(x, y, z, r)] - r, i); } } return; }
+    const dx = s.e.x - s.p.x, dy = s.e.y - s.p.y, dz = s.e.z - s.p.z, L = dx * dx + dy * dy + dz * dz || 1, far = (s.r + ROOM) ** 2;
+    for (let i = 0; i < n * 3; i += 3) { const x = at[i] - s.p.x, y = at[i + 1] - s.p.y, z = at[i + 2] - s.p.z, k = Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / L)), rr = (x - k * dx) ** 2 + (y - k * dy) ** 2 + (z - k * dz) ** 2; if (rr < far) add(s.r - Math.sqrt(rr), i); }
+  }
   // how much a hand there is in the way: its deepest point with the air it keeps, the deepest without, and all together
   function bad(m, tell = null) {
     const n = it.pts.length; let near = 0, worst = 0, sum = 0;
     if (it.up) { p.copy(it.grip).applyMatrix4(m); for (let i = 0; i < n; i++) q.copy(it.pts[i]).add(p).toArray(at, i * 3); } else for (let i = 0; i < n; i++) q.copy(it.pts[i]).applyMatrix4(m).toArray(at, i * 3);
-    const add = (d, s) => { if (d > -ROOM) { near = Math.max(near, d + ROOM); if (d > 0) { worst = Math.max(worst, d); sum += d; if (tell) tell[s] = Math.max(tell[s], d); } } };
-    for (const s of S) {
-      const part = s.reach ? (/Head|Neck/.test(s.name) ? 'head' : 'body') : 'limb';
-      if (s.reach) { const e = s.to.elements, far = (s.max + ROOM) ** 2; for (let i = 0; i < n * 3; i += 3) { const X = at[i], Y = at[i + 1], Z = at[i + 2], x = e[0] * X + e[4] * Y + e[8] * Z + e[12], y = e[1] * X + e[5] * Y + e[9] * Z + e[13], z = e[2] * X + e[6] * Y + e[10] * Z + e[14], rr = x * x + y * y + z * z; if (rr < far) { const r = Math.sqrt(rr) || 1e-6; add(s.reach[bin(x, y, z, r)] - r, part); } } } else {
-        const dx = s.e.x - s.p.x, dy = s.e.y - s.p.y, dz = s.e.z - s.p.z, L = dx * dx + dy * dy + dz * dz || 1, far = (s.r + ROOM) ** 2;
-        for (let i = 0; i < n * 3; i += 3) { const x = at[i] - s.p.x, y = at[i + 1] - s.p.y, z = at[i + 2] - s.p.z, k = Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / L)), rr = (x - k * dx) ** 2 + (y - k * dy) ** 2 + (z - k * dz) ** 2; if (rr < far) add(s.r - Math.sqrt(rr), part); }
-      }
-    }
-    for (let i = 0; i < n; i++) add(floor - at[i * 3 + 1] - ROOM, 'floor'); // it may touch the ground
+    let part = 'head'; const add = (d, i) => { if (d > -ROOM) { near = Math.max(near, d + ROOM); if (d > 0) { worst = Math.max(worst, d); sum += d; if (tell && d > tell[part]) { tell[part] = d; keepSpot(part, at, i); } } } };
+    for (const s of S) { part = s.reach ? (/Head|Neck/.test(s.name) ? 'head' : 'body') : 'limb'; against(s, at, n, add); }
+    part = 'floor';
+    for (let i = 0; i < n; i++) add(floor - at[i * 3 + 1] - ROOM, i * 3); // it may touch the ground
     return 14 * near + 30 * worst + 40 * sum / n;
   }
 
@@ -127,11 +132,12 @@ export function createClear(mesh, root, { ground = null } = {}) {
   const glide = (now, goal, dt, hurry) => { const d = goal.clone().sub(now), l = d.length(); if (l > 1e-5) now.addScaledVector(d, hurry ? Math.min(1, HURRY * dt / l) : Math.min(1 - Math.exp(-dt * EASE), SPEED * dt / l)); };
 
   const C = {
-    solids: S, off: false,
+    solids: S, off: false, where: {},
     get turned() { return w.length(); }, get swung() { return a.length(); },
-    hold(object, fit, { up = null } = {}) {
+    hold(object, fit, { up = null, at: fist = null } = {}) {
       it = null; first = true; w.set(0, 0); a.set(0, 0, 0); if (!object) return;
-      const { all, grip } = spread(object, fit), size = q.setFromMatrixScale(H.copy(W.copy(RI).multiply(hand.matrixWorld))).x, out = all.filter((x) => x.distanceTo(grip) * size > (up ? 0 : FIST)), pts = pick(out, grip, POINTS); if (!pts.length) return;
+      const { all, grip } = spread(object, fit); if (fist && !up) grip.copy(fist);
+      const size = q.setFromMatrixScale(H.copy(W.copy(RI).multiply(hand.matrixWorld))).x, out = all.filter((x) => x.distanceTo(grip) * size > (up ? 0 : FIST)), pts = pick(out, grip, POINTS); if (!pts.length) return;
       const e = V(); for (const x of pts) e.add(x); e.divideScalar(pts.length).sub(grip).normalize();
       const u = Math.abs(e.x) < 0.8 ? V().set(1, 0, 0) : V().set(0, 1, 0); u.cross(e).normalize();
       it = { pts, grip, u, v: e.clone().cross(u), up };
@@ -152,8 +158,13 @@ export function createClear(mesh, root, { ground = null } = {}) {
       if (w.length() > 1e-4) hand.quaternion.multiply(Q.setFromAxisAngle(about(w), w.length()));
       set.hand.copy(hand.quaternion); set.arm.copy(arm.quaternion); ours = true; arm.updateMatrixWorld(true);
     },
+    depth(object, pts, names) {
+      look(); M.copy(W).multiply(object.matrixWorld); if (flat.length < pts.length * 3) flat = new Float32Array(pts.length * 3);
+      for (let i = 0; i < pts.length; i++) q.copy(pts[i]).applyMatrix4(M).toArray(flat, i * 3);
+      let most = 0; for (const s of S) if (names.includes(s.name)) against(s, flat, pts.length, (d, i) => { if (d > most) { most = d; keepSpot('worn', flat, i); } }); return most;
+    },
     measure() { for (const k of Object.keys(deep)) deep[k] = 0; if (it) { look(); bad(H, deep); deep.floor = Math.max(0, deep.floor); } return { ...deep }; },
   };
-  const q4 = new THREE.Quaternion();
+  const q4 = new THREE.Quaternion(); let flat = new Float32Array(0);
   return C;
 }

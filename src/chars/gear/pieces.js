@@ -5,6 +5,7 @@
 //        parts   [{ object, bone, soft, hang, float }], each object placed in the world at rest
 //                soft: [joint, arm bone] a shoulder pad, which goes half the way with the arm
 //                hang: it swings free and stays upright; float: it flies beside the body (no bone)
+//        fit(n)  puts it off its own place by n (fit.js); made with what fits.js has for this character
 //        shine() after glow.value (a THREE.Color) changed; o.crest: the Wing's crest for the banner
 // Every model file is upright with its front to +z; a pad's outer side is +x, a thing for the hand stands on
 // its end with the grip at `grip` and is 1 long (bake-piece.mjs).
@@ -12,6 +13,8 @@ import * as THREE from 'three';
 import { loadGlb } from '../sample.js';
 import { highlightMaterial } from '../cast/build-textured.js';
 import { GEAR, FIT } from './gear.js';
+import { FITS } from './fits.js';
+import { baseOf, placePart } from './fit.js';
 import { christmas } from './christmas.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -266,6 +269,12 @@ DRAWN.jaw = (body, glow) => {
 Object.assign(DRAWN, christmas({ dotCloud, piece, PLACE }));
 
 export async function makePiece(id, who, body, glow, o) {
+  const m = await make(id, who, body, glow, o), base = m.parts.map(baseOf), scale = m.scale; let size = 1;
+  m.fit = (n) => { m.nudge = n ?? null; size = n?.size ?? 1; m.parts.forEach((p, i) => placePart(p, base[i], n)); };
+  m.scale = (k) => scale(k * size); // its dots grow with it
+  m.fit(FITS[who]?.[id]); return m;
+}
+async function make(id, who, body, glow, o) {
   const G = GEAR[id], F = { ...FIT[who]?.[G.slot], ...FIT[who]?.[id] };
   if (!G.model) return DRAWN[id](body, glow, { ...o, fit: F });
   const g = new THREE.Group(), m = await model(G, glow), clouds = []; g.add(m);

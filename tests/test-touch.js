@@ -52,7 +52,7 @@ export function createChecks(out) {
 }
 
 // A touch's events, as a finger makes them, in the middle of el (or at x, y).
-function fire(win, el, type, x, y) {
+export function fire(win, el, type, x, y) {
   const P = win.PointerEvent ?? PointerEvent;
   el.dispatchEvent(new P(type, {
     bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y,

@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Character designer test</title>
+<!--
+  The Character designer (games/designer.html, docs/designer.md) and the settings file it writes (src/chars/gear/fits.js, fit.js):
+  the file holds together and comes back the same; with simulated touches a piece is put on, dragged, turned and resized, the
+  right shoulder pad mirrors the left; Undo, Reset, Copy, Save, kept on the device; Check finds what goes through and shows it;
+  the other pages use what is saved. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Character designer"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, fire, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { FITS } from '../src/chars/gear/fits.js';
+import { tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e) => Math.abs(a - b) <= e;
+const load = async (text) => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); try { return (await import(u)).FITS; } finally { URL.revokeObjectURL(u); } };
+const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/designer.html?px=1&${query}`; await until(() => s()?.ready || s()?.error, 120000); await wait(900); return s()?.ready; };
+const at = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), fit = (id, who = 'punk-man') => s().fits[who]?.[id];
+const pull = async (dx, dy) => { const p = s().where(); await drag($('view'), p, { x: p.x + dx, y: p.y + dy }); await wait(120); };
+// where a spot of the world is on the picture
+const seen = (p) => { const e = s().stage, q = p.clone().applyMatrix4(e.cam.matrixWorldInverse).applyMatrix4(e.cam.projectionMatrix); return [(q.x + 1) / 2 * e.width, (1 - q.y) / 2 * e.height]; };
+
+try {
+  section('the settings file');
+  check('what is in the repo is tidy, and written again it is the same', same(tidyFits(FITS), JSON.parse(JSON.stringify(FITS))) && same(await load(fitsText(FITS)), JSON.parse(JSON.stringify(FITS))));
+  const mine = { doge: { blade: { move: [0.1, -0.25, 0], turn: [10, 0, -5.5], size: 1.2 } }, mechanic: { torque: { size: 0.9 } } };
+  check('settings come back from the file as they went in', same(await load(fitsText(mine)), mine));
+  check('nothing changed is nothing in the file', tidyFit({ move: [0, 0, 0], turn: [0, 360, 0], size: 1 }) === null && tidyFit(null) === null);
+  check('what cannot be is left out or held back', same(tidyFits({ nobody: { blade: { size: 2 } }, 'punk-man': { torque: { size: 2 }, blade: { move: [99, NaN, 'x'], size: 50 } } }), { 'punk-man': { blade: { move: [4, 0, 0], size: 2.2 } } }));
+  { const n = setTurn({}, turnOf({ turn: [20, -35, 50] })), m = setTurn({}, turnOf({ turn: [20, -35, 50] }, true), true); check('a turn there and back, the mirrored one too', [n, m].every((x) => x.turn.every((v, i) => near(v, [20, -35, 50][i], 0.01)))); }
+
+  section('Outfit');
+  localStorage.removeItem('pointella.designer'); localStorage.setItem('pointella-outfits', '{}');
+  check('it loads with a blade in the hand', await open('who=punk-man') && same(Object.keys(s().outfit.worn), ['blade']), s()?.error);
+  check('nothing changed yet: Undo and Reset rest', $('undo').disabled && $('reset').disabled);
+  await tap(one('[data-gear="steel"]')); check('tap Steel pads: they are on, their key is lit, and Place works on them', await until(() => s().outfit.worn.steel, 20000) && one('[data-gear="steel"]').classList.contains('on') && await until(() => s().piece === 'steel', 2000));
+  check('the Characters page would dress Spike the same', JSON.parse(localStorage.getItem('pointella-outfits'))['punk-man'].gear.join() === 'blade,steel');
+  await tap(one('[data-gear="scale"]')); check('another pair takes their place', await until(() => s().outfit.worn.scale && !s().outfit.worn.steel, 20000));
+  await until(() => s().piece === 'scale', 2000);
+  check('the other tools open for the same character', ['toFace', 'toLips', 'toMoves'].every((id) => $(id).href.endsWith('who=punk-man')));
+
+  section('Place, by touch');
+  await tap(one('[data-tab="place"]')); await wait(1200);
+  { const [L, R] = s().outfit.partsOf('scale'), l = at(L), r = at(R), [x, y] = seen(l); await pull(14, -30); const l2 = at(L), r2 = at(R), [x2, y2] = seen(l2);
+    check('a drag on the pad moves it with the finger', near(x2 - x, 14, 2) && near(y2 - y, -30, 3), `${(x2 - x).toFixed(1)} ${(y2 - y).toFixed(1)}`);
+    const a = l2.sub(l), b = r2.sub(r); check('the right pad mirrors it', a.length() > 0.1 && near(a.x, -b.x, a.length() * 0.35) && near(a.y, b.y, a.length() * 0.35), `${a.toArray().map((v) => v.toFixed(2))} / ${b.toArray().map((v) => v.toFixed(2))}`);
+    check('Undo and Reset are awake, and it is kept on the device', !$('undo').disabled && !$('reset').disabled && !!JSON.parse(localStorage.getItem('pointella.designer'))['punk-man'].scale.move); }
+  await tap($('undo')); await wait(80); check('Undo takes it back', !fit('scale') && $('undo').disabled && localStorage.getItem('pointella.designer') === null);
+  { const yaw = s().orbit.yaw; const r = $('view').getBoundingClientRect(); await drag($('view'), { x: r.left + 12, y: r.bottom - 60 }, { x: r.left + 72, y: r.bottom - 60 }); check('a drag beside the piece turns the picture and leaves the piece', Math.abs(s().orbit.yaw - yaw) > 0.3 && !fit('scale')); }
+  await tap(one('[data-tab="outfit"]')); await tap(one('[data-gear="blade"]')); await until(() => !s().outfit.worn.blade); await tap(one('[data-gear="blade"]')); await until(() => s().piece === 'blade', 5000); await tap(one('[data-tab="place"]')); await wait(1200);
+  { // caught while the picture still glides to the piece (a slow machine does that by itself): it must not slip from the finger
+    const e = s().stage; await tap($('near')); await wait(700); await tap($('near')); await until(() => e.cam.position.length() > 0 && s().frames, 500); const v = $('view'), p = s().where(), n = s().frames; const c0 = () => e.cam.position.toArray(); fire(W(), v, 'pointerdown', p.x, p.y); await until(() => s().frames > n + 1); const c1 = c0(); await until(() => s().frames > n + 5); const c2 = c0(); fire(W(), v, 'pointerup', p.x, p.y);
+    check('the picture stands still under a finger that holds the piece', same(c1, c2)); await wait(900); check('and goes on when it lets go', !same(c0(), c2)); }
+  const blade = () => s().outfit.partsOf('blade')[0], way = () => new THREE.Vector3(0, 1, 0).applyQuaternion(blade().getWorldQuaternion(new THREE.Quaternion()));
+  const bare = async (on) => { s().outfit.clear.off = on; await wait(100); }; // on: the piece as it is held, the wrist not turned out of the body's way
+  { await bare(true); const w = way(), p = at(blade()); await tap(one('[data-mode="turn"]')); await pull(45, 0); await bare(true); check('Turn: a drag on the blade turns it in the fist, about where it is held', way().angleTo(w) > 0.1 && at(blade()).distanceTo(p) < 0.02 && !!fit('blade').turn, `${way().angleTo(w).toFixed(2)}`); }
+  const k0 = blade().scale.x; { const k = k0; await tap(one('[data-mode="size"]')); await pull(0, -40); check('Size: up is bigger', blade().scale.x > k * 1.2 && fit('blade').size > 1.2, `${fit('blade').size}`); }
+  { await tap(one('[data-mode="move"]')); const r = one('[data-way="movey"]'), p = at(blade()), w = way(); await bare(true); r.value = '0.5'; r.dispatchEvent(new (W().Event)('input')); r.dispatchEvent(new (W().Event)('change')); await wait(100);
+    check('the slider "Handle" slides it through the fist', near(fit('blade').move[1], 0.5, 0.001) && at(blade()).distanceTo(p) > 0.4 && r.parentElement.querySelector('b').textContent === '9 cm'); s().outfit.clear.off = false; }
+  { const word = $('pose').textContent, y = at(s().outfit.body.bones.R_Hand).y; await tap($('pose')); await tap($('pose')); await wait(200); check('Pose: Guard lifts the hand, the blade goes with it', word === 'Stand' && $('pose').textContent === 'Guard' && at(s().outfit.body.bones.R_Hand).y > y + 1); }
+  const kept = JSON.stringify(s().fits), text = s().fileText();
+  { let got = null; const make = W().URL.createObjectURL; W().URL.createObjectURL = (b) => { got = b; return make.call(W().URL, b); }; await tap($('save')); W().URL.createObjectURL = make; check('Save writes the file', got && await got.text() === text && same(await load(text), JSON.parse(kept)), text); }
+  { let got = null; Object.defineProperty(W().navigator, 'clipboard', { value: { writeText: async (x) => { got = x; } }, configurable: true }); await tap($('copy')); await wait(50); check('Copy copies it', got === text); }
+  check('opened again: the changes are still there, on the body too', await open('who=punk-man&tab=place&piece=blade') && JSON.stringify(s().fits) === kept && near(blade().scale.x, k0 * fit('blade').size, 1e-4));
+  await tap($('reset')); await wait(80); check('Reset takes the piece back to the file', same(fit('blade') ?? null, FITS['punk-man']?.blade ?? null) && $('reset').disabled);
+
+  section('Check');
+  await tap(one('[data-tab="check"]'));
+  { const was = s().check.move('block').filter((x) => x.id === 'blade' && x.part === 'head'); s().outfit.clear.off = true; const raw = s().check.move('block').filter((x) => x.id === 'blade' && x.part === 'head'); s().outfit.clear.off = false;
+    check('the guard as recorded puts the blade through the head, on the page it stays out', raw.length === 1 && raw[0].deep > 0.3 && raw[0].share > 0.1 && !was.length, JSON.stringify([was, raw.map((x) => x.deep)])); }
+  await tap($('run')); check('Check all starts, its key says Stop', await until(() => s().checking, 2000) && $('run').textContent === 'Stop');
+  await tap($('run')); check('Stop ends it', await until(() => !s().checking, 5000) && s().found === null);
+  await tap(one('[data-tab="outfit"]')); await tap(one('[data-gear="jet"]')); await until(() => s().outfit.worn.jet, 20000); await tap(one('[data-tab="check"]'));
+  await tap($('run')); check('all moves are played', await until(() => s().found, 200000)); const F = s().found;
+  check('what goes through is listed, the deepest first, a key each', F.length > 0 && F.every((x, i) => x.deep > 0.15 && (!i || x.deep <= F[i - 1].deep)) && $('found').querySelectorAll('button').length === F.length, `${F.length}`);
+  check('the first one is shown at its worst moment, with its spot', await until(() => s().move === F[0].move && near(s().at, F[0].at, 0.01) && s().through && !$('spot').hidden, 3000) && near(s().through.deep, F[0].deep, 0.25), `${s().through?.deep} ${F[0].deep}`);
+  { const f = F.at(-1), b = [...$('found').querySelectorAll('button')].at(-1); await tap(b); await wait(200); check('tap another: that move, that moment', s().move === f.move && near(s().at, f.at, 0.01) && b.classList.contains('on')); }
+  { const a = s().at; await tap($('play')); await wait(500); check('Play runs the move', s().playing && s().at !== a); await tap($('play')); const m = $('moment'); m.value = '0.3'; m.dispatchEvent(new (W().Event)('input')); await wait(80); check('Moment goes to a time in it', !s().playing && near(s().at, 0.3, 0.011)); }
+  await tap($('raw')); check('Recorded shows the move without the help', s().outfit.clear.off && $('raw').classList.contains('on')); await tap($('raw'));
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join());
+
+  section('the other pages use it');
+  frame.src = '../games/rigged.html?voice=0&who=punk-man&gear=visor'; const r = () => W().__rigged; await wait(50); await until(() => r()?.who === 'punk-man' && !r().loading && r().frames > 2, 90000);
+  { const F2 = (await W().eval("import('../src/chars/gear/fits.js')")).FITS; F2['punk-man'] = { jet: { move: [0, 0.8, 0], size: 1.5 } }; const make = async () => { const m = await W().eval("import('../src/chars/gear/pieces.js')"); const T = await W().eval("import('three')"); return (await m.makePiece('jet', 'punk-man', r().wearing.body, { value: new T.Color() }, {})).parts[0].object; };
+    const b = await make(); F2['punk-man'] = {}; const a = await make(); check('a piece is made where the file has it', near(b.position.y - a.position.y, 0.8, 1e-3) && near(b.scale.x / a.scale.x, 1.5, 1e-3)); }
+} catch (e) { check('no exception', false, e.stack || e.message); }
+restore(); t.done();
+</script>
