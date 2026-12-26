@@ -19,7 +19,7 @@ const LOOP = [0.5, 6.5];   // the engines go round between these: an mp3 has a l
 export const FILES = Object.freeze([...Object.values(KINDS).flatMap((k) => (k.n ? Array.from({ length: k.n }, (_, i) => `${k.file}-${i + 1}`) : [k.file])), 'engine']);
 
 export function createFightSound({ volume, cam }) {
-  let ctx = null, out = null, engine = null, failed = false, coming = null, turn = 0; const last = {}, asked = {}, played = {}, bufs = new Map();
+  let ctx = null, out = null, engine = null, failed = false, coming = null, turn = 0, asleep = -1e9; const last = {}, asked = {}, played = {}, bufs = new Map();
   function ready() {
     if (failed) return false;
     if (!ctx) {
@@ -28,7 +28,8 @@ export function createFightSound({ volume, cam }) {
       out = ctx.createGain(); const soft = ctx.createDynamicsCompressor(); soft.threshold.value = -16; soft.ratio.value = 6; const all = ctx.createGain(); all.gain.value = 0.45; out.connect(soft).connect(all).connect(ctx.destination);   // the compressor makes it louder again: below the top, so that nothing cracks
       coming = Promise.all(FILES.map((f) => fetch(new URL(`../../media/sounds/${f}.mp3`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((b) => { bufs.set(f, b); }).catch((e) => console.warn('fight sound', e))));
     }
-    if (ctx.state !== 'running') { ctx.resume?.().catch(() => {}); return false; } return true;
+    if (ctx.state !== 'running') { const t = performance.now(); if (t - asleep > 500) { asleep = t; ctx.resume?.().catch(() => {}); } return false; }   // asked twice a second, not for every shot: they pile up
+    return true;
   }
   return {
     asked, played, get ready() { return coming; },

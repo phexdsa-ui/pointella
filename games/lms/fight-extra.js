@@ -3,7 +3,7 @@
 // slider. Looks and sound only: nothing here changes the game. What moves by itself is moved by the graphics card (fight-fx.js cardList).
 //
 //   EFFECTS                    [{ id, icon, word, about }] for a menu
-//   const extra = createFightExtra(kit)      kit: what fight-3d.js has: { scene, cam, time, scale, dot, boom, put, fx, crowd(), effects }
+//   const extra = createFightExtra(kit)      kit: what fight-3d.js has: { scene, cam, time, scale, dot, boom, put, fx, crowd(at), effects }   crowd: how full it is there
 //     effects(): { amount: 0 none .. 0.5 medium .. 1 max, off: [ids] }, or null: none of them
 //   extra.amount(id)           0..1 how strong that one is now, 0: off
 //   extra.show(o)              another fight: { reach, yaw } how far out it goes and where it is seen from
@@ -84,15 +84,15 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
   }
 
   // ---------- a shot on a shield ----------
-  function hit(p, from, c, size = 1) { const k = amount('shields'); if (!k || Math.random() < 0.6 * crowd()) return; const n = a1.subVectors(from, p); if (n.lengthSq() < 1e-6) n.copy(UP); n.normalize(); ring(1, a2.copy(p).addScaledVector(n, 0.75), n, c, 0.35 + 0.75 * k, (1 + 1.1 * k) * size, 0.55); sound.play('hit', p); }
+  function hit(p, from, c, size = 1) { const k = amount('shields'); if (!k || Math.random() < 0.6 * crowd(p)) return; const n = a1.subVectors(from, p); if (n.lengthSq() < 1e-6) n.copy(UP); n.normalize(); ring(1, a2.copy(p).addScaledVector(n, 0.75), n, c, 0.35 + 0.75 * k, (1 + 1.1 * k) * size, 0.55); sound.play('hit', p); }
 
   // ---------- what the flagships do ----------
   function bolt(a, b, c, k) {   // lightning: a jagged row of streaks
     let was = a.clone(); const n = 7, l = a.distanceTo(b); for (let i = 1; i <= n; i++) { const q = a.clone().lerp(b, i / n); if (i < n) q.add(a3.set(rnd(), rnd(), rnd()).multiplyScalar(l * 0.07)); fx.streak(was, q, c, 0.16 * k + 0.08, 0.32); fx.streak(was, q, WHITE, 0.05, 0.2); was = q; }
   }
   function power(f, s, { c, dir, n, aim, other, on, dt, flag = f.flag }) {
-    const k = amount('powers'); if (!k || !flag) return; const r = (14 + n * 0.7) * 0.2 + 1.2, busy = 1 + 2.5 * crowd();
-    if (flag === 'guard') { dome(a1.copy(s.pos).setY(s.pos.y - r * 0.25), r, c, (0.35 + 0.6 * k) * (1 - 0.4 * crowd())); state.powers.guard = (state.powers.guard ?? 0) + 1; return; }
+    const k = amount('powers'); if (!k || !flag) return; const r = (14 + n * 0.7) * 0.2 + 1.2, busy = 1 + 2.5 * crowd(s.pos);
+    if (flag === 'guard') { dome(a1.copy(s.pos).setY(s.pos.y - r * 0.25), r, c, (0.35 + 0.6 * k) * (1 - 0.4 * crowd(s.pos))); state.powers.guard = (state.powers.guard ?? 0) + 1; return; }
     if (flag === 'shift') {   // it is not what it was: violet and icy lights run round it, faster while its effect is on
       for (let m = dt * (on ? 60 : 22) * k / busy; m > Math.random(); m--) { const w = Math.random() * 6.283, x = Math.cos(w), z = Math.sin(w), h = rnd(0.7); dot(a1.set(s.pos.x + x * r, s.pos.y + h, s.pos.z + z * r), a2.set(-z, 0.15, x).multiplyScalar(on ? 9 : 5), m % 2 > 1 ? VIOLET : ICE, 0.8, 0.26, 0.4, 1.3); }
       state.powers.shift = (state.powers.shift ?? 0) + 1; return;
@@ -109,7 +109,7 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
   let falling = [];
   function fall({ k: model, p, dir, v, len, c, lead = false }) {
     const k = amount('dying'); if (!k) return false; if (model < 0 || falling.length >= MOST.falling * (0.3 + 0.7 * k)) { boom(p, len * 0.35, c, 20); sound.play('boom', p); return true; }
-    const spots = Array.from({ length: Math.round(3 + 4 * k) }, () => V(rnd(0.13), 0.05 + Math.random() * 0.08, rnd(0.4))); falling.push({ model, p: p.clone(), dir: dir.clone().normalize(), v: v.clone().clampLength(0, 2.2), len, c, t: 0, s: FALL * (0.7 + 0.5 * k) * (lead ? 1.6 : 1), k, roll: 0, way: rnd() > 0 ? 1 : -1, spots, pop: 0.4, big: lead ? 1.5 : 1 }); state.fell++; return true;
+    const spots = Array.from({ length: Math.round(3 + 4 * k) }, () => V(rnd(0.13), 0.05 + Math.random() * 0.08, rnd(0.4))); falling.push({ model, p: p.clone(), dir: dir.clone().normalize(), v: v.clone().clampLength(0, 2.2), len, c, t: 0, s: FALL * (0.7 + 0.5 * k) * (lead ? 1.6 : 1), k, roll: 0, way: rnd() > 0 ? 1 : -1, spots, pop: 0.4, big: lead ? 1.5 : 1, lead, get age() { return this.t; }, get left() { return this.s - this.t; } }); state.fell++; return true;
   }
   function goDown(dt) {
     falling = falling.filter((d) => {
@@ -137,8 +137,8 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
     if (!s.at0) { s.at0 = true; if (!k || t > 0.5) { s.here = true; return 0; } }
     if (u >= 1) {
       s.here = true; const cos = Math.cos(s.a), sin = Math.sin(s.a), size = last ? 9 : 5; dot(s.pos, ZERO, WHITE, 0.25, size * (0.5 + k), 0, 1.1); dot(s.pos, ZERO, s.c, 0.5, size * 1.8 * (0.5 + k), 0, 0.8); a3.set(cos, 0, sin);
-      const many = Math.round((last ? 16 : 10) * k * (1 - 0.8 * crowd())) + 1; for (let i = 0; i < many; i++) { a1.set(s.pos.x + rnd(3.4), s.pos.y + rnd(1), s.pos.z + rnd(3.4)); a2.copy(a1).addScaledVector(a3, -30 - Math.random() * 60 * k); fx.streak(a2, a1, s.c, 0.34, 0.9 + 0.5 * k); fx.streak(a2, a1, WHITE, 0.1, 0.5); }
-      if (last || Math.random() > crowd()) ring(0, s.pos, a3, s.c, 0.5 + 0.5 * k, last ? 12 : 6.5, 0.7); sound.play('jump', s.pos); return 0;
+      const many = Math.round((last ? 16 : 10) * k * (1 - 0.8 * crowd(s.pos))) + 1; for (let i = 0; i < many; i++) { a1.set(s.pos.x + rnd(3.4), s.pos.y + rnd(1), s.pos.z + rnd(3.4)); a2.copy(a1).addScaledVector(a3, -30 - Math.random() * 60 * k); fx.streak(a2, a1, s.c, 0.34, 0.9 + 0.5 * k); fx.streak(a2, a1, WHITE, 0.1, 0.5); }
+      if (last || Math.random() > crowd(s.pos)) ring(0, s.pos, a3, s.c, 0.5 + 0.5 * k, last ? 12 : 6.5, 0.7); sound.play('jump', s.pos); return 0;
     }
     late++; return FAR_JUMP * (1 - Math.max(0, u)) ** 3;
   }
@@ -184,6 +184,7 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
 
   return {
     amount, sound, state, sky, show, behind, power, jammed, hit, lost, fall,
+    get falls() { return falling; },   // the flagships going down now, for the camera
     get sunAt() { return amount('sky') ? sky.sun : null; },
     hides: (v) => amount('sky') > 0 && sky.has !== 1 && v.dot(sky.planet) > Math.cos(sky.size),   // a star there is behind the planet
     frame(dt) { state.jumping = late; late = 0; domes.count = 0; surroundings(dt); goDown(dt); },
