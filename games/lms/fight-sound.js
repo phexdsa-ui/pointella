@@ -37,7 +37,7 @@ export function createFightSound({ volume, cam }) {
       const near = 1 / (1 + (cam.position.distanceTo(at) / K.reach) ** 2); if (near < 0.03) return false;
       const buf = bufs.get(K.n ? `${K.file}-${turn++ % K.n + 1}` : K.file); if (!buf) return false; last[kind] = t; played[kind] = (played[kind] ?? 0) + 1; out.gain.value = 0.25 + 0.75 * v;
       const p = at.clone().project(cam), pan = ctx.createStereoPanner?.(), src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.playbackRate.value = kind === 'charge' ? 1 : 0.93 + Math.random() * 0.14; g.gain.value = near * K.gain; src.connect(g);
-      if (pan) { pan.pan.value = Math.max(-0.8, Math.min(0.8, p.z < 1 ? p.x * 0.7 : 0)); g.connect(pan).connect(out); } else g.connect(out);
+      if (pan) { pan.pan.value = Math.max(-0.8, Math.min(0.8, (p.z < 1 ? p.x * 0.7 : 0) || 0)); g.connect(pan).connect(out); } else g.connect(out);
       src.onended = () => { g.disconnect(); pan?.disconnect(); }; src.start(t); return true;
     },
     hum(near) {
