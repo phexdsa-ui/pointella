@@ -28,8 +28,10 @@ against the code, and what was closed is noted under [Solved](#solved).
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
-  engine flames, streaks and smoke (2026-12-25: "its smooth"; the fps field is newer). Phex tries how many ships the phone takes and gives new presets (2026-12-26). Not seen on a phone yet: the
-  moving formations and the Details slider. Confirm its choices: no motherships or monsters in it.
+  engine flames, streaks and smoke (2026-12-25: "its smooth"; the fps field is newer). On it 4 x 100 fleets run at 38 fps and 4 x 300 at 4 to 5 (Phex, 2026-12-26, before the groups); new presets come from Phex.
+  Not seen on a phone yet: the groups with room between them, and their fps. Confirm its choices: no motherships or monsters in it.
+- Fights in the game in 3D ([lms/battles.md](lms/battles.md)): Fortify, Double, the speed buttons, sending new fleets once yours are gone and the
+  treasure as the prize are not tried on a phone or online. Confirm: the words at the end, and that a free fleet's speed button sends it.
 - Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a
   start offline after it, the update bubble, the icon and the name (both choices).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they

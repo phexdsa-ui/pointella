@@ -25,6 +25,7 @@ import { beastModel, flagshipOf, fleetShipOf, highShip, shipArt, shipOf } from '
 import { MONSTER_COLOUR } from './monsters.js';
 import { headed, shotAt, sidesOf } from './fights.js';
 import { createFightFx, nozzles } from './fight-fx.js';
+import { LAID, findRoom, groupSize, shapeOf } from './fight-groups.js';
 
 // how the map becomes space (choices): a map unit, a fleet's formation, the lengths of a small ship, a flagship, a mothership, a monster
 export const SPACE = Object.freeze({ unit: 0.3, form: 0.2, ship: 1.9, flag: 4.6, ms: 19, monster: 27, kin: 5, seen: 430 });
@@ -44,7 +45,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
      scale.value = h * px / (2 * Math.tan(cam.fov * Math.PI / 360)); }, onLost, onBack: () => { if (g) sky(); } });
   const { scene } = stage, scale = { value: 500 }, time = { value: 0 };
   const state = { ships: 0, models: 0, boxes: 0, shots: 0, booms: 0, beams: 0, high: 0, k: 0 };
-  let g = null, me = 0, T = 0, seen = new Map(), centre = { x: 0, y: 0 }, monster = null, msSeen = null, over = 0, won = null, dead = 0;
+  let g = null, me = 0, T = 0, seen = new Map(), centre = { x: 0, y: 0 }, monster = null, msSeen = null, over = 0, won = null, dead = 0, opened = 0;
 
   // ---------- light: the system's sun is where it is, seen from here ----------
   const sun = new THREE.DirectionalLight(0xfff0dc, 3), hemi = new THREE.HemisphereLight(0xc9d8ff, 0x4a4060, 2), rim = new THREE.DirectionalLight(0x6f9bff, 1.1);
@@ -236,51 +237,106 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   }
 
   // Moving formations (Phex, 2026-12-26: "the battle is actually too busy now. something like moving formations. sure action needa fleets
-  // engaging too. but at the moment they all fly zig zag"). Every side flies as one, all its fleets the same way, round the middle. Now and
-  // then a fleet leaves the line for a pass: one wide even curve to its enemy, by it, and back to its own place. Looks only: who shoots at
-  // whom stays the game's. Moves s.pos, answers the way it faces.
-  const TURN = 1.2;     // rad a second, the hardest a fleet turns
-  const ORBIT = 0.09;   // rad a second the battle turns
+  // engaging too. but at the moment they all fly zig zag"; then "dont cluster them all so dense. groups who move together or alike").
+  // Fleets of one type fly as a group in a shape of its own, with room round it (fight-groups.js). A side's groups all look the same way.
+  // Now and then a group leaves for a pass: one wide even curve to its enemy group, by it, and back to its own place; often that one
+  // comes to meet it. In a small fight every fleet is its own group, where it is on the map. Looks only: who is hit stays the game's.
+  const TURN = 1.2;     // rad a second, the hardest a fleet turns; a wide group less
+  const ORBIT = 0.09;   // rad a second the battle turns, a big one slower
   const PASS = { dart: { deep: 0.88, s: 13, turn: 0.55 }, lance: { deep: 0.6, s: 17, turn: 0.95 }, ward: { deep: 0.42, s: 20, turn: 0.4 } };   // how far to the enemy, how long, and how far the line faces it
-  const OUT = 0.22;     // that part of a side's fleets is out on a pass at a time; with one or two fleets nearly always one
-  const lines = new Map(), mid = V();
+  const OUT = 0.24;     // that part of a side's groups starts passes; with one or two nearly always one is out
+  const lines = new Map(), mid = V(); let bands = [], made = 0;
   // the way a team's line looks at its enemies, on the map: it turns only slowly when fleets come and go
   function lineUp(fight, dt) {
-    const by = new Map(); for (const u of fight?.units ?? []) { const t = g.P(u.owner).team, q = by.get(t) ?? { x: 0, y: 0, n: 0, out: 0 }; q.x += u.x; q.y += u.y; q.n++; if (seen.get(u.id)?.pass) q.out++; by.set(t, q); }
+    const by = new Map(); for (const u of fight?.units ?? []) { const t = g.P(u.owner).team, q = by.get(t) ?? { x: 0, y: 0, n: 0 }; q.x += u.x; q.y += u.y; q.n++; by.set(t, q); }
     for (const [t, q] of by) {
       let x = 0, y = 0, n = 0; for (const [o, w] of by) if (o !== t) { x += w.x; y += w.y; n += w.n; } if (!n) { x = fight.x; y = fight.y; n = 1; }
-      const a = Math.atan2(y / n - q.y / q.n, x / n - q.x / q.n), l = lines.get(t); if (!l) lines.set(t, { a, n: q.n, out: q.out });
-      else { l.a += Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)) * (1 - Math.exp(-dt * 0.12)); l.n = q.n; l.out = q.out; }
+      const own = bands.filter((b) => b.team === t), a = Math.atan2(y / n - q.y / q.n, x / n - q.x / q.n), l = lines.get(t) ?? { a }; lines.set(t, l);
+      l.a += Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)) * (1 - Math.exp(-dt * 0.12)); l.n = own.length; l.out = own.filter((b) => b.pass).length;
     }
   }
-  // the enemy a fleet flies at: its own one, the nearest that few others fly at, kept until that one is gone
-  function rival(fight, f, s, aim) {
-    const foes = fight.units.filter((u) => g.hostile(u.owner, f.owner)); if (!foes.length) return null; if (foes.some((u) => u.id === s.foe)) return seen.get(s.foe);
-    const n = new Map(); for (const o of seen.values()) if (o !== s && o.foe != null) n.set(o.foe, (n.get(o.foe) ?? 0) + 1);
-    let best = null, least = 1e9; for (const u of foes) { const w = seen.get(u.id); if (!w) continue; const d = w.base.distanceTo(s.base) + 14 * (n.get(u.id) ?? 0) - (aim.f === u ? 6 : 0); if (d < least) { least = d; best = u.id; } }
-    s.foe = best; return best == null ? null : seen.get(best);
-  }
-  function engage(f, s, aim, dt, fight) {
-    s.e += ((aim ? 1 : 0) - s.e) * (1 - Math.exp(-dt * 0.9));
-    const big = fight?.m || fight?.ms, P = PASS[f.type], line = lines.get(g.P(f.owner).team), face = (line?.a ?? 0) + turned, home = t1.copy(s.base);
-    if (big && s.e > 0.01) { const r = Math.hypot(home.x, home.z), least = (fight.m ? SPACE.monster * 0.62 : SPACE.ms * 0.8) + 2; if (r > 0.1 && r < least) { const k = 1 + (least / r - 1) * s.e; home.x *= k; home.z *= k; } }   // not inside the big one
-    const ahead = face - Math.PI / 2, look = ahead + P.turn; let want = Math.atan2(f.hy, f.hx) + turned, on = 0;   // the battle turns, so forward is across the line to the enemy
-    if (aim && !s.pass && line) {
-      s.rest -= dt; const free = Math.max(1, Math.round(line.n * OUT));
-      if (s.rest <= 0 && line.out < free) { const to = aim.f ? rival(fight, f, s, aim) : null; line.out++; s.pass = { u: 0, foe: aim.f ? s.foe : null, to: V(), s: P.s * Math.max(1, (to?.base ?? mid.set(0, 0, 0)).distanceTo(home) / 45), lift: (f.id % 2 ? 1 : -1) * (big ? 7 : 3.2) }; (to ? s.pass.to.copy(to.base) : mid.set(0, 0, 0)).applyAxisAngle(UP, turned); s.burn = 1; }
+  // Every fleet in the fight has its place in a group and keeps it. One that comes later takes a free place of its type, or starts a group
+  function gather(fight) {
+    const now = new Set(fight?.units.map((u) => u.id)), has = new Set();
+    for (const b of bands) { for (const [i, id] of b.who) if (now.has(id)) has.add(id); else b.who.delete(i); }
+    bands = bands.filter((b) => b.who.size); const fresh = (fight?.units ?? []).filter((u) => !has.has(u.id)); if (!fresh.length) return;
+    const laid = fight.units.length > LAID || bands.some((b) => b.laid), teams = new Map(); for (const u of fresh) { const k = `${g.P(u.owner).team} ${u.type}`; teams.set(k, [...(teams.get(k) ?? []), u]); }
+    const add = (team, type, list, n) => { const kind = made++, at = laid ? shapeOf(type, n, Math.floor(kind * 0.618 * 7)) : [{ x: 0, y: 0, z: 0 }], r = laid ? 6 + Math.max(...at.map((p) => Math.hypot(p.x, p.z))) : 5;
+      bands.push({ id: kind, team, type, laid, at, r, who: new Map(list.map((u, i) => [i, u.id])), base: V(), pos: V(), was0: V(), way: V(), a: 0, bank: 0, e: 0, rest: (kind * 0.618 % 1) * 9, pass: null, foe: null, face: null, ready: false }); };
+    const queue = [];
+    for (const [k, list] of teams) {
+      const team = Number(k.split(' ')[0]), type = k.split(' ')[1]; if (!laid) { for (const u of list) queue.push([team, type, [u], 1]); continue; }
+      for (const b of bands) if (b.laid && b.team === team && b.type === type) for (let i = 0; i < b.at.length && list.length; i++) if (!b.who.has(i)) b.who.set(i, list.shift().id);
+      const all = fight.units.filter((u) => g.P(u.owner).team === team).length, size = groupSize(all), parts = Math.ceil(list.length / size);
+      for (let i = 0, at = 0; i < parts; i++) { const n = Math.ceil((list.length - at) / (parts - i)); queue.push([team, type, list.slice(at, at + n), n, i / parts]); at += n; }
     }
-    if (s.pass) {
-      const q = s.pass; q.u += dt / q.s; const foe = seen.get(q.foe); if (foe) q.to.copy(foe.base).applyAxisAngle(UP, turned);   // (kept as on the map, so it turns along when that one is gone)
-      if (q.u >= 1) { s.pass = null; s.rest = 1 + Math.random() * Math.min(6, line?.n ?? 1); }
-      else {
-        const a = q.u * Math.PI * 2, deep = big && !q.foe ? 0.3 : P.deep, d = t2.copy(q.to).applyAxisAngle(UP, -turned).sub(home), l = Math.max(1, Math.hypot(d.x, d.z)); sideV.set(d.z / l, 0, -d.x / l);
+    if (laid) queue.sort((a, b) => a[4] - b[4]);   // the types mixed from the front to the back
+    for (const q of queue) add(...q);
+    // room for the new ones: each side has its part of the space round the middle, a fight with a big one in the middle all round it
+    const big = fight.m || fight.ms, sides = big ? 1 : Math.max(2, lines.size), wide = Math.max(0, ...bands.map((b) => b.r));
+    for (const b of bands) if (b.laid && b.face == null) {
+      const line = lines.get(b.team).a, near = big ? (fight.m ? SPACE.monster * 0.62 : SPACE.ms * 0.8) + 6 : 12 + wide * (sides > 2 ? 0.9 : 0.5);
+      b.base.copy(findRoom({ out: line + Math.PI, half: big ? Math.PI * (lines.size > 1 ? 0.45 : 0.7) : Math.PI / sides * 0.9, near, r: b.r, taken: bands.filter((o) => o !== b && o.laid && o.face != null).map((o) => ({ x: o.base.x, y: o.base.y, z: o.base.z, r: o.r })), turn: b.id % 7 }));
+      b.face = big ? Math.atan2(-b.base.z, -b.base.x) : line;
+    }
+  }
+  const bandOf = new Map();   // fleet id -> [group, place], made anew each frame
+  // the enemy group a group flies at: its own one, the nearest that few others fly at, kept until that one is gone
+  function rival(b) {
+    const mine = b.lead.owner, foes = bands.filter((o) => g.hostile(o.lead.owner, mine)); if (!foes.length) return null; const had = foes.find((o) => o.id === b.foe); if (had) return had;
+    const n = new Map(); for (const o of bands) if (o !== b && o.foe != null) n.set(o.foe, (n.get(o.foe) ?? 0) + 1);
+    let best = null, least = 1e9; for (const o of foes) { const d = o.base.distanceTo(b.base) + (b.laid ? 40 : 14) * (n.get(o.id) ?? 0); if (d < least) { least = d; best = o; } }
+    b.foe = best?.id ?? null; return best;
+  }
+  const leave = (b, foe, line, home, big) => {   // off on a pass
+    const P = PASS[b.type]; line.out++; b.pass = { u: 0, foe: foe?.id ?? null, to: V(), s: P.s * Math.max(1, (foe?.base ?? mid.set(0, 0, 0)).distanceTo(b.base) / 45) * (1 + b.r / 90), lift: (b.id % 2 ? 1 : -1) * (big ? 7 : 3.2 + b.r * 0.12), off: b.laid && foe ? (b.r + foe.r) * 0.35 : 0 };
+    if (foe) b.pass.to.copy(foe.base); for (const id of b.who.values()) { const s = seen.get(id); if (s) s.burn = 1; }
+  };
+  const turnedBy = (v, a, to) => { const c = Math.cos(a), s = Math.sin(a), x = v.x * c - v.z * s, z = v.x * s + v.z * c; return to.set(x, v.y, z); };   // the way angles on the map go
+  function moveBand(b, fight, dt) {   // moves b.pos and b.a, the middle of a group and the way it faces
+    const f = b.lead, big = fight.m || fight.ms, aim = [...b.who.values()].some((id) => g.F(id).retreat <= 0) ? aimOf(fight, f) : null, P = PASS[b.type], line = lines.get(b.team), face = (b.face ?? line?.a ?? 0) + turned;
+    if (!b.laid) { const q = seen.get(f.id); if (q) b.base.lerp(spot(f.x, f.y, q.y, t1).applyAxisAngle(UP, turned), b.ready ? 1 - Math.exp(-dt * 5) : 1); }   // b.base is kept as on the map, not turned
+    const home = turnedBy(b.base, turned, t1); b.e += ((aim ? 1 : 0) - b.e) * (1 - Math.exp(-dt * 0.9));
+    if (b.laid) { const w = T * 0.16 + b.id * 2.4; home.x += Math.cos(w) * 3.5; home.z += Math.sin(w) * 3.5; home.y += Math.sin(w * 0.7) * 1.8; }   // it never stands quite still
+    if (big && b.e > 0.01 && !b.laid) { const r = Math.hypot(home.x, home.z), least = (fight.m ? SPACE.monster * 0.62 : SPACE.ms * 0.8) + 2; if (r > 0.1 && r < least) { const k = 1 + (least / r - 1) * b.e; home.x *= k; home.z *= k; } }   // not inside the big one
+    const look = face - Math.PI / 2 + P.turn; let want = b.laid ? look : Math.atan2(f.hy, f.hx) + turned, on = 0;   // the battle turns, so forward is across the line to the enemy
+    if (aim && !b.pass && line) {
+      b.rest -= dt;
+      if (b.rest <= 0 && line.out < Math.max(1, Math.round(line.n * OUT))) {
+        const foe = aim.f ? rival(b) : null; leave(b, foe, line, home, big);
+        if (b.laid && foe && !foe.pass && b.id % 3 && foe.lead) { foe.foe = b.id; leave(foe, b, lines.get(foe.team), home, big); foe.pass.u = -0.03; }   // that one comes to meet it
+      }
+    }
+    if (b.pass) {
+      const q = b.pass; q.u += dt / q.s; const foe = q.foe != null ? bands.find((o) => o.id === q.foe) : null; if (foe) q.to.copy(foe.base);
+      if (q.u >= 1) { b.pass = null; b.rest = 1 + Math.random() * Math.min(6, line?.n ?? 1); }
+      else if (q.u > 0) {
+        const a = q.u * Math.PI * 2, deep = big && !foe && q.foe == null ? 0.3 : P.deep, d = turnedBy(q.to, turned, t2).sub(home), l = Math.max(1, Math.hypot(d.x, d.z)); sideV.set(d.z / l, 0, -d.x / l); d.multiplyScalar(Math.max(0.3, 1 - q.off / l));
         home.addScaledVector(d, (0.5 - 0.5 * Math.cos(a)) * deep).addScaledVector(sideV, Math.sin(a) * (3 + l * 0.36)); home.y += Math.sin(a / 2) ** 2 * q.lift; on = Math.min(1, Math.sin(q.u * Math.PI) * 1.8); on *= on * (3 - 2 * on);
       }
     }
-    s.pos.lerp(home, 1 - Math.exp(-dt * (s.pass || s.e > 0.05 ? 3 : 5)));
-    if (dt > 0) s.way.lerp(t2.subVectors(s.pos, s.was0).divideScalar(dt), 1 - Math.exp(-dt * 3)); s.was0.copy(s.pos);
-    if (s.e > 0.05 || s.pass) { const v = Math.hypot(s.way.x, s.way.z), k = Math.min(1, v / 3) * on, x = Math.cos(look) * (1 - k) + (v ? s.way.x / v : 0) * k, z = Math.sin(look) * (1 - k) + (v ? s.way.z / v : 0) * k; want = Math.atan2(z, x); }
-    return want;
+    if (!b.ready) { b.pos.copy(home); b.was0.copy(home); b.a = want; b.ready = true; }
+    b.pos.lerp(home, 1 - Math.exp(-dt * (b.pass || b.e > 0.05 ? 3 : 5)));
+    if (dt > 0) b.way.lerp(t2.subVectors(b.pos, b.was0).divideScalar(dt), 1 - Math.exp(-dt * 3)); b.was0.copy(b.pos);
+    if (b.e > 0.05 || b.pass) { const v = Math.hypot(b.way.x, b.way.z), k = Math.min(1, v / 3) * on, x = Math.cos(look) * (1 - k) + (v ? b.way.x / v : 0) * k, z = Math.sin(look) * (1 - k) + (v ? b.way.z / v : 0) * k; want = Math.atan2(z, x); }
+    turnTo(b, want, dt, TURN / (1 + b.r * (b.laid ? 0.02 : 0)));
+  }
+  function turnTo(s, want, dt, most) {
+    const was = s.a; s.a += Math.max(-most * dt, Math.min(most * dt, Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 1.7))));
+    if (dt > 0) s.bank += (Math.max(-0.7, Math.min(0.7, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3));
+  }
+  function moveBands(fight, dt) {
+    gather(fight); bandOf.clear(); for (const b of bands) { b.lead = g.F(b.who.values().next().value); for (const [i, id] of b.who) bandOf.set(id, [b, b.at[i]]); }
+    for (const b of bands) if (fight) moveBand(b, fight, dt);
+  }
+  // a fleet flies to its place in its group, or, not in the fight, where it is on the map
+  function follow(f, s, dt) {
+    const [b, at] = bandOf.get(f.id) ?? [];
+    if (!b) { s.pass = null; s.pos.lerp(s.base, 1 - Math.exp(-dt * 5)); if (dt > 0) s.way.lerp(t2.subVectors(s.pos, s.was0).divideScalar(dt), 1 - Math.exp(-dt * 3)); s.was0.copy(s.pos); turnTo(s, Math.atan2(f.hy, f.hx) + turned, dt, TURN); return; }
+    turnedBy(at, b.a, t1).add(b.pos); if (s.fresh) s.pos.copy(t1);
+    const far = t2.subVectors(t1, s.pos).length(), go = Math.min(far * (1 - Math.exp(-dt * 8)), 45 * dt); if (far > 1e-6) s.pos.addScaledVector(t2, go / far);   // from the map to its place it flies, it doesn't jump
+    s.way.copy(b.way); s.was0.copy(s.pos); s.pass = b.pass; turnTo(s, b.a, dt, TURN * 1.5); if (b.at.length === 1 || s.fresh) { s.a = b.a; s.bank = b.bank; }
+    turnedBy(at, (b.face ?? 0) - Math.PI / 2, s.base).add(b.base); turnedBy(s.base, turned, s.base);
   }
   function flash(s, c, f) {
     const p = e3.copy(f.flag && s.used !== undefined ? s.flag : s.pos); if (!p.lengthSq()) p.copy(s.pos); dot(p, zero, c, 0.3, 5, 0, 0.8); dot(p, zero, WHITE, 0.16, 2.6);
@@ -289,15 +345,19 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   // whom a fleet shoots at is the same for all of one side and type: asked once a frame, in a big battle that counts
   const aims = new Map(); let inFight = new Set();
   function aimOf(fight, f) { const k = `${g.P(f.owner).team} ${f.type}`; let q = aims.get(k); if (q === undefined) aims.set(k, q = shotAt(g, fight, f)); return q; }
+  // In a big fight a group shoots at the group it flies against (choice): the game lets a whole side shoot at one fleet, right through the battle
+  function targetOf3(f, aim) {
+    const b = bandOf.get(f.id)?.[0]; if (!aim?.f || !b?.laid) return aim; const foe = rival(b); if (!foe) return aim;
+    const all = [...foe.who.values()]; return all.includes(aim.f.id) ? aim : { f: g.F(all[f.id % all.length]) };
+  }
   function fleet(f, fight, dt, lod) {
     const inIt = inFight.has(f), c = colOf(f), pick = fleetOf(f.owner), n = Math.min(f.ships, RULES.cap), col = TEAMS[g.P(f.owner).team].color;
     let s = seen.get(f.id);
-    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, rest: (f.id * 0.618 % 1) * 9, pass: null, foe: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
+    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
     if (inIt !== s.was) { s.was = inIt; if (inIt) s.y = heightOf(f, fight); }
-    s.base.lerp(spot(f.x, f.y, s.y, t1), 1 - Math.exp(-dt * 5)); s.used = T; s.c = c; s.f = f;
-    const aim = inIt && f.retreat <= 0 ? aimOf(fight, f) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
-    const want = engage(f, s, aim, dt, fight), was = s.a;
-    s.a += Math.max(-TURN * dt, Math.min(TURN * dt, Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 1.7)))); if (dt > 0) s.bank += (Math.max(-0.7, Math.min(0.7, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3)); const cos = Math.cos(s.a), sin = Math.sin(s.a);
+    if (!bandOf.has(f.id)) s.base.lerp(spot(f.x, f.y, s.y, t1), 1 - Math.exp(-dt * 5)); s.used = T; s.c = c; s.f = f;
+    const aim = inIt && f.retreat <= 0 ? targetOf3(f, aimOf(fight, f)) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
+    follow(f, s, dt); s.fresh = false; const cos = Math.cos(s.a), sin = Math.sin(s.a);
     // ships the game took since the last frame blow up where they were
     for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85, c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship); }
     // it leaves the line for a pass: its engines full for a moment, and a flash and a ring where there is room for it
@@ -373,6 +433,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   const C2 = new THREE.Color();
 
   // ---------- the camera ----------
+  let reach = 0;   // how far from the middle the groups are
   const view = { yaw: 0, pitch: 0.42, dist: 60, drift: 1, want: 60 };
   const look = V(); let eye = null;   // eye: { fid, t } a fleet looked at
   function camera(dt) {
@@ -393,19 +454,19 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     show(game, fight, who) {
       g = game; me = who; centre = { x: fight.x, y: fight.y }; seen = new Map(); bolts = []; over = dead = 0; won = msSeen = null; monster = { m: fight.m, dir: V(0, 0, 1), t: 1, burst: 0, gap: 0 };
       if (fight.m) monster.kind = fight.m.kind; f3.siege = fight.ms;
-      eye = null; D.aT.fill(0); fresh = DOTS; fx.clear(); lines.clear(); turned = spin = 0; ranked = []; Object.assign(state, { k: 0, shots: 0, booms: 0 });
+      eye = null; D.aT.fill(0); fresh = DOTS; fx.clear(); lines.clear(); turned = spin = 0; ranked = []; bands = []; made = 0; opened = T; lineUp(fight, 0); gather(fight); reach = Math.max(0, ...bands.filter((b) => b.laid).map((b) => Math.hypot(b.base.x, b.base.z) + b.r)); Object.assign(state, { k: 0, shots: 0, booms: 0 });
       // from the side of the line between the two biggest sides, yours on the left; upright from behind yours, which fills the height
       const sides = sidesOf(g, fight), mine = g.P(me).team, first = sides.some((s) => s.team === mine) ? mine : sides[0].team, own = fight.units.filter((f) => g.P(f.owner).team === first);
       let x = 0, y = 0; for (const f of own) { x += f.x - fight.x; y += f.y - fight.y; } if (!own.length) { x = -(fight.units[0].x - fight.x); y = -(fight.units[0].y - fight.y); }
       stage.fit(); const a = Math.hypot(x, y) > 1 ? Math.atan2(y, x) : 0;
-      Object.assign(view, { yaw: stage.height > stage.width ? a - 0.2 : a - Math.PI / 2 + 0.25, pitch: stage.height > stage.width ? 0.5 : 0.36, want: Math.max(fight.m ? 62 : fight.ms ? 54 : 44, Math.max(...fight.units.map((f) => Math.hypot(f.x - fight.x, f.y - fight.y))) * SPACE.unit * (fight.units.length > 20 ? 1.25 : 0.95)), drift: 1 }); view.dist = view.want;
+      Object.assign(view, { yaw: stage.height > stage.width ? a - 0.2 : a - Math.PI / 2 + 0.25, pitch: stage.height > stage.width ? 0.5 : 0.36, want: Math.max(fight.m ? 62 : fight.ms ? 54 : 44, reach ? Math.min(330, reach * 1.15) : Math.max(...fight.units.map((f) => Math.hypot(f.x - fight.x, f.y - fight.y))) * SPACE.unit * 0.95), drift: 1 }); view.dist = view.want;
       sky();
     },
     frame(dt, fight, gap = 0) {
       if (!g || stage.lost) return;
       if (fight) { if (over) { over = dead = 0; won = null; } monster.m = fight.m; f3.siege = fight.ms; const k = 1 - Math.exp(-dt * 2.5); centre.x += (fight.x - centre.x) * k; centre.y += (fight.y - centre.y) * k; }   // (online the game can be loaded afresh)
       T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details() > 0; Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
-      spin += ((fight?.units.length ? ORBIT : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
+      spin += ((fight?.units.length ? ORBIT / Math.max(1, reach / 90) : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
       boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
       inFight = new Set(fight?.units); aims.clear();
       const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (inFight.has(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && (headed(fight, f) || fight.foes?.includes(f))) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
@@ -414,7 +475,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
         centre.x += (q.x - centre.x) * k; centre.y += (q.y - centre.y) * k;
       }
       let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 && !isFine ? 1 : 0; crowd = Math.max(0, Math.min(1, (ships - 160) / 740)); state.crowded = ships > 1200;
-      for (const f of near) fleet(f, fight, dt, lod);
+      moveBands(fight, dt); for (const f of near) fleet(f, fight, dt, lod);
       rank();
       if (monster.m) beast({ ...monster.m, kind: monster.kind }, fight, dt); else if (f3.siege) mothership(f3.siege, fight, dt);
       for (const [id, s] of seen) if (s.used !== T) {   // beaten or home: gone in a streak
@@ -433,7 +494,8 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       send(); fx.send(); camera(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
     },
     end(kind, team = null) { won = team; if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
-    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z })),
+    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null })),
+    groups: () => bands.map((b) => ({ id: b.id, team: b.team, type: b.type, n: b.who.size, laid: b.laid, r: b.r, out: !!b.pass, x: b.pos.x, y: b.pos.y, z: b.pos.z, bx: b.base.x, by: b.base.y, bz: b.base.z })),
     labels() {
       const out = []; if (!stage.width) return out;
       for (const [fid, s] of seen) { t1.copy(s.pos).setY(s.pos.y + 3.4).project(cam); if (t1.z > 1 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) continue; out.push({ fid, pid: s.f.owner, ships: s.f.ships, team: g.P(s.f.owner).team, x: (t1.x + 1) / 2 * stage.width, y: (1 - t1.y) / 2 * stage.height, near: cam.position.distanceTo(s.pos) }); }
