@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Relic dealer's workshop</title>
+<!--
+  The workshop of Relic dealer (docs/relic.md): every invented thing and customer can be played, what is kept and sent comes back
+  the same and nothing broken gets in, the own things turn up in a day; then the page games/relic-workshop.html with simulated
+  touches: Invent, change, Try it (a whole deal in the shop), a customer, Share, Delete. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="The workshop"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, tap, until as look, wait, frameErrors, keepStorage, seeded } from './test-touch.js';
+import { GOODS, PEOPLE, TOPICS, TONES, DEALER } from '../games/relic/words.js';
+import { plan, tryOut, faceAt, RULE } from '../games/relic/rules.js';
+import { KINDS } from '../games/relic/forge.js';
+import { makeGood, dropGood } from '../games/relic/goods.js';
+import { newGood, newPerson } from '../games/relic/ideas.js';
+import { KEEP, LONG, loadMade, putIn, tidyGood, tidyPerson, textOf, readText, castFor } from '../games/relic/made.js';
+const until = (fn, ms = 150000) => look(fn, ms); // GitHub's machines have no graphics chip: a character takes its time
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), none = { goods: {}, people: {} };
+try {
+  localStorage.removeItem(KEEP); const before = JSON.stringify([GOODS, PEOPLE]);
+  section('ideas');
+  const things = Array.from({ length: 300 }, (_, i) => newGood(seeded(i))), folk = Array.from({ length: 300 }, (_, i) => newPerson(seeded(i)));
+  check('300 invented things: each whole, nothing cut or left open, all kinds among them', things.every((g) => same(tidyGood(g), g) && !JSON.stringify(g).includes('{w}')) && new Set(things.map((g) => g.look.kind)).size === Object.keys(KINDS).length, JSON.stringify(things.find((g) => !same(tidyGood(g), g))));
+  check('hardly two alike', new Set(things.map((g) => JSON.stringify([g.tales, g.answers]))).size === 300);
+  check('300 invented customers: each whole, never asking for what they are tired of', folk.every((p) => same(tidyPerson(p), p)), JSON.stringify(folk.find((p) => !same(tidyPerson(p), p))));
+  { const bad = []; for (const kind of Object.keys(KINDS)) for (const [tall, wide] of [[0, 1], [0.5, 0.5], [1, 0]]) { GOODS['my-x'] = { ...newGood(seeded(3), kind), mine: true }; Object.assign(GOODS['my-x'].look, { tall, wide }); const g = makeGood('my-x'), b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()); if (Math.abs(b.min.y) > 0.05 || s.y > 2.3 || s.y < 0.5 || s.x > 2.3 || s.z > 2.3) bad.push(`${kind} ${s.x.toFixed(2)} ${s.y.toFixed(2)} ${s.z.toFixed(2)}`); dropGood(g); } delete GOODS['my-x'];
+    check('every kind has a model that stands on the plate and fits it, also at its tallest and widest', !bad.length, bad.join()); }
+
+  section('kept and sent');
+  const made = { goods: { 'my-a': things[1], 'my-b': things[2] }, people: { grimm: folk[1], captain: folk[2] } };
+  check('sent as text and read again: the same, also with words around it', same(readText(`Look at this:\n${textOf(made)}\nHave fun`), made));
+  check('no text, somebody else\'s text or half a text: nothing', ['', 'hello', '{}', '{"relic":1}', textOf(made).slice(0, 200)].every((x) => readText(x) === null));
+  { const g = structuredClone(things[1]), x = (fn) => { const c = structuredClone(g); fn(c); return tidyGood(c); };
+    check('a broken thing does not get in', [(c) => { c.look.kind = 'constructor'; }, (c) => { c.look.a = 'red;}'; }, (c) => { delete c.answers.charm; }, (c) => { c.tales = {}; }, (c) => { c.name = ' '; }].every((f) => x(f) === null) && [null, 5, 'x', []].every((v) => tidyGood(v) === null && tidyPerson(v) === null));
+    const long = x((c) => { c.doubt = 'x'.repeat(999); c.worth = 1e9; c.look.tall = -4; }); check('and what is too long or too much is cut', long.doubt.length === LONG && long.worth === 99 && long.look.tall === 0);
+    check('Ivan is no customer, and strange keys are left out', !castFor().includes(DEALER) && readText(textOf({ goods: { __x: g, 'my-ok': g }, people: { [DEALER]: folk[1], nobody: folk[1] } })) && Object.keys(readText(textOf({ goods: { __x: g, 'my-ok': g }, people: { [DEALER]: folk[1], nobody: folk[1] } })).goods).join() === 'my-ok' && !Object.keys(readText(textOf({ goods: { 'my-ok': g }, people: { [DEALER]: folk[1], nobody: folk[1] } })).people).length); }
+  check('the raiders are customers only where their models are: not in the app', castFor({}).includes('grimm') && !castFor({ Android: {} }).includes('grimm') && castFor({ Android: {} }).includes('captain'));
+  putIn(made); let own = 0, came = 0, wrong = 0; for (let i = 0; i < 200; i++) { const p = plan(seeded(i)); if (p.some((c) => GOODS[c.good].mine)) own++; if (p.slice(0).some((c) => PEOPLE[c.who].mine)) came++; if (p.length !== RULE.count || p[0].who !== 'doge' || new Set(p.map((c) => c.good)).size !== p.length || new Set(p.map((c) => c.who)).size !== p.length || p.some((c) => !GOODS[c.good].tales[c.ask.topic])) wrong++; }
+  check('in 200 days: the own things and customers turn up, and every day still works', own > 150 && came === 200 && !wrong, `${own} ${came} ${wrong}`);
+  check('Try it: that thing with someone who loves one of its tales, that customer with a thing they love', ['my-a', 'grimm'].every((k) => { const [c] = tryOut(k); return (c.good === k || c.who === k) && GOODS[c.good].tales[c.ask.topic]; }) && tryOut('nothing') === null);
+  putIn(none); check('taken out again: the game is as it was', JSON.stringify([GOODS, PEOPLE]) === before);
+  localStorage.setItem(KEEP, '{broken'); check('something unreadable kept: nothing made, no error', same(loadMade(), none)); localStorage.removeItem(KEEP);
+
+  section('the page, with touches');
+  const W = () => frame.contentWindow, S = () => W().__workshop, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (s) => d().querySelector(s), kept = () => { S().flush(); return JSON.parse(localStorage.getItem(KEEP)); };
+  const open = async (url, ready) => { frame.src = url; await wait(200); return until(ready); }, type = (f, text) => { f.focus(); f.value = text; f.dispatchEvent(new (W().Event)('input', { bubbles: true })); f.blur(); };
+  check('it opens, nothing made yet, nothing to try or delete', await open('../games/relic-workshop.html?px=0.5', () => S()?.ready || S()?.error) && !S().error && $('try').disabled && $('gone').disabled && $('list').textContent.includes('Invent'), S()?.error);
+  await tap($('roll')); const key = S().on.goods, g = () => S().made.goods[key];
+  check('Invent: a whole thing, on the counter, kept', !!tidyGood(g()) && await until(() => S().shop.good?.name === key) && kept().goods[key].name === g().name && $('name').textContent === g().name);
+  await tap(one('[data-key="teapot"]')); check('another kind: its words follow, it stands there', g().look.kind === 'teapot' && Object.values(g().tales).every((l) => l.length > 5) && KINDS.teapot.names.includes(g().name) && $('name').textContent === g().name);
+  { const old = S().shop.good; await tap(one('[data-which="a"] button:nth-child(5)')); check('a colour: the thing is painted again', await until(() => S().shop.good !== old) && kept().goods[key].look.a === g().look.a && one('[data-which="a"] .on') === one('[data-which="a"] button:nth-child(5)')); }
+  type($('f-name'), '  My   <b>holy</b> pot '); check('a name typed in: kept as words, in the row and over the picture', g().name === 'My <b>holy</b> pot' && $('name').textContent === g().name && one('#list .on').textContent === g().name && !d().querySelector('#list b, #name b'));
+  type($('f-name'), '   '); check('left empty: the last name comes back', $('f-name').value === 'My <b>holy</b> pot' && g().name === $('f-name').value);
+  await tap(one('[data-key="boot"]')); check('another kind again: the typed name stays, the doubt is a new one', g().name.includes('holy') && g().look.kind === 'boot');
+  await tap(one('[data-part="tales"]')); { const a = Object.keys(g().tales), line = $('f-tale0').value; await tap($('r-tale0')); const b = $('f-tale0').value; check('the die gives another tale', b !== line && g().tales[a[0]] === b); await tap($('t-0')); const c = Object.keys(g().tales); check('a tap on its sign: about something else, a tale that fits, still three', c.length === 3 && c[0] !== a[0] && !a.includes(c[0]) && TOPICS[c[0]] && g().tales[c[0]] === $('f-tale0').value); }
+  { const f = $('f-tale0'); check('every line of a tale shows', f.scrollHeight <= f.clientHeight + 4, `${f.scrollHeight} ${f.clientHeight}`); }
+  await tap(one('[data-part="answers"]')); type($('f-charm'), 'Because I say so!'); check('an answer typed in is kept', kept().goods[key].answers.charm === 'Because I say so!');
+  await tap($('share')); check('Share: everything as text', same(readText($('text').value).goods[key], g()));
+  { const more = { goods: { 'my-new': things[7] }, people: {} }; $('text').value = 'nonsense'; await tap($('add')); check('Add with nonsense: it says so, nothing changes', $('tip').classList.contains('bad') && Object.keys(S().made.goods).length === 1); $('text').value = textOf(more); await tap($('add')); check('Add with somebody else\'s: it is in the row', Object.keys(S().made.goods).length === 2 && !!one('[data-key="my-new"]') && !S().sharing); }
+  await tap(one('[data-key="my-new"]')); await tap($('gone')); check('Delete asks once more', S().made.goods['my-new'] && $('gone').textContent.trim() === 'Sure?'); await tap($('gone')); check('then it is gone, the other one is open', !S().made.goods['my-new'] && S().on.goods === key && !kept().goods['my-new']);
+
+  section('a customer');
+  await tap(one('[data-tab="people"]')); check('the first one is somebody new, their face in the picture', !PEOPLE[S().on.people] && await until(() => S().shop.buyer?.id === S().on.people));
+  await tap($('roll')); const who = S().on.people, p = () => S().made.people[who]; check('Invent: they are a customer now', !!tidyPerson(p()) && !!kept().people[who] && !!one('#list .on i'));
+  { const cold = p().cold, a = p().asks[0].topic; await tap(one(`#panel .vw-pick [data-key="${a}"]`)); check('tired of what they asked for: they ask for something else', p().cold === a && p().asks.every((x) => x.topic !== a) && p().asks[0].topic !== p().asks[1].topic && cold !== a); }
+  { const s = p().sees; await tap(d().querySelectorAll('#panel .vw-dots')[0].querySelector(`[data-key="${s}"]`)); check('fall for what they saw through: the two change places', p().falls === s && p().sees !== s); }
+  await tap(one('[data-part="face"]')); { const i = one('#panel input'), at = async (v, mood) => { i.value = v; i.dispatchEvent(new (W().Event)('input')); return until(() => S().shown.mood === mood); }; check('slide the price: they smile, and over their limit they are angry', faceAt(p().face, 0.2).mood === 'joy' && await at(0.2, 'joy') && await at(1.3, 'anger')); }
+  await tap(one('#list [data-key="captain"]')); check('one from the game, as he is, not changed by looking', await until(() => S().shop.buyer?.id === 'captain') && !S().made.people.captain && $('gone').disabled && S().shop.made.size === 1);
+  await tap(one('[data-part="says"]')); type($('f-sold'), 'Fine.'); check('one line changed: the others stay his', p() && S().made.people.captain.sold === 'Fine.' && S().made.people.captain.high === PEOPLE.captain.high); await tap($('gone')); await tap($('gone')); check('Reset: as in the game', !S().made.people.captain && $('f-sold').value === PEOPLE.captain.sold);
+
+  section('Try it');
+  await tap(one('[data-tab="goods"]')); await wait(200); const board = localStorage.getItem('dotface:board:relic'); frame.contentWindow.__old = true; await tap($('try'));
+  const R = () => W().__relic, at = (s) => until(() => R()?.stage === s), url = () => W().location;
+  check('the shop opens with this thing', await until(() => url().pathname.endsWith('/relic.html') && R()) && url().search.includes(key));
+  await open(`../games/relic.html?try=${key}&voice=0&quick=1&px=0.5`, () => R()?.stage === 'tale' || R()?.error);
+  check('one customer walks in and the own tales are there to tell', R().day.count === 1 && R().day.deal.good === key && Object.values(kept0().tales).every((l) => $('dock').textContent.includes(l)), R().error);
+  await tap(one(`.line[data-key="${R().day.deal.ask.topic}"]`)); await at('doubt'); check('the typed answer is one of the three', $('dock').textContent.includes('Because I say so!')); await tap(one('.line[data-key="charm"]')); await at('price'); R().day.setPrice(R().day.deal.limit * 0.8); await tap($('sell'));
+  check('sold', await at('result') && R().day.total > 0); await tap($('next'));
+  check('then back to the workshop or again, and it counts for nothing', await at('end') && !!$('workshop') && !!$('again') && localStorage.getItem('dotface:board:relic') === board);
+  await tap($('workshop')); check('Workshop: this thing is open there', await until(() => S()?.ready && S().on.goods === key));
+  await open('../games/relic.html?voice=0&quick=1&px=0.5', () => R()?.stage === 'title' || R()?.error); check('the title card of the game has the key to it', !!$('workshop') && !!$('play') && R().day.count === RULE.count);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+  function kept0() { return JSON.parse(localStorage.getItem(KEEP)).goods[key]; }
+} catch (e) { check('the test ran to its end', false, e.stack ?? e.message); } finally { frame.src = 'about:blank'; await wait(300); restore(); t.done(); }
+</script>

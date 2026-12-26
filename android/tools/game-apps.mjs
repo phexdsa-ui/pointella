@@ -3,6 +3,7 @@
 // android/games/build.gradle.kts and its lines in .github/workflows/android-overlay.yml; tests/check-lists.mjs names what is missing.
 //
 //   GAME_APPS[id]   { name, page, release, apk, files, bundles, about, module }
+//     pages     more pages the first one links to
 //     module    its Android module when it is not a flavour of android/games
 //     files     what the page loads by a name built at run time, from the repo's top (* inside a folder): models, pictures, sounds.
 //               Its scripts, style sheets and fonts are found by themselves: appFiles follows every import
@@ -51,7 +52,7 @@ export const GAME_APPS = {
     ],
   },
   relic: {
-    name: 'Relic Dealer', page: 'games/relic.html', release: 'relic-dealer', apk: 'pointella-relic.apk',
+    name: 'Relic Dealer', page: 'games/relic.html', pages: ['games/relic-workshop.html'], release: 'relic-dealer', apk: 'pointella-relic.apk',
     about: 'Ivan sells junk as ancient treasure: bluff your customers through the day.',
     files: ['media/music/chill.mp3', 'src/chars/moves/more.bin', ...sellers.flatMap((id) => [...person(id), ...said(id)])],
     bundles: [
@@ -79,7 +80,7 @@ function styles(root, page) {
 }
 
 export function appFiles(root, id) {
-  const A = GAME_APPS[id], { missing, files } = checkWeb(root, [A.page]);
+  const A = GAME_APPS[id], pages = [A.page, ...(A.pages ?? [])], { missing, files } = checkWeb(root, pages);
   if (missing.length) throw new Error(`${id}: ${missing.map((m) => `${m.file} (wanted by ${m.by})`).join(', ')}`);
   const named = A.files.flatMap((f) => {
     if (!f.includes('*')) return [f];
@@ -87,7 +88,7 @@ export function appFiles(root, id) {
     if (!hit.length) throw new Error(`${id}: nothing is ${f}`);
     return hit.map((n) => `${dir}/${n}`);
   });
-  const all = [...new Set([A.page, ...files, ...styles(root, A.page), ...named])].sort(), gone = all.filter((f) => !existsSync(join(root, f)));
+  const all = [...new Set([...pages, ...files, ...pages.flatMap((p) => styles(root, p)), ...named])].sort(), gone = all.filter((f) => !existsSync(join(root, f)));
   if (gone.length) throw new Error(`${id}: not in the repo: ${gone.join(', ')}`);
   return all;
 }

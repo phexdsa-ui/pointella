@@ -137,6 +137,18 @@ try {
   await sizes('buildings', boxesApart);
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
 
+  section('the relic workshop');
+  { const kept = localStorage.getItem('pointella.relic.made'); localStorage.removeItem('pointella.relic.made');
+    check('it loads', await open('games/relic-workshop.html?px=0.5', () => W().__workshop?.ready));
+    await sizes('nothing made yet', boxesApart);
+    await tap(d().getElementById('roll')); await sizes('a piece of junk', boxesApart);
+    for (const part of ['tales', 'answers']) { await tap(d().querySelector(`[data-part="${part}"]`)); await sizes(`its ${part}`, boxesApart); }
+    await tap(d().getElementById('share')); await sizes('sharing', boxesApart);
+    await tap(d().querySelector('[data-tab="people"]')); await tap(d().getElementById('roll')); await sizes('a customer', boxesApart);
+    for (const part of ['face', 'says']) { await tap(d().querySelector(`[data-part="${part}"]`)); await sizes(`a customer's ${part}`, boxesApart); }
+    W().__workshop.flush(); const e = frameErrors(frame); check('no errors', !e.length, e.join(' | '));
+    frame.src = 'about:blank'; await wait(300); if (kept == null) localStorage.removeItem('pointella.relic.made'); else localStorage.setItem('pointella.relic.made', kept); }
+
   section('cards');
   check('it loads', await open('games/cards.html', () => W().__cards?.shown));
   await sizes('cards', boxesApart);
