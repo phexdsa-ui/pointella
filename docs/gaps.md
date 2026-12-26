@@ -35,8 +35,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
   engine flames, streaks and smoke (2026-12-25: "its smooth"; the fps field is newer). On it 4 x 100 fleets run at 38 fps and 4 x 300 at 4 to 5 (Phex, 2026-12-26, before the groups and the faster rules).
-  Not seen on a phone yet: the groups with room between them, the new setup, finer ships at All, and the fps of all that. Confirm its choices: Huge and Giant (100, 300), hit
-  points up to 30x, no motherships or monsters in it.
+  Not seen on a phone yet: the groups with room between them, the new setup, finer ships at All, fleets of the whole faction, and the fps of all that. Confirm its choices: Huge and Giant (100, 300), hit
+  points up to 30x, no monsters in it, motherships only as a look (Whole faction, off to begin with).
 - Fights in the game in 3D ([lms/battles.md](lms/battles.md)): Fortify, Double, the speed buttons, sending new fleets once yours are gone and the
   treasure as the prize are not tried on a phone or online. Confirm: the words at the end, and that a free fleet's speed button sends it.
 - Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a

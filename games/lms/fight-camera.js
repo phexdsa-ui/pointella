@@ -10,7 +10,7 @@
 //
 //   const c = createFightCamera({ cam, size, world })
 //     size(): { width, height } CSS px     world: what there is to see, all in the view's own space:
-//       middle(to)     the middle of the fleets        fleets()   [{ fid, pos, a, way, team, group, heat, flag, target }]   target: where the one is it shoots at, or null
+//       middle(to)     the middle of the fleets        fleets()   [{ fid, pos, a, way, team, group, heat, flag, lead, target }]   lead: with a mothership; target: where the one is it shoots at, or null
 //       groups()       [{ id, pos, a, r, out, fid }]     big()      the monster or the mothership in the middle is so wide, else 0
 //       reach()        how far out the groups are
 //   c.start({ yaw, pitch, want })       another fight, the flight in begins
@@ -21,6 +21,7 @@
 //   c.grab(x, y)                        a finger or a pinch begins there: how far away that spot is
 //   c.follow(fid)                       null: no more
 //   c.setFlat(on)  c.pick(x, y)         the fleet at that spot of the screen, or null
+//   c.rest(on)                          the fight is over: all who are left in the picture, no shots
 //   c.view, c.look, c.mode, c.flat, c.fid, c.shot, c.subject (the fleet it shows)   c.idle: seconds since the last touch; c.auto = false: no cinema (tests)
 import * as THREE from 'three';
 
@@ -39,7 +40,8 @@ export function createFightCamera({ cam, size, world }) {
   let mode = 'free', flat = false, fingers = 0, idle = 0, home = { yaw: 0, pitch: 0.4, want: 60 }, first = true;
   let tilt = null;                 // { pitch }: it glides to that pitch, until a finger tilts it
   let F = null, depth = null;      // F: the fleet followed { fid, team, group, turned: your own turn on top, t: seconds }; depth: how far the pinched spot is
-  let shot = null, from = null, tried = [];
+  let shot = null, from = null, tried = [], resting = false;   // resting: the result is on the screen, no shots, just slowly round who is left
+  const wide = (f) => (f?.lead ? 1.45 : 1);   // one with a mothership needs more room
   const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const room = () => { const { width: w, height: h } = size(); return h > w ? Math.min(1.95, 1.05 * h / Math.max(1, w)) : 1; };   // upright the picture is narrow: further away
   const most = () => Math.max(400, fit(1) * 1.15);   // out until all of it is in the picture (Phex: "maximum zoom doesnt show all")
@@ -81,7 +83,7 @@ export function createFightCamera({ cam, size, world }) {
   }
   function pan(dx, dy) {   // along the battle's plane, the spot stays under the finger
     touched(); if (F) follow(null);   // you go somewhere else
-    const { height: h } = size(), far = depth ?? view.dist * room(), px = 2 * far * Math.tan(cam.fov * Math.PI / 360) / h, c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy * px / Math.max(0.4, Math.sin(Math.abs(view.pitch)));
+    const { height: h } = size(), far = depth ?? view.dist * room(), px = 2 * far * Math.tan(cam.fov * Math.PI / 360) / h * (cam.view?.enabled ? cam.view.height / cam.view.fullHeight : 1), c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy * px / Math.max(0.4, Math.sin(Math.abs(view.pitch)));
     offTo.x += s * -dx * px - c * v; offTo.z += -c * -dx * px - s * v; keep();
   }
   function zoom(k, x = null, y = null) {   // to the spot at x, y: it stays where it is on the screen
@@ -96,7 +98,7 @@ export function createFightCamera({ cam, size, world }) {
   function follow(fid) {
     touched(); if (fid == null) { if (F) free(); return; }
     const f = world.fleets().find((q) => q.fid === fid); if (!f) return;
-    const was = F; mode = 'follow'; F = { fid, team: f.team, group: f.group, turned: 0, t: 0 }; if (!was) { view.want = Math.min(view.want, flat ? 60 : FOLLOW.dist); if (!flat) tilt = { pitch: FOLLOW.pitch }; }
+    const was = F; mode = 'follow'; F = { fid, team: f.team, group: f.group, turned: 0, t: 0 }; if (!was) { view.want = Math.min(view.want, flat ? 60 : FOLLOW.dist * wide(f)); if (!flat) tilt = { pitch: FOLLOW.pitch }; }
     last.copy(f.pos);
   }
   function setFlat(on) { if (on === flat) return; touched(); flat = on; if (on && !F) { view.want = fit(1); offTo.set(0, 0, 0); } tilt = { pitch: on ? TOP : home.pitch }; if (!on && F) F.turned = 0; }
@@ -128,9 +130,9 @@ export function createFightCamera({ cam, size, world }) {
 
   // ---------- the shots, while nobody steers ----------
   // how far away that part of the fleets is in the picture, whichever way it is held
-  function fit(part) {
+  function fit(part, least = 30) {
     const { width: w, height: h } = size(), far = world.fleets().map((f) => f.pos.distanceTo(mid)).sort((a, b) => a - b), r = far.length ? far[Math.floor((far.length - 1) * part)] + 5 : 0;
-    return Math.max(30, r / (Math.tan(cam.fov * Math.PI / 360) * Math.min(1, w / Math.max(1, h)) * room() * 0.86));
+    return Math.max(least, r / (Math.tan(cam.fov * Math.PI / 360) * Math.min(1, w / Math.max(1, h)) * room() * 0.86));
   }
   const spot = V();   // the leading fleet of a group, or up to that far towards the others behind it: the camera shows this one and its target
   function near(b, f, back) { if (!f) { spot.copy(b.pos); return; } t2.subVectors(b.pos, f.pos); const l = t2.length(); spot.copy(f.pos).addScaledVector(t2, l > 0.1 ? Math.min(back, l) / l : 0); }
@@ -145,13 +147,13 @@ export function createFightCamera({ cam, size, world }) {
     wide: { s: 8, pick: () => ({ far: fit(0.8) }), at: (q, u, p) => { p.look.copy(mid); p.yaw = home.yaw - 0.25 + u * 0.5; p.pitch = clamp(home.pitch + 0.12 - u * 0.14, 0.2, 1); p.dist = q.far * (1.04 - 0.18 * u); } },
     // along a group, low, up to the fleet that leads it, behind it the one that shoots at
     along: { s: 9, pick: () => { const g = best(world.groups().filter((b) => b.fid != null), (b) => b.r + (b.out ? 0 : 4)); return g && { gid: g.id, side: Math.random() < 0.5 ? 1 : -1 }; },
-      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 6 * (1 - u)); aim(q, p, spot, b.a, f?.target, 14 + b.r * 0.3, u - 0.5); p.pitch = 0.2 + 0.08 * u; } },
+      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 6 * (1 - u)); aim(q, p, spot, b.a, f?.target, (14 + b.r * 0.3) * wide(f), u - 0.5); p.pitch = 0.2 + 0.08 * u; } },
     // close behind a group on its way to the enemy
     attack: { s: 8, pick: () => { const g = best(world.groups().filter((b) => b.out && b.fid != null), (b) => b.r); return g && { gid: g.id, side: Math.random() < 0.5 ? 1 : -1 }; },
-      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 3); aim(q, p, spot, b.a, f?.target, 17 + b.r * 0.3, 0.7 - 0.9 * u); p.pitch = 0.26; } },
+      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 3); aim(q, p, spot, b.a, f?.target, (17 + b.r * 0.3) * wide(f), 0.7 - 0.9 * u); p.pitch = 0.26; } },
     // where the most ships blow up, best a flagship's fleet, and whom it shoots at
     fire: { s: 7, pick: () => { const f = best(world.fleets().filter((q) => q.heat > 0.4), (q) => q.heat * (q.flag ? 1.6 : 1)); return f && { fid: f.fid, spot: f.pos.clone(), side: Math.random() < 0.5 ? 1 : -1 }; },
-      at: (q, u, p) => { const f = world.fleets().find((o) => o.fid === q.fid); if (f) q.spot.copy(f.pos); aim(q, p, q.spot, f?.a ?? q.head ?? 0, f?.target, 18 - 3 * u, 0.9 * u - 0.4); if (f) q.head = f.a; p.pitch = 0.3 - 0.06 * u; } },
+      at: (q, u, p) => { const f = world.fleets().find((o) => o.fid === q.fid); if (f) q.spot.copy(f.pos); aim(q, p, q.spot, f?.a ?? q.head ?? 0, f?.target, (18 - 3 * u) * wide(f), 0.9 * u - 0.4); if (f) q.head = f.a; p.pitch = 0.3 - 0.06 * u; } },
     // the monster or the mothership from below
     big: { s: 8, pick: () => (world.big() ? { yaw: view.yaw } : null), at: (q, u, p) => { p.look.set(0, 0, 0); p.yaw = q.yaw + 0.3 + u * 0.7; p.pitch = 0.1 + 0.16 * u; p.dist = world.big() * (1.5 - 0.2 * u); } },
   };
@@ -174,12 +176,13 @@ export function createFightCamera({ cam, size, world }) {
 
   const c = {
     view, look, auto: true, get mode() { return mode; }, get flat() { return flat; }, get fid() { return F?.fid ?? null; }, get shot() { return shot?.name ?? null; }, get subject() { return mode === 'follow' ? F.fid : mode === 'cinema' && shot && shot.t > FLY ? shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid ?? null : null; }, get idle() { return idle; }, set idle(v) { idle = v; },
-    start(o) { home = { ...o }; Object.assign(view, o, { dist: o.want, drift: 1 }); mode = 'free'; F = shot = from = tilt = depth = null; tried = []; fingers = 0; first = true; idle = IDLE - 2; off.set(0, 0, 0); offTo.set(0, 0, 0); if (flat) view.pitch = TOP; },
+    start(o) { home = { ...o }; Object.assign(view, o, { dist: o.want, drift: 1 }); mode = 'free'; F = shot = from = tilt = depth = null; tried = []; resting = false; fingers = 0; first = true; idle = IDLE - 2; off.set(0, 0, 0); offTo.set(0, 0, 0); if (flat) view.pitch = TOP; },
     move(dt, k = 1, spin = 0) {
       world.middle(t1); if (first) mid.copy(t1); else mid.lerp(t1, soft(dt, 1.5)); first = false;
       home.yaw += spin * dt; view.yaw += spin * dt;   // along with the battle: the sides stay where they are on the screen, the sky goes by
       if (k >= 1 && !fingers) idle += dt;
-      if (mode === 'free' && !flat && c.auto && !fingers && idle > IDLE && k >= 1 && !still()) { mode = 'cinema'; shot = null; tilt = null; }
+      if (resting && view.drift && world.fleets().length) { view.want = fit(1, 17) * 0.75; if (!flat && !still()) view.yaw += dt * 0.05; }
+      if (mode === 'free' && !resting && !flat && c.auto && !fingers && idle > IDLE && k >= 1 && !still()) { mode = 'cinema'; shot = null; tilt = null; }
       if (tilt) { view.pitch += (tilt.pitch - view.pitch) * soft(dt, 4); if (Math.abs(tilt.pitch - view.pitch) < 0.002) { view.pitch = tilt.pitch; tilt = null; } }
       if (mode === 'cinema') cinema(dt, spin);
       else {
@@ -190,6 +193,7 @@ export function createFightCamera({ cam, size, world }) {
       place(ease(k));
     },
     hold(n) { fingers = n; if (!n) depth = null; if (n) touched(); }, grab(x, y) { depth = deepAt(x, y); },
+    rest(on) { resting = on; if (on) { free(); offTo.set(0, 0, 0); view.drift = 1; if (!flat) tilt = { pitch: 0.36 }; } },
     orbit, pan, zoom, twist, tilt: lean, dive, follow, setFlat, pick: (x, y) => pick(x, y)?.fid ?? null, spot: (x, y) => at(x, y, deepAt(x, y), V()), onScreen,
   };
   return c;

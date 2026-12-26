@@ -15,6 +15,8 @@
     - finer ships: a slider, all big ones first; they come into a running fight, as many as set
     - every side flies in groups of one type with room round each; a group stays together
     - fleets hold formation, pass their enemy in even curves, and keep their places when one dies
+    - fleets of one kind or of all ships of a faction, a mothership ahead of each side
+    - the result never lies on the ships
     - nothing overlaps at six sizes
 -->
 <style>
@@ -104,13 +106,15 @@ try {
   { const was = ns(), me = JSON.stringify(S.sides[0]); await tap($('#chance'), { win }); check('Random: other rivals, each its own colour, as many fleets as set; you stay', teams() === 4 && ns() === was && JSON.stringify(S.sides[0]) === me); }
 
   await tap($('#optKey'), { win }); check('Options: hit points and finer ships, ten times and all big ones to begin with', seen($('#options')) && S.hp === 10 && $('#hpN').textContent === '10x' && S.fine === 33 && $('#fineN').textContent === 'All big ones' && $('#life .mk [data-v="10"]').classList.contains('on'));
+  const crew = (id) => $(`#crew [data-crew="${id}"]`); check('…and fleets of one kind of ship', !S.whole && crew('one').classList.contains('on') && !crew('all').classList.contains('on'));
+  await tap(crew('all'), { win }); check('Whole faction', S.whole && crew('all').classList.contains('on') && !crew('one').classList.contains('on'));
   await word('#life', 30); check('30x', S.hp === 30); move('#life', 0); check('1x: as in the game', S.hp === 1 && $('#hpN').textContent === '1x'); await tap($('.head h1'), { win }); check('a tap elsewhere shuts them', !seen($('#options')));
-  const kept = JSON.stringify(S.sides); await openSim(); check('it is all there again next time', JSON.stringify(S.sides) === kept && S.hp === 1 && S.fine === 33); check('no Close outside the game', !seen($('#leave')));
+  const kept = JSON.stringify(S.sides); await openSim(); check('it is all there again next time', JSON.stringify(S.sides) === kept && S.hp === 1 && S.fine === 33 && S.whole); check('no Close outside the game', !seen($('#leave')));
 
   const UI = '.head h1, .head .pt-disc, .slot .who, .slot .name, .slot .out, .slot .sl, .slot b.k, .add, .st button, .st b, .how .sub, .how .sl, .how .mk button, #go .pt-disc, #go .lms-lbl', inCards = () => [...doc.querySelectorAll('.slot:not(.add) .who, .slot:not(.add) .name, .slot:not(.add) b.k')].every((e) => { const r = e.getBoundingClientRect(), c = e.closest('.slot').getBoundingClientRect(); return r.right <= c.right && r.left >= c.left && r.top >= c.top && r.bottom <= c.bottom && e.scrollWidth <= e.clientWidth + 1; });
   move('.slot[data-side="1"]', 1000); await sizes('four slots', UI); check('every word is inside its slot', inCards());
   await openSide(3); const PAGE = '.head h1, .head .pt-disc, #stage, .strip, #set .st button, #set .st b, #set .sub, #set .sl, #set .mk button, #set .lab, #set .pick';
-  await sizes('a side\'s page', PAGE); await leaveSide(); await tap($('#optKey'), { win }); await sizes('Options', '#go .pt-disc, #options .oh > *, #options .sl, #options .mk button'); await tap($('.head h1'), { win }); await out(3); await out(2); await sizes('two slots', UI);
+  await sizes('a side\'s page', PAGE); await leaveSide(); await tap($('#optKey'), { win }); await sizes('Options', '#go .pt-disc, #options .oh > *, #options .sl, #options .mk button, #options .pick'); await tap($('.head h1'), { win }); await out(3); await out(2); await sizes('two slots', UI);
   frame.style.width = '360px'; frame.style.height = '640px'; await wait(150); const small = () => [...doc.querySelectorAll('.open, .out, .add, .st button, .mk button, .fac, .pick, #go .pt-disc, .sl input, #back')].filter(seen).filter((e) => { const r = e.getBoundingClientRect(); return r.width < 38 || r.height < 38; }).map((e) => `${e.className || e.id} ${e.getBoundingClientRect().width | 0}x${e.getBoundingClientRect().height | 0}`);
   { const a = small(); await openSide(0); a.push(...small()); await leaveSide(); check('keys are big enough for a finger', !a.length, a.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px';
 
@@ -122,7 +126,10 @@ try {
   const dial = $('#options'), slide = (v) => move('#fine', v * 10), near = (k) => { f3.view.want *= k; f3.view.dist = f3.view.want; };
   check('none: light ships, and nothing finer asked for', f3.state.high === 0 && !seen(dial) && !win.performance.getEntriesByType('resource').some((e) => e.name.includes('game-high')));
   await tap($('.fp-details'), { win }); check('Details opens the slider for the ships, without the hit points', seen(dial) && !seen($('#life')) && $('#fine input').value === '0');
-  await sizes('the slider in the fight', '#options, #fight .fp-flat, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d, #fight .fp-close, #fight #fps');
+  { // Phex: "can we have an option to use more models? (like all of an faction)"
+    const lead = () => f3.spots().filter((q) => q.lead).length; f3.camera.zoom(1.5); await until(() => f3.state.kinds >= 14, 60000); check('fleets of the whole faction: many different ships, a mothership ahead of each side, as many ships as before', f3.state.kinds >= 14 && lead() === 2 && f3.state.boxes === 0, `${f3.state.kinds} kinds, ${lead()} motherships`);
+    const n = f3.state.ships; await tap(crew('one'), { win }); await until(() => f3.state.kinds < 14, 5000); check('One kind: only the type and its flagships again, in the running fight', !S.whole && f3.state.kinds < 14 && lead() === 0 && Math.abs(f3.state.ships - n) < 30 && localStorage.getItem('lms.sim.crew') === 'one', `${f3.state.kinds} kinds`); f3.camera.zoom(1 / 1.5); }
+  await sizes('the slider in the fight', '#options, #options .pick, #fight .fp-score, #fight .fp-flat, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d, #fight .fp-close, #fight #fps');
   slide(100); near(0.4); await until(() => f3.state.high > 20, 30000); const all10 = f3.state.high; check('All: finer ships in the running fight, small ones too', all10 > 20 && all10 > f3.state.highFlags && $('#fineN').textContent === 'All', `${all10} of ${f3.state.ships}`);
   await wait(400); { const full = f3.state.high; slide(66); await until(() => f3.state.high < full * 0.8, 5000); check('Half: about half of them', f3.state.high > 0 && f3.state.high < full * 0.8, `${f3.state.high} after ${full}`); }
 slide(33); await until(() => f3.state.high > 0 && f3.state.high === f3.state.highFlags, 5000); check('All big: flagships only', f3.state.high > 0 && f3.state.high === f3.state.highFlags, `${f3.state.high}, ${f3.state.highFlags} flagships`);
@@ -135,7 +142,12 @@ slide(33); await until(() => f3.state.high > 0 && f3.state.high === f3.state.hig
   check('as fast as the game to begin with', S.pace === 1 && !$('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win }); check('Slow: half as fast', S.pace === 0.5 && $('.fp-slow').classList.contains('lit')); await tap($('.fp-slow'), { win });
   await until(() => S.fp.over, 40000); check('the end says who won: you, or the fleet by its name', /^(You win!|\w+ wins|Nobody is left)$/.test(S.fp.over), S.fp.over);
   { const v = [...doc.querySelectorAll('.rs-v')].map((e) => Number(e.textContent.replace(/,/g, ''))), won = S.b.sides.findIndex((s, i) => S.b.tally(i).survivors > 0); check('…and survivors, retreated and losses of every side, the winner first (Phex: "survivors, retreated, losses")', [...doc.querySelectorAll('.rs-h')].map((e) => e.textContent).join() === 'Survivors,Retreated,Losses' && v.length === 6 && v[0] + v[1] + v[2] === 60 && v[3] + v[4] + v[5] === 60 && v[3] === 0 && (won < 0 || v[0] === S.b.tally(won).survivors), v.join()); check('…the fleets at the side make room', !seen($('.fp-side'))); await wait(800); }
+  // Phex: "landscape win screen is colliding with the ships"
+  const clear = async () => { for (const [w, h] of [[844, 390], [640, 360], [412, 860], [320, 568]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const draw = f3.stage.draw; f3.stage.draw = () => {}; for (let i = 0; i < 160; i++) S.fp.frame(0.05, [], 0); f3.stage.draw = draw;
+    const b = $('#fight .fp-end').getBoundingClientRect(), V = f3.camera.look.clone(), at = f3.spots().map((q) => f3.camera.onScreen(V.set(q.x, q.y, q.z))), bad = at.filter((q) => !q || q[0] < 4 || q[0] > w - 4 || q[1] < 4 || q[1] > h - 4 || (q[0] > b.left - 6 && q[0] < b.right + 6 && q[1] > b.top - 6 && q[1] < b.bottom + 6));
+    check(`the ships that are left stay clear of the result, ${w} x ${h}`, at.length > 0 && !bad.length, `${at.length} fleets, ${bad.map((q) => q?.map(Math.round)).join(' ')}`); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(150); };
   const END = '#fight .fp-flat, #fight .fp-name, #fight #fps, #fight .fp-close, .rs-h, .rs-n, .rs-v, .rs-b, .rs-f, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl', inEnd = () => { const r = $('#fight .fp-end').getBoundingClientRect(); return clash('#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-end').length === 0 && r.top > 0; }; let fits = true; await sizes('the end', END, () => { fits &&= inEnd(); }); check('…also its title', fits);
+  await clear();
   await tap($('.fp-again'), { win }); await until(() => !S.fp.over && S.fp.isOpen && f3.state.ships > 40, 8000); check('Again: the same sides anew', !S.fp.over && S.b.g.T < 5 && !seen($('.fp-end')));
   await tap($('.fp-setup'), { win }); check('Setup goes back', !S.fp.isOpen && seen($('#setup')));
   await word('#all', 30); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.ships >= 1200, 20000);
@@ -172,6 +184,7 @@ slide(33); await until(() => f3.state.high > 0 && f3.state.high === f3.state.hig
   }
   await sizes('four sides fighting', '#fight .fp-flat, #fight .fp-flat .lms-lbl, #fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d');
   for (let i = 0; i < 6000 && S.b.g.battles.length; i++) { S.b.step(0.05); if (S.b.g.battles.length) S.b.g.events.length = 0; } await until(() => S.fp.over, 8000); await wait(800); fits = true; await sizes('the end of four sides', END, () => { fits &&= inEnd(); }); check('…also its title, and four rows', fits && doc.querySelectorAll('.rs-n').length === 4); check('…each name with its "you" on one line', [...doc.querySelectorAll('.rs-n')].every((e) => e.offsetHeight < 24 && e.scrollWidth <= e.clientWidth + 1), [...doc.querySelectorAll('.rs-n')].map((e) => e.offsetHeight).join());
+  await clear();
   await tap($('.fp-setup'), { win });
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
 

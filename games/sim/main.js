@@ -25,8 +25,9 @@ let at = -1; tidy();   // at: the side whose page is open, -1: none
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }, had = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // ---------- setting up (Phex, 2026-12-26, on the page before: "thats too overloaded"): four slots, one slider for all, a page for each side ----------
-const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer';
+const HP_KEEP = 'lms.sim.hp', CREW_KEEP = 'lms.sim.crew', FINE_KEEP = 'lms.sim.finer';
 let hp = 10; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
+let whole = had(CREW_KEEP) === 'all';   // Phex, 2026-12-26: "can we have an option to use more models? (like all of an faction)"; looks only, off to begin with (choice)
 // Finer ships, 0 to 100: up to ALL_BIG more and more of the flagships, from there on of the others too, half of them at HALF
 const ALL_BIG = 33, HALF = 66;
 let fine = ALL_BIG; { const v = had(FINE_KEEP); if (v != null && v >= 0 && v <= 100) fine = Math.round(v); }
@@ -79,13 +80,14 @@ const choice = (box, icon, word, run, title) => { const b = button('pick', `<i c
 for (const m of MIXES) choice('mixes', m.icon, m.name, () => { sides[at].mix = m.id; resize(sides[at], count(sides[at])); }, m.id === 'mixed' ? 'As many of each type' : `All fleets: ${m.name}`).dataset.mix = m.id;
 for (const f of FLAG_CHOICES) choice('flags', f === 'mix' ? 'modifier' : f, f === 'mix' ? 'All five' : FLAGS[f].name, () => { sides[at].flag = f; }, f === 'mix' ? 'Each fleet another flagship' : FLAGS[f].about).dataset.flag = f;
 
-// Options: hit points and finer ships, as sliders; in the fight its key Details opens the same for the ships alone
+// Options: hit points, what a fleet is made of, finer ships; in the fight its key Details opens the same for the ships alone
 const hpS = createSlider({ label: 'Hit points', marks: HP.map((v) => ({ v, word: `${v}x` })), ...logScale(HP_MAX), onInput: (v) => { hp = v; save(HP_KEEP, v); paintOptions(); } });
 const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG, 'All big'], [HALF, 'Half'], [100, 'All']].map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: setFine });
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
+for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'Whole faction', 'Each fleet flies all kinds of its faction, and a mothership leads each side']]) choice('crew', icon, word, () => { whole = id === 'all'; save(CREW_KEEP, id); }, title).dataset.crew = id;
 function options(open, fight = false) { $('options').hidden = !open; $('life').hidden = fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); fp?.el.classList.toggle('dials', open && fight); paintOptions(); }
 function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
-function paintOptions() { hpS.set(hp); fineS.set(fine); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
+function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, (b.dataset.crew === 'all') === whole); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
 $('optKey').addEventListener('click', () => options($('options').hidden));
 addEventListener('pointerdown', (e) => { if (!$('options').hidden && !e.target.closest('#options, .fp-details, #optKey')) options(false); }, true);   // a tap elsewhere shuts it
 let asking = 0;
@@ -122,7 +124,7 @@ let seed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6), pace = 
 const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLine').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('hintLine').hidden = true; }, ms); };
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
-  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, title: 'Battle simulator',
+  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole: () => whole, title: 'Battle simulator',
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
@@ -131,7 +133,7 @@ const fp = createFightPage({
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
     { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
-    { id: 'details', icon: 'modifier', label: 'Details', title: 'How many ships are finer ones, downloaded once', run: () => options($('options').hidden, true) },
+    { id: 'details', icon: 'modifier', label: 'Details', title: 'What a fleet is made of, and how many ships are finer ones, downloaded once', run: () => options($('options').hidden, true) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
   onLeave: () => { options(false); $('setup').hidden = false; },
@@ -172,4 +174,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, details, page };
+if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, get whole() { return whole; }, details, page };
