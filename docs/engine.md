@@ -16,7 +16,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom, the wheel, turning by itself, the camera so far off that it is whole | the ships page |
-| `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters) and `faces` | the ships page, the Lip tool |
+| `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `version.js` | the engine's version | new |
 
 ```js
@@ -60,7 +60,7 @@ and ship designers build on it.
 
 ## Light
 
-`light(scene, 'things')` or `light(scene, 'faces')`, so a thing looks the same on every page. The numbers are the ships page's and the talking frame's.
+`light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
 A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
 
 ## Loading
@@ -78,7 +78,11 @@ A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
 | Ships | on it. The full model keeps all its pixels, as it is there to be looked at closely (a choice made while building); Battle and Play all wait while the memory is gone |
 | Relic dealer | on it. A customer's patience waits while the memory is gone; only the frames of a deal count for the speed control |
 | Monsters, buildings | on it. Play all does not count the time the memory is gone |
-| Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
+| Face tool | on it. The face is drawn only when something changed; the points' canvas is as sharp as the picture. Only Moods, where it moves, counts for the speed control |
+| Talking frame | on it, with its three looks; the dots as on the characters page |
+| Staged fight | on it. The fight waits while the memory is gone |
+| Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
+| Story scene, the opening | not yet, one at a time |
 | Dice table | last: its own shadows, its second and third view |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 

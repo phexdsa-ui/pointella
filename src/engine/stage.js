@@ -14,7 +14,7 @@
 //   stage.three, .scene, .cam, .width, .height, .pixels, .lost
 //   stage.fit()                      the first size, from then on it follows the host; call it once what onSize uses is there
 //   stage.start()  stage.stop()      the frames (start fits too)
-//   stage.draw()                     the scene as it is now
+//   stage.draw(scene, cam)           the scene as it is now; another scene or camera when given (a page with two looks)
 //   stage.judge(gap)                 this frame counts for the speed control (not while loading, in a menu, in slow motion)
 //   stage.size()                     again, after something else changed the canvas' size (a picture taken)
 //   stage.dispose()
@@ -72,7 +72,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     fit() { eye.observe(host); measure(); },
     start() { stage.fit(); if (!raf) { last = 0; raf = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },
-    draw() { if (!lost) three.render(scene, cam); },
+    draw(world = scene, eyes = cam) { if (!lost) three.render(world, eyes); },
     judge(gap) {
       if (fixed) return;
       const k = pace.step(gap);

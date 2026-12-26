@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-faces-view.html', title: 'Faces, gear and the staged fight on the engine', group: 'resources', limit: 420000, about: 'The Face tool, the talking frame, the staged fight and the gear view of the commander tab on the engine (docs/engine.md): the graphics memory taken and given back, the very same picture, in three.js and in dots; the fight waits meanwhile; fewer pixels on a slow phone.' },
   { file: 'tests/test-models-view.html', title: 'Monsters and buildings on the engine', group: 'resources', limit: 300000, about: 'The monsters page and the buildings page (games/beasts.html, builds.html) on the engine (docs/engine.md): the graphics memory taken and given back, the very same picture with what shiny skin mirrors; Play all does not count the time away; two fingers zoom; fewer pixels on a slow phone.' },
   { file: 'tests/test-assets-app.html', title: 'Pointella Assets', group: 'games', limit: 60000, about: 'The app that keeps the big files once for all our apps (games/assets.html, docs/assets-app.md), with a made-up phone: what is kept and for whom, what it saves, taking away what no app needs, its update.' },
   {

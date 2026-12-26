@@ -66,7 +66,7 @@
 <script type="module">
 // The talking frame: a rigged character (src/chars/cast/rigged.js) in the story scene's frame, its face moved by the
 // engine's face rig (src/chars/face-rig.js) with the talk's parameters (src/chars/talk.js), as in the scene.
-// ?who=<id>&view=dots|model|textured&parts=1&talk=1&close=1&mood=<preset>&n=<density>; drag to turn; tests read window.__talk.
+// ?who=<id>&view=dots|model|textured&parts=1&talk=1&close=1&mood=<preset>&n=<density>&px=<n> (pixels fixed); drag to turn; tests read window.__talk.
 import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { buildRigged, meshWeights } from '../src/chars/cast/build-rigged.js';
@@ -78,6 +78,9 @@ import { rigMesh, SHAPES } from '../src/chars/face-rig.js';
 import { createTalker, talkTurns, moodOf, KEYS, TALK_LINES } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { PRESETS } from '../src/plugins/presets.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
+import { light } from '../src/engine/lights.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -91,25 +94,21 @@ const TYPE = 38; // letters a second, as the scene
 const state = window.__talk = { who: null, ready: false, error: null, view: ['model', 'textured'].includes(q.get('view')) ? q.get('view') : 'dots', parts: q.get('parts') === '1', talking: q.get('talk') === '1', close: q.get('close') === '1',
   mood: MOODS.includes(q.get('mood')) ? q.get('mood') : null, line: 0, at: 0, params: null, jaw: 0, frames: 0, hold: null, textured: null, highlights: q.get('hl') !== '0' };
 
-const N = 10;
-for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
-async function step(at, text) {
-  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
-  $('msg').textContent = text;
-  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-}
+const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
 
 // ---- the ways to draw: the dots (the scene's renderer), the plain model and the textured one (three.js)
 const gl = $('dots').getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-const three = new THREE.WebGLRenderer({ canvas: $('model'), antialias: true, alpha: true });
-three.outputColorSpace = THREE.SRGBColorSpace;
-const lights = (w) => { w.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)); const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(-2, 5, 8.5); w.add(sun); return w; };
-const world = lights(new THREE.Scene()), texWorld = lights(new THREE.Scene());
+// The engine's view (src/engine/, docs/engine.md) draws the models and runs the frames of all; the dots have a canvas and memory of their own, of its size.
+const engine = state.stage = createStage({ canvas: $('model'), host: $('frame'), cam: new THREE.PerspectiveCamera(30, 1, 0.01, 100), pixels: q.get('px'),
+  onFrame: (now, gap) => { if (c && $('load').hidden) engine.judge(gap); if (!state.hold) draw(now); },
+  onSize: () => { $('dots').width = $('model').width; $('dots').height = $('model').height; } }), { scene: texWorld, cam: camT } = engine;
+$('dots').addEventListener('webglcontextlost', (e) => e.preventDefault());
+$('dots').addEventListener('webglcontextrestored', () => { if (state.wanted) show(state.wanted); }); // what the dots are drawn with went with the memory: built again
+const world = light(new THREE.Scene(), 'faces'); light(texWorld, 'faces'); // the plain model's, the textured one's
 // the camera is the dots' view as it is: its view x projection as the projection, no camera move (lights stay in world space)
 const cam = new THREE.Camera(); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
 // the textured look: a real camera placed as the dots' view, as the scene does (the highlight dots size themselves by
-// their depth from it; through the bare matrix above they swelled into a white wash)
-const camT = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+// their depth from it; through the bare matrix above they swelled into a white wash): camT, the engine's
 const uParts = { value: 0 };
 
 let c = null; // the character on show: buildRigged's result + view, model (plain, rigged), tex (textured, when asked)
@@ -161,7 +160,7 @@ function partsDots(c) { // the dots again, coloured by what moves them: coral th
 
 let asked = 0; // the newest character asked for: a slower one before it never shows
 async function show(who) {
-  const mine = ++asked;
+  const mine = ++asked; state.wanted = who;
   hush(); $('load').hidden = false; $('msg').classList.remove('bad');
   if (c?.model) world.remove(c.model.root);
   if (c?.tex) c.tex.dispose();
@@ -275,31 +274,26 @@ function draw(now) {
   if (!H) talkTurns(turns, t, params, state.talking);
   poseBones(c.rest, turns);
   if (c.tex) poseBones(c.tex.rest, turns);
-  const dpr = Math.min(devicePixelRatio || 1, 2), el = state.view === 'dots' ? $('dots') : $('model');
-  const w = Math.max(1, Math.round(el.clientWidth * dpr)), h = Math.max(1, Math.round(el.clientHeight * dpr));
+  const w = $('model').width, h = $('model').height;
   c.view.update(w, h);
   if (state.view === 'dots') {
-    if (gl.canvas.width !== w || gl.canvas.height !== h) { gl.canvas.width = w; gl.canvas.height = h; }
     skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
     c.face.apply(c.dots.pos, params);
     const d = state.parts ? c.parts.draw : c.draw;
     d.update(c.dots.pos, c.dots.dir);
     d(c.view, STILL, t);
   } else if (state.view === 'model' || !c.tex) {
-    three.setPixelRatio(1); three.setSize(w, h, false);
     cam.projectionMatrix.fromArray(c.view.viewProjection); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     c.model.face.set(params);
-    three.render(world, cam);
+    engine.draw(world, cam);
   } else {
-    three.setPixelRatio(1); three.setSize(w, h, false);
     c.tex.view.update(w, h); c.tex.update(); c.tex.face.set(params);
     c.tex.highlights.material.uniforms.uScale.value = c.tex.view.focal;
     const v = c.tex.view, T = v.target; camT.position.fromArray(v.position); camT.lookAt(T[0], T[1], T[2]);
     camT.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; camT.aspect = w / h; camT.updateProjectionMatrix();
-    three.render(texWorld, camT);
+    engine.draw();
   }
 }
-(function frame(now) { requestAnimationFrame(frame); if (!state.hold) draw(now); })(performance.now());
 
 // tests: a still picture of the frame as it is now, with the face's parameters and the sway at time t (RGBA, the canvas's pixels)
 state.shot = (params = {}, t = 0) => {
@@ -320,6 +314,7 @@ state.setView = setView; state.loadTextured = loadTextured;
 Object.defineProperty(state, 'texView', { get: () => c?.tex?.view ?? null }); // tests: the textured look's own camera
 
 setView(state.view === 'textured' ? 'dots' : state.view); setParts(state.parts); setTalk(state.talking); setMood(state.mood);
+engine.start();
 const first = q.get('who') in RIGGED && !RIGGED[q.get('who')].draftFace ? q.get('who') : Object.keys(RIGGED).find((x) => !RIGGED[x].draftFace), wantTex = q.get('view') === 'textured';
 show(first).then(() => { if (wantTex && RIGGED[first].texture) setView('textured'); });
 </script>
