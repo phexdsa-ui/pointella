@@ -195,7 +195,7 @@ try {
   await sizes('characters in dots', boxesApart);
 
   section('story scene');
-  check('it loads', await open('games/scene.html?fs=0&voice=0', () => W().__scene?.ready));
+  check('it loads', await open('games/scene.html?fs=0&voice=0', () => W().__scene?.ready, 180000)); // ten models: without a graphics card their pictures alone take long to pack
   await sizes('story scene');
 
   section('the start page');

@@ -32,11 +32,11 @@ void main() {
   for (int i = 0; i < 16; i++) { vec3 d = px[i] - mid; xx += d * d; xy += vec3(d.r * d.g, d.r * d.b, d.g * d.b); }
   mat3 m = mat3(xx.x, xy.x, xy.y, xy.x, xx.y, xy.z, xy.y, xy.z, xx.z);
   vec3 way = xx.x > xx.y ? (xx.x > xx.z ? m[0] : m[2]) : (xx.y > xx.z ? m[1] : m[2]);
-  for (int i = 0; i < 6; i++) { vec3 n = m * way; float l = max(abs(n.x), max(abs(n.y), abs(n.z))); if (l < 1e-12) break; way = n / l; }
+  for (int i = 0; i < 4; i++) { vec3 n = m * way; float l = max(abs(n.x), max(abs(n.y), abs(n.z))); if (l < 1e-12) break; way = n / l; }
   float len = dot(way, way); way = len < 1e-12 ? vec3(0) : way / sqrt(len);
   float lo = 1e9, hi = -1e9; for (int i = 0; i < 16; i++) { float t = dot(px[i] - mid, way); lo = min(lo, t); hi = max(hi, t); }
   vec3 a = clamp(mid + way * lo, 0.0, 1.0), b = clamp(mid + way * hi, 0.0, 1.0);
-  for (int pass = 0; pass < 2; pass++) {
+  for (int pass = 0; pass < 1; pass++) {
     float aa = 0.0, ab = 0.0, bb = 0.0; vec3 pa = vec3(0), pb = vec3(0);
     for (int i = 0; i < 16; i++) { float t = share(px[i], a, b), s = 1.0 - t; aa += s * s; ab += s * t; bb += t * t; pa += px[i] * s; pb += px[i] * t; }
     float det = aa * bb - ab * ab; if (det < 1e-4) break;
