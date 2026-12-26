@@ -90,6 +90,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 - Each block of 4 x 4 pixels keeps two colours and how much of each every pixel has. Colours and bumps look the same to the eye;
   rough and metal, which share one picture, lose the most.
 - Call it before anything copies the model's materials, and after everything that reads pixels from its pictures.
+  Whoever reads them later (some tests, the gear's paint baking) loads with `{ plain: true }`.
 - Not packed: gear (Jade's dots read its pixels), see-through pictures, those under 128 px, and the battle map's own pictures.
 - `?squeeze=off` in a page's address shows it with plain pictures, to compare.
 

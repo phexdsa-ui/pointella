@@ -10,6 +10,7 @@
 //   buildTextured(scene, who, { step, jaw })
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
+//     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
 //   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
 //     setMarks: the face rigged again at other marks (the Face tool, while they are moved); a new c.face
@@ -82,12 +83,12 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false } = {}) {
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false } = {}) {
   const R = RIGGED[who], f = filesOf(who);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
-  const [tex, rigged, lines, F] = await Promise.all(files); await squeeze(tex); // before anything copies its material
+  const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
   const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = tidySkin(mesh);

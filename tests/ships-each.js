@@ -37,12 +37,12 @@ export async function checkEachShip(ids) {
     { // a ship finished with --maps has them, an older one stays as it was
       const mat = (sh) => { let m = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.map) m ??= o.material; }); return m; }, env = new THREE.Texture();
       for (const id of ids.filter((x) => /^(thorn|dusk)-/.test(x))) {
-        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
         check(`${SHIPS[id].title}: its file has relief, shine and its own light`, !!m.normalMap && !!m.metalnessMap && !!m.emissiveMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
       }
       for (const id of ids.filter((x) => SHIPS[x].code)) { // their only light is the team's: the page colours it from the texture
-        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
         check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap && !m.emissiveMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(m.map.image, 1840, 1072, 160, 160, 0, 0, 8, 8); const [R, G, B] = g.getImageData(4, 4, 1, 1).data; let lit = 0;
@@ -50,7 +50,7 @@ export async function checkEachShip(ids) {
         check('... and it has lights the team colour takes (bright, bluish)', B > 200 && B - R > 25 && lit > 20, `${R},${G},${B}, ${lit} corners lit`);
       }
       for (const id of ids.filter((x) => x.startsWith('aexes-'))) { // red hull, neutral steel: only the engines may take the team colour
-        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
         check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(m.map.image, 0, 0, 256, 256); const p = g.getImageData(0, 0, 256, 256).data; let red = 0, blue = 0;
@@ -59,7 +59,7 @@ export async function checkEachShip(ids) {
         let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; }); check('... its engines glow', lamps === 1, lamps);
       }
       for (const id of ids.filter((x) => x.startsWith('reef-'))) { // dark pewter; its aqua lights take the team colour, its plates, pearl and glass do not
-        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
         check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.drawImage(m.map.image, 0, 0, 512, 512); const p = g.getImageData(0, 0, 512, 512).data; let lit = 0, wrong = 0, dark = 0, n = 0;
@@ -70,7 +70,7 @@ export async function checkEachShip(ids) {
         check('... its hull is dark', dark > n * 0.5, `${dark} of ${n}`);
       }
       for (const id of ids.filter((x) => x.startsWith('regal-'))) { // white hull and real gold: the white takes no team colour, the gold is metal
-        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
         check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const px = (tex) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0, 256, 256); return g.getImageData(0, 0, 256, 256).data; }, p = px(m.map), q = px(m.metalnessMap); let white = 0, blue = 0, gold = 0, metal = 0;
@@ -81,7 +81,7 @@ export async function checkEachShip(ids) {
         if (id === 'regal-shift') check('... no nozzles, but a blue crystal', blue > 300 && lamps === 0, `${blue} bluish`); else check('... its engines glow', lamps === 1, lamps);
       }
       for (const id of ids.filter((x) => x.startsWith('relic-'))) { // bronze hull; its lamps are its only light, and they are the team's
-        const sh = await loadShip(id, dotsMaterial()), m = mat(sh); let lamps = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'lamps') lamps = o.material; });
+        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh); let lamps = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'lamps') lamps = o.material; });
         check(`${SHIPS[id].title}: its file has relief and shine, and no light of its own`, !!m.normalMap && !!m.metalnessMap && !m.emissiveMap && !lamps?.emissiveMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const share = (map, is) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(map.image, 0, 0, 256, 256); const p = g.getImageData(0, 0, 256, 256).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (is(p[i], p[i + 1], p[i + 2])) n++; return n / 65536; };
