@@ -6,7 +6,7 @@
 //   const f3 = createFight3d({ canvas, host, fleetOf, details, whole, effects, onLost })   throws without WebGL2
 //                              details(): { flags, ships }, 0..1 each: the share of the flagships and of the other ships in the picture
 //                              that are the finer ones (ship-art.js loadHigh), null: none; which: rank() below
-//                              whole(team): true: that side's fleets fly all nine ships of their faction, false: each its own kind behind its flagship
+//                              whole(team): true: that side's fleets fly the ships of all three factions of its colour, false: each its own kind behind its flagship
 //                              effects(): which of the extra effects are on and how strong (fight-extra.js); null: none; f3.extra: them
 //   f3.show(g, fight, me)      another fight: the camera flies in from above, your side on the left
 //   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays;
@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { createStage } from '../../src/engine/stage.js';
 import { lightGeometry } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
+import { TEAM_FLEETS } from './fleets.js';
 import { FLAG_IDS, RULES, TEAMS, TYPES, effectNow, effectAt, hasFlag } from './rules.js';
 import { FLAG_AT, formation } from './looks.js';
 import { beastModel, flagshipOf, fleetShipOf, highShip, shipArt, shipOf } from './ship-art.js';
@@ -253,15 +254,20 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   // of one move as one piece, without flying each for itself; under FAR.tiny px they are a few triangles each, and Flat shows only the
   // arrow. Sizes in device px of the screen, a choice. Who is near flies as before.
   const FAR = { piece: 15, tiny: 4.5, flame: 4.5, arrow: 8, wide: 14 }, SPIN = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(V(), FAR.wide);
-  // The ships of a fleet: its own kind; or, when whole(team) says so, all of its faction (Phex, 2026-12-26: "can we have an option to use more
-  // models? (like all of an faction)"): twelve of its own kind, two of each other one, and the four flagships it does not have, smaller.
-  // Whoever leads a side has the mothership in place of its flagship. Looks only. { kinds: [{ k, len }], who: which of them ship i is }
+  // The ships of a fleet: its own kind; or, when whole(team) says so, of all three factions of its colour (Phex, 2026-12-26: "can we have an
+  // option to use more models? (like all of an faction)", "all factions means i.e. Orb + Reef + Gravity"): the fleets take turns whose
+  // twelve ships of their type and whose flagship they fly, and the other two factions send eight escorts of other kinds, so even one
+  // fleet shows all three. Whoever leads a side has the mothership in place of its flagship. Looks only.
+  // { kinds: [{ k, len }], who: which of them ship i is }
   const teamOf = (f) => g.P(f.owner).team;
-  const crews = new Map(), leads = new Set(), LEN = { dart: SPACE.ship, lance: SPACE.ship * 1.4, ward: SPACE.ship * 1.25 }, ESCORT = 3, WIDE = 1.35, ORDER = [0, 0, 1, 0, 3, 0, 2, 0, 4, 0, 0, 0, 2, 0, 5, 0, 1, 0, 6, 0], OWN = [0];
+  const crews = new Map(), leads = new Set(), turnOf = new Map(), LEN = { dart: SPACE.ship, lance: SPACE.ship * 1.4, ward: SPACE.ship * 1.25 }, ESCORT = 3, WIDE = 1.35, ORDER = [0, 0, 1, 0, 3, 0, 2, 0, 4, 0, 0, 0, 2, 0, 5, 0, 1, 0, 6, 0], OWN = [0];
+  const threeOf = (team, first) => [first ?? TEAM_FLEETS[team][0], ...TEAM_FLEETS[team].filter((q) => q !== (first ?? TEAM_FLEETS[team][0]))];
+  // whose ships a fleet flies: what its player picked, or its turn among the three
+  function wingOf(f) { const mine = fleetOf(f.owner), team = teamOf(f); return whole(team) ? threeOf(team, mine)[(turnOf.get(f.id) ?? f.id) % 3] : mine; }
   function crewOf(f, col, pick) {
     const all = whole(teamOf(f)), key = `${col} ${f.type} ${pick} ${all ? f.flag : ''}`; let q = crews.get(key); if (q) return q;
-    const kind = (t) => ({ k: fleetShipOf(col, t, pick), len: LEN[t] }), kinds = [kind(f.type)];
-    if (all) { for (const t of Object.keys(LEN)) if (t !== f.type) kinds.push(kind(t)); for (const x of FLAG_IDS) if (x !== f.flag && kinds.length < 7) kinds.push({ k: flagshipOf(col, x, pick), len: ESCORT }); }
+    const kind = (t, of = pick) => ({ k: fleetShipOf(col, t, of), len: LEN[t] }), kinds = [kind(f.type)];
+    if (all) { const [, a, b] = threeOf(teamOf(f), pick), [t, u] = Object.keys(LEN).filter((x) => x !== f.type); kinds.push(kind(t, a), kind(u, b)); FLAG_IDS.filter((x) => x !== f.flag).slice(0, 4).forEach((x, i) => kinds.push({ k: flagshipOf(col, x, i % 2 ? b : a), len: ESCORT })); }
     crews.set(key, q = { kinds, who: all ? ORDER : OWN, wide: all ? WIDE : 1 }); return q;
   }
   function asOne(f, s, n, crew, lod, px, out, cos, sin, boost, c) {
@@ -409,7 +415,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   }
   function fleet(f, fight, dt, lod) { const back = drawFleet(f, fight, dt, lod); if (back) back.pos.sub(back.late); }   // it was drawn where it jumps in from; its place is where it was
   function drawFleet(f, fight, dt, lod) {
-    const inIt = inFight.has(f), c = extra.jammed(colOf(f), f.jamUntil ?? 0, g.T), pick = fleetOf(f.owner), n = Math.min(f.ships, RULES.cap), col = TEAMS[g.P(f.owner).team].color;
+    const inIt = inFight.has(f), c = extra.jammed(colOf(f), f.jamUntil ?? 0, g.T), pick = wingOf(f), n = Math.min(f.ships, RULES.cap), col = TEAMS[g.P(f.owner).team].color;
     let s = seen.get(f.id);
     if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
     s.heat = (s.heat ?? 0) * Math.exp(-dt * 0.35);   // how much it loses just now: the camera likes it (fight-camera.js)
@@ -446,7 +452,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     // the flagship, bigger, behind or in the middle of them
     const lead = f.flag && leads.has(f.id) && whole(teamOf(f)), fl = lead ? SPACE.lead : SPACE.flag, [flx] = FLAG_AT[f.type], fo = lead ? (flx ? -6 : 0) : (flx ? flx - 6 : 0) * SPACE.form * crew.wide; dirV.set(cos, 0, sin);
     s.flag.set(s.pos.x + cos * fo, s.pos.y + (lead ? 3.2 : 0.9) + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z + sin * fo);
-    const boss = lead ? shipOf(col, pick) : f.flag ? flagshipOf(col, f.flag, pick) : -1, bpx = fl * scale.value / Math.max(1, cam.position.distanceTo(s.flag)), bl = state.crowded || lead ? (bpx < 60 ? 2 : bpx < 150 ? 1 : 0) : 0;   // over 1,200 ships also the far flagships are light
+    const boss = lead ? shipOf(col, fleetOf(f.owner)) : f.flag ? flagshipOf(col, f.flag, pick) : -1, bpx = fl * scale.value / Math.max(1, cam.position.distanceTo(s.flag)), bl = state.crowded || lead ? (bpx < 60 ? 2 : bpx < 150 ? 1 : 0) : 0;   // over 1,200 ships also the far flagships are light
     if (f.flag && hidden) state.ships++;   // it is there, under its arrow or beside the picture
     if (f.flag && !hidden) put(boss, finer(boss, bl, s.flag, fl, s.hiFlag, (q) => { s.hiFlag = q; }, true), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.05 + s.bank * 0.7, fl, c, lead ? 0 : 0.15);
     if (f.flag && !hidden) { const go = Math.min(1, Math.hypot(s.way.x, s.way.z) / 14) + boost * 0.8; engines(boss, 0, s.flag, dirV, fl, go, c); if (mark) { const was = s.wake ??= s.flag.clone(), far = was.distanceTo(s.flag); if (far > 0.1 && far < 9) fx.streak(was, s.flag, c, 0.13, 0.9, 0.075); was.copy(s.flag); } }
@@ -538,7 +544,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     show(game, fight, who) {
       g = game; me = who; centre = { x: fight.x, y: fight.y }; seen = new Map(); bolts = []; over = dead = 0; won = msSeen = null; monster = { m: fight.m, dir: V(0, 0, 1), t: 1, burst: 0, gap: 0 };
       if (fight.m) monster.kind = fight.m.kind; f3.siege = fight.ms;
-      D.aT.fill(0); fresh = DOTS; fx.clear(); lines.clear(); leads.clear(); { const t = new Set(); for (const u of [...fight.units].sort((a, b) => a.id - b.id)) { const k = g.P(u.owner).team; if (!t.has(k)) { t.add(k); leads.add(u.id); } } } turned = spin = 0; ranked = []; bands = []; made = 0; opened = T; lineUp(fight, 0); gather(fight); reach = Math.max(0, ...bands.filter((b) => b.laid).map((b) => Math.hypot(b.base.x, b.base.z) + b.r)); Object.assign(state, { k: 0, shots: 0, booms: 0 });
+      D.aT.fill(0); fresh = DOTS; fx.clear(); lines.clear(); leads.clear(); turnOf.clear(); { const t = new Set(), n = {}; for (const u of [...fight.units].sort((a, b) => a.id - b.id)) { const k = g.P(u.owner).team; turnOf.set(u.id, n[k] = (n[k] ?? -1) + 1); if (!t.has(k)) { t.add(k); leads.add(u.id); } } } turned = spin = 0; ranked = []; bands = []; made = 0; opened = T; lineUp(fight, 0); gather(fight); reach = Math.max(0, ...bands.filter((b) => b.laid).map((b) => Math.hypot(b.base.x, b.base.z) + b.r)); Object.assign(state, { k: 0, shots: 0, booms: 0 });
       // from the side of the line between the two biggest sides, yours on the left; upright from behind yours, which fills the height
       const sides = sidesOf(g, fight), mine = g.P(me).team, first = sides.some((s) => s.team === mine) ? mine : sides[0].team, own = fight.units.filter((f) => g.P(f.owner).team === first);
       let x = 0, y = 0; for (const f of own) { x += f.x - fight.x; y += f.y - fight.y; } if (!own.length) { x = -(fight.units[0].x - fight.x); y = -(fight.units[0].y - fight.y); }
@@ -581,6 +587,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       send(); fx.send(); extra.send(); state.k = Math.min(1, state.k + dt / 1.8); camera.move(dt, state.k, spin); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); drawArrows(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
     },
     end(kind, team = null) { won = team; if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
+    flown: () => [...new Set([...models].filter(([key, q]) => key >= 0 && q.n).map(([key]) => Math.floor(key / 8)))],   // the numbers of the ships drawn just now (tests)
     spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null, prey: s.prey?.fid ?? null, lead: leads.has(fid) && whole(teamOf(s.f)) })),
     groups: () => bands.map((b) => ({ id: b.id, team: b.team, type: b.type, n: b.who.size, laid: b.laid, r: b.r, out: !!b.pass, x: b.pos.x, y: b.pos.y, z: b.pos.z, bx: b.base.x, by: b.base.y, bz: b.base.z })),
     labels() {

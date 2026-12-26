@@ -189,12 +189,14 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   choice): with 10x a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes. Everybody hits that much softer (`g.testDmg`), so the
   rules are untouched and Darts still beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game
   itself keeps its own hit points. Kept on the device. From the game your side starts with your colour and ships.
-- **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)"): a switch in each side's
-  slot ("add a whole faction switch to the first side in each selection", read as: on the first page, one for each side), and for all sides at once
-  behind the fight's key Details. Off, **One kind**, as in the game: a fleet's twenty ships are all of its type, behind its flagship. On, **Whole faction**: twelve of its
-  own type, two each of the other two and the other four flagships, smaller, as escorts; and the first fleet of each side flies its
-  mothership in place of the flagship, so all nine ships of a faction are in the fight. Such fleets fly a little wider. Looks only: the rules
-  still count twenty ships of the fleet's type. Choices: One kind to begin with, only in the simulator, how many of each.
+- **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "all factions means i.e. Orb +
+  Reef + Gravity"): a switch in each side's slot ("add a whole faction switch to the first side in each selection", read as: on the first page, one
+  for each side), and for all sides at once behind the fight's key Details. Off, **One kind**, as in the game: a fleet's twenty ships are all of its
+  type, behind its flagship. On, **All factions**: the side flies the three factions of its colour together, and its slot names them. The fleets
+  take turns whose twelve ships and whose flagship they fly, the picked faction first; the other two send eight escorts of other kinds, among them
+  four small flagships, so even one fleet shows all three. The first fleet of each side flies the picked faction's mothership in place of its
+  flagship. In the result such a side goes by its colour. Such fleets fly a little wider. Looks only: the rules still count twenty ships of the
+  fleet's type. Choices: One kind to begin with, only in the simulator, how many of each.
 - **Finer ships** (**Phex**: "add an option for higher quality models?", "can i simply get an control to adjust the details", "why is it
   limited to 800? if anything suggest a useful number (like all big) or up to all"): a slider in Options and behind the fight's key Details.
   None: the light ships as on the map. Up to **All big**, where it starts, more and more of the flagships ("the big ones are worth more

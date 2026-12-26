@@ -37,9 +37,10 @@ const fineText = () => { const d = details(), pc = (v) => `${Math.round(v * 100)
 const pictureOf = (team, ships) => new URL(`../lms/factions/${fleetPicture(team, ships)}`, import.meta.url).href;
 function button(cls, html, run, title = '') { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.addEventListener('click', () => { run(b); paint(); }); return b; }
 const lit = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
-// Whole faction (Phex, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "add a whole faction switch to the first side in each
-// selection"): each side has its own switch in its slot; looks only, off to begin with (choice)
+// All factions (Phex, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "add a whole faction switch to the first side in each
+// selection", "all factions means i.e. Orb + Reef + Gravity"): each side has its own switch in its slot, on: it flies all three factions of its colour; looks only, off to begin with (choice)
 const whole = (team) => !!sides.find((s) => s.team === team)?.whole, allWhole = (on) => sides.every((s) => s.whole === on);
+const wings = (s) => (s.whole ? [s.ships, ...TEAM_FLEETS[s.team].filter((q) => q !== s.ships)] : [s.ships]), nameOf = (s) => wings(s).map((q) => FLEETS[q].name).join(' + ');   // whose ships it flies
 const whoIs = (i) => (!i ? 'You' : sides.length > 2 ? `Rival ${i}` : 'Rival'), fleets = (n) => `${n} fleet${n > 1 ? 's' : ''}`;
 const scale = logScale(SIZES.at(-1).v);
 
@@ -62,7 +63,7 @@ function cards() {
   slots = sides.map((_, i) => {
     const el = document.createElement('div'); el.className = 'slot'; el.dataset.side = i;
     const open = button('open', '<span class="who"></span><img alt=""><span class="name"></span>', () => page(i)), s = createSlider({ label: 'Fleets', ...scale, onInput: (v) => { resize(sides[i], v); paint(); } }), k = Object.assign(document.createElement('b'), { className: 'k' }), row = document.createElement('div'); row.className = 'q'; row.append(s.el, k);
-    const crew = button('crew', '<i class="disc"><i class="ti" data-ic="group"></i></i>Whole<br>faction', () => { sides[i].whole = !sides[i].whole; }, 'Whole faction: its fleets fly all kinds of its ships, and a mothership leads them'); el.append(open, crew, row); if (i && sides.length > 2) { const x = button('out', '<i class="ti" data-ic="close"></i>', () => { sides.splice(i, 1); tidy(); cards(); }, 'Take this side out'); el.append(x); }
+    const crew = button('crew', '<i class="disc"><i class="ti" data-ic="group"></i></i>All<br>factions', () => { sides[i].whole = !sides[i].whole; }, 'All factions: this side flies all three of its colour together, and a mothership leads them'); el.append(open, crew, row); if (i && sides.length > 2) { const x = button('out', '<i class="ti" data-ic="close"></i>', () => { sides.splice(i, 1); tidy(); cards(); }, 'Take this side out'); el.append(x); }
     return { el, open, crew, s, k };
   });
   const free = Array.from({ length: MAX_SIDES - sides.length }, () => button('slot add', '<span class="plus">+</span>Add a side', () => {   // a colour nobody flies yet, as many fleets as you
@@ -87,7 +88,7 @@ for (const f of FLAG_CHOICES) choice('flags', f === 'mix' ? 'modifier' : f, f ==
 const hpS = createSlider({ label: 'Hit points', marks: HP.map((v) => ({ v, word: `${v}x` })), ...logScale(HP_MAX), onInput: (v) => { hp = v; save(HP_KEEP, v); paintOptions(); } });
 const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG, 'All big'], [HALF, 'Half'], [100, 'All']].map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: setFine });
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
-for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'Whole faction', 'Each fleet flies all kinds of its faction, and a mothership leads each side']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; }, title).dataset.crew = id;
+for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'All factions', 'Each side flies all three factions of its colour, and a mothership leads it']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; if (fine && fp.isOpen) finer(); }, title).dataset.crew = id;
 // Effects: the extra ones of the fight (../lms/fight-extra.js), a round switch each and one slider for all of them; kept on the device.
 // Choices: all on and Medium to begin with; only the simulator has them so far
 const FX_KEEP = 'lms.sim.fx', FX_AT = [[0, 'None'], [50, 'Medium'], [100, 'Max']], fxSet = { amount: 0.5, off: [] };
@@ -109,8 +110,8 @@ $('optKey').addEventListener('click', () => options($('options').hidden));
 addEventListener('pointerdown', (e) => { if (!$('options').hidden && !e.target.closest('#options, .fp-details, #optKey')) options(false); }, true);   // a tap elsewhere shuts it
 let asking = 0;
 async function finer() {   // the finer ships of the sides as they are now; the fight goes on with the light ones until they are here
-  const mine = ++asking, of = sides.length * 8, t0 = performance.now(); let n = 0; const say = () => { if (mine === asking && fine) hint(`Getting the finer ships, ${n} of ${of}`, 1500); }, late = setTimeout(say, 400);
-  const ok = (await Promise.all(sides.map((s) => loadHigh(s.team, s.ships, () => { n++; if (n < of && performance.now() - t0 > 400) say(); })))).every(Boolean); clearTimeout(late);
+  const mine = ++asking, all = sides.flatMap((s) => wings(s).map((q) => [s.team, q])), of = all.length * 8, t0 = performance.now(); let n = 0; const say = () => { if (mine === asking && fine) hint(`Getting the finer ships, ${n} of ${of}`, 1500); }, late = setTimeout(say, 400);
+  const ok = (await Promise.all(all.map(([team, q]) => loadHigh(team, q, () => { n++; if (n < of && performance.now() - t0 > 400) say(); })))).every(Boolean); clearTimeout(late);
   if (mine === asking && fine && !ok) hint('Some finer ships did not load. Are you online? The light ones fly for them', 4000);
 }
 
@@ -118,8 +119,8 @@ function paint() {
   tidy(); save(KEEP, JSON.stringify(sides)); if (slots.length !== sides.length) cards();
   slots.forEach(({ el, open, crew, s: bar, k }, i) => {
     const s = sides[i], n = count(s), src = pictureOf(s.team, s.ships), img = open.querySelector('img'), mix = s.mix === 'mixed' ? '' : `, ${MIXES.find((m) => m.id === s.mix).name}`;
-    el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; open.querySelector('.who').textContent = whoIs(i); open.querySelector('.name').textContent = FLEETS[s.ships].name + mix; k.textContent = n; lit(crew, s.whole); k.classList.toggle('long', n > 999); bar.set(n);
-    open.title = `${whoIs(i)}: ${FLEETS[s.ships].name}, ${fleets(n)}, ${n * RULES.cap} ships${s.whole ? ', whole faction' : ''}`; open.setAttribute('aria-label', open.title);
+    el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; open.querySelector('.who').textContent = whoIs(i); open.querySelector('.name').textContent = nameOf(s) + mix; open.querySelector('.name').classList.toggle('all', s.whole); k.textContent = n; lit(crew, s.whole); k.classList.toggle('long', n > 999); bar.set(n);
+    open.title = `${whoIs(i)}: ${nameOf(s)}, ${fleets(n)}, ${n * RULES.cap} ships`; open.setAttribute('aria-label', open.title);
   });
   paintAll('fleets on every side'); paintOptions();
   if (at < 0) return;
@@ -144,7 +145,7 @@ const fp = createFightPage({
   before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
   board: (won) => {
-    const rows = b.sides.map((s, i) => ({ name: FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
+    const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
     return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T }) };
   },
   keys: [
@@ -163,7 +164,7 @@ const fps = createFps({ into: meter, build: VERSION?.app ? `app build ${VERSION.
 // the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
 async function ships(say = false) {
   const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;
-  try { await loadShipArt({ fleetsOnly: true }); await shipArt.all; await Promise.all(sides.map((s) => loadFleet(s.team, s.ships))); } finally { clearInterval(t); }
+  try { await loadShipArt({ fleetsOnly: true }); await shipArt.all; await Promise.all(sides.flatMap((s) => wings(s).map((q) => loadFleet(s.team, q)))); } finally { clearInterval(t); }
   if (shipArt.ready || q.get('ships') === '0') return true;
   hint('The ships did not load. Are you online? They come once, then it plays offline', 5000); return false;
 }

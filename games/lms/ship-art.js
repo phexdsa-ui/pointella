@@ -48,6 +48,7 @@ const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length, MOVES = Object.valu
 // the fleets a player can pick besides those four: nine each (mothership, flagships, Dart, Lance, Ward), each ship loaded the first time it is to be drawn
 const EXTRA = Object.keys(FLEETS).filter((id) => !FACTIONS.some((f) => f.id === id)), EXTRA0 = LIST.length, NINE = 1 + FLAG_IDS.length + TYPES3.length;
 for (const id of EXTRA) { const f = FLEETS[id]; LIST.push(f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet); }
+export const shipId = (k) => LIST[k] ?? null;   // its model's name (tests)
 const roleOf = (k) => (k < FLAGS0 ? 'ms' : k < FLEET0 ? 'flag' : k < RIM0 ? 'small' : k < BUILD0 ? 'rim' : k < EXTRA0 ? '' : (k - EXTRA0) % NINE === 0 ? 'ms' : (k - EXTRA0) % NINE <= FLAG_IDS.length ? 'flag' : 'small');
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
