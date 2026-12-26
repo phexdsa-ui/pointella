@@ -54,8 +54,7 @@ The real fight, live, not a scene made up for it:
 
 Choices: the camera flies in from above and turns slowly until you touch it. On its side the screen shows your fleets on the
 left and the enemy on the right; upright it looks over your fleets at the enemy. Drag looks round, two fingers or the wheel
-come closer. Join, Speed join and Retreat are there too. When the fight is over it says who won, and the camera goes along with
-who is left until you go back to the map.
+come closer. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
 
 **Phex** (2026-12-25), after a first look: "a) sidebar showing own fleet state. also those flying (docked, joining, flying home,
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
@@ -63,6 +62,17 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
 - **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon with its word: Docked, Idle,
   Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The same icons sit on the fleet discs of the map's HUD
   ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera goes to it.
+- **Items** (**Phex**, 2026-12-26: "item activation like fortify has to be available"): Fortify at the left edge, with how many you have,
+  golden while it runs, and then a golden shell round your fleets; Double where there are points. The same two as in the map's HUD.
+- **Speed buttons** (**Phex**, 2026-12-26: "speed buttons to the fleets"): each fleet at the side that can use its speed-up has one. One that
+  flies goes faster; a free one is sent into the fight and goes faster (choice). It counts down until it is ready again.
+- **It goes on without you** (**Phex**, 2026-12-26: "dont end the battle just cause the fleets are all gone, the player may want to
+  reengage"): while the monster, the enemy's station or their fleets are still there, the page stays, says so, and Join and Speed join send
+  new fleets (not the beaten ones on their way home). Once they meet it goes on on the same page. It is over when you win, or when the enemy
+  has left too (`stillThere`, `nextAt` in `games/lms/fights.js`). In the simulator a fight ends when it is decided.
+- **The end** (**Phex**, 2026-12-26, on "It is beaten": "what a bad win line", "win is the treasure or? so present it"): in Chill the
+  monster's treasure is the prize, drawn big in a wreath of dots, with how many you have. Else Victory!, Defeat, The siege is broken!, The
+  station falls!, or what became of the monster (`down` in `games/lms/battle-fx.js`) and who gets what. The words are a choice.
 - **Round keys** like the HUD's discs, with their word under them; Join is the bright one. The ring on the map has the same words.
 - **Moving formations** (**Phex**, 2026-12-26: "the battle is actually too busy now. something like moving formations. sure action needa
   fleets engaging too. but at the moment they all fly zig zag"). Every side flies as one line, all its fleets the same way, and the whole

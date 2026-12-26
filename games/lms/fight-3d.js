@@ -6,7 +6,8 @@
 //   const f3 = createFight3d({ canvas, host, fleetOf, details, onLost })   throws without WebGL2
 //                              details(): how many ships may be the finer ones (ship-art.js loadHigh), 0: none; which: rank() below
 //   f3.show(g, fight, me)      another fight: the camera flies in from above, your side on the left
-//   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays
+//   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays;
+//                              one that is quiet (fights.js stillThere): the monster, the mothership or the enemies wait there
 //   f3.end(kind, team)         it is over: 'monster', it goes down; else that team won and the camera goes with it
 //   f3.look(fid)               the camera turns to that fleet for a few seconds
 //   f3.spots()                 [{ fid, x, y, z, a, out, bx, bz }] where each fleet flies and faces, if it is on a pass, its place in the line (tests)
@@ -328,6 +329,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     if (f.flag) put(boss, finer(boss, bl, s.flag, SPACE.flag, s.hiFlag, (q) => { s.hiFlag = q; }, true), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.05 + s.bank * 0.7, SPACE.flag, c, 0.15);
     if (f.flag) { const go = Math.min(1, Math.hypot(s.way.x, s.way.z) / 14) + boost * 0.8; engines(boss, 0, s.flag, dirV, SPACE.flag, go, c); if (mark) { const was = s.wake ??= s.flag.clone(), far = was.distanceTo(s.flag); if (far > 0.1 && far < 9) fx.streak(was, s.flag, c, 0.13, 0.9, 0.075); was.copy(s.flag); } }
     if (f.retreat > 0 && Math.random() < dt * 40) dot(t1.copy(s.pos).add(V(rnd(4), rnd(3), rnd(4))), V(0, 6, 0), WHITE, 0.6, 0.25);
+    if (g.T < g.P(f.owner).fortifyUntil && f.state !== 'home' && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 12) * SPACE.form * k), GOLD, 0.5 + 0.12 * Math.sin(T * 3));   // Fortify: a golden shell
     if (!aim) return;
     if (f.flag && (s.big -= dt) <= 0) { s.big = 1.1 + Math.random() * 0.8; for (let i = 0; i < 3; i++) fire(t1.copy(s.flag).addScaledVector(sideV.set(-sin, 0, cos), (i - 1) * 0.9), aim, c, { speed: 52, w: 0.2, len: 2.4, hit: 1.5, trail: true }); }   // its flagship's guns
     // what it shoots, when its effect says so
@@ -401,12 +403,12 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     },
     frame(dt, fight, gap = 0) {
       if (!g || stage.lost) return;
-      if (fight) { monster.m = fight.m; f3.siege = fight.ms; }   // (online the game can be loaded afresh)
+      if (fight) { if (over) { over = dead = 0; won = null; } monster.m = fight.m; f3.siege = fight.ms; const k = 1 - Math.exp(-dt * 2.5); centre.x += (fight.x - centre.x) * k; centre.y += (fight.y - centre.y) * k; }   // (online the game can be loaded afresh)
       T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details() > 0; Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
-      spin += ((fight ? ORBIT : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
+      spin += ((fight?.units.length ? ORBIT : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
       boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
       inFight = new Set(fight?.units); aims.clear();
-      const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (inFight.has(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && headed(fight, f)) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
+      const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (inFight.has(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && (headed(fight, f) || fight.foes?.includes(f))) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
       if (over && !monster.m && !f3.siege && near.length) {   // the open battle is over: the camera goes with who is left, the winners first
         const w = near.filter((f) => g.P(f.owner).team === won), q = (w.length ? w : near).reduce((a, b) => (b.ships > a.ships ? b : a)), k = 1 - Math.exp(-dt * 2.5);
         centre.x += (q.x - centre.x) * k; centre.y += (q.y - centre.y) * k;

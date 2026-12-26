@@ -7,28 +7,31 @@
 //     picked(): the fleets in your group; fleetOf(pid): the ships a player picked; name(pid); hint(text, ms); sent(): after an order
 //     keys: the page's discs in place of the game's own: [{ id, icon, label, title, when: 'fight' | 'end' | undefined (always),
 //     main, run }]; fleets(): the ones in the sidebar; title: over the page; summary(team): a line under who won; onLeave()
-//     (the battle simulator, games/sim/); details(): how many finer ships (fight-3d.js)
+//     (the battle simulator, games/sim/); items(): what you can use in the fight, at the left edge: [{ id, icon, label, title, n: how many
+//     are left, left and total: seconds it still works, run }]; details(): how many finer ships (fight-3d.js)
 //   fp.open(key) / fp.close(), fp.key      the ring, on that fight (fights.js)
 //   fp.tick(t, at)        every frame: at(fight) where its marker is on the screen; closes it when the fight is over
 //   fp.join(key, fast)    sends the group (or every free fleet when none is picked); fast: they speed up as soon as they fly
 //   fp.view(key) / fp.leave(), fp.isOpen   the 3D page
 //   fp.frame(dt, events, gap)   every frame while it is open, inside the drawing between two ticks
+//   fp.quiet              your fleets are gone, but the enemy is still there: the page stays, Join sends new ones (fights.js stillThere)
 //   fp.reset()            another game: all of it shut
 //   fp.f3                 the 3D view, for tests
-import { TEAMS } from './rules.js';
+import { MONSTERS, RULES, TEAMS } from './rules.js';
 import { dotIcon, dotIcons } from './icons.js';
 import { addHalo, drawHalo, keepOn, ringDisc, FLEET_HALO } from './ring.js';
 import { discLabel } from './hud.js';
 import { fleetState } from './fleet-state.js';
-import { createRush, fightOf, freeFor, headed, sidesOf, targetOf } from './fights.js';
+import { createRush, fightOf, freeFor, headed, nextAt, sidesOf, stillThere, targetOf } from './fights.js';
 import { BOSS } from './battle-fx.js';
-import { MONSTER_COLOUR } from './monsters.js';
+import { drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
-export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => 0, keys = null, fleets = null, title = null, summary = () => '', onLeave = () => {}, doc = document }) {
-  let key = null, rush = null, rushOf = null, f3 = null, making = null, open = null, over = null, sideT = 0;
+export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => 0, items = () => [], keys = null, fleets = null, title = null, summary = () => '', onLeave = () => {}, doc = document }) {
+  let key = null, rush = null, rushOf = null, f3 = null, making = null, open = null, over = null, sideT = 0, was = null, quiet = null;   // was: the open fight as it was last
+  const at = (k) => fightOf(game(), k) ?? (k === open ? quiet : null);
   const now = () => (key ? fightOf(game(), key) : null);
   const mine = () => game().P(me()).fleets;
   const inIt = (fight) => fight.units.filter((f) => f.owner === me());
@@ -37,15 +40,17 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const many = (n, word) => `${n} fleet${n === 1 ? '' : 's'} ${word}`;
 
   // ---------- the orders ----------
-  function join(k, fast) {
-    const g = game(), fight = fightOf(g, k); if (!fight) { hint('That fight is over'); return false; }
-    const group = picked(), from = group.length ? group : mine(), go = freeFor(g, fight, from), way = fast ? coming(fight).filter((f) => !group.length || group.includes(f)) : [];
+  function join(k, fast) {   // with no group: every free fleet, but once a fight is lost not the beaten ones on their way home
+   
+    const g = game(), fight = at(k); if (!fight) { hint('That fight is over'); return false; }
+    const group = picked(), from = group.length ? group : mine().filter((f) => !(k === open && quiet && f.order?.kind === 'home' && f.ships <= RULES.cap * RULES.defeatAt)), go = freeFor(g, fight, from), way = fast ? coming(fight).filter((f) => !group.length || group.includes(f)) : [];
     if (!go.length && !way.length) { hint(coming(fight).length ? 'Your fleets are on their way' : inIt(fight).length ? 'Your fleets are in it' : 'No fleet is free', 2200); return false; }
     const r = go.length ? g.send(me(), go.map((f) => f.id), targetOf(fight)) : { ok: true, sent: 0 };
     if (!r.ok) { hint(r.why, 2400); return false; }
-    if (fast) { if (rushOf !== g) { rushOf = g; rush = createRush(g, me()); } rush.add(fight, [...go, ...way].map((f) => f.id)); rush.tick(); }
+    if (fast) { hurry(g, fight, [...go, ...way].map((f) => f.id)); }
     hint(`${many(r.sent || way.length, fast ? 'at full speed to the fight' : 'joining the fight')}`, 2200); sent(); return true;
   }
+  function hurry(g, fight, ids) { if (rushOf !== g) { rushOf = g; rush = createRush(g, me()); } rush.add(fight, ids); rush.tick(); }
   function retreat(k) {
     const g = game(), fight = fightOf(g, k), n = (fight ? leaving(fight) : []).filter((f) => g.retreat(me(), f.id).ok).length;
     hint(n ? `${many(n, n === 1 ? 'retreats' : 'retreat')}` : 'None of your fleets is in it', 2200); sent();
@@ -96,7 +101,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   el.innerHTML = `<canvas class="fp-3d" title="Drag to look round, pinch to come closer"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
   <div class="fp-top"><i class="ti" data-ic="attack"></i><b class="fp-name"></b><button class="pt-disc fp-close" data-ic="close" title="Back to the map" aria-label="Back to the map"></button></div>
   <div class="fp-score"><i class="fp-bar"></i><span class="fp-sides"></span></div><p class="fp-end" role="status" hidden></p>
-  <div class="fp-keys"></div><div class="fp-side"></div>`;
+  <div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
   before.parentNode.insertBefore(el, before); dotIcons(el);
   const $ = (s) => el.querySelector(s), canvas = $('.fp-3d'), names = $('.fp-names');
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
@@ -122,7 +127,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? `Siege of ${fight.ms.id === me() ? 'your station' : name(fight.ms.id)}` : 'Battle');
   async function view(k) {
     const fight = fightOf(game(), k); if (!fight) { hint('That fight is over'); return; }
-    open = k; over = null; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
+    open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
     names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; paint(fight); side();
     try {
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details }));
@@ -131,7 +136,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
       f3 = got; f3.show(game(), still, me()); $('.fp-wait').textContent = '';
     } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
   }
-  function leave() { const was = open; open = null; over = null; el.hidden = true; delete doc.body.dataset.fight; pts.clear(); if (was) onLeave(); }
+  function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; pts.clear(); if (from) onLeave(); }
   function paint(fight) {
     score($('.fp-sides'), fight);
     const s = ordered(fight).filter((x) => x.team >= 0), stops = []; let at = 0;
@@ -144,43 +149,102 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // your fleets down the right edge: ships, and what each does (fleet-state.js). A tap: one that is free joins, one on its
   // way there turns back, one in the fight is looked at
   function sideTap(id) {
-    const g = game(), f = g.F(id), fight = fightOf(g, open); if (!f || !fight) return;
+    const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
     if (fight.units.includes(f)) { f3?.look(id); return; }
     if (keys) return;
     const back = headed(fight, f); if (!back && !freeFor(g, fight, [f]).length) { hint(`This fleet is ${fleetState(g, f).word.toLowerCase()}`, 1800); return; }
     const r = g.send(me(), [id], back ? { kind: 'home' } : targetOf(fight)); hint(r.ok ? `Fleet ${f.idx + 1} ${back ? 'turns back' : 'joins the fight'}` : r.why, 1800); sent();
   }
   function side() {
-    const g = game(), box = $('.fp-side'), list = fleets ? fleets() : mine();
+    const g = game(), fight = at(open), box = $('.fp-side'), list = fleets ? fleets() : mine();
     while (box.children.length > list.length) box.lastChild.remove();
-    while (box.children.length < list.length) { const b = doc.createElement('button'); b.className = 'fp-fl'; b.innerHTML = '<span class="tx"><span class="w"></span><small></small></span><span class="d"><span class="ic"></span><span class="n"></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); box.append(b); }
+    while (box.children.length < list.length) { const row = doc.createElement('div'), sp = doc.createElement('button'), b = doc.createElement('button'); row.className = 'fp-row'; sp.className = 'pt-disc fp-sp'; dotIcon(sp, 'boost'); sp.append(doc.createElement('small')); sp.addEventListener('click', () => speed(Number(b.dataset.fid))); b.className = 'fp-fl'; b.innerHTML = '<span class="tx"><span class="w"></span><small></small></span><span class="d"><span class="ic"></span><span class="n"></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); row.append(sp, b); box.append(row); }
     list.forEach((f, i) => {
-      const b = box.children[i], q = fleetState(g, f), far = q.eta != null ? `${Math.max(1, Math.ceil(q.eta))} s` : '', put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
+      const b = box.children[i].lastChild, sp = b.previousSibling, q = fleetState(g, f), far = q.eta != null ? `${Math.max(1, Math.ceil(q.eta))} s` : '', put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
       b.dataset.fid = f.id; put('.n', String(f.ships)); put('.w', q.word); put('small', far); dotIcon(b.querySelector('.ic'), f.type);
       if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = `Fleet ${f.idx + 1}: ${f.ships} ships, ${q.word.toLowerCase()}`;
+      // its speed-up: one that flies goes faster, a free one is sent into the fight and goes faster
+      const wait = Math.ceil(f.boostReady - g.T), on = g.T < f.boostUntil, there = keys || !fight ? false : f.state === 'move' && f.retreat <= 0 ? true : freeFor(g, fight, [f]).length > 0;
+      sp.hidden = !there; sp.disabled = wait > 0; sp.classList.toggle('lit', on); const n = wait > 0 ? String(wait) : ''; if (sp.lastChild.textContent !== n) sp.lastChild.textContent = n; sp.title = f.state === 'move' ? `Speed up fleet ${f.idx + 1}` : `Send fleet ${f.idx + 1} at full speed`; sp.setAttribute('aria-label', sp.title);
     });
+    use();
   }
-  function ended(events) {
-    const g = game(), id = Number(open.slice(1)), won = events.find((e) => (e.type === 'battleEnd' && e.bid === id && open[0] === 'b') || (e.type === 'monsterDown' && e.mid === id && open[0] === 'm'));
-    f3?.end(won?.type === 'monsterDown' ? 'monster' : 'battle', won?.team);
-    over = won?.type === 'monsterDown' ? 'It is beaten' : won?.team != null ? `${teamName(won.team)} wins` : open[0] === 'm' ? 'The fleets have left' : 'The fight is over';
-    const e = $('.fp-end'); e.textContent = over; const more = summary(won?.team ?? null); if (more) { const q = doc.createElement('small'); q.textContent = more; e.append(q); } e.style.color = won?.team != null && g ? TEAMS[won.team].color : ''; e.hidden = false; $('.fp-score').hidden = true; showKeys('end');
+  function speed(id) {   // Phex: "speed buttons to the fleets"
+    const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
+    if (f.state === 'move') { const r = g.boost(me(), id); hint(r.ok ? `Fleet ${f.idx + 1} speeds up` : r.why, 1800); }
+    else { const r = g.send(me(), [id], targetOf(fight)); if (r.ok) { hurry(g, fight, [id]); } hint(r.ok ? `Fleet ${f.idx + 1} at full speed to the fight` : r.why, 1800); }
+    sent(); side();
+  }
+  // what you can use without leaving the fight (Phex: "item activation like fortify has to be available")
+  function use() {
+    const box = $('.fp-items'), list = over ? [] : items();
+    if ([...box.children].map((b) => b.dataset.id).join() !== list.map((q) => q.id).join()) box.replaceChildren(...list.map((q) => {
+      const b = doc.createElement('button'); b.className = 'pt-disc'; b.dataset.id = q.id; b.title = q.title; b.innerHTML = '<i class="well" aria-hidden="true"><i class="gold"></i></i>'; dotIcon(b, q.icon); const n = doc.createElement('small'); b.append(n); discLabel(b, q.label);
+      b.addEventListener('click', () => { items().find((o) => o.id === q.id)?.run(); use(); }); return b; }));
+    list.forEach((q, i) => { const b = box.children[i], n = q.left > 0 ? `${Math.ceil(q.left - 1e-6)} s` : `${q.n}x`, e = b.querySelector('small'); if (e.textContent !== n) e.textContent = n; b.classList.toggle('live', !!q.live || q.left > 0); b.classList.toggle('used', !q.n && !q.live && !(q.left > 0)); b.style.setProperty('--fill', q.left > 0 ? (q.left / q.total).toFixed(3) : 0); });
+  }
+  // ---------- how it ends ----------
+  function line(text, more, colour = '') { const e = $('.fp-end'); e.textContent = text; if (more) { const q = doc.createElement('small'); q.textContent = more; e.append(q); } e.style.color = colour; e.hidden = false; }
+  const prized = (won) => won?.type === 'monsterDown' && !!won.who?.includes(me());   // Phex: "win is the treasure or? so present it"
+  let prize = null;
+  function drawPrize(dt) {   // the treasure over its line, in a wreath of dots that opens round it
+    const c = prize.el, k = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return; prize.t += dt; if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+    const x = c.getContext('2d'), t = prize.t, up = 1 - (1 - Math.min(1, t / 0.7)) ** 3; x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h);
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.25, r = h * (0.36 + 0.1 * Math.sin(t * 2 + i * 0.8)) * up; x.globalAlpha = 0.35 + 0.35 * Math.sin(t * 3 + i * 1.7); x.fillStyle = i % 3 ? '#ffd166' : MONSTER_COLOUR[prize.kind]; x.beginPath(); x.arc(w / 2 + Math.cos(a) * r * 1.25, h / 2 + Math.sin(a) * r, 1.6 + (i % 3) * 0.5, 0, 7); x.fill(); }
+    x.globalAlpha = 1; drawTreasure(x, w / 2, h / 2, h * 0.19 * up, t);
+  }
+  // Phex: "its beaten ... what a bad win line": what happened, and under it what it means for you
+  function endLine(won) {
+    const g = game(), my = g.P(me()).team, colour = won?.team != null ? TEAMS[won.team].color : '';
+    if (won?.type === 'monsterDown') {
+      const down = BOSS[won.kind].down, p = g.P(me());
+      if (prized(won)) { return [`${MONSTERS[won.kind].name}'s treasure!`, `${down}. ${p.treasures > 1 ? `You have ${p.treasures} treasures now` : 'Your first treasure'}`, 'var(--mood-amber)']; }
+      return [`${down}!`, won.who ? `Its treasure goes to ${teamName(won.team)}` : `${won.pts} points for ${won.pid === me() ? 'you' : teamName(won.team)}`, colour];
+    }
+    if (won?.team == null) return ['The guns fall silent', open[0] === 'm' ? 'The fleets have left' : 'Nobody holds the field', ''];
+    if (keys) return [`${teamName(won.team)} wins`, summary(won.team), colour];
+    const ms = was?.ms;
+    if (ms) return ms.team === won.team ? ['The siege is broken!', ms.id === me() ? 'Your station stands' : `${name(ms.id)}'s station stands`, colour] : ['The station falls!', `${ms.id === me() ? 'Your station' : `${name(ms.id)}'s station`} burns, ${teamName(won.team)} wins`, colour];
+    return won.team === my ? ['Victory!', `${teamName(won.team)} holds the field`, colour] : ['Defeat', `${teamName(won.team)} holds the field`, colour];
+  }
+  function ended(won) {
+    f3?.end(won?.type === 'monsterDown' ? 'monster' : 'battle', won?.team); quiet = null; delete $('.fp-end').dataset.quiet;
+    const [text, more, colour] = endLine(won); over = text; line(text, more, colour); $('.fp-score').hidden = true; showKeys('end'); use();
+    if (prized(won)) { prize = { el: doc.createElement('canvas'), kind: won.kind, t: 0 }; prize.el.className = 'fp-prize'; $('.fp-end').prepend(prize.el); }
+    el.classList.toggle('prized', !!prize);
+  }
+  // Nobody is in the fight any more. Is the enemy still there, the page stays, with the keys to send new fleets (Phex: "dont end the
+  // battle just cause the fleets are all gone, the player may want to reengage"). lastWon: who won, for when the enemy leaves too
+  let lastWon = null;
+  function noFight(events) {
+    const id = Number(was.key.slice(1)), b = was.kind === 'battle', won = events.find((e) => (e.type === 'battleEnd' && e.bid === id && b) || (e.type === 'monsterDown' && e.mid === id && !b)); if (won) lastWon = won;
+    const my = game().P(me()).team, stay = keys || won?.type === 'monsterDown' ? null : stillThere(game(), was, my);
+    if (!stay) { const w = lastWon; lastWon = null; ended(w); return null; }
+    quiet = stay; const go = coming(stay).length, e = $('.fp-end');
+    if (go) e.hidden = true;
+    else if (e.hidden || !e.dataset.quiet) { line(stay.m ? `${BOSS[stay.m.kind].name} still stands` : stay.ms ? 'The station still stands' : 'They hold the field', 'Send more fleets to fight on'); e.dataset.quiet = '1'; }
+    return stay;
+  }
+  function goesOn(fight) {   // it goes on: maybe as another battle, at the same place
+    if (fight.key !== open) open = fight.key;
+    if (quiet || over) { $('.fp-end').hidden = true; delete $('.fp-end').dataset.quiet; $('.fp-score').hidden = false; showKeys('fight'); $('.fp-name').textContent = title ?? titleOf(fight); }
+    quiet = over = lastWon = prize = null; el.classList.remove('prized'); was = fight; return fight;
   }
   // the fleets' names: yours first, then the nearest; one that would lie on another is left out
   function label() {
     const list = [], el2 = names.children;
-    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (l.y < 96 || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - 110 || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H)) continue; list.push(l); }
+    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (l.y < 96 || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - (keys ? 110 : 150) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H)) continue; list.push(l); }
     while (el2.length < list.length) names.append(doc.createElement('span'));
     while (el2.length > list.length) names.lastChild.remove();
     list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
   }
   function frame(dt, events = [], gap = 0) {
     rush?.tick(); if (!open) return;
-    const fight = over ? null : fightOf(game(), open);
-    if (!fight && !over) ended(events);
+    const next = fightOf(game(), open) ?? (keys ? null : nextAt(game(), was)), fight = next ? goesOn(next) : over ? null : noFight(events);
     if ((sideT -= dt) <= 0) { sideT = 0.2; side(); if (fight) paint(fight); }
     if (f3 && !$('.fp-wait').textContent) { f3.frame(dt, fight, gap); label(); }
+    if (prize) drawPrize(dt);
   }
-  return { get key() { return key; }, get isOpen() { return !!open; }, get openKey() { return open; }, get over() { return over; }, get f3() { return f3; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,
+  return { get key() { return key; }, get isOpen() { return !!open; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,
     reset() { close(); leave(); rush = null; } };
 }

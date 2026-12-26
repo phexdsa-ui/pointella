@@ -644,8 +644,13 @@ $('brk').addEventListener('click', (e) => {
   if (r.ok) closeBrk(); else updateBrk();
   updateSkills();
 });
-$('sk-fortify').addEventListener('click', () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); });
-$('sk-double').addEventListener('click', () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); });
+const useFortify = () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); };
+$('sk-fortify').addEventListener('click', useFortify);
+const useDouble = () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); };
+$('sk-double').addEventListener('click', useDouble);
+// the same two in a fight in 3D (fight-page.js); 2x only where there are points
+const fightItems = () => { const p = g.P(ME); return [{ id: 'fortify', icon: 'fortify', label: 'Fortify', title: $('sk-fortify').title, n: p.fortifyN, left: p.fortifyUntil - g.T, total: RULES.fortifyS, run: useFortify },
+  ...(g.mode === 'chill' || g.rift ? [] : [{ id: 'double', icon: 'double', label: 'Double', title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
 $('sk-help').addEventListener('click', () => setMode('help', 'Tap your mothership (defend me) or a target (attack there)'));
 let wide = false;
 $('sk-view').addEventListener('click', () => { wide = !wide; if (wide) view.fit(); else focusHome(); });
@@ -1211,7 +1216,7 @@ function watchPlace() {   // the bar under the avatar and the minimap, right of 
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
-const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? 'You' : g.P(pid).name), hint, sent: () => updateSide() });
+const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? 'You' : g.P(pid).name), hint, sent: () => updateSide(), items: fightItems });
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
