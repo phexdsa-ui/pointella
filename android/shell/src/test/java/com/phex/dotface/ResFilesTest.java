@@ -10,6 +10,7 @@ import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -17,8 +18,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -52,7 +55,94 @@ public class ResFilesTest {
             asked.add(sha);
             if (offline || !web.containsKey(sha)) throw new IOException("no network");
             return new ByteArrayInputStream(web.get(sha));
-        }, (title, bytes, why) -> said.add(why == null ? title + " " + bytes : title + " failed"));
+        }, (title, bytes, why) -> said.add(why == null ? title + " " + bytes : title + " failed"), shared);
+    }
+
+    /** Pointella Assets, made up: here = is it on the phone. */
+    private final class Assets implements ResFiles.Shared {
+        volatile boolean here = true, room = true;
+        final File at = new File(dir.getParentFile(), "assets");
+        final List<String> gave = Collections.synchronizedList(new ArrayList<>()), took = new ArrayList<>(), kept = new ArrayList<>();
+        Assets() { at.mkdirs(); }
+        @Override public Set<String> all() { return here ? new HashSet<>(List.of(at.list())) : null; }
+        @Override public FileInputStream open(String sha, long size) throws IOException {
+            if (!here) throw new IOException("gone");
+            File f = new File(at, sha);
+            if (!f.exists()) { if (offline || !web.containsKey(sha)) throw new IOException("no network there"); Files.write(f.toPath(), web.get(sha)); }
+            gave.add(sha);
+            return new FileInputStream(f);
+        }
+        @Override public boolean take(String sha, File file) {
+            if (!here || !room) return false;
+            try { Files.copy(file.toPath(), new File(at, sha).toPath()); } catch (IOException e) { return false; }
+            took.add(sha);
+            return true;
+        }
+        @Override public void keep(List<String> shas) { kept.clear(); kept.addAll(shas); }
+    }
+    private Assets shared; // null: that app was never there
+
+    @Test public void theSharedStoreHasItOnce() throws Exception {
+        shared = new Assets();
+        ResFiles r = build("a.glb", "AAAA", "models", "b.glb", "BB", "models", "s.mp3", "song", "songs");
+        assertArrayEquals(b("AAAA"), all(r.open(r.find("web/a.glb"))));
+        until(() -> r.missing("models").isEmpty());
+        assertTrue("this app downloads nothing", asked.isEmpty());
+        assertFalse("and keeps nothing", r.mine(r.find("web/a.glb")) || r.mine(r.find("web/b.glb")));
+        assertEquals("the models 6", said.get(0));
+        ResFiles other = build("x/a.glb", "AAAA", "models"); // another of our apps
+        shared.gave.clear();
+        offline = true;
+        assertArrayEquals("there for the next app, without a network", b("AAAA"), all(other.open(other.find("web/x/a.glb"))));
+        assertEquals("no note: nothing downloads", 1, said.size());
+        InputStream in = other.open(other.find("web/x/a.glb"));
+        in.skip(2);
+        assertArrayEquals("a part of it", b("AA"), all(in));
+    }
+
+    @Test public void handsOverWhatItHad() throws Exception {
+        ResFiles before = build("a.glb", "AAAA", "models", "b.glb", "BB", "models", "s.mp3", "song", "songs");
+        all(before.open(before.find("web/a.glb")));
+        until(() -> before.missing("models").isEmpty());
+        shared = new Assets();
+        shared.room = false;
+        ResFiles r = build("a.glb", "AAAA", "models", "b.glb", "BB", "models", "s.mp3", "song", "songs");
+        assertEquals("no room there: it keeps its own", 0, r.share());
+        assertTrue(r.mine(r.find("web/a.glb")));
+        shared.room = true;
+        asked.clear();
+        assertEquals(2, r.share());
+        assertEquals("told what it needs, the song too", 3, shared.kept.size());
+        assertEquals(2, shared.took.size());
+        assertFalse(r.mine(r.find("web/a.glb")));
+        assertTrue(r.has(r.find("web/a.glb")));
+        assertArrayEquals(b("BB"), all(r.open(r.find("web/b.glb"))));
+        assertTrue("without a download", asked.isEmpty());
+        assertEquals("nothing left to hand over", 0, r.share());
+    }
+
+    @Test public void goesOnAloneWhenTheSharedStoreIsGone() throws Exception {
+        shared = new Assets();
+        ResFiles r = build("a.glb", "AAAA", "models", "s.mp3", "song", "songs");
+        all(r.open(r.find("web/a.glb")));
+        shared.here = false; // removed while this app runs
+        assertArrayEquals(b("AAAA"), all(r.open(r.find("web/a.glb"))));
+        assertEquals("downloaded for itself", List.of(sha("AAAA")), asked);
+        assertTrue(r.mine(r.find("web/a.glb")));
+        ResFiles next = build("a.glb", "AAAA", "models", "s.mp3", "song", "songs"); // and at the next start
+        assertEquals(0, next.share());
+        assertArrayEquals(b("song"), all(next.open(next.find("web/s.mp3"))));
+        assertTrue(next.mine(next.find("web/s.mp3")));
+    }
+
+    @Test public void theSharedStoresBytesAreCheckedToo() throws Exception {
+        shared = new Assets();
+        ResFiles r = build("a.glb", "AAAA", "models");
+        Files.write(new File(shared.at, sha("AAAA")).toPath(), b("AAAB"));
+        assertArrayEquals("not the wrong ones: its own download", b("AAAA"), all(r.open(r.find("web/a.glb"))));
+        assertTrue(r.mine(r.find("web/a.glb")));
+        assertEquals("and it is not given up for the wrong one", 0, r.share());
+        assertTrue(r.mine(r.find("web/a.glb")));
     }
 
     private static byte[] all(InputStream in) throws IOException {

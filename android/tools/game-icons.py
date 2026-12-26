@@ -1,7 +1,7 @@
 # Draws the app icons of the mini-games (android/games/src/<game>/res/mipmap-*):
 #   python3 android/tools/game-icons.py android/games/src
 # All in dots on the night ground, like Pointella's own: Brawl a fist that hits, Racer a dart flying through its gates,
-# Relic Dealer an old amphora with a crack that glows.
+# Relic Dealer an old amphora with a crack that glows. And Pointella Assets (android/store): a stack of three rounds.
 import math, os, sys
 from PIL import Image, ImageDraw
 root = sys.argv[1]
@@ -103,8 +103,24 @@ def relic(p):
         return None
     p.fill(jar, 0.0325, 0.0142)
 
+def store(p):                                # one store for all: three rounds stacked, seen from a little above, each full of dots
+    for lay, col in ((2, LILAC), (1, SKY), (0, MINT)):   # the lowest first
+        cy, rx, ry = -0.19 + lay * 0.17, 0.27, 0.095
+        c, z = p.S / 2, p.k                  # solid: nothing of the one below shows through it
+        for y in (cy, cy + 0.1): p.d.ellipse([c - rx * z, c + (y - ry) * z, c + rx * z, c + (y + ry) * z], fill=NIGHT + (255,))
+        p.d.rectangle([c - rx * z, c + cy * z, c + rx * z, c + (cy + 0.1) * z], fill=NIGHT + (255,))
+        for k in range(3):                   # its side
+            for i in range(19):
+                t = math.pi * i / 18
+                p.dot(rx * math.cos(t), cy + 0.03 + k * 0.034 + ry * math.sin(t), 0.0135, mix(mix(BLUE, col, 0.45), NIGHT, 0.12 + abs(i - 6) * 0.045))
+        for q in range(4):                   # its top
+            n = max(1, round(q * 8.6))
+            for i in range(n):
+                t = 2 * math.pi * i / n
+                p.dot(rx * q / 3 * math.cos(t), cy + ry * q / 3 * math.sin(t), 0.0155, mix(col, WHITE, 0.5 - q * 0.13))
+
 dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
-for game, draw in (('brawl', brawl), ('race', race), ('relic', relic)):
+for game, draw in (('brawl', brawl), ('race', race), ('relic', relic), ('../../store/src/main', store)):
     for name, m in dens.items():
         at = os.path.join(root, game, 'res', 'mipmap-' + name); os.makedirs(at, exist_ok=True)
         for file, size, disc in (('ic_launcher.png', 48, True), ('ic_launcher_foreground.png', 108, False)):

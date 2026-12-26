@@ -4,11 +4,11 @@
 //   foe.think(bout, i = 1)                   before every tick: what fighter i does now
 //   foe.plan                                 the name of what it is up to, for tests and tuning
 // see: ticks until it sees something; block, low: how often it blocks what it sees, how often it ducks for a sweep; idle: ticks between two
-// ideas; combo: how often it goes on after a blow that landed, at every step; punish: how often it answers a miss or a blocked blow
+// ideas; combo: how often it goes on after a blow that landed, at every step; punish: how often it answers a miss or a blocked blow; dodge: how often it dashes back or rolls from what it does not block
 export const LEVELS = {
-  easy: { title: 'Easy', see: 24, block: 0.25, low: 0.3, idle: [34, 80], combo: 0.35, punish: 0.2, air: 0.1, hyper: 0.3, bold: 0.4, breaks: 0.05 },
-  normal: { title: 'Normal', see: 16, block: 0.55, low: 0.55, idle: [20, 50], combo: 0.65, punish: 0.55, air: 0.35, hyper: 0.6, bold: 0.6, breaks: 0.25 },
-  hard: { title: 'Hard', see: 10, block: 0.8, low: 0.8, idle: [9, 28], combo: 0.9, punish: 0.9, air: 0.7, hyper: 0.9, bold: 0.75, breaks: 0.5 },
+  easy: { title: 'Easy', see: 24, block: 0.25, low: 0.3, idle: [34, 80], combo: 0.35, punish: 0.2, air: 0.1, hyper: 0.3, bold: 0.4, breaks: 0.05, dodge: 0.05 },
+  normal: { title: 'Normal', see: 16, block: 0.55, low: 0.55, idle: [20, 50], combo: 0.65, punish: 0.55, air: 0.35, hyper: 0.6, bold: 0.6, breaks: 0.25, dodge: 0.2 },
+  hard: { title: 'Hard', see: 10, block: 0.8, low: 0.8, idle: [9, 28], combo: 0.9, punish: 0.9, air: 0.7, hyper: 0.9, bold: 0.75, breaks: 0.5, dodge: 0.4 },
 };
 const T = (dir) => [{ type: 'swipe', dir, power: 0.7, lean: 0 }], TURN = (from, to) => ({ type: 'turn', from, to });
 // what it can do: steps of [ticks to wait after the last one, events, only if the last blow landed]
@@ -17,13 +17,13 @@ const PLANS = {
   mix: { near: 5.4, steps: [[0, [{ type: 'tap' }]], [9, [{ type: 'tap' }], true], [12, T('d'), true]] },
   kick: { near: 6.8, steps: [[0, T('f')]] },
   sweep: { near: 6.2, steps: [[0, T('d')]] },
-  grab: { near: 4.9, steps: [[0, T('b')]] },
-  launch: { near: 6, steps: [[0, T('d')], [4, [TURN('d', 'u')]], [20, T('u'), true], [14, [{ type: 'tap' }]], [14, [{ type: 'tap' }]], [14, T('d')]] },
-  special: { near: 9.5, steps: [[0, T('d')], [4, [TURN('d', 'f')]]] },
+  grab: { near: 4.9, steps: [[0, [TURN('b', 'f')]]] },
+  launch: { near: 6, steps: [[4, [TURN('d', 'u')]], [20, T('u'), true], [14, [{ type: 'tap' }]], [14, [{ type: 'tap' }]], [14, T('d')]] },
+  special: { near: 9.5, steps: [[0, [TURN('d', 'f')]]] },
   jump: { near: 8.5, steps: [[0, [{ type: 'swipe', dir: 'u', power: 0.7, lean: 0.7 }]], [16, T('f')]] },
   dive: { near: 7.5, steps: [[0, [{ type: 'swipe', dir: 'u', power: 0.7, lean: 0.7 }]], [18, T('d')]] },
-  hyper: { near: 8.5, steps: [[0, T('d')], [4, [TURN('d', 'f')]], [22, [{ type: 'hold', from: 'd', to: 'f' }]], [16, [{ type: 'release' }]]] },
-  ultra: { near: 8.5, steps: [[0, T('d')], [4, [TURN('d', 'f')]], [22, [{ type: 'hold', from: 'd', to: 'f' }]], [100, [{ type: 'release' }]]] },
+  hyper: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'hold', from: 'd', to: 'f' }]], [16, [{ type: 'release' }]]] },
+  ultra: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'hold', from: 'd', to: 'f' }]], [100, [{ type: 'release' }]]] },
 };
 export function createFoe(level = 'normal', { seed = 1 } = {}) {
   const L = LEVELS[level] ?? LEVELS.normal; let s = seed >>> 0 || 1;
@@ -51,7 +51,7 @@ export function createFoe(level = 'normal', { seed = 1 } = {}) {
       // what comes at it: each thing the other one begins is judged once, when it is seen
       if (see.act === 'strike' && see.seq !== judged) {
         judged = see.seq; const from = see.move;
-        if (d < 8.5) { if (chance(L.block)) { guard = 24; low = from === 'sweep' && chance(L.low); } }
+        if (d < 8.5) { if (chance(L.block)) { guard = 24; low = from === 'sweep' && chance(L.low); } else if (chance(L.dodge)) put(chance(0.5) ? T('b')[0] : TURN('f', 'd')); }
       } else if (see.act === 'jump' && see.seq !== judged && d < 9) { judged = see.seq; if (chance(L.air) && d < 6.2) { go('launch'); return; } if (chance(L.block)) { guard = 30; low = false; } }
       // a miss or a blocked blow leaves the other one open
       if (foe.act === 'strike' && see.seq === foe.seq && (!see.landed || see.blocked) && see.at > 12 && judged !== -foe.seq && f.act !== 'block') { judged = -foe.seq; if (d < 6 && chance(L.punish)) { go(chance(L.combo * 0.5) ? 'launch' : 'jabs'); return; } }

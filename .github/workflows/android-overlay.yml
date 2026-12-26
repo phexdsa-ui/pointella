@@ -6,6 +6,7 @@
 #               (one zip per pack of packs/ + packs.json, Settings › Packs),
 #               and release "battle-sim" (pointella-battle.apk, the battle simulator)
 #               and one release a mini-game (android/games): "brawl", "gate-racer", "relic-dealer"
+#               and release "assets" (pointella-assets.apk, the big files once for all our apps: android/store)
 #   live     -> release "lms" only (pointella-lms.apk, Last Man Standing)
 #   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
@@ -126,6 +127,10 @@ jobs:
       - name: Check the mini-games' pages
         run: for g in brawl race relic; do node android/tools/check-web.mjs android/games/build/generated/$g/web games/$g.html; done
 
+      # And Pointella Assets (android/store).
+      - name: Check Pointella Assets' page
+        run: node android/tools/check-web.mjs android/store/build/generated/web/web games/assets.html
+
       # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
       - name: Build packs
         run: python3 -I android/tools/build-packs.py packs packs-out
@@ -135,7 +140,7 @@ jobs:
       - name: Sign the sets and the packs' catalog
         env:
           WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
-        run: node android/tools/sign-sets.mjs android/app/build/web-out/web-app.json android/lms/build/web-out/web-lms.json android/games/build/web-out/{brawl/web-brawl,race/web-race,relic/web-relic}.json android/sim/build/web-out/web-sim.json packs-out/packs.json
+        run: node android/tools/sign-sets.mjs android/app/build/web-out/web-app.json android/lms/build/web-out/web-lms.json android/games/build/web-out/{brawl/web-brawl,race/web-race,relic/web-relic}.json android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json packs-out/packs.json
 
       - name: Name the APKs
         run: |
@@ -145,6 +150,7 @@ jobs:
           cp android/lms/build/outputs/apk/debug/lms-debug.apk pointella-lms.apk
           cp android/sim/build/outputs/apk/debug/sim-debug.apk pointella-battle.apk
           for g in brawl race relic; do cp android/games/build/outputs/apk/$g/debug/games-$g-debug.apk pointella-${g/race/racer}.apk; done
+          cp android/store/build/outputs/apk/debug/store-debug.apk pointella-assets.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -158,6 +164,7 @@ jobs:
             pointella-brawl.apk
             pointella-racer.apk
             pointella-relic.apk
+            pointella-assets.apk
             packs-out/*
 
       # The big files kept out of the APKs, before an APK that asks for them is out (docs/resources.md).
@@ -176,6 +183,7 @@ jobs:
           if [ -f android/app/build/web-out/web-app.json.sig ]; then WEB_APP=$(ls android/app/build/web-out/web-app.*); fi
           if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi
           if [ -f android/sim/build/web-out/web-sim.json.sig ]; then WEB_SIM=$(ls android/sim/build/web-out/web-sim.*); fi
+          WEB_STORE=""; if [ -f android/store/build/web-out/web-store.json.sig ]; then WEB_STORE=$(ls android/store/build/web-out/web-store.*); fi
           web_game() { if [ -f "android/games/build/web-out/$1/web-$1.json.sig" ]; then ls android/games/build/web-out/$1/web-$1.*; fi; }
           if [ "${GITHUB_REF}" = "refs/heads/live" ]; then
             gh release delete lms --cleanup-tag --yes || true
@@ -210,11 +218,15 @@ jobs:
                 --target "$GITHUB_SHA" --title "$4" \
                 --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download $3, open it and allow installing from this source. $5 then it plays offline."
             }
+            gh release delete assets --cleanup-tag --yes || true
+            gh release create assets pointella-assets.apk $WEB_STORE --latest=false \
+              --target "$GITHUB_SHA" --title "Pointella Assets" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). For more than one of our apps on the same phone: it keeps their models and music once for all of them. Download pointella-assets.apk, open it and allow installing from this source, then open the games: they find it by themselves. Each app also works without it."
             game brawl brawl pointella-brawl.apk "Pointella Brawl" "The fighting game. The first start downloads the fighters and ships once (93 MB),"
             game race gate-racer pointella-racer.apk "Pointella Racer" "Gate Racer, the race through gates and rifts. The first start downloads the ships once (79 MB),"
             game relic relic-dealer pointella-relic.apk "Relic Dealer" "Ivan sells junk as ancient treasure. The first start downloads the characters once (58 MB),"
           else
-            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-brawl.apk pointella-racer.apk pointella-relic.apk $WEB_APP $WEB_LMS $WEB_SIM $(web_game brawl) $(web_game race) $(web_game relic)"
+            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-brawl.apk pointella-racer.apk pointella-relic.apk pointella-assets.apk $WEB_APP $WEB_LMS $WEB_SIM $WEB_STORE $(web_game brawl) $(web_game race) $(web_game relic)"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
           gh release create "$TAG" $FILES $PRE --latest=false \

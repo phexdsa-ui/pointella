@@ -23,6 +23,7 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `gestures.js` | reads fingers: what is a tap, a swipe, a turn, a resting finger; `FEEL` has every number |
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
 | `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
+| `coach.js` | training: `LESSONS` (every move, the fingers that make it, what has to happen), what went wrong, what comes next |
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
 | `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
 | `roster.js` | who stands where on the select screen's roster, Random in the middle |
@@ -44,25 +45,33 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 | Gesture | Means |
 | --- | --- |
 | Tap | jab, then cross, then hook |
-| Swipe to the rival / down / away | kick / sweep / throw |
+| Swipe to the rival / down | kick / sweep |
+| Swipe away | dash back |
+| Away, then to the rival | throw |
+| To the rival, then down | roll, under a blow and past the rival |
 | Swipe up | jump; slanted, it jumps that way |
 | ... then in the air: tap, tap | air punch, air hook |
 | ... to the rival / up / down | air kick / rising kick, which lifts the rival / dive kick, which takes both down |
 | Down, then up | launcher; a swipe up after it jumps after the rival |
 | Rest, or slide back | block; down as well: block low |
-| Rest, then slide | walk, duck (up still jumps, too); a tap in a duck is a low punch |
+| Rest, then slide, or swipe and stay there | walk, duck (up jumps at the lift, too); a tap of a second finger in a duck is a low punch |
 | Rest, then a short nudge up or down | sidestep |
 | Any other swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
-| Stay at the end of that | hyper; stay on with a full bar: ultra hyper |
+| Down, then to the rival, and stay | hyper at the lift; stay on with a full bar: ultra hyper |
 
 - Forward is to the rival as seen on the screen. It is asked when the finger lands, so a swipe keeps its meaning.
-- Each turn of a swipe starts anew, measured from the corner; drawn round counts too. The strike that began with the
-  first leg becomes the special.
+- **A move comes when the finger lifts.** Phex: "the input should trigger moves on release". So a swipe with a turn is one move, without the start of
+  another one before it. What lasts (blocking, walking, ducking) works while the finger is down. A swipe that stays for 0.25 s where it ends is a slide.
+- Each turn of a swipe starts anew, measured from the corner; drawn round counts too.
+- **Dash back** (Phex: "a dash back would be nice"): 5.6 far in 0.3 s; for the first 8 ticks blows go past, the next move may follow after 12. It took
+  the swipe away from the throw, which is now away, then to the rival; that swipe still breaks a throw.
+- **Roll** (Phex: "dodge roll too"): nothing hits it from tick 3 to 24 of 34, not even a ship; it ends behind the rival, who has to turn round. At
+  the edge of the ring it goes a little to one side, or stops before them.
 - **The jump** is one swipe up (Phex: "hold and up is annoying to jump. just up. follow up moves from there"). The finger may go on
   without lifting: up, then to the rival is a jump and an air kick. A jump also comes out of a blow that landed.
 - After a launched rival the jump goes as far as he flies (`follow`), and each air hit keeps the two at the same height for the next.
 - A resting finger drags its centre along (`leash`), so turning back answers at once.
-- A swipe is known after 24 pixels, before the lift. A move that comes up to 9 ticks (0.15 s) too early waits.
+- A swipe is one from 24 pixels on. A move that comes up to 9 ticks (0.15 s) too early waits.
 - On a stuttering phone the clock can run ahead of what the finger did; an event from before takes the wrong reading back (`early`).
 
 ## A fight
@@ -70,14 +79,30 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 - Both fighters follow the same rules (`createBout({ fight: true })`), each with health, a charge bar and a finger of its own.
 - **Blocking**: a resting finger, or sliding back. Standing it does not hold a sweep, ducked it does not hold a blow from the air, and a throw
   goes through every block. A blocked special or hyper still takes 15 %.
-- **A throw** is broken by a swipe away within 10 ticks, and a blow that lands first stops it. A **counter** (a blow into the other's own) takes a
+- **A throw** is broken by a swipe away within 16 ticks, and a blow that lands first stops it. A **counter** (a blow into the other's own) takes a
   quarter more. Two blows in the same tick both land.
 - **Rounds**: 60 seconds, first to two. K.O. or more health at the end; a draw counts for both. Charges go along into the next round.
 - **The rival** (`foe.js`) plays with the same gestures as a finger and sees what you do only after a while: Easy 0.4 s, Normal 0.27 s, Hard 0.17 s. It
   never reads your finger. Its chance comes from a seed (`?seed=`), so a fight can be played again.
-- Computer against computer, 100 to 300 fights each: Hard beats Normal 3 of 4, Normal beats Easy 7 of 10, a round takes about 24 s.
+- Computer against computer, 100 to 300 fights each: Hard beats Normal 6 of 7, Normal beats Easy 4 of 5, a round takes about 23 s.
 - How to play is shown in practice, and once before the very first fight, which waits for the first touch.
 - Choices made while building, for Phex to confirm: all of these numbers, no draw in a whole fight, the same strength for all fighters.
+
+## Training
+
+Phex: "moves need an explanation (preview + imitate) training mode. guided or selectable".
+
+- **Practice** opens with the list of all 23 moves (`LESSONS`), each with a small picture of what the finger does: a ring where it lands, dots along its
+  way, an arrow where it lifts, a filled ring where it stays. In practice the **Moves** key brings the list back.
+- **A move is shown first**: a yellow finger draws it on the screen, a little slower, and your fighter does it. That finger is read by the same code as
+  yours and the rules decide what comes of it, so what is shown is what the move does. A tap goes on to your turn at once.
+- **Then you copy it.** It counts when it works (the kick has to land). If something else came out, a line says what it was ("That was Sweep", "That was a
+  slide: lift the finger at the end of the swipe") and both go back to their places. After three wrong ones it is shown again. The eye key shows it any time.
+- **Guided** goes through all that are not learned yet, one after the other; picked by hand a move stays, as often as you like. Learned ones have a
+  tick, kept on the phone (`brawl.learned`). **Just practice** is the free fight against a rival who stands there.
+- To block, and to break a throw, the rival attacks every second or so.
+- `?rival=train&learn` starts with the list, `&learn=<id>` with one move.
+- Choices made while building, for Phex to confirm: the order, once is enough to have learned it, the words.
 
 ## The end of a fight
 
@@ -200,4 +225,4 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 - The camera stands side-on to the two and stays on its side when they change places.
 - It is on the site, an app of its own ([game-apps.md](game-apps.md)) and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
-- Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending). How it feels and how fast it is, only a phone can say.
+- Tests: `tests/test-brawl.html` (controls, every lesson of the training, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending). How it feels and how fast it is, only a phone can say.

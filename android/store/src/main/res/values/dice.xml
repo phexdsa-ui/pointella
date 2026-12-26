@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shell's page (DiceActivity reads these) and the release it looks in for updates; as in tools/game-apps.mjs. -->
+    <string name="dice_page" translatable="false">games/assets.html</string>
+    <string name="dice_release" translatable="false">assets</string>
+    <string name="dice_apk" translatable="false">pointella-assets.apk</string>
+</resources>

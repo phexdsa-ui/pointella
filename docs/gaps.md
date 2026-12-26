@@ -7,6 +7,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
+  download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
+  Standing's app uses it from the next release on. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
@@ -52,7 +55,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
-- Brawl ([brawl.md](brawl.md)): the dressing room and the select screen's tabs are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
+- Brawl ([brawl.md](brawl.md)): the dressing room, the select screen's tabs, moves on the lift of the finger, the dash back, the roll and the training are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
