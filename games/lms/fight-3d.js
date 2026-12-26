@@ -4,7 +4,8 @@
 // in the game blows up here. Nothing here changes the game. Loaded with three.js only when someone looks.
 //
 //   const f3 = createFight3d({ canvas, host, fleetOf, details, onLost })   throws without WebGL2
-//                              details(): how many ships may be the finer ones (ship-art.js loadHigh), 0: none; which: rank() below
+//                              details(): { flags, ships }, 0..1 each: the share of the flagships and of the other ships in the picture
+//                              that are the finer ones (ship-art.js loadHigh), null: none; which: rank() below
 //   f3.show(g, fight, me)      another fight: the camera flies in from above, your side on the left
 //   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays;
 //                              one that is quiet (fights.js stillThere): the monster, the mothership or the enemies wait there
@@ -30,16 +31,15 @@ import { LAID, findRoom, groupSize, shapeOf } from './fight-groups.js';
 // how the map becomes space (choices): a map unit, a fleet's formation, the lengths of a small ship, a flagship, a mothership, a monster
 export const SPACE = Object.freeze({ unit: 0.3, form: 0.2, ship: 1.9, flag: 4.6, ms: 19, monster: 27, kin: 5, seen: 430 });
 // Details (choices): how long a ship is on the screen, in device px, to be drawn in the finest and in the middle mesh of the finer model;
-// a third of them at most in the finest. A flagship counts double (Phex: "next to the focus point the big ones are worth more details"),
-// but they get at most 0.6 of them, so there are finer ships of every type
-const HIGH = Object.freeze({ px: [80, 24], top: 0.33, flag: 2, flags: 0.6, stay: 1.25 });
+// a third of them at most in the finest, where a flagship counts double (Phex: "next to the focus point the big ones are worth more details")
+const HIGH = Object.freeze({ px: [80, 24], top: 0.33, flag: 2, stay: 1.25 });
 const DOTS = 9000, BOLTS = 420, BEAMS = 160, SHELLS = 24;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const ease = (k) => 1 - (1 - k) ** 3;
 const WHITE = new THREE.Color(1, 1, 1), FIRE = new THREE.Color(1, 0.5, 0.16), GOLD = new THREE.Color(1, 0.8, 0.38);
 
-export function createFight3d({ canvas, host, fleetOf = () => null, details = () => 0, onLost }) {
+export function createFight3d({ canvas, host, fleetOf = () => null, details = () => null, onLost }) {
   const cam = new THREE.PerspectiveCamera(46, 1, 0.5, 2000);
   const stage = createStage({ canvas, host, cam, options: { alpha: false }, onSize: (w, h, px) => { cam.setViewOffset(w, h, Math.min(50, w * 0.1), 0, w, h);   // the middle a little left: your fleets' sidebar is at the right
      scale.value = h * px / (2 * Math.tan(cam.fov * Math.PI / 360)); }, onLost, onBack: () => { if (g) sky(); } });
@@ -117,18 +117,19 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     }
     return q;
   }
-  // Which ships are the finer ones: by their size on the screen, twice that for flagships, less the further they are from the middle of
+  // Which ships are the finer ones: details() says how many of those that are big enough to show it. First come, by their size on the screen, twice that for flagships, less the further they are from the middle of
   // the picture. Ranked over all ships of a frame, for the next one; one that is finer stays it until another is clearly before it.
-  let isFine = false, ranked = [];
+  let isFine = null, ranked = [];
   function finer(k, lod, at, len, was, keep, flag = false) {   // was: 'h0', 'h1' or null, what the last ranking gave it; keep(it) takes the next one
-    if (!isFine || k < 0 || !highShip(k)) { keep(null); return lod; }
+    if (!isFine || !(flag ? isFine.flags : isFine.ships) || k < 0 || !highShip(k)) { keep(null); return lod; }
     const px = len * scale.value / Math.max(1, cam.position.distanceTo(at)); e4.copy(at).project(cam);
     if (e4.z < 1 && Math.abs(e4.x) < 1.15 && Math.abs(e4.y) < 1.15) ranked.push({ px, v: px * (flag ? HIGH.flag : 1) * (was ? HIGH.stay : 1) / (1 + 2.5 * (e4.x * e4.x + e4.y * e4.y)), was, keep, flag }); else keep(null);
     if (was) { state.high++; if (flag) state.highFlags++; } return was ?? lod;
   }
   function rank() {
-    const room = details(), top = Math.round(room * HIGH.top); let n = 0, fine = 0, flags = Math.ceil(room * HIGH.flags); ranked.sort((a, b) => b.v - a.v);
-    for (const q of ranked) { const has = (px, w) => q.px > px * (q.was === w || q.was === 'h0' ? 0.85 : 1); if (n >= room || !has(HIGH.px[1], 'h1') || (q.flag && flags-- <= 0)) { q.keep(null); continue; } n++; if (fine < top && has(HIGH.px[0], 'h0')) { fine++; q.keep('h0'); } else q.keep('h1'); }
+    const has = (q, px, w) => q.px > px * (q.was === w || q.was === 'h0' ? 0.85 : 1), big = ranked.filter((q) => has(q, HIGH.px[1], 'h1') || q.keep(null)).sort((a, b) => b.v - a.v);
+    const flags = big.reduce((n, q) => n + q.flag, 0), room = isFine ? [Math.ceil((big.length - flags) * isFine.ships), Math.ceil(flags * isFine.flags)] : [0, 0]; let top = Math.ceil((room[0] + room[1]) * HIGH.top);
+    for (const q of big) if (room[+q.flag]-- <= 0) q.keep(null); else q.keep(top > 0 && has(q, HIGH.px[0], 'h0') && top-- ? 'h0' : 'h1');
     ranked = [];
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = V();
@@ -465,7 +466,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     frame(dt, fight, gap = 0) {
       if (!g || stage.lost) return;
       if (fight) { if (over) { over = dead = 0; won = null; } monster.m = fight.m; f3.siege = fight.ms; const k = 1 - Math.exp(-dt * 2.5); centre.x += (fight.x - centre.x) * k; centre.y += (fight.y - centre.y) * k; }   // (online the game can be loaded afresh)
-      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details() > 0; Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
+      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details(); if (!isFine?.flags && !isFine?.ships) isFine = null; Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
       spin += ((fight?.units.length ? ORBIT / Math.max(1, reach / 90) : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
       boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
       inFight = new Set(fight?.units); aims.clear();

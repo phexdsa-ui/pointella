@@ -109,33 +109,40 @@ The match goes on while you look.
 A row on the Aerie's board ([wings.md](wings.md)) opens it full screen over the game; you stay online meanwhile, and it gives and
 costs nothing. It is a page of its own too: `games/battle-sim.html`.
 
-- **Setting up** (**Phex**, 2026-12-25: "UI elements to start and configure fleets needs better design and +1/+10 and simple preset
-  selection", "factions as scrollbar"): presets on top (Duel 1 v 1 fleet, Skirmish 3, Battle 10, Mass battle 30, so 1,200 ships); the
-  sides face each other, and a tap picks the one whose settings are below: a strip of all twelve factions to scroll, presets for what
-  its fleets are (Mixed, Darts, Lances, Wards), -10 / -1 / +1 / +10 for each type, and one flagship for all or all five.
-  A faction in another side's colour: that side gets yours in exchange (choice). Random rivals, Swap (everybody moves up one).
+- **Setting up** ([mock](../mocks/lms/battle-setup.jpg), Phex: "looks good"; before it, on the screen of 2026-12-25: "thats too overloaded"):
+  - Four **slots**. "number is simply defined by filling the slot": + adds a side in a colour nobody flies yet, x takes a rival out, two always
+    stay. In each a slim slider for that side alone ("how about showing the same slider per faction?").
+  - **One slider for all sides**, with -10 / -1 / +1 / +10, and the sizes as fixed points on it ("there you can also place the others as fix
+    numbers"): 1 Duel, 3 Skirmish, 10 Battle, 30 Mass, 100 Huge, 300 Giant fleets a side (the last two are choices). It goes evenly for twice as
+    many (`games/sim/slider.js`), +10 goes on past 300. When the sides differ it shows from where to where; +10 then gives each side ten more,
+    and moving it makes them the same again (choice).
+  - A tap on a slot opens **that side's page** ("setting up the fleet in detail can be a separate page"): the factions as square tiles in a strip
+    to scroll, the same slider for this side, what flies ("mixed by default": as many Darts, Lances and Wards; or all of one type) and one flagship
+    for all or all five, as round buttons with the word beneath ("like the lms buttons. icon + text beneath"). A faction in another side's
+    colour: that side gets yours in exchange (choice).
+  - **Options**: hit points and finer ships, as sliders too. **Random**: other rivals, as many fleets as set.
+  - Its look: a soft light in the side's colour behind the ship that fades out to the edges, quiet borders, the slider's card blue with a
+    filling ("focus on the fleet. fill till to the edges. but less intense and decreasing to the edges", "blue was fine. just needed a filling").
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
   fights everybody, as the game's rules have it. They stand round the middle, and over the fight are only their numbers, in their colours. A fleet shoots at the biggest
   one, among equals at the first in the game's list; with three sides that would let the same one win every time, so the order is drawn anew
   for each fight.
-- **No limit** (**Phex**, 2026-12-26: "you limited it with the preset numbers", "simply dont limit it", "presets are the test cases. i will see
-  how far i can get it and give you new presets"): the preset Mass battle is 1,200 ships (30 fleets a side with two, 20 with three, 15 with
-  four), by hand a side can have any number, up to 999 of a type. Over six players a side stands in stacks of five over each other, the camera starts
-  further away, and from 1,200 ships on far flagships are light too. 4,000 ships work, how fast is up to the phone.
-- **Hit points** 1x, 3x or 10x (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"), 10x at
-  first: a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes, a mass battle one. Everybody hits that much softer
-  (`g.testDmg`), so the rules are untouched and Darts still
-  beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game itself keeps its own hit points.
-  It is kept on the device. From the game your side starts with your colour and ships.
-- **Details** (**Phex**, 2026-12-25: "add an option for higher quality models?"; 2026-12-26: "can i simply get an control to adjust the
-  details"): a slider from 0 to 10, opened by its chip in the setup and its key in the fight; the numbers are choices. 0, at first: the
-  light ships as on the map. Above it that many ships at most are finer ones (20 to 800, `FINER` in `games/sim/main.js`), with six times the
-  triangles and four times the texture's width (a flagship twice both). Which ones (**Phex**: "next to the focus point the big ones are
-  worth more details"): the largest on the screen, less the further from the middle of the picture, a flagship counting double; flagships get
-  at most six in ten, so there are finer ships of every type (choice; `HIGH` in `games/lms/fight-3d.js`). 5 is what the former switch "High" drew: 130 ran
-  at 120 fps on Phex's phone (2026-12-25, four sides, 1,184 ships). They are in `src/ships/game-high/` (53 MB, about 0.5 MB a ship) and come
-  only when the slider is above 0, and only for the factions in the fight, about 5 MB each; the fight goes on with the light ones until
-  they are there. The game's own View (fights on the map) keeps the light ones. Kept on the device.
+- **No limit** (**Phex**, 2026-12-26: "simply dont limit it"): up to 3,000 fleets a side, where setting up takes seconds. Over six players a
+  side stands in stacks of five over each other, the camera starts further away, and from 1,200 ships on far flagships are light too. How fast
+  it is, is up to the phone (**Phex**: "> 30 fps are more than sufficiant"): 38 fps with 4 x 100 fleets; 4 x 300 was at 6 fps before the
+  rules got faster ([performance.md](performance.md), "Huge battles").
+- **Hit points** 1x to 30x, 10x at first (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"; 30x is a
+  choice): with 10x a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes. Everybody hits that much softer (`g.testDmg`), so the
+  rules are untouched and Darts still beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game
+  itself keeps its own hit points. Kept on the device. From the game your side starts with your colour and ships.
+- **Finer ships** (**Phex**: "add an option for higher quality models?", "can i simply get an control to adjust the details", "why is it
+  limited to 800? if anything suggest a useful number (like all big) or up to all"): a slider in Options and behind the fight's key Details.
+  None: the light ships as on the map. Up to **All big**, where it starts, more and more of the flagships ("the big ones are worth more
+  details"); from there on the others too, **Half** and **All**. It counts among the ships long enough on the screen to show it (24 pixels), those
+  near the middle first, with no number to stop at (`HIGH` and `rank` in `games/lms/fight-3d.js`). Finer ones have six times the
+  triangles and four times the texture's width (a flagship twice both). They are in `src/ships/game-high/` (53 MB, about 0.5 MB a ship) and come
+  only for the factions in the fight, about 5 MB each, once; the fight goes on with the light ones until they are there. The game's own
+  View (fights on the map) keeps the light ones. Kept on the device.
 - **The fight** is a match of the game's own rules (`rules.js`) with nothing in it but these fleets (`games/sim/battle.js`), shown by
   the same 3D page. So what wins here wins there. All fleets are in one battle from the start.
 - **Its own app**, Pointella Battle (**Phex**, 2026-12-25: "pack the simulator in a standalonr apk"): `android/sim`, on the same shell as the
@@ -145,7 +152,9 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
 - Keys: Setup, Slow (half speed), Details, Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
-- The end says who won and how many of its ships are left.
+- **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
+  and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how
+  long it took (`games/sim/result.js`).
 
-Choices, for Phex to confirm: the four sizes and their numbers, no motherships, monsters, levels or
+Choices, for Phex to confirm: no motherships, monsters, levels or
 upgrades in it.

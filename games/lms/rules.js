@@ -1132,12 +1132,18 @@ export function createGame(opts = {}) {
     const half = ms?.tpTo && rm ? 0.5 : 1;   // the rift: on its way, it is half at each end
     // who hits whom
     const hits = [];
-    const pick = (owner, type) => {
-      const foes = units.filter((u) => hostile(u.owner, owner));
-      if (!foes.length) return msAlive && hostile(ms.id, owner) ? ms : null;
-      if (type) { const good = foes.filter((u) => TYPES[type].beats === u.type); if (good.length) return good.reduce((a, c) => (c.ships > a.ships ? c : a)); }
-      return foes.reduce((a, c) => (c.ships > a.ships ? c : a));
+    // (the answer is the same for a whole team and type, and nobody loses ships before all have picked: looked up once each, or a
+    // battle of 1,200 fleets asks 1,200 x 1,200 times a step)
+    const foesOf = new Map(), picks = new Map(), seconds = new Map(), most = (list) => list.reduce((a, c) => (c.ships > a.ships ? c : a));   // the first of the biggest
+    const foes = (owner) => { const k = P(owner).team; let q = foesOf.get(k); if (!q) foesOf.set(k, q = units.filter((u) => hostile(u.owner, owner))); return q; };
+    const search = (owner, type) => {
+      const all = foes(owner);
+      if (!all.length) return msAlive && hostile(ms.id, owner) ? ms : null;
+      if (type) { const good = all.filter((u) => TYPES[type].beats === u.type); if (good.length) return most(good); }
+      return most(all);
     };
+    const pick = (owner, type) => { const k = `${P(owner).team} ${type}`; let q = picks.get(k); if (q === undefined) picks.set(k, q = search(owner, type)); return q; };
+    const second = (owner, t) => { const k = `${P(owner).team} ${t.id}`; let q = seconds.get(k); if (q === undefined) { const rest = foes(owner).filter((o) => o !== t); seconds.set(k, q = rest.length ? most(rest) : null); } return q; };
     for (const u of units) {
       u.fx += dt;
       if (u.retreat > 0) continue;
@@ -1149,7 +1155,7 @@ export function createGame(opts = {}) {
       hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
       // Burster: a share splashes onto a second enemy fleet
       if (!t.fleets && hasFlag(u, 'burst', g.T)) {
-        const other = units.filter((o) => o !== t && hostile(o.owner, u.owner)).sort((a, b) => b.ships - a.ships)[0];
+        const other = second(u.owner, t);
         if (other) hits.push({ from: u, to: other, d: d * RULES.burst * hitCounter(u, other.type, fx, g.T), splash: true });
       }
     }

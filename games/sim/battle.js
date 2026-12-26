@@ -1,26 +1,27 @@
 // The battle simulator's battles (docs/lms/battles.md, "The simulator"): two to four sides that meet at once, fought
 // by Last Man Standing's own rules (games/lms/rules.js) on an empty map. No DOM.
 //
-//   SIZES                      Duel, Skirmish, Battle, Mass battle: { id, name, n: { dart, lance, ward } } fleets a side
-//   massFor(sides)             a side's fleets in the preset Mass battle: 30, 20, 15, so 1,200 ships in all; by hand it can be more
-//   side = { team, ships, flag, n: { dart, lance, ward } }    flag: a flagship's modifier, or 'mix' (all five in turn)
+//   SIZES                      Duel to Giant: { v, word }, v fleets on every side: the fixed points of the slider
+//   side = { team, ships, flag, mix, n: { dart, lance, ward } }    flag: a flagship's modifier, or 'mix' (all five in turn); mix: one of MIXES
+//   resize(side, n)            it has n fleets now, 1 to MAX_N, of the same mix
 //   count(side)                its fleets
 //   clean(side, was)           a side put right (from storage, from a link): at least one fleet, ships its colour may fly
 //   apart(sides)               each side its own colour: one that has an earlier side's gets a free one
 //   MIXES                      what a side's fleets are made of: { id, name, icon, of: { dart, lance, ward } } shares
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
-//   HP                         how many times the game's hit points a ship can have here
-//   createBattle(sides, seed, hp) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i) }   g: the game, already fighting;
-//                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; me: your
+//   HP, HP_MAX                 how many times the game's hit points a ship can have here: the slider's fixed points, and its end
+//   createBattle(sides, seed, hp) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
+//                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; tally(i): { survivors, retreated, lost },
+//                              still in the fight, gone home with a beaten fleet, and shot down; me: your
 //                              player's id, the first of side 0
 import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
 import { FLEETS, fleetOk, TEAM_FLEETS } from '../lms/fleets.js';
 import { fightsOf } from '../lms/fights.js';
 
-export const MASS = 30, MAX_N = 999, MAX_SIDES = 4, PER = 5;   // four: the game has four colours, all each other's enemies (Phex, 2026-12-25: "can we rander 4 factions")
-export const massFor = (sides) => Math.min(MASS, Math.floor(2 * MASS / sides));   // the preset only (Phex, 2026-12-26: "you limited it with the preset numbers", "simply dont limit it"); MAX_N of a type is what the row has room to write
+export const MAX_SIDES = 4, PER = 5;   // four: the game has four colours, all each other's enemies (Phex, 2026-12-25: "can we rander 4 factions")
+export const MAX_N = 3000;   // no limit asked for (Phex, 2026-12-26: "simply dont limit it"); this is where a side's setting up takes seconds
 const N = (dart, lance, ward) => Object.freeze({ dart, lance, ward });
-export const SIZES = Object.freeze([{ id: 'duel', name: 'Duel', n: N(1, 0, 0) }, { id: 'skirmish', name: 'Skirmish', n: N(1, 1, 1) }, { id: 'battle', name: 'Battle', n: N(4, 3, 3) }, { id: 'mass', name: 'Mass battle', n: N(10, 10, 10) }]);
+export const SIZES = Object.freeze([[1, 'Duel'], [3, 'Skirmish'], [10, 'Battle'], [30, 'Mass'], [100, 'Huge'], [300, 'Giant']].map(([v, word]) => Object.freeze({ v, word })));
 export const MIXES = Object.freeze([{ id: 'mixed', name: 'Mixed', icon: 'modifier', of: N(1, 1, 1) }, { id: 'darts', name: 'Darts', icon: 'dart', of: N(1, 0, 0) }, { id: 'lances', name: 'Lances', icon: 'lance', of: N(0, 1, 0) }, { id: 'wards', name: 'Wards', icon: 'ward', of: N(0, 0, 1) }]);
 export function mixed(n, { of }) {   // what does not divide goes to the first
   const all = TYPE_IDS.reduce((a, t) => a + of[t], 0), out = {}; let left = n;
@@ -28,16 +29,20 @@ export function mixed(n, { of }) {   // what does not divide goes to the first
   for (const t of TYPE_IDS) if (left > 0 && of[t]) { out[t]++; left--; }
   return out;
 }
-export const HP = Object.freeze([1, 3, 10]);   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
+export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
 export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
 
+export const mixById = (id) => MIXES.find((m) => m.id === id);
+export const resize = (side, n) => Object.assign(side, { n: mixed(Math.max(1, Math.min(MAX_N, Math.round(n))), mixById(side.mix)) });
+
 export function clean(side, was) {
   const team = Number.isInteger(side?.team) && TEAM_FLEETS[side.team] ? side.team : was.team, n = {};
-  for (const t of TYPE_IDS) n[t] = Math.max(0, Math.min(MAX_N, Math.floor(Number(side?.n?.[t] ?? was.n[t])) || 0));
-  if (!count({ n })) n.dart = 1;
-  return { team, ships: fleetOk(team, side?.ships) ? side.ships : TEAM_FLEETS[team][0], flag: FLAG_CHOICES.includes(side?.flag) ? side.flag : 'mix', n };
+  for (const t of TYPE_IDS) n[t] = Math.max(0, Math.floor(Number(side?.n?.[t] ?? was.n[t])) || 0);
+  // kept before there was a mix: more than one fleet, all of a type, are that; anything else is mixed
+  const all = count({ n }), mix = mixById(side?.mix)?.id ?? (all > 1 && MIXES.find((m) => TYPE_IDS.every((t) => mixed(all, m)[t] === n[t]))?.id) ?? 'mixed';
+  return resize({ team, ships: fleetOk(team, side?.ships) ? side.ships : TEAM_FLEETS[team][0], flag: FLAG_CHOICES.includes(side?.flag) ? side.flag : 'mix', mix: mix || 'mixed' }, all);
 }
 export function apart(sides) {
   const out = [];
@@ -91,5 +96,6 @@ export function createBattle(sides, seed = 1, hp = 1) {
     g.step(dt); for (const e of g.events) if (e.type === 'beaten') { const f = g.F(e.fid); if (!out.has(f)) { out.add(f); last.set(f, e.ships); } }
     for (const f of last.keys()) if (!out.has(f)) last.set(f, f.ships);
   };
-  return { g, step, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, left: (i) => own[i].reduce((a, f) => a + last.get(f), 0), of: (i) => own[i].length * RULES.cap };
+  const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + last.get(f), 0), survivors = sum(own[i].filter((f) => !out.has(f))), retreated = sum(own[i].filter((f) => out.has(f))); return { survivors, retreated, lost: own[i].length * RULES.cap - survivors - retreated }; };
+  return { g, step, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => own[i].length * RULES.cap };
 }

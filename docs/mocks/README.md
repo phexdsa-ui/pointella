@@ -159,5 +159,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   phases and family, and who each monster calls (Phex: "fine do it").
 - [fleet-rings.jpg](lms/fleet-rings.jpg): four animated rings for your own fleets and mothership
   ([../lms/hud.md](../lms/hud.md), "Your marks on the map"). Phex picked C with the outside points of D. Built.
+- [battle-setup.jpg](lms/battle-setup.jpg): the battle simulator's setup, slots with sliders, a side's page, Options
+  ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
