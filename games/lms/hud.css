@@ -852,6 +852,7 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-names span { position: absolute; left: 0; top: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--font-text); text-shadow: 0 0 4px #000, 0 1px 3px #000; will-change: transform; }
 /* the fleet the camera follows: its name in a pill, its disc at the side lit */
 #fight .fp-names span.on { padding: 3px 9px; border-radius: 12px; background: rgba(18, 24, 48, .82); box-shadow: 0 0 0 1.5px currentColor; }
+#fight .fp-names span.aim { padding: 2px 8px; border-radius: 12px; background: rgba(18, 24, 48, .6); box-shadow: 0 0 0 1.5px var(--bad); }   /* and whom it shoots at */
 #fight .fp-fl.on .d { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 /* straight from above, like the map: at the left, over the keys; not over the result or the simulator's sliders */
 #fight .fp-flat { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 104px); width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-flat canvas.di { width: 28px; height: 28px; }

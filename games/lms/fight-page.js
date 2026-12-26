@@ -274,10 +274,10 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // the fleets' names: yours first, then the nearest; one that would lie on another is left out
   function label() {
     const list = [], el2 = names.children;
-    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (!l.on && (l.y < 96 || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - (keys ? 110 : 150) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H))) continue; list.push(l); }
+    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (!l.on && !l.aim && (l.y < 96 || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - (keys ? 110 : 150) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H))) continue; list.push(l); }
     while (el2.length < list.length) names.append(doc.createElement('span'));
     while (el2.length > list.length) names.lastChild.remove();
-    list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
+    list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.classList.toggle('aim', l.aim); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
   }
   function frame(dt, events = [], gap = 0) {
     rush?.tick(); if (!open) return;
