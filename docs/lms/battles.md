@@ -10,7 +10,7 @@ you see that centre, get in and look at it. It changes no rule and sends only or
 | --- | --- |
 | Which fights there are, who is in them, whom a fleet shoots at | `games/lms/fights.js` (no page needed) |
 | The marker | `drawFightMarks` in `games/lms/view.js` |
-| Its ring, and the 3D page's controls | `games/lms/fight-page.js`, `#bfring` and `#fight` in `hud.css` |
+| Its ring, and the 3D page's controls | `games/lms/fight-page.js`, `fullscreen.js`, `#bfring` and `#fight` in `hud.css` |
 | The fight in 3D | `games/lms/fight-3d.js`, on the engine ([../engine.md](../engine.md)); loaded the first time someone looks |
 | A light ship model as three.js geometry | `src/ships/light-mesh.js` (Brawl's ships use it too) |
 | What a fleet does, in a word and an icon | `games/lms/fleet-state.js` |
@@ -54,6 +54,18 @@ The real fight, live, not a scene made up for it:
 
 Choices: the camera flies in from above. On its side the screen shows your fleets on the left and the enemy on the right; upright
 it looks over your fleets at the enemy. What it does then: "The camera", below. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
+
+### Full screen and Hide
+
+**Phex** (2026-12-26): "lacking a full screen and i would also add an option to totally hide the UI inside (idea to leave it while being able
+to zoom, select, ...)", then "but how to see the HUD again?".
+
+- **Full screen**: a key in the fight's top bar and in the simulator's setup, lit while it is on (`games/lms/fullscreen.js`, the HUD's own key too).
+  Not in the apps, which are full screen already, nor where the browser has none.
+- **Hide**, over Flat at the left (beside it on a low screen): names, score, keys, fleets and frame rate go, only the battle stays. Fingers do what they did: move, zoom,
+  turn, tilt, follow a fleet by a tap, two taps fly there. The key itself stays in its place as a faint eye and brings all of it back; a line
+  says so once. (Choices from here on:) the controls come back by themselves when the battle ends or your fleets are gone, since then there is
+  something to read or to order, and each fight starts with them. Over the result there is no Hide. A followed fleet has no name in a pill meanwhile.
 
 ### Extra effects
 

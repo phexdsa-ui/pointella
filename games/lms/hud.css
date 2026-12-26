@@ -812,8 +812,8 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-top { position: absolute; left: calc(max(8px, var(--in-l)) + 4px); right: max(8px, var(--in-r)); top: max(8px, var(--in-t)); height: 44px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 #fight .fp-top .ti { width: 28px; height: 28px; flex: none; }
 #fight .fp-name { flex: 1; min-width: 0; font: 400 17px/1.1 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 6px #000; }
-#fight .fp-close { width: 44px; height: 44px; flex: none; }
-#fight .fp-close canvas.di { width: 24px; height: 24px; }
+#fight .fp-close, #fight .fp-full { width: 44px; height: 44px; flex: none; }
+#fight .fp-close canvas.di, #fight .fp-full canvas.di { width: 24px; height: 24px; }
 #fight .fp-score { position: absolute; left: 50%; top: calc(max(8px, var(--in-t)) + 50px); transform: translateX(-50%); width: min(340px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 #fight .fp-bar { display: block; width: 100%; height: 5px; border-radius: 3px; }
 #fight .fp-sides { display: flex; gap: 16px; font: 400 14px/1 var(--font-display); text-shadow: 0 1px 6px #000; }
@@ -855,9 +855,14 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-names span.aim { padding: 2px 8px; border-radius: 12px; background: rgba(18, 24, 48, .6); box-shadow: 0 0 0 1.5px var(--bad); }   /* and whom it shoots at */
 #fight .fp-fl.on .d { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 /* straight from above, like the map: at the left, over the keys; not over the result or the simulator's sliders */
-#fight .fp-flat { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 104px); width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-flat canvas.di { width: 28px; height: 28px; }
-#fight .fp-flat.lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #fight.boarded .fp-flat, #fight.prized .fp-flat, #fight.dials .fp-flat { display: none; }
+#fight .fp-flat, #fight .fp-hide { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 104px); width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-hide { bottom: calc(max(8px, var(--in-b)) + 176px); } #fight .fp-flat canvas.di, #fight .fp-hide canvas.di { width: 28px; height: 28px; }
+#fight .fp-flat.lit, #fight .fp-full.lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #fight.boarded .fp-flat, #fight.prized .fp-flat, #fight.dials .fp-flat, #fight .fp-end:not([hidden], [data-quiet]) ~ .fp-hide, #fight.dials .fp-hide { display: none; }
 @media (max-height: 480px) { #fight .fp-flat { bottom: calc(max(8px, var(--in-b)) + 20px); } }
+@media (max-height: 620px) { #fight .fp-hide { left: calc(max(8px, var(--in-l)) + 60px); bottom: calc(max(8px, var(--in-b)) + 104px); } }   /* beside Flat: over it are the things you can use */
+@media (max-height: 480px) { #fight .fp-hide { bottom: calc(max(8px, var(--in-b)) + 20px); } }
+/* Hide: only the battle, and a faint eye where the key was */
+#fight.bare > :not(.fp-3d, .fp-hide) { visibility: hidden; } #fight.bare > :not(.fp-3d, .fp-hide) * { visibility: hidden; pointer-events: none; }
+#fight.bare .fp-hide { opacity: .4; background: none; border-color: transparent; box-shadow: none; } #fight.bare .fp-hide .lms-lbl { display: none; } body:has(#fight.bare) #upd { visibility: hidden; }
 #fight .fp-wait, #fight .fp-end { position: absolute; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; font: 400 18px/1.2 var(--font-display); text-shadow: 0 2px 10px #000; }
 #fight .fp-wait { top: 48%; color: var(--ink-muted); }
 #fight .fp-end { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 180px); bottom: calc(max(8px, var(--in-b)) + 92px); font-size: 24px; }
@@ -867,7 +872,7 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 /* a monster beaten: its treasure is the prize, so it has the screen */
 #fight .fp-prize { display: block; margin: 0 auto 6px; width: min(300px, 80vw); height: min(210px, 34vh); -webkit-mask: radial-gradient(closest-side, #000 70%, transparent); mask: radial-gradient(closest-side, #000 70%, transparent); }
 #fight.prized .fp-end { bottom: auto; top: 46%; transform: translate(-50%, -50%); max-width: calc(100% - 32px); font-size: 28px; } #fight.prized .fp-side, #fight.prized .fp-names { display: none; }
-@media (max-height: 480px) { #fight .fp-score { top: calc(max(8px, var(--in-t)) + 8px); width: min(300px, 36%); } #fight .fp-name { flex: none; max-width: 24%; } #fight .fp-close { margin-left: auto; } }
+@media (max-height: 480px) { #fight .fp-score { top: calc(max(8px, var(--in-t)) + 8px); width: min(300px, 36%); } #fight .fp-name { flex: none; max-width: 24%; } #fight .fp-full, #fight .fp-full[hidden] + .fp-close { margin-left: auto; } }
 body[data-fight] #hud { z-index: 21; }
 body[data-fight] #hud, body[data-fight] #avatar, body[data-fight] #cams, body[data-fight] #asks, body[data-fight] #chatBar, body[data-fight] #tracks, body[data-fight] #edge { visibility: hidden; }
 body[data-fight] #hud #hint, body[data-fight] #hud #hint * { visibility: visible; }

@@ -9,6 +9,7 @@ import { VERSION } from '../../version.js';
 import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
+import { fullKey } from '../lms/fullscreen.js';
 import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
 import { resultBoard } from './result.js';
 import { createSlider, logScale } from './slider.js';
@@ -157,6 +158,7 @@ const fp = createFightPage({
   ],
   onLeave: () => { options(false); effectsMenu(false); $('setup').hidden = false; },
 });
+fullKey($('full'));   // Phex: "lacking a full screen"; the fight has its own key for it
 // how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
 const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
 const fps = createFps({ into: meter, build: VERSION?.app ? `app build ${VERSION.build}` : undefined, info:   // the app's own number is written in when it is built (android/sim)

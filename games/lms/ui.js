@@ -63,6 +63,7 @@ import { createSimDoor } from './sim-door.js';
 import { createWatchView } from './watch-view.js';
 import { fleetState } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
+import { enterFull, fullKey } from './fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createPeopleView } from './people-view.js';
 import { createKept, longText, shortText } from './places.js';
@@ -1875,25 +1876,7 @@ $('guideAll').addEventListener('click', () => openHow(false));
 // ---------- fullscreen in a browser (Phex: "browser version definately need to go into fullscreen") ----------
 // Start (and Play again) go fullscreen; ⛶ on the left toggles it. Not in the
 // app (android/lms is fullscreen already), nor where the browser has none.
-const fsDoc = document, fsRoot = document.documentElement;
-const fsCan = () => !window.Android && typeof fsRoot.requestFullscreen === 'function';
-const fsOn = () => !!fsDoc.fullscreenElement;
-function enterFull() {
-  if (!fsCan() || fsOn()) return;
-  try { const r = fsRoot.requestFullscreen({ navigationUI: 'hide' }); r?.catch?.(() => {}); } catch { /* refused: stay as we are */ }
-}
-function toggleFull() {
-  if (fsOn()) { try { fsDoc.exitFullscreen()?.catch?.(() => {}); } catch { /* */ } } else enterFull();
-}
-function showFull() {
-  const b = $('cam-full');
-  b.hidden = !fsCan();
-  b.classList.toggle('on', fsOn()); b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
-  b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
-}
-$('cam-full').addEventListener('click', () => { toggleFull(); setTimeout(showFull, 300); });
-fsDoc.addEventListener('fullscreenchange', showFull);
-showFull();
+const showFull = fullKey($('cam-full'), 'on');
 
 // ---------- online (net.js, server/lms) ----------
 const SERVER_URL = 'wss://158-69-0-205.sslip.io/lms';   // the OVH server (docs/lms-vps.md); Render's pointella-lms is the fallback
