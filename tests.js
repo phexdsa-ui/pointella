@@ -43,6 +43,8 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-gear-clear.html', title: 'Weapons stay out of the body', group: 'resources', limit: 300000, about: 'What the hand holds never goes through the head or the body (src/chars/gear/clear.js, docs/gear.md): every character with every thing they can hold in moves with a raised fist.' },
+  { file: 'tests/test-gear-clear-play.html', title: 'Weapons stay out, on the pages', group: 'resources', limit: 480000, about: 'The same where people see it: the Characters page by touch, Jade in dots, six seconds of Brawl.' },
   { file: 'tests/test-assets-app.html', title: 'Pointella Assets', group: 'games', limit: 60000, about: 'The app that keeps the big files once for all our apps (games/assets.html, docs/assets-app.md), with a made-up phone: what is kept and for whom, what it saves, taking away what no app needs, its update.' },
   {
     file: 'tests/test-game-apps.html', title: 'The mini-games as apps', group: 'games', limit: 480000,
