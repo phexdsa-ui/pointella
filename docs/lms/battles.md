@@ -47,7 +47,7 @@ The real fight, live, not a scene made up for it:
 
 - Every fleet in it and every one flying up to it, with as many ships as it has now, in the ships its player picked
   ([model-ships.md](model-ships.md)), where it is round the centre.
-- They shoot at whom the rules let them shoot at (`shotAt`), when their effect says so: Darts launch missiles,
+- They shoot at whom the rules let them shoot at (`shotAt`; in a big fight at the group before them, below), when their effect says so: Darts launch missiles,
   Lances load and fire beams, Wards raise their shield. A ship the game takes away blows up here.
 - A besieged mothership fires back and burns as its hull goes down. A monster moves, goes for the biggest fleet, and has its kin round it.
 - The system's sun stands where it is, seen from the fight.
@@ -74,15 +74,23 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   monster's treasure is the prize, drawn big in a wreath of dots, with how many you have. Else Victory!, Defeat, The siege is broken!, The
   station falls!, or what became of the monster (`down` in `games/lms/battle-fx.js`) and who gets what. The words are a choice.
 - **Round keys** like the HUD's discs, with their word under them; Join is the bright one. The ring on the map has the same words.
+- **Groups** (`games/lms/fight-groups.js`; **Phex**, 2026-12-26, after a battle of 4 x 300 fleets: "make formations but seriously dont cluster
+  them all so dense. groups who move together or alike"). With more than eight fleets in a fight each side flies in groups of one type, two
+  to eight fleets each, more the bigger the side. Each group has a shape: Darts a wedge, steps or a claw; Lances a line in two storeys, a
+  column or a bow; Wards a ring, an upright gate or a shield. Each keeps room round it, also above and below, on its side's part of the
+  space, so a big battle is wide and not dense. This is only how it looks: the game's map holds fighting fleets close together. In a
+  smaller fight each fleet flies for itself, where it is on the map. All sizes and shapes are choices.
 - **Moving formations** (**Phex**, 2026-12-26: "the battle is actually too busy now. something like moving formations. sure action needa
-  fleets engaging too. but at the moment they all fly zig zag"). Every side flies as one line, all its fleets the same way, and the whole
-  battle turns slowly round its middle; the camera turns along, so the sides stay where they are on the screen and the sky goes by. Now
-  and then a fleet leaves the line for a pass: one wide even curve to its enemy, by it, and back to its own place, Darts deepest, Wards
-  least, about a fifth of a side at a time (choice). The ships keep their formation and lean into the turn together. In a crowd there are
-  fewer shots, and only Darts on a pass draw streaks. This is only how it looks: who is hit and how many ships fall is the game's, whose
-  map holds fighting fleets still.
-- **Places stay** (**Phex**, 2026-12-26: "each time a fleet dies places jump ... please keep them stable"): a fleet keeps its place in the
-  line and its own enemy until that one is gone; when any fleet falls, no other one moves for it.
+  fleets engaging too. but at the moment they all fly zig zag"). A side's groups all look the same way, and the whole battle turns slowly
+  round its middle; the camera turns along, so the sides stay where they are on the screen and the sky goes by. Now and then a group
+  leaves for a pass: one wide even curve to its enemy group, by it, and back to its own place, Darts deepest, Wards least, about a quarter
+  of a side at a time; often that group comes to meet it. The fleets of a group keep their places in it all the way (choices). In a crowd
+  there are fewer shots, and only Darts on a pass draw streaks.
+- **Who shoots at whom** (choice): in a fight with groups each shoots at the group it flies against, so there are fights all over. The
+  game lets all fleets of one side and type shoot at one enemy, and who is hit and how many ships fall stays the game's.
+- **Places stay** (**Phex**, 2026-12-26: "each time a fleet dies places jump ... please keep them stable"): a fleet keeps its place in its
+  group, and a group its place and its enemy until that one is gone; when any fleet falls, no other one moves for it. One that joins later
+  takes a free place of its type or starts a new group, and flies there.
 - **Effects** (`games/lms/fight-fx.js`; **Phex**, 2026-12-25: "more effects (movement engines, thrusters, ...)"; which ones and how strong are choices):
   engine flames, longer the faster a ship goes, one or two as its tail is built; short white side jets when it turns hard; light
   streaks behind Darts and flagships, short ones behind the others; a flash and a ring when a fleet starts a pass (not in a big fight), with its
