@@ -98,6 +98,10 @@ c clean; the ones used are the mp3 files beside it, about 0.5 MB in all, in the 
 enough of itself above 300 Hz for a phone's speaker. Which style of each is a choice until Phex has picked on the sound board: a for the weapons,
 b for cannon, explosions, jump and engines.
 
+**Near the camera they are full** (2026-12-26): from 160 ships on effects are toned down, from 900 on they are at their weakest, or their light would
+hide the ships. In a big battle that holds for what is far away; within 45 of the camera only the ships near it count (`crowdAt` in `fight-3d.js`), and
+the nearest fleets get domes and shells first. At 4 x 300 fleets it costs about 1 ms of code a frame on a computer. The distances are choices.
+
 In a crowd there are fewer ripples and waves, at most 120 domes (Medium 84) and 12 flagships going down at once (Medium 8). With 4 x 300 fleets the
 code of a frame took as long with Max as with None here; what the graphics card needs for it only a phone can show.
 
@@ -128,9 +132,15 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
   both, a little aside, when you follow one and in every shot of a fleet or a group (there: the fleet that leads it). A followed fleet's target
   has its name in a red ring (choice). The rules change targets often: the camera stays with one until it is gone, or 3 s after the
   fleet turned to another (choice).
-- **Nobody steers** for 8 s: one shot after the other, 7 to 9 s each: all of it, along a group, close behind one that attacks, where the
-  most ships blow up (a flagship's fleet first), the monster or mothership from below. All of it comes back after every third. Between
-  two shots it flies, it never cuts. A finger on the screen, and it is yours from right there. Not with "reduced motion" set on the phone.
+- **Nobody steers** for 8 s: one shot after the other, 6 to 9 s each: all of it, along a group, close behind one that attacks, where the
+  most ships blow up (a flagship's fleet first), a flagship at work (dome, lightning, beams), one that goes down, the monster or mothership
+  from below. All of it comes back after every fifth. Between two shots it flies, it never cuts.
+- **Where the shots go** (**Phex**, 2026-12-26, on giant battles at Max: "i dont see all those effects in the sim happening", "that means the cinematic
+  view needs to pick better targets"). Every fleet is weighed (`action()`): an enemy close by counts most, then ships being lost, a dome or lightning,
+  beams, a mothership, and how many others fight round it; one shown just now counts little, a near one more than a far one. When a flagship
+  goes down near by the camera leaves a shot that has run 3.5 s for it. The shots are closer than before, upright too. With 4 x 100 fleets the
+  one shown has its nearest enemy about 30 away (98 before) and two or more enemy fleets round it (none before). The weights are choices.
+- A finger on the screen, and it is yours from right there. Not with "reduced motion" set on the phone.
 
 **Phex** (2026-12-25), after a first look: "a) sidebar showing own fleet state. also those flying (docked, joining, flying home,
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
@@ -160,8 +170,12 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   fleets engaging too. but at the moment they all fly zig zag"). A side's groups all look the same way, and the whole battle turns slowly
   round its middle; the camera turns along, so the sides stay where they are on the screen and the sky goes by. Now and then a group
   leaves for a pass: one wide even curve to its enemy group, by it, and back to its own place, Darts deepest, Wards least, about a quarter
-  of a side at a time; often that group comes to meet it. The fleets of a group keep their places in it all the way (choices). In a crowd
+  of a side at a time, of its Darts nearly half; often that group comes to meet it. The fleets of a group keep their places in it all the way (choices). In a crowd
   there are fewer shots, and only Darts on a pass draw streaks.
+- **Each type flies in its own way** (**Phex**, 2026-12-26: "fast fleets should show some fast action (obviously formation got to be smart
+  enough)"; `PASS` in `fight-3d.js`, the numbers are choices). Darts dash: engines full, in half the time of before, fastest between the turns, leaning
+  into them, the group closed up to two thirds of its width and still in its shape, and soon off again. Lances come on evenly, Wards slow
+  and heavy, hardly leaning. Still one even curve a pass, no zig zag. The rules' speeds and who is hit are not touched.
 - **Who shoots at whom** (choice): in a fight with groups each shoots at the group it flies against, so there are fights all over. The
   game lets all fleets of one side and type shoot at one enemy, and who is hit and how many ships fall stays the game's.
 - **Places stay** (**Phex**, 2026-12-26: "each time a fleet dies places jump ... please keep them stable"): a fleet keeps its place in its
