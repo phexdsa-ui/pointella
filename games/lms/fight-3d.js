@@ -246,7 +246,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     let left = 14;   // so many a frame, the rest a frame later: a big battle loses many fleets at once
     doomed = doomed.filter((d) => {
       d.t -= dt; d.p.addScaledVector(d.go, dt); d.roll += d.turn * dt;
-      if (d.t <= 0 && left > 0) { left--; boom(d.p, d.last ? 1.9 : 0.95 + Math.random() * 0.4, d.c, crowd > 0.6 ? 12 : 26); extra.lost(d.p, d.go, d.c); wreck(d.p, d.go, d.len); return false; }
+      if (d.t <= 0 && left > 0) { left--; boom(d.p, d.last ? 3 : 1.5 + Math.random() * 0.7, d.c, crowd > 0.6 ? 12 : 26); extra.lost(d.p, d.go, d.c); wreck(d.p, d.go, d.len); return false; }
       const px = d.len * scale.value / Math.max(1, cam.position.distanceTo(d.p)); if (px < FAR.tiny) return true;
       put(d.k, px > 70 ? 0 : px > 25 ? 1 : 2, d.p, d.v, d.roll, d.len, C2.copy(d.c).multiplyScalar(Math.random() < 0.5 ? 0.2 : 0.8), 0.3); state.ships--;   // it is lost already
       if (px > 12 && Math.random() < dt * 14) { dot(d.p, V(rnd(1.5), rnd(1.5), rnd(1.5)), FIRE, 0.4, d.len * 0.35, 1, 1); fx.smoke(d.p, zero, d.len * 0.3, 1, 0.8); } return true;
