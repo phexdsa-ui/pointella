@@ -55,6 +55,13 @@ The real fight, live, not a scene made up for it:
 Choices: the camera flies in from above. On its side the screen shows your fleets on the left and the enemy on the right; upright
 it looks over your fleets at the enemy. What it does then: "The camera", below. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
 
+### Huge battles
+
+**Phex** (2026-12-26): "think > 30 fps are more than sufficiant"; 4 x 300 fleets ran at 25 fps, 18 with Flat. So what nobody can see is left out
+(`FAR` in `fight-3d.js`, sizes are a choice): a fleet whose ships are under 15 px moves as one piece, under 4.5 px each ship is a few triangles in
+its side's colour, from far Flat shows only the arrows, and fleets beside the picture are not drawn. On a computer that takes the 3D code from
+about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fly as before.
+
 ### The camera
 
 **Phex** (2026-12-26): "following a fleet needs to be fine tuned", "repositioning camera needs to be cinematic while not folllowing",
@@ -70,6 +77,11 @@ it looks over your fleets at the enemy. What it does then: "The camera", below. 
 - **Follow.** A tap on a fleet, in the picture or at the side, follows it until you tap beside the fleets (or it at the side once more).
   The camera is behind and above it, turns softly into its curves and looks a little ahead, to whom it flies at. Two fingers zoom,
   turn and tilt round the fleet; one finger moves on and lets it go. Is the fleet beaten, the nearest of its group is next, else of its side (choice). Its name is in a pill.
+- **The one it shoots at is in the picture too** (Phex, 2026-12-26: "the camera should also show the target of the fleet. it looks strange
+  when it takes a fleet in focus or enters there cinematic and watches something else"). The camera stands behind the fleet on the line through
+  both, a little aside, when you follow one and in every shot of a fleet or a group (there: the fleet that leads it). A followed fleet's target
+  has its name in a red ring (choice). The rules change targets often: the camera stays with one until it is gone, or 3 s after the
+  fleet turned to another (choice).
 - **Nobody steers** for 8 s: one shot after the other, 7 to 9 s each: all of it, along a group, close behind one that attacks, where the
   most ships blow up (a flagship's fleet first), the monster or mothership from below. All of it comes back after every third. Between
   two shots it flies, it never cuts. A finger on the screen, and it is yours from right there. Not with "reduced motion" set on the phone.
