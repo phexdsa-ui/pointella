@@ -21,6 +21,7 @@ The start page links each one at its game. They come from `main`, with every bui
   can: a new fighter in `rigged.js` or a new fleet comes along by itself.
 - **The big files** (its `bundles`) leave the APK. The first one a game asks for brings the rest along in the background, so after the first
   start with a connection it plays offline. A note says what comes and how big it is.
+- **Several of them on one phone** share most of their files through Pointella Assets, when it is installed ([assets-app.md](assets-app.md)).
 - **In the page**, `games/game-app.js` does what only the app needs: it says that the pages run, takes the full screen key away, and shows
   the update bubble on the start screen, never during a game. In a browser, and in Last Man Standing's frame round Brawl, it does nothing.
 - **The camera hole**: the ground goes under it, controls keep clear of it with `--in-t`, `--in-r`, `--in-b`, `--in-l` (`ui/brand.css`).

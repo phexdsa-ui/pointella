@@ -26,7 +26,7 @@ const walk = (root, dir = '') => (existsSync(join(root, dir)) ? readdirSync(join
   .flatMap((e) => (e.isDirectory() ? (SKIP.has(e.name) ? [] : walk(root, `${dir}${e.name}/`)) : [`${dir}${e.name}`]));
 
 // the module an app is built from: its own, or android/games for a mini-game (one flavour each)
-export const moduleOf = (app) => (GAME_APPS[app] ? 'games' : app);
+export const moduleOf = (app) => (GAME_APPS[app] ? GAME_APPS[app].module ?? 'games' : app);
 
 export function nativeId(android, app) {
   const files = ['build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', ...walk(android, `${moduleOf(app)}/`), ...walk(android, 'shell/')].filter((f) => existsSync(join(android, f))).sort();

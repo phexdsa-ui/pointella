@@ -263,17 +263,23 @@ export function flavourIconProblems({ gradle, bytes }) {
     const res = A.bundles.map((b) => b.files.map(globRe)), big = files.filter((f) => /\.(glb|mp3)$/.test(f) || statSync(join(ROOT, f)).size > 1e6);
     for (const f of big) if (!res.some((r) => r.some((x) => x.test(f)))) bad.push(`${id}: ${f} stays in the APK`);
     for (const [i, r] of res.entries()) if (!files.some((f) => r.some((x) => x.test(f)))) bad.push(`${id}: its bundle ${A.bundles[i].id} is empty`);
-    const xml = read(`android/games/src/${id}/res/values/dice.xml`), said = (n) => new RegExp(`name="${n}"[^>]*>([^<]+)<`).exec(xml)?.[1];
+    const src = A.module ? `android/${A.module}/src/main` : `android/games/src/${id}`, xml = read(`${src}/res/values/dice.xml`), said = (n) => new RegExp(`name="${n}"[^>]*>([^<]+)<`).exec(xml)?.[1];
     for (const [n, v] of [['dice_page', A.page], ['dice_release', A.release], ['dice_apk', A.apk]]) if (said(n) !== v) bad.push(`${id}: ${n} is ${said(n)}, not ${v}`);
-    if (!gradle.includes(`"${id}" to "${A.name}"`)) bad.push(`${id}: not in android/games/build.gradle.kts as ${A.name}`);
-    if (!ci.includes(`game ${id} ${A.release} ${A.apk} "${A.name}"`)) bad.push(`${id}: the workflow does not publish it as ${A.release}, ${A.apk}, ${A.name}`);
-    if (!home?.FEATURED?.some?.((f) => f.apks?.some((a) => a.release === A.release && a.asset === A.apk))) bad.push(`${id}: no link to its app in home.js`);
+    if (A.module ? !read(`${src}/AndroidManifest.xml`).includes(`android:label="${A.name}"`) || !read('android/settings.gradle.kts').includes(`":${A.module}"`) : !gradle.includes(`"${id}" to "${A.name}"`)) bad.push(`${id}: not in android/games/build.gradle.kts as ${A.name}`);
+    if (A.module ? !ci.includes(`gh release create ${A.release} ${A.apk} `) || !ci.includes(`--title "${A.name}"`) : !ci.includes(`game ${id} ${A.release} ${A.apk} "${A.name}"`)) bad.push(`${id}: the workflow does not publish it as ${A.release}, ${A.apk}, ${A.name}`);
+    if (!home?.FEATURED?.some?.((f) => f.apks?.some((a) => a.release === A.release && a.asset === A.apk) || f.releases?.includes(A.release) && f.asset === A.apk)) bad.push(`${id}: no link to its app in home.js`);
     for (const dpi of ICON_DENSITIES) for (const n of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
-      const f = `android/games/src/${id}/res/mipmap-${dpi}/${n}`, b = existsSync(join(ROOT, f)) ? createHash('sha256').update(readFileSync(join(ROOT, f))).digest('hex') : null;
+      const f = `${src}/res/mipmap-${dpi}/${n}`, b = existsSync(join(ROOT, f)) ? createHash('sha256').update(readFileSync(join(ROOT, f))).digest('hex') : null;
       if (!b) bad.push(`${id} has no mipmap-${dpi}/${n}`); else if (seen.has(b)) bad.push(`${f} is the same as ${seen.get(b)}`); seen.set(b, f);
     }
   }
-  check(`the mini-games' apps (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
+  { // Pointella Assets and the apps that read from it agree on its name (docs/assets-app.md)
+    const J = 'java/com/phex/dotface', app = /APP = "([^"]+)"/.exec(read(`android/shell/src/main/${J}/SharedRes.java`))?.[1], store = read('android/store/src/main/AndroidManifest.xml');
+    check('Pointella Assets: its id, its provider and what the other apps look for are the same', !!app && read('android/store/build.gradle.kts').includes(`applicationId = "${app}"`) && store.includes(`android:authorities="${app}.files"`)
+      && read('android/shell/src/main/AndroidManifest.xml').includes(`<package android:name="${app}" />`), app);
+    check('... and it answers only apps with our key', (read(`android/store/src/main/${J}/AssetsProvider.java`).match(/\) (?:throws \w+ )?\{\n        ours\(\);/g) ?? []).length === 2);
+  }
+  check(`the mini-games' apps and Pointella Assets (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
 }
 
 // ---- Android's XML: no "--" inside a comment, the APK build stops there (2026-12-25) ----
