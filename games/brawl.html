@@ -243,7 +243,7 @@ const bodyOf = (i, say) => (queue = queue.catch(() => {}).then(() => build(i, sa
 async function build(i, say) {
   const id = S.ids[i]; if (S.bodies[i]?.id === id) return; if (S.bodies[i]) toss(S.bodies[i]); S.bodies[i] = null;
   await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say });
-  c.place = new THREE.Group(); c.place.visible = false; scene.add(c.place); c.outfit = createOutfit(c, id, { root: c.place }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
+  c.place = new THREE.Group(); c.place.visible = false; scene.add(c.place); c.outfit = createOutfit(c, id, { root: c.place, ground: 0 }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
   c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
   c.talker = createTalker({ seed: i + 1 }); c.highlights.visible = S.glow; c.pain = 0;
   S.bodies[i] = Object.assign(createBody(c, { size: SIZES[id] ?? 1 }), { id });
