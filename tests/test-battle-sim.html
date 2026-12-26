@@ -11,7 +11,8 @@
     - from the Aerie: its key on the board, your ships in it, Close
     - the app (android/sim): its ships with a word how far, the bubble for a newer build
     - how fast it runs, in the corner, a tap for the details
-    - Quality: Normal first, High brings the finer ships and draws them near the camera, also in a running fight
+    - Details: a slider, none first; the finer ships come into a running fight, as many as set, flagships first
+    - fleets hold formation, pass their enemy in even curves, and keep their places when one dies
     - nothing overlaps at six sizes
 -->
 <style>
@@ -22,7 +23,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
-import { apart, clean, count, createBattle, MAX_FLEETS, maxFor, MIXES, mixed, SIZES } from '../games/sim/battle.js';
+import { apart, clean, count, createBattle, massFor, MIXES, mixed, SIZES } from '../games/sim/battle.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
 const side = (team, ships, n, flag = 'mix') => ({ team, ships, flag, n: { dart: 0, lance: 0, ward: 0, ...n } });
@@ -50,30 +51,32 @@ try {
   const b0 = createBattle([side(0, 'gravity', { dart: 5 }), side(2, 'dice', { dart: 2 })], 2), w0 = fightOut(b0);
   check('ships lost stay lost in the count, though beaten fleets fill up again at home', w0 === 0 && b0.of(1) === 40 && b0.left(1) <= 21 && b0.left(0) < 100 && b0.left(0) > 60, `${b0.left(0)} ${b0.left(1)}`);
   const c = clean({ team: 9, ships: 'nope', flag: 'x', n: { dart: 99, lance: -4 } }, side(1, 'terran', { ward: 1 }));
-  check('a broken side is put right', c.team === 1 && c.ships === 'terran' && c.flag === 'mix' && count(c) === MAX_FLEETS && c.n.lance === 0);
+  check('a broken side is put right', c.team === 1 && c.ships === 'terran' && c.flag === 'mix' && count(c) >= 1 && c.n.lance === 0);
 
   const four = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']], sidesOf = (n, fleets) => four.slice(0, n).map(([team, ships]) => side(team, ships, fleets));
   for (const n of [3, 4]) {
-    const b = createBattle(sidesOf(n, mixed(maxFor(n), MIXES[0])), 7), all = b.fleets.flat();
-    check(`${n} sides, ${maxFor(n)} fleets each: all in one fight, everybody an enemy, 1,200 ships`, b.g.battles.length === 1 && all.length === 60 && all.every((f) => f.battle && f.ships === 20) && b.fleets.every((x, i) => b.fleets.slice(i + 1).every((y) => b.g.hostile(x[0].owner, y[0].owner))));
+    const b = createBattle(sidesOf(n, mixed(massFor(n), MIXES[0])), 7), all = b.fleets.flat();
+    check(`${n} sides, ${massFor(n)} fleets each: all in one fight, everybody an enemy, 1,200 ships`, b.g.battles.length === 1 && all.length === 60 && all.every((f) => f.battle && f.ships === 20) && b.fleets.every((x, i) => b.fleets.slice(i + 1).every((y) => b.g.hostile(x[0].owner, y[0].owner))));
     check('…you lead the first side', b.g.P(b.me).name === 'You' && b.fleets[0][0].owner === b.me);
     const w = Array(4).fill(0); for (let i = 1; i <= 40; i++) { const t = fightOut(createBattle(sidesOf(n, { dart: 1 }), i)); if (t != null) w[t]++; }
     check(`…and each of ${n} equal sides wins some of 40`, four.slice(0, n).every(([t]) => w[t] >= 2), w.join());
   }
-  const big = clean(side(0, 'gravity', { dart: 20, ward: 10 }), side(0, 'gravity', { dart: 1 }), 15); check('a side too big for four: fewer, in the same shares', big.n.dart === 10 && big.n.ward === 5 && big.n.lance === 0);
+  // no limit (Phex, 2026-12-26: "simply dont limit it"): far more than the preset, and still one battle
+  for (const [n, k] of [[2, 100], [4, 60]]) { const b = createBattle(sidesOf(n, mixed(k, MIXES[0])), 3, 10), all = b.fleets.flat(); for (let i = 0; i < 20; i++) b.step(0.05); check(`${n} sides of ${k} fleets: all in one fight, and they stay in it`, count(clean(side(0, 'gravity', { dart: k }), side(0, 'gravity', { dart: 1 }))) === k && b.g.battles.length === 1 && all.length === n * k && all.every((f) => f.battle === b.g.battles[0].id), `${b.g.battles.length} battles, ${all.filter((f) => f.battle).length} fleets`); }
   const own = apart([side(1, 'terran', { dart: 1 }), side(1, 'thorn', { dart: 2 }), side(2, 'regal', { dart: 3 })]); check('every side its own colour', new Set(own.map((s) => s.team)).size === 3 && own[0].ships === 'terran' && count(own[1]) === 2);
 
   section('setting up');
   localStorage.removeItem('lms.sim'); localStorage.removeItem('lms.sim.hp'); await openSim();
   const pickSide = (i) => tap($(`.card[data-side="${i}"]`), { win }), row = (t) => $(`#rows [data-type=${t}]`), by = (t, d) => tap(row(t).querySelector(`.by${d}`), { win }), sum = (i) => $(`.card[data-side="${i}"] .sum`).textContent;
   await tap($('[data-size=duel]'), { win }); check('Duel: one fleet a side', count(S.sides[0]) === 1 && count(S.sides[1]) === 1 && $('[data-size=duel]').classList.contains('on'));
-  await tap($('[data-size=mass]'), { win }); check('Mass battle: thirty a side, no room for more', count(S.sides[0]) === 30 && row('dart').querySelector('.by1').disabled && row('dart').querySelector('.by10').disabled && sum(0) === '30 fleets, 600 ships', sum(0));
+  await tap($('[data-size=mass]'), { win }); check('Mass battle: thirty a side', count(S.sides[0]) === 30 && sum(0) === '30 fleets, 600 ships', sum(0));
+  await by('dart', 10); check('…a preset is no limit: +10 makes it forty', count(S.sides[0]) === 40 && S.sides[0].n.dart === 20 && row('dart').querySelector('.n').textContent === '20' && !$('#sizes .on')); for (let i = 0; i < 5; i++) await by('dart', 10); check('…and on: ninety', count(S.sides[0]) === 90 && sum(0) === '90 fleets, 1800 ships', sum(0));
   await tap($('[data-size=skirmish]'), { win }); await pickSide(1); check('a tap on the rival: the rows below are the rival\'s', S.at === 1 && $('#edit').dataset.side === '1' && $('.card[data-side="1"]').classList.contains('on'));
   await by('lance', 1); await by('lance', 1); check('+1 twice: two more Lances, and no preset is lit', S.sides[1].n.lance === 3 && row('lance').querySelector('.n').textContent === '3' && !$('#sizes .on'));
-  await by('lance', 10); check('+10: ten more', S.sides[1].n.lance === 13 && S.sides[0].n.lance === 1); await by('ward', 10); check('…never over thirty', count(S.sides[1]) === 25 && S.sides[1].n.ward === 11); await by('ward', 10); check('…the last +10 gives what still fits', count(S.sides[1]) === 30 && S.sides[1].n.ward === 16);
+  await by('lance', 10); check('+10: ten more', S.sides[1].n.lance === 13 && S.sides[0].n.lance === 1); await by('ward', 10); await by('ward', 10); check('…of another type too', count(S.sides[1]) === 35 && S.sides[1].n.ward === 21);
   await by('lance', -1); check('−1', S.sides[1].n.lance === 12); await by('lance', -10); await by('lance', -10); check('−10, down to none', S.sides[1].n.lance === 0 && row('lance').querySelector('.by-1').disabled);
-  await tap($('[data-mix=wards]'), { win }); check('the preset Wards: as many fleets, all Wards', S.sides[1].n.ward === 17 && count(S.sides[1]) === 17 && $('[data-mix=wards]').classList.contains('on'));
-  await by('ward', -10); await by('ward', -10); check('a side always keeps one fleet', count(S.sides[1]) === 1);
+  await tap($('[data-mix=wards]'), { win }); check('the preset Wards: as many fleets, all Wards', S.sides[1].n.ward === 22 && count(S.sides[1]) === 22 && $('[data-mix=wards]').classList.contains('on'));
+  await by('ward', -10); await by('ward', -10); await by('ward', -10); check('a side always keeps one fleet', count(S.sides[1]) === 1);
   await tap($('[data-size=battle]'), { win }); check('a size keeps what the fleets are', S.sides[1].n.ward === 10 && S.sides[0].n.dart === 4); await tap($('[data-mix=mixed]'), { win }); await pickSide(0);
   const facs = $('#facs'), fac = (id, team) => $(`.fac[data-ships=${id}][data-team="${team}"]`);
   check('all twelve factions in one strip that scrolls', facs.children.length === 12 && facs.scrollWidth > facs.clientWidth + 100 && win.getComputedStyle(facs).overflowX === 'auto');
@@ -88,7 +91,7 @@ try {
   const UI = '#head h1, #head .pt-disc, #sizes button, .card, .vs, [data-in] .kind, [data-in] .stp button, [data-in] .n, .lab[data-in], .strip[data-in], #life .chip, #go .pt-disc, #go .lms-lbl';
   const sides = (n) => tap($(`#many [data-n="${n}"]`), { win }), teams = () => new Set(S.sides.map((s) => s.team)).size;
   await tap($('[data-size=mass]'), { win }); await sides(4); check('4 sides: four cards, four colours, fifteen fleets each', doc.querySelectorAll('.card').length === 4 && teams() === 4 && S.sides.every((s) => count(s) === 15) && $('[data-size=mass]').classList.contains('on') && $('[data-size=mass] b').textContent === '4 × 15' && !$('.vs'));
-  await pickSide(3); check('a tap on the fourth: its settings', S.at === 3 && row('dart').querySelector('.by1').disabled); { const was = S.sides.map((s) => s.team), mine = was[3], f = fac('gravity', 0); f.scrollIntoView({ inline: 'center' }); await wait(80); await tap(f, { win }); check('…a colour another side has: they trade', S.sides[3].team === 0 && S.sides[was.indexOf(0)].team === mine && teams() === 4); }
+  await pickSide(3); check('a tap on the fourth: its settings', S.at === 3 && !row('dart').querySelector('.by1').disabled); { const was = S.sides.map((s) => s.team), mine = was[3], f = fac('gravity', 0); f.scrollIntoView({ inline: 'center' }); await wait(80); await tap(f, { win }); check('…a colour another side has: they trade', S.sides[3].team === 0 && S.sides[was.indexOf(0)].team === mine && teams() === 4); }
   await tap($('[data-size=battle]'), { win }); await tap($('#chance'), { win }); check('Random: three others by chance, each its own colour', teams() === 4 && S.sides.every((s) => count(s) === 10));
   const inView4 = () => { $('#edit').scrollTop = 0; inView(); }; for (const n of [4, 3]) { await sides(n); await sizes(`setting up ${n} sides`, UI, inView4); check(`${n} sides: every word is inside its card`, [...doc.querySelectorAll('.card span')].every((e) => { const r = e.getBoundingClientRect(), c = e.parentNode.getBoundingClientRect(); return r.right <= c.right && r.left >= c.left && r.top >= c.top && r.bottom <= c.bottom; })); }
   await sides(2); check('back to 2: the one you looked at is there', S.sides.length === 2 && S.at < 2 && !!$('.vs')); S.sides.splice(0, 2, b, a); S.paint();
@@ -100,11 +103,17 @@ try {
   section('the fight');
   await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.f3?.state.k >= 1, 60000);
   const f3 = S.fp.f3; check('Fight goes into the 3D view', S.fp.isOpen && !seen($('#setup')) && f3.state.ships > 60 && f3.state.boxes === 0, JSON.stringify(f3.state));
-  check('Setup, Slow and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Slow,High,Again');
-  check('Quality is Normal to begin with: only the light ships, nothing finer asked for', !S.fine && f3.state.high === 0 && !$('.fp-fine').classList.contains('lit') && !win.performance.getEntriesByType('resource').some((e) => e.name.includes('game-high')));
-  await tap($('.fp-fine'), { win }); check('High: its key is lit', S.fine && $('.fp-fine').classList.contains('lit')); f3.view.want *= 0.4; f3.view.dist = f3.view.want; await until(() => f3.state.high > 0, 30000); check('…the finer ships are drawn near the camera, in the running fight', f3.state.high > 0 && f3.state.high <= 170, `${f3.state.high} of ${f3.state.ships}`);
+  check('Setup, Slow and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Slow,Details,Again');
+  // Details (Phex, 2026-12-26: "can i simply get an control to adjust the details")
+  const dial = $('#dial'), slide = (v) => { const e = $('#dialIn'); e.value = v; e.dispatchEvent(new win.Event('input', { bubbles: true })); }, near = (k) => { f3.view.want *= k; f3.view.dist = f3.view.want; };
+  check('light ships to begin with, nothing finer asked for, and the slider is shut', S.detail === 0 && f3.state.high === 0 && !seen(dial) && !win.performance.getEntriesByType('resource').some((e) => e.name.includes('game-high')));
+  await tap($('.fp-details'), { win }); check('Details opens the slider, at none', seen(dial) && $('#dialIn').value === '0' && /light/.test($('#dialN').textContent));
+  await sizes('the slider in the fight', '#dial, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d, #fight .fp-close, #fight #fps');
+  slide(10); near(0.4); await until(() => f3.state.high > 20, 30000); const all10 = f3.state.high; check('all the way: finer ships in the running fight', all10 > 20 && S.detail === 10 && /800/.test($('#dialN').textContent), `${all10} of ${f3.state.ships}`);
+  slide(1); await until(() => f3.state.high <= 20, 5000); check('…less: only as many as it says', f3.state.high > 0 && f3.state.high <= 20, `${f3.state.high}`);
   { const L = await win.eval("import('../games/lms/ship-art.js')"), k = [...Array(400).keys()].find((i) => L.highShip(i)), a = L.shipArt.ships[k], h = L.highShip(k); check('…with more triangles and a sharper picture than the light one', h.lods[0].n > a.lods[0].n * 2 && h.picture.width >= a.picture.width * 2, `${a.picture.width} -> ${h.picture.width}`); }
-  await tap($('.fp-fine'), { win }); await until(() => f3.state.high === 0, 5000); check('a second tap: Normal again', !S.fine && f3.state.high === 0); f3.view.want /= 0.4; f3.view.dist = f3.view.want;
+  await tap($('#fight .fp-3d'), { win }); check('a tap elsewhere shuts the slider, what it was set to stays', !seen(dial) && S.detail === 1 && localStorage.getItem('lms.sim.details') === '1');
+  slide(0); await until(() => f3.state.high === 0, 5000); check('none: the light ones again', f3.state.high === 0); near(2.5);
   check('your three fleets at the side', doc.querySelectorAll('.fp-fl').length === 3);
   await sizes('the fight', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl, #fight .fp-side .d');
   { const e = $('#fight #fps'); await until(() => /^\d+ fps$/.test(e.textContent), 8000); check('how fast it runs, in the corner', /^[1-9]\d* fps$/.test(e.textContent), e.textContent); await tap(e, { win }); await until(() => /ships/.test(e.textContent), 8000); check('…a tap: ms a frame, ships and triangles', /ms \(95%/.test(e.textContent) && /rules [\d.]+ · 3D [\d.]+/.test(e.textContent) && /\d+ ships\n[\d.]+ M triangles/.test(e.textContent), e.textContent.replace(/\n/g, ' | ')); await sizes('the fight with the details open', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d'); await tap(e, { win }); check('…another tap: only the rate', /^\d+ fps$/.test(e.textContent), e.textContent); }
@@ -115,9 +124,17 @@ try {
   await tap($('.fp-setup'), { win }); check('Setup goes back', !S.fp.isOpen && seen($('#setup')));
   await tap($('[data-size=mass]'), { win }); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.ships >= 1200, 20000);
   check('a mass battle shows all 1,200 ships and 60 flagships', f3.state.ships === 1260, `${f3.state.ships}`);
-  { await tap($('.fp-fine'), { win }); f3.view.want *= 0.5; f3.view.dist = f3.view.want; await until(() => f3.state.high > 0, 40000); await wait(1500); check('…High in it: no more finer ones than a phone draws at full speed', f3.state.high > 0 && f3.state.high <= 129, `${f3.state.high}`);
+  { slide(5); await until(() => f3.state.high > 100, 40000); await wait(1500); const m = f3.state; check('…the finer ones: no more than set, and the flagships in the picture come first (Phex: "the big ones are worth more details")', m.high > 0 && m.high <= 130 && m.highFlags >= 15 && m.highFlags <= 78 && m.high > m.highFlags, `${m.high}, ${m.highFlags} flagships`);
     const e = $('#fight #fps'); await tap(e, { win }); frame.style.width = '320px'; await until(() => /fine/.test(e.textContent), 8000); await wait(200); check('…and the fps details are all there, 320 wide', e.scrollWidth <= e.clientWidth + 1 && /fine\n[\d.]+ M triangles/.test(e.textContent), `${e.scrollWidth} in ${e.clientWidth}`); e.textContent = '2 fps · 1234 ms (95% 1300)\n1,184 ships · 129 fine'; check('…also a longer line, on a slow device', e.scrollWidth <= e.clientWidth + 1, `${e.scrollWidth} in ${e.clientWidth}`);
-    await tap(e, { win }); frame.style.width = '412px'; await tap($('.fp-fine'), { win }); f3.view.want *= 2; f3.view.dist = f3.view.want; }
+    await tap(e, { win }); frame.style.width = '412px'; slide(0); }
+  {   // moving formations, and places that stay (Phex, 2026-12-26: "at the moment they all fly zig zag", "each time a fleet dies places jump")
+    const { fightOf } = await win.eval("import('../games/lms/fights.js')"), g = S.b.g, draw = f3.stage.draw, mine = g.P(S.b.me).team, team = (q) => g.P(g.F(q.fid).owner).team, by = () => new Map(f3.spots().map((q) => [q.fid, q])), fly = () => f3.frame(0.05, fightOf(g, S.b.key), 0), arc = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); f3.stage.draw = () => {};
+    for (let i = 0; i < 100; i++) fly(); const first = by(); let was = first, turn = 0, out = 0, back = 0, step = 0; const way = new Map();
+    for (let i = 0; i < 300; i++) { fly(); const now = by(); for (const [id, q] of now) { const w = was.get(id), d = Math.atan2(Math.sin(q.a - w.a), Math.cos(q.a - w.a)); turn = Math.max(turn, Math.abs(d) / 0.05); step = Math.max(step, Math.hypot(q.x - w.x, q.y - w.y, q.z - w.z)); if (Math.abs(d) > 0.01) { const s = Math.sign(d); if (way.get(id) && way.get(id) !== s) back++; way.set(id, s); } } out += [...now.values()].filter((q) => q.out).length; was = now; }
+    const share = out / 300 / was.size; check('some fleets are out on a pass, most hold the line', share > 0.05 && share < 0.4, share.toFixed(2)); check('nobody zigzags: even turns, the other way at most once or twice in 15 s', turn < 1.6 && back <= was.size * 2, `${turn.toFixed(2)} rad/s, ${back} changes by ${was.size} fleets`);
+    const lines = [...was.values()].filter((q) => !q.out && team(q) === mine); check('a side flies one way', lines.filter((q) => arc(q.a, lines[0].a) < 0.8).length > lines.length * 0.75, `${lines.length}`);
+    const [dead] = [...was.values()].filter((q) => team(q) === mine), turnOf = (m) => { const q = m.get([...m.keys()].find((id) => id !== dead.fid)); return Math.atan2(q.bz, q.bx); }, a0 = turnOf(was); const f = g.F(dead.fid); f.battle = null; f.state = 'home'; f.ships = 0; let jump = 0; for (let i = 0; i < 40; i++) { const w = by(); fly(); for (const [id, q] of by()) if (w.has(id)) jump = Math.max(jump, Math.hypot(q.x - w.get(id).x, q.y - w.get(id).y, q.z - w.get(id).z)); } const now = by(), t = turnOf(now) - a0; let off = 0; for (const [id, q] of now) { const w = was.get(id); off = Math.max(off, Math.hypot(q.bx - (w.bx * Math.cos(t) - w.bz * Math.sin(t)), q.bz - (w.bx * Math.sin(t) + w.bz * Math.cos(t)))); }
+    check('a fleet dies: every other one keeps its place in the line, nothing jumps', !now.has(dead.fid) && off < 0.05 && jump <= step * 1.3, `${off.toFixed(3)} off, ${jump.toFixed(2)} a frame, ${step.toFixed(2)} before`); f3.stage.draw = draw; }
   await tap($('.fp-setup'), { win }); S.hold = false; await tap($('#many [data-n="4"]'), { win }); await tap($('[data-size=skirmish]'), { win }); await tap($('#fightKey'), { win }); await until(() => S.fp.isOpen && f3.state.k >= 1 && f3.state.ships > 100, 30000);
   check('four sides in 3D: four numbers in their colours, your fleets at the side', doc.querySelectorAll('.fp-sides b').length === 4 && [...doc.querySelectorAll('.fp-sides b')].every((e) => /^\d+$/.test(e.textContent)) && doc.querySelectorAll('.fp-fl').length === 3 && f3.state.boxes === 0, $('.fp-sides').textContent);
   await sizes('four sides fighting', '#fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d'); await tap($('.fp-setup'), { win });

@@ -11,7 +11,7 @@
 //        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) with a finer near mesh
 //        … game.mjs src/ships/game 1024 kraken whale …         a beast (src/beasts/beasts.js), finished with --maps
 //
-//        … game.mjs --high src/ships/game-high 1024 dart flag-shift …   the finer ones for the 3D fight's Quality: High
+//        … game.mjs --high src/ships/game-high 1024 dart flag-shift …   the finer ones for the 3D fight's the Details slider
 //                                                       (docs/lms/battles.md): for flagships and fleets' ships
 //
 // The folder needs @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp (as for finish.mjs).

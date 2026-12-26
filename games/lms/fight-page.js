@@ -7,7 +7,7 @@
 //     picked(): the fleets in your group; fleetOf(pid): the ships a player picked; name(pid); hint(text, ms); sent(): after an order
 //     keys: the page's discs in place of the game's own: [{ id, icon, label, title, when: 'fight' | 'end' | undefined (always),
 //     main, run }]; fleets(): the ones in the sidebar; title: over the page; summary(team): a line under who won; onLeave()
-//     (the battle simulator, games/sim/); fine(): Quality is High (fight-3d.js)
+//     (the battle simulator, games/sim/); details(): how many finer ships (fight-3d.js)
 //   fp.open(key) / fp.close(), fp.key      the ring, on that fight (fights.js)
 //   fp.tick(t, at)        every frame: at(fight) where its marker is on the screen; closes it when the fight is over
 //   fp.join(key, fast)    sends the group (or every free fleet when none is picked); fast: they speed up as soon as they fly
@@ -27,7 +27,7 @@ import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
-export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, fine = () => false, keys = null, fleets = null, title = null, summary = () => '', onLeave = () => {}, doc = document }) {
+export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => 0, keys = null, fleets = null, title = null, summary = () => '', onLeave = () => {}, doc = document }) {
   let key = null, rush = null, rushOf = null, f3 = null, making = null, open = null, over = null, sideT = 0;
   const now = () => (key ? fightOf(game(), key) : null);
   const mine = () => game().P(me()).fleets;
@@ -125,7 +125,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     open = k; over = null; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
     names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; paint(fight); side();
     try {
-      making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, fine }));
+      making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details }));
       const got = await making; if (open !== k) return;
       const still = fightOf(game(), k); if (!still) { leave(); hint('That fight is over'); return; }
       f3 = got; f3.show(game(), still, me()); $('.fp-wait').textContent = '';

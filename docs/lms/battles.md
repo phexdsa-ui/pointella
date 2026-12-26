@@ -47,7 +47,7 @@ The real fight, live, not a scene made up for it:
 
 - Every fleet in it and every one flying up to it, with as many ships as it has now, in the ships its player picked
   ([model-ships.md](model-ships.md)), where it is round the centre.
-- They shoot at whom the rules let them shoot at (`shotAt`), when their effect says so: Darts fly attack runs with missiles,
+- They shoot at whom the rules let them shoot at (`shotAt`), when their effect says so: Darts launch missiles,
   Lances load and fire beams, Wards raise their shield. A ship the game takes away blows up here.
 - A besieged mothership fires back and burns as its hull goes down. A monster moves, goes for the biggest fleet, and has its kin round it.
 - The system's sun stands where it is, seen from the fight.
@@ -64,12 +64,18 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The same icons sit on the fleet discs of the map's HUD
   ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera goes to it.
 - **Round keys** like the HUD's discs, with their word under them; Join is the bright one. The ring on the map has the same words.
-- **Fleets engage**: each charges at the fleet it fights, flies through it and comes round again, its ships trailing behind the
-  flagship. Round a mothership or a monster they fly arcs. In a big fight they spread over all enemies. This is only how it
-  looks: who is hit and how many ships fall is the game's, whose map holds fighting fleets still.
+- **Moving formations** (**Phex**, 2026-12-26: "the battle is actually too busy now. something like moving formations. sure action needa
+  fleets engaging too. but at the moment they all fly zig zag"). Every side flies as one line, all its fleets the same way, and the whole
+  battle turns slowly round its middle; the camera turns along, so the sides stay where they are on the screen and the sky goes by. Now
+  and then a fleet leaves the line for a pass: one wide even curve to its enemy, by it, and back to its own place, Darts deepest, Wards
+  least, about a fifth of a side at a time (choice). The ships keep their formation and lean into the turn together. In a crowd there are
+  fewer shots, and only Darts on a pass draw streaks. This is only how it looks: who is hit and how many ships fall is the game's, whose
+  map holds fighting fleets still.
+- **Places stay** (**Phex**, 2026-12-26: "each time a fleet dies places jump ... please keep them stable"): a fleet keeps its place in the
+  line and its own enemy until that one is gone; when any fleet falls, no other one moves for it.
 - **Effects** (`games/lms/fight-fx.js`; **Phex**, 2026-12-25: "more effects (movement engines, thrusters, ...)"; which ones and how strong are choices):
   engine flames, longer the faster a ship goes, one or two as its tail is built; short white side jets when it turns hard; light
-  streaks behind Darts and flagships, short ones behind the others; a flash and a ring whenever a fleet starts at its enemy again, with its
+  streaks behind Darts and flagships, short ones behind the others; a flash and a ring when a fleet starts a pass (not in a big fight), with its
   engines full for a moment; the ship that is hit next smokes and sparks; a lost one leaves glowing plates and smoke. Over 160 ships the light
   gets weaker, at 900 a third to a half less, so the ships stay to be seen, and only Darts and flagships draw streaks. Each kind is one draw for
   the whole fight and the graphics card moves it: with 1,200 ships 0.8 ms more code a frame here (1.3 to 2.1).
@@ -88,26 +94,30 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - **Setting up** (**Phex**, 2026-12-25: "UI elements to start and configure fleets needs better design and +1/+10 and simple preset
   selection", "factions as scrollbar"): presets on top (Duel 1 v 1 fleet, Skirmish 3, Battle 10, Mass battle 30, so 1,200 ships); the
   sides face each other, and a tap picks the one whose settings are below: a strip of all twelve factions to scroll, presets for what
-  its fleets are (Mixed, Darts, Lances, Wards), -10 / -1 / +1 / +10 for each type (1 to 30 fleets), and one flagship for all or all five.
+  its fleets are (Mixed, Darts, Lances, Wards), -10 / -1 / +1 / +10 for each type, and one flagship for all or all five.
   A faction in another side's colour: that side gets yours in exchange (choice). Random rivals, Swap (everybody moves up one).
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
-  fights everybody, as the game's rules have it. Never more than 1,200 ships: 30 fleets a side with two, 20 with three, 15 with four
-  (choice). They stand round the middle, and over the fight are only their numbers, in their colours. A fleet shoots at the biggest
+  fights everybody, as the game's rules have it. They stand round the middle, and over the fight are only their numbers, in their colours. A fleet shoots at the biggest
   one, among equals at the first in the game's list; with three sides that would let the same one win every time, so the order is drawn anew
   for each fight.
+- **No limit** (**Phex**, 2026-12-26: "you limited it with the preset numbers", "simply dont limit it", "presets are the test cases. i will see
+  how far i can get it and give you new presets"): the preset Mass battle is 1,200 ships (30 fleets a side with two, 20 with three, 15 with
+  four), by hand a side can have any number, up to 999 of a type. Over six players a side stands in stacks of five over each other, the camera starts
+  further away, and from 1,200 ships on far flagships are light too. 4,000 ships work, how fast is up to the phone.
 - **Hit points** 1x, 3x or 10x (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"), 10x at
   first: a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes, a mass battle one. Everybody hits that much softer
   (`g.testDmg`), so the rules are untouched and Darts still
   beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game itself keeps its own hit points.
   It is kept on the device. From the game your side starts with your colour and ships.
-- **Quality** (**Phex**, 2026-12-25: "add an option for higher quality models?"; that it is a switch, and all below, are choices): Normal at
-  first, the light ships as on the map. High (in the setup, and a key in the fight): ships near the camera are finer ones, six times the
-  triangles and four times the texture's width (a flagship twice both), while those further off stay light, so it shows most in a small fight
-  or zoomed in. At most 50 in the finest mesh and 120 in the middle one (`HIGH` in `games/lms/fight-3d.js`), and
-  129 in all from 900 ships on. That many ran at 120 fps on Phex's phone (2026-12-25, build 518, four sides, 1,184 ships, 1.2 million
-  triangles); the same phone had shown 59 fps with 163 of them a few minutes before, most likely its screen at 60 Hz. They are in
-  `src/ships/game-high/` (53 MB, about 0.5 MB a ship) and come only when High is on, and only for the factions in the fight, about 5 MB
-  each; the fight goes on with the light ones until they are there. The game's own View (fights on the map) stays Normal. Kept on the device.
+- **Details** (**Phex**, 2026-12-25: "add an option for higher quality models?"; 2026-12-26: "can i simply get an control to adjust the
+  details"): a slider from 0 to 10, opened by its chip in the setup and its key in the fight; the numbers are choices. 0, at first: the
+  light ships as on the map. Above it that many ships at most are finer ones (20 to 800, `FINER` in `games/sim/main.js`), with six times the
+  triangles and four times the texture's width (a flagship twice both). Which ones (**Phex**: "next to the focus point the big ones are
+  worth more details"): the largest on the screen, less the further from the middle of the picture, a flagship counting double; flagships get
+  at most six in ten, so there are finer ships of every type (choice; `HIGH` in `games/lms/fight-3d.js`). 5 is what the former switch "High" drew: 130 ran
+  at 120 fps on Phex's phone (2026-12-25, four sides, 1,184 ships). They are in `src/ships/game-high/` (53 MB, about 0.5 MB a ship) and come
+  only when the slider is above 0, and only for the factions in the fight, about 5 MB each; the fight goes on with the light ones until
+  they are there. The game's own View (fights on the map) keeps the light ones. Kept on the device.
 - **The fight** is a match of the game's own rules (`rules.js`) with nothing in it but these fleets (`games/sim/battle.js`), shown by
   the same 3D page. So what wins here wins there. All fleets are in one battle from the start.
 - **Its own app**, Pointella Battle (**Phex**, 2026-12-25: "pack the simulator in a standalonr apk"): `android/sim`, on the same shell as the
@@ -115,9 +125,9 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- Keys: Setup, Slow (half speed), High (quality), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
+- Keys: Setup, Slow (half speed), Details, Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
 - The end says who won and how many of its ships are left.
 
-Choices, for Phex to confirm: the four sizes and their numbers, the limits of 30, 20 and 15 fleets, no motherships, monsters, levels or
+Choices, for Phex to confirm: the four sizes and their numbers, no motherships, monsters, levels or
 upgrades in it.

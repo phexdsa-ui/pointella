@@ -9,7 +9,7 @@
 //   shipArt.all            settles when all others are there too (they load after the motherships)
 //   shipArt.n, shipArt.of  how many of those are there, for a loading bar
 //   loadFleet(team, fleet) a picked fleet's nine; settles when they are there
-//   loadHigh(team, fleet, on)   its flagships and small ships six times finer, for the 3D fight's Quality: High (fight-3d.js; the map
+//   loadHigh(team, fleet, on)   its flagships and small ships six times finer, for the 3D fight's the Details slider (fight-3d.js; the map
 //                          never draws them); on(): after each. True when all eight came. src/ships/game-high/, only in the repo:
 //                          the site and the apps get them when they are asked for (docs/resources.md)
 //   highShip(k)            ship number k in that quality, or null

@@ -144,7 +144,8 @@ try {
   const finger = (id, type, x, y) => $('#fight .fp-3d').dispatchEvent(new win.PointerEvent(type, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
   const w0 = f3.view.want; finger(1, 'pointerdown', 150, 300); finger(2, 'pointerdown', 250, 300); finger(2, 'pointermove', 200, 300); finger(1, 'pointerup', 150, 300); finger(2, 'pointerup', 200, 300);
   check('two fingers together go further away', f3.view.want > w0);
-  await until(() => $('#fight .fp-names').children.length > 0, 3000);
+  await drag($('#fight .fp-3d'), { x: 320, y: 430 }, { x: 200, y: 400 }, { win });   // back behind my fleets
+  await until(() => [...$('#fight .fp-names').children].some((s) => /^You/.test(s.textContent)), 5000);
   check('fleets have their player\'s name and ships on them', [...$('#fight .fp-names').children].some((s) => /^You \d+$/.test(s.textContent)), [...$('#fight .fp-names').children].map((s) => s.textContent).join());
   const clash = () => { const list = [...doc.querySelectorAll('#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d, #fight .fp-end')].filter(seen), out = [];
     list.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < 0 || r.right > win.innerWidth + 0.5 || r.top < 0 || r.bottom > win.innerHeight + 0.5) out.push(`${a.className} off`); for (const b of list.slice(i + 1)) { const s = b.getBoundingClientRect(); if (r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a.className} x ${b.className}`); } }); return out; };
@@ -155,8 +156,8 @@ try {
   // they fly at each other: the map holds them still, here they move, pass the middle and come near the enemy
   const seenAt = new Map(); let nearest = 1e9, far = 0; const side3 = (id) => g.P(g.F(id).owner).team; const spots = f3.spots();
   for (const q of spots) seenAt.set(q.fid, q);
-  for (let i = 0; i < 160; i++) { f3.frame(0.05, fightOf(g, f.key), 0); const now = f3.spots(); for (const a of now) { const w = seenAt.get(a.fid); if (w) far = Math.max(far, Math.hypot(a.x - w.x, a.z - w.z)); for (const b of now) if (side3(a.fid) !== side3(b.fid)) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z)); } }
-  check('fleets charge: they leave their place and meet the enemy', far > 8 && nearest < 8, `${far.toFixed(1)} ${nearest.toFixed(1)}`);
+  for (let i = 0; i < 420; i++) { f3.frame(0.05, fightOf(g, f.key), 0); const now = f3.spots(); for (const a of now) { const w = seenAt.get(a.fid); if (w) far = Math.max(far, Math.hypot(a.x - w.x, a.z - w.z)); for (const b of now) if (side3(a.fid) !== side3(b.fid)) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z)); } }
+  check('fleets engage: they leave the line and pass the enemy', far > 8 && nearest < 8, `${far.toFixed(1)} ${nearest.toFixed(1)}`);
   check('every ship has its engine flame, and they draw light streaks', f3.fx.n.flames >= f3.state.ships - 2 && f3.fx.n.streaks > 50, `${JSON.stringify(f3.fx.n)} ${f3.state.ships}`);
   { const { nozzles } = f3.fx, geo = (list) => ({ attributes: { position: { count: list.length, getX: (i) => list[i][0], getY: (i) => list[i][1], getZ: (i) => list[i][2] } } });
     const two = nozzles(geo([[0, 0, 0.5], [0.3, 0, -0.5], [-0.3, 0, -0.5], [0.28, 0.02, -0.45], [-0.28, 0.02, -0.45]])), one = nozzles(geo([[0, 0, 0.5], [0.3, 0, 0], [0, 0.1, -0.5], [0.02, 0.1, -0.48], [-0.1, 0.1, -0.46]]));
