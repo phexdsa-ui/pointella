@@ -183,12 +183,12 @@ final class ResFiles {
     File need(Entry e) throws IOException {
         if (mine(e)) return place(e);
         synchronized (locks.computeIfAbsent(e.sha, (k) -> new Object())) {
+            if (mine(e)) return place(e);
             IOException last = null;
-            for (int i = 0; i < TRIES && !mine(e); i++) {
-                try { fetch(dir, e.sha, e.size, e.path, source); last = null; } catch (IOException x) { last = x; }
+            for (int i = 0; i < TRIES; i++) {
+                try { fetch(dir, e.sha, e.size, e.path, source); return place(e); } catch (IOException x) { last = x; } // once it landed it is not looked for again: a tidy up may have taken it already
             }
-            if (last != null) throw last;
-            return place(e);
+            throw last;
         }
     }
 
