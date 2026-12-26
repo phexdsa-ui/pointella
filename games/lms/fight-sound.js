@@ -25,7 +25,7 @@ export function createFightSound({ volume, cam }) {
     if (!ctx) {
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;   // before the first tap a browser gives none
       try { ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); } catch { failed = true; return false; }
-      out = ctx.createGain(); const soft = ctx.createDynamicsCompressor(); soft.threshold.value = -16; soft.ratio.value = 6; out.connect(soft).connect(ctx.destination);
+      out = ctx.createGain(); const soft = ctx.createDynamicsCompressor(); soft.threshold.value = -16; soft.ratio.value = 6; const all = ctx.createGain(); all.gain.value = 0.45; out.connect(soft).connect(all).connect(ctx.destination);   // the compressor makes it louder again: below the top, so that nothing cracks
       coming = Promise.all(FILES.map((f) => fetch(new URL(`../../media/sounds/${f}.mp3`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((b) => { bufs.set(f, b); }).catch((e) => console.warn('fight sound', e))));
     }
     if (ctx.state !== 'running') { ctx.resume?.().catch(() => {}); return false; } return true;
