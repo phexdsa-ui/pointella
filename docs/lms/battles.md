@@ -55,6 +55,13 @@ The real fight, live, not a scene made up for it:
 Choices: the camera flies in from above. On its side the screen shows your fleets on the left and the enemy on the right; upright
 it looks over your fleets at the enemy. What it does then: "The camera", below. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
 
+### Huge battles
+
+**Phex** (2026-12-26): "think > 30 fps are more than sufficiant"; 4 x 300 fleets ran at 25 fps, 18 with Flat. So what nobody can see is left out
+(`FAR` in `fight-3d.js`, sizes are a choice): a fleet whose ships are under 15 px moves as one piece, under 4.5 px each ship is a few triangles in
+its side's colour, from far Flat shows only the arrows, and fleets beside the picture are not drawn. On a computer that takes the 3D code from
+about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fly as before.
+
 ### The camera
 
 **Phex** (2026-12-26): "following a fleet needs to be fine tuned", "repositioning camera needs to be cinematic while not folllowing",
