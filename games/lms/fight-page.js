@@ -98,10 +98,10 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
 
   // ---------- the page ----------
   const el = doc.createElement('div'); el.id = 'fight'; el.hidden = true;
-  el.innerHTML = `<canvas class="fp-3d" title="Drag to look round, pinch to come closer"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
+  el.innerHTML = `<canvas class="fp-3d" title="Drag to look round, pinch to zoom, tap a fleet to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
   <div class="fp-top"><i class="ti" data-ic="attack"></i><b class="fp-name"></b><button class="pt-disc fp-close" data-ic="close" title="Back to the map" aria-label="Back to the map"></button></div>
   <div class="fp-score"><i class="fp-bar"></i><span class="fp-sides"></span></div><p class="fp-end" role="status" hidden></p>
-  <div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
+  <button class="pt-disc fp-flat" data-ic="above" title="Straight from above, like the map"></button><div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
   before.parentNode.insertBefore(el, before); dotIcons(el);
   const $ = (s) => el.querySelector(s), canvas = $('.fp-3d'), names = $('.fp-names');
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
@@ -114,15 +114,32 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   ];
   for (const k of KEYS) { const b = doc.createElement('button'); b.className = `pt-disc fp-${k.id}${k.main ? ' lit' : ''}`; b.title = k.title; dotIcon(b, k.icon); discLabel(b, k.label); b.addEventListener('click', () => k.run(b)); $('.fp-keys').append(b); }
   const showKeys = (when) => { for (const k of KEYS) $(`.fp-${k.id}`).hidden = !!k.when && k.when !== when; };
-  const pts = new Map(); let pinch = 0;
-  const apart = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) pinch = apart(); });
-  canvas.addEventListener('pointermove', (e) => {
-    const p = pts.get(e.pointerId); if (!p || !f3) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (pts.size === 1) f3.orbit(dx, dy); else if (pts.size === 2) { const d = apart(); if (d > 0 && pinch > 0) f3.zoom(pinch / d); pinch = d; }
+  // your fingers (fight-camera.js): one looks round, from above it moves; two zoom to the spot between them and move; a tap on a fleet
+  // follows it, one beside lets it go; two taps fly to that spot. With a mouse: the wheel, and the right button or Shift moves
+  const pts = new Map(), SLACK = 9, TAP_MS = 350; let pinch = null, tap = null, tapped = null;
+  const spot = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const two = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  canvas.addEventListener('pointerdown', (e) => {
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } const p = spot(e); pts.set(e.pointerId, p); f3?.camera.hold(pts.size);
+    tap = pts.size === 1 ? { ...p, at: e.timeStamp, moves: e.button === 2 || e.shiftKey } : null; pinch = pts.size === 2 ? two() : null; if (pinch) f3?.camera.grab(pinch.x, pinch.y);
   });
-  const up = (e) => { pts.delete(e.pointerId); pinch = pts.size === 2 ? apart() : 0; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); f3?.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId); if (!p || !f3) return; const q = spot(e), dx = q.x - p.x, dy = q.y - p.y;
+    if (tap && !tap.far) { if (Math.hypot(q.x - tap.x, q.y - tap.y) < SLACK) return; tap.far = true; }   // a finger that taps is never quite still
+    Object.assign(p, q); const c = f3.camera;
+    if (pts.size === 1) { if (tap?.moves) c.pan(dx, dy); else c.orbit(dx, dy); }
+    else if (pts.size === 2 && pinch) { const n = two(); c.pan(n.x - pinch.x, n.y - pinch.y); if (n.d > 8 && pinch.d > 8) c.zoom(pinch.d / n.d, n.x, n.y); pinch = n; }
+  });
+  const up = (e) => {
+    if (!pts.delete(e.pointerId)) return; f3?.camera.hold(pts.size); pinch = pts.size === 2 ? two() : null; const t = tap; if (!pts.size) tap = null;
+    if (e.type !== 'pointerup' || !t || t.far || pts.size || e.timeStamp - t.at > TAP_MS || !f3) return;
+    const c = f3.camera, again = tapped && e.timeStamp - tapped.at < TAP_MS && Math.hypot(t.x - tapped.x, t.y - tapped.y) < 40; tapped = again ? null : { ...t, at: e.timeStamp };
+    if (again) c.dive(t.x, t.y); else { const fid = c.pick(t.x, t.y); if (fid !== c.fid) c.follow(fid); }
+  };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const p = spot(e); f3?.camera.zoom(Math.exp(e.deltaY * 0.0012), p.x, p.y); }, { passive: false });
+  const flatKey = $('.fp-flat'); discLabel(flatKey, 'Flat'); flatKey.addEventListener('click', () => { if (f3) { f3.camera.setFlat(!f3.camera.flat); paintFlat(); } });
+  const paintFlat = () => { const on = !!f3?.camera.flat; flatKey.classList.toggle('lit', on); flatKey.setAttribute('aria-pressed', on); };
 
   const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? `Siege of ${fight.ms.id === me() ? 'your station' : name(fight.ms.id)}` : 'Battle');
   async function view(k) {
@@ -133,7 +150,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details }));
       const got = await making; if (open !== k) return;
       const still = fightOf(game(), k); if (!still) { leave(); hint('That fight is over'); return; }
-      f3 = got; f3.show(game(), still, me()); $('.fp-wait').textContent = '';
+      f3 = got; f3.show(game(), still, me()); paintFlat(); $('.fp-wait').textContent = '';
     } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
   }
   function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; pts.clear(); if (from) onLeave(); }
@@ -150,7 +167,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // way there turns back, one in the fight is looked at
   function sideTap(id) {
     const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
-    if (fight.units.includes(f)) { f3?.look(id); return; }
+    if (fight.units.includes(f)) { if (f3) { f3.look(f3.camera.fid === id ? null : id); side(); } return; }   // once more: no longer
     if (keys) return;
     const back = headed(fight, f); if (!back && !freeFor(g, fight, [f]).length) { hint(`This fleet is ${fleetState(g, f).word.toLowerCase()}`, 1800); return; }
     const r = g.send(me(), [id], back ? { kind: 'home' } : targetOf(fight)); hint(r.ok ? `Fleet ${f.idx + 1} ${back ? 'turns back' : 'joins the fight'}` : r.why, 1800); sent();
@@ -161,7 +178,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     while (box.children.length < list.length) { const row = doc.createElement('div'), sp = doc.createElement('button'), b = doc.createElement('button'); row.className = 'fp-row'; sp.className = 'pt-disc fp-sp'; dotIcon(sp, 'boost'); sp.append(doc.createElement('small')); sp.addEventListener('click', () => speed(Number(b.dataset.fid))); b.className = 'fp-fl'; b.innerHTML = '<span class="tx"><span class="w"></span><small></small></span><span class="d"><span class="ic"></span><span class="n"></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); row.append(sp, b); box.append(row); }
     list.forEach((f, i) => {
       const b = box.children[i].lastChild, sp = b.previousSibling, q = fleetState(g, f), far = q.eta != null ? `${Math.max(1, Math.ceil(q.eta))} s` : '', put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
-      b.dataset.fid = f.id; put('.n', String(f.ships)); put('.w', q.word); put('small', far); dotIcon(b.querySelector('.ic'), f.type);
+      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(f.ships)); put('.w', q.word); put('small', far); dotIcon(b.querySelector('.ic'), f.type);
       if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = `Fleet ${f.idx + 1}: ${f.ships} ships, ${q.word.toLowerCase()}`;
       // its speed-up: one that flies goes faster, a free one is sent into the fight and goes faster
       const wait = Math.ceil(f.boostReady - g.T), on = g.T < f.boostUntil, there = keys || !fight ? false : f.state === 'move' && f.retreat <= 0 ? true : freeFor(g, fight, [f]).length > 0;
@@ -232,10 +249,10 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // the fleets' names: yours first, then the nearest; one that would lie on another is left out
   function label() {
     const list = [], el2 = names.children;
-    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (l.y < 96 || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - (keys ? 110 : 150) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H)) continue; list.push(l); }
+    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (!l.on && (l.y < 96 || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - (keys ? 110 : 150) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H))) continue; list.push(l); }
     while (el2.length < list.length) names.append(doc.createElement('span'));
     while (el2.length > list.length) names.lastChild.remove();
-    list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
+    list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
   }
   function frame(dt, events = [], gap = 0) {
     rush?.tick(); if (!open) return;

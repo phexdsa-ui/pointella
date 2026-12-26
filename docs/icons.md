@@ -83,6 +83,7 @@ nothing in the game uses the new drawings yet.
 | `more` | Open the list | soft, dot | ▾ other systems |  |
 | `info` | About it | sky, ink, amber | ⓘ the sideboard |  |
 | `search` | Find | soft, amber, ink | find a system |  |
+| `above` | Flat | steel, sky, rose | a fight straight from above |  |
 | `share` | Share the link | mint, sky | 🔗 | 🔗 emoji |
 
 ### Fleets
