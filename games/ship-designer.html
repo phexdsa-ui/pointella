@@ -347,8 +347,8 @@ function show(id) { state.id = id; state.spot = null; state.swap = false; state.
 // ---- drawing
 let up = 0, clock = 0;
 function draw(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt;
-  const k = 1 - Math.exp(-dt * 8); seen.k += (fit.k - seen.k) * k; seen.mid.lerp(fit.mid, k); craft.scale.setScalar(seen.k); craft.position.copy(seen.mid).multiplyScalar(-seen.k);
+  const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt;
+  const k = 1 - Math.exp(-gap * 8); seen.k += (fit.k - seen.k) * k; seen.mid.lerp(fit.mid, k); craft.scale.setScalar(seen.k); craft.position.copy(seen.mid).multiplyScalar(-seen.k);
   up += ((state.flying || state.fighting ? 1 : 0) - up) * (1 - Math.exp(-dt * 4)); FIRE.uniforms.uUp.value = up; FIRE.uniforms.uTime.value = clock; DOTS.uniforms.uTime.value = clock; stars.material.uniforms.uUp.value = state.fighting ? 0 : up; stars.material.uniforms.uAt.value += dt * 26 * up; flames.visible = stars.visible = up > 0.02;
   if (!state.fighting) { const s = up * 0.9, a = Math.sin(clock * 0.8), b = Math.cos(clock * 0.8); holder.position.set(a * 1.3 * s, Math.sin(clock * 0.53) * 0.7 * s, 0); holder.rotation.set(-Math.cos(clock * 0.53) * 0.1 * s, b * 0.24 * s, -b * 0.5 * s); }
   orbit.place(cam, state.fighting ? LEN + GAP * 2 : LEN, { room: state.fighting ? 1 : 1.2 }); cam.updateMatrixWorld();

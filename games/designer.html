@@ -284,7 +284,7 @@ function lookAt() {
 }
 function dotAt(el, p) { el.hidden = !p; if (p) { const [x, y] = toScreen(v.copy(p)); el.style.transform = `translate(${x}px, ${y}px)`; } }
 function draw(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now;
   if (!c || !state.ready) { engine.three.clear(); $('grab').hidden = $('spot').hidden = true; return; }
   if (!state.checking) {
     if (state.tab === 'check') { if (state.playing) { state.at += dt; if (state.at >= secsOf(state.move)) state.at = 0; moment(); } check.pose(state.move, state.at, { settle: state.settle }); state.settle = false; }
@@ -292,7 +292,8 @@ function draw(now) {
   }
   c.update();
   if (!focus) focus = lookAt();
-  eye ??= { ...focus, p: focus.p.clone() }; const k = 1 - Math.exp(-dt * 9); eye.p.lerp(focus.p, k); for (const d of ['tall', 'wide']) eye[d] += (focus[d] - eye[d]) * k;
+  eye ??= { ...focus, p: focus.p.clone() }; // by the clock, so a slow phone is there as soon; under a finger the picture stands still, or the piece would slip away from it
+  const k = drag ? 0 : 1 - Math.exp(-gap * 9); eye.p.lerp(focus.p, k); for (const d of ['tall', 'wide']) eye[d] += (focus[d] - eye[d]) * k;
   orbit.place(cam, Math.max(eye.tall * Math.min(1, cam.aspect), eye.wide / Math.max(1, cam.aspect)), { room: 1.1 }); cam.position.add(eye.p); cam.updateMatrixWorld();
   const scale = engine.height * engine.pixels / (2 * Math.tan(cam.fov * Math.PI / 360)); c.outfit.scale(scale); c.highlights.material.uniforms.uScale.value = scale; // the dots' size in world units
   engine.draw(); state.frames++;

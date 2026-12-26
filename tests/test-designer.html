@@ -19,7 +19,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { createChecks, fire, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
 import { FITS } from '../src/chars/gear/fits.js';
 import { tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
@@ -60,6 +60,9 @@ try {
   await tap($('undo')); await wait(80); check('Undo takes it back', !fit('scale') && $('undo').disabled && localStorage.getItem('pointella.designer') === null);
   { const yaw = s().orbit.yaw; const r = $('view').getBoundingClientRect(); await drag($('view'), { x: r.left + 12, y: r.bottom - 60 }, { x: r.left + 72, y: r.bottom - 60 }); check('a drag beside the piece turns the picture and leaves the piece', Math.abs(s().orbit.yaw - yaw) > 0.3 && !fit('scale')); }
   await tap(one('[data-tab="outfit"]')); await tap(one('[data-gear="blade"]')); await until(() => !s().outfit.worn.blade); await tap(one('[data-gear="blade"]')); await until(() => s().piece === 'blade', 5000); await tap(one('[data-tab="place"]')); await wait(1200);
+  { // caught while the picture still glides to the piece (a slow machine does that by itself): it must not slip from the finger
+    const e = s().stage; await tap($('near')); await wait(700); await tap($('near')); await until(() => e.cam.position.length() > 0 && s().frames, 500); const v = $('view'), p = s().where(), n = s().frames; const c0 = () => e.cam.position.toArray(); fire(W(), v, 'pointerdown', p.x, p.y); await until(() => s().frames > n + 1); const c1 = c0(); await until(() => s().frames > n + 5); const c2 = c0(); fire(W(), v, 'pointerup', p.x, p.y);
+    check('the picture stands still under a finger that holds the piece', same(c1, c2)); await wait(900); check('and goes on when it lets go', !same(c0(), c2)); }
   const blade = () => s().outfit.partsOf('blade')[0], way = () => new THREE.Vector3(0, 1, 0).applyQuaternion(blade().getWorldQuaternion(new THREE.Quaternion()));
   const bare = async (on) => { s().outfit.clear.off = on; await wait(100); }; // on: the piece as it is held, the wrist not turned out of the body's way
   { await bare(true); const w = way(), p = at(blade()); await tap(one('[data-mode="turn"]')); await pull(45, 0); await bare(true); check('Turn: a drag on the blade turns it in the fist, about where it is held', way().angleTo(w) > 0.1 && at(blade()).distanceTo(p) < 0.02 && !!fit('blade').turn, `${way().angleTo(w).toFixed(2)}`); }
