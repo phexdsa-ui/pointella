@@ -838,12 +838,27 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-fl[data-k=fighting] .d { border-color: var(--bad); }
 #fight .fp-fl[data-k=joining] .d { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #fight .fp-fl[data-k=lost] { opacity: .45; }
+/* each fleet's speed-up, left of what it does; what you can use, down the left edge (fight-page.js) */
+#fight .fp-row .tx { min-width: 64px; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#fight .fp-sp { width: 40px; height: 40px; flex: none; display: grid; place-items: center; } #fight .fp-sp canvas.di { width: 24px; height: 24px; } #fight .fp-sp.lit { border-color: var(--dot); box-shadow: var(--glow-dot); }
+#fight .fp-sp small { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font: 400 10px/1 var(--font-display); } #fight .fp-sp small:empty { display: none; } #fight .fp-sp[disabled] { opacity: .65; }
+#fight .fp-items { position: absolute; left: max(8px, var(--in-l)); top: calc(50% + 10px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 24px; pointer-events: none; }
+#fight .fp-items .pt-disc { width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-items .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -7px; position: relative; z-index: 1; }
+#fight .fp-items .pt-disc > small { position: absolute; bottom: 4px; left: 0; right: 0; z-index: 1; text-align: center; font: 400 10px/1 var(--font-display); color: var(--ink); }
+#fight .fp-items .used { opacity: .4; } #fight .fp-items .live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
+#fight .fp-items .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; } #fight .fp-items .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); background: rgba(255, 209, 102, .45); }
 @media (max-height: 420px) { #fight .fp-side { gap: 5px; top: calc(50% + 24px); } #fight .fp-fl, #fight .fp-fl .d { height: 40px; } #fight .fp-fl .d { width: 40px; } #fight .fp-fl .ic { left: 9px; top: 2px; width: 18px; height: 18px; } #fight .fp-fl .n { bottom: 4px; } }
 #fight .fp-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #fight .fp-names span { position: absolute; left: 0; top: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--font-text); text-shadow: 0 0 4px #000, 0 1px 3px #000; will-change: transform; }
 #fight .fp-wait, #fight .fp-end { position: absolute; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; font: 400 18px/1.2 var(--font-display); text-shadow: 0 2px 10px #000; }
 #fight .fp-wait { top: 48%; color: var(--ink-muted); }
 #fight .fp-end { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 180px); bottom: calc(max(8px, var(--in-b)) + 92px); font-size: 24px; }
+/* your fleets are gone, the enemy is not: under the score, clear of the fleets and the keys */
+#fight .fp-end[data-quiet] { bottom: auto; top: calc(max(8px, var(--in-t)) + 94px); font-size: 19px; max-width: calc(100% - 24px); }
+@media (max-height: 480px) { #fight .fp-end[data-quiet] { top: calc(max(8px, var(--in-t)) + 48px); } }
+/* a monster beaten: its treasure is the prize, so it has the screen */
+#fight .fp-prize { display: block; margin: 0 auto 6px; width: min(300px, 80vw); height: min(210px, 34vh); -webkit-mask: radial-gradient(closest-side, #000 70%, transparent); mask: radial-gradient(closest-side, #000 70%, transparent); }
+#fight.prized .fp-end { bottom: auto; top: 46%; transform: translate(-50%, -50%); max-width: calc(100% - 32px); font-size: 28px; } #fight.prized .fp-side, #fight.prized .fp-names { display: none; }
 @media (max-height: 480px) { #fight .fp-score { top: calc(max(8px, var(--in-t)) + 8px); width: min(300px, 36%); } #fight .fp-name { flex: none; max-width: 24%; } #fight .fp-close { margin-left: auto; } }
 body[data-fight] #hud { z-index: 21; }
 body[data-fight] #hud, body[data-fight] #avatar, body[data-fight] #cams, body[data-fight] #asks, body[data-fight] #chatBar, body[data-fight] #tracks, body[data-fight] #edge { visibility: hidden; }

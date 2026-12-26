@@ -27,7 +27,7 @@ import { fightsOf, fightOf, sidesOf, shotAt, headed, freeFor } from '../games/lm
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
-let frame, win, doc, L, g, ME, me, $;
+let sizes3, frame, win, doc, L, g, ME, me, $;
 
 async function openGame(query, w = 412, h = 780) {
   frame?.remove(); frame = document.createElement('iframe'); frame.style.width = `${w}px`; frame.style.height = `${h}px`;
@@ -147,9 +147,9 @@ try {
   await drag($('#fight .fp-3d'), { x: 320, y: 430 }, { x: 200, y: 400 }, { win });   // back behind my fleets
   await until(() => [...$('#fight .fp-names').children].some((s) => /^You/.test(s.textContent)), 5000);
   check('fleets have their player\'s name and ships on them', [...$('#fight .fp-names').children].some((s) => /^You \d+$/.test(s.textContent)), [...$('#fight .fp-names').children].map((s) => s.textContent).join());
-  const clash = () => { const list = [...doc.querySelectorAll('#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d, #fight .fp-end')].filter(seen), out = [];
+  const clash = () => { const list = [...doc.querySelectorAll('#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d, #fight .fp-sp, #fight .fp-items .pt-disc, #fight .fp-items .lms-lbl, #fight .fp-end')].filter(seen), out = [];
     list.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < 0 || r.right > win.innerWidth + 0.5 || r.top < 0 || r.bottom > win.innerHeight + 0.5) out.push(`${a.className} off`); for (const b of list.slice(i + 1)) { const s = b.getBoundingClientRect(); if (r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a.className} x ${b.className}`); } }); return out; };
-  const sizes = async (what) => { for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [320, 568]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(); check(`${what}, ${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200); };
+  const sizes = sizes3 = async (what) => { for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [320, 568]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(); check(`${what}, ${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200); };
   const rows = [...doc.querySelectorAll('#fight .fp-fl')], word = (i) => rows[i].querySelector('.w').textContent, want5 = me.fleets.map((u) => u.ships);
   check('the sidebar has my five fleets with their ships', rows.length === 5 && rows.every((r, i) => Number(r.querySelector('.n').textContent) === want5[i]), rows.map((r) => r.textContent).join());
   check('…those in it are Fighting, those at home Docked, each with its icon', word(0) === 'Fighting' && word(4) === 'Docked' && rows.every((r) => r.querySelector('.sig canvas.di')));
@@ -163,6 +163,14 @@ try {
     const two = nozzles(geo([[0, 0, 0.5], [0.3, 0, -0.5], [-0.3, 0, -0.5], [0.28, 0.02, -0.45], [-0.28, 0.02, -0.45]])), one = nozzles(geo([[0, 0, 0.5], [0.3, 0, 0], [0, 0.1, -0.5], [0.02, 0.1, -0.48], [-0.1, 0.1, -0.46]]));
     check('a ship open at the middle of its tail has two engines, else one', two.length === 2 && two[0].x > 0.25 && two[1].x === -two[0].x && one.length === 1 && one[0].x === 0 && one[0].z < -0.4, JSON.stringify([two, one])); }
   await sizes('the fight');
+  { const item = (id) => $(`#fight .fp-items [data-id=${id}]`), sp = (i) => doc.querySelectorAll('#fight .fp-sp')[i], had = me.fortifyN;   // Phex: "item activation like fortify has to be available", "speed buttons to the fleets"
+    check('Fortify and Double at the left edge, with how many are left', item('fortify') && item('double') && item('fortify').querySelector('small').textContent === `${had}x`, $('#fight .fp-items').textContent);
+    await tap(item('fortify'), { win }); await settle(); check('a tap on Fortify uses one: it runs, gold, with its seconds', me.fortifyN === had - 1 && me.fortifyUntil > g.T && /^\d+ s$/.test(item('fortify').querySelector('small').textContent) && item('fortify').classList.contains('live') && fp.isOpen, item('fortify').textContent);
+    await tap(item('double'), { win }); await settle(); check('Double too', !!me.double && item('double').classList.contains('live'));
+    put(me.fleets[3], f.x - 800, f.y, { state: 'hold', order: null }); put(me.fleets[4], f.x - 800, f.y, { order: { kind: 'battle', id: f.id } }); await settle();
+    check('a speed button on fleets that can use it, none on those in the fight', !seen(sp(0)) && seen(sp(3)) && seen(sp(4))); await sizes('the fight with speed buttons');
+    await tap(sp(4), { win }); check('one on its way: faster', me.fleets[4].boostUntil > g.T); await tap(sp(3), { win }); await settle(); check('a free one: into the fight, and faster', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && sp(3).disabled && /\d/.test(sp(3).textContent), sp(3).textContent);
+    Object.assign(me.fleets[4], { state: 'home', order: null, x: me.x, y: me.y, boostUntil: 0, boostReady: 0 }); await settle(); }
   put(me.fleets[3], f.x - 800, f.y); await wait(350); L.view.selected.clear(); await tap($('#fight .fp-fast'), { win }); await settle();
   check('Speed join works from in there', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && fp.isOpen);
   await until(() => word(3) === 'Joining', 2000); check('…the sidebar says Joining, with the seconds', word(3) === 'Joining' && /^\d+ s$/.test(rows[3].querySelector('small').textContent), rows[3].textContent);
@@ -170,11 +178,23 @@ try {
   me.fleets[3].state = 'hold'; me.fleets[3].order = null; await settle(); check('one that waits is Idle', word(3) === 'Idle'); await tap(rows[3], { win }); await settle();
   check('…and a tap sends it into the fight', headed(fightOf(g, f.key), me.fleets[3]));
   foe.fleets.forEach((u) => { if (u.battle) { u.ships = 1; } }); L.speed = 1; await until(() => fp.over, 20000); L.speed = 0;
-  check('the fight won: it says so, and who is left is still there', /wins/.test(fp.over ?? '') && seen($('#fight .fp-map')) && !seen($('#fight .fp-join')) && f3.state.ships > 0, `${fp.over} ${f3.state.ships}`);
+  check('the fight won: it says so, and who is left is still there', fp.over === 'Victory!' && /holds the field/.test($('#fight .fp-end').textContent) && seen($('#fight .fp-map')) && !seen($('#fight .fp-join')) && f3.state.ships > 0, `${fp.over} ${f3.state.ships}`);
   await sizes('the end');
   await tap($('#fight .fp-map'), { win }); await settle();
   check('To the map goes back', !fp.isOpen && !seen($('#fight')) && seen($('#skills')) && seen($('#minimap')));
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
+
+  // Phex: "dont end the battle just cause the fleets are all gone, the player may want to reengage"
+  section('my fleets are gone');
+  await openGame('team=2'); ({ foe, f } = fight(1, 2)); g.players.forEach((p) => { if (p.id !== ME) p.fleets.slice(2).forEach((u) => { u.ships = 0; }); }); await wait(300);
+  L.fightPage.view(f.key); await until(() => L.fightPage.f3?.state.k >= 1, 60000);
+  { const fp = L.fightPage, end = () => $('#fight .fp-end'); me.fleets[0].ships = 3; L.speed = 1; await until(() => fp.quiet, 15000); L.speed = 0; await settle();
+    check('the page stays: they hold the field, and the keys to send more are there', fp.isOpen && !fp.over && end().textContent.startsWith('They hold the field') && seen($('#fight .fp-join')) && !$('#fight .fp-join').disabled && !seen($('#fight .fp-map')), end().textContent);
+    check('…the enemy is still to be seen', fp.f3.state.ships >= 20, `${fp.f3.state.ships}`); await sizes('waiting for more fleets');
+    await tap($('#fight .fp-join'), { win }); await settle(); const go = me.fleets.filter((u) => u.state === 'move' && u.order?.kind === 'fleet'); check('Join sends new ones at them', go.length >= 3 && !seen(end()), `${go.length}`);
+    go.forEach((u, i) => { u.x = f.x - 60; u.y = f.y + i * 10; }); L.speed = 1; await until(() => !fp.quiet && fightOf(g, fp.openKey), 10000); L.speed = 0; await settle();
+    check('…and the battle goes on, on the same page', fp.isOpen && !fp.over && fp.openKey !== f.key && fightOf(g, fp.openKey).units.some((u) => u.owner === ME) && seen($('#fight .fp-score')), `${f.key} ${fp.openKey}`);
+    fightOf(g, fp.openKey).units.forEach((u) => { if (u.owner === ME) u.ships = 2; }); L.speed = 1; await until(() => fp.quiet, 15000); L.speed = 0; foe.fleets.forEach((u) => { u.ships = 0; }); await until(() => fp.over, 5000); check('they leave too: now it is over, and says who won', fp.over === 'Defeat' && seen($('#fight .fp-map')), fp.over); fp.leave(); }
 
   section('a monster');
   await openGame('mode=chill');
@@ -184,8 +204,13 @@ try {
   check('its marker is over it', L.view.fightMarks.some((q) => q.key === f.key));
   await tapMap(L.view.fightMarks.find((q) => q.key === f.key)); await settle(); await tap(disc('view'), { win }); await until(() => L.fightPage.f3?.state.k >= 1, 60000);
   check('in 3D with its name', L.fightPage.f3?.state.ships > 40 && $('#fight .fp-name').textContent.length > 4, $('#fight .fp-name').textContent);
-  m.hp = 0.5; L.speed = 1; await until(() => L.fightPage.over, 15000); L.speed = 0;
-  check('beaten: it says so', L.fightPage.over === 'It is beaten', L.fightPage.over);
+  { const fp = L.fightPage; check('Chill has no points: Fortify, no Double', !!$('#fight .fp-items [data-id=fortify]') && !$('#fight .fp-items [data-id=double]'));
+    const in3 = fightOf(g, f.key).units; in3.forEach((u) => { u.ships = 2; }); L.speed = 1; await until(() => fp.quiet, 15000); L.speed = 0; check('my fleets beaten: the monster still stands, the page stays', fp.isOpen && !fp.over && /still stands/.test($('#fight .fp-end').textContent), $('#fight .fp-end').textContent);
+    const two = me.fleets.slice(3); two.forEach((u, i) => put(u, me.x + 40, me.y + i * 20, { state: 'hold', order: null })); await settle(); await tap($('#fight .fp-join'), { win }); await settle(); check('…Join sends the others', two.every((u) => u.order?.kind === 'monster' && u.order.id === m.id));
+    two.forEach((u) => { u.x = m.x - 60; u.y = m.y; }); L.speed = 1; await until(() => !fp.quiet, 10000); L.speed = 0; check('…and it goes on', !fp.over && two.some((u) => fightOf(g, f.key)?.units.includes(u)) && seen($('#fight .fp-score')) && !seen($('#fight .fp-end')), JSON.stringify([fp.over, me.fleets.map((u) => [u.state, u.ships, u.order?.kind])])); }
+  const got = me.treasures; m.hp = 0.5; L.speed = 1; await until(() => L.fightPage.over, 15000); L.speed = 0;
+  await wait(900); { const c = $('#fight .fp-prize'), d = c?.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; d && i < d.length; i += 4) if (d[i] > 120) n++;   // Phex: "win is the treasure or? so present it"
+    check('won: its treasure is the prize, drawn big, with how many I have', me.treasures === got + 1 && /'s treasure!$/.test(L.fightPage.over) && n > 800 && $('#fight .fp-end').textContent.includes(me.treasures > 1 ? `${me.treasures} treasures` : 'Your first treasure') && !seen($('#fight .fp-side')), `${$('#fight .fp-end').textContent} ${n}`); await sizes3('the prize'); }
   await tap($('#fight .fp-close'), { win }); check('✕ goes back', !L.fightPage.isOpen);
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
 frame?.remove();
