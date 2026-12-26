@@ -2,7 +2,7 @@
 // No picture, no clock of its own: the page calls tick(dt). The same `rand` gives the same day.
 //   const day = createDay({ rand, count })
 //     .deal            the customer now, or null: { who, ask, good, tales: [{ topic, line }], answers: [{ tone, line }], stage,
-//                      belief, limit, price, strikes, left (seconds of patience, or null), log }
+//                      belief, limit, price, strikes, again (their second and last look), left (seconds of patience, or null), log }
 //     .next()          the next customer (null: the day is over)
 //     .tell(topic)     -> how it went over: 1 they love it, 0 fine, -1 they know better;   stage 'tale' -> 'doubt'
 //     .hurry()         the doubt has been asked: from now on the patience runs
@@ -28,7 +28,6 @@ export const RULE = {
   best: 0.9,           // from here on it was as high as it goes
   gone: 1.6,           // so far over the limit they leave at once
   strikes: 2,          // the second price too high is the last
-  after: 0.93,         // each time too high, they will pay a little less
   back: 0.35,          // going down looks guilty: half the price down costs this much of a half
   think: 14, haggle: 16, again: 10, // seconds: for an answer, for the price, for another price
 };
@@ -85,15 +84,15 @@ export function createDay({ rand = Math.random, count = RULE.count } = {}) {
     setPrice(p) {
       const d = D.deal; if (d?.stage !== 'price') return;
       d.price = round(p); d.peak = Math.max(d.peak, d.price);
-      d.guilt = Math.max(d.guilt, 1 - d.price / d.peak); d.limit = d.full * (1 - RULE.back * d.guilt);
+      if (!d.again) d.guilt = Math.max(d.guilt, 1 - d.price / d.peak); d.limit = d.full * (1 - RULE.back * d.guilt);
     },
     offer() {
       const d = D.deal; if (d?.stage !== 'price') return null;
       const r = d.price / d.limit;
       if (r <= 1) return end(d, 'sold', r >= RULE.best);
       if (r > RULE.gone || ++d.strikes >= RULE.strikes) return end(d, 'walk');
-      const limit = d.limit; d.full = d.limit * RULE.after; d.limit = d.full; d.peak = d.price = Math.min(d.price, round(d.price * 0.8)); d.guilt = 0; d.left = RULE.again; // they talk him down a step, that one is free
-      return { result: 'high', price: d.price, limit };
+      d.again = true; d.guilt = 0; d.limit = d.full; d.left = RULE.again; // price and limit stay as they are, and from here going down is free: they asked for it
+      return { result: 'high', price: d.price, limit: d.limit };
     },
     tick(dt) {
       const d = D.deal; if (!d || d.left == null || d.stage === 'done') return null;
