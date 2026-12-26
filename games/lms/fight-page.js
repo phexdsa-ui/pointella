@@ -8,7 +8,7 @@
 //     keys: the page's discs in place of the game's own: [{ id, icon, label, title, when: 'fight' | 'end' | undefined (always),
 //     main, run }]; fleets(): the ones in the sidebar; title: over the page; board(won): what stands at the end instead of the game's words, { text, colour, el }; onLeave()
 //     (the battle simulator, games/sim/); items(): what you can use in the fight, at the left edge: [{ id, icon, label, title, n: how many
-//     are left, left and total: seconds it still works, run }]; details(): which ships are finer ones, whole(): fleets of all ships of a faction (fight-3d.js)
+//     are left, left and total: seconds it still works, run }]; details(): which ships are finer ones, whole(team): that side's fleets are of all ships of its faction (fight-3d.js)
 //   fp.open(key) / fp.close(), fp.key      the ring, on that fight (fights.js)
 //   fp.tick(t, at)        every frame: at(fight) where its marker is on the screen; closes it when the fight is over
 //   fp.join(key, fast)    sends the group (or every free fleet when none is picked); fast: they speed up as soon as they fly

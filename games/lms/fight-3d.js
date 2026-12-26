@@ -6,7 +6,7 @@
 //   const f3 = createFight3d({ canvas, host, fleetOf, details, whole, onLost })   throws without WebGL2
 //                              details(): { flags, ships }, 0..1 each: the share of the flagships and of the other ships in the picture
 //                              that are the finer ones (ship-art.js loadHigh), null: none; which: rank() below
-//                              whole(): true: every fleet flies all nine ships of its faction, false: its own kind behind its flagship
+//                              whole(team): true: that side's fleets fly all nine ships of their faction, false: each its own kind behind its flagship
 //   f3.show(g, fight, me)      another fight: the camera flies in from above, your side on the left
 //   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays;
 //                              one that is quiet (fights.js stillThere): the monster, the mothership or the enemies wait there
@@ -245,12 +245,13 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   // of one move as one piece, without flying each for itself; under FAR.tiny px they are a few triangles each, and Flat shows only the
   // arrow. Sizes in device px of the screen, a choice. Who is near flies as before.
   const FAR = { piece: 15, tiny: 4.5, flame: 4.5, arrow: 8, wide: 14 }, SPIN = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(V(), FAR.wide);
-  // The ships of a fleet: its own kind; or, when whole() says so, all of its faction (Phex, 2026-12-26: "can we have an option to use more
+  // The ships of a fleet: its own kind; or, when whole(team) says so, all of its faction (Phex, 2026-12-26: "can we have an option to use more
   // models? (like all of an faction)"): twelve of its own kind, two of each other one, and the four flagships it does not have, smaller.
   // Whoever leads a side has the mothership in place of its flagship. Looks only. { kinds: [{ k, len }], who: which of them ship i is }
+  const teamOf = (f) => g.P(f.owner).team;
   const crews = new Map(), leads = new Set(), LEN = { dart: SPACE.ship, lance: SPACE.ship * 1.4, ward: SPACE.ship * 1.25 }, ESCORT = 3, WIDE = 1.35, ORDER = [0, 0, 1, 0, 3, 0, 2, 0, 4, 0, 0, 0, 2, 0, 5, 0, 1, 0, 6, 0], OWN = [0];
   function crewOf(f, col, pick) {
-    const all = whole(), key = `${col} ${f.type} ${pick} ${all ? f.flag : ''}`; let q = crews.get(key); if (q) return q;
+    const all = whole(teamOf(f)), key = `${col} ${f.type} ${pick} ${all ? f.flag : ''}`; let q = crews.get(key); if (q) return q;
     const kind = (t) => ({ k: fleetShipOf(col, t, pick), len: LEN[t] }), kinds = [kind(f.type)];
     if (all) { for (const t of Object.keys(LEN)) if (t !== f.type) kinds.push(kind(t)); for (const x of FLAG_IDS) if (x !== f.flag && kinds.length < 7) kinds.push({ k: flagshipOf(col, x, pick), len: ESCORT }); }
     crews.set(key, q = { kinds, who: all ? ORDER : OWN, wide: all ? WIDE : 1 }); return q;
@@ -434,7 +435,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       }
     }
     // the flagship, bigger, behind or in the middle of them
-    const lead = f.flag && leads.has(f.id) && whole(), fl = lead ? SPACE.lead : SPACE.flag, [flx] = FLAG_AT[f.type], fo = lead ? (flx ? -6 : 0) : (flx ? flx - 6 : 0) * SPACE.form * crew.wide; dirV.set(cos, 0, sin);
+    const lead = f.flag && leads.has(f.id) && whole(teamOf(f)), fl = lead ? SPACE.lead : SPACE.flag, [flx] = FLAG_AT[f.type], fo = lead ? (flx ? -6 : 0) : (flx ? flx - 6 : 0) * SPACE.form * crew.wide; dirV.set(cos, 0, sin);
     s.flag.set(s.pos.x + cos * fo, s.pos.y + (lead ? 3.2 : 0.9) + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z + sin * fo);
     const boss = lead ? shipOf(col, pick) : f.flag ? flagshipOf(col, f.flag, pick) : -1, bpx = fl * scale.value / Math.max(1, cam.position.distanceTo(s.flag)), bl = state.crowded || lead ? (bpx < 60 ? 2 : bpx < 150 ? 1 : 0) : 0;   // over 1,200 ships also the far flagships are light
     if (f.flag && hidden) state.ships++;   // it is there, under its arrow or beside the picture
@@ -489,7 +490,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   const all = []; let allAt = '';
   function fleetsNow() {   // each fleet in the view, for the camera; once a frame, a big battle has over a thousand
     const key = `${T} ${seen.size} ${opened}`; if (key === allAt) return all; allAt = key; 
-    all.length = 0; for (const [fid, s] of seen) { const b = bandOf.get(fid)?.[0]; all.push({ fid, pos: s.pos, a: s.a, way: s.way, team: g.P(s.f.owner).team, group: b?.id ?? null, heat: s.heat ?? 0, flag: !!s.f.flag, lead: leads.has(fid) && whole(), target: s.prey ? preyAt(s.prey) : null }); }
+    all.length = 0; for (const [fid, s] of seen) { const b = bandOf.get(fid)?.[0]; all.push({ fid, pos: s.pos, a: s.a, way: s.way, team: g.P(s.f.owner).team, group: b?.id ?? null, heat: s.heat ?? 0, flag: !!s.f.flag, lead: leads.has(fid) && whole(teamOf(s.f)), target: s.prey ? preyAt(s.prey) : null }); }
     return all;
   }
   const middle0 = V(), preyAt = (q) => (q.fid == null ? middle0 : seen.get(q.fid)?.pos ?? null);
@@ -563,7 +564,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       send(); fx.send(); state.k = Math.min(1, state.k + dt / 1.8); camera.move(dt, state.k, spin); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); drawArrows(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
     },
     end(kind, team = null) { won = team; if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
-    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null, prey: s.prey?.fid ?? null, lead: whole() && leads.has(fid) })),
+    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null, prey: s.prey?.fid ?? null, lead: leads.has(fid) && whole(teamOf(s.f)) })),
     groups: () => bands.map((b) => ({ id: b.id, team: b.team, type: b.type, n: b.who.size, laid: b.laid, r: b.r, out: !!b.pass, x: b.pos.x, y: b.pos.y, z: b.pos.z, bx: b.base.x, by: b.base.y, bz: b.base.z })),
     labels() {
       const out = []; if (!stage.width) return out;
