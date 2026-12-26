@@ -226,10 +226,10 @@ async function customer() {
     if (end.result !== 'high') break;
     S.stage = 'telling'; sounds.no(); feel('anger', 1, { no: 1, lean: -0.05 }); for (const b of $('dock').querySelectorAll('button')) b.disabled = true; await say('buyer', PEOPLE[d.who].high);
   }
-  S.stage = 'result'; score(); const sold = end.result === 'sold', limit = D.sales.at(-1).limit;
+  S.stage = 'result'; score(); const sold = end.result === 'sold';
   if (sold) { sounds.till(end.best); shop.coins(); feel('joy', 1, { yes: 1, lean: 0.06 }); shop.look('buyer'); } else { sounds.no(); feel('anger', 1, { no: 1, lean: -0.1 }); shop.look('buyer'); }
   const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost' }, sold ? cash(end.price, '+') : 'No deal');
-  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, el('p', {}, sold ? 'They would have paid ' : 'Their limit was ', cash(limit)), button(last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
+  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, button(last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
   let gone = false; next.then(() => { gone = true; hush(); });
   await say('buyer', PEOPLE[d.who][sold ? 'sold' : 'walk']);
   if (sold) shop.show(null);

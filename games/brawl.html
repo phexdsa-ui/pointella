@@ -96,8 +96,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #how b { font-weight: 600; color: var(--dot-soft); }
 #how.gone { opacity: 0; }
 @media (max-height: 480px) { #how { bottom: 12px; columns: 2; column-gap: 24px; line-height: 1.4; } #how li { break-inside: avoid; } }
+/* training: what the finger does and what comes of it, at the bottom; the list of all moves */
+#coach { position: fixed; z-index: 1; left: 50%; bottom: max(10px, var(--in-b)); transform: translateX(-50%); box-sizing: border-box; width: min(520px, calc(100vw - 20px)); display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--night-800) 88%, transparent); border: 1px solid var(--rim); border-radius: var(--radius-lg); pointer-events: none; }
+#coach > div { flex: 1; min-width: 0; } #coach b { font: 400 18px/1.1 var(--font-display); color: var(--ink); } #coach p { margin: 3px 0 2px; font-size: 14px; line-height: 1.25; color: var(--dot-soft); } #coach small { display: block; min-height: 1.25em; font-size: 13px; line-height: 1.25; color: var(--ink-muted); }
+#coach.bad small { color: var(--mood-amber); } #coach.good { border-color: var(--mood-mint); } #coach.good small { color: var(--mood-mint); font-weight: 600; }
+#way { flex: none; width: 64px; height: 64px; } #coach .pt-key { flex: none; width: 44px; height: 44px; padding: 0 0 2px; pointer-events: auto; }
+body.learn :is(#name, #how) { visibility: hidden; }
+#moves { position: fixed; z-index: 3; inset: 0; margin: auto; box-sizing: border-box; width: min(620px, calc(100vw - 16px)); height: max-content; max-height: calc(100% - 16px - var(--in-t) - var(--in-b)); overflow: auto; overscroll-behavior: contain; padding: 14px; }
+#moves header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; } #moves h2 { margin: 0; font: 400 22px/1.1 var(--font-display); } #moves h3 { margin: 12px 0 7px; font-size: 15px; } #free { height: 44px; } #guided { width: 100%; text-align: center; justify-content: center; min-height: 48px; }
+#moves .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; } #moves .row .pt-key { position: relative; flex-direction: column; justify-content: center; gap: 2px; height: 82px; min-width: 0; padding: 2px 4px 5px; font-size: 13px; line-height: 1.1; text-align: center; } #moves .row canvas { width: 46px; height: 46px; }
+#moves .done::after { content: '✓'; position: absolute; right: -3px; top: -5px; width: 18px; height: 18px; border-radius: 50%; background: var(--mood-amber); color: #05070d; font: 700 12px/18px var(--font-text); }
+@media (max-width: 420px) { #keys { gap: 2px; } #keys .pt-key { width: 40px; min-width: 40px; } }
 /* the dressing room: who or what is picked stands beside the panel, in 3D (brawl/room.js) */
-body.dress :is(#menu, #top, #name, #call, #combo, #how) { visibility: hidden; }
+body.dress :is(#menu, #top, #name, #call, #combo, #how, #coach, #moves) { visibility: hidden; }
 #room { position: fixed; z-index: 3; inset: 0; touch-action: none; cursor: grab; }
 #who { position: absolute; left: 0; right: 0; bottom: calc(min(50%, 430px) + 10px); margin: 0; padding: 0 16px; text-align: center; font: 400 clamp(22px, 6.4vmin, 36px)/1.05 var(--font-display); color: rgb(var(--c, 143 186 255)); text-shadow: 0 0 6px #000, 0 2px 10px #000; pointer-events: none; } #who small { display: block; margin-top: 4px; font: 500 14px/1.3 var(--font-text); color: var(--ink); }
 #fleets { position: fixed; z-index: 4; box-sizing: border-box; left: 0; right: 0; bottom: 0; height: min(50%, 430px); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 0 14px max(14px, var(--in-b)); }
@@ -121,6 +132,7 @@ body.dress :is(#menu, #top, #name, #call, #combo, #how) { visibility: hidden; }
   <div id="keys">
     <button id="back" class="pt-key" data-ic="menu"><span>Menu</span></button>
     <button id="again" class="pt-key" data-ic="roll"><span>Again</span></button>
+    <button id="lessons" class="pt-key" data-ic="moves" aria-expanded="false" aria-controls="moves" hidden><span>Moves</span></button>
     <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
     <button id="glow" class="pt-key" data-ic="glow"><span>Highlights</span></button>
     <button id="ships" class="pt-key" data-ic="outfit" aria-expanded="false" aria-controls="fleets"><span>Looks</span></button>
@@ -153,19 +165,31 @@ body.dress :is(#menu, #top, #name, #call, #combo, #how) { visibility: hidden; }
 <p id="name"></p>
 <ul id="how" hidden>
   <li><b>Tap</b> quick hits, one after the other</li>
-  <li><b>Swipe</b> at the rival kick, down sweep, back throw</li>
+  <li><b>Swipe</b> at the rival kick, down sweep, back dash</li>
   <li><b>Swipe up</b> jump; up there tap, or swipe any way</li>
   <li><b>Down, then up</b> launch, then jump after</li>
-  <li><b>Rest</b> block; then slide: walk, duck</li>
+  <li><b>Away, then at the rival</b> throw</li>
+  <li><b>At the rival, then down</b> roll past them</li>
+  <li><b>Rest</b> block; <b>slide and stay</b> walk, duck</li>
   <li><b>Rest, short nudge</b> up or down: sidestep</li>
   <li><b>Down, then at the rival</b> flying kick</li>
   <li><b>... and stay there</b> hyper; stay longer with a full bar: ultra</li>
 </ul>
+<div id="coach" hidden>
+  <canvas id="way" aria-hidden="true"></canvas>
+  <div><b></b><p></p><small aria-live="polite"></small></div>
+  <button id="watch" class="pt-key" data-ic="watch" title="Show it again" aria-label="Show it again"></button><button id="skip" class="pt-key" data-ic="next" title="The next move" aria-label="The next move"></button>
+</div>
+<div id="moves" class="pt-panel" role="dialog" aria-label="Training" hidden>
+  <header><h2>Training</h2><button id="free" type="button" class="pt-key">Just practice</button></header>
+  <button id="guided" type="button" class="pt-btn game"></button>
+  <div id="list"></div>
+</div>
 <div id="load"><div id="dots"></div><div id="msg">Loading…</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The fighting game (docs/brawl.md): the menu, then a fight of up to three rounds against the computer, or practice.
-// ?a=<id>&b=<id> who, ?rival=train|easy|normal|hard: any of these starts at once, without the menu; ?voice=0 no sound; ?slow=1; ?glow=0 without the highlight dots; ?px=1 pixels a dot of the screen (at most 2)
+// ?a=<id>&b=<id> who, ?rival=train|easy|normal|hard: any of these starts at once, without the menu; ?rival=train&learn[=<lesson>] training: its list, or that move; ?voice=0 no sound; ?slow=1; ?glow=0 without the highlight dots; ?px=1 pixels a dot of the screen (at most 2)
 // tests read window.__brawl (bout, bodies, gestures, seen: the last gestures, loading, error, frames, ms, cam, wide, hold: the clock stands, run(s): so much further)
 import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
@@ -186,6 +210,7 @@ import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } fr
 import { createBody } from './brawl/body.js';
 import { createFoe, LEVELS } from './brawl/foe.js';
 import { createMatch } from './brawl/match.js';
+import { createCoach, LESSONS, GROUPS, lessonOf, lengthOf, fingerAt } from './brawl/coach.js';
 import { createEnding, poseOf, WINS, SHOTS, openHand } from './brawl/ending.js';
 import { rosterPlaces } from './brawl/roster.js';
 import { gameApp } from './game-app.js';
@@ -199,7 +224,7 @@ import { takePicture } from './brawl/picture.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
 const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest);
-const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
+const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', dash: 'Dash back', roll: 'Roll', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
 const IN = q.get('in') === 'lms', LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
 const S = window.__brawl = { ids: [or(IDS, q.get('a'), IN && q.get('me'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
@@ -240,7 +265,7 @@ function words() { let read = null; try { read = localStorage.getItem('brawl.how
 let clock = 0, over = 0, prev = null, eye = null; // clock: the fight's seconds; over: what is left of a tick
 // a whole new fight; practice has no rounds and no end
 function again() {
-  const train = S.level === 'train'; S.match = train ? null : createMatch(); $('name').hidden = false; S.fights = (S.fights ?? 0) + 1; S.end = null; $('ending').hidden = true; $('top').hidden = S.menu; S.best = [0, 0]; for (const id of ['charge2', 'clock']) $(id).hidden = train; for (const id of ['slow', 'glow']) $(id).hidden = !train; if (!train && S.slow) { S.slow = false; show(); }
+  const train = S.level === 'train'; S.match = train ? null : createMatch(); $('name').hidden = false; S.fights = (S.fights ?? 0) + 1; S.end = null; $('ending').hidden = true; $('top').hidden = S.menu; S.best = [0, 0]; for (const id of ['charge2', 'clock']) $(id).hidden = train; for (const id of ['slow', 'glow', 'lessons']) $(id).hidden = !train; if (S.coach?.lesson) S.coach.start(S.coach.lesson.id, S.coach.guided); if (!train && S.slow) { S.slow = false; show(); }
   document.querySelectorAll('.man .won').forEach((w) => { w.hidden = train; w.replaceChildren(...Array.from({ length: 2 }, () => document.createElement('i'))); }); setUp();
 }
 function setUp(charge = null) { // a round
@@ -250,17 +275,19 @@ function setUp(charge = null) { // a round
 // ---- fingers ----
 const right = () => [Math.cos(eye?.[4] ?? 0), -Math.sin(eye?.[4] ?? 0)]; // the screen's right, in the world
 const facing = () => { const b = S.bout, r = right(); return b ? Math.sign((b.rival.x - b.me.x) * r[0] + (b.rival.z - b.me.z) * r[1]) || 1 : 1; };
-const gestures = S.gestures = createGestures({ facing, emit(e) {
+const emit = (e) => {
   if (!S.bout) return;
   if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = eye?.[4] ?? 0; e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
   if (e.type === 'stick') rested = e; if (S.match && S.match.phase !== 'fight') return; // before "Fight" and after the end
-  S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e;
-} });
+  S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e; S.coach.stuck(e);
+};
+const gestures = S.gestures = createGestures({ facing, emit });
 let lastGesture = null, trails = [], rested = null; // rested: what the resting finger says, for the moment the round begins
 const at = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp / 1000]; };
 stage.addEventListener('pointerdown', (e) => {
   if (S.loading || S.error || S.open) return; e.preventDefault(); if (S.sound) thuds.unlock(); if (!$('how').hidden && !$('how').classList.contains('gone')) { $('how').classList.add('gone'); S.waits = false; try { localStorage.setItem('brawl.how', '1'); } catch { /* private mode */ } }
   try { stage.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ }
+  if (S.coach.touch()) return; // it is shown: your turn now, this touch is no move
   const [x, y, t] = at(e); gestures.down(e.pointerId, x, y, t); trails.push({ id: e.pointerId, pts: [[x, y]], end: 0 });
 });
 stage.addEventListener('pointermove', (e) => { const f = gestures.fingers.get(e.pointerId); if (!f) return; const [x, y, t] = at(e); gestures.move(e.pointerId, x, y, t); trails.findLast((o) => o.id === e.pointerId && !o.end)?.pts.push([x, y]); });
@@ -269,12 +296,64 @@ stage.addEventListener('pointerup', (e) => gone(e, 'up')); stage.addEventListene
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('blur', () => { for (const id of [...gestures.fingers.keys()]) gestures.cancel(id); trails = []; });
 
+// ---- training (coach.js): a move is shown with the finger that makes it, then it is yours ----
+const LEARNED = 'brawl.learned', known = (() => { try { return JSON.parse(localStorage.getItem(LEARNED)) ?? []; } catch { return []; } })();
+S.coach = createCoach({ learned: Array.isArray(known) ? known : [], nameOf: (m) => NAMES[m], put: (e, i) => S.bout.input(e, i) });
+let shownG = null, shownAt = 0; // the shown finger is read like a real one, by the fight's clock
+function spot() { return [view.width * (facing() > 0 ? 0.3 : 0.7), view.height * (cam.aspect > 1.1 ? 0.4 : 0.56)]; } // where it lands: on your fighter's side
+function places() { // both back to where this lesson begins
+  const L = S.coach.lesson, b = S.bout, d = (L.gap ?? 0.6) + 4.2 + b.rival.wide + b.me.wide * 0.6; setUp(); S.bout.me.x = -d / 2; S.bout.rival.x = d / 2; S.bout.me.charge = L.charge ?? 1; trails = trails.filter((o) => !/^show/.test(o.id)); shownAt = 0;
+  for (const id of [...gestures.fingers.keys()]) gestures.cancel(id); shownG = createGestures({ facing, emit: (e) => { if (S.coach.stage === 'show') emit(e); } });
+}
+function coachStep(dt) {
+  const C = S.coach; if (!C.lesson) return; const w = C.step(dt, S.bout.me);
+  if (w === 'setup') places(); if (w === 'good') { try { localStorage.setItem(LEARNED, JSON.stringify(C.learned)); } catch { /* private mode */ } if (S.sound) thuds.play({ kind: 'block', power: 0.8 }); try { navigator.vibrate?.([10, 40, 10]); } catch { /* not here */ } }
+  if (w === 'end') { train(true); return; }
+  if (C.stage === 'show' && shownG) { shownAt += dt; const [x0, y0] = spot(), s = facing();
+    for (const f of C.fingers) { const o = trails.find((k) => k.id === f.id && !k.end), x = x0 + f.x * s, y = y0 + f.y; if (f.down && !o) { shownG.down(f.id, x, y, shownAt); trails.push({ id: f.id, pts: [[x, y]], end: 0, s }); } else if (f.down) { shownG.move(f.id, x0 + f.x * o.s, y, shownAt); o.pts.push([x0 + f.x * o.s, y]); } else if (o) { const p = o.pts.at(-1); shownG.up(f.id, ...p, shownAt); o.end = performance.now(); } }
+    shownG.tick(shownAt); }
+  coachLit();
+}
+function coachLit() { // the words and the drawn way
+  const C = S.coach, L = C.lesson, on = !!L && $('moves').hidden; $('coach').hidden = !on; document.body.classList.toggle('learn', on); if (!on) return;
+  const word = C.stage === 'show' ? 'Watch, or tap to try' : C.stage === 'good' ? 'Good!' : C.note || (L.want.length > 1 ? `Your turn: ${C.done} of ${L.want.length}` : 'Your turn'), key = `${L.id}|${C.stage}|${word}`;
+  if (coachLit.was !== key) { coachLit.was = key; const P = $('coach'); P.className = C.stage === 'good' ? 'good' : C.note ? 'bad' : ''; P.querySelector('b').textContent = L.title; P.querySelector('p').textContent = L.how; P.querySelector('small').textContent = word; }
+  drawWay($('way'), L, C.stage === 'show' ? C.at : (clock * 0.8) % (lengthOf(L) + 0.8));
+}
+// a lesson's fingers as a little picture: a ring where each lands, dots along the way, a tip at its end; at: a bright dot where it is at that second
+function drawWay(cv, L, at = null) {
+  const k = Math.min(devicePixelRatio || 1, 3), W = cv.clientWidth || 46; if (cv.width !== Math.round(W * k)) cv.width = cv.height = Math.round(W * k); const g = cv.getContext('2d');
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, W); const taps = L.show.map((p) => Math.max(...p.map(([, x, y]) => Math.hypot(x, y))) < 8), shift = L.show.map((p, i) => (L.show.length > 1 && taps[i] ? taps.slice(0, i).filter(Boolean).length : 0));
+  const pts = L.show.map((p, i) => p.map(([, x, y]) => [x + (taps[i] && p[0][1] < 8 ? shift[i] * 38 + (taps[0] ? 0 : 55) : !taps[i] && i && !taps[i - 1] ? 48 : 0), y])), xs = pts.flat().map((p) => p[0]), ys = pts.flat().map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.min(1, (W - 20) / Math.max(x1 - x0, y1 - y0, 1)), X = (x) => W / 2 + (x - (x0 + x1) / 2) * s, Y = (y) => W / 2 + (y - (y0 + y1) / 2) * s;
+  pts.forEach((p, i) => {
+    const stays = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) < 3, still = stays(p[0], p[1]), hold = p.length > 2 && stays(p.at(-2), p.at(-1)); // rests before it goes; stays where it ends
+    if (p.length === 3 && !still && !hold && (Math.abs(p[2][0] - p[0][0]) < 1 || Math.abs(p[2][1] - p[0][1]) < 1)) { const up = Math.abs(p[2][0] - p[0][0]) < 1; p = [p[0], p[1], up ? [p[1][0] + 16, p[1][1]] : [p[1][0], p[1][1] - 16], up ? [p[2][0] + 16, p[2][1]] : [p[2][0], p[2][1] - 16]]; } // there and back: side by side, so both can be seen
+    g.fillStyle = g.strokeStyle = 'rgba(143,186,255,.9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(p[0][0]), Y(p[0][1]), 5.5, 0, 7); g.stroke(); if (taps[i] || still) { g.beginPath(); g.arc(X(p[0][0]), Y(p[0][1]), 2.2, 0, 7); g.fill(); }
+    let left = 8; for (let j = 1; j < p.length; j++) { const [ax, ay] = [X(p[j - 1][0]), Y(p[j - 1][1])], [bx, by] = [X(p[j][0]), Y(p[j][1])], l = Math.hypot(bx - ax, by - ay); if (taps[i] || l < 1) continue; while (left <= l) { const u = left / l; g.beginPath(); g.arc(ax + (bx - ax) * u, ay + (by - ay) * u, 1.4, 0, 7); g.fill(); left += 5; } left -= l; }
+    if (!taps[i]) { const e = p.at(-1); if (hold) { g.beginPath(); g.arc(X(e[0]), Y(e[1]), 4, 0, 7); g.fill(); g.beginPath(); g.arc(X(e[0]), Y(e[1]), 7.5, 0, 7); g.stroke(); return bright(); }
+      const b = p.findLast((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) > 4) ?? e, a = Math.atan2(e[1] - b[1], e[0] - b[0]); if (b !== e) { g.save(); g.translate(X(e[0]), Y(e[1])); g.rotate(a); g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -4.5); g.lineTo(-3, 4.5); g.fill(); g.restore(); } }
+    bright();
+    function bright() { const q = at === null ? null : fingerAt(L.show[i], at); if (q) { const o = L.show[i][0]; g.fillStyle = '#ffd166'; g.beginPath(); g.arc(X(p[0][0] + q[0] - o[1]), Y(p[0][1] + q[1] - o[2]), 4.5, 0, 7); g.fill(); } }
+  });
+}
+function train(open) { // the list of moves
+  $('moves').hidden = !open; $('lessons').setAttribute('aria-expanded', String(open)); if (!open) { coachLit(); return; }
+  S.coach.stop(); trails = []; coachLit(); $('how').hidden = true; const got = new Set(S.coach.learned), n = got.size; $('guided').textContent = !n ? 'Guided: all moves' : n < LESSONS.length ? `Go on: ${n} of ${LESSONS.length}` : 'All again';
+  $('list').replaceChildren(...GROUPS.flatMap((group) => { const row = document.createElement('div'), h = document.createElement('h3'); h.textContent = group; row.className = 'row';
+    row.append(...LESSONS.filter((l) => l.group === group).map((l) => { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.className = `pt-key${got.has(l.id) ? ' done' : ''}`; b.dataset.lesson = l.id; b.append(c, l.title); b.setAttribute('aria-label', got.has(l.id) ? `${l.title}, learned` : l.title); b.onclick = () => learn(l.id); return b; })); return [h, row]; }));
+  for (const b of $('list').querySelectorAll('button')) drawWay(b.firstChild, lessonOf(b.dataset.lesson)); $('moves').scrollTop = 0;
+}
+function learn(id, all = false) { if (S.sound) thuds.unlock(); if (all && S.coach.learned.length === LESSONS.length) id = LESSONS[0].id; S.coach.start(id, all); if (S.slow) { S.slow = false; show(); } train(false); }
+S.learn = learn; $('lessons').onclick = () => train($('moves').hidden); $('guided').onclick = () => learn(null, true); $('watch').onclick = () => S.coach.watch(); $('skip').onclick = () => S.coach.skip();
+$('free').onclick = () => { S.coach.stop(); train(false); setUp(); words(); };
+
 // ---- the picture ----
 const HURT = { jawOpen: 0.5, eyeClose: 0.9, browFurrow: 0.9, upperLipRaise: 0.7, mouthWide: 0.5, smile: -0.5, lipPress: 0 };
 const shot = () => S.bout.who.map((f) => ({ x: f.x, y: f.y, z: f.z, face: f.face }));
 function advance(dt) { // so many seconds of the fight
   const M = S.match; if (M && !S.waits) { const w = M.step(dt, S.bout.over); if (w === 'fight' && rested) S.bout.input(rested); if (w === 'next') setUp(S.bout.who.map((f) => f.charge)); if (w === 'done') ending(); }
   if (S.end) ended(S.end.step(dt));
+  if (S.coach.lesson && !M) { dt *= S.coach.speed; coachStep(dt); }
   const b = S.bout; if (b.over && b.over.at < 34) dt *= 0.4; // the last blow in slow motion
   clock += dt; over += dt * TPS; prev ??= shot();
   while (over >= 1) { over--; if (M?.phase === 'intro') continue; prev = shot(); if (M?.phase === 'fight') S.foe.think(b, 1); for (const e of b.tick()) happen(e); }
@@ -301,6 +380,7 @@ function advance(dt) { // so many seconds of the fight
 }
 let fresh = [];
 function happen(e) {
+  if (!S.match) S.coach.saw(e);
   S.happened.push(e); if (e.kind === 'hit' && S.best) S.best[1 - e.who] = Math.max(S.best[1 - e.who], e.n ?? 1); if (S.happened.length > 200) S.happened.shift();
   if (/^(hit|land|block)$/.test(e.kind)) fresh.push({ ...e }); if (e.kind === 'broke') fresh.push({ ...e, kind: 'block', power: 1 });
   if (e.kind === 'hit' && e.who && e.counter) tell('Counter'); if (e.kind === 'block' && e.who) tell('Blocked'); if (e.kind === 'broke') tell('Broken');
@@ -308,7 +388,7 @@ function happen(e) {
   if (e.kind === 'over' || (e.kind !== 'hit' && e.who)) return; // what the rival begins is seen, not told
   if (e.kind === 'start') { const g = lastGesture; tell(NAMES[e.move], g && !S.match ? `read in ${Math.round((g.t - g.t0) * 1000)} ms, lands ${Math.round(MOVES[e.move].hit / TPS * 1000)} ms later` : ''); }
   if (e.kind === 'call') tell(e.level > 1 ? 'Ultra hyper' : 'Hyper'); if (e.kind === 'empty') tell('Hyper', 'needs a full charge: land some hits');
-  if (e.kind === 'step') tell('Sidestep'); if (e.kind === 'jump') tell('Jump');
+  if (e.kind === 'step') tell('Sidestep'); if (e.kind === 'dash' || e.kind === 'roll') tell(NAMES[e.kind]); if (e.kind === 'jump') tell('Jump');
   if (e.kind === 'hit' && e.who && e.n > 1) { $('combo').hidden = false; $('combo').replaceChildren(String(e.n), Object.assign(document.createElement('small'), { textContent: 'hits' })); comboGone = clock + 1.6; }
 }
 let comboGone = 0;
@@ -329,6 +409,7 @@ function look(dt) {
   const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5 + 23 * hyper.view, S.bout.hyper?.level === 1 ? 19 : 0, ...ends.map((p) => p[1] + 1.6));
   const w = hi - lo + (wide ? 6 : 6.6), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
   const goal = [a[0] + r0[0] * mid + (b[0] - a[0] - r0[0] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, top / 2 + (wide ? 0.9 : 0.3), a[2] + r0[1] * mid + (b[2] - a[2] - r0[1] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, dist, yaw, 0.11];
+  if (wide && S.coach.lesson) { const under = ($('coach').offsetHeight + 12) / view.height; goal[3] = Math.max(h / (0.91 - under) / 2 / fov, dist); goal[1] = top / 2 + 0.9 - (under - 0.09) * goal[3] * fov; } // over the words of the training
   if (S.end) endShot(goal, wide, a, b);
   const k = 1 - Math.exp(-dt * (thrown ? 9 : 6)), k2 = 1 - Math.exp(-dt * 3); eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (i > 3 ? k2 : k)) : goal;
   const [x, y, z, d, Y, P] = eye, s = arena.shake(clock), r = [Math.cos(Y), -Math.sin(Y)];
@@ -346,10 +427,11 @@ function endShot(goal, wide, a, b) {
 const pen = $('trace').getContext('2d');
 function trace() {
   const now = performance.now(), W = $('trace'); if (!trails.length && !trace.on) return; pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, W.width, W.height); pen.scale(trace.k, trace.k); trace.on = trails.length > 0;
-  trails = trails.filter((o) => !o.end || now - o.end < 350);
+  const fade = (o) => (/^show/.test(o.id) ? 900 : 350); trails = trails.filter((o) => !o.end || now - o.end < fade(o));
   for (const o of trails) {
-    const a = o.end ? 1 - (now - o.end) / 350 : 1, f = gestures.fingers.get(o.id), rest = f?.mode === 'rest', [x0, y0] = rest ? [f.ox, f.oy] : o.pts[0];
+    const a = o.end ? 1 - (now - o.end) / fade(o) : 1, shown = /^show/.test(o.id), f = (shown ? shownG : gestures).fingers.get(o.id), rest = f?.mode === 'rest', [x0, y0] = rest ? [f.ox, f.oy] : o.pts[0];
     pen.strokeStyle = pen.fillStyle = `rgba(143,186,255,${0.8 * a})`; pen.lineWidth = 2; pen.setLineDash([2, 6]); pen.beginPath(); pen.arc(x0, y0, rest ? 34 : 22, 0, 7); pen.stroke();
+    if (shown && !o.end) { const [x, y] = o.pts.at(-1); pen.save(); pen.setLineDash([]); pen.fillStyle = 'rgba(255,209,102,.35)'; pen.beginPath(); pen.arc(x, y, 24, 0, 7); pen.fill(); pen.fillStyle = 'rgb(255,209,102)'; pen.beginPath(); pen.arc(x, y, 11, 0, 7); pen.fill(); pen.restore(); }
     const pts = rest ? [[f.ox, f.oy], [f.x, f.y]] : o.pts; let left = 0;
     for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay); while (left <= l && l > 0) { const u = left / l; pen.beginPath(); pen.arc(ax + (bx - ax) * u, ay + (by - ay) * u, 3, 0, 7); pen.fill(); left += 11; } left -= l; }
   }
@@ -486,12 +568,12 @@ function menuLit() {
   for (const b of $('roster').children) { const id = b.dataset.who, one = id === S.ids[0], two = T > 0 && id === S.ids[1]; b.classList.toggle('p1', one); b.classList.toggle('p2', two); b.classList.toggle('now', T ? two : one); b.classList.toggle('taken', T > 0 && one); b.setAttribute('aria-checked', String(T ? two : one)); }
   for (const b of $('levels').children) lit(b, b.dataset.level === S.level);
 }
-function menu(open) { board(false); S.menu = open; $('menu').hidden = !open; $('load').classList.toggle('low', open); for (const id of ['top', 'name']) $(id).hidden = open; if (open) { S.end = null; spins++; spin = 0; S.turn = 0; for (const id of ['how', 'ending', 'call', 'combo']) $(id).hidden = true; menuLit(); for (const id of IDS) for (const pose of ['stand', 'ready']) new Image().src = art(id, pose); photos(); } }
+function menu(open) { board(false); S.menu = open; $('menu').hidden = !open; $('load').classList.toggle('low', open); for (const id of ['top', 'name']) $(id).hidden = open; if (open) { S.end = null; spins++; spin = 0; S.turn = 0; for (const id of ['how', 'ending', 'call', 'combo', 'moves', 'coach']) $(id).hidden = true; S.coach.stop(); document.body.classList.remove('learn'); menuLit(); for (const id of IDS) for (const pose of ['stand', 'ready']) new Image().src = art(id, pose); photos(); } }
 // VS stays while the fighters and the ships load, and long enough to be seen
 async function start(vs = true) {
   if (vs) { menu(true); S.turn = 2; menuLit(); vsAt = performance.now(); if (S.sound) setTimeout(() => thuds.play({ kind: 'land', power: 1.4 }), 420); }
   try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ }
-  try { await load(); if (vs) await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (performance.now() - vsAt)))); menu(false); } catch (e) { menu(false); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
+  try { await load(); if (vs) await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (performance.now() - vsAt)))); menu(false); if (S.level === 'train' && (vs || q.has('learn'))) { if (lessonOf(q.get('learn')) && !vs) learn(q.get('learn')); else train(true); } } catch (e) { menu(false); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 }
 // ---- the end of a fight (ending.js): the winner poses, then the next rival or "Continue?" ----
 function ending() {

@@ -27,6 +27,7 @@ export const LOOKS = {
   airKick: { clip: 'kick', from: 0.2, span: 0.08, at: 0.55, limb: 'R_Foot', aim: 'Spine02', after: 1.3 },
 };
 const FIST = 0.5, BOOT = 0.15; // from the wrist to the knuckles, from the ankle to where a kick lands, on a figure 10 tall
+const ROLL = [0.1, 1.1]; // the part of the clip that is the roll
 const DUCK = 2.1;               // how deep a duck goes
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const near = (x, goal, k) => x + (goal - x) * k;
@@ -66,6 +67,7 @@ export function createBody(c, { size = 1 } = {}) {
       turns.Waist = [[1, 0, 0, 0.42 * low + (foot ? 0 : 0.14) * lean * (0.4 + f.power) - 0.05 * (f.way || 0) * (f.act === 'stand' ? -1 : 0)], [0, 0, 1, 0.22 * lean * (f.lean || 0)]];
       turns.Spine02 = [[1, 0, 0, 0.02 * Math.sin((stood += at.still ? 0 : dt) * 4.6)]];
       turns.Head = [[1, 0, 0, -0.12 - 0.3 * low]];
+      if (f.act === 'dash') { const u = Math.min(1, f.at / RULE.dash); turns.Waist[0][3] += 0.3 * Math.sin(Math.PI * u); b.pos.y += 0.7 * Math.sin(Math.PI * Math.min(1, u * 1.4)); } // one low hop
       b.pos.y -= drop * size;
       // feet: they stand where they stand until the body has gone too far from them, then one steps
       const standing = /stand|duck|side|hurt|block|throwing|call|hyper/.test(f.act) || (f.act === 'strike' && !foot && !MOVES[f.move].air); plant = near(plant, standing ? 1 : 0, at.still ? 0 : 1 - Math.exp(-dt * (standing ? 14 : 40)));
@@ -104,8 +106,10 @@ export function createBody(c, { size = 1 } = {}) {
     else if (s === 'rise') M.go('getUp', { from: 0.05, speed: 1.45 / (RULE.rise / TPS), stiff: 14 });
     else if (s === 'throwing') M.go('hook', { from: 0.12, speed: 0.35, stiff: 20 });
     else if (s === 'jump') M.go('guard', { stiff: 14 });
+    else if (s === 'dash') M.go('guard', { stiff: 26 });
+    else if (s === 'roll') M.go('rollRun', { from: ROLL[0], speed: (ROLL[1] - ROLL[0]) / (RULE.roll / TPS), stiff: 26 });
     else if (s === 'win') M.go('joy', { from: 0, speed: 1, stiff: 8 });
-    if (/air|down|rise|held/.test(s)) feet.L.hold = feet.R.hold = null;
+    if (/air|down|rise|held|dash|roll/.test(s)) feet.L.hold = feet.R.hold = null;
   }
   // what changes inside an act
   function runs(f) {

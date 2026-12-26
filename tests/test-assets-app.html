@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Pointella Assets</title>
+<!--
+  The page of Pointella Assets (docs/assets-app.md, games/assets.html) in a phone-sized frame, with a made-up window.Assets and simulated
+  touches: what is kept and for whom, what it saves, taking away what no app needs, the update bubble. How the files get there is Java:
+  ResFilesTest and ResStoreTest (android), run by the APK workflow.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Pointella Assets"></iframe>
+<script type="module">
+import { createChecks, tap, until, frameErrors, keepStorage } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage');
+const W = () => frame.contentWindow, el = (id) => frame.contentDocument.getElementById(id), seen = (e) => !!e && e.getClientRects().length > 0, MB = 1e6;
+try {
+  section('in a browser');
+  frame.src = '../games/assets.html';
+  check('it opens', await until(() => W().__assets, 15000));
+  check('it says that it belongs to the app, and shows no numbers', seen(el('web')) && !seen(el('kept')) && !W().__started);
+
+  section('in the app');
+  const calls = [], held = { all: 0, spare: 0, apps: [] };
+  W().Assets = { held: () => JSON.stringify(held), clean: () => { calls.push('clean'); held.all -= held.spare; held.spare = 0; } };
+  W().Android = { update: () => calls.push('update') }; W().__asApp = true;
+  W().__assets.asApp(); W().__assets.show();
+  check('it tells the app that its page runs', W().__started === true);
+  check('nothing kept yet: it says what to do', seen(el('none')) && !seen(el('spare')) && el('all').textContent === '0' && !seen(el('web')));
+
+  // Relic Dealer's files are nearly all Brawl's too, 12 MB are from a game that is gone
+  Object.assign(held, { all: 107 * MB, spare: 12 * MB, apps: [{ id: 'com.x.relic', name: 'Relic <b>Dealer</b>', bytes: 58 * MB }, { id: 'com.x.brawl', name: 'Pointella Brawl', bytes: 93 * MB }] });
+  frame.contentDocument.dispatchEvent(new (W().Event)('visibilitychange'));
+  const rows = () => [...frame.contentDocument.querySelectorAll('#apps .pt-row')];
+  check('back from a game: what is there now', el('all').textContent === '107' && !seen(el('none')));
+  check('each app with its size, the biggest first', rows().map((r) => r.querySelector('.mb').textContent).join() === '93 MB,58 MB' && rows()[0].dataset.app === 'com.x.brawl', rows().map((r) => r.textContent).join(' | '));
+  check('an app\'s name is only text', rows()[1].querySelector('b').textContent === 'Relic <b>Dealer</b>' && !rows()[1].querySelector('b b'));
+  check('what it saves: the files two apps share', el('saved').textContent === 'Saves 56 MB', el('saved').textContent);
+  check('what no app needs, with its size', seen(el('spare')) && el('spareMb').textContent.startsWith('12 MB'));
+  const doc = frame.contentDocument.documentElement, k = el('clean').getBoundingClientRect();
+  check('nothing sticks out, and the key is big enough for a thumb', doc.scrollWidth <= 360 && k.height >= 44 && k.width >= 44 && k.right <= 360, `${doc.scrollWidth} ${k.width}x${k.height}`);
+  await tap(el('clean'), { win: W() });
+  check('a tap on Remove takes it away, and the rest stays', calls.join() === 'clean' && !seen(el('spare')) && el('all').textContent === '95' && rows().length === 2);
+  check('the same bytes saved as before', el('saved').textContent === 'Saves 56 MB', el('saved').textContent);
+
+  section('its own update');
+  await W().diceUpdate({ latest: 12000, mine: 11000, build: 2000, name: 'Pointella Assets' });
+  check('a newer build: the bubble at the bottom, on the screen', await until(() => { const r = el('upd')?.getBoundingClientRect(); return r && r.width > 100 && r.left >= 0 && r.right <= 360 && r.bottom <= 640 && r.top > 320; }, 8000));
+  await tap(el('upd'), { win: W() });
+  check('a tap on it updates', calls.join() === 'clean,update', calls.join());
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+frame.src = 'about:blank'; restore(); t.done();
+</script>

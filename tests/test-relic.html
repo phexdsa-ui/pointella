@@ -47,7 +47,7 @@ try {
   { const a = at('love', 'falls'), b = at('cold', 'sees'), c = at('love', null); check('the right tale and answer: they pay much more than after the wrong ones; silence is the worst', a.v === 1 && a.w === 1 && b.v === -1 && b.w === -1 && a.d.limit > b.d.limit * 4 && c.d.limit < a.d.limit / 2, `${a.d.limit} ${b.d.limit} ${c.d.limit}`); }
   { const { D, d } = at('love', 'falls'); D.setPrice(d.limit * 0.7); const r = D.offer(); check('under the limit: sold for that price', r.result === 'sold' && !r.best && D.total === d.price && D.sales[0].sold); }
   { const { D, d } = at('love', 'falls'); D.setPrice(d.limit * 0.96); check('close under it: a masterpiece', D.offer().best); }
-  { const { D, d } = at('love', 'falls'), l = d.limit; D.setPrice(l * 1.2); const r = D.offer(); check('too high once: another try, they pay a little less, the price comes down a step', r.result === 'high' && d.stage === 'price' && d.limit < l && d.limit > l * 0.9 && d.price < l * 1.2); D.setPrice(l * 1.3); check('too high twice: they leave, nothing earned', D.offer().result === 'walk' && D.total === 0 && D.sales[0].sold === false); }
+  { const { D, d } = at('love', 'falls'), l = d.limit; D.setPrice(l * 1.2); const p1 = d.price, r = D.offer(); check('too high once: another try, the price and their limit stay where they were', r.result === 'high' && d.stage === 'price' && d.limit === l && d.price === p1); D.setPrice(l * 0.8); check('and going down is free then', d.limit === l); D.setPrice(l * 1.3); check('too high twice: they leave, nothing earned', D.offer().result === 'walk' && D.total === 0 && D.sales[0].sold === false); }
   { const { D, d } = at('love', 'falls'); D.setPrice(d.limit * 2); check('far too high: they leave at once', D.offer().result === 'walk'); }
   { const { D, d } = at('love', 'falls'), l = d.limit; D.setPrice(l); D.setPrice(l / 2); check('going down looks guilty: the limit sinks', d.limit < l * 0.85 && d.limit > l * 0.75, d.limit / l); const low = d.limit; D.setPrice(l * 0.7); check('and does not come back', d.limit <= low + 1); }
   { const { D, d, p } = at('love', 'falls'), mood = (r) => { d.price = d.limit * (r - p.face.early); return D.face().mood; }; check('the face: happy, then calm, then wide eyes, then angry over the limit', [0.3, 0.7, 0.9, 1.05].map(mood).join() === 'joy,neutral,surprise,anger'); }
@@ -104,17 +104,18 @@ try {
     check('the sign of the credits stands before the price and the sum', ['price', 'sum'].every((k) => $(k).querySelector('[data-icon="credit"] canvas.di')));
     S().day.deal.guilt = 0; S().day.deal.peak = 0; }
   S().day.setPrice(S().day.deal.limit * 0.95); const paid = S().day.deal.price; S().hold = false; await tap($('sell'));
-  check('Sell under their limit: sold, the credits are counted, what they would have paid is told', await at2('result') && S().day.total === paid && $('sum').textContent.replace(/\D/g, '') === String(paid) && /would have paid/.test($('dock').textContent), $('dock').textContent);
+  check('Sell under their limit: sold, the credits are counted, what they would have paid is not told', await at2('result') && S().day.total === paid && $('sum').textContent.replace(/\D/g, '') === String(paid) && $('dock').querySelectorAll('.cash').length === 1 && !/would have|limit/i.test($('dock').textContent), $('dock').textContent);
   await sizes('the result');
   await tap($('next'));
 
   const deal = async () => { await at2('tale'); await tap(d().querySelector('.line')); await at2('doubt'); await tap(d().querySelector('.line')); await at2('price'); };
   await deal(); const second = S().day.at;
   check('Next customer: another one', second === 1 && S().shop.made.size === 2, `${second} ${S().shop.made.size}`);
-  S().day.setPrice(S().day.deal.limit * 1.3); await tap($('sell'));
+  S().day.setPrice(S().day.deal.limit * 1.3); const asked = S().day.deal.price; await tap($('sell'));
   check('too high: they say so, and Ivan may try again', await until(() => S().said.at(-1)[1] === P().high) && await at2('price') && await until(() => $('dock').textContent.includes('last price')));
+  check('the plate still shows the price he asked', S().day.deal.price === asked && +$('price').textContent.replace(/\D/g, '') === asked, `${asked} ${$('price').textContent}`);
   S().day.setPrice(S().day.deal.limit * 1.3); await tap($('sell'));
-  check('too high again: no deal', await at2('result') && S().day.total === paid && /No deal/.test($('dock').textContent) && S().sounds.played.at(-1) === 'no');
+  check('too high again: no deal', await at2('result') && S().day.total === paid && /No deal/.test($('dock').textContent) && !$('dock').querySelector('.cash') && S().sounds.played.at(-1) === 'no');
   await tap($('next'));
   await at2('tale'); await tap(d().querySelector('.line')); await at2('doubt'); await until(() => S().day.deal.left != null); S().day.deal.left = 0.01;
   check('no answer in time: Ivan stammers', await until(() => S().said.some(([, l]) => l === 'Well. You see. It is, hm.')) && await at2('price'));

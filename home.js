@@ -151,6 +151,12 @@ export const FEATURED = [
     file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
     apks: [{ label: 'Brawl app', release: 'brawl', asset: 'pointella-brawl.apk' }],
   },
+  {
+    section: 'games', kind: 'apk', title: 'Pointella Assets',
+    about: 'For more than one of our Android apps: it keeps their models and music once for all of them.',
+    releases: ['assets'], asset: 'pointella-assets.apk', card: 'thumbs/assets.jpg',
+    note: 'Install it, then open your games: they find it by themselves.',
+  },
 
   // ---- watch ----
   {
@@ -213,6 +219,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-26', title: 'One store for all apps', pic: 'thumbs/assets.jpg', text: 'Pointella Assets keeps the models and music once for all our Android apps, so a second game downloads only what is new.' },
   { date: '2026-12-25', title: 'Three games, three apps', pic: 'thumbs/brawl.jpg', text: 'Brawl, Gate Racer and Relic dealer are Android apps of their own now: they load their models once, then they play without a connection.', page: 'games/brawl.html' },
   { date: '2026-12-25', title: 'Four factions, one battle', pic: 'thumbs/battle-sim.jpg', text: 'The battle simulator takes up to four sides now, everybody against everybody, and it is an Android app of its own.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Battle simulator', pic: 'thumbs/battle-sim.jpg', text: 'Pick the ships of two sides, one fleet each or thirty, and watch them charge at each other in 3D.', page: 'games/battle-sim.html' },

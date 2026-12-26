@@ -22,10 +22,12 @@ confirm or change.
    the only gauge**, there is no bar: they lean in and smile, then go calm, then the eyes go wide and the mouth opens (close
    to the limit), then they lean back, press the lips and shake the head (over it). Then Sell.
    - At or under their limit: sold. In the top tenth: a masterpiece.
-   - Over it: they say so and Ivan gets one more try. A second time, or more than 1.6 times the limit, and they leave.
+   - Over it: they say so and Ivan gets one more try. His price stays where it was (Phex: "dont adjust the price after a
+     fail"), so does their limit, and going down is free now. A second time, or more than 1.6 times the limit, and they leave.
    - Going down looks guilty: their limit sinks a little. So creep up instead of trying it out from above.
    - 16 seconds, then they leave.
-5. Then the page says what they would have paid.
+5. The page says what Ivan got, or that there was no deal, never what they would have paid (Phex: "dont show the max price,
+   thats disturbing information").
 
 The faces differ, and that is what one learns over a few days: Vesper frowns before it is too much, Marek and Rook show
 things late and faintly, Doge, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
