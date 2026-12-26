@@ -9,90 +9,102 @@
 <link rel="stylesheet" href="lms/hud.css">
 <link rel="stylesheet" href="../ui/update-bubble.css">
 <style>
-/* The battle simulator (docs/lms/battles.md): one screen to set two to four sides up, then the fight in 3D (games/lms/fight-page.js). */
+/* The battle simulator (docs/lms/battles.md): slots for the sides and one slider, a page for each side, then the fight in 3D (games/lms/fight-page.js). */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 .ti { display: inline-block; } .ti canvas.di { width: 100%; height: 100%; }
-#setup { position: fixed; inset: 0; box-sizing: border-box; padding: max(8px, var(--in-t)) max(10px, var(--in-r)) max(8px, var(--in-b)) max(10px, var(--in-l)); display: flex; flex-direction: column; gap: 10px; }
-#head { display: flex; align-items: center; gap: 10px; flex: none; } #head .ti { width: 30px; height: 30px; flex: none; }
-#head h1 { flex: 1; margin: 0; font: 400 clamp(17px, 5vw, 24px)/1 var(--font-display); }
+#setup button { -webkit-tap-highlight-color: transparent; cursor: pointer; font-family: var(--font-text); } #setup button[disabled] { cursor: default; opacity: .35; }
 .pt-disc { position: relative; background: rgba(18, 24, 48, .82); }
-#head .pt-disc { width: 44px; height: 44px; flex: none; } #head .pt-disc canvas.di { width: 24px; height: 24px; }
-#setup button { -webkit-tap-highlight-color: transparent; cursor: pointer; } #setup button[disabled] { cursor: default; }
-/* presets */
-#sizes { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.preset { min-height: 48px; padding: 0 2px; border-radius: 16px; border: 1.5px solid var(--rim); background: var(--night-700); color: var(--ink-muted); display: grid; align-content: center; justify-items: center; gap: 4px; font: 500 12px/1 var(--font-text); white-space: nowrap; }
-.preset b { font: 400 15px/1 var(--font-display); color: var(--ink); } .preset.on { border-color: var(--dot); background: rgba(23, 48, 98, .85); box-shadow: var(--glow-dot); color: var(--ink); }
-/* the sides: two face each other; three or four in two rows */
-#sides { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); align-items: center; gap: 6px; } .vs { width: 30px; height: 30px; }
-.card { --c: var(--dot); position: relative; min-width: 0; height: 128px; padding: 0 0 9px; border-radius: 20px; border: 1.5px solid var(--rim); background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 20%, transparent), transparent 68%) var(--night-800); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; overflow: hidden; }
-.card img { position: absolute; inset: 6px 4px 36px; width: calc(100% - 8px); height: calc(100% - 42px); object-fit: contain; pointer-events: none; } .card[data-side="1"] img { transform: scaleX(-1); }
-.card .who { position: absolute; left: 11px; top: 9px; z-index: 1; font: 400 12px/1 var(--font-display); color: var(--c); } .card .name { font: 600 15px/1 var(--font-text); } .card .sum { font: 500 12px/1 var(--font-text); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.card.on { border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 38%, transparent); }
-#sides[data-n="3"], #sides[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } #sides[data-n="3"] .card[data-side="0"] { grid-column: 1 / -1; }
-#sides:not([data-n="2"]) .card { height: 61px; padding: 0 10px 0 42%; align-items: flex-start; justify-content: center; gap: 5px; border-radius: 16px; background: radial-gradient(circle at 20% 50%, color-mix(in srgb, var(--c) 20%, transparent), transparent 62%) var(--night-800); }
-#sides:not([data-n="2"]) .card img { inset: 4px auto 4px 2px; width: 40%; height: calc(100% - 8px); translate: none; transform: none; } #sides:not([data-n="2"]) .card .who { position: static; } #sides:not([data-n="2"]) .card .name { font-size: 14px; }
-/* the side you tapped */
-#edit { --c: var(--dot); flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
-.strip { flex: none; display: flex; gap: 7px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; position: relative; margin: 0 -10px; padding: 0 10px; -webkit-mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); }
-#edit::-webkit-scrollbar, .strip::-webkit-scrollbar { display: none; }
-.fac { flex: none; width: 88px; height: 74px; padding: 0 0 6px; border-radius: 14px; border: 1.5px solid var(--rim); background: var(--night-800); color: var(--ink-muted); font: 500 12px/1 var(--font-text); display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
-.fac img { width: 100%; height: 52px; object-fit: contain; pointer-events: none; } .fac span { border-bottom: 2px dotted var(--c); padding-bottom: 2px; } .fac.on { border-color: var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 14%, var(--night-800)); }
-#rows { flex: none; display: grid; gap: 8px; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .kind { display: flex; align-items: center; gap: 7px; font: 500 15px/1 var(--font-text); flex: none; min-width: 86px; } .kind .ti { width: 26px; height: 26px; flex: none; } .row.none .kind { opacity: .55; }
-.stp { flex: 0 1 270px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(38px, 1fr)) minmax(38px, 1fr) repeat(2, minmax(38px, 1fr)); align-items: center; height: 44px; border-radius: 22px; border: 1.5px solid var(--rim-strong); background: var(--night-700); overflow: hidden; }
-.stp button { height: 100%; padding: 0; border: 0; background: none; color: var(--dot-soft); font: 600 16px/1 var(--font-text); } .stp button:active { background: rgba(64, 140, 255, .3); } .stp button[disabled] { color: var(--ink-muted); opacity: .35; }
-.stp .n { text-align: center; font: 400 20px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); } .row.none .n { color: var(--ink-muted); }
-.chip { flex: none; height: 40px; padding: 0 13px 0 9px; border-radius: 20px; border: 1.5px solid var(--rim); background: var(--night-700); color: var(--ink-muted); font: 500 14px/1 var(--font-text); display: inline-flex; align-items: center; gap: 6px; } .chip .ti { width: 20px; height: 20px; } .chip.on { border-color: var(--dot); color: var(--ink); background: rgba(23, 48, 98, .85); }
-.lab { flex: none; font: 500 13px/1 var(--font-text); color: var(--ink-muted); margin-bottom: -5px; }
-#life { flex: none; display: flex; align-items: flex-end; justify-content: center; gap: clamp(8px, 2.6vw, 22px); font: 500 13px/1 var(--font-text); color: var(--ink-muted); } #life > div { display: grid; justify-items: center; gap: 5px; } #hps, #many { display: flex; gap: 5px; } #life .chip { min-width: 38px; justify-content: center; padding: 0 5px; } #life #fine .chip { width: 68px; }
-@media (max-width: 350px) { #life .chip { min-width: 34px; padding: 0 3px; } #life #fine .chip { width: 60px; } #hps, #many { gap: 3px; } }
+#main, #page { position: fixed; inset: 0; box-sizing: border-box; max-width: 560px; margin: 0 auto; padding: max(8px, var(--in-t)) max(12px, var(--in-r)) max(8px, var(--in-b)) max(12px, var(--in-l)); display: flex; flex-direction: column; gap: 12px; }
+.head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; } .head .ti { width: 30px; height: 30px; flex: none; } .head h1 { flex: 1; margin: 0; font: 400 clamp(17px, 5.4vw, 24px)/1 var(--font-display); }
+.head .pt-disc { width: 44px; height: 44px; flex: none; } .head .pt-disc canvas.di { width: 24px; height: 24px; }
+/* a soft light behind the ship that fades out to the edges, quiet borders (Phex, 2026-12-26: "focus on the fleet. fill till to the edges. but less intense and decreasing to the edges") */
+.slot, .fac, #stage { --in: 30%; --mid: 15%; --out: 5%; border: 1.5px solid var(--rim); background: radial-gradient(ellipse 78% 76% at 50% 42%, color-mix(in srgb, var(--c) var(--in), var(--night-800)), color-mix(in srgb, var(--c) var(--mid), var(--night-800)) 45%, color-mix(in srgb, var(--c) var(--out), var(--night-800)) 100%); }
+.slot img, .fac img, #stage img { object-fit: contain; pointer-events: none; -webkit-mask: radial-gradient(closest-side, #000 74%, transparent); mask: radial-gradient(closest-side, #000 74%, transparent); }
+/* the slots */
+#slots { flex: 1 1 auto; min-height: 0; max-height: 620px; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 10px; }
+.slot { --c: var(--dot); position: relative; min-width: 0; min-height: 0; border-radius: 22px; box-sizing: border-box; overflow: hidden; }
+.slot .open { position: absolute; inset: 0 0 48px; padding: 0; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; } .slot .open img { position: absolute; inset: 22px 6px 22px; width: calc(100% - 12px); height: calc(100% - 44px); }
+.slot .who { position: absolute; left: 13px; top: 12px; z-index: 1; font: 400 13px/1 var(--font-display); color: var(--c); } .slot .name { position: relative; font: 600 17px/1.1 var(--font-text); }
+.slot .out { position: absolute; right: 0; top: 0; width: 42px; height: 40px; padding: 0; border: 0; background: none; display: grid; place-items: center; } .slot .out .ti { width: 17px; height: 17px; opacity: .75; }
+.slot .q { position: absolute; left: 22px; right: 11px; bottom: 6px; height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 38px; align-items: center; gap: 15px; } .slot .k { text-align: right; } .slot b.k { font: 400 18px/1 var(--font-display); font-variant-numeric: tabular-nums; } .slot b.k.long { font-size: 15px; } .slot .sl { --ball: 24px; --lit: var(--c); }
+#slots .add { border: 0; background: none; color: var(--ink-muted); font: 500 15px/1 var(--font-text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; } .add::before { content: ""; position: absolute; inset: 3px; border-radius: 20px; border: 3px dotted var(--rim-strong); opacity: .75; }
+.plus { width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid var(--rim-strong); background: var(--night-700); display: grid; place-items: center; font: 500 30px/1 var(--font-text); color: var(--dot-soft); }
+/* the slider (games/sim/slider.js): dots that fill up to a lit ball */
+.sl { --p: 0; --ball: 30px; --lit: var(--dot-soft); position: relative; height: 40px; } .sl::before, .sl .f { content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 4px; background: radial-gradient(circle, var(--rim-strong) 2px, transparent 2.5px) 0 0 / 9px 4px; }
+.sl .f { right: auto; width: calc(var(--p) * 100%); background-image: radial-gradient(circle, var(--lit) 2px, transparent 2.5px); } .sl .k { position: absolute; top: 12px; width: 16px; height: 16px; margin-left: -8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--rim-strong); background: var(--night-800); }
+.sl input { position: absolute; left: calc(var(--ball) / -2); top: 0; width: calc(100% + var(--ball)); height: 40px; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; touch-action: none; cursor: pointer; } .sl input::-webkit-slider-runnable-track { height: 40px; background: none; } .sl input::-moz-range-track { height: 40px; background: none; }
+.sl input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--ball); height: var(--ball); margin-top: calc((40px - var(--ball)) / 2); border-radius: 50%; border: 0; background: var(--dot); box-shadow: var(--glow-dot); } .sl input::-moz-range-thumb { width: var(--ball); height: var(--ball); border-radius: 50%; border: 0; background: var(--dot); box-shadow: var(--glow-dot); }
+.slot .sl input::-webkit-slider-thumb { background: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 50%, transparent); } .slot .sl input::-moz-range-thumb { background: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 50%, transparent); }
+.mk { position: relative; height: 38px; } #setup .mk button, #options .mk button { position: absolute; top: 0; height: 38px; min-width: 40px; padding: 0; transform: translateX(-50%); border: 0; background: none; color: var(--ink-muted); font: 500 11px/1.25 var(--font-text); white-space: nowrap; } .mk b { display: block; font: 400 15px/1.15 var(--font-display); color: var(--ink); } #setup .mk .on, #options .mk .on, .mk .on b { color: var(--dot-soft); }
+/* a card with a slider: blue, filled, fading to the edges (Phex: "blue was fine. just needed a filling") */
+.how { flex: none; box-sizing: border-box; border-radius: 26px; border: 1.5px solid var(--rim); padding: 12px 12px 6px; background: radial-gradient(ellipse 72% 88% at 50% 45%, color-mix(in srgb, var(--dot) 36%, var(--night-800)), color-mix(in srgb, var(--dot) 18%, var(--night-800)) 48%, color-mix(in srgb, var(--dot) 6%, var(--night-800)) 100%); }
+.how .sl, .how .mk { margin: 0 20px; }
+.st { display: grid; grid-template-columns: 50px 46px minmax(0, 1fr) 46px 50px; align-items: center; height: 46px; } .st button { height: 46px; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--dot-soft); font: 600 19px/1 var(--font-text); } .st button:active { background: rgba(64, 140, 255, .3); }
+.st b { text-align: center; font: 400 36px/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; } .st b.two { font-size: clamp(15px, 5vw, 22px); } .sub { margin: 0 0 4px; text-align: center; font: 500 13px/1.1 var(--font-text); color: var(--ink-muted); }
+#go { flex: none; display: flex; justify-content: center; align-items: center; gap: 38px; padding-bottom: 18px; } #go .pt-disc { width: 56px; height: 56px; } #go .pt-disc canvas.di { width: 32px; height: 32px; }
+#go #fightKey { width: 72px; height: 72px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 44px; height: 44px; } #optKey.lit { border-color: var(--dot); background: rgba(23, 48, 98, .85); }
+.dim > :not(#go) { filter: brightness(.4); }
+/* a side's own page */
+#page { --c: var(--dot); } #whose { color: var(--c); } #stage { flex: 1 1 170px; min-height: 70px; max-height: 300px; border-radius: 24px; overflow: hidden; } #stage img { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: 10px; }
+.strip { flex: none; display: flex; gap: 8px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; position: relative; margin: 0 -12px; padding: 0 12px; -webkit-mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); } .strip::-webkit-scrollbar, #set::-webkit-scrollbar { display: none; }
+.fac { --in: 26%; --mid: 12%; --out: 4%; flex: none; box-sizing: border-box; width: 98px; height: 98px; padding: 0 0 9px; border-radius: 15px; color: var(--ink-muted); font: 500 13px/1 var(--font-text); display: flex; flex-direction: column; align-items: center; justify-content: space-between; } .fac img { width: 100%; height: 70px; } .fac.on { --in: 34%; --mid: 16%; --out: 7%; border-color: var(--c); color: var(--ink); }
+#set { flex: none; display: flex; flex-direction: column; gap: 12px; scrollbar-width: none; } .lab { margin: 0 0 -4px 2px; font: 500 14px/1 var(--font-text); color: var(--ink-muted); }
+.picks { display: flex; justify-content: space-between; max-width: 440px; width: 100%; margin: 0 auto; } #mixes { max-width: 380px; } .pick { min-width: 48px; padding: 0; border: 0; background: none; color: var(--ink-muted); display: grid; justify-items: center; gap: 6px; font: 500 13px/1 var(--font-text); } .pick .pt-disc { box-sizing: border-box; width: 54px; height: 54px; display: grid; place-items: center; } .pick .ti { width: 31px; height: 31px; } .pick.on { color: var(--ink); } .pick.on .pt-disc { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
+/* Options: over the setup's keys, and over the fight's */
+#options { position: fixed; z-index: 31; left: 50%; bottom: calc(max(8px, var(--in-b)) + 108px); transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px; border-radius: 28px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .97); display: grid; gap: 10px; } #options.fight { bottom: calc(max(8px, var(--in-b)) + 98px); width: min(360px, calc(100vw - 132px)); }
+#options .how { border-radius: 20px; } #options .mk { height: 32px; } #options .mk button { height: 32px; padding-bottom: 10px; font-size: 13px; } .oh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 4px; font: 500 14px/1.1 var(--font-text); color: var(--ink-muted); } .oh b { font: 400 17px/1.1 var(--font-display); color: var(--ink); text-align: right; } #options.fight .oh b { font-size: 14px; }
+/* the result (games/sim/result.js): it has the lower half, the fleets at the side make room */
+#fight.boarded .fp-side, #fight.boarded .fp-names { display: none; } #fight.boarded .fp-end { width: min(430px, calc(100% - 24px)); max-width: none; bottom: calc(max(8px, var(--in-b)) + 98px); font-size: 30px; }
+.rs { box-sizing: border-box; margin-top: 10px; padding: 12px 14px 10px; border-radius: 22px; border: 1.5px solid var(--rim); background: rgba(10, 14, 31, .82); display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 5px 14px; align-items: baseline; text-shadow: none; color: var(--ink); }
+.rs-h { font: 500 12px/1 var(--font-text); color: var(--ink-muted); text-align: right; } .rs-n { text-align: left; font: 400 15px/1.1 var(--font-display); white-space: nowrap; } #fight .rs-n small { display: inline; margin: 0; font: 500 12px/1 var(--font-text); color: var(--ink-muted); } .rs-v { text-align: right; font: 400 16px/1.1 var(--font-display); font-variant-numeric: tabular-nums; } .rs-v.retreated { opacity: .8; } .rs-v.lost { color: var(--ink-muted); }
+.rs-b { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; margin-bottom: 6px; transform-origin: left; animation: rs-grow .7s ease-out; } .rs-b i { flex: 0 0 4px; border-radius: 4px; } .rs-b .live { background: var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); } .rs-b .back { background: color-mix(in srgb, var(--c) 45%, var(--night-800)); } .rs-b .lost { background: radial-gradient(circle, var(--rim-strong) 1.5px, transparent 2px) 0 0 / 8px 8px; }
+.rs-f { grid-column: 1 / -1; margin: 0; text-align: center; font: 500 12px/1.1 var(--font-text); color: var(--ink-muted); } @keyframes rs-grow { from { transform: scaleX(0); } }
+@media (max-width: 350px) { .rs { gap: 5px 9px; padding: 10px 10px 8px; } .rs-h { font-size: 11px; } .rs-n { font-size: 13px; } .rs-v { font-size: 14px; } }
+@media (max-height: 420px) { #fight.boarded .fp-end { font-size: 20px; bottom: calc(max(8px, var(--in-b)) + 88px); } .rs { margin-top: 4px; padding: 7px 14px 6px; gap: 3px 14px; } .rs-b { height: 5px; margin-bottom: 2px; } .rs-n, .rs-v { font-size: 13px; } }
+#hintLine { position: fixed; z-index: 32; left: 50%; width: max-content; max-width: calc(100vw - 60px); box-sizing: border-box; text-align: center; margin: 0; bottom: calc(max(8px, var(--in-b)) + 160px); transform: translateX(-50%); padding: 8px 14px; border-radius: 18px; background: rgba(10, 14, 31, .94); font: 500 14px/1.2 var(--font-text); pointer-events: none; } #options:not([hidden]) ~ #hintLine { bottom: auto; top: calc(max(8px, var(--in-t)) + 60px); }
 #fight .fp-meter { position: absolute; left: max(8px, var(--in-l)); top: calc(max(8px, var(--in-t)) + 92px); max-width: calc(100% - 130px); } #fight .fp-meter #fps { max-width: 100%; white-space: pre-wrap !important; }
 @media (min-aspect-ratio: 1/1) { #fight .fp-meter { top: calc(max(8px, var(--in-t)) + 50px); } }
-#go { flex: none; display: flex; justify-content: center; align-items: center; gap: 30px; padding-bottom: 16px; }
-#go .pt-disc { width: 54px; height: 54px; } #go .pt-disc canvas.di { width: 32px; height: 32px; }
-#go #fightKey { width: 66px; height: 66px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 40px; height: 40px; }
-#hintLine { position: fixed; z-index: 30; left: 50%; width: max-content; max-width: calc(100vw - 60px); box-sizing: border-box; text-align: center; margin: 0; bottom: calc(max(8px, var(--in-b)) + 160px); transform: translateX(-50%); padding: 8px 14px; border-radius: 18px; background: rgba(10, 14, 31, .94); font: 500 14px/1.2 var(--font-text); pointer-events: none; }
-/* how much detail: over the keys of the setup and of the fight; the thumb and the dots as in ui/viewer.css */
-#dial { position: fixed; z-index: 31; left: 50%; bottom: calc(max(8px, var(--in-b)) + 98px); transform: translateX(-50%); width: min(320px, calc(100vw - 132px)); box-sizing: border-box; padding: 10px 16px 6px; border-radius: 22px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .96); display: grid; grid-template-columns: auto 1fr; gap: 0 8px; font: 500 13px/1.2 var(--font-text); color: var(--ink-muted); }
-#dial[hidden] { display: none; } #dial:not([hidden]) ~ #hintLine { bottom: calc(max(8px, var(--in-b)) + 184px); } #dial b { font-weight: 500; color: var(--ink); text-align: right; }
-#dial input { grid-column: 1 / 3; -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: transparent; touch-action: none; }
-#dial input::-webkit-slider-runnable-track { height: 4px; background: radial-gradient(circle, var(--dot-soft) 2px, transparent 2.5px) 0 0 / 9px 4px; }
-#dial input::-moz-range-track { height: 4px; background: radial-gradient(circle, var(--dot-soft) 2px, transparent 2.5px) 0 0 / 9px 4px; }
-#dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; border: 0; background: var(--dot); box-shadow: var(--glow-dot); }
-#dial input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--dot); box-shadow: var(--glow-dot); }
-#setup { max-width: 640px; margin: 0 auto; }
-@media (min-height: 800px) and (max-aspect-ratio: 1/1) { .card { height: 188px; } #sides:not([data-n="2"]) .card { height: 91px; } .fac { width: 104px; height: 92px; } .fac img { height: 68px; } #rows { gap: 11px; } #edit { gap: 13px; } }
-@media (max-height: 640px) and (max-aspect-ratio: 1/1) { #setup { gap: 7px; } .card { height: 96px; } .card img { translate: 15px 0; } #sides:not([data-n="2"]) .card { height: 56px; gap: 3px; } #edit { gap: 8px; } }
-/* on its side: the battle left, the side you tapped right */
+@media (max-width: 350px) { .slot .q { left: 18px; right: 8px; grid-template-columns: minmax(0, 1fr) 34px; } .slot b.k { font-size: 16px; } .slot b.k.long { font-size: 13px; } .st { grid-template-columns: 44px 40px minmax(0, 1fr) 40px 44px; } .pick .pt-disc { width: 46px; height: 46px; } .pick .ti { width: 27px; height: 27px; } .pick { font-size: 12px; min-width: 46px; } #go { gap: 30px; } .how { padding: 10px 8px 4px; } #setup .mk button { font-size: 10px; } }
+@media (max-height: 700px) and (max-aspect-ratio: 1/1) { #main, #page { gap: 8px; } .fac { width: 84px; height: 78px; padding-bottom: 7px; } .fac img { height: 54px; } #set { gap: 8px; } .st, .st button { height: 40px; } .st b { font-size: 30px; } #go #fightKey { width: 64px; height: 64px; } .plus { width: 40px; height: 40px; } }
+@media (max-height: 600px) and (max-aspect-ratio: 1/1) { #page .sub, #page .lab { display: none; } .slot .name { font-size: 15px; } .slot .open { bottom: 40px; } .slot .open img { inset: 8px 6px 14px; width: calc(100% - 12px); height: calc(100% - 22px); } .slot .q { bottom: 0; } #stage { min-height: 50px; } }
+/* on its side: the slots left, the slider and the keys right; a side's page: ship and factions left */
 @media (min-aspect-ratio: 1/1) {
-  #setup { max-width: 1000px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 8px 18px; align-content: center; }
-  #setup > * { grid-column: 1; } #setup > #edit { grid-column: 2; grid-row: 1 / 6; justify-content: safe center; } .card { height: 100%; } #sides { grid-template-rows: minmax(84px, 190px); align-content: center; } #sides:not([data-n="2"]) { grid-template-rows: repeat(2, minmax(44px, 92px)); } #sides:not([data-n="2"]) .card { height: 100%; }
-  .strip { margin: 0; } #rows, .lab { padding: 0 10px; }
+  #main, #page { max-width: 1060px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px 18px; } #main { grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr); } #main > * { grid-column: 2; } #main > .head { grid-row: 1; } #slots { grid-column: 1; grid-row: 1 / 6; } #all { grid-row: 3; } #go { grid-row: 4; padding-top: 6px; }
+  #page { grid-template-rows: auto minmax(0, 1fr) auto; } #page > .head { grid-column: 1; } #stage { grid-column: 1; max-height: none; min-height: 0; } #facs { grid-column: 1; margin: 0; } #set { grid-column: 2; grid-row: 1 / 4; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; justify-content: safe center; padding: 0 2px 4px; }
 }
-@media (min-aspect-ratio: 1/1) and (max-height: 400px) { #head .pt-disc { width: 40px; height: 40px; } .card img { translate: 15px 0; } .fac { height: 66px; } .fac img { height: 44px; } #rows { gap: 5px; } #edit { gap: 7px; } .stp { height: 40px; } #go .pt-disc { width: 46px; height: 46px; } #go #fightKey { width: 56px; height: 56px; } .preset { min-height: 42px; } #setup { gap: 5px 18px; } #life { gap: 6px; } #life .chip { min-width: 36px; padding: 0 3px; } #life #fine .chip { width: 58px; } #hps, #many { gap: 3px; } }
-@media (min-aspect-ratio: 1/1) and (min-height: 600px) { #setup { grid-template-rows: auto auto 190px auto auto; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 420px) { .slot .open { bottom: 40px; } .slot .q { bottom: 0; } .slot .name { font-size: 15px; } .fac { width: 80px; height: 76px; padding-bottom: 7px; } .fac img { height: 52px; } #set { gap: 8px; } .plus { width: 40px; height: 40px; } .st, .st button { height: 40px; } .st b { font-size: 28px; } #go { gap: 26px; } #go .pt-disc { width: 48px; height: 48px; } #go #fightKey { width: 60px; height: 60px; } .pick .pt-disc { width: 46px; height: 46px; } .pick .ti { width: 27px; height: 27px; } .pick { gap: 4px; }
+ }
+@media (min-aspect-ratio: 1/1) and (max-width: 700px) { .head h1 { font-size: 18px; } .pick .pt-disc { width: 42px; height: 42px; } .pick .ti { width: 25px; height: 25px; } .pick { min-width: 42px; font-size: 11px; } .st { grid-template-columns: 46px 40px minmax(0, 1fr) 40px 46px; } }
+@media (min-aspect-ratio: 1/1) { #options:not(.fight) { bottom: max(8px, var(--in-b)); left: max(8px, var(--in-l), calc(50% - 518px)); transform: none; width: min(calc(53% - 14px), 536px); } }
 </style>
 </head>
 <body>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <div id="setup">
-  <div id="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
-  <div id="sizes" role="group" aria-label="How big"></div>
-  <div id="sides" role="group" aria-label="The sides"></div>
-  <div id="edit">
-    <div id="facs" class="strip" role="group" aria-label="Faction"></div>
-    <div id="mixes" class="strip" role="group" aria-label="What the fleets are"></div>
-    <div id="rows"></div>
-    <span class="lab">Flagships</span>
-    <div id="flags" class="strip" role="group" aria-label="Flagships"></div>
+  <div id="main">
+    <div class="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
+    <div id="slots" role="group" aria-label="The sides"></div>
+    <div id="all" class="how" role="group" aria-label="Fleets on every side"></div>
+    <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="optKey" class="pt-disc" title="Hit points and finer ships" data-ic="setup"></button></div>
   </div>
-  <div id="life"><div>Sides <div id="many" role="group" aria-label="Sides"></div></div><div>Hit points <div id="hps" role="group" aria-label="Hit points"></div></div><div>Details <div id="fine"></div></div></div>
-  <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="swap" class="pt-disc" title="Swap: you take the next side's fleets" data-ic="shift"></button></div>
+  <div id="page" hidden>
+    <div class="head"><button id="back" class="pt-disc" title="Back" aria-label="Back" data-ic="back"></button><h1 id="whose"></h1></div>
+    <div id="stage"><img id="hero" alt=""></div>
+    <div id="facs" class="strip" role="group" aria-label="Faction"></div>
+    <div id="set">
+      <div id="one" class="how" role="group" aria-label="Fleets of this side"></div>
+      <span class="lab">What flies</span><div id="mixes" class="picks" role="group" aria-label="What flies"></div>
+      <span class="lab">Flagships</span><div id="flags" class="picks" role="group" aria-label="Flagships"></div>
+    </div>
+  </div>
 </div>
 <div id="after"></div>
 <div id="upd" class="ub up"></div>
-<label id="dial" hidden><span>Details</span><b id="dialN"></b><input id="dialIn" type="range" min="0" max="10" step="1" aria-label="Details"></label>
+<div id="options" role="group" aria-label="Options" hidden>
+  <div id="life" class="how"><div class="oh"><span>Hit points</span><b id="hpN"></b></div></div>
+  <div id="fine" class="how"><div class="oh"><span>Finer ships</span><b id="fineN"></b></div></div>
+</div>
 <p id="hintLine" role="status" hidden></p>
 <script type="module" src="sim/main.js"></script>
 </body>
