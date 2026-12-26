@@ -68,6 +68,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
 - Relic dealer's workshop ([relic.md](relic.md#the-workshop)): not tried on a phone (typing with the keyboard open, the drop in frames with a character). Its lines have no voice. Phex to confirm the choices there.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
+- Relic dealer: Ivan's extra lines per moment and the six newer things with their tales ([relic.md](relic.md#ivan)) are choices made while building, for Phex to confirm; the 122 recordings of 2026-12-26 nobody has listened to.
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it
   smooth, does a turning track feel good, how loud it is). Phex to say how it feels and to confirm the choices marked there.

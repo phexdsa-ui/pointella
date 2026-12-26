@@ -219,6 +219,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-26', title: 'Ivan finds his words', pic: 'thumbs/relic-dealer.jpg', text: 'Relic dealer: Ivan talks like the self-taught charmer he is, with several lines for every moment, and he sells six more treasures, from a leaking teapot to a bowling trophy.', page: 'games/relic.html' },
   { date: '2026-12-26', title: 'Make your own junk', pic: 'thumbs/relic-workshop.jpg', text: 'Relic dealer has a workshop: Invent makes a whole piece of junk with its tales, or a new customer. Change what you like, try to sell it, and send it to a friend.', page: 'games/relic-workshop.html' },
   { date: '2026-12-26', title: 'One store for all apps', pic: 'thumbs/assets.jpg', text: 'Pointella Assets keeps the models and music once for all our Android apps, so a second game downloads only what is new.' },
   { date: '2026-12-25', title: 'Three games, three apps', pic: 'thumbs/brawl.jpg', text: 'Brawl, Gate Racer and Relic dealer are Android apps of their own now: they load their models once, then they play without a connection.', page: 'games/brawl.html' },

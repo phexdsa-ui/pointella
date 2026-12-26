@@ -71,6 +71,6 @@ const MAKE = {
     for (const s of [-1, 1]) g.add(ball(0.2, boot, s * 0.22, 0.12, 0.16, [0.9, 0.62, 1.4]), ball(0.038, k, s * 0.12, 1.26, 0.31), put(new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.4, 6, 14), blue), s * 0.52, 0.76, 0.1, -0.5, 0, s * 0.35), ball(0.12, skin, s * 0.56, 0.52, 0.26));
   },
 };
-export const MODELS = Object.keys(MAKE);
+export const MODELS = Object.keys(GOODS); // what the game comes with (read before the workshop's things are put in)
 export function makeGood(key) { const g = new THREE.Group(), look = GOODS[key]?.look; if (look) g.add(forge(look)); else MAKE[key](g); g.name = key; return g; }
 export function dropGood(g) { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }

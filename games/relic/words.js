@@ -18,19 +18,19 @@ export const TONES = {
 };
 
 // name: what it really is; worth: what it is worth, in credits; tales: topic -> line; doubt: what the customer notices;
-// answers: tone -> line. The model of each is in goods.js, by the same key.
+// answers: tone -> line; look: its shape and colours (forge.js), or its own model in goods.js by the same key.
 export const GOODS = {
   mug: {
     name: 'Chipped coffee mug', worth: 2,
     tales: {
-      royal: 'The morning cup of Queen Ottoline the Sleepless. She ruled eleven moons from this cup.',
+      royal: 'Queen Ottoline drank from this every morning. She ruled eleven moons, and she washed it herself.',
       war: 'A general drank from it before the last battle. He never finished it.',
       love: 'Two pilots shared this cup for forty years. The chip is from their only fight.',
     },
     doubt: 'Why does it say "World\'s best dad" on it?',
     answers: {
-      charm: 'Because he was! Have you ever met a better one?',
-      expert: 'A common title of the ninth dynasty. I wrote my thesis on it.',
+      charm: 'Because he was! I hope somebody says that about me one day.',
+      expert: 'A title of the ninth dynasty. I taught myself their language to read it.',
       secret: 'Please, not so loud. The family does not want that known.',
     },
   },
@@ -44,34 +44,34 @@ export const GOODS = {
     doubt: 'It squeaks. Why does it squeak?',
     answers: {
       charm: 'It likes you! It never squeaked for anyone else.',
-      expert: 'An acoustic seal. Typical of the late bath period.',
-      secret: 'That was a code. I have said too much already.',
+      expert: 'An acoustic seal. I spent a whole winter reading about those.',
+      secret: 'That is a warning signal. I once had to live by sounds like that.',
     },
   },
   hubcap: {
     name: 'Old hubcap', worth: 4,
     tales: {
       machine: 'The steering disc of a ship that had no engine. Nobody knows how it flew.',
-      war: 'The shield of a very small, very brave warrior. Look at the dents!',
-      royal: 'The dinner plate of an emperor. He only ate things that rolled.',
+      war: 'Where I grew up, a boy got a shield like this before he got a name. Look at the dents!',
+      royal: 'The dinner plate of an emperor. One ray for every province he ruled.',
     },
     doubt: 'This looks like it fell off a truck.',
     answers: {
       charm: 'And you look like someone who sees more than a truck.',
-      expert: 'Truck comes from the old word for chariot. Look it up.',
-      secret: 'It did. Ask me who was driving. No, better not.',
+      expert: 'Truck comes from the old word for chariot. I looked it up myself.',
+      secret: 'It was hidden under one for thirty years. Do not ask by whom.',
     },
   },
   toaster: {
     name: 'Broken toaster', worth: 5,
     tales: {
-      machine: 'A time machine for bread. It goes in young and comes out old.',
+      machine: 'The bread priests built it. Fire without a flame, and I still want to know how.',
       curse: 'It throws things back from the other side. Always two at once.',
       love: 'He built it for her, because her hands were always cold.',
     },
     doubt: 'There are crumbs in it.',
     answers: {
-      charm: 'Fresh history! Nobody else gives you the crumbs.',
+      charm: 'Somebody had breakfast with history. How often can you say that?',
       expert: 'Those are offerings. Barley, about four thousand years old.',
       secret: 'The last owner left in a hurry. Do not ask why.',
     },
@@ -79,8 +79,8 @@ export const GOODS = {
   plunger: {
     name: 'Used plunger', worth: 1,
     tales: {
-      royal: 'The sceptre of King Bogdan the Second. He raised it, and whole cities went silent.',
-      war: 'You throw it, it sticks, and the enemy thinks about his life.',
+      royal: 'The sceptre of King Bogdan the Second. My father was a king, and his was not half as fine.',
+      war: 'A boarding weapon of the old fleet. One throw, and no door stayed shut.',
       machine: 'An ancient docking clamp. One push, and two ships were one.',
     },
     doubt: 'I have seen one of these next to a toilet.',
@@ -93,7 +93,7 @@ export const GOODS = {
   bulb: {
     name: 'Dead light bulb', worth: 1,
     tales: {
-      curse: 'There is a ghost inside. It was brighter when he was alive.',
+      curse: 'There is a ghost inside. On quiet nights you can hear him breathe.',
       machine: 'A captured star from before the first empire. It is only resting.',
       love: 'She left it on in her window for him, every night, until he came home.',
     },
@@ -107,15 +107,15 @@ export const GOODS = {
   remote: {
     name: 'Lost remote control', worth: 3,
     tales: {
-      machine: 'It controlled the weather on a whole planet. This button was Tuesday.',
+      machine: 'It controlled the weather on a whole planet. This button was the spring rain.',
       curse: 'Press the red one, and someone far away forgets your name.',
-      war: 'With this, one man stopped an entire army. He pressed pause.',
+      war: 'With this, one man stopped an entire army. Not a single shot was fired.',
     },
     doubt: 'The batteries are missing.',
     answers: {
-      charm: 'It ran out of power, but never out of style.',
+      charm: 'Power you can buy anywhere. Style is harder to find.',
       expert: 'Removed by the museum. Standard practice since the accident.',
-      secret: 'I took them out. You would have done the same.',
+      secret: 'I took them out. I have seen what it does with them.',
     },
   },
   gnome: {
@@ -123,13 +123,97 @@ export const GOODS = {
     tales: {
       curse: 'He moves when you sleep. Only a little. Only closer.',
       love: 'He waited at a gate for a hundred years. She never came back.',
-      royal: 'The smallest king who ever lived. Life size. Please bow a little.',
+      royal: 'The smallest king who ever lived. My father was a tall one, and he would have bowed.',
     },
     doubt: 'My neighbour has the same one in the garden.',
     answers: {
       charm: 'Then your neighbour has taste, and you have the original.',
-      expert: 'There were seven. This is the only one with a signature.',
+      expert: 'There were seven. I have looked for them for years, and only this one is signed.',
       secret: 'The same one? Then they have found each other. We must hurry.',
+    },
+  },
+  teapot: {
+    name: 'Leaking teapot', worth: 3, look: { kind: 'teapot', a: '#c9553f', b: '#f3e9d2', skin: 'shiny', tall: 0.5, wide: 0.5, dirt: 0.3 },
+    tales: {
+      royal: 'Two kings made peace over this teapot. The tea was terrible. The peace was not.',
+      love: 'She poured him tea from it every evening, and he never told her that it leaks.',
+      curse: 'It is never quite empty. I tried to find out why. Now I let it rest.',
+    },
+    doubt: 'It drips. It is dripping right now.',
+    answers: {
+      charm: 'It is only happy to see you. Put a cup under it.',
+      expert: 'That is how they measured time. One drop, one breath. I have tested it.',
+      secret: 'It marks the way. Follow the drops one day, but not alone.',
+    },
+  },
+  clock: {
+    name: 'Stopped alarm clock', worth: 4, look: { kind: 'clock', a: '#d9483b', b: '#c7a24a', skin: 'shiny', tall: 0.5, wide: 0.5, dirt: 0.25 },
+    tales: {
+      machine: 'It counted the days on a ship that flew for three hundred years.',
+      love: 'He stopped it the moment she said yes. He never wound it again.',
+      war: 'It woke a whole garrison one minute too late. That minute made history.',
+    },
+    doubt: 'It has stopped. It says ten past ten.',
+    answers: {
+      charm: 'Twice a day it is right. How many people can say that?',
+      expert: 'Ten past ten. The hour when the old empire fell. I can show you the page.',
+      secret: 'Do not wind it. The last owner did, and he lost a whole week.',
+    },
+  },
+  cactus: {
+    name: 'Plastic cactus', worth: 2, look: { kind: 'cactus', a: '#3f8f4f', b: '#b5623a', skin: 'dull', tall: 0.6, wide: 0.5, dirt: 0.1 },
+    tales: {
+      royal: 'It stood in the desert palace of Queen Samira. She talked to it every morning.',
+      curse: 'It has not grown in two hundred years. It has not died either. Think about that.',
+      love: 'He gave it to her when he went away. She watered it until he came back.',
+    },
+    doubt: 'It is made of plastic.',
+    answers: {
+      charm: 'And it will still be green when we are both old. I like that about it.',
+      expert: 'They had lost all their plants, so they made one. I find that very moving.',
+      secret: 'That is what I wrote in the export papers. Say the same at customs.',
+    },
+  },
+  cone: {
+    name: 'Traffic cone', worth: 3, look: { kind: 'cone', a: '#ff6a1f', b: '#f3e9d2', skin: 'dull', tall: 0.5, wide: 0.4, dirt: 0.35 },
+    tales: {
+      royal: 'The crown of the road kings. Where it stood, everybody had to stop.',
+      war: 'One of these held back a whole column of tanks. Nobody dared to drive past it.',
+      machine: 'A signal horn of the giants. I am still learning how to play it.',
+    },
+    doubt: 'There is a road missing one of these.',
+    answers: {
+      charm: 'Then the road had good taste. But it looks much better next to you.',
+      expert: 'The roads came later. They copied the shape from the temples.',
+      secret: 'I know. That is why we are talking so quietly.',
+    },
+  },
+  globe: {
+    name: 'Airport snow globe', worth: 2, look: { kind: 'globe', a: '#7a2f4a', b: '#3f8f4f', skin: 'shiny', tall: 0.5, wide: 0.5, dirt: 0 },
+    tales: {
+      machine: 'The smallest weather machine ever built. Shake it, and somewhere it snows.',
+      curse: 'Look closely at night. There are footprints in the snow.',
+      love: 'She had never seen snow, so he brought her some.',
+    },
+    doubt: 'It says "Greetings from the airport".',
+    answers: {
+      charm: 'And greetings to you! It is a polite piece. So is its dealer.',
+      expert: 'Airport is an old word for a harbour of the gods. I read that in the original.',
+      secret: 'That is its cover. Nobody ever searches a souvenir.',
+    },
+  },
+  trophy: {
+    name: 'Bowling trophy', worth: 5, look: { kind: 'trophy', a: '#d9b045', b: '#3a2618', skin: 'metal', tall: 0.55, wide: 0.45, dirt: 0.2 },
+    tales: {
+      royal: 'The wedding cup of the house of Orlan. Three queens drank from it.',
+      war: 'They gave it to the last one standing at the siege of Korr. She was the cook.',
+      love: 'He won it for her, and she kept it next to her bed all her life.',
+    },
+    doubt: 'It says "Bowling, second place".',
+    answers: {
+      charm: 'The winner went home. The second one came back and tried again. I like that one.',
+      expert: 'Bowling was a ritual with ten pillars. The second place was for the priest.',
+      secret: 'The first place was stolen long ago. So now this one is the first.',
     },
   },
 };
@@ -159,6 +243,12 @@ export const PEOPLE = {
       bulb: 'Much dark. No light. Doge gaming chair has more light.',
       remote: 'No battery inside. Such lag. Doge did not eat it.',
       gnome: 'Neighbour has same one. Much supply. Price go down, no?',
+      teapot: 'It drip. Much leak. Doge not do that since puppy.',
+      clock: 'Clock say ten past ten. All day. Very lag.',
+      cactus: 'Is plastic. Such fake plant. Doge lick it already.',
+      cone: 'Road miss this. Doge see many at construction. So common.',
+      globe: 'It say hello from airport. Wow. Such gift shop.',
+      trophy: 'Second place? Doge only invest in number one.',
     },
     sold: 'Wow! Doge buy the dip. Much legendary. To the moon!', high: 'Wow. So price. Very bubble. Doge wait for sale.', walk: 'Such scam. Much sad. Doge rage quit.',
   },
@@ -228,23 +318,29 @@ export const PEOPLE = {
   },
 };
 
-// Ivan, between the deals
+// Ivan, between the deals: several lines for each moment, one by chance (ivanSays). Who he is (Phex): charming and quick, the second
+// son of a barbarian king, sold as a slave, escaped, taught himself everything; he plans for investments and training and always
+// wants to learn. With customers he is warm and curious; alone he thinks of his savings and the next lesson. He never laughs at anyone.
 export const IVAN = {
-  open: 'Come in, come in! Everything here is older than it looks.',
-  silent: 'Well. You see. It is, hm.',
-  sold: 'A pleasure. No returns.',
-  best: 'Ha! For that I could buy the whole dump.',
-  lost: 'Too much. It is always the last ten credits.',
-  close: 'A good day. Tomorrow we sell the packaging.',
+  open: ['Come in, come in! Everything here is older than it looks.', 'Come in, come in! Ask me anything. I love a good question.', 'Welcome, my friend! Take your time. Every piece here has a story.'],
+  silent: ['A good question. You see, I am still learning too.', 'Hm. Nobody has ever asked me that. I will look it up tonight.'],
+  sold: ['Well done, Ivan. Half for the savings, half for books.', 'Good. That pays for the next course.', 'A little more, and I can invest in a second shop.'],
+  best: ['Now that is an investment! Tomorrow I book the pilot training.', 'Ha! That is a whole year of lessons. Thank you, my friend.'],
+  lost: ['My mistake. And what did I learn? Listen longer.', 'A pity. Next time I ask for less and smile more.'],
+  close: ['A good day. Tomorrow we sell the packaging.', 'The shop is closed. One more chapter before I sleep.'],
 };
 export const DEALER = 'warrior';
+
+const lately = {};
+/** One of Ivan's lines for a moment (open, silent, sold, best, lost, close), never the same twice in a row */
+export function ivanSays(moment, rand = Math.random) { const left = IVAN[moment].filter((l) => l !== lately[moment]); return (lately[moment] = left[Math.floor(rand() * left.length)]); }
 
 /** What this customer notices about that thing */
 export const doubtOf = (who, good) => PEOPLE[who].doubts?.[good] ?? GOODS[good].doubt;
 
 /** Every line, by who says it: { warrior: [...], captain: [...], ... } */
 export function relicLines() {
-  const out = { [DEALER]: Object.values(IVAN) };
+  const out = { [DEALER]: Object.values(IVAN).flat() };
   for (const g of Object.values(GOODS)) out[DEALER].push(...Object.values(g.tales), ...Object.values(g.answers));
   for (const [id, p] of Object.entries(PEOPLE)) out[id] = [...p.asks.map((a) => a.line), p.sold, p.high, p.walk, ...Object.keys(GOODS).map((g) => doubtOf(id, g))];
   return out;

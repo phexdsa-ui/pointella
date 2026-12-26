@@ -19,7 +19,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks, tap, drag, until as look, wait, frameErrors, keepStorage, seeded } from './test-touch.js';
-import { GOODS, PEOPLE, TOPICS, TONES, relicLines, doubtOf, DEALER, FIRST } from '../games/relic/words.js';
+import { GOODS, PEOPLE, TOPICS, TONES, relicLines, doubtOf, ivanSays, IVAN, DEALER, FIRST } from '../games/relic/words.js';
 import { createDay, plan, round, rankOf, RULE } from '../games/relic/rules.js';
 import { makeGood, MODELS } from '../games/relic/goods.js';
 import { LINE_MOODS } from '../src/chars/voices/moods.js';
@@ -37,6 +37,9 @@ try {
   { const all = Object.values(relicLines()).flat(), bare = all.filter((l) => !LINE_MOODS[l]); check(`all ${all.length} lines have a mood (moods.js)`, !bare.length, bare.slice(0, 3).join(' / ')); }
   check('the icons are in the list', [...Object.values(TOPICS), ...Object.values(TONES)].every((k) => SHAPES[k.icon]));
   check('every thing has a model, about as big as a head', Object.keys(GOODS).sort().join() === [...MODELS].sort().join() && MODELS.every((k) => { const b = new THREE.Box3().setFromObject(makeGood(k)), s = b.getSize(new THREE.Vector3()); return b.min.y > -0.12 && s.y > 1 && s.y < 2.6 && s.x < 2.6; }));
+
+  check('Ivan has several lines for every moment and never says one twice in a row', Object.keys(IVAN).join() === 'open,silent,sold,best,lost,close' && Object.entries(IVAN).every(([k, all]) => { const said = Array.from({ length: 60 }, () => ivanSays(k)); return all.length > 1 && new Set(said).size === all.length && said.every((l, i) => all.includes(l) && l !== said[i - 1]); }));
+  check('he never calls it junk, not even alone (Phex: "ivan would never say such")', !relicLines()[DEALER].some((l) => /\b(dump|junk|trash|rubbish|garbage)\b/i.test(l)));
 
   section('the rules');
   { let bad = 0; for (let i = 0; i < 300; i++) { const p = plan(seeded(i)); if (p.length !== RULE.count || new Set(p.map((c) => c.who)).size !== p.length || new Set(p.map((c) => c.good)).size !== p.length || p.some((c) => !GOODS[c.good].tales[c.ask.topic])) bad++; } check('300 days: nobody and nothing twice, always a tale that fits the wish', bad === 0, bad); }
@@ -82,6 +85,12 @@ try {
   check('tap the tale that fits: Ivan tells it, they like it', await until(() => S().said.at(-1)[1] === GOODS[S().day.deal.good].tales[S().day.deal.ask.topic] || S().stage === 'doubt') && S().day.deal.log[0] === 1);
   check('then they doubt', await at2('doubt') && await until(() => S().day.deal.left != null) && S().said.at(-1)[1] === doubtOf(S().day.deal.who, S().day.deal.good));
   await sizes('the answers');
+  { // every thing's tales and answers in the three keys, not only this deal's: the longest lines have to fit too
+    const spans = [...d().querySelectorAll('#dock .line span')], was = spans.map((x) => x.innerHTML), node = spans.map((x) => [...x.childNodes].findLast((n) => n.nodeType === 3 && n.data.trim())), text = node.map((n) => n?.data), out = [];
+    for (const [w, h] of [[320, 568], [360, 640], [740, 360]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(150);
+      for (const [g, x] of Object.entries(GOODS)) for (const lines of [Object.values(x.answers), Object.values(x.tales)]) { node.forEach((n, i) => { n.data = lines[i % lines.length]; }); const b = apart(); if (b) out.push(`${w}x${h} ${g}: ${b}`); } }
+    node.forEach((n, i) => { n.data = text[i]; }); frame.style.width = '360px'; frame.style.height = '640px'; await wait(100);
+    check('every line of every thing fits its key', was.length === 3 && !out.length, out.slice(0, 6).join(' | ')); }
   S().day.deal.left = RULE.think; await tap(key(P().falls));
   check('tap an answer: on to the price', await at2('price') && S().day.deal.log[1] === 1);
   S().hold = true; // the clock stands while the test looks and drags
@@ -119,7 +128,7 @@ try {
   check('too high again: no deal', await at2('result') && S().day.total === paid && /No deal/.test($('dock').textContent) && !$('dock').querySelector('.cash') && S().sounds.played.at(-1) === 'no');
   await tap($('next'));
   await at2('tale'); await tap(d().querySelector('.line')); await at2('doubt'); await until(() => S().day.deal.left != null); S().day.deal.left = 0.01;
-  check('no answer in time: Ivan stammers', await until(() => S().said.some(([, l]) => l === 'Well. You see. It is, hm.')) && await at2('price'));
+  check('no answer in time: Ivan talks his way round it', await until(() => S().said.some(([, l]) => IVAN.silent.includes(l))) && await at2('price'));
   S().day.deal.left = 0.01; check('no price in time: they leave', await at2('result') && S().day.sales.at(-1).sold === false);
   await tap($('next')); for (let i = 0; i < 2; i++) { await deal(); await tap($('sell')); await at2('result'); await tap($('next')); }
   check('after five customers the day is over: the sum, a rank, the board', await at2('end', 60000) && $('card').textContent.includes(rankOf(S().day.total)) && d().querySelectorAll('#board .me').length === 1 && JSON.parse(localStorage.getItem('dotface:board:relic'))[0].score === S().day.total, $('card').textContent);
