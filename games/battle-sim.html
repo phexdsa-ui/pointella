@@ -54,9 +54,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 /* Options: over the setup's keys, and over the fight's */
 #options { position: fixed; z-index: 31; left: 50%; bottom: calc(max(8px, var(--in-b)) + 108px); transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px; border-radius: 28px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .97); display: grid; gap: 10px; } #options.fight { bottom: calc(max(8px, var(--in-b)) + 98px); width: min(360px, calc(100vw - 132px)); }
 #options .how { border-radius: 20px; } #options .mk { height: 32px; } #options .mk button { height: 32px; padding-bottom: 10px; font-size: 13px; } .oh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 4px; font: 500 14px/1.1 var(--font-text); color: var(--ink-muted); } .oh b { font: 400 17px/1.1 var(--font-display); color: var(--ink); text-align: right; } #options.fight .oh b { font-size: 14px; }
-/* the result (games/sim/result.js): it has the lower half, the fleets at the side make room */
+#crew { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 8px 10px; gap: 8px; } #crew .oh { margin-right: auto; } #crew .pick { min-width: 74px; gap: 4px; } #crew .pick .pt-disc { width: 44px; height: 44px; } #crew .pick .ti { width: 26px; height: 26px; }
+@media (min-aspect-ratio: 1/1) and (max-height: 420px) { #fight.dials .fp-score { visibility: hidden; } }   /* low screens: the open Options reach up to it */
+@media (max-width: 430px) { #options.fight #crew { flex-wrap: wrap; justify-content: space-around; padding: 8px; } #options.fight #crew .oh { flex: 0 0 100%; margin: 0 0 2px; justify-content: center; } #options.fight #crew .pick { min-width: 0; flex: 1 1 0; } }
+/* the result (games/sim/result.js): it has the lower half, on its side the right one; the ships stay in the rest (fight-page.js beside()) */
 #fight.boarded .fp-side, #fight.boarded .fp-names { display: none; } #fight.boarded .fp-end { width: min(430px, calc(100% - 24px)); max-width: none; bottom: calc(max(8px, var(--in-b)) + 98px); font-size: 30px; }
-.rs { box-sizing: border-box; margin-top: 10px; padding: 12px 14px 10px; border-radius: 22px; border: 1.5px solid var(--rim); background: rgba(10, 14, 31, .82); display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 5px 14px; align-items: baseline; text-shadow: none; color: var(--ink); }
+.rs { box-sizing: border-box; margin-top: 10px; padding: 12px 14px 10px; border-radius: 22px; border: 1.5px solid var(--rim); background: rgba(10, 14, 31, .96); display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 5px 14px; align-items: baseline; text-shadow: none; color: var(--ink); }
 .rs-h { font: 500 12px/1 var(--font-text); color: var(--ink-muted); text-align: right; } .rs-n { text-align: left; font: 400 15px/1.1 var(--font-display); white-space: nowrap; } #fight .rs-n small { display: inline; margin: 0; font: 500 12px/1 var(--font-text); color: var(--ink-muted); } .rs-v { text-align: right; font: 400 16px/1.1 var(--font-display); font-variant-numeric: tabular-nums; } .rs-v.retreated { opacity: .8; } .rs-v.lost { color: var(--ink-muted); }
 .rs-b { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; margin-bottom: 6px; transform-origin: left; animation: rs-grow .7s ease-out; } .rs-b i { flex: 0 0 4px; border-radius: 4px; } .rs-b .live { background: var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); } .rs-b .back { background: color-mix(in srgb, var(--c) 45%, var(--night-800)); } .rs-b .lost { background: radial-gradient(circle, var(--rim-strong) 1.5px, transparent 2px) 0 0 / 8px 8px; }
 .rs-f { grid-column: 1 / -1; margin: 0; text-align: center; font: 500 12px/1.1 var(--font-text); color: var(--ink-muted); } @keyframes rs-grow { from { transform: scaleX(0); } }
@@ -76,6 +79,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 @media (min-aspect-ratio: 1/1) and (max-height: 420px) { .slot .open { bottom: 40px; } .slot .q { bottom: 0; } .slot .name { font-size: 15px; } .fac { width: 80px; height: 76px; padding-bottom: 7px; } .fac img { height: 52px; } #set { gap: 8px; } .plus { width: 40px; height: 40px; } .st, .st button { height: 40px; } .st b { font-size: 28px; } #go { gap: 26px; } #go .pt-disc { width: 48px; height: 48px; } #go #fightKey { width: 60px; height: 60px; } .pick .pt-disc { width: 46px; height: 46px; } .pick .ti { width: 27px; height: 27px; } .pick { gap: 4px; }
  }
 @media (min-aspect-ratio: 1/1) and (max-width: 700px) { .head h1 { font-size: 18px; } .pick .pt-disc { width: 42px; height: 42px; } .pick .ti { width: 25px; height: 25px; } .pick { min-width: 42px; font-size: 11px; } .st { grid-template-columns: 46px 40px minmax(0, 1fr) 40px 46px; } }
+@media (min-aspect-ratio: 1/1) { #fight.boarded .fp-end { left: auto; right: max(12px, var(--in-r)); transform: none; width: min(430px, 50%); } }
 @media (min-aspect-ratio: 1/1) { #options:not(.fight) { bottom: max(8px, var(--in-b)); left: max(8px, var(--in-l), calc(50% - 518px)); transform: none; width: min(calc(53% - 14px), 536px); } }
 </style>
 </head>
@@ -86,7 +90,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <div class="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
     <div id="slots" role="group" aria-label="The sides"></div>
     <div id="all" class="how" role="group" aria-label="Fleets on every side"></div>
-    <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="optKey" class="pt-disc" title="Hit points and finer ships" data-ic="setup"></button></div>
+    <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="optKey" class="pt-disc" title="Hit points, ships in a fleet, finer ships" data-ic="setup"></button></div>
   </div>
   <div id="page" hidden>
     <div class="head"><button id="back" class="pt-disc" title="Back" aria-label="Back" data-ic="back"></button><h1 id="whose"></h1></div>
@@ -103,6 +107,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 <div id="upd" class="ub up"></div>
 <div id="options" role="group" aria-label="Options" hidden>
   <div id="life" class="how"><div class="oh"><span>Hit points</span><b id="hpN"></b></div></div>
+  <div id="crew" class="how" role="group" aria-label="Ships in a fleet"><div class="oh"><span>Ships in a fleet</span></div></div>
   <div id="fine" class="how"><div class="oh"><span>Finer ships</span><b id="fineN"></b></div></div>
 </div>
 <p id="hintLine" role="status" hidden></p>

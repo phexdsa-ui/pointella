@@ -150,7 +150,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
     to scroll, the same slider for this side, what flies ("mixed by default": as many Darts, Lances and Wards; or all of one type) and one flagship
     for all or all five, as round buttons with the word beneath ("like the lms buttons. icon + text beneath"). A faction in another side's
     colour: that side gets yours in exchange (choice).
-  - **Options**: hit points and finer ships, as sliders too. **Random**: other rivals, as many fleets as set.
+  - **Options**: hit points and finer ships, as sliders too, and what a fleet is made of. **Random**: other rivals, as many fleets as set.
   - Its look: a soft light in the side's colour behind the ship that fades out to the edges, quiet borders, the slider's card blue with a
     filling ("focus on the fleet. fill till to the edges. but less intense and decreasing to the edges", "blue was fine. just needed a filling").
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
@@ -165,6 +165,11 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   choice): with 10x a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes. Everybody hits that much softer (`g.testDmg`), so the
   rules are untouched and Darts still beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game
   itself keeps its own hit points. Kept on the device. From the game your side starts with your colour and ships.
+- **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)"): in Options and behind the
+  fight's key Details. **One kind**, as in the game: a fleet's twenty ships are all of its type, behind its flagship. **Whole faction**: twelve of its
+  own type, two each of the other two and the other four flagships, smaller, as escorts; and the first fleet of each side flies its
+  mothership in place of the flagship, so all nine ships of a faction are in the fight. Such fleets fly a little wider. Looks only: the rules
+  still count twenty ships of the fleet's type. Choices: One kind to begin with, only in the simulator, how many of each.
 - **Finer ships** (**Phex**: "add an option for higher quality models?", "can i simply get an control to adjust the details", "why is it
   limited to 800? if anything suggest a useful number (like all big) or up to all"): a slider in Options and behind the fight's key Details.
   None: the light ships as on the map. Up to **All big**, where it starts, more and more of the flagships ("the big ones are worth more
@@ -184,7 +189,9 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
   and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how
-  long it took (`games/sim/result.js`).
+  long it took (`games/sim/result.js`). It never lies on the ships (**Phex**, 2026-12-26: "landscape win screen is colliding with the ships"): on its
+  side it has the right half, upright the lower one, and the picture moves into the rest (`beside()` in `fight-page.js`, `f3.within`), where the
+  camera goes slowly round everyone who is left, without shots (`rest` in `fight-camera.js`). A touch steers as ever.
 
-Choices, for Phex to confirm: no motherships, monsters, levels or
+Choices, for Phex to confirm: no monsters, no motherships in the rules, no levels or
 upgrades in it.
