@@ -69,12 +69,22 @@ for each, and one slider for how strong all of them are. Kept on the device. Loo
 | Jump in | At the start the fleets drop in out of streaks of light, a mothership last |
 | Debris | Wreckage and glowing dust stay for up to a minute where ships were lost |
 | Space | A sun with glare, and a planet, a belt of rocks or both, each fight another |
-| Sound | Engines, shots, explosions, made on the spot without files: louder near the camera, from the side they are on, a crowd not louder than a few |
+| Sound | Lasers, charge-ups, beams, zaps, explosions, engines ("The sounds" below): louder near the camera, from the side they are on, a crowd not louder than a few |
 
 Choices, not confirmed by Phex: all on and Medium to begin with; only the simulator has them, the game's own View not yet; the effects from
 before (engine flames, streaks, smoke) stay also at None. By the rules a beaten fleet goes home at half its ships, so the flagship that blows up
 is looks: the result still counts that fleet as retreated. The lightning of a Burster goes to the nearest other enemy, so it is seen; the rules
 hit the biggest one.
+
+**A beaten fleet blows up** (Phex, 2026-12-26: "sometimes the fleet where to focus is on follow gets vaporized and just disappears. that must
+explode!"): its ships go one after the other within 1.7 s, from the back to the front, the last one the biggest, with None too and in the game's own
+View. One that was called back still leaves in a streak. The camera, following it or on a shot of its own, stays 3.4 s to watch, then goes on.
+
+**The sounds** (Phex, 2026-12-26, on the first ones, made on the spot: "sounds are horrible", "we need lasers, phasers, zaps, ... gimme some good
+sci fi sounds. synts would fit", "also charge ups"): synths, written by `media/sounds/make.py` (it makes three styles of each: a synthwave, b heavy,
+c clean; the ones used are the mp3 files beside it, about 0.5 MB in all, in the apps too). A Lance's charge-up ends where its beams begin. Each has
+enough of itself above 300 Hz for a phone's speaker. Which style of each is a choice until Phex has picked on the sound board: a for the weapons,
+b for cannon, explosions, jump and engines.
 
 In a crowd there are fewer ripples and waves, at most 120 domes (Medium 84) and 12 flagships going down at once (Medium 8). With 4 x 300 fleets the
 code of a frame took as long with Max as with None here; what the graphics card needs for it only a phone can show.

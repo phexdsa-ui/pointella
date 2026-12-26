@@ -27,7 +27,7 @@ export const EFFECTS = Object.freeze([
   { id: 'jump', icon: 'jump', word: 'Jump in', about: 'The sides drop in out of streaks of light' },
   { id: 'traces', icon: 'ruin', word: 'Debris', about: 'Wreckage and glowing dust stay where ships were lost' },
   { id: 'sky', icon: 'planet', word: 'Space', about: 'A planet, a bright sun or a belt of rocks, each fight another' },
-  { id: 'sound', icon: 'sound', word: 'Sound', about: 'Engines, shots and explosions, louder up close' },
+  { id: 'sound', icon: 'sound', word: 'Sound', about: 'Lasers, charge-ups, explosions and engines, louder up close' },
 ].map(Object.freeze));
 
 // choices: how many at most at Max (Medium about half), how long things take, in seconds
@@ -84,7 +84,7 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
   }
 
   // ---------- a shot on a shield ----------
-  function hit(p, from, c, size = 1) { const k = amount('shields'); if (!k || Math.random() < 0.6 * crowd()) return; const n = a1.subVectors(from, p); if (n.lengthSq() < 1e-6) n.copy(UP); n.normalize(); ring(1, a2.copy(p).addScaledVector(n, 0.75), n, c, 0.35 + 0.75 * k, (1 + 1.1 * k) * size, 0.55); }
+  function hit(p, from, c, size = 1) { const k = amount('shields'); if (!k || Math.random() < 0.6 * crowd()) return; const n = a1.subVectors(from, p); if (n.lengthSq() < 1e-6) n.copy(UP); n.normalize(); ring(1, a2.copy(p).addScaledVector(n, 0.75), n, c, 0.35 + 0.75 * k, (1 + 1.1 * k) * size, 0.55); sound.play('hit', p); }
 
   // ---------- what the flagships do ----------
   function bolt(a, b, c, k) {   // lightning: a jagged row of streaks
