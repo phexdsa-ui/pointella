@@ -60,13 +60,16 @@ it looks over your fleets at the enemy. What it does then: "The camera", below. 
 **Phex** (2026-12-26): "following a fleet needs to be fine tuned", "repositioning camera needs to be cinematic while not folllowing",
 "when the player decides to interact the zoom needs to be better. also flat surface view". `games/lms/fight-camera.js`:
 
-- **You steer.** One finger looks round. Two fingers zoom to the spot between them, which stays under them, and move the picture; from
-  one ship to the whole battle. Two taps fly to that spot. Mouse: the wheel zooms to the pointer, the right button or Shift moves.
-- **Flat**, a key at the left: straight from above, like the map. One finger moves, nothing tilts, and each fleet has an arrow in its
+- **You steer**, as on a map (**Phex**, 2026-12-26, when one finger still looked round: "i still got problems with simply adjusting the
+  view, it rotates most of the time. dunno is there no better solution for rotation and moving camera?"). One finger moves the picture.
+  Two fingers zoom to the spot between them, which stays under them; turned they turn it, but only past 9 degrees, so a pinch never does;
+  both up or down tilt it. Two taps fly to that spot. Mouse: the wheel zooms to the pointer, the right button or Shift turns and tilts.
+  A line says so once. In to one ship, out until every fleet is in the picture ("maximum zoom doesnt show all").
+- **Flat**, a key at the left: straight from above, like the map. It starts with all of the battle in the picture; nothing tilts, and each fleet has an arrow in its
   side's colour the way it flies; close up the arrow fades for the ships. No shots of its own there (choice): it is a map you chose.
 - **Follow.** A tap on a fleet, in the picture or at the side, follows it until you tap beside the fleets (or it at the side once more).
-  The camera is behind and above it, turns softly into its curves and looks a little ahead, to whom it flies at. A drag turns it round
-  the fleet and stays so. Is the fleet beaten, the nearest of its group is next, else of its side (choice). Its name is in a pill.
+  The camera is behind and above it, turns softly into its curves and looks a little ahead, to whom it flies at. Two fingers zoom,
+  turn and tilt round the fleet; one finger moves on and lets it go. Is the fleet beaten, the nearest of its group is next, else of its side (choice). Its name is in a pill.
 - **Nobody steers** for 8 s: one shot after the other, 7 to 9 s each: all of it, along a group, close behind one that attacks, where the
   most ships blow up (a flagship's fleet first), the monster or mothership from below. All of it comes back after every third. Between
   two shots it flies, it never cuts. A finger on the screen, and it is yours from right there. Not with "reduced motion" set on the phone.

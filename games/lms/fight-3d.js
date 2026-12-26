@@ -504,7 +504,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       for (const q of models.values()) if (q.mesh) { q.mesh.count = q.n; q.mesh.instanceMatrix.needsUpdate = true; q.mesh.geometry.attributes.aTint.needsUpdate = true; }
       for (const m of [boltMesh, beamMesh, shellMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
       state.models = [...models.values()].filter((q) => q.n).length; state.lod = lod;
-      send(); fx.send(); state.k = Math.min(1, state.k + dt / 1.8); camera.move(dt, state.k, spin); stars.position.copy(cam.position); drawArrows(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
+      send(); fx.send(); state.k = Math.min(1, state.k + dt / 1.8); camera.move(dt, state.k, spin); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); drawArrows(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
     },
     end(kind, team = null) { won = team; if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
     spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null })),
