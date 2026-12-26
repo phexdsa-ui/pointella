@@ -17,6 +17,8 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom, the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
+| `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
+| `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
 | `version.js` | the engine's version | new |
 
 ```js
@@ -68,6 +70,29 @@ A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.
 
+## What a page costs
+
+`stage.cost` says what the last frame asked of the graphics card and what lies in its memory (`meter.js`): draw calls, triangles, dots,
+bytes sent, MB of pictures and models. It counts and does not time, so the numbers are the same on every machine.
+
+`tests/test-speed.html` opens every 3D page and holds them against `tests/speed-limits.js`, a fifth more allowed. It is part of the
+browser tests, so a change that makes a page dearer turns its pull request red. Then: make it cheaper, or put the new number into the
+file and say in the pull request why it is worth it. `?table` prints the numbers as they are, `?only=ships,dice` just some pages.
+Script time is only a rough guard, since GitHub's machines are slow and uneven. How smooth a page is, only a phone shows.
+
+## Compressed pictures
+
+`squeeze(model)` and `pack(texture)` in `squeeze.js`: a model's pictures stay compressed on the graphics card, at a quarter of the
+memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 93 to 26, a talking face's from 145 to 45.
+
+- The files stay the small JPEG and WebP ones, so downloads do not grow. The graphics card packs each picture once, on arrival.
+- Phones get ASTC 4 x 4, PCs BC7. A card that knows neither keeps the plain picture.
+- Each block of 4 x 4 pixels keeps two colours and how much of each every pixel has. Colours and bumps look the same to the eye;
+  rough and metal, which share one picture, lose the most.
+- Call it before anything copies the model's materials, and after everything that reads pixels from its pictures.
+- Not packed: gear (Jade's dots read its pixels), see-through pictures, those under 128 px, and the battle map's own pictures.
+- `?squeeze=off` in a page's address shows it with plain pictures, to compare.
+
 ## Which pages are on it
 
 | Page | |
@@ -101,6 +126,5 @@ it, the last when none has to. All pages live in this repo and move in the same 
 
 In the order agreed with Phex:
 
-1. The other pages, one at a time, and what they share as parts of the engine. Phex, 2026-12-26, on the character and ship designers: "we better do it after the generalisation of the core is finished".
-2. A speed test that warns when a change makes things slower.
-3. Textures that stay compressed on the graphics card: about a quarter of the memory.
+1. The character and ship designers build on it. Phex, 2026-12-26: "we better do it after the generalisation of the core is finished".
+2. The packer for the 3D battles of Last Man Standing, if their memory is ever a problem on a phone.

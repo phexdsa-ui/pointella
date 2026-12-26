@@ -16,6 +16,7 @@ const onEngine = (id, title, page) => ({ id: `engine-${id}`, group: 'Back from a
 export const CHECKS = [
   { id: 'assets-app', group: 'Games', title: 'One store for all apps', page: '', steps: ['Install Pointella Assets from the start page and open Brawl for a minute.', 'Open Pointella Assets: Brawl is listed with about 93 MB.', 'Install Relic Dealer and open it: it should hardly download anything.', 'Remove Pointella Assets and open Brawl again, online.'], ask: 'Did the files move over, and does Brawl still play at the end?', gap: 'Pointella Assets' },
   { id: 'game-apps', group: 'Games', title: 'The mini-games as apps', page: '', steps: ['On the start page, under Games, install the Brawl, Racer or Relic app.', 'Open it online and wait until it has played one game.', 'After a few minutes turn flight mode on, close it and open it again.'], ask: 'Does it play without a connection, and are all buttons clear of the camera hole?', gap: 'The mini-games\' apps' },
+  { id: 'squeeze', group: 'Models', title: 'Compressed pictures', page: 'games/rigged.html?who=polar-bear', steps: ['Zoom in on the face and the fur, and turn it.', 'Then try two or three other characters.', 'Open the monsters page too and zoom in on one.'], ask: 'Are they as sharp and clean as before, without small blocks, and is loading no slower?', gap: 'Compressed pictures' },
   onEngine('brawl', 'Brawl', 'games/brawl.html'),
   onEngine('rigged', 'Characters', 'games/rigged.html'),
   onEngine('race', 'Gate Racer', 'games/race.html'),

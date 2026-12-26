@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { FLEETS } from '../lms/fleets.js';
 import { SHIP_TEAMS } from '../../src/ships/ships.js';
 import { steady, steadyFetch } from '../../src/res/steady.js';
+import { pack } from '../../src/engine/squeeze.js';
 import { dotsMaterial } from '../../src/ships/load-ship.js';
 import { lightGeometry, readLight } from '../../src/ships/light-mesh.js';
 
@@ -28,8 +29,8 @@ async function part(id, tint, lines, myTurn) {
   const [r, map] = await Promise.all([steadyFetch(at(`${id}.bin`)), steady(() => new THREE.TextureLoader().loadAsync(at(`${id}.webp`)))]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   const buf = await r.arrayBuffer(), done = await myTurn(); try { const s = readLight(buf, id), g = lightGeometry(THREE, s, 0), far = s.index.slice(s.lods[1].from, s.lods[1].from + s.lods[1].n);
-  map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0.15, side: THREE.DoubleSide });
+  map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; const skin = await pack(map);
+  const m = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.62, metalness: 0.15, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => { // its lights, as the game's map draws them (ship-art.js)
     s.uniforms.uTint = tint;
     s.vertexShader = `attribute float aGlow; varying float vGlow;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = aGlow;')}`;

@@ -21,6 +21,7 @@ import { bindToSkin, restOf, skinDots, tidySkin } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
+import { squeeze } from '../../engine/squeeze.js';
 import { faceOf, rigMesh, smoothShade, splitFace } from '../face-rig.js';
 
 const S = 10; // world units: the model x10, front turned to +z (as build-rigged.js)
@@ -86,7 +87,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
-  const [tex, rigged, lines, F] = await Promise.all(files);
+  const [tex, rigged, lines, F] = await Promise.all(files); await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
   const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = tidySkin(mesh);

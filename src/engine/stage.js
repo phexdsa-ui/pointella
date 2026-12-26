@@ -19,9 +19,12 @@
 //   stage.draw(scene, cam)           the scene as it is now; another scene or camera when given (a page with two looks)
 //   stage.judge(gap)                 this frame counts for the speed control (not while loading, in a menu, in slow motion)
 //   stage.size()                     again, after something else changed the canvas' size (a picture taken)
+//   stage.cost                       what the last frame asked of the graphics card, and what lies in its memory (meter.js)
 //   stage.dispose()
+//   window.__stages                  every view of the page, for tests/test-speed.html
 import * as THREE from 'three';
 import { createPace } from './pace.js';
+import { createMeter } from './meter.js';
 
 export const MOST = 2, LEAST = 0.8;
 const WAIT = 400, LONG = 6000; // ms without a picture until it says so, and until it offers to load the page again
@@ -29,6 +32,7 @@ const WAIT = 400, LONG = 6000; // ms without a picture until it says so, and unt
 export function createStage({ canvas, host = canvas.parentElement, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400), pixels = null, least = LEAST, quiet = false, options = {}, onSize, onFrame, onLost, onBack, reload = () => location.reload() } = {}) {
   const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', ...options });
   three.outputColorSpace = THREE.SRGBColorSpace;
+  const meter = createMeter(three), all = (globalThis.__stages ??= new Set());
   const fixed = Number(pixels) > 0, pace = createPace();
   let px = Math.max(0.5, Math.min(MOST, fixed ? Number(pixels) : globalThis.devicePixelRatio || 1));
   let w = 0, h = 0, raf = 0, last = 0, lost = false, note = null, timers = [];
@@ -45,7 +49,8 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     raf = requestAnimationFrame(loop);
     if (lost) { last = 0; return; }
     const gap = last ? now - last : 0; last = now;
-    onFrame?.(now, gap);
+    const t0 = performance.now();
+    onFrame?.(now, gap); meter.frame(performance.now() - t0);
   }
 
   // what a person sees meanwhile: nothing for a moment, then a word, then a key that loads the page again
@@ -62,7 +67,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     }, LONG));
   }
   const ground = { color: new THREE.Color(), alpha: 0 }; // three.js forgets its clear colour with the memory
-  const gone = (e) => { e.preventDefault(); if (lost) return; lost = true; three.getClearColor(ground.color); ground.alpha = three.getClearAlpha(); tell(true); onLost?.(); };
+  const gone = (e) => { e.preventDefault(); if (lost) return; lost = true; three.getClearColor(ground.color); ground.alpha = three.getClearAlpha(); meter.clear(); tell(true); onLost?.(); };
   const back = () => { if (!lost) return; lost = false; last = 0; tell(false); three.setClearColor(ground.color, ground.alpha); size(); onBack?.(); };
   // three.js listens too, and first (it was made above): when back() runs it is ready to draw
   canvas.addEventListener('webglcontextlost', gone); canvas.addEventListener('webglcontextrestored', back);
@@ -80,12 +85,13 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
       const k = pace.step(gap);
       if (k && px > least) { px = Math.max(least, px * k); size(); }
     },
-    size,
+    size, get cost() { return { ...meter.last, ...meter.memory }; },
     dispose() {
       stage.stop(); eye.disconnect(); tell(false);
       canvas.removeEventListener('webglcontextlost', gone); canvas.removeEventListener('webglcontextrestored', back);
-      three.dispose();
+      three.dispose(); all.delete(stage);
     },
   };
+  all.add(stage);
   return stage;
 }

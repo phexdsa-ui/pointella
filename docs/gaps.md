@@ -45,6 +45,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   start offline after it, the update bubble, the icon and the name (both choices).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
+- Compressed pictures on the graphics card ([engine.md](engine.md)): how they look close up and how long the packing takes on a real phone; all of it was only seen on a software graphics card (Phone check, "Compressed pictures").
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
