@@ -15,6 +15,8 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
+| `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom, the wheel, turning by itself, the camera so far off that it is whole | the ships page |
+| `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters) and `faces` | the ships page, the Lip tool |
 | `version.js` | the engine's version | new |
 
 ```js
@@ -49,6 +51,18 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 
 `tests/test-engine.html` takes the memory away with `WEBGL_lose_context`, in a small scene and in a fight, and compares the pictures.
 
+## Looking at one thing
+
+`const orbit = createOrbit(canvas)`, then every frame `orbit.spin(dt)` (it turns by itself, not under a finger) and `orbit.place(view.cam, size)`:
+the camera goes round the middle, far enough that a thing `size` long is whole in the picture, upright or on its side. How near and far the zoom
+goes is the page's (`nearest`, `farthest`). The ships, monsters and buildings pages use it, so two fingers zoom on all three now; the character
+and ship designers build on it.
+
+## Light
+
+`light(scene, 'things')` or `light(scene, 'faces')`, so a thing looks the same on every page. The numbers are the ships page's and the talking frame's.
+A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
+
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.
@@ -63,7 +77,8 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 | Gate Racer | on it. A slow phone gets fewer pixels only while a race runs; paused, it is drawn again after a turn of the phone or lost memory |
 | Ships | on it. The full model keeps all its pixels, as it is there to be looked at closely (a choice made while building); Battle and Play all wait while the memory is gone |
 | Relic dealer | on it. A customer's patience waits while the memory is gone; only the frames of a deal count for the speed control |
-| Beasts, builds, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
+| Monsters, buildings | on it. Play all does not count the time the memory is gone |
+| Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
 | Dice table | last: its own shadows, its second and third view |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 
@@ -80,6 +95,6 @@ it, the last when none has to. All pages live in this repo and move in the same 
 
 In the order agreed with Phex:
 
-1. The other pages, one at a time; with the second and third, what they share too: camera, lights, touch.
+1. The other pages, one at a time, and what they share as parts of the engine. Phex, 2026-12-26, on the character and ship designers: "we better do it after the generalisation of the core is finished".
 2. A speed test that warns when a change makes things slower.
 3. Textures that stay compressed on the graphics card: about a quarter of the memory.

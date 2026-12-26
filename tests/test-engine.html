@@ -26,6 +26,8 @@ import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { createStage, MOST, LEAST } from '../src/engine/stage.js';
 import { createLoader, DOTS } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
+import { createOrbit, TILT } from '../src/engine/orbit.js';
+import { light, LIGHTS } from '../src/engine/lights.js';
 import { ENGINE_VERSION } from '../src/engine/version.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, $ = (id) => document.getElementById(id);
 // a canvas as 40 x 40 dots, read in the same turn it was drawn in; how far two of them are apart (0 to 255)
@@ -76,6 +78,17 @@ try {
     const without = light(); check('the memory taken and given back: nothing is mirrored any more by itself', without < was * 0.5, `${was} ${without}`);
     around.again([spare]); const now = light(); check('drawn anew: as before, also on what is kept for later and round the scene', Math.abs(now / was - 1) < 0.03 && spare.material.envMap === one.material.envMap && one.material.envMap !== old && f.scene.environment === one.material.envMap, `${was} ${now}`);
     f.dispose(); h2.remove(); }
+
+  section('one thing from all sides');
+  { const el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;bottom:0;width:200px;height:200px;touch-action:none'; document.body.append(el);
+    const o = createOrbit(el, { yaw: 0, pitch: 0, nearest: 0.5, farthest: 2 }), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 400), put = (type, id, x, y = 100) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true }));
+    const wide = o.place(cam, 10), near = (a, b, e = 1e-6) => Math.abs(a - b) < e; check('the camera looks at the middle from the front, the whole thing in the picture', near(cam.position.z, wide) && near(cam.position.x, 0) && 5 / wide < Math.tan(16 * Math.PI / 180), `${wide}`);
+    cam.aspect = 0.5; check('a narrow picture: further off', near(o.place(cam, 10), wide * 2, 1e-3)); cam.aspect = 3; check('a wide one: as before', near(o.place(cam, 10), wide)); check('never inside it', o.place(cam, 10, { least: 90 }) === 90);
+    o.spin(1); check('it turns by itself', near(o.yaw, 0.3)); put('pointerdown', 1, 50); o.spin(1); check('not under a finger', o.held && near(o.yaw, 0.3)); put('pointermove', 1, 150); check('which turns it', near(o.yaw, 0.3 - 1)); put('pointermove', 1, 150, 900); check('and tilts it, never over the top', o.pitch === TILT); put('pointermove', 1, 150);
+    put('pointerdown', 2, 100); const y = o.yaw; put('pointermove', 2, 50); check('two fingers: apart, nearer, and it does not turn', near(o.zoom, 0.5) && o.yaw === y, `${o.zoom}`); put('pointermove', 2, 0); check('no nearer than it may', o.zoom === 0.5, o.zoom);
+    put('pointerup', 1, 150); put('pointermove', 2, 20); check('one lifted: the other turns on from where it is', near(o.yaw, y - 0.2), o.yaw - y); put('pointerup', 2, 20); check('all lifted', !o.held);
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true })); check('the wheel: further off', near(o.zoom, 0.55)); o.free(); put('pointerdown', 1, 50); check('put away: it no longer listens', !o.held); el.remove(); }
+  for (const k of Object.keys(LIGHTS)) { const s = light(new THREE.Scene(), k), suns = s.children.filter((l) => l.isDirectionalLight); check(`the light for ${k}: a sky and its suns, each with its place`, s.children.filter((l) => l.isHemisphereLight).length === 1 && suns.length === LIGHTS[k].suns.length && suns.every((l, i) => l.position.toArray().join() === LIGHTS[k].suns[i][2].join())); }
 
   section('loading');
   { const dots = document.createElement('div'), msg = document.createElement('p'), step = createLoader({ dots, msg }); await step(0.5, 'The ships'); check('half of the dots, and what is loading', dots.children.length === DOTS && dots.querySelectorAll('.on').length === DOTS / 2 && msg.textContent === 'The ships'); await step(1, 'Done'); check('all of them at the end', dots.querySelectorAll('.on').length === DOTS); }

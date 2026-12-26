@@ -4,7 +4,7 @@ Phex (2026-12-23): "monsters and spacewhales next. high quality ones". Six
 monsters and three whales as textured 3D models, made with Sogni
 ([model-kit.md](model-kit.md)), that move.
 
-- **Page**: `games/beasts.html`. One key each, Move, Highlights, Turn (or drag),
+- **Page**: `games/beasts.html`. One key each, Move, Highlights, Turn (or drag; two fingers zoom),
   Play all. `?beast=<id>`, `?tour=1`.
 - **List**: `src/beasts/beasts.js` (`BEASTS`). A new one is its folder
   `src/beasts/models/<id>/` (README.md with its steps, `source/picture.jpg`,

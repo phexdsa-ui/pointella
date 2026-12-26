@@ -20,6 +20,8 @@ export const CHECKS = [
   onEngine('rigged', 'Characters', 'games/rigged.html'),
   onEngine('race', 'Gate Racer', 'games/race.html'),
   onEngine('ships', 'Ships', 'games/ships.html'),
+  onEngine('beasts', 'Monsters', 'games/beasts.html'),
+  onEngine('builds', 'Buildings', 'games/builds.html'),
   onEngine('relic', 'Relic dealer', 'games/relic.html'),
   { id: 'relic', group: 'Games', title: 'Relic dealer', page: 'games/relic.html', steps: ['Tap Play and listen to the first customer.', 'Pick a tale and an answer.', 'Drag up slowly and watch the face, then tap Sell.'], ask: 'Can you read the face, and is it smooth?', gap: 'Relic dealer' },
   { id: 'race', group: 'Games', title: 'Gate Racer', page: 'games/race.html', steps: ['Pick a ship and a colour, then tap Start.', 'Slide your thumb to fly through the lit gates.', 'Follow the row of coloured dots into a rift.', 'Fly to the end, then tap Again with the phone on its side.'], ask: 'Does the ship go where your thumb goes, and is it smooth?', gap: 'Gate Racer' },

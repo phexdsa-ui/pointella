@@ -5,7 +5,7 @@ highlights, made with Sogni like the Rim ships ([ships.md](ships.md), "Made with
 Sogni"). Phex picked "buildings" as the next set after the ships.
 
 - **Page**: `games/builds.html`. One key per building, the team colours,
-  Highlights, Turn (or drag), Play all. `?build=<id>`, `?team=<id>`, `?tour=1`.
+  Highlights, Turn (or drag; two fingers zoom), Play all. `?build=<id>`, `?team=<id>`, `?tour=1`.
 - **List**: `src/builds/builds.js` (`BUILDS`). A new building is its folder
   `src/builds/models/<id>/` (README.md with its steps, `source/picture.jpg`,
   `<id>.glb`, `<id>-low.glb`) plus an entry there; the page and its test read the list.
