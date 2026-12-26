@@ -64,6 +64,8 @@ try {
   }
   // no limit (Phex, 2026-12-26: "simply dont limit it"): far more than the preset, and still one battle
   for (const [n, k] of [[2, 100], [4, 60]]) { const b = createBattle(sidesOf(n, mixed(k, MIXES[0])), 3, 10), all = b.fleets.flat(); for (let i = 0; i < 20; i++) b.step(0.05); check(`${n} sides of ${k} fleets: all in one fight, and they stay in it`, count(clean(side(0, 'gravity', { dart: k }), side(0, 'gravity', { dart: 1 }))) === k && b.g.battles.length === 1 && all.length === n * k && all.every((f) => f.battle === b.g.battles[0].id), `${b.g.battles.length} battles, ${all.filter((f) => f.battle).length} fleets`); }
+  // the rules' time a step grows with the fleets, not with their square (1,200 fleets took 140 ms a frame on a phone: every fleet looked through all the others)
+  { const ms = (k) => { const b = createBattle(sidesOf(4, mixed(k, MIXES[0])), 7, 10); for (let i = 0; i < 20; i++) b.step(0.05); let best = 1e9; for (let r = 0; r < 5; r++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) b.step(0.05); best = Math.min(best, (performance.now() - t0) / 20); } return best; }, small = ms(30), huge = ms(300); check('ten times the fleets: the rules take nowhere near a hundred times as long', huge < small * 25, `${small.toFixed(2)} ms with 120 fleets, ${huge.toFixed(2)} ms with 1,200`); }
   const own = apart([side(1, 'terran', { dart: 1 }), side(1, 'thorn', { dart: 2 }), side(2, 'regal', { dart: 3 })]); check('every side its own colour', new Set(own.map((s) => s.team)).size === 3 && own[0].ships === 'terran' && count(own[1]) === 2);
 
   section('setting up');
