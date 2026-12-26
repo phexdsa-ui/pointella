@@ -32,8 +32,8 @@ confirm or change.
 The faces differ, and that is what one learns over a few days: Vesper frowns before it is too much, Marek and Rook show
 things late and faintly, Doge, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
 
-A day is five different customers, Doge and four of eight others, and five different things out of eight (and what the workshop made). The sum gives a rank, from Junk man
-to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated: a perfect day is about
+A day is five different customers, Doge and four of eight others, and five different things out of fourteen (and what the workshop made). The sum gives a rank, from Junk man
+to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated with the first eight things: a perfect day is about
 11,000, a good one 8,600, blind guessing 3,700.
 
 **Doge is the first customer of every day** (Phex: "can i have a humanoid doge face dog who is the first customer in
@@ -42,6 +42,19 @@ He speaks doge and doubts each thing in his own words (`doubts`, read by `doubtO
 thing's own `doubt`). Choices made while building: he falls for Secret (an insider tip) and sees through Professor (no big
 words), knows machines too well, has a fat purse (1.4, only Vesper has more) and a face that hides nothing, so the
 day begins with one that is easy to read.
+
+## Ivan
+
+Phex, on a joke after a top sale ("For that I could buy the whole dump"): "ivan would never say such". Who he is, in Phex's words:
+"a charming guy planing for investments and training. always thriving to learn new. [...] Born on a colony planet who fell into
+medivial state. Raised as the 2nd son of a Barbarian King. Got captured and sold as a slave. Lack of Education. His charme and witt
+and will to learn made him valueable. In a raid on their ship he escaped and survived in the shadows. Learnt, educated himself."
+
+So with customers he is warm, quick and curious; alone he thinks of his savings and what to learn next. He never calls his goods junk
+and never laughs at a customer. A new line for him keeps to that. For every moment between the deals (`IVAN` in `words.js`) he has
+several lines, one by chance and never the same twice in a row (`ivanSays`; Phex: "we need variety anyway").
+The new lines are agreed; the extra ones for variety and those of the six newer things are choices made while building.
+His time as a slave is in no line on purpose, only that he once lived in hiding.
 
 ## Money
 
@@ -81,7 +94,7 @@ The app has the workshop too, without the raiders: their models would make its d
 | --- | --- |
 | `words.js` | everything said: the goods with tales, doubts, answers; the customers, what they like and how they show it |
 | `rules.js` | the day, what they believe, the limit, the patience, the face; no picture; `RULE` has the numbers |
-| `goods.js` | the eight things as 3D models, built from simple shapes (`shapes.js`) |
+| `goods.js` | the first eight things as 3D models, built from simple shapes (`shapes.js`); the six newer ones have a `look` in `words.js`, for `forge.js` |
 | `forge.js` | the workshop's 16 kinds of junk, in any colour and size |
 | `ideas.js` | the workshop's ideas: whole things and customers from many short parts |
 | `made.js` | what was made: kept, checked, put into the game, sent as text |
@@ -103,7 +116,7 @@ Jade is not among the customers: he is in dots and has no textured face to read.
 
 ## Later, not asked for yet
 
-A place in the Aerie, prizes that count somewhere else, more goods, customers who come back angry.
+A place in the Aerie, prizes that count somewhere else, customers who come back angry.
 
 Tests: `tests/test-relic.html`; `tests/test-relic-workshop.html` for the workshop; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
 

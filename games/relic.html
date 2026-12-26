@@ -25,7 +25,8 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 #dock { justify-content: center; touch-action: none; height: 268px; padding-top: 12px; }
 #dock h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 16px/1.2 var(--font-text); } #dock h2 small { font: 400 13px/1.2 var(--font-text); color: var(--ink-muted); }
 #dock p { margin: 0; text-align: center; color: var(--ink-muted); font-size: 14px; line-height: 1.35; }
-.line { display: grid; grid-template-columns: 34px 1fr; justify-content: stretch; text-align: left; height: auto; min-height: 62px; width: 100%; box-sizing: border-box; padding: 6px 12px 8px 10px; font: 400 14px/1.28 var(--font-text); }
+.line { display: grid; grid-template-columns: 34px 1fr; justify-content: stretch; text-align: left; height: auto; flex: none; min-height: 58px; width: 100%; box-sizing: border-box; padding: 4px 10px 6px; font: 400 14px/1.2 var(--font-text); } /* three of the longest lines just fit (test-relic.html tries them all) */
+@media (max-width: 350px) { .line { font-size: 13px; padding: 3px 10px 5px; } }
 .line canvas.di { width: 30px; height: 30px; } .line b { display: block; font: 400 11px/1.3 var(--font-display); letter-spacing: .5px; color: var(--dot-soft); }
 .line { order: 0; } .line span { order: 2; } 
 .patience { display: flex; gap: 5px; } .patience i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-600); transition: background .2s; } .patience i.on { background: var(--mood-sky); box-shadow: 0 0 6px var(--mood-sky); } .patience.low i.on { background: var(--mood-coral); box-shadow: 0 0 6px var(--mood-coral); }
@@ -52,7 +53,7 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 #board { display: grid; gap: 4px; width: min(300px, 100%); font-size: 14px; } #board div { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 4px 12px; border-radius: 999px; text-align: left; background: rgba(18, 26, 51, .85); } #board .me { box-shadow: inset 0 0 0 1.5px var(--mood-rose); } #board .cash { font: 400 15px/1.2 var(--font-display); color: var(--mood-amber); } #board span { color: var(--ink-muted); }
 .vw-load { top: 30%; z-index: 4; }
 @media (orientation: landscape) and (max-height: 560px) {
-  #price { height: 58px; } #dock { height: auto; justify-content: safe center; gap: 7px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { min-height: 54px; padding: 4px 10px 6px; font-size: 13px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
+  #price { height: 58px; } #dock { height: auto; justify-content: safe center; gap: 5px; padding-block: 6px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { flex: none; min-height: 48px; padding: 2px 6px 4px; column-gap: 6px; font-size: 13px; line-height: 1.18; } #dock h2 { font-size: 14px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
 }
 @media (max-height: 620px) and (orientation: portrait) { #card.end #board div:nth-child(n+3) { display: none; } #card p { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #card h1 { animation: none; } }
@@ -92,7 +93,7 @@ import { createKit } from './kit.js';
 import { gameApp } from './game-app.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { dotIcons, dotIcon, ti } from './lms/icons.js';
-import { GOODS, PEOPLE, TOPICS, TONES, IVAN, DEALER, doubtOf } from './relic/words.js';
+import { GOODS, PEOPLE, TOPICS, TONES, ivanSays, DEALER, doubtOf } from './relic/words.js';
 import { createDay, rankOf, RULE, tryOut } from './relic/rules.js';
 import { loadMade } from './relic/made.js';
 import { createShop } from './relic/shop.js';
@@ -222,7 +223,7 @@ async function customer() {
   say('buyer', doubtOf(d.who, d.good)).then(() => { if (S.stage === 'doubt') D.hurry(); });
   const tone = await reply; if (tone && line) hush();
   S.stage = 'telling'; const v2 = tone ? D.answer(tone) : -1;
-  shop.look('dealer'); await say('dealer', tone ? d.answers.find((a) => a.tone === tone).line : IVAN.silent); await takes(v2);
+  shop.look('dealer'); await say('dealer', tone ? d.answers.find((a) => a.tone === tone).line : ivanSays('silent')); await takes(v2);
   let end = null;
   for (let first = true; ; first = false) {
     shop.look('close'); S.stage = 'price'; $('say').hidden = true; d.left = first ? RULE.haggle : RULE.again; end = await haggle(first); drag = null;
@@ -237,7 +238,7 @@ async function customer() {
   await say('buyer', PEOPLE[d.who][sold ? 'sold' : 'walk']);
   if (sold) shop.show(null);
   const leaving = shop.leave();
-  if (!gone && (end.best || !sold || D.at === 0)) { await pause(0.5); if (!gone) { shop.look('dealer'); if (end.best) shop.act(shop.dealer, 'happy', { secs: 3 }); await say('dealer', end.best ? IVAN.best : sold ? IVAN.sold : IVAN.lost); } }
+  if (!gone && (end.best || !sold || D.at === 0)) { await pause(0.5); if (!gone) { shop.look('dealer'); if (end.best) shop.act(shop.dealer, 'happy', { secs: 3 }); await say('dealer', end.best ? ivanSays('best') : sold ? ivanSays('sold') : ivanSays('lost')); } }
   await next; $('say').hidden = true; dock(el('p', { textContent: 'The door opens…' })); await leaving;
 }
 async function build(first) { // the next customer, ready to walk in
@@ -258,13 +259,13 @@ async function open() { // before a day: Ivan behind his counter
 }
 async function play() {
   S.games++; $('card').hidden = true; if (!S.trying) full(true);
-  if (!S.trying) { dock(el('p', { textContent: `${RULE.count} customers today.` })); S.stage = 'open'; shop.look('dealer'); shop.act(shop.dealer, 'happy', { secs: 2.6 }); await say('dealer', IVAN.open); }
+  if (!S.trying) { dock(el('p', { textContent: `${RULE.count} customers today.` })); S.stage = 'open'; shop.look('dealer'); shop.act(shop.dealer, 'happy', { secs: 2.6 }); await say('dealer', ivanSays('open')); }
   for (let on = true; on;) { shop.buyer.place.visible = shop.buyer.highlights.visible = true; await customer(); S.stage = 'load'; shop.look('dealer'); on = await build(); }
   over();
 }
 function over() {
   if (S.trying) { S.stage = 'end'; shop.set({ buyer: null }); shop.show(null); shop.look('title'); $('say').hidden = true; dock(el('p', { textContent: 'That was your own deal. It counts only in a real day.' }), el('div', { className: 'two' }, button('Workshop', 'workshop', workshop, false), button('Try again', 'again', again))); return; }
-  S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? IVAN.close : IVAN.lost).then(() => { $('say').hidden = true; }); $('say').hidden = true;
+  S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? ivanSays('close') : ivanSays('lost')).then(() => { $('say').hidden = true; }); $('say').hidden = true;
   const board = el('div', { id: 'board' }, ...r.board.slice(0, 5).map((b, i) => el('div', { className: r.rank === i + 1 ? 'me' : '' }, el('span', { textContent: i + 1 }), el('span', { textContent: b.detail }), cash(b.score))));
   $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big' }, coin(), el('span', { className: 'pt-grad', textContent: money(D.total) })), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
   const best = D.sales.filter((s) => s.sold).sort((a, b) => b.price - a.price)[0], n = D.sales.filter((s) => s.best).length;
