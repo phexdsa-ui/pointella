@@ -185,6 +185,12 @@ try {
     await sizes(`Character designer, ${tab}`, boxesApart);
   }
 
+  section('Ship designer');
+  for (const tab of ['build', 'shape', 'paint', 'test']) {
+    check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
+    await sizes(`Ship designer, ${tab}`, boxesApart);
+  }
+
   section('Face tool');
   for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
     check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));

@@ -256,6 +256,8 @@ draft" (a ball broken open with a lit city inside), and to the nine finished shi
 | Orb destroyer (`orb-destroyer`) | a small ball behind a long gun of rods that runs through a ring | `models/orb-destroyer/` |
 | Orb dart (`orb-dart`) | an open upright ring with a beam through it, the rods behind | `models/orb-dart/` |
 
+Its shapes are in `src/ships/parts/shapes.js`, and the [Ship designer](ship-designer.md) builds new ships from the same pieces.
+
 These are the first ships built by code: `node tools/model-kit/spheres.mjs --modules <node_modules> src/ships/models` makes all nine
 again, with their colour, relief and metal textures ([model-kit.md](model-kit.md)). A ball stays round, rods stay straight, and a ship
 is 1 to 2.5 MB. Their only light (city streets, engine floors, a few lamps) is the team colour. Never a round dish or circle on a

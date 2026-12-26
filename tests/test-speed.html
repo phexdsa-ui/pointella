@@ -39,6 +39,7 @@ const OPEN = {
   buildings: ['builds.html?build=station', (w) => w.__builds.build === 'station'],
   face: ['face.html?who=mechanic&tab=moods', (w) => w.__face.ready],
   designer: ['designer.html?who=punk-man&gear=blade,jet&tab=place', (w) => w.__designer.ready],
+  shipyard: ['ship-designer.html?ship=heron&tab=test&fly=1', (w) => w.__shipyard.ready],
   talk: ['talk.html?who=mechanic&view=textured&talk=1&voice=0', (w) => w.__talk.ready && w.__talk.textured],
   fight: ['fight.html?', (w) => !w.__fight.loading && w.__fight.frames > 3],
   scene: ['scene.html?seed=3&ships=3&full=0&voice=0&fs=0&left=mechanic&right=captain', (w) => w.__scene.ready && w.__scene.frames > 3 && w.__scene.people.left?.frames > 3 && w.__scene.people.right?.frames > 3],

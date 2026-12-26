@@ -15,7 +15,7 @@ direction was found and typed by hand.
 | `tools/model-kit/tip.mjs` | paints everything ahead of a point as polished silver, for a steel spike that came black |
 | `tools/model-kit/roll.mjs` | rolls a finished model about its long axis, for one whose mirror plane `finish.mjs` took wrong; prints which way it spreads |
 | `tools/model-kit/relic.mjs` | finishes the Relic fleet's raw models: bronze over gunmetal, and lamps built as shapes of their own, for lights the generator tears or loses ([ships.md](ships.md)) |
-| `tools/model-kit/spheres.mjs` | builds the Orb fleet's nine ships by code, no picture and no Sogni: for shapes made of balls, rings and rods ([ships.md](ships.md)) |
+| `tools/model-kit/spheres.mjs` | builds the Orb fleet's nine ships by code, no picture and no Sogni: for shapes made of balls, rings and rods ([ships.md](ships.md)); with `--design` it writes the finished models of a ship from the Ship designer ([ship-designer.md](ship-designer.md)) |
 | `tools/model-kit/skin.mjs` | the Reef fleet's skin, used by `finish.mjs --skin`; test: `tests/test-model-kit.html` |
 | `tools/model-kit/geometry.mjs` | the maths; test: `tests/test-model-kit.html` |
 | `src/chars/gear/bake-piece.mjs` | the same step for a gear piece, which hangs on a body ([gear.md](gear.md)) |

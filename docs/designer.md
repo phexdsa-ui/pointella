@@ -5,7 +5,7 @@ hand holds a thing, and to see where something goes through the body. It changes
 
 **Phex** (2026-12-26): "could we also solve the issues with weapons going through heads ... aka make our own full scale tool out
 of it and an äquivalent for a ship designer?" The weapon fix came first ([gear.md](gear.md#never-through-the-head)), then this
-page, then the ship designer. It started after the engine: "we better do it after the generalisation of the core is finished".
+page, then the ship designer ([ship-designer.md](ship-designer.md)). It started after the engine: "we better do it after the generalisation of the core is finished".
 What is not in quotes is a **choice** made while building.
 
 ## What is there
