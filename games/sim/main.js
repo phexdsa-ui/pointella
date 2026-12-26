@@ -12,6 +12,7 @@ import { createFightPage } from '../lms/fight-page.js';
 import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
 import { resultBoard } from './result.js';
 import { createSlider, logScale } from './slider.js';
+import { EFFECTS } from '../lms/fight-extra.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TEST = q.has('test'), KEEP = 'lms.sim', STEP = 0.05;
 const ALL = TEAMS.flatMap((_, team) => TEAM_FLEETS[team].map((ships) => ({ team, ships })));
@@ -36,9 +37,10 @@ const fineText = () => { const d = details(), pc = (v) => `${Math.round(v * 100)
 const pictureOf = (team, ships) => new URL(`../lms/factions/${fleetPicture(team, ships)}`, import.meta.url).href;
 function button(cls, html, run, title = '') { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.addEventListener('click', () => { run(b); paint(); }); return b; }
 const lit = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
-// Whole faction (Phex, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "add a whole faction switch to the first side in each
-// selection"): each side has its own switch in its slot; looks only, off to begin with (choice)
+// All factions (Phex, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "add a whole faction switch to the first side in each
+// selection", "all factions means i.e. Orb + Reef + Gravity"): each side has its own switch in its slot, on: it flies all three factions of its colour; looks only, off to begin with (choice)
 const whole = (team) => !!sides.find((s) => s.team === team)?.whole, allWhole = (on) => sides.every((s) => s.whole === on);
+const wings = (s) => (s.whole ? [s.ships, ...TEAM_FLEETS[s.team].filter((q) => q !== s.ships)] : [s.ships]), nameOf = (s) => wings(s).map((q) => FLEETS[q].name).join(' + ');   // whose ships it flies
 const whoIs = (i) => (!i ? 'You' : sides.length > 2 ? `Rival ${i}` : 'Rival'), fleets = (n) => `${n} fleet${n > 1 ? 's' : ''}`;
 const scale = logScale(SIZES.at(-1).v);
 
@@ -61,7 +63,7 @@ function cards() {
   slots = sides.map((_, i) => {
     const el = document.createElement('div'); el.className = 'slot'; el.dataset.side = i;
     const open = button('open', '<span class="who"></span><img alt=""><span class="name"></span>', () => page(i)), s = createSlider({ label: 'Fleets', ...scale, onInput: (v) => { resize(sides[i], v); paint(); } }), k = Object.assign(document.createElement('b'), { className: 'k' }), row = document.createElement('div'); row.className = 'q'; row.append(s.el, k);
-    const crew = button('crew', '<i class="disc"><i class="ti" data-ic="group"></i></i>Whole<br>faction', () => { sides[i].whole = !sides[i].whole; }, 'Whole faction: its fleets fly all kinds of its ships, and a mothership leads them'); el.append(open, crew, row); if (i && sides.length > 2) { const x = button('out', '<i class="ti" data-ic="close"></i>', () => { sides.splice(i, 1); tidy(); cards(); }, 'Take this side out'); el.append(x); }
+    const crew = button('crew', '<i class="disc"><i class="ti" data-ic="group"></i></i>All<br>factions', () => { sides[i].whole = !sides[i].whole; }, 'All factions: this side flies all three of its colour together, and a mothership leads them'); el.append(open, crew, row); if (i && sides.length > 2) { const x = button('out', '<i class="ti" data-ic="close"></i>', () => { sides.splice(i, 1); tidy(); cards(); }, 'Take this side out'); el.append(x); }
     return { el, open, crew, s, k };
   });
   const free = Array.from({ length: MAX_SIDES - sides.length }, () => button('slot add', '<span class="plus">+</span>Add a side', () => {   // a colour nobody flies yet, as many fleets as you
@@ -86,16 +88,30 @@ for (const f of FLAG_CHOICES) choice('flags', f === 'mix' ? 'modifier' : f, f ==
 const hpS = createSlider({ label: 'Hit points', marks: HP.map((v) => ({ v, word: `${v}x` })), ...logScale(HP_MAX), onInput: (v) => { hp = v; save(HP_KEEP, v); paintOptions(); } });
 const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG, 'All big'], [HALF, 'Half'], [100, 'All']].map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: setFine });
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
-for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'Whole faction', 'Each fleet flies all kinds of its faction, and a mothership leads each side']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; }, title).dataset.crew = id;
-function options(open, fight = false) { $('options').hidden = !open; $('life').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); fp?.el.classList.toggle('dials', open && fight); paintOptions(); }
+for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'All factions', 'Each side flies all three factions of its colour, and a mothership leads it']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; if (fine && fp.isOpen) finer(); }, title).dataset.crew = id;
+// Effects: the extra ones of the fight (../lms/fight-extra.js), a round switch each and one slider for all of them; kept on the device.
+// Choices: all on and Medium to begin with; only the simulator has them so far
+const FX_KEEP = 'lms.sim.fx', FX_AT = [[0, 'None'], [50, 'Medium'], [100, 'Max']], fxSet = { amount: 0.5, off: [] };
+try { const v = JSON.parse(had(FX_KEEP)); if (v?.amount >= 0 && v.amount <= 1) fxSet.amount = v.amount; if (Array.isArray(v?.off)) fxSet.off = EFFECTS.map((e) => e.id).filter((id) => v.off.includes(id)); } catch { /* as they come */ }
+const fxS = createSlider({ label: 'Effects', marks: FX_AT.map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: (v) => { fxSet.amount = v / 100; paintEffects(); } });
+$('fxHow').append(fxS.el, fxS.words);
+for (const e of EFFECTS) { const pickOne = document.createElement('button'); pickOne.className = 'pick'; pickOne.dataset.fx = e.id; pickOne.title = e.about; pickOne.innerHTML = `<i class="pt-disc"><i class="ti" data-ic="${e.icon}"></i></i>${e.word}`; pickOne.addEventListener('click', () => { fxSet.off = fxSet.off.includes(e.id) ? fxSet.off.filter((id) => id !== e.id) : [...fxSet.off, e.id]; paintEffects(); }); $('fx').append(pickOne); }
+function paintEffects() {
+  save(FX_KEEP, JSON.stringify(fxSet)); const v = Math.round(fxSet.amount * 100); fxS.set(v); for (const p of $('fx').children) lit(p, !fxSet.off.includes(p.dataset.fx));
+  $('effects').classList.toggle('none', !v); $('fxN').textContent = FX_AT.find(([at]) => at === v)?.[1] ?? `${v}%`;
+}
+function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
+function effectsMenu(open) { if (open) options(false); $('effects').hidden = !open; paintEffects(); dials(); }
+addEventListener('pointerdown', (e) => { if (!$('effects').hidden && !e.target.closest('#effects, .fp-effects')) effectsMenu(false); }, true);   // a tap elsewhere shuts it
+function options(open, fight = false) { if (open) effectsMenu(false); $('options').hidden = !open; $('life').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
 function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
 function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, allWhole(b.dataset.crew === 'all')); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
 $('optKey').addEventListener('click', () => options($('options').hidden));
 addEventListener('pointerdown', (e) => { if (!$('options').hidden && !e.target.closest('#options, .fp-details, #optKey')) options(false); }, true);   // a tap elsewhere shuts it
 let asking = 0;
 async function finer() {   // the finer ships of the sides as they are now; the fight goes on with the light ones until they are here
-  const mine = ++asking, of = sides.length * 8, t0 = performance.now(); let n = 0; const say = () => { if (mine === asking && fine) hint(`Getting the finer ships, ${n} of ${of}`, 1500); }, late = setTimeout(say, 400);
-  const ok = (await Promise.all(sides.map((s) => loadHigh(s.team, s.ships, () => { n++; if (n < of && performance.now() - t0 > 400) say(); })))).every(Boolean); clearTimeout(late);
+  const mine = ++asking, all = sides.flatMap((s) => wings(s).map((q) => [s.team, q])), of = all.length * 8, t0 = performance.now(); let n = 0; const say = () => { if (mine === asking && fine) hint(`Getting the finer ships, ${n} of ${of}`, 1500); }, late = setTimeout(say, 400);
+  const ok = (await Promise.all(all.map(([team, q]) => loadHigh(team, q, () => { n++; if (n < of && performance.now() - t0 > 400) say(); })))).every(Boolean); clearTimeout(late);
   if (mine === asking && fine && !ok) hint('Some finer ships did not load. Are you online? The light ones fly for them', 4000);
 }
 
@@ -103,8 +119,8 @@ function paint() {
   tidy(); save(KEEP, JSON.stringify(sides)); if (slots.length !== sides.length) cards();
   slots.forEach(({ el, open, crew, s: bar, k }, i) => {
     const s = sides[i], n = count(s), src = pictureOf(s.team, s.ships), img = open.querySelector('img'), mix = s.mix === 'mixed' ? '' : `, ${MIXES.find((m) => m.id === s.mix).name}`;
-    el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; open.querySelector('.who').textContent = whoIs(i); open.querySelector('.name').textContent = FLEETS[s.ships].name + mix; k.textContent = n; lit(crew, s.whole); k.classList.toggle('long', n > 999); bar.set(n);
-    open.title = `${whoIs(i)}: ${FLEETS[s.ships].name}, ${fleets(n)}, ${n * RULES.cap} ships${s.whole ? ', whole faction' : ''}`; open.setAttribute('aria-label', open.title);
+    el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; open.querySelector('.who').textContent = whoIs(i); open.querySelector('.name').textContent = nameOf(s) + mix; open.querySelector('.name').classList.toggle('all', s.whole); k.textContent = n; lit(crew, s.whole); k.classList.toggle('long', n > 999); bar.set(n);
+    open.title = `${whoIs(i)}: ${nameOf(s)}, ${fleets(n)}, ${n * RULES.cap} ships`; open.setAttribute('aria-label', open.title);
   });
   paintAll('fleets on every side'); paintOptions();
   if (at < 0) return;
@@ -126,19 +142,20 @@ let seed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6), pace = 
 const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLine').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('hintLine').hidden = true; }, ms); };
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
-  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, title: 'Battle simulator',
+  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
   board: (won) => {
-    const rows = b.sides.map((s, i) => ({ name: FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
+    const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
     return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T }) };
   },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
     { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
     { id: 'details', icon: 'modifier', label: 'Details', title: 'What a fleet is made of, and how many ships are finer ones, downloaded once', run: () => options($('options').hidden, true) },
+    { id: 'effects', icon: 'glow', label: 'Effects', title: 'Which extra effects there are, and how strong', run: () => effectsMenu($('effects').hidden) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
-  onLeave: () => { options(false); $('setup').hidden = false; },
+  onLeave: () => { options(false); effectsMenu(false); $('setup').hidden = false; },
 });
 // how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
 const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
@@ -147,14 +164,14 @@ const fps = createFps({ into: meter, build: VERSION?.app ? `app build ${VERSION.
 // the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
 async function ships(say = false) {
   const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;
-  try { await loadShipArt({ fleetsOnly: true }); await shipArt.all; await Promise.all(sides.map((s) => loadFleet(s.team, s.ships))); } finally { clearInterval(t); }
+  try { await loadShipArt({ fleetsOnly: true }); await shipArt.all; await Promise.all(sides.flatMap((s) => wings(s).map((q) => loadFleet(s.team, q)))); } finally { clearInterval(t); }
   if (shipArt.ready || q.get('ships') === '0') return true;
   hint('The ships did not load. Are you online? They come once, then it plays offline', 5000); return false;
 }
 async function start() {
   $('fightKey').disabled = true;
   const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; options(false); $('setup').hidden = true; await fp.view(b.key);
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; await fp.view(b.key);
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
@@ -176,4 +193,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, whole, details, page };
+if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };
