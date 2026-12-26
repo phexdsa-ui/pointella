@@ -44,6 +44,7 @@ repair, and a web page can't ask for 120 Hz. It is a real slowdown when it stays
 A phone may take a page's graphics memory away, mostly while another app is in front. Without help the picture stays black.
 
 - The frames stop, so a game stands still; the time away is in no frame.
+- A second view on the same page (`quiet`) says nothing, so there is one note at most.
 - After 0.4 s a note says "The picture is coming back…"; after 6 s it offers **Load again** (times and words are choices made while building).
 - When the memory is back, three.js sends models and textures again by itself, and the engine sets the clear colour again, which three.js forgets. What a page once **drew into a texture**
   (surroundings from `PMREMGenerator`, a shadow drawn once) is empty then: the page draws it again in `onBack`. For what polished things mirror, `createSurroundings(stage)` does it: `get(name, scene, blur)` for the
@@ -82,7 +83,8 @@ A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
-| Story scene, the opening | not yet, one at a time |
+| Story scene | on it: the ships' view runs the frames, the two people's views follow its pixels. The scene stands still while the memory is gone |
+| The opening (`games/lms/opening-3d.js`) | on it, drawn by the opening's own frames. While the memory is gone it goes on with the flat ships, as on a phone without WebGL2 |
 | Dice table | last: its own shadows, its second and third view |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 

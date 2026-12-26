@@ -25,6 +25,7 @@ export const CHECKS = [
   onEngine('face', 'Face tool', 'games/face.html'),
   onEngine('talk', 'Talking faces', 'games/talk.html?talk=1'),
   onEngine('fight', 'Staged fight', 'games/fight.html'),
+  onEngine('scene', 'Story scene', 'games/scene.html'),
   onEngine('commander', 'Commander in the Hangar', 'games/lms.html?hangar=commander'),
   onEngine('relic', 'Relic dealer', 'games/relic.html'),
   { id: 'relic', group: 'Games', title: 'Relic dealer', page: 'games/relic.html', steps: ['Tap Play and listen to the first customer.', 'Pick a tale and an answer.', 'Drag up slowly and watch the face, then tap Sell.'], ask: 'Can you read the face, and is it smooth?', gap: 'Relic dealer' },

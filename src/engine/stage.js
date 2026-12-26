@@ -6,12 +6,14 @@
 //     scene     yours, or a new one; cam: a perspective camera, its aspect is kept right
 //     pixels    a dot of the screen has this many each way, fixed (a page's ?px=); left out: the screen's own, 2 at most, and
 //               fewer on a slow phone, never under `least` (0.8)
+//     quiet     says nothing while the picture is lost (a page's second view, or one the page can do without for a while)
 //     options   more for THREE.WebGLRenderer
 //     onSize(w, h, pixels)   after every change of size or pixels: what depends on them (dots' uScale)
 //     onFrame(now, gap)      every frame, ms; not while the picture is lost, and the time it was gone is not in the gap
 //     onLost(), onBack()     the graphics memory went, and is there again. three.js sends models and textures again by itself;
 //                            what the page once drew into a texture (surroundings, shadows drawn once) it draws again in onBack
-//   stage.three, .scene, .cam, .width, .height, .pixels, .lost
+//   stage.three, .scene, .cam, .width, .height, .lost
+//   stage.pixels                     read, or set: a second view follows the first one's (in its onSize)
 //   stage.fit()                      the first size, from then on it follows the host; call it once what onSize uses is there
 //   stage.start()  stage.stop()      the frames (start fits too)
 //   stage.draw(scene, cam)           the scene as it is now; another scene or camera when given (a page with two looks)
@@ -24,7 +26,7 @@ import { createPace } from './pace.js';
 export const MOST = 2, LEAST = 0.8;
 const WAIT = 400, LONG = 6000; // ms without a picture until it says so, and until it offers to load the page again
 
-export function createStage({ canvas, host = canvas.parentElement, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400), pixels = null, least = LEAST, options = {}, onSize, onFrame, onLost, onBack, reload = () => location.reload() } = {}) {
+export function createStage({ canvas, host = canvas.parentElement, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400), pixels = null, least = LEAST, quiet = false, options = {}, onSize, onFrame, onLost, onBack, reload = () => location.reload() } = {}) {
   const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', ...options });
   three.outputColorSpace = THREE.SRGBColorSpace;
   const fixed = Number(pixels) > 0, pace = createPace();
@@ -49,7 +51,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
   // what a person sees meanwhile: nothing for a moment, then a word, then a key that loads the page again
   function tell(on) {
     timers.forEach(clearTimeout); timers = []; note?.remove(); note = null;
-    if (!on) return;
+    if (!on || quiet) return;
     timers.push(setTimeout(() => {
       note = document.createElement('div'); note.className = 'pt-panel'; note.dataset.engine = 'lost'; note.setAttribute('role', 'status');
       note.style.cssText = 'position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 20px;text-align:center';
@@ -68,7 +70,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
   const eye = new ResizeObserver(measure);
   const stage = {
     three, scene, cam,
-    get width() { return w; }, get height() { return h; }, get pixels() { return px; }, get lost() { return lost; },
+    get width() { return w; }, get height() { return h; }, get pixels() { return px; }, set pixels(k) { if (k !== px) { px = k; size(); } }, get lost() { return lost; },
     fit() { eye.observe(host); measure(); },
     start() { stage.fit(); if (!raf) { last = 0; raf = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },

@@ -106,6 +106,9 @@ try {
     check('danger: the pirates are alien ships in 3D', ['pir0', 'pir1'].every((k) => o3.state.lastShips.includes(k)), JSON.stringify(o3.state.lastShips));
     while (op.beat === 'danger' && op.t < 6) op.frame(0.25);
     check('…your fleet comes out: darts in 3D', o3.state.lastShips.filter((k) => k.startsWith('fleet')).length === 7, JSON.stringify(o3.state.lastShips));
+    { const lose = o3.stage.three.getContext().getExtension('WEBGL_lose_context'), errs = op.t; lose.loseContext(); await until(() => o3.stage.lost, 3000); op.frame(0.05);
+      check('the phone takes its graphics memory: the scene goes on with the flat ships, no note over it', !o3.state.lastShips.length && o3.canvas.hidden && op.t > errs && !d.querySelector('[data-engine="lost"]'));
+      lose.restoreContext(); await until(() => !o3.stage.lost, 3000); op.frame(0.05); check('given back: in 3D again', o3.state.lastShips.length > 0 && !o3.canvas.hidden && lit2(o3.canvas) > 0, JSON.stringify(o3.state.lastShips)); }
     // a switch between your system and the galaxy goes through a moment of dark (Phex: "switches nit smooth")
     const fade = () => +getComputedStyle(d.querySelector('.op-fade')).opacity;
     while (op.beat === 'danger' && op.t < 7.85) op.frame(0.05);

@@ -63,7 +63,7 @@ try {
   }
 
   section('the page');
-  frame.src = `../games/talk.html?who=${ids[0]}`;
+  frame.src = `../games/talk.html?who=${ids[0]}&px=${Math.min(2, devicePixelRatio || 1)}`;
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.ready && s().who === ids[0], 120000), s()?.error ?? '');
   check('a pill for every character in the list whose face is measured', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
   check('no pill for the draft faces (their face lines are a first guess): ' + drafts.join(', '), drafts.every((x) => !d().querySelector(`#cast [data-who="${x}"]`)));
