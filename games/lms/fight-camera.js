@@ -29,6 +29,7 @@ export const IDLE = 8;                                  // seconds without a tou
 export const NEAR = 5;                                  // as close as you come: one ship fills the picture
 const TOP = Math.PI / 2, TAP = 44;                      // px round a finger that count as the fleet
 const FOLLOW = { dist: 19, pitch: 0.34, ahead: 0.3 };   // behind a fleet, and how far ahead of it the camera looks, in parts of its distance
+const MOURN = 3.4;                                      // seconds it stays with a fleet that blows up
 const FLY = 2.6;                                        // seconds from one shot to the next
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), soft = (dt, rate) => 1 - Math.exp(-dt * rate);
@@ -116,10 +117,11 @@ export function createFightCamera({ cam, size, world }) {
   const aside = () => { const { width: w, height: h } = size(); return Math.min(0.5, Math.atan(Math.tan(cam.fov * Math.PI / 360) * w / Math.max(1, h)) * 0.75); };
   function chase(dt) {
     const all = world.fleets(); let f = all.find((q) => q.fid === F.fid);
-    if (!f) {   // beaten or gone: the nearest of its group, else of its side
+    if (!f && (F.gone = (F.gone ?? 0) + dt) < MOURN) { look.lerp(last, soft(dt, 3)); return true; }   // it blows up: you see that first (Phex: "that must explode!")
+    if (!f) {   // then the nearest of its group, else of its side
       const by = (list) => list.reduce((a, q) => (!a || q.pos.distanceTo(last) < a.pos.distanceTo(last) ? q : a), null), own = all.filter((q) => q.team === F.team);
       f = by(own.filter((q) => q.group === F.group && F.group != null)) ?? by(own); if (!f) { free(); return false; }
-      F.fid = f.fid; F.group = f.group; F.t = 0;
+      F.fid = f.fid; F.group = f.group; F.t = F.gone = 0;
     }
     F.t += dt; last.copy(f.pos); const k = Math.min(1, F.t / 1.6), rate = 1 + 5 * ease(k);   // it sets off gently
     t1.copy(f.pos);
@@ -169,7 +171,11 @@ export function createFightCamera({ cam, size, world }) {
   function cinema(dt, spin) {
     if (!shot || shot.t >= shot.s) next();
     shot.t += dt; from.yaw += spin * dt; turn(from.look, spin * dt); for (const w of ['yaw', 'line', 'head']) if (shot[w] != null) shot[w] += spin * dt; if (shot.ahead) turn(shot.ahead, spin * dt);
-    if (SHOTS[shot.name].at(shot, Math.min(1, shot.t / shot.s), pose) === false) { next(); SHOTS[shot.name].at(shot, 0, pose); }
+    // the fleet it shows is beaten: the picture stays where it is until that has blown up
+    if (shot.gone == null && shot.on != null && !world.fleets().some((f) => f.fid === shot.on)) shot.gone = 0;
+    if (shot.gone != null) { shot.gone += dt; pose.yaw += spin * dt; turn(pose.look, spin * dt); if (shot.gone > MOURN) next(); }
+    else shot.on = shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid ?? null;
+    if (shot.gone == null && SHOTS[shot.name].at(shot, Math.min(1, shot.t / shot.s), pose) === false) { next(); SHOTS[shot.name].at(shot, 0, pose); }
     const k = ease(Math.min(1, shot.t / FLY));   // from where it was to the shot, which runs already
     look.lerpVectors(from.look, pose.look, k); view.pitch = from.pitch + (pose.pitch - from.pitch) * k; view.dist = view.want = from.dist * (pose.dist / from.dist) ** k; view.yaw = from.yaw + wrap(pose.yaw - from.yaw) * k;
   }

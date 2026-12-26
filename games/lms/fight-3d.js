@@ -235,6 +235,25 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     for (let i = 0; i < 3; i++) fx.smoke(p, e1.copy(v).multiplyScalar(1.5).add(e2.set(rnd(2), rnd(2), rnd(2))), size * (0.7 + Math.random() * 0.6), 1.6 + Math.random() * 1.4, 1);
   }
 
+  // ---------- a beaten fleet blows up (Phex, 2026-12-26: "gets vaporized and just disappears. that must explode!") ----------
+  // One ship after the other within DOOM seconds, from the back to the front, the last one the biggest; until its turn a ship drifts on, smoking
+  const DOOM = 1.7; let doomed = [];
+  function doom(s) {
+    const n = s.at.length, crew = s.crew, order = s.at.map((_, i) => i).sort((a, b) => s.at[b].distanceToSquared(s.flag) - s.at[a].distanceToSquared(s.flag));
+    order.forEach((i, j) => { const { k, len } = crew.kinds[crew.who[i % crew.who.length]]; doomed.push({ k, len, p: s.at[i].clone(), v: (s.v[i] ?? s.way).clone().normalize(), go: s.way.clone().clampLength(0, 6), c: s.c, t: 0.05 + j / Math.max(1, n) * DOOM + Math.random() * 0.12, last: j === n - 1, roll: s.bank, turn: rnd(0.8) }); });
+  }
+  function goDown(dt) {
+    let left = 14;   // so many a frame, the rest a frame later: a big battle loses many fleets at once
+    doomed = doomed.filter((d) => {
+      d.t -= dt; d.p.addScaledVector(d.go, dt); d.roll += d.turn * dt;
+      if (d.t <= 0 && left > 0) { left--; boom(d.p, d.last ? 1.9 : 0.95 + Math.random() * 0.4, d.c, crowd > 0.6 ? 12 : 26); extra.lost(d.p, d.go, d.c); wreck(d.p, d.go, d.len); return false; }
+      const px = d.len * scale.value / Math.max(1, cam.position.distanceTo(d.p)); if (px < FAR.tiny) return true;
+      put(d.k, px > 70 ? 0 : px > 25 ? 1 : 2, d.p, d.v, d.roll, d.len, C2.copy(d.c).multiplyScalar(Math.random() < 0.5 ? 0.2 : 0.8), 0.3); state.ships--;   // it is lost already
+      if (px > 12 && Math.random() < dt * 14) { dot(d.p, V(rnd(1.5), rnd(1.5), rnd(1.5)), FIRE, 0.4, d.len * 0.35, 1, 1); fx.smoke(d.p, zero, d.len * 0.3, 1, 0.8); } return true;
+    });
+    state.doomed = doomed.length;
+  }
+
   // ---------- the fleets ----------
   const COL = TEAMS.map((t) => new THREE.Color(t.color)), colOf = (f) => COL[g.P(f.owner).team] ?? WHITE;
   // the whole battle turns slowly round its middle (the map holds fighting fleets still): every place turns by the same angle, so
@@ -419,6 +438,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     let s = seen.get(f.id);
     if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
     s.heat = (s.heat ?? 0) * Math.exp(-dt * 0.35);   // how much it loses just now: the camera likes it (fight-camera.js)
+    s.fled = f.retreat > 0;   // on its way out by order
     if (inIt !== s.was) { s.was = inIt; if (inIt) s.y = heightOf(f, fight); }
     if (!bandOf.has(f.id)) s.base.lerp(spot(f.x, f.y, s.y, t1), 1 - Math.exp(-dt * 5)); s.used = T; s.c = colOf(f); s.f = f;
     let aim = inIt && f.retreat <= 0 ? targetOf3(f, aimOf(fight, f)) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
@@ -427,7 +447,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85, c); s.heat = (s.heat ?? 0) + 1; extra.lost(p, s.v[s.ships - 1] ?? s.way, s.c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship); }
     // it leaves the line for a pass: its engines full for a moment, and a flash and a ring where there is room for it
     if (s.burn === 1 && dt > 0 && crowd < 0.35) flash(s, c, f); s.burn = Math.max(0, s.burn - dt / 1.3);
-    const boost = s.burn + (g.T < f.boostUntil && !inIt ? 1 : 0), small = LEN[f.type], crew = crewOf(f, col, pick), mark = (s.trail -= dt) <= 0, hurt = inIt ? Math.min(1, (f.dmg ?? 0) / TYPES[f.type].hp) : 0;
+    const boost = s.burn + (g.T < f.boostUntil && !inIt ? 1 : 0), small = LEN[f.type], crew = s.crew = crewOf(f, col, pick), mark = (s.trail -= dt) <= 0, hurt = inIt ? Math.min(1, (f.dmg ?? 0) / TYPES[f.type].hp) : 0;
     if (mark) s.trail = 0.075 + 0.045 * crowd;
     const px = small * scale.value / Math.max(1, cam.position.distanceTo(s.pos)); ball.center.copy(s.pos); const out = !frustum.intersectsSphere(ball), piece = !s.fresh && (out || px < FAR.piece * (s.piece ? 1.15 : 1)); s.piece = piece;
     s.ships = f.ships; s.tail.length = s.spin.length = s.push.length = Math.min(s.at.length, n); s.hi.length = s.at.length = Math.min(s.at.length, n); s.v.length = s.at.length;
@@ -460,13 +480,13 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     if (g.T < g.P(f.owner).fortifyUntil && f.state !== 'home' && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 12) * SPACE.form * k), GOLD, 0.5 + 0.12 * Math.sin(T * 3));   // Fortify: a golden shell
     s.boss = boss; s.bossLen = fl; if (inIt && !hidden && px > 5) extra.power(f, s, { c: s.c, n, dt, on: eff.on, aim: aim ? aimSpot(aim) : null, other: () => secondOf(f, aim), flag: Object.keys(POWERS).find((q) => hasFlag(f, q, g.T)) });
     if (!aim) return back;
-    if (f.flag && (s.big -= dt) <= 0) { s.big = 1.1 + Math.random() * 0.8; for (let i = 0; i < 3; i++) fire(t1.copy(s.flag).addScaledVector(sideV.set(-sin, 0, cos), (i - 1) * 0.9), aim, c, { speed: 52, w: 0.2, len: 2.4, hit: 1.5, trail: true }); }   // its flagship's guns
+    if (f.flag && (s.big -= dt) <= 0) { s.big = 1.1 + Math.random() * 0.8; for (let i = 0; i < 3; i++) fire(t1.copy(s.flag).addScaledVector(sideV.set(-sin, 0, cos), (i - 1) * 0.9), aim, c, { speed: 52, w: 0.2, len: 2.4, hit: 1.5, trail: true }); extra.sound.play('cannon', s.flag); }   // its flagship's guns
     // what it shoots, when its effect says so
     s.t -= dt;
     const any = () => s.at[Math.floor(Math.random() * s.at.length)] ?? s.pos, few = Math.max(1, Math.round(n / 5));
     if (f.type === 'dart') { if (s.t <= 0) { s.t = 0.42 * (1 + 1.2 * crowd); for (let i = 0; i < few; i++) fire(any(), aim, c, { bow: 0.22, dur: 0.7 + Math.random() * 0.4, trail: true, w: 0.09, len: 0.7 }); extra.sound.play('shot', s.pos); } if (Math.random() < dt * 8 * (1 - 0.6 * crowd)) fire(any(), aim, GOLD, { speed: 90, w: 0.045, len: 1.8, hit: 0.3 }); }
     else if (f.type === 'lance') {   // they load, then a volley of beams
-      if (!eff.on) { s.beams = null; s.sang = false; for (let i = 0; i < n; i += 4) if (Math.random() < dt * 30) { const p = t1.copy(s.at[i]).addScaledVector(s.v[i], 0.9), o = V(rnd(), rnd(), rnd()).normalize(); dot(p.clone().addScaledVector(o, 0.9 * eff.k + 0.2), o.multiplyScalar(-2.4), c, 0.35, 0.16 + 0.2 * eff.k); } }
+      if (!eff.on) { s.beams = null; s.sang = false; for (let i = 0; i < n; i += 4) if (Math.random() < dt * 30) { const p = t1.copy(s.at[i]).addScaledVector(s.v[i], 0.9), o = V(rnd(), rnd(), rnd()).normalize(); dot(p.clone().addScaledVector(o, 0.9 * eff.k + 0.2), o.multiplyScalar(-2.4), c, 0.35, 0.16 + 0.2 * eff.k); } if (eff.k < 0.5) s.wound = false; else if (eff.k > CHARGE && !s.wound) { s.wound = true; extra.sound.play('charge', s.pos); } }
       else { if (!s.sang) { s.sang = true; extra.sound.play('beam', s.pos); } s.beams ??= Array.from({ length: Math.max(1, Math.round(n / 3)) }, (_, i) => ({ i: i * 3, to: pointOn(aim) })).filter((b) => b.to && s.at[b.i]);
         const k = Math.sin(Math.min(1, eff.k) * Math.PI) * (0.8 + 0.2 * Math.sin(T * 60));
         for (const b of s.beams) { const p = s.at[b.i]; if (!p) continue; const to = b.to(); state.beams++; dirV.copy(to).sub(p); const l = dirV.length(), m = t1.copy(p).addScaledVector(dirV, 0.5); place(beamMesh, m, dirV, 0.05, 0.05, l, WHITE, k); place(beamMesh, m, dirV, 0.17, 0.17, l, c, k * 0.55); if (Math.random() < dt * 14) { spark(to, c, 0.7); extra.hit(to, p, c, 1.15); } } }
@@ -476,6 +496,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     }
     return back;
   }
+  const CHARGE = 1 - 1.25 / 2.7;   // a Lance loads for 2.7 s (rules.js effectAt), its charge-up sounds for the last 1.25
   const POWERS = { guard: 1, shift: 1, pierce: 1, jam: 1, burst: 1 }, aimSpot = (q) => (q.f ? seen.get(q.f.id)?.pos ?? null : middle0);
   // the second enemy a Burster's hit jumps on to: the nearest other one to its target (the rules take the biggest; a choice, so it is seen)
   function secondOf(f, aim) { const at = aimSpot(aim); if (!aim.f || !at) return null; const mine = teamOf(f); let best = null, least = 40; for (const [id, s] of seen) { if (id === aim.f.id || teamOf(s.f) === mine || !inFight.has(s.f)) continue; const d = s.pos.distanceTo(at); if (d < least) { least = d; best = s.pos; } } return best; }
@@ -570,11 +591,13 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       rank();
       if (monster.m) beast({ ...monster.m, kind: monster.kind }, fight, dt); else if (f3.siege) mothership(f3.siege, fight, dt);
       let closest = 1e9; for (const s of seen.values()) closest = Math.min(closest, cam.position.distanceToSquared(s.pos)); extra.sound.hum(seen.size ? 1 / (1 + closest / 900) : 0);
-      for (const [id, s] of seen) if (s.used !== T) {   // beaten or home: gone in a streak, its flagship stays behind and goes down
-        if (s.f.flag && s.boss >= 0 && !(s.f.retreat > 0)) extra.fall({ k: s.boss, p: s.flag, dir: V(Math.cos(s.a), 0, Math.sin(s.a)), v: s.way, len: s.bossLen, c: s.c, lead: s.bossLen === SPACE.lead });
-        if (s.at.length) for (const p of s.at) { dot(p, zero, s.c, 0.4, 1); for (let i = 0; i < 4; i++) dot(p, V(s.v[0].x, 0.4, s.v[0].z).multiplyScalar(-30 - i * 16), s.c, 0.45, 0.24, 0, 1.2); }
+      for (const [id, s] of seen) if (s.used !== T) {   // beaten: it blows up, its flagship goes down; called back or on its way: gone in a streak
+        const beaten = s.was && !s.fled && s.crew && (s.f.ships <= 0 || s.f.state === 'home' || s.f.order?.kind === 'home'); if (beaten) doom(s);
+        if (beaten && s.f.flag && s.boss >= 0) extra.fall({ k: s.boss, p: s.flag, dir: V(Math.cos(s.a), 0, Math.sin(s.a)), v: s.way, len: s.bossLen, c: s.c, lead: s.bossLen === SPACE.lead });
+        if (!beaten) for (const p of s.at) { dot(p, zero, s.c, 0.4, 1); for (let i = 0; i < 4; i++) dot(p, V(s.v[0].x, 0.4, s.v[0].z).multiplyScalar(-30 - i * 16), s.c, 0.45, 0.24, 0, 1.2); }
         seen.delete(id);
       }
+      goDown(dt);
       bolts = bolts.filter((b) => {
         b.t += dt; const k = Math.min(1, b.t / b.dur), to = b.to(), p = b.from.clone().lerp(to, k).addScaledVector(b.bow, Math.sin(k * Math.PI));
         if (b.trail) dot(p, zero, b.c, 0.4, b.w * 3.4, 0, 0.8);

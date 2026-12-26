@@ -73,3 +73,7 @@ song's credit (title, creator, licence, source, with links) in a speech
 bubble when it starts, as the licences ask. If you share a recording of
 the face singing, credit the song the same way, and do not share NC songs
 commercially or ND songs at all in edited form.
+
+## sounds/
+
+The sounds of the 3D fights, written by the script beside them (`make.py`). Our own work, MIT like the code.
