@@ -53,6 +53,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #go .pt-disc { width: 54px; height: 54px; } #go .pt-disc canvas.di { width: 32px; height: 32px; }
 #go #fightKey { width: 66px; height: 66px; border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #go #fightKey canvas.di { width: 40px; height: 40px; }
 #hintLine { position: fixed; z-index: 30; left: 50%; width: max-content; max-width: calc(100vw - 60px); box-sizing: border-box; text-align: center; margin: 0; bottom: calc(max(8px, var(--in-b)) + 160px); transform: translateX(-50%); padding: 8px 14px; border-radius: 18px; background: rgba(10, 14, 31, .94); font: 500 14px/1.2 var(--font-text); pointer-events: none; }
+/* how much detail: over the keys of the setup and of the fight; the thumb and the dots as in ui/viewer.css */
+#dial { position: fixed; z-index: 31; left: 50%; bottom: calc(max(8px, var(--in-b)) + 98px); transform: translateX(-50%); width: min(320px, calc(100vw - 132px)); box-sizing: border-box; padding: 10px 16px 6px; border-radius: 22px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .96); display: grid; grid-template-columns: auto 1fr; gap: 0 8px; font: 500 13px/1.2 var(--font-text); color: var(--ink-muted); }
+#dial[hidden] { display: none; } #dial:not([hidden]) ~ #hintLine { bottom: calc(max(8px, var(--in-b)) + 184px); } #dial b { font-weight: 500; color: var(--ink); text-align: right; }
+#dial input { grid-column: 1 / 3; -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: transparent; touch-action: none; }
+#dial input::-webkit-slider-runnable-track { height: 4px; background: radial-gradient(circle, var(--dot-soft) 2px, transparent 2.5px) 0 0 / 9px 4px; }
+#dial input::-moz-range-track { height: 4px; background: radial-gradient(circle, var(--dot-soft) 2px, transparent 2.5px) 0 0 / 9px 4px; }
+#dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; border: 0; background: var(--dot); box-shadow: var(--glow-dot); }
+#dial input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--dot); box-shadow: var(--glow-dot); }
 #setup { max-width: 640px; margin: 0 auto; }
 @media (min-height: 800px) and (max-aspect-ratio: 1/1) { .card { height: 188px; } #sides:not([data-n="2"]) .card { height: 91px; } .fac { width: 104px; height: 92px; } .fac img { height: 68px; } #rows { gap: 11px; } #edit { gap: 13px; } }
 @media (max-height: 640px) and (max-aspect-ratio: 1/1) { #setup { gap: 7px; } .card { height: 96px; } .card img { translate: 15px 0; } #sides:not([data-n="2"]) .card { height: 56px; gap: 3px; } #edit { gap: 8px; } }
@@ -79,11 +87,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <span class="lab">Flagships</span>
     <div id="flags" class="strip" role="group" aria-label="Flagships"></div>
   </div>
-  <div id="life"><div>Sides <div id="many" role="group" aria-label="Sides"></div></div><div>Hit points <div id="hps" role="group" aria-label="Hit points"></div></div><div>Quality <div id="fine"></div></div></div>
+  <div id="life"><div>Sides <div id="many" role="group" aria-label="Sides"></div></div><div>Hit points <div id="hps" role="group" aria-label="Hit points"></div></div><div>Details <div id="fine"></div></div></div>
   <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="swap" class="pt-disc" title="Swap: you take the next side's fleets" data-ic="shift"></button></div>
 </div>
 <div id="after"></div>
 <div id="upd" class="ub up"></div>
+<label id="dial" hidden><span>Details</span><b id="dialN"></b><input id="dialIn" type="range" min="0" max="10" step="1" aria-label="Details"></label>
 <p id="hintLine" role="status" hidden></p>
 <script type="module" src="sim/main.js"></script>
 </body>

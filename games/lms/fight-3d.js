@@ -3,16 +3,16 @@
 // where they are round the centre; they shoot at whom the rules let them shoot at, when their effect does, and a ship lost
 // in the game blows up here. Nothing here changes the game. Loaded with three.js only when someone looks.
 //
-//   const f3 = createFight3d({ canvas, host, fleetOf, fine, onLost })   throws without WebGL2
-//                              fine(): Quality is High: ships near the camera are the finer ones (ship-art.js loadHigh), once they are there
+//   const f3 = createFight3d({ canvas, host, fleetOf, details, onLost })   throws without WebGL2
+//                              details(): how many ships may be the finer ones (ship-art.js loadHigh), 0: none; which: rank() below
 //   f3.show(g, fight, me)      another fight: the camera flies in from above, your side on the left
 //   f3.frame(dt, fight, gap)   every frame, gap: ms since the last; fight: that fight now (fights.js), null once it is over: who is left stays
 //   f3.end(kind, team)         it is over: 'monster', it goes down; else that team won and the camera goes with it
 //   f3.look(fid)               the camera turns to that fleet for a few seconds
-//   f3.spots()                 [{ fid, x, y, z }] where each fleet flies (tests)
+//   f3.spots()                 [{ fid, x, y, z, a, out, bx, bz }] where each fleet flies and faces, if it is on a pass, its place in the line (tests)
 //   f3.labels()                [{ fid, pid, ships, team, x, y, near }] each fleet's spot on the screen (CSS px), behind you left out
 //   f3.orbit(dx, dy)  f3.zoom(k)    the camera, px dragged and a factor
-//   f3.stage, f3.state         state for tests: { ships, models, boxes, shots, booms, beams, high: finer ships, k: 0..1 the flight in }; f3.fx: the engines,
+//   f3.stage, f3.state         state for tests: { ships, models, boxes, shots, booms, beams, high: finer ships, highFlags: flagships of them, k: 0..1 the flight in }; f3.fx: the engines,
 //                              thrusters, streaks, smoke and wrecks (fight-fx.js)
 import * as THREE from 'three';
 import { createStage } from '../../src/engine/stage.js';
@@ -27,18 +27,17 @@ import { createFightFx, nozzles } from './fight-fx.js';
 
 // how the map becomes space (choices): a map unit, a fleet's formation, the lengths of a small ship, a flagship, a mothership, a monster
 export const SPACE = Object.freeze({ unit: 0.3, form: 0.2, ship: 1.9, flag: 4.6, ms: 19, monster: 27, kin: 5, seen: 430 });
-// Quality: High (choices): how long a ship is on the screen, in device px, to be drawn in the finest and in the middle mesh of the finer
-// model, and how many of each at most in a frame; the others stay light
-const HIGH = Object.freeze([{ px: 80, room: 50 }, { px: 34, room: 120 }]);
-// ... in a crowd (900 ships and more) as many as ran at 120 fps on Phex's phone among 1,184 ships: 130
-const HIGH_CROWD = 0.24;
+// Details (choices): how long a ship is on the screen, in device px, to be drawn in the finest and in the middle mesh of the finer model;
+// a third of them at most in the finest. A flagship counts double (Phex: "next to the focus point the big ones are worth more details"),
+// but they get at most 0.6 of them, so there are finer ships of every type
+const HIGH = Object.freeze({ px: [80, 24], top: 0.33, flag: 2, flags: 0.6, stay: 1.25 });
 const DOTS = 9000, BOLTS = 420, BEAMS = 160, SHELLS = 24;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const ease = (k) => 1 - (1 - k) ** 3;
 const WHITE = new THREE.Color(1, 1, 1), FIRE = new THREE.Color(1, 0.5, 0.16), GOLD = new THREE.Color(1, 0.8, 0.38);
 
-export function createFight3d({ canvas, host, fleetOf = () => null, fine = () => false, onLost }) {
+export function createFight3d({ canvas, host, fleetOf = () => null, details = () => 0, onLost }) {
   const cam = new THREE.PerspectiveCamera(46, 1, 0.5, 2000);
   const stage = createStage({ canvas, host, cam, options: { alpha: false }, onSize: (w, h, px) => { cam.setViewOffset(w, h, Math.min(50, w * 0.1), 0, w, h);   // the middle a little left: your fleets' sidebar is at the right
      scale.value = h * px / (2 * Math.tan(cam.fov * Math.PI / 360)); }, onLost, onBack: () => { if (g) sky(); } });
@@ -116,11 +115,19 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     }
     return q;
   }
-  const left = [0, 0]; let isFine = false;
-  function finer(k, lod, at, len) {   // which model a ship gets from here
-    if (!isFine || k < 0 || !highShip(k)) return lod;
-    const px = len * scale.value / Math.max(1, cam.position.distanceTo(at)); for (const [i, h] of HIGH.entries()) if (px > h.px && left[i] > 0) { left[i]--; state.high++; return `h${i}`; }
-    return lod;
+  // Which ships are the finer ones: by their size on the screen, twice that for flagships, less the further they are from the middle of
+  // the picture. Ranked over all ships of a frame, for the next one; one that is finer stays it until another is clearly before it.
+  let isFine = false, ranked = [];
+  function finer(k, lod, at, len, was, keep, flag = false) {   // was: 'h0', 'h1' or null, what the last ranking gave it; keep(it) takes the next one
+    if (!isFine || k < 0 || !highShip(k)) { keep(null); return lod; }
+    const px = len * scale.value / Math.max(1, cam.position.distanceTo(at)); e4.copy(at).project(cam);
+    if (e4.z < 1 && Math.abs(e4.x) < 1.15 && Math.abs(e4.y) < 1.15) ranked.push({ px, v: px * (flag ? HIGH.flag : 1) * (was ? HIGH.stay : 1) / (1 + 2.5 * (e4.x * e4.x + e4.y * e4.y)), was, keep, flag }); else keep(null);
+    if (was) { state.high++; if (flag) state.highFlags++; } return was ?? lod;
+  }
+  function rank() {
+    const room = details(), top = Math.round(room * HIGH.top); let n = 0, fine = 0, flags = Math.ceil(room * HIGH.flags); ranked.sort((a, b) => b.v - a.v);
+    for (const q of ranked) { const has = (px, w) => q.px > px * (q.was === w || q.was === 'h0' ? 0.85 : 1); if (n >= room || !has(HIGH.px[1], 'h1') || (q.flag && flags-- <= 0)) { q.keep(null); continue; } n++; if (fine < top && has(HIGH.px[0], 'h0')) { fine++; q.keep('h0'); } else q.keep('h1'); }
+    ranked = [];
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = V();
   function put(k, lod, at, dir, roll, len, tint, wash, beast = null) {
@@ -204,15 +211,16 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
 
   // ---------- the fleets ----------
   const COL = TEAMS.map((t) => new THREE.Color(t.color)), colOf = (f) => COL[g.P(f.owner).team] ?? WHITE;
-  const spot = (x, y, h = 0, to = V()) => to.set((x - centre.x) * SPACE.unit, h, (y - centre.y) * SPACE.unit);
+  // the whole battle turns slowly round its middle (the map holds fighting fleets still): every place turns by the same angle, so
+  // the fleets keep their places to each other
+  let turned = 0, spin = 0;
+  const spot = (x, y, h = 0, to = V()) => { const a = (x - centre.x) * SPACE.unit, b = (y - centre.y) * SPACE.unit, c = Math.cos(turned), s = Math.sin(turned); return to.set(a * c - b * s, h, a * s + b * c); };
   // a fleet's height: people of one side one over the other, a person's own fleets a little apart
   function heightOf(f, fight) {
-    const team = g.P(f.owner).team, on = [...new Set((fight?.units ?? []).filter((u) => g.P(u.owner).team === team).map((u) => u.owner))].sort((a, b) => a - b), i = Math.max(0, on.indexOf(f.owner));
+    const team = g.P(f.owner).team, on = [...new Set((fight?.units ?? []).filter((u) => g.P(u.owner).team === team).map((u) => u.owner))].sort((a, b) => a - b), i = Math.max(0, on.indexOf(f.owner)) % 5;   // five over each other, then from the middle again
+   
     return (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 8 + (f.idx % 2 ? 2.2 : -1.6) + (f.idx - 2) * 0.5;
   }
-  // a Dart on its attack run: a loop from its place to the enemy and back, s 0..1 (wings of four fly together)
-  const loopAt = (from, to, side, s, i, out) => { const a = 0.5 - 0.5 * Math.cos(s * Math.PI * 2), b = Math.sin(s * Math.PI * 2), w = 4 + (i % 5) * 1.3;
-    return out.copy(from).lerp(to, a * 0.86).addScaledVector(side, b * w).addScaledVector(UP, b * (i % 2 ? 1 : -1) * w * 0.55 + a * ((i % 3) - 1) * 2.2); };
   const t1 = V(), t2 = V(), t3 = V(), t3b = V(), dirV = V(), sideV = V();
   const aimAt = (q) => (q?.f ? seen.get(q.f.id) : null);
   function pointOn(q) {   // somewhere on what is shot at, following it
@@ -226,81 +234,98 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     const a = from.clone(), len = a.distanceTo(to()); bolts.push({ from: a, to, bow: o.bow ? V(rnd(), rnd(), rnd()).multiplyScalar(len * o.bow) : zero, t: 0, dur: o.dur ?? len / (o.speed ?? 60), c, w: o.w ?? 0.07, len: o.len ?? 1.4, trail: !!o.trail, hit: o.hit ?? 0.5, last: null });
   }
 
-  // They fly at each other (Phex, 2026-12-25: "more action - fleets engaging each other"). The map holds a fleet still in a
-  // fight; here it charges its target, passes it, turns and comes again, Darts deepest, Wards least. Round a mothership or a
-  // monster it sweeps in arcs. Looks only: who shoots at whom stays the game's. Moves s.pos, answers the way it faces.
-  const DIVE = { dart: 0.95, lance: 0.62, ward: 0.5 }, PACE = { dart: 0.62, lance: 0.42, ward: 0.34 };
-  // in a big fight everybody shoots at the same fleet (the rules pick the biggest); here each flies at one of its own
-  function rival(fight, f, aim) { const foes = fight.units.filter((u) => g.hostile(u.owner, f.owner)); return foes.length > 3 ? foes[(f.id * 7) % foes.length] : aim.f; }
-  function engage(f, s, aim, fx, dt, fight) {
-    s.e += ((aim ? 1 : 0) - s.e) * (1 - Math.exp(-dt * (aim ? 0.9 : 1.6)));
-    const p = t1.copy(s.base), foe = aim?.f ? (seen.get(rival(fight, f, aim).id) ?? seen.get(aim.f.id))?.base : null; s.ph += dt * PACE[f.type] * s.e;
-    if (s.e > 0.01) {
-      const a = Math.sin(s.ph), b = Math.sin(s.ph * 2 + 0.6), up = Math.sin(s.ph * 1.3 + f.idx) * 5;
-      if (foe) {
-        const d = t2.subVectors(foe, s.base), l = Math.max(1, d.length()); sideV.set(-d.z / l, 0, d.x / l);
-        t3.copy(s.base).addScaledVector(d, (0.5 - 0.5 * Math.cos(s.ph)) * DIVE[f.type] + 0.12).addScaledVector(sideV, b * (7 + l * 0.14) * (f.idx % 2 ? 1 : -1)); t3.y += up;
-      } else if (aim) {
-        const r = Math.max(aim.m ? SPACE.monster * 0.62 : SPACE.ms * 0.8, Math.hypot(s.base.x, s.base.z) * (0.9 - 0.25 * b)), w = Math.atan2(s.base.z, s.base.x) + a * 0.9 * (f.idx % 2 ? 1 : -1);
-        t3.set(Math.cos(w) * r, s.base.y + up, Math.sin(w) * r);
-      } else t3.copy(s.pos);
-      p.lerp(t3, s.e);
+  // Moving formations (Phex, 2026-12-26: "the battle is actually too busy now. something like moving formations. sure action needa fleets
+  // engaging too. but at the moment they all fly zig zag"). Every side flies as one, all its fleets the same way, round the middle. Now and
+  // then a fleet leaves the line for a pass: one wide even curve to its enemy, by it, and back to its own place. Looks only: who shoots at
+  // whom stays the game's. Moves s.pos, answers the way it faces.
+  const TURN = 1.2;     // rad a second, the hardest a fleet turns
+  const ORBIT = 0.09;   // rad a second the battle turns
+  const PASS = { dart: { deep: 0.88, s: 13, turn: 0.55 }, lance: { deep: 0.6, s: 17, turn: 0.95 }, ward: { deep: 0.42, s: 20, turn: 0.4 } };   // how far to the enemy, how long, and how far the line faces it
+  const OUT = 0.22;     // that part of a side's fleets is out on a pass at a time; with one or two fleets nearly always one
+  const lines = new Map(), mid = V();
+  // the way a team's line looks at its enemies, on the map: it turns only slowly when fleets come and go
+  function lineUp(fight, dt) {
+    const by = new Map(); for (const u of fight?.units ?? []) { const t = g.P(u.owner).team, q = by.get(t) ?? { x: 0, y: 0, n: 0, out: 0 }; q.x += u.x; q.y += u.y; q.n++; if (seen.get(u.id)?.pass) q.out++; by.set(t, q); }
+    for (const [t, q] of by) {
+      let x = 0, y = 0, n = 0; for (const [o, w] of by) if (o !== t) { x += w.x; y += w.y; n += w.n; } if (!n) { x = fight.x; y = fight.y; n = 1; }
+      const a = Math.atan2(y / n - q.y / q.n, x / n - q.x / q.n), l = lines.get(t); if (!l) lines.set(t, { a, n: q.n, out: q.out });
+      else { l.a += Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)) * (1 - Math.exp(-dt * 0.12)); l.n = q.n; l.out = q.out; }
     }
-    s.pos.lerp(p, 1 - Math.exp(-dt * 4));
-    if (dt > 0) s.way.lerp(t2.subVectors(s.pos, s.was0).divideScalar(dt), 1 - Math.exp(-dt * 4)); s.was0.copy(s.pos);
-    let want = Math.atan2(f.hy, f.hx);
-    if (s.e > 0.15 && Math.hypot(s.way.x, s.way.z) > 1.5) want = Math.atan2(s.way.z, s.way.x);
-    if (aim && f.type === 'lance' && fx.k > 0.55 | fx.on) { const q = foe ? seen.get(aim.f.id).pos : zero; want = Math.atan2(q.z - s.pos.z, q.x - s.pos.x); }   // it turns to its target before the volley
+  }
+  // the enemy a fleet flies at: its own one, the nearest that few others fly at, kept until that one is gone
+  function rival(fight, f, s, aim) {
+    const foes = fight.units.filter((u) => g.hostile(u.owner, f.owner)); if (!foes.length) return null; if (foes.some((u) => u.id === s.foe)) return seen.get(s.foe);
+    const n = new Map(); for (const o of seen.values()) if (o !== s && o.foe != null) n.set(o.foe, (n.get(o.foe) ?? 0) + 1);
+    let best = null, least = 1e9; for (const u of foes) { const w = seen.get(u.id); if (!w) continue; const d = w.base.distanceTo(s.base) + 14 * (n.get(u.id) ?? 0) - (aim.f === u ? 6 : 0); if (d < least) { least = d; best = u.id; } }
+    s.foe = best; return best == null ? null : seen.get(best);
+  }
+  function engage(f, s, aim, dt, fight) {
+    s.e += ((aim ? 1 : 0) - s.e) * (1 - Math.exp(-dt * 0.9));
+    const big = fight?.m || fight?.ms, P = PASS[f.type], line = lines.get(g.P(f.owner).team), face = (line?.a ?? 0) + turned, home = t1.copy(s.base);
+    if (big && s.e > 0.01) { const r = Math.hypot(home.x, home.z), least = (fight.m ? SPACE.monster * 0.62 : SPACE.ms * 0.8) + 2; if (r > 0.1 && r < least) { const k = 1 + (least / r - 1) * s.e; home.x *= k; home.z *= k; } }   // not inside the big one
+    const ahead = face - Math.PI / 2, look = ahead + P.turn; let want = Math.atan2(f.hy, f.hx) + turned, on = 0;   // the battle turns, so forward is across the line to the enemy
+    if (aim && !s.pass && line) {
+      s.rest -= dt; const free = Math.max(1, Math.round(line.n * OUT));
+      if (s.rest <= 0 && line.out < free) { const to = aim.f ? rival(fight, f, s, aim) : null; line.out++; s.pass = { u: 0, foe: aim.f ? s.foe : null, to: V(), s: P.s * Math.max(1, (to?.base ?? mid.set(0, 0, 0)).distanceTo(home) / 45), lift: (f.id % 2 ? 1 : -1) * (big ? 7 : 3.2) }; (to ? s.pass.to.copy(to.base) : mid.set(0, 0, 0)).applyAxisAngle(UP, turned); s.burn = 1; }
+    }
+    if (s.pass) {
+      const q = s.pass; q.u += dt / q.s; const foe = seen.get(q.foe); if (foe) q.to.copy(foe.base).applyAxisAngle(UP, turned);   // (kept as on the map, so it turns along when that one is gone)
+      if (q.u >= 1) { s.pass = null; s.rest = 1 + Math.random() * Math.min(6, line?.n ?? 1); }
+      else {
+        const a = q.u * Math.PI * 2, deep = big && !q.foe ? 0.3 : P.deep, d = t2.copy(q.to).applyAxisAngle(UP, -turned).sub(home), l = Math.max(1, Math.hypot(d.x, d.z)); sideV.set(d.z / l, 0, -d.x / l);
+        home.addScaledVector(d, (0.5 - 0.5 * Math.cos(a)) * deep).addScaledVector(sideV, Math.sin(a) * (3 + l * 0.36)); home.y += Math.sin(a / 2) ** 2 * q.lift; on = Math.min(1, Math.sin(q.u * Math.PI) * 1.8); on *= on * (3 - 2 * on);
+      }
+    }
+    s.pos.lerp(home, 1 - Math.exp(-dt * (s.pass || s.e > 0.05 ? 3 : 5)));
+    if (dt > 0) s.way.lerp(t2.subVectors(s.pos, s.was0).divideScalar(dt), 1 - Math.exp(-dt * 3)); s.was0.copy(s.pos);
+    if (s.e > 0.05 || s.pass) { const v = Math.hypot(s.way.x, s.way.z), k = Math.min(1, v / 3) * on, x = Math.cos(look) * (1 - k) + (v ? s.way.x / v : 0) * k, z = Math.sin(look) * (1 - k) + (v ? s.way.z / v : 0) * k; want = Math.atan2(z, x); }
     return want;
   }
   function flash(s, c, f) {
     const p = e3.copy(f.flag && s.used !== undefined ? s.flag : s.pos); if (!p.lengthSq()) p.copy(s.pos); dot(p, zero, c, 0.3, 5, 0, 0.8); dot(p, zero, WHITE, 0.16, 2.6);
     const cos = Math.cos(s.a), sin = Math.sin(s.a); for (let i = 0; i < 30; i++) { const w = i / 30 * Math.PI * 2; dot(p, V(-sin * Math.cos(w) - cos * 0.5, Math.sin(w), cos * Math.cos(w) - sin * 0.5).multiplyScalar(13), c, 0.6, 0.24, 2.4, 1.2); }
   }
+  // whom a fleet shoots at is the same for all of one side and type: asked once a frame, in a big battle that counts
+  const aims = new Map(); let inFight = new Set();
+  function aimOf(fight, f) { const k = `${g.P(f.owner).team} ${f.type}`; let q = aims.get(k); if (q === undefined) aims.set(k, q = shotAt(g, fight, f)); return q; }
   function fleet(f, fight, dt, lod) {
-    const inIt = !!fight?.units.includes(f), c = colOf(f), pick = fleetOf(f.owner), n = Math.min(f.ships, RULES.cap), col = TEAMS[g.P(f.owner).team].color;
+    const inIt = inFight.has(f), c = colOf(f), pick = fleetOf(f.owner), n = Math.min(f.ships, RULES.cap), col = TEAMS[g.P(f.owner).team].color;
     let s = seen.get(f.id);
-    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, ph: (f.id * 0.618 % 1) * 6.28, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), run: 0, was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0, cos: 1 });
-    if (inIt !== s.was) { s.was = inIt; if (inIt) s.burn = 1; if (inIt) s.y = heightOf(f, fight); }
+    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, rest: (f.id * 0.618 % 1) * 9, pass: null, foe: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
+    if (inIt !== s.was) { s.was = inIt; if (inIt) s.y = heightOf(f, fight); }
     s.base.lerp(spot(f.x, f.y, s.y, t1), 1 - Math.exp(-dt * 5)); s.used = T; s.c = c; s.f = f;
-    const aim = inIt && f.retreat <= 0 ? shotAt(g, fight, f) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
-    const want = engage(f, s, aim, eff, dt, fight);
-    s.a += Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 2.6)); const cos = Math.cos(s.a), sin = Math.sin(s.a);
+    const aim = inIt && f.retreat <= 0 ? aimOf(fight, f) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
+    const want = engage(f, s, aim, dt, fight), was = s.a;
+    s.a += Math.max(-TURN * dt, Math.min(TURN * dt, Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 1.7)))); if (dt > 0) s.bank += (Math.max(-0.7, Math.min(0.7, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3)); const cos = Math.cos(s.a), sin = Math.sin(s.a);
     // ships the game took since the last frame blow up where they were
     for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85, c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship); }
-    // each time it starts at its enemy again: a flash and a ring at its flagship, all engines full for a moment
-    { const cos = Math.cos(s.ph); if (s.e > 0.4 && s.cos < 0.985 && cos >= 0.985) s.burn = 1; s.cos = cos; if (s.burn === 1 && dt > 0) flash(s, c, f); s.burn = Math.max(0, s.burn - dt / 1.3); }
+    // it leaves the line for a pass: its engines full for a moment, and a flash and a ring where there is room for it
+    if (s.burn === 1 && dt > 0 && crowd < 0.35) flash(s, c, f); s.burn = Math.max(0, s.burn - dt / 1.3);
     const boost = s.burn + (g.T < f.boostUntil && !inIt ? 1 : 0), small = SPACE.ship * (f.type === 'ward' ? 1.25 : f.type === 'lance' ? 1.4 : 1), model = fleetShipOf(col, f.type, pick), mark = (s.trail -= dt) <= 0, hurt = inIt ? Math.min(1, (f.dmg ?? 0) / TYPES[f.type].hp) : 0;
     if (mark) s.trail = 0.075 + 0.045 * crowd;
-    s.ships = f.ships; s.tail.length = s.spin.length = s.push.length = Math.min(s.at.length, n); s.at.length = Math.min(s.at.length, n); s.v.length = s.at.length;
-    s.run += ((aim && f.type === 'dart' ? 1 : 0) - s.run) * (1 - Math.exp(-dt * 1.5));
-    const goal = aim?.f ? aimAt(aim)?.pos ?? t2.set(0, 0, 0) : t2.set(0, 0, 0), foe = t3.copy(goal); sideV.set(-sin, 0, cos);
-    if (aim && !aim.f) foe.copy(s.pos).setY(0).normalize().multiplyScalar(-(aim.m ? SPACE.monster : SPACE.ms) * 0.5).setY(s.pos.y * 0.5 + 5);   // past a big one, not through it
+    s.ships = f.ships; s.tail.length = s.spin.length = s.push.length = Math.min(s.at.length, n); s.hi.length = s.at.length = Math.min(s.at.length, n); s.v.length = s.at.length;
+    sideV.set(-sin, 0, cos);
     for (let i = 0; i < n; i++) {
-      const [lx, ly] = formation(f.type, i, n), k = SPACE.form, spin = f.type === 'ward' ? T * 0.12 : 0, fx0 = lx * Math.cos(spin) - ly * Math.sin(spin), fy0 = lx * Math.sin(spin) + ly * Math.cos(spin);
+      const [lx, ly] = formation(f.type, i, n), k = SPACE.form, spin = f.type === 'ward' ? T * 0.05 : 0, fx0 = lx * Math.cos(spin) - ly * Math.sin(spin), fy0 = lx * Math.sin(spin) + ly * Math.cos(spin);
       const want = V(s.pos.x + (fx0 * cos - fy0 * sin) * k, s.pos.y + Math.sin(T * 0.7 + i * 1.9) * 0.22 + ((i * 7) % 5 - 2) * 0.22, s.pos.z + (fx0 * sin + fy0 * cos) * k);
-      let roll = Math.sin(T * 0.6 + i) * 0.06; dirV.set(cos, 0, sin);
-      if (s.run > 0.02) {
-        const sp = T * 0.17 + Math.floor(i / 4) * 0.21 + (i % 4) * 0.012 + f.idx * 0.07, now = loopAt(want, foe, sideV, sp, i, V()), next = loopAt(want, foe, sideV, sp + 0.008, i, V());
-        dirV.lerp(next.sub(now).normalize(), Math.min(1, s.run * 1.4)).normalize(); want.lerp(now, s.run); roll = -Math.sin(sp * Math.PI * 2 + 0.6) * 0.8 * s.run;
-      }
-      const p = s.at[i] ??= want.clone(), old = t2.copy(p); p.lerp(want, 1 - Math.exp(-dt * (s.e > 0.05 ? 3.2 + (i * 7 % 5) * 0.5 : 9)));   // in the fight they string out behind each other
-      if (dt > 0 && s.e > 0.05) { const fly = old.subVectors(p, old).divideScalar(dt), v = fly.length(); if (v > 3) { fly.divideScalar(v); roll += Math.max(-0.9, Math.min(0.9, (dirV.x * fly.z - dirV.z * fly.x) * 1.4)); dirV.lerp(fly, Math.min(0.85, s.e * v / 14) * (f.type === 'lance' && eff.on ? 0.2 : 1)).normalize(); } }
+      dirV.set(cos, 0, sin); const roll = Math.sin(T * 0.6 + i) * 0.05 + s.bank;   // all of a fleet the same way, leaning into its turn
+      const p = s.at[i] ??= want.clone(); p.lerp(want, 1 - Math.exp(-dt * 9));
       const v = s.v[i] ??= dirV.clone(), vx = v.x, vz = v.z; v.lerp(dirV, 1 - Math.exp(-dt * 9)); if (v.lengthSq() < 0.01) v.copy(dirV); v.normalize();
       // how fast it goes and how hard it turns
       const speed = dt > 0 ? t2.subVectors(p, t3b.copy(s.last?.[i] ?? p)).length() / dt : 0; (s.last ??= [])[i] = (s.last[i] ?? V()).copy(p);
-      if (dt > 0) { s.push[i] = (s.push[i] ?? 0) + (Math.min(1, speed / 16) + boost - (s.push[i] ?? 0)) * (1 - Math.exp(-dt * 6)); s.spin[i] = (s.spin[i] ?? 0) + ((vx * v.z - vz * v.x) / dt - (s.spin[i] ?? 0)) * (1 - Math.exp(-dt * 8)); }
-      const look = finer(model, lod, p, small); put(model, look, p, v, roll, small, c, 0.38);
+      if (dt > 0) { s.push[i] = (s.push[i] ?? 0) + (Math.min(1, 0.2 + speed / 15) + boost - (s.push[i] ?? 0)) * (1 - Math.exp(-dt * 6)); s.spin[i] = (s.spin[i] ?? 0) + ((vx * v.z - vz * v.x) / dt - (s.spin[i] ?? 0)) * (1 - Math.exp(-dt * 8)); }
+      const look = finer(model, lod, p, small, s.hi[i], (q) => { s.hi[i] = q; }); put(model, look, p, v, roll, small, c, 0.38);
       engines(model, look, p, v, small, s.push[i] ?? 0, c); thrusters(p, v, small, s.spin[i] ?? 0);
       if (mark) {   // its light streak; the one that is hit now smokes until it goes
-        const was = s.tail[i] ??= p.clone(), far = was.distanceTo(p); if (far > 0.12 && far < 9 && (f.type === 'dart' || crowd < 0.3)) fx.streak(was, p, C.copy(c).multiplyScalar(1 - 0.55 * crowd), f.type === 'dart' ? 0.075 : 0.05, f.type === 'dart' ? 0.95 - 0.35 * crowd : 0.45, 0.075); was.copy(p);
+        const was = s.tail[i] ??= p.clone(), far = was.distanceTo(p); if (far > 0.12 && far < 9 && ((f.type === 'dart' && s.pass) || crowd < 0.3)) fx.streak(was, p, C.copy(c).multiplyScalar(1 - 0.55 * crowd), f.type === 'dart' ? 0.075 : 0.05, f.type === 'dart' ? 0.95 - 0.35 * crowd : 0.45, 0.075); was.copy(p);
         if (i === n - 1 && hurt > 0.25) { fx.smoke(p, zero, small * (0.25 + 0.3 * hurt), 0.9 + hurt, hurt); if (hurt > 0.6) dot(p, V(rnd(3), rnd(3), rnd(3)), GOLD, 0.35, 0.16, 1, 1.4); }
       }
     }
     // the flagship, bigger, behind or in the middle of them
     const [flx] = FLAG_AT[f.type], fo = (flx ? flx - 6 : 0) * SPACE.form; dirV.set(cos, 0, sin);
     s.flag.set(s.pos.x + cos * fo, s.pos.y + 0.9 + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z + sin * fo);
-    const boss = f.flag ? flagshipOf(col, f.flag, pick) : -1; if (f.flag) put(boss, finer(boss, 0, s.flag, SPACE.flag), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.08, SPACE.flag, c, 0.15);
+    const boss = f.flag ? flagshipOf(col, f.flag, pick) : -1, bpx = SPACE.flag * scale.value / Math.max(1, cam.position.distanceTo(s.flag)), bl = state.crowded ? (bpx < 60 ? 2 : bpx < 150 ? 1 : 0) : 0;   // over 1,200 ships also the far flagships are light
+    if (f.flag) put(boss, finer(boss, bl, s.flag, SPACE.flag, s.hiFlag, (q) => { s.hiFlag = q; }, true), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.05 + s.bank * 0.7, SPACE.flag, c, 0.15);
     if (f.flag) { const go = Math.min(1, Math.hypot(s.way.x, s.way.z) / 14) + boost * 0.8; engines(boss, 0, s.flag, dirV, SPACE.flag, go, c); if (mark) { const was = s.wake ??= s.flag.clone(), far = was.distanceTo(s.flag); if (far > 0.1 && far < 9) fx.streak(was, s.flag, c, 0.13, 0.9, 0.075); was.copy(s.flag); } }
     if (f.retreat > 0 && Math.random() < dt * 40) dot(t1.copy(s.pos).add(V(rnd(4), rnd(3), rnd(4))), V(0, 6, 0), WHITE, 0.6, 0.25);
     if (!aim) return;
@@ -308,14 +333,14 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     // what it shoots, when its effect says so
     s.t -= dt;
     const any = () => s.at[Math.floor(Math.random() * s.at.length)] ?? s.pos, few = Math.max(1, Math.round(n / 5));
-    if (f.type === 'dart') { if (s.t <= 0) { s.t = 0.42; for (let i = 0; i < few; i++) fire(any(), aim, c, { bow: 0.22, dur: 0.7 + Math.random() * 0.4, trail: true, w: 0.09, len: 0.7 }); } if (Math.random() < dt * 8) fire(any(), aim, GOLD, { speed: 90, w: 0.045, len: 1.8, hit: 0.3 }); }
+    if (f.type === 'dart') { if (s.t <= 0) { s.t = 0.42 * (1 + 1.2 * crowd); for (let i = 0; i < few; i++) fire(any(), aim, c, { bow: 0.22, dur: 0.7 + Math.random() * 0.4, trail: true, w: 0.09, len: 0.7 }); } if (Math.random() < dt * 8 * (1 - 0.6 * crowd)) fire(any(), aim, GOLD, { speed: 90, w: 0.045, len: 1.8, hit: 0.3 }); }
     else if (f.type === 'lance') {   // they load, then a volley of beams
       if (!eff.on) { s.beams = null; for (let i = 0; i < n; i += 4) if (Math.random() < dt * 30) { const p = t1.copy(s.at[i]).addScaledVector(s.v[i], 0.9), o = V(rnd(), rnd(), rnd()).normalize(); dot(p.clone().addScaledVector(o, 0.9 * eff.k + 0.2), o.multiplyScalar(-2.4), c, 0.35, 0.16 + 0.2 * eff.k); } }
       else { s.beams ??= Array.from({ length: Math.max(1, Math.round(n / 3)) }, (_, i) => ({ i: i * 3, to: pointOn(aim) })).filter((b) => b.to && s.at[b.i]);
         const k = Math.sin(Math.min(1, eff.k) * Math.PI) * (0.8 + 0.2 * Math.sin(T * 60));
         for (const b of s.beams) { const p = s.at[b.i]; if (!p) continue; const to = b.to(); state.beams++; dirV.copy(to).sub(p); const l = dirV.length(), m = t1.copy(p).addScaledVector(dirV, 0.5); place(beamMesh, m, dirV, 0.05, 0.05, l, WHITE, k); place(beamMesh, m, dirV, 0.17, 0.17, l, c, k * 0.55); if (Math.random() < dt * 14) spark(to, c, 0.7); } }
     } else {
-      if (s.t <= 0) { s.t = 0.16; fire(any(), aim, c, { speed: 55, w: 0.08, len: 1.1 }); }
+      if (s.t <= 0) { s.t = 0.16 * (1 + 1.2 * crowd); fire(any(), aim, c, { speed: 55, w: 0.08, len: 1.1 }); }
       if (eff.on && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 9) * SPACE.form * k), c, Math.sin(eff.k * Math.PI) * 0.9);
     }
   }
@@ -354,7 +379,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     if (eye) { const s = seen.get(eye.fid); eye.t -= dt; if (!s || eye.t <= 0) eye = null; else t1.copy(s.pos); }
     look.lerp(t1, state.k ? 1 - Math.exp(-dt * 1.5) : 1);
     state.k = Math.min(1, state.k + dt / 1.8); const k = ease(state.k);
-    if (view.drift) view.yaw += dt * 0.035;
+    view.yaw += dt * (spin + (view.drift ? 0.02 : 0));   // along with the battle, so the sides stay where they are on the screen and the sky goes by
     view.dist += (view.want - view.dist) * (1 - Math.exp(-dt * 8));
     const room = stage.height > stage.width ? Math.min(1.95, 1.05 * stage.height / Math.max(1, stage.width)) : 1;
     const pitch = 1.45 + (view.pitch - 1.45) * k, d = view.dist * room * (2.1 - 1.1 * k), yaw = view.yaw - (1 - k) * 0.9;
@@ -366,26 +391,29 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     show(game, fight, who) {
       g = game; me = who; centre = { x: fight.x, y: fight.y }; seen = new Map(); bolts = []; over = dead = 0; won = msSeen = null; monster = { m: fight.m, dir: V(0, 0, 1), t: 1, burst: 0, gap: 0 };
       if (fight.m) monster.kind = fight.m.kind; f3.siege = fight.ms;
-      eye = null; D.aT.fill(0); fresh = DOTS; fx.clear(); Object.assign(state, { k: 0, shots: 0, booms: 0 });
+      eye = null; D.aT.fill(0); fresh = DOTS; fx.clear(); lines.clear(); turned = spin = 0; ranked = []; Object.assign(state, { k: 0, shots: 0, booms: 0 });
       // from the side of the line between the two biggest sides, yours on the left; upright from behind yours, which fills the height
       const sides = sidesOf(g, fight), mine = g.P(me).team, first = sides.some((s) => s.team === mine) ? mine : sides[0].team, own = fight.units.filter((f) => g.P(f.owner).team === first);
       let x = 0, y = 0; for (const f of own) { x += f.x - fight.x; y += f.y - fight.y; } if (!own.length) { x = -(fight.units[0].x - fight.x); y = -(fight.units[0].y - fight.y); }
       stage.fit(); const a = Math.hypot(x, y) > 1 ? Math.atan2(y, x) : 0;
-      Object.assign(view, { yaw: stage.height > stage.width ? a - 0.2 : a - Math.PI / 2 + 0.25, pitch: stage.height > stage.width ? 0.5 : 0.36, want: fight.m ? 62 : fight.ms ? 54 : 44, drift: 1 }); view.dist = view.want;
+      Object.assign(view, { yaw: stage.height > stage.width ? a - 0.2 : a - Math.PI / 2 + 0.25, pitch: stage.height > stage.width ? 0.5 : 0.36, want: Math.max(fight.m ? 62 : fight.ms ? 54 : 44, Math.max(...fight.units.map((f) => Math.hypot(f.x - fight.x, f.y - fight.y))) * SPACE.unit * (fight.units.length > 20 ? 1.25 : 0.95)), drift: 1 }); view.dist = view.want;
       sky();
     },
     frame(dt, fight, gap = 0) {
       if (!g || stage.lost) return;
       if (fight) { monster.m = fight.m; f3.siege = fight.ms; }   // (online the game can be loaded afresh)
-      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = fine(); for (const [i, h] of HIGH.entries()) left[i] = Math.round(h.room * (1 - HIGH_CROWD * crowd)); Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0 });
+      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details() > 0; Object.assign(state, { ships: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
+      spin += ((fight ? ORBIT : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
       boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
-      const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (fight?.units.includes(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && headed(fight, f)) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
+      inFight = new Set(fight?.units); aims.clear();
+      const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (inFight.has(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && headed(fight, f)) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
       if (over && !monster.m && !f3.siege && near.length) {   // the open battle is over: the camera goes with who is left, the winners first
         const w = near.filter((f) => g.P(f.owner).team === won), q = (w.length ? w : near).reduce((a, b) => (b.ships > a.ships ? b : a)), k = 1 - Math.exp(-dt * 2.5);
         centre.x += (q.x - centre.x) * k; centre.y += (q.y - centre.y) * k;
       }
-      let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 && !isFine ? 1 : 0; crowd = Math.max(0, Math.min(1, (ships - 160) / 740));
+      let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 && !isFine ? 1 : 0; crowd = Math.max(0, Math.min(1, (ships - 160) / 740)); state.crowded = ships > 1200;
       for (const f of near) fleet(f, fight, dt, lod);
+      rank();
       if (monster.m) beast({ ...monster.m, kind: monster.kind }, fight, dt); else if (f3.siege) mothership(f3.siege, fight, dt);
       for (const [id, s] of seen) if (s.used !== T) {   // beaten or home: gone in a streak
         if (s.at.length) for (const p of s.at) { dot(p, zero, s.c, 0.4, 1); for (let i = 0; i < 4; i++) dot(p, V(s.v[0].x, 0.4, s.v[0].z).multiplyScalar(-30 - i * 16), s.c, 0.45, 0.24, 0, 1.2); }
@@ -403,7 +431,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
       send(); fx.send(); camera(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
     },
     end(kind, team = null) { won = team; if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
-    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z })),
+    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z })),
     labels() {
       const out = []; if (!stage.width) return out;
       for (const [fid, s] of seen) { t1.copy(s.pos).setY(s.pos.y + 3.4).project(cam); if (t1.z > 1 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) continue; out.push({ fid, pid: s.f.owner, ships: s.f.ships, team: g.P(s.f.owner).team, x: (t1.x + 1) / 2 * stage.width, y: (1 - t1.y) / 2 * stage.height, near: cam.position.distanceTo(s.pos) }); }
@@ -411,7 +439,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, fine = () =>
     },
     look(fid) { eye = { fid, t: 7 }; view.want = Math.min(view.want, 34); },
     orbit(dx, dy) { view.drift = 0; view.yaw += dx * 0.006; view.pitch = Math.max(-0.5, Math.min(1.45, view.pitch + dy * 0.005)); },
-    zoom(k) { view.want = Math.max(20, Math.min(150, view.want * k)); },
+    zoom(k) { view.want = Math.max(20, Math.min(400, view.want * k)); },
   };
   return f3;
 }

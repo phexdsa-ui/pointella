@@ -68,7 +68,7 @@ Checked by `tests/test-lms-fleets.html` and `server/test/lms.test.js`.
   512 px texture: about 0.2 MB, all twenty about 4.5 MB. A fleet's
   ship, the hauler and the raider get 2,400, 700 and 220 triangles and 256 px:
   under 0.1 MB each. All but the motherships load after those. The app downloads them once ([resources.md](../resources.md)).
-  Redo them when a model changes, also the finer ones of the simulator's Quality: High (`game.mjs --high src/ships/game-high 1024 <ids>`:
+  Redo them when a model changes, also the finer ones of the simulator's Details slider (`game.mjs --high src/ships/game-high 1024 <ids>`:
   about 14,000, 5,000 and 1,400 triangles, 1024 px; [battles.md](battles.md#the-battle-simulator)).
 - **Drawing.** `games/lms/ship-art.js` draws them with plain WebGL2, no 3D
   library. The mesh goes by the size on screen. All of a frame's ships go on

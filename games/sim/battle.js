@@ -2,11 +2,10 @@
 // by Last Man Standing's own rules (games/lms/rules.js) on an empty map. No DOM.
 //
 //   SIZES                      Duel, Skirmish, Battle, Mass battle: { id, name, n: { dart, lance, ward } } fleets a side
-//   maxFor(sides)              the most fleets a side can have with that many sides: 30, 20, 15, so never over 1,200 ships
+//   massFor(sides)             a side's fleets in the preset Mass battle: 30, 20, 15, so 1,200 ships in all; by hand it can be more
 //   side = { team, ships, flag, n: { dart, lance, ward } }    flag: a flagship's modifier, or 'mix' (all five in turn)
 //   count(side)                its fleets
-//   clean(side, was, max)      a side put right (from storage, from a link): 1 to max fleets, ships its colour may fly; too many
-//                              fleets: fewer of each type, in the same shares
+//   clean(side, was)           a side put right (from storage, from a link): at least one fleet, ships its colour may fly
 //   apart(sides)               each side its own colour: one that has an earlier side's gets a free one
 //   MIXES                      what a side's fleets are made of: { id, name, icon, of: { dart, lance, ward } } shares
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
@@ -18,8 +17,8 @@ import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
 import { FLEETS, fleetOk, TEAM_FLEETS } from '../lms/fleets.js';
 import { fightsOf } from '../lms/fights.js';
 
-export const MAX_FLEETS = 30, MAX_SIDES = 4, PER = 5;   // four: the game has four colours, all each other's enemies (Phex, 2026-12-25: "can we rander 4 factions")
-export const maxFor = (sides) => Math.min(MAX_FLEETS, Math.floor(2 * MAX_FLEETS / sides));
+export const MASS = 30, MAX_N = 999, MAX_SIDES = 4, PER = 5;   // four: the game has four colours, all each other's enemies (Phex, 2026-12-25: "can we rander 4 factions")
+export const massFor = (sides) => Math.min(MASS, Math.floor(2 * MASS / sides));   // the preset only (Phex, 2026-12-26: "you limited it with the preset numbers", "simply dont limit it"); MAX_N of a type is what the row has room to write
 const N = (dart, lance, ward) => Object.freeze({ dart, lance, ward });
 export const SIZES = Object.freeze([{ id: 'duel', name: 'Duel', n: N(1, 0, 0) }, { id: 'skirmish', name: 'Skirmish', n: N(1, 1, 1) }, { id: 'battle', name: 'Battle', n: N(4, 3, 3) }, { id: 'mass', name: 'Mass battle', n: N(10, 10, 10) }]);
 export const MIXES = Object.freeze([{ id: 'mixed', name: 'Mixed', icon: 'modifier', of: N(1, 1, 1) }, { id: 'darts', name: 'Darts', icon: 'dart', of: N(1, 0, 0) }, { id: 'lances', name: 'Lances', icon: 'lance', of: N(0, 1, 0) }, { id: 'wards', name: 'Wards', icon: 'ward', of: N(0, 0, 1) }]);
@@ -34,12 +33,10 @@ export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
 
-export function clean(side, was, max = MAX_FLEETS) {
+export function clean(side, was) {
   const team = Number.isInteger(side?.team) && TEAM_FLEETS[side.team] ? side.team : was.team, n = {};
-  for (const t of TYPE_IDS) n[t] = Math.max(0, Math.min(999, Math.floor(Number(side?.n?.[t] ?? was.n[t])) || 0));
-  const all = count({ n });
-  if (!all) n.dart = 1;
-  if (all > max) { let left = max; const had = TYPE_IDS.filter((t) => n[t] > 0); for (const t of had) left -= n[t] = Math.floor(n[t] * max / all); for (const t of had) if (left > 0) { n[t]++; left--; } }
+  for (const t of TYPE_IDS) n[t] = Math.max(0, Math.min(MAX_N, Math.floor(Number(side?.n?.[t] ?? was.n[t])) || 0));
+  if (!count({ n })) n.dart = 1;
   return { team, ships: fleetOk(team, side?.ships) ? side.ships : TEAM_FLEETS[team][0], flag: FLAG_CHOICES.includes(side?.flag) ? side.flag : 'mix', n };
 }
 export function apart(sides) {
@@ -61,14 +58,17 @@ export function createBattle(sides, seed = 1, hp = 1) {
     const mine = g.players.filter((_, k) => people[k] === i), kinds = [], left = { ...s.n };
     while (kinds.length < count(s)) for (const t of TYPE_IDS) if (left[t]-- > 0) kinds.push(t);   // mixed over the people
     // round the middle, side 0 on the left: (ux, uy) from the middle to this side, its ranks across that
-    const a = Math.PI + i * 2 * Math.PI / sides.length, ux = Math.cos(a), uy = Math.sin(a), near = sides.length > 2 ? 46 : 34, list = [], spot = (out, across) => ({ x: ux * out - uy * across, y: uy * out + ux * across });
+    const a = Math.PI + i * 2 * Math.PI / sides.length, ux = Math.cos(a), uy = Math.sin(a), list = [], spot = (out, across) => ({ x: ux * out - uy * across, y: uy * out + ux * across });
+    // up to six people side by side; more: five over each other (fight-3d.js heightOf), those stacks in a block a bit wider than deep
+    const many = mine.length > 6, stacks = many ? Math.ceil(mine.length / 5) : mine.length, wide = many ? Math.ceil(Math.sqrt(stacks * 2)) : stacks, near = sides.length > 2 ? Math.max(46, wide * 17 + 12) : 34;
     mine.forEach((p, k) => {
+      const at = many ? Math.floor(k / 5) : k, row = Math.floor(at / wide), across = (at % wide - (wide - 1) / 2) * 34;
       Object.assign(p, spot(g.R * 0.8, (k - (mine.length - 1) / 2) * 260), { shieldOn: false });
       p.fleets.forEach((f, j) => {
         const type = kinds[k * PER + j];
         Object.assign(f, { x: p.x, y: p.y }); if (!type) { f.ships = 0; return; }
         // in ranks, all of them near enough to be in it from the first moment
-        Object.assign(f, { type, flag: s.flag === 'mix' ? FLAG_IDS[(k + j) % FLAG_IDS.length] : s.flag, ships: RULES.cap, start: RULES.cap, state: 'hold', order: null, path: null, ...spot(near + j * 24, (k - (mine.length - 1) / 2) * 34 + (j % 2 ? 9 : -9)), hx: -ux, hy: -uy });
+        Object.assign(f, { type, flag: s.flag === 'mix' ? FLAG_IDS[(k + j) % FLAG_IDS.length] : s.flag, ships: RULES.cap, start: RULES.cap, state: 'hold', order: null, path: null, ...spot(near + row * 128 + j * 24, across + (j % 2 ? 9 : -9)), hx: -ux, hy: -uy });
         list.push(f);
       });
     });
@@ -77,9 +77,11 @@ export function createBattle(sides, seed = 1, hp = 1) {
   // the first of two sides start it, right in the middle; then all the others are near enough to be in it at once
   const spots = own.flat().map((f) => [f, f.x, f.y]);
   for (const [f] of spots) if (f !== own[0][0] && f !== own[1][0]) { f.x = 0; f.y = g.R * 4 + f.id * 400; }
+  // a fleet joins from RULES.battleR away, so they all come in close, and only then stand where they belong
   own[0][0].x = -34; own[1][0].x = 34; own[0][0].y = own[1][0].y = 0; g.step(0.001);
-  for (const [f, x, y] of spots) Object.assign(f, { x, y });
-  g.step(0.001); g.events.length = 0;
+  for (const [f, x, y] of spots) { const k = Math.min(1, RULES.battleR * 0.8 / Math.hypot(x, y)); Object.assign(f, { x: x * k, y: y * k }); }
+  g.step(0.001); for (const [f, x, y] of spots) Object.assign(f, { x, y });
+  g.events.length = 0;
   const fight = fightsOf(g)[0];
   // in the game fleets come one after the other, so their effects are never in step; without this equal sides always draw
   const last = new Map(), out = new Set();

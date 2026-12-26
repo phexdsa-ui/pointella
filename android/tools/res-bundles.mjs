@@ -25,14 +25,14 @@ export const BUNDLES = {
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
     // the fleets a player can pick besides each team's usual one (games/lms/fleets.js): only the ships that are drawn
     { id: 'map-fleets', title: '', each: true, files: ['orb', 'reef', 'aexes', 'thorn', 'regal', 'relic', 'dusk'].map((id) => `src/ships/game/${id}-*`) },
-    { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the battle simulator's Quality: High, only the factions in the fight
+    { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the battle simulator's the Details slider, only the factions in the fight
     { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
   // the battle simulator: all its ships come with the first one, so it plays offline from then on (its page says how far)
   sim: [
     { id: 'ships', title: '', files: ['src/ships/game/*'] },
-    { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // Quality: High, only the factions in the fight
+    { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the Details slider, only the factions in the fight
   ],
   // the mini-games' own apps (android/games): brawl, race, relic
   ...Object.fromEntries(Object.entries(GAME_APPS).map(([id, A]) => [id, A.bundles])),

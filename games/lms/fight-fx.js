@@ -14,7 +14,7 @@
 //   nozzles(geo)                        where a model's engines are (lightGeometry: nose +z, one long): [{ x, y, z }] one or two
 import * as THREE from 'three';
 
-export const ROOM = Object.freeze({ flames: 3200, streaks: 6000, smoke: 500, wrecks: 160 });
+export const ROOM = Object.freeze({ flames: 12000, streaks: 6000, smoke: 500, wrecks: 160 });
 
 // The light models do not say where their engines are, so it is read off the tail: nothing near the middle there: two, left and right
 export function nozzles(geo) {
