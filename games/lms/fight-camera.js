@@ -10,9 +10,9 @@
 //
 //   const c = createFightCamera({ cam, size, world })
 //     size(): { width, height } CSS px     world: what there is to see, all in the view's own space:
-//       middle(to)     the middle of the fleets        fleets()   [{ fid, pos, a, way, team, group, heat, flag, lead, target }]   lead: with a mothership; target: where the one is it shoots at, or null
+//       middle(to)     the middle of the fleets        fleets()   [{ fid, pos, a, way, team, group, heat, flag, beams, lead, target }]   flag: what its flagship does; beams: it fires them; lead: with a mothership; target: where the one is it shoots at, or null
 //       groups()       [{ id, pos, a, r, out, fid }]     big()      the monster or the mothership in the middle is so wide, else 0
-//       reach()        how far out the groups are
+//       reach()        how far out the groups are       falls()   [{ p, left, age, lead }]   the flagships going down, for so many seconds still; lead: a mothership
 //   c.start({ yaw, pitch, want })       another fight, the flight in begins
 //   c.move(dt, k, spin)                 every frame; k: 0..1 how far the flight in is; spin: rad a second the battle turns
 //   c.hold(n)                           n fingers are on the screen
@@ -30,7 +30,8 @@ export const NEAR = 5;                                  // as close as you come:
 const TOP = Math.PI / 2, TAP = 44;                      // px round a finger that count as the fleet
 const FOLLOW = { dist: 19, pitch: 0.34, ahead: 0.3 };   // behind a fleet, and how far ahead of it the camera looks, in parts of its distance
 const MOURN = 3.4;                                      // seconds it stays with a fleet that blows up
-const FLY = 2.6;                                        // seconds from one shot to the next
+const FLY = [1.6, 3.4];                                 // seconds from one shot to the next, longer the further it is
+const SOON = 1.3, RUSH = 3.5, CLOSE = 28;               // a flagship going down for less than SOON seconds is worth a look, also from a shot that has run RUSH; CLOSE: so near an enemy it is a fight worth seeing
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), soft = (dt, rate) => 1 - Math.exp(-dt * rate);
 const turn = (v, a) => { const c = Math.cos(a), s = Math.sin(a), x = v.x; v.x = x * c - v.z * s; v.z = x * s + v.z * c; };   // the way angles on the map go
@@ -41,7 +42,7 @@ export function createFightCamera({ cam, size, world }) {
   let mode = 'free', flat = false, fingers = 0, idle = 0, home = { yaw: 0, pitch: 0.4, want: 60 }, first = true;
   let tilt = null;                 // { pitch }: it glides to that pitch, until a finger tilts it
   let F = null, depth = null;      // F: the fleet followed { fid, team, group, turned: your own turn on top, t: seconds }; depth: how far the pinched spot is
-  let shot = null, from = null, tried = [], resting = false;   // resting: the result is on the screen, no shots, just slowly round who is left
+  let shot = null, from = null, tried = [], shown = [], resting = false;   // resting: the result is on the screen, no shots, just slowly round who is left
   const wide = (f) => (f?.lead ? 1.45 : 1);   // one with a mothership needs more room
   const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const room = () => { const { width: w, height: h } = size(); return h > w ? Math.min(1.95, 1.05 * h / Math.max(1, w)) : 1; };   // upright the picture is narrow: further away
@@ -144,45 +145,67 @@ export function createFightCamera({ cam, size, world }) {
     q.line += wrap(w.yaw - q.line) * soft(dt, 1.2 * w.sure); q.ahead.lerp(t2.subVectors(t1, at0), soft(dt, 1.6)); q.was = shot.t;
     p.look.copy(at0).add(q.ahead); p.yaw = q.line + q.side * off * aside(); p.dist = far;
   }
+  // Where there is something to see (Phex, 2026-12-26, on giant battles: "the cinematic view needs to pick better targets"): an enemy close
+  // by, more of them round it, ships being lost, a dome, lightning or beams, a mothership; not one shown just now, rather one near than far
+  const POWER = { guard: 1.1, burst: 1.1, pierce: 0.8, jam: 0.7, shift: 0.3 };
+  function action(list, like = () => 1) {
+    const all = world.fleets(), first = [];
+    for (const f of list) { if (!f.target) continue; const gap = f.pos.distanceTo(f.target), w = (0.12 + 1 / (1 + (gap / CLOSE) ** 3)) * (1 + Math.min(2.5, f.heat) * 0.5 + (POWER[f.flag] ?? 0) * 0.6 + (f.beams ? 0.4 : 0) + (f.lead ? 0.4 : 0)) * like(f) * (shown.includes(f.fid) ? 0.25 : 1) / (1 + f.pos.distanceTo(look) / 260); if (w > 0) first.push({ f, w }); }
+    first.sort((a, b) => b.w - a.w); first.length = Math.min(first.length, 48);   // only the best are looked at closer: there may be 1,200
+    for (const q of first) { let foes = 0, mates = 0, least = 1e9; for (const o of all) { if (o === q.f) continue; const d = o.pos.distanceTo(q.f.pos), foe = o.team !== q.f.team; if (foe) least = Math.min(least, d); if (d < CLOSE) { if (foe) foes++; else mates++; } } q.w *= (0.15 + 1.5 / (1 + (least / 20) ** 2)) * (1 + Math.min(5, foes) * 0.3 + Math.min(4, mates) * 0.08); }
+    return best(first, (q) => q.w)?.f ?? null;
+  }
+  const led = () => { const by = new Map(world.fleets().map((f) => [f.fid, f])); return world.groups().map((b) => ({ b, f: by.get(b.fid) })).filter((q) => q.f); };
+  const close = (d) => d / room() ** 0.6;   // near a fleet an upright picture needs less room than one of all of them
+  const either = () => (Math.random() < 0.5 ? 1 : -1);
   const SHOTS = {
     // all of it, turning slowly and coming closer
-    wide: { s: 8, pick: () => ({ far: fit(0.8) }), at: (q, u, p) => { p.look.copy(mid); p.yaw = home.yaw - 0.25 + u * 0.5; p.pitch = clamp(home.pitch + 0.12 - u * 0.14, 0.2, 1); p.dist = q.far * (1.04 - 0.18 * u); } },
+    wide: { s: 8, pick: () => ({ far: fit(0.6) }), at: (q, u, p) => { p.look.copy(mid); p.yaw = home.yaw - 0.25 + u * 0.5; p.pitch = clamp(home.pitch + 0.12 - u * 0.14, 0.2, 1); p.dist = q.far * (1.04 - 0.18 * u); } },
     // along a group, low, up to the fleet that leads it, behind it the one that shoots at
-    along: { s: 9, pick: () => { const g = best(world.groups().filter((b) => b.fid != null), (b) => b.r + (b.out ? 0 : 4)); return g && { gid: g.id, side: Math.random() < 0.5 ? 1 : -1 }; },
-      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 6 * (1 - u)); aim(q, p, spot, b.a, f?.target, (14 + b.r * 0.3) * wide(f), u - 0.5); p.pitch = 0.2 + 0.08 * u; } },
+    along: { s: 9, pick: () => { const l = led(), f = action(l.map((q) => q.f)); return f && { gid: l.find((q) => q.f === f).b.id, side: either() }; },
+      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 6 * (1 - u)); aim(q, p, spot, b.a, f?.target, close((14 + b.r * 0.2) * wide(f)), u - 0.5); p.pitch = 0.2 + 0.08 * u; } },
     // close behind a group on its way to the enemy
-    attack: { s: 8, pick: () => { const g = best(world.groups().filter((b) => b.out && b.fid != null), (b) => b.r); return g && { gid: g.id, side: Math.random() < 0.5 ? 1 : -1 }; },
-      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 3); aim(q, p, spot, b.a, f?.target, (17 + b.r * 0.3) * wide(f), 0.7 - 0.9 * u); p.pitch = 0.26; } },
+    attack: { s: 8, pick: () => { const l = led().filter((q) => q.b.out), f = action(l.map((q) => q.f)); return f && { gid: l.find((q) => q.f === f).b.id, side: either() }; },
+      at: (q, u, p) => { const b = world.groups().find((g) => g.id === q.gid); if (!b) return false; const f = world.fleets().find((o) => o.fid === b.fid); near(b, f, 3); aim(q, p, spot, b.a, f?.target, close((16 + b.r * 0.2) * wide(f)), 0.7 - 0.9 * u); p.pitch = 0.26; } },
     // where the most ships blow up, best a flagship's fleet, and whom it shoots at
-    fire: { s: 7, pick: () => { const f = best(world.fleets().filter((q) => q.heat > 0.4), (q) => q.heat * (q.flag ? 1.6 : 1)); return f && { fid: f.fid, spot: f.pos.clone(), side: Math.random() < 0.5 ? 1 : -1 }; },
-      at: (q, u, p) => { const f = world.fleets().find((o) => o.fid === q.fid); if (f) q.spot.copy(f.pos); aim(q, p, q.spot, f?.a ?? q.head ?? 0, f?.target, (18 - 3 * u) * wide(f), 0.9 * u - 0.4); if (f) q.head = f.a; p.pitch = 0.3 - 0.06 * u; } },
+    fire: { s: 7, pick: () => { const f = action(world.fleets().filter((q) => q.heat > 0.4), (q) => q.heat * (q.flag ? 1.6 : 1)); return f && { fid: f.fid, spot: f.pos.clone(), side: either() }; },
+      at: (q, u, p) => { const f = world.fleets().find((o) => o.fid === q.fid); if (f) q.spot.copy(f.pos); aim(q, p, q.spot, f?.a ?? q.head ?? 0, f?.target, close((17 - 3 * u) * wide(f)), 0.9 * u - 0.4); if (f) q.head = f.a; p.pitch = 0.3 - 0.06 * u; } },
+    // a flagship at work: under its dome, along its lightning or its beams, low and close
+    power: { s: 8, pick: () => { const f = action(world.fleets().filter((q) => q.beams || POWER[q.flag] > 0.5), (q) => 0.3 + (POWER[q.flag] ?? 0) + (q.beams ? 0.5 : 0)); return f && { fid: f.fid, spot: f.pos.clone(), side: either() }; },
+      at: (q, u, p) => { const f = world.fleets().find((o) => o.fid === q.fid); if (f) q.spot.copy(f.pos); aim(q, p, q.spot, f?.a ?? q.head ?? 0, f?.target, close((14 - 2 * u) * wide(f)), 1 - 1.5 * u); if (f) q.head = f.a; p.pitch = 0.14 + 0.12 * u; } },
+    // a flagship goes down: there before it breaks in two, and round it until the smoke is out
+    down: { s: 6, pick: () => { const d = lost(); return d && { fall: d, spot: d.p.clone(), s: d.left + 2.4, yaw: view.yaw, side: either() }; },
+      at: (q, u, p) => { if (world.falls().includes(q.fall)) q.spot.copy(q.fall.p); p.look.copy(q.spot); p.yaw = q.yaw + q.side * (0.2 + 0.6 * u); p.pitch = 0.22 + 0.06 * u; p.dist = close(q.fall.lead ? 24 : 13) * (1 + 0.2 * u); } },
     // the monster or the mothership from below
     big: { s: 8, pick: () => (world.big() ? { yaw: view.yaw } : null), at: (q, u, p) => { p.look.set(0, 0, 0); p.yaw = q.yaw + 0.3 + u * 0.7; p.pitch = 0.1 + 0.16 * u; p.dist = world.big() * (1.5 - 0.2 * u); } },
   };
   const best = (list, worth) => list.reduce((a, q) => (!a || worth(q) * (0.7 + Math.random() * 0.6) > a.w ? { q, w: worth(q) } : a), null)?.q ?? null;
+  const lost = (far = 1e9) => world.falls().filter((d) => d.age < SOON && (d.lead || d.p.distanceTo(look) < far)).reduce((a, d) => { const w = (d.lead ? 5 : 1) / (1 + d.p.distanceTo(look) / 60); return !a || w > a.w ? { d, w } : a; }, null)?.d ?? null;
   const pose = { look: V(), yaw: 0, pitch: 0, dist: 0 };
-  function next() {
-    // all of it first and after every third; else the kind not seen for longest that has something to show, fire before the rest
+  function next(kind = null) {
+    // all of it first and after every fifth; else a flagship going down, else the kind not seen for longest that has something to show, fire before the rest
     const turnOf = (n) => { const i = tried.lastIndexOf(n); return i < 0 ? 99 : tried.length - i; };
-    const names = !tried.length || turnOf('wide') > 3 ? ['wide'] : ['fire', 'attack', 'big', 'along'].filter((n) => n !== tried.at(-1)).sort((a, b) => turnOf(b) - turnOf(a));
+    const names = kind ? [kind] : !tried.length || turnOf('wide') > 5 ? ['wide'] : [...(tried.at(-1) === 'down' ? [] : ['down']), ...['fire', 'power', 'attack', 'big', 'along'].filter((n) => n !== tried.at(-1)).sort((a, b) => turnOf(b) - turnOf(a))];
     for (const n of [...names, 'wide']) { const q = SHOTS[n].pick(); if (!q) continue; shot = { name: n, t: 0, s: SHOTS[n].s, ...q }; tried.push(n); if (tried.length > 12) tried.shift(); break; }
-    from = { look: look.clone(), yaw: view.yaw, pitch: view.pitch, dist: view.dist };
+    const to = shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid; if (to != null) { shown.push(to); if (shown.length > 6) shown.shift(); }
+    from = { look: look.clone(), yaw: view.yaw, pitch: view.pitch, dist: view.dist }; SHOTS[shot.name].at(shot, 0, pose); shot.fly = clamp(1.4 + pose.look.distanceTo(look) / 70, ...FLY);
   }
   function cinema(dt, spin) {
     if (!shot || shot.t >= shot.s) next();
-    shot.t += dt; from.yaw += spin * dt; turn(from.look, spin * dt); for (const w of ['yaw', 'line', 'head']) if (shot[w] != null) shot[w] += spin * dt; if (shot.ahead) turn(shot.ahead, spin * dt);
+    else if (shot.name !== 'down' && shot.gone == null && shot.t > RUSH && tried.at(-2) !== 'down' && lost(shot.name === 'wide' ? 1e9 : 110)) next('down');   // not one after every other
+    shot.t += dt; from.yaw += spin * dt; turn(from.look, spin * dt); for (const w of ['yaw', 'line', 'head']) if (shot[w] != null) shot[w] += spin * dt; if (shot.spot) turn(shot.spot, spin * dt); if (shot.ahead) turn(shot.ahead, spin * dt);
     // the fleet it shows is beaten: the picture stays where it is until that has blown up
     if (shot.gone == null && shot.on != null && !world.fleets().some((f) => f.fid === shot.on)) shot.gone = 0;
     if (shot.gone != null) { shot.gone += dt; pose.yaw += spin * dt; turn(pose.look, spin * dt); if (shot.gone > MOURN) next(); }
     else shot.on = shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid ?? null;
     if (shot.gone == null && SHOTS[shot.name].at(shot, Math.min(1, shot.t / shot.s), pose) === false) { next(); SHOTS[shot.name].at(shot, 0, pose); }
-    const k = ease(Math.min(1, shot.t / FLY));   // from where it was to the shot, which runs already
+    const k = ease(Math.min(1, shot.t / shot.fly));   // from where it was to the shot, which runs already
     look.lerpVectors(from.look, pose.look, k); view.pitch = from.pitch + (pose.pitch - from.pitch) * k; view.dist = view.want = from.dist * (pose.dist / from.dist) ** k; view.yaw = from.yaw + wrap(pose.yaw - from.yaw) * k;
   }
 
   const c = {
-    view, look, auto: true, get mode() { return mode; }, get flat() { return flat; }, get fid() { return F?.fid ?? null; }, get shot() { return shot?.name ?? null; }, get subject() { return mode === 'follow' ? F.fid : mode === 'cinema' && shot && shot.t > FLY ? shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid ?? null : null; }, get idle() { return idle; }, set idle(v) { idle = v; },
-    start(o) { home = { ...o }; Object.assign(view, o, { dist: o.want, drift: 1 }); mode = 'free'; F = shot = from = tilt = depth = null; tried = []; resting = false; fingers = 0; first = true; idle = IDLE - 2; off.set(0, 0, 0); offTo.set(0, 0, 0); if (flat) view.pitch = TOP; },
+    view, look, auto: true, get mode() { return mode; }, get flat() { return flat; }, get fid() { return F?.fid ?? null; }, get shot() { return shot?.name ?? null; }, get subject() { return mode === 'follow' ? F.fid : mode === 'cinema' && shot && shot.t > shot.fly ? shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid ?? null : null; }, get idle() { return idle; }, set idle(v) { idle = v; },
+    start(o) { home = { ...o }; Object.assign(view, o, { dist: o.want, drift: 1 }); mode = 'free'; F = shot = from = tilt = depth = null; tried = []; shown = []; resting = false; fingers = 0; first = true; idle = IDLE - 2; off.set(0, 0, 0); offTo.set(0, 0, 0); if (flat) view.pitch = TOP; },
     move(dt, k = 1, spin = 0) {
       world.middle(t1); if (first) mid.copy(t1); else mid.lerp(t1, soft(dt, 1.5)); first = false;
       home.yaw += spin * dt; view.yaw += spin * dt;   // along with the battle: the sides stay where they are on the screen, the sky goes by

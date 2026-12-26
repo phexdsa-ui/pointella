@@ -216,8 +216,12 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
 
   // ---------- engines, thrusters, smoke, wrecks (fight-fx.js) ----------
   const fx = createFightFx({ scene, time, scale }), JET = new THREE.Color(0.75, 0.88, 1), e1 = V(), e2 = V(), e3 = V(), e4 = V();
-  const extra = createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, crowd: () => crowd, effects });
-  let crowd = 0;   // 0: up to 160 ships .. 1: 900 and more, where all this light would hide the ships (choice)
+  const extra = createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, crowd: (at) => crowdAt(at), effects });
+  // How full it is, 0: up to 160 ships .. 1: 900 and more, where all this light would hide the ships (choice). In a big battle that is so
+  // for what is far away; near the camera only the ships there count, so close by it looks as in a small one (Phex, 2026-12-26, on 4 x 300
+  // fleets: "i dont see all those effects in the sim happening"). crowd: at the fleet that is drawn now
+  const BY = { near: 45, far: 120, few: 500, many: 1600 }; let crowd = 0, whole0 = 0, here = 0;
+  function crowdAt(p) { const k = Math.max(0, Math.min(1, (cam.position.distanceTo(p) - BY.near) / (BY.far - BY.near))); return Math.min(whole0, here + (whole0 - here) * k * k * (3 - 2 * k)); }
   // the flames of a ship at p that flies along v: push 0 (gliding) .. 1 (full) .. 2 (a boost)
   function engines(k, lod, p, v, len, push, c) {
     const q = modelOf(k, lod); q.noz ??= nozzles(q.geo); e1.crossVectors(UP, v).normalize(); e2.crossVectors(v, e1); e4.copy(v).negate();
@@ -246,7 +250,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     let left = 14;   // so many a frame, the rest a frame later: a big battle loses many fleets at once
     doomed = doomed.filter((d) => {
       d.t -= dt; d.p.addScaledVector(d.go, dt); d.roll += d.turn * dt;
-      if (d.t <= 0 && left > 0) { left--; boom(d.p, d.last ? 3 : 1.5 + Math.random() * 0.7, d.c, crowd > 0.6 ? 12 : 26); extra.lost(d.p, d.go, d.c); wreck(d.p, d.go, d.len); return false; }
+      if (d.t <= 0 && left > 0) { left--; boom(d.p, d.last ? 3 : 1.5 + Math.random() * 0.7, d.c, crowdAt(d.p) > 0.6 ? 12 : 26); extra.lost(d.p, d.go, d.c); wreck(d.p, d.go, d.len); return false; }
       const px = d.len * scale.value / Math.max(1, cam.position.distanceTo(d.p)); if (px < FAR.tiny) return true;
       put(d.k, px > 70 ? 0 : px > 25 ? 1 : 2, d.p, d.v, d.roll, d.len, C2.copy(d.c).multiplyScalar(Math.random() < 0.5 ? 0.2 : 0.8), 0.3); state.ships--;   // it is lost already
       if (px > 12 && Math.random() < dt * 14) { dot(d.p, V(rnd(1.5), rnd(1.5), rnd(1.5)), FIRE, 0.4, d.len * 0.35, 1, 1); fx.smoke(d.p, zero, d.len * 0.3, 1, 0.8); } return true;
@@ -325,8 +329,12 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   // comes to meet it. In a small fight every fleet is its own group, where it is on the map. Looks only: who is hit stays the game's.
   const TURN = 1.2;     // rad a second, the hardest a fleet turns; a wide group less
   const ORBIT = 0.09;   // rad a second the battle turns, a big one slower
-  const PASS = { dart: { deep: 0.88, s: 13, turn: 0.55 }, lance: { deep: 0.6, s: 17, turn: 0.95 }, ward: { deep: 0.42, s: 20, turn: 0.4 } };   // how far to the enemy, how long, and how far the line faces it
-  const OUT = 0.24;     // that part of a side's groups starts passes; with one or two nearly always one is out
+  // How each type flies (Phex, 2026-12-26: "fast fleets should show some fast action (obviously formation got to be smart enough)"): Darts
+  // dash in, throw themselves round and dash out, close together and leaning into the curve, and soon go again; Lances come on evenly, Wards
+  // slow and heavy. deep: how far to the enemy, s: how long, turn: how far the line faces it, dash: how much faster between the turns than in
+  // them, tight: how close the group flies on it, rad: rad a second it can turn, lean: how far over, rest: seconds between two
+  const PASS = { dart: { deep: 0.9, s: 7.5, turn: 0.55, dash: 0.45, tight: 0.68, rad: 2.6, lean: 1.15, rest: [0.6, 2.6], roam: 2 }, lance: { deep: 0.6, s: 16, turn: 0.95, dash: 0, tight: 1, rad: TURN, lean: 0.7, rest: [1, 6], roam: 1 }, ward: { deep: 0.42, s: 22, turn: 0.4, dash: 0, tight: 1, rad: 0.9, lean: 0.4, rest: [1, 7], roam: 0.7 } };
+  const OUT = 0.24, DASH = 0.45;     // that part of a side's groups starts passes, of its Darts more; with one or two nearly always one is out
   const lines = new Map(), mid = V(); let bands = [], made = 0;
   // the way a team's line looks at its enemies, on the map: it turns only slowly when fleets come and go
   function lineUp(fight, dt) {
@@ -334,7 +342,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     for (const [t, q] of by) {
       let x = 0, y = 0, n = 0; for (const [o, w] of by) if (o !== t) { x += w.x; y += w.y; n += w.n; } if (!n) { x = fight.x; y = fight.y; n = 1; }
       const own = bands.filter((b) => b.team === t), a = Math.atan2(y / n - q.y / q.n, x / n - q.x / q.n), l = lines.get(t) ?? { a }; lines.set(t, l);
-      l.a += Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)) * (1 - Math.exp(-dt * 0.12)); l.n = own.length; l.out = own.filter((b) => b.pass).length;
+      l.a += Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)) * (1 - Math.exp(-dt * 0.12)); l.n = own.length; l.out = own.filter((b) => b.pass && b.type !== 'dart').length; l.fast = own.filter((b) => b.type === 'dart'); l.dash = l.fast.filter((b) => b.pass).length; l.fast = l.fast.length;
     }
   }
   // Every fleet in the fight has its place in a group and keeps it. One that comes later takes a free place of its type, or starts a group
@@ -371,7 +379,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     b.foe = best?.id ?? null; return best;
   }
   const leave = (b, foe, line, home, big) => {   // off on a pass
-    const P = PASS[b.type]; line.out++; b.pass = { u: 0, foe: foe?.id ?? null, to: V(), s: P.s * Math.max(1, (foe?.base ?? mid.set(0, 0, 0)).distanceTo(b.base) / 45) * (1 + b.r / 90), lift: (b.id % 2 ? 1 : -1) * (big ? 7 : 3.2 + b.r * 0.12), off: b.laid && foe ? (b.r + foe.r) * 0.35 : 0 };
+    const P = PASS[b.type]; if (b.type === 'dart') line.dash++; else line.out++; b.pass = { u: 0, foe: foe?.id ?? null, to: V(), s: P.s * Math.max(1, (foe?.base ?? mid.set(0, 0, 0)).distanceTo(b.base) / 45) * (1 + b.r / 90), lift: (b.id % 2 ? 1 : -1) * (big ? 7 : 3.2 + b.r * 0.12), off: b.laid && foe ? (b.r + foe.r) * 0.35 : 0 };
     if (foe) b.pass.to.copy(foe.base); for (const id of b.who.values()) { const s = seen.get(id); if (s) s.burn = 1; }
   };
   const turnedBy = (v, a, to) => { const c = Math.cos(a), s = Math.sin(a), x = v.x * c - v.z * s, z = v.x * s + v.z * c; return to.set(x, v.y, z); };   // the way angles on the map go
@@ -379,33 +387,35 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     const f = b.lead, big = fight.m || fight.ms, aim = [...b.who.values()].some((id) => g.F(id).retreat <= 0) ? aimOf(fight, f) : null, P = PASS[b.type], line = lines.get(b.team), face = (b.face ?? line?.a ?? 0) + turned;
     if (!b.laid) { const q = seen.get(f.id); if (q) b.base.lerp(spot(f.x, f.y, q.y, t1).applyAxisAngle(UP, turned), b.ready ? 1 - Math.exp(-dt * 5) : 1); }   // b.base is kept as on the map, not turned
     const home = turnedBy(b.base, turned, t1); b.e += ((aim ? 1 : 0) - b.e) * (1 - Math.exp(-dt * 0.9));
-    if (b.laid) { const w = T * 0.16 + b.id * 2.4; home.x += Math.cos(w) * 3.5; home.z += Math.sin(w) * 3.5; home.y += Math.sin(w * 0.7) * 1.8; }   // it never stands quite still
+    if (b.laid) { const w = T * 0.16 * P.roam + b.id * 2.4; home.x += Math.cos(w) * 3.5; home.z += Math.sin(w) * 3.5; home.y += Math.sin(w * 0.7) * 1.8; }   // it never stands quite still
     if (big && b.e > 0.01 && !b.laid) { const r = Math.hypot(home.x, home.z), least = (fight.m ? SPACE.monster * 0.62 : SPACE.ms * 0.8) + 2; if (r > 0.1 && r < least) { const k = 1 + (least / r - 1) * b.e; home.x *= k; home.z *= k; } }   // not inside the big one
     const look = face - Math.PI / 2 + P.turn; let want = b.laid ? look : Math.atan2(f.hy, f.hx) + turned, on = 0;   // the battle turns, so forward is across the line to the enemy
     if (aim && !b.pass && line) {
       b.rest -= dt;
-      if (b.rest <= 0 && line.out < Math.max(1, Math.round(line.n * OUT))) {
+      if (b.rest <= 0 && (b.type === 'dart' ? line.dash < Math.max(1, Math.round(line.fast * DASH)) : line.out < Math.max(1, Math.round((line.n - line.fast) * OUT)))) {
         const foe = aim.f ? rival(b) : null; leave(b, foe, line, home, big);
         if (b.laid && foe && !foe.pass && b.id % 3 && foe.lead) { foe.foe = b.id; leave(foe, b, lines.get(foe.team), home, big); foe.pass.u = -0.03; }   // that one comes to meet it
       }
     }
     if (b.pass) {
       const q = b.pass; q.u += dt / q.s; const foe = q.foe != null ? bands.find((o) => o.id === q.foe) : null; if (foe) q.to.copy(foe.base);
-      if (q.u >= 1) { b.pass = null; b.rest = 1 + Math.random() * Math.min(6, line?.n ?? 1); }
+      if (q.u >= 1) { b.pass = null; b.rest = P.rest[0] + Math.random() * Math.min(P.rest[1], line?.n ?? 1); }
       else if (q.u > 0) {
-        const a = q.u * Math.PI * 2, deep = big && !foe && q.foe == null ? 0.3 : P.deep, d = turnedBy(q.to, turned, t2).sub(home), l = Math.max(1, Math.hypot(d.x, d.z)); sideV.set(d.z / l, 0, -d.x / l); d.multiplyScalar(Math.max(0.3, 1 - q.off / l));
-        home.addScaledVector(d, (0.5 - 0.5 * Math.cos(a)) * deep).addScaledVector(sideV, Math.sin(a) * (3 + l * 0.36)); home.y += Math.sin(a / 2) ** 2 * q.lift; on = Math.min(1, Math.sin(q.u * Math.PI) * 1.8); on *= on * (3 - 2 * on);
+        const a = q.u * Math.PI * 2 - Math.sin(q.u * Math.PI * 4) * 0.5 * P.dash, deep = big && !foe && q.foe == null ? 0.3 : P.deep, d = turnedBy(q.to, turned, t2).sub(home), l = Math.max(1, Math.hypot(d.x, d.z)); sideV.set(d.z / l, 0, -d.x / l); d.multiplyScalar(Math.max(0.3, 1 - q.off / l));
+        home.addScaledVector(d, (0.5 - 0.5 * Math.cos(a)) * deep).addScaledVector(sideV, Math.sin(a) * (3 + l * 0.36)); home.y += Math.sin(a / 2) ** 2 * q.lift; if (P.dash && q.u < 0.42) for (const id of b.who.values()) { const s = seen.get(id); if (s && s.burn > 0) s.burn = Math.max(s.burn, 0.75); }   // its engines stay full until it is there
+        on = Math.min(1, Math.sin(q.u * Math.PI) * 1.8); on *= on * (3 - 2 * on);
       }
     }
     if (!b.ready) { b.pos.copy(home); b.was0.copy(home); b.a = want; b.ready = true; }
-    b.pos.lerp(home, 1 - Math.exp(-dt * (b.pass || b.e > 0.05 ? 3 : 5)));
+    b.pos.lerp(home, 1 - Math.exp(-dt * (P.dash && b.pass ? 5 : b.pass || b.e > 0.05 ? 3 : 5)));
+    b.tight = (b.tight ?? 1) + ((b.pass?.u > 0 && b.pass.u < 0.85 ? P.tight : 1) - (b.tight ?? 1)) * (1 - Math.exp(-dt * 1.6));
     if (dt > 0) b.way.lerp(t2.subVectors(b.pos, b.was0).divideScalar(dt), 1 - Math.exp(-dt * 3)); b.was0.copy(b.pos);
     if (b.e > 0.05 || b.pass) { const v = Math.hypot(b.way.x, b.way.z), k = Math.min(1, v / 3) * on, x = Math.cos(look) * (1 - k) + (v ? b.way.x / v : 0) * k, z = Math.sin(look) * (1 - k) + (v ? b.way.z / v : 0) * k; want = Math.atan2(z, x); }
-    turnTo(b, want, dt, TURN / (1 + b.r * (b.laid ? 0.02 : 0)));
+    turnTo(b, want, dt, P.rad / (1 + b.r * (b.laid ? 0.02 : 0)), P);
   }
-  function turnTo(s, want, dt, most) {
-    const was = s.a; s.a += Math.max(-most * dt, Math.min(most * dt, Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * 1.7))));
-    if (dt > 0) s.bank += (Math.max(-0.7, Math.min(0.7, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3));
+  function turnTo(s, want, dt, most, { lean = 0.7, dash = 0 } = PASS.lance) {
+    const was = s.a; s.a += Math.max(-most * dt, Math.min(most * dt, Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a)) * (1 - Math.exp(-dt * (dash ? 3 : 1.7)))));
+    if (dt > 0) s.bank += (Math.max(-lean, Math.min(lean, -(s.a - was) / dt * 0.9)) - s.bank) * (1 - Math.exp(-dt * 3));
   }
   function moveBands(fight, dt) {
     gather(fight); bandOf.clear(); for (const b of bands) { b.lead = g.F(b.who.values().next().value); for (const [i, id] of b.who) bandOf.set(id, [b, b.at[i]]); }
@@ -415,9 +425,9 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   function follow(f, s, dt) {
     const [b, at] = bandOf.get(f.id) ?? [];
     if (!b) { s.pass = null; s.pos.lerp(s.base, 1 - Math.exp(-dt * 5)); if (dt > 0) s.way.lerp(t2.subVectors(s.pos, s.was0).divideScalar(dt), 1 - Math.exp(-dt * 3)); s.was0.copy(s.pos); turnTo(s, Math.atan2(f.hy, f.hx) + turned, dt, TURN); return; }
-    turnedBy(at, b.a, t1).add(b.pos); if (s.fresh) s.pos.copy(t1);
-    const far = t2.subVectors(t1, s.pos).length(), go = Math.min(far * (1 - Math.exp(-dt * 8)), 45 * dt); if (far > 1e-6) s.pos.addScaledVector(t2, go / far);   // from the map to its place it flies, it doesn't jump
-    s.way.copy(b.way); s.was0.copy(s.pos); s.pass = b.pass; turnTo(s, b.a, dt, TURN * 1.5); if (b.at.length === 1 || s.fresh) { s.a = b.a; s.bank = b.bank; }
+    turnedBy(at, b.a, t1).multiplyScalar(b.tight ?? 1).add(b.pos); if (s.fresh) s.pos.copy(t1);
+    const far = t2.subVectors(t1, s.pos).length(), go = Math.min(far * (1 - Math.exp(-dt * 8)), (b.type === 'dart' ? 75 : 45) * dt); if (far > 1e-6) s.pos.addScaledVector(t2, go / far);   // from the map to its place it flies, it doesn't jump
+    s.way.copy(b.way); s.was0.copy(s.pos); s.pass = b.pass; turnTo(s, b.a, dt, PASS[b.type].rad * 1.5, PASS[b.type]); if (b.at.length === 1 || s.fresh) { s.a = b.a; s.bank = b.bank; }
     turnedBy(at, (b.face ?? 0) - Math.PI / 2, s.base).add(b.base); turnedBy(s.base, turned, s.base);
   }
   function flash(s, c, f) {
@@ -446,7 +456,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     // ships the game took since the last frame blow up where they were
     for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85, c); s.heat = (s.heat ?? 0) + 1; extra.lost(p, s.v[s.ships - 1] ?? s.way, s.c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship); }
     // it leaves the line for a pass: its engines full for a moment, and a flash and a ring where there is room for it
-    if (s.burn === 1 && dt > 0 && crowd < 0.35) flash(s, c, f); s.burn = Math.max(0, s.burn - dt / 1.3);
+    crowd = crowdAt(s.pos); if (s.burn === 1 && dt > 0 && crowd < 0.35) flash(s, c, f); s.burn = Math.max(0, s.burn - dt / 1.3);
     const boost = s.burn + (g.T < f.boostUntil && !inIt ? 1 : 0), small = LEN[f.type], crew = s.crew = crewOf(f, col, pick), mark = (s.trail -= dt) <= 0, hurt = inIt ? Math.min(1, (f.dmg ?? 0) / TYPES[f.type].hp) : 0;
     if (mark) s.trail = 0.075 + 0.045 * crowd;
     const px = small * scale.value / Math.max(1, cam.position.distanceTo(s.pos)); ball.center.copy(s.pos); const out = !frustum.intersectsSphere(ball), piece = !s.fresh && (out || px < FAR.piece * (s.piece ? 1.15 : 1)); s.piece = piece;
@@ -531,7 +541,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   const all = []; let allAt = '';
   function fleetsNow() {   // each fleet in the view, for the camera; once a frame, a big battle has over a thousand
     const key = `${T} ${seen.size} ${opened}`; if (key === allAt) return all; allAt = key; 
-    all.length = 0; for (const [fid, s] of seen) { const b = bandOf.get(fid)?.[0]; all.push({ fid, pos: s.pos, a: s.a, way: s.way, team: g.P(s.f.owner).team, group: b?.id ?? null, heat: s.heat ?? 0, flag: !!s.f.flag, lead: leads.has(fid) && whole(teamOf(s.f)), target: s.prey ? preyAt(s.prey) : null }); }
+    all.length = 0; for (const [fid, s] of seen) { const b = bandOf.get(fid)?.[0]; all.push({ fid, pos: s.pos, a: s.a, way: s.way, team: g.P(s.f.owner).team, group: b?.id ?? null, heat: s.heat ?? 0, flag: s.f.flag || null, beams: s.f.type === 'lance', lead: leads.has(fid) && whole(teamOf(s.f)), target: s.prey ? preyAt(s.prey) : null }); }
     return all;
   }
   const middle0 = V(), preyAt = (q) => (q.fid == null ? middle0 : seen.get(q.fid)?.pos ?? null);
@@ -542,10 +552,10 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     if (had && preyAt(had) && (had.t += dt) < 3) return; s.prey = fid === undefined ? null : { fid, t: 0 };
   }
   const camera = createFightCamera({ cam, size: () => stage, world: {
-    // the middle of the fleets; with a big one in the middle only a part of the way
-    middle(to) { to.set(0, 0, 0); if (seen.size) { for (const s of seen.values()) to.add(s.pos); to.multiplyScalar((monster.m || f3.siege ? 0.4 : 0.85) / seen.size); } return to; },
+    // the middle of the fleets, by their places in the line: it stays calm while fast ones dash about; with a big one in the middle only a part of the way
+    middle(to) { to.set(0, 0, 0); if (seen.size) { for (const s of seen.values()) to.add(s.base); to.multiplyScalar((monster.m || f3.siege ? 0.4 : 0.85) / seen.size); } return to; },
     fleets: fleetsNow, groups: () => bands.filter((b) => b.ready).map((b) => ({ id: b.id, pos: b.pos, a: b.a, r: b.r, out: !!b.pass && b.pass.u > 0.02 && b.pass.u < 0.6, fid: b.lead?.id ?? null })),
-    big: () => (monster?.m ? SPACE.monster : f3.siege ? SPACE.ms : 0), reach: () => reach,
+    big: () => (monster?.m ? SPACE.monster : f3.siege ? SPACE.ms : 0), reach: () => reach, falls: () => extra.falls,
   } });
   const view = camera.view;
   // From straight above ships are small and their colours faint: each fleet has an arrow in its side's colour under it, the way it
@@ -585,9 +595,13 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
         const w = near.filter((f) => g.P(f.owner).team === won), q = (w.length ? w : near).reduce((a, b) => (b.ships > a.ships ? b : a)), k = 1 - Math.exp(-dt * 2.5);
         centre.x += (q.x - centre.x) * k; centre.y += (q.y - centre.y) * k;
       }
-      let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 && !isFine ? 1 : 0; crowd = Math.max(0, Math.min(1, (ships - 160) / 740)); state.crowded = ships > 1200;
+      let ships = 0; for (const f of near) ships += f.ships; const lod = ships > 160 ? 2 : ships > 70 && !isFine ? 1 : 0; whole0 = Math.max(0, Math.min(1, (ships - 160) / 740)); state.crowded = ships > 1200;
       if (litBy !== (extra.sunAt ? 1 : 0)) sky();   // switched on or off
-      moveBands(fight, dt); extra.frame(dt); for (const f of near) fleet(f, fight, dt, lod);
+      moveBands(fight, dt); extra.frame(dt);
+      if (whole0) {   // the nearest first: domes and shells are for them when there are not enough for all
+        let by = 0; const far = new Map(); for (const f of near) { const s = seen.get(f.id), d = s ? cam.position.distanceTo(s.pos) : 1e9; far.set(f, d); if (d < BY.far * 0.6) by += f.ships; } near.sort((a, b) => far.get(a) - far.get(b)); here = Math.max(0, Math.min(1, (by - BY.few) / (BY.many - BY.few)));
+      } else here = 0;
+      state.crowd = whole0; state.here = Math.min(whole0, here); for (const f of near) fleet(f, fight, dt, lod);
       rank();
       if (monster.m) beast({ ...monster.m, kind: monster.kind }, fight, dt); else if (f3.siege) mothership(f3.siege, fight, dt);
       let closest = 1e9; for (const s of seen.values()) closest = Math.min(closest, cam.position.distanceToSquared(s.pos)); extra.sound.hum(seen.size ? 1 / (1 + closest / 900) : 0);
@@ -611,6 +625,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     },
     end(kind, team = null) { won = team; if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
     flown: () => [...new Set([...models].filter(([key, q]) => key >= 0 && q.n).map(([key]) => Math.floor(key / 8)))],   // the numbers of the ships drawn just now (tests)
+    crowdAt: (fid) => crowdAt(seen.get(fid).pos),
     spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null, prey: s.prey?.fid ?? null, lead: leads.has(fid) && whole(teamOf(s.f)) })),
     groups: () => bands.map((b) => ({ id: b.id, team: b.team, type: b.type, n: b.who.size, laid: b.laid, r: b.r, out: !!b.pass, x: b.pos.x, y: b.pos.y, z: b.pos.z, bx: b.base.x, by: b.base.y, bz: b.base.z })),
     labels() {
