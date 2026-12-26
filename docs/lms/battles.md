@@ -152,7 +152,9 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
 - Keys: Setup, Slow (half speed), Details, Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
-- The end says who won and how many of its ships are left.
+- **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
+  and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how
+  long it took (`games/sim/result.js`).
 
 Choices, for Phex to confirm: no motherships, monsters, levels or
 upgrades in it.

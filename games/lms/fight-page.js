@@ -6,7 +6,7 @@
 //     before: the element the page goes in front of; ring: the ring's box (.lms-ring); game(), me(): the game and your seat;
 //     picked(): the fleets in your group; fleetOf(pid): the ships a player picked; name(pid); hint(text, ms); sent(): after an order
 //     keys: the page's discs in place of the game's own: [{ id, icon, label, title, when: 'fight' | 'end' | undefined (always),
-//     main, run }]; fleets(): the ones in the sidebar; title: over the page; summary(team): a line under who won; onLeave()
+//     main, run }]; fleets(): the ones in the sidebar; title: over the page; board(won): what stands at the end instead of the game's words, { text, colour, el }; onLeave()
 //     (the battle simulator, games/sim/); items(): what you can use in the fight, at the left edge: [{ id, icon, label, title, n: how many
 //     are left, left and total: seconds it still works, run }]; details(): which ships are finer ones (fight-3d.js)
 //   fp.open(key) / fp.close(), fp.key      the ring, on that fight (fights.js)
@@ -29,7 +29,7 @@ import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
-export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => null, items = () => [], keys = null, fleets = null, title = null, summary = () => '', onLeave = () => {}, doc = document }) {
+export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => null, items = () => [], keys = null, fleets = null, title = null, board = null, onLeave = () => {}, doc = document }) {
   let key = null, rush = null, rushOf = null, f3 = null, making = null, open = null, over = null, sideT = 0, was = null, quiet = null;   // was: the open fight as it was last
   const at = (k) => fightOf(game(), k) ?? (k === open ? quiet : null);
   const now = () => (key ? fightOf(game(), key) : null);
@@ -127,7 +127,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? `Siege of ${fight.ms.id === me() ? 'your station' : name(fight.ms.id)}` : 'Battle');
   async function view(k) {
     const fight = fightOf(game(), k); if (!fight) { hint('That fight is over'); return; }
-    open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
+    open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized', 'boarded'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
     names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; paint(fight); side();
     try {
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details }));
@@ -202,14 +202,13 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
       return [`${down}!`, won.who ? `Its treasure goes to ${teamName(won.team)}` : `${won.pts} points for ${won.pid === me() ? 'you' : teamName(won.team)}`, colour];
     }
     if (won?.team == null) return ['The guns fall silent', open[0] === 'm' ? 'The fleets have left' : 'Nobody holds the field', ''];
-    if (keys) return [`${teamName(won.team)} wins`, summary(won.team), colour];
     const ms = was?.ms;
     if (ms) return ms.team === won.team ? ['The siege is broken!', ms.id === me() ? 'Your station stands' : `${name(ms.id)}'s station stands`, colour] : ['The station falls!', `${ms.id === me() ? 'Your station' : `${name(ms.id)}'s station`} burns, ${teamName(won.team)} wins`, colour];
     return won.team === my ? ['Victory!', `${teamName(won.team)} holds the field`, colour] : ['Defeat', `${teamName(won.team)} holds the field`, colour];
   }
   function ended(won) {
     f3?.end(won?.type === 'monsterDown' ? 'monster' : 'battle', won?.team); quiet = null; delete $('.fp-end').dataset.quiet;
-    const [text, more, colour] = endLine(won); over = text; line(text, more, colour); $('.fp-score').hidden = true; showKeys('end'); use();
+    const own = board?.(won), [text, more, colour] = own ? [own.text, '', own.colour] : endLine(won); over = text; line(text, more, colour); if (own) $('.fp-end').append(own.el); el.classList.toggle('boarded', !!own); $('.fp-score').hidden = true; showKeys('end'); use();
     if (prized(won)) { prize = { el: doc.createElement('canvas'), kind: won.kind, t: 0 }; prize.el.className = 'fp-prize'; $('.fp-end').prepend(prize.el); }
     el.classList.toggle('prized', !!prize);
   }
@@ -228,7 +227,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   function goesOn(fight) {   // it goes on: maybe as another battle, at the same place
     if (fight.key !== open) open = fight.key;
     if (quiet || over) { $('.fp-end').hidden = true; delete $('.fp-end').dataset.quiet; $('.fp-score').hidden = false; showKeys('fight'); $('.fp-name').textContent = title ?? titleOf(fight); }
-    quiet = over = lastWon = prize = null; el.classList.remove('prized'); was = fight; return fight;
+    quiet = over = lastWon = prize = null; el.classList.remove('prized', 'boarded'); was = fight; return fight;
   }
   // the fleets' names: yours first, then the nearest; one that would lie on another is left out
   function label() {

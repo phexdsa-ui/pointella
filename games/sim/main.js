@@ -10,6 +10,7 @@ import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
 import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
+import { resultBoard } from './result.js';
 import { createSlider, logScale } from './slider.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TEST = q.has('test'), KEEP = 'lms.sim', STEP = 0.05;
@@ -123,7 +124,10 @@ const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
   before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, title: 'Battle simulator',
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
-  summary: (team) => { const i = b.sides.findIndex((s) => s.team === team); return i < 0 ? '' : `${b.left(i)} of ${b.of(i)} ships left`; },
+  board: (won) => {
+    const rows = b.sides.map((s, i) => ({ name: FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
+    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T }) };
+  },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
     { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
