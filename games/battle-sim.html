@@ -17,7 +17,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .pt-disc { position: relative; background: rgba(18, 24, 48, .82); }
 #main, #page { position: fixed; inset: 0; box-sizing: border-box; max-width: 560px; margin: 0 auto; padding: max(8px, var(--in-t)) max(12px, var(--in-r)) max(8px, var(--in-b)) max(12px, var(--in-l)); display: flex; flex-direction: column; gap: 12px; }
 .head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; } .head .ti { width: 30px; height: 30px; flex: none; } .head h1 { flex: 1; margin: 0; font: 400 clamp(17px, 5.4vw, 24px)/1 var(--font-display); }
-.head .pt-disc { width: 44px; height: 44px; flex: none; } .head .pt-disc canvas.di { width: 24px; height: 24px; }
+.head .pt-disc { width: 44px; height: 44px; flex: none; } .head .pt-disc canvas.di { width: 24px; height: 24px; } #full.lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 /* a soft light behind the ship that fades out to the edges, quiet borders (Phex, 2026-12-26: "focus on the fleet. fill till to the edges. but less intense and decreasing to the edges") */
 .slot, .fac, #stage { --in: 30%; --mid: 15%; --out: 5%; border: 1.5px solid var(--rim); background: radial-gradient(ellipse 78% 76% at 50% 42%, color-mix(in srgb, var(--c) var(--in), var(--night-800)), color-mix(in srgb, var(--c) var(--mid), var(--night-800)) 45%, color-mix(in srgb, var(--c) var(--out), var(--night-800)) 100%); }
 .slot img, .fac img, #stage img { object-fit: contain; pointer-events: none; -webkit-mask: radial-gradient(closest-side, #000 74%, transparent); mask: radial-gradient(closest-side, #000 74%, transparent); }
@@ -94,7 +94,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <div id="setup">
   <div id="main">
-    <div class="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
+    <div class="head"><i class="ti" data-ic="attack"></i><h1>Battle simulator</h1><button id="full" class="pt-disc" data-ic="full" aria-label="Fullscreen"></button><button id="leave" class="pt-disc" data-ic="close" title="Close" aria-label="Close" hidden></button></div>
     <div id="slots" role="group" aria-label="The sides"></div>
     <div id="all" class="how" role="group" aria-label="Fleets on every side"></div>
     <div id="go"><button id="chance" class="pt-disc" title="Rivals drawn by chance" data-ic="roll"></button><button id="fightKey" class="pt-disc" title="Start this fight" data-ic="attack"></button><button id="optKey" class="pt-disc" title="Hit points and finer ships" data-ic="setup"></button></div>

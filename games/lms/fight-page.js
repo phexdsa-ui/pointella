@@ -15,12 +15,14 @@
 //   fp.view(key) / fp.leave(), fp.isOpen   the 3D page
 //   fp.frame(dt, events, gap)   every frame while it is open, inside the drawing between two ticks
 //   fp.quiet              your fleets are gone, but the enemy is still there: the page stays, Join sends new ones (fights.js stillThere)
+//   fp.bare               Hide is on: only the battle and the eye that brings the rest back
 //   fp.reset()            another game: all of it shut
 //   fp.f3                 the 3D view, for tests
 import { MONSTERS, RULES, TEAMS } from './rules.js';
 import { dotIcon, dotIcons } from './icons.js';
 import { addHalo, drawHalo, keepOn, ringDisc, FLEET_HALO } from './ring.js';
 import { discLabel } from './hud.js';
+import { fullKey } from './fullscreen.js';
 import { fleetState } from './fleet-state.js';
 import { createRush, fightOf, freeFor, headed, nextAt, sidesOf, stillThere, targetOf } from './fights.js';
 import { BOSS } from './battle-fx.js';
@@ -99,13 +101,13 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // ---------- the page ----------
   const el = doc.createElement('div'); el.id = 'fight'; el.hidden = true;
   el.innerHTML = `<canvas class="fp-3d" title="Drag to move, two fingers zoom, turn and tilt, tap a fleet to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
-  <div class="fp-top"><i class="ti" data-ic="attack"></i><b class="fp-name"></b><button class="pt-disc fp-close" data-ic="close" title="Back to the map" aria-label="Back to the map"></button></div>
+  <div class="fp-top"><i class="ti" data-ic="attack"></i><b class="fp-name"></b><button class="pt-disc fp-full" data-ic="full" aria-label="Fullscreen"></button><button class="pt-disc fp-close" data-ic="close" title="Back to the map" aria-label="Back to the map"></button></div>
   <div class="fp-score"><i class="fp-bar"></i><span class="fp-sides"></span></div><p class="fp-end" role="status" hidden></p>
-  <button class="pt-disc fp-flat" data-ic="above" title="Straight from above, like the map"></button><div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
+  <button class="pt-disc fp-flat" data-ic="above" title="Straight from above, like the map"></button><button class="pt-disc fp-hide" data-ic="watch"></button><div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
   before.parentNode.insertBefore(el, before); dotIcons(el);
   const $ = (s) => el.querySelector(s), canvas = $('.fp-3d'), names = $('.fp-names');
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  $('.fp-close').addEventListener('click', leave);
+  $('.fp-close').addEventListener('click', leave); fullKey($('.fp-full'));
   const KEYS = keys ?? [
     { id: 'join', icon: 'attack', label: 'Join', title: 'Send your group into this fight', when: 'fight', run: () => join(open, false) },
     { id: 'fast', icon: 'boost', label: 'Speed join', title: 'Send your group and speed it up', when: 'fight', main: true, run: () => join(open, true) },
@@ -162,21 +164,27 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const flatKey = $('.fp-flat'); discLabel(flatKey, 'Flat'); flatKey.addEventListener('click', () => { if (f3) { f3.camera.setFlat(!f3.camera.flat); paintFlat(); } });
   const paintFlat = () => { const on = !!f3?.camera.flat; flatKey.classList.toggle('lit', on); flatKey.setAttribute('aria-pressed', on); };
 
+  // Hide (Phex: "totally hide the UI inside ... while being able to zoom, select"): all of it goes but the battle; the key itself stays
+  // where it is, as a faint eye, and brings it back (Phex: "but how to see the HUD again?")
+  let bare = false; const hideKey = $('.fp-hide'); discLabel(hideKey, 'Hide');
+  function setBare(on) { bare = on; el.classList.toggle('bare', on); hideKey.setAttribute('aria-pressed', on); hideKey.title = on ? 'Show the controls again' : 'Hide all controls, only the battle stays'; hideKey.setAttribute('aria-label', hideKey.title); }
+  hideKey.addEventListener('click', () => { setBare(!bare); if (bare) once('lms-fight-bare', 'Tap the eye to see the controls again', 3500); }); setBare(false);
+  function once(k, text, ms) {   // once on this phone
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
+    hint(text, ms);
+  }
+
   const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? `Siege of ${fight.ms.id === me() ? 'your station' : name(fight.ms.id)}` : 'Battle');
   async function view(k) {
     const fight = fightOf(game(), k); if (!fight) { hint('That fight is over'); return; }
-    open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized', 'boarded'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
+    setBare(false); open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized', 'boarded'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
     names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; paint(fight); side();
     try {
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details, whole, effects }));
       const got = await making; if (open !== k) return;
       const still = fightOf(game(), k); if (!still) { leave(); hint('That fight is over'); return; }
-      f3 = got; f3.show(game(), still, me()); paintFlat(); explain(); $('.fp-wait').textContent = '';
+      f3 = got; f3.show(game(), still, me()); paintFlat(); once('lms-fight-touch', 'One finger moves. Two fingers zoom, turn and tilt', 6000); $('.fp-wait').textContent = '';
     } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
-  }
-  function explain() {   // once on this phone
-    try { if (localStorage.getItem('lms-fight-touch')) return; localStorage.setItem('lms-fight-touch', '1'); } catch { return; }
-    hint('One finger moves. Two fingers zoom, turn and tilt', 6000);
   }
   function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; pts.clear(); if (from) onLeave(); }
   function paint(fight) {
@@ -249,6 +257,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     return won.team === my ? ['Victory!', `${teamName(won.team)} holds the field`, colour] : ['Defeat', `${teamName(won.team)} holds the field`, colour];
   }
   function ended(won) {
+    setBare(false);   // how it ended is worth seeing
     f3?.end(won?.type === 'monsterDown' ? 'monster' : 'battle', won?.team); quiet = null; delete $('.fp-end').dataset.quiet;
     const own = board?.(won), [text, more, colour] = own ? [own.text, '', own.colour] : endLine(won); over = text; line(text, more, colour); if (own) $('.fp-end').append(own.el); el.classList.toggle('boarded', !!own); $('.fp-score').hidden = true; showKeys('end'); use();
     if (prized(won)) { prize = { el: doc.createElement('canvas'), kind: won.kind, t: 0 }; prize.el.className = 'fp-prize'; $('.fp-end').prepend(prize.el); }
@@ -263,7 +272,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     if (!stay) { const w = lastWon; lastWon = null; ended(w); return null; }
     quiet = stay; const go = coming(stay).length, e = $('.fp-end');
     if (go) e.hidden = true;
-    else if (e.hidden || !e.dataset.quiet) { line(stay.m ? `${BOSS[stay.m.kind].name} still stands` : stay.ms ? 'The station still stands' : 'They hold the field', 'Send more fleets to fight on'); e.dataset.quiet = '1'; }
+    else if (e.hidden || !e.dataset.quiet) { setBare(false); line(stay.m ? `${BOSS[stay.m.kind].name} still stands` : stay.ms ? 'The station still stands' : 'They hold the field', 'Send more fleets to fight on'); e.dataset.quiet = '1'; }
     return stay;
   }
   function goesOn(fight) {   // it goes on: maybe as another battle, at the same place
@@ -288,9 +297,9 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     rush?.tick(); if (!open) return;
     const next = fightOf(game(), open) ?? (keys ? null : nextAt(game(), was)), fight = next ? goesOn(next) : over ? null : noFight(events);
     if ((sideT -= dt) <= 0) { sideT = 0.2; side(); if (fight) paint(fight); }
-    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); f3.frame(dt, fight, gap); label(); }
+    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); f3.frame(dt, fight, gap); if (!bare) label(); }
     if (prize) drawPrize(dt);
   }
-  return { get key() { return key; }, get isOpen() { return !!open; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,
+  return { get key() { return key; }, get isOpen() { return !!open; }, get bare() { return bare; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,
     reset() { close(); leave(); rush = null; } };
 }
