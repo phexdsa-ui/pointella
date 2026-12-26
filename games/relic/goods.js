@@ -1,20 +1,9 @@
 // Ivan's junk as 3D models, built from simple shapes (docs/relic.md): makeGood(key) -> a THREE.Group standing on y = 0,
-// about 1.9 high or wide, in the world of the characters (10 units tall).
+// about 1.9 high or wide, in the world of the characters (10 units tall). A thing made in the workshop has a `look`: forge.js builds it.
 import * as THREE from 'three';
-
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...o });
-const lathe = (pts, m, n = 40) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n), m);
-const ball = (r, m, x, y, z, s = [1, 1, 1]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), m); b.position.set(x, y, z); b.scale.set(...s); return b; };
-const rod = (a, b, h, m, x, y, z, n = 24) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, n), m); c.position.set(x, y, z); return c; };
-// a box with round edges: a round shape pushed out, its edges bevelled
-function slab(w, h, d, r, m, b = 0.06) {
-  const s = new THREE.Shape(), x = w / 2 - b, y = h / 2 - b; r = Math.min(r, x, y);
-  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
-  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 4, curveSegments: 10 }); g.translate(0, 0, -(d - 2 * b) / 2);
-  return new THREE.Mesh(g, m);
-}
-const put = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
-function drawn(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+import { std, lathe, ball, rod, slab, put, drawn } from './shapes.js';
+import { forge } from './forge.js';
+import { GOODS } from './words.js';
 
 const MAKE = {
   mug(g) {
@@ -83,5 +72,5 @@ const MAKE = {
   },
 };
 export const MODELS = Object.keys(MAKE);
-export function makeGood(key) { const g = new THREE.Group(); MAKE[key](g); g.name = key; return g; }
+export function makeGood(key) { const g = new THREE.Group(), look = GOODS[key]?.look; if (look) g.add(forge(look)); else MAKE[key](g); g.name = key; return g; }
 export function dropGood(g) { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }

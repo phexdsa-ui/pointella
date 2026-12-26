@@ -58,6 +58,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
 - The space raiders ([characters.md](characters.md), "The space raiders"): not tried on a phone; their voices for Phex to listen to; no gear, not in Brawl;
   Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
+- Relic dealer's workshop ([relic.md](relic.md#the-workshop)): not tried on a phone (typing with the keyboard open, the drop in frames with a character). Its lines have no voice. Phex to confirm the choices there.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it

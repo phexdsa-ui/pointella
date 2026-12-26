@@ -59,6 +59,7 @@ try {
 
   section('the page, with touches');
   localStorage.removeItem('dotface:board:relic'); localStorage.removeItem('dotface:best:relic');
+  localStorage.removeItem('pointella.relic.made'); // what the workshop made comes to the shop too
   frame.src = '../games/relic.html?voice=0&quick=1&seed=3&px=0.5';
   // long waits: on GitHub's machines without a graphics chip the greeting and the walk in took more than 30 s
   const W = () => frame.contentWindow, S = () => W().__relic, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), at2 = (s, ms = 150000) => until(() => S().stage === s, ms);

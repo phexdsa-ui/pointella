@@ -32,7 +32,7 @@ confirm or change.
 The faces differ, and that is what one learns over a few days: Vesper frowns before it is too much, Marek and Rook show
 things late and faintly, Doge, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
 
-A day is five different customers, Doge and four of eight others, and five different things out of eight. The sum gives a rank, from Junk man
+A day is five different customers, Doge and four of eight others, and five different things out of eight (and what the workshop made). The sum gives a rank, from Junk man
 to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated: a perfect day is about
 11,000, a good one 8,600, blind guessing 3,700.
 
@@ -50,13 +50,41 @@ or lower it". The sign is a gold C with a stroke through it that closes round on
 list ([icons.md](icons.md)). It stands before every sum in the game (`cash()` in the page) in place of the word "credits". Its
 shape, and the two keys with the plate between them, are choices made while building.
 
+## The workshop
+
+Phex: "the game needs an editor to generate more". `games/relic-workshop.html`, the key Workshop on the title card (and its own
+address). It is a viewer page ([ui-patterns.md](ui-patterns.md)) with the game's own shop as the picture. What it does and how
+is chosen while building, for Phex to confirm:
+
+- **Invent** makes a whole piece of junk at once: one of 16 kinds (vase, teapot, pan, clock, ... `KINDS` in `forge.js`), its
+  colours and size, a name, what it is worth, three tales, the doubt and Ivan's three answers. Then every part can be changed: tap a
+  kind or a colour, slide tall, wide and dirt, type a line, or tap its die for another idea. A line somebody typed stays when the
+  kind changes, the others follow.
+- **Customers**: everyone in the cast with a face to read, the four space raiders too, who are not in the shop by themselves. What
+  they are tired of, fall for and see through, their purse, their lines, and how their face shows a price (slide a price and
+  watch). Reset brings one of the game's own back.
+- **Try it** plays one deal with it (`relic.html?try=<key>`), which counts for nothing.
+- What was made is kept on the device (`pointella.relic.made`) and comes to the shop by itself: own junk for the second and the fourth
+  customer where it fits their wish, and one own customer every day.
+- **Share** shows everything as text: Copy sends it, Add takes somebody else's in. Whatever comes in is checked (`readText`).
+
+Its lines have no recorded voice: the words appear and the mouth moves, without sound. To put something made there into the game for
+everyone: its text goes into `words.js` (a thing keeps its `look`, so it needs no model in `goods.js`), then moods and
+`render.mjs` as for every line.
+
+More ideas: a line in `ideas.js` (it must fit every kind and stand alone). A new kind: one entry in `KINDS`.
+The app has the workshop too, without the raiders: their models would make its download a third bigger.
+
 ## Files
 
 | File in `games/relic/` | What |
 | --- | --- |
 | `words.js` | everything said: the goods with tales, doubts, answers; the customers, what they like and how they show it |
 | `rules.js` | the day, what they believe, the limit, the patience, the face; no picture; `RULE` has the numbers |
-| `goods.js` | the eight things as 3D models, built from simple shapes |
+| `goods.js` | the eight things as 3D models, built from simple shapes (`shapes.js`) |
+| `forge.js` | the workshop's 16 kinds of junk, in any colour and size |
+| `ideas.js` | the workshop's ideas: whole things and customers from many short parts |
+| `made.js` | what was made: kept, checked, put into the game, sent as text |
 | `shop.js` | the shop, the night market, the two people, the camera, on the engine's view ([engine.md](engine.md)) |
 | `sounds.js` | the price's tick, the till, the no |
 
@@ -77,7 +105,7 @@ Jade is not among the customers: he is in dots and has no textured face to read.
 
 A place in the Aerie, prizes that count somewhere else, more goods, customers who come back angry.
 
-Tests: `tests/test-relic.html`; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
+Tests: `tests/test-relic.html`; `tests/test-relic-workshop.html` for the workshop; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
 
 ## Its app
 
