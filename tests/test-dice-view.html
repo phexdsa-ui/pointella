@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: dice table on the engine</title>
+<!--
+  The dice table (games/dice.html) on the engine (docs/engine.md), in a phone-sized frame: the phone takes the graphics memory of
+  the table, the still pictures and the workshop's die and gives it back: the very same pictures, shadows and what the dice mirror;
+  dice in the air wait meanwhile; a slow phone gets fewer pixels while dice roll.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="dice table"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const w = () => frame.contentWindow, D = () => w().__dice, d = () => frame.contentDocument;
+const small = (cv) => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 80; g.drawImage(cv, 0, 0, 80, 80); return g.getImageData(0, 0, 80, 80).data; };
+const apart = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length, seen = (a) => a.reduce((n, x, i) => n + (i % 4 === 3 && x > 100), 0);
+const table = () => { D().view.draw(); return small(D().view.three.domElement); };
+const all = () => [D().view, D().shotView, D().wsView].filter(Boolean);
+let exts = [];
+const take = async () => { const v = all(); exts = v.map((x) => x.three.getContext().getExtension('WEBGL_lose_context')); exts.forEach((e) => e.loseContext()); await until(() => v.every((x) => x.lost), 3000); };
+const give = async () => { exts.forEach((e) => e.restoreContext()); const ok = await until(() => all().every((x) => !x.lost), 5000); await wait(200); return ok; };
+const done = keepStorage(); for (const k of ['dicetable:v2', 'dicetable:best']) localStorage.removeItem(k); localStorage.setItem('dicetable:mute', '1');
+try {
+  section('the memory taken and given back');
+  frame.src = '../games/dice.html?px=1'; check('the table opens', await until(() => w().__diceReady && D(), 30000));
+  const id = D().store.sets[0].id; D().play(id); check('a game with dice opens', await until(() => D().dice.length > 1 && d().getElementById('play').hidden === false, 10000), id);
+  tap(d().getElementById('roll'), { win: w() }); check('they roll', await until(() => D().state().rolling, 5000)); await take(); const q = JSON.stringify(D().dice.map((x) => x.body.position)); await wait(600); check('the memory taken in the middle of a throw: the dice wait in the air', JSON.stringify(D().dice.map((x) => x.body.position)) === q && D().state().rolling);
+  check('given back: they come down', await give() && await until(() => !D().state().rolling, 90000));
+  D().field.wipe?.(1); await wait(8000); D().view.stop(); // the rings round a pair fade after 7 s; then nothing on the table moves by itself
+  const was = table(), pic = D().still(); check('dice lie on it', seen(was) > 60, seen(was));
+  await take(); await wait(700); check('taken: it says so, once', d().querySelectorAll('[data-engine="lost"]').length === 1);
+  check('given back', await give() && !d().querySelector('[data-engine="lost"]')); { const n = apart(was, table()); check('... the very same table, shadows and what the dice mirror too', n < 0.5, n.toFixed(2)); }
+  check('... and still pictures as before', D().still() === pic); D().view.start();
+
+  section('the workshop');
+  D().editDie(); check('its die is drawn', await until(() => D().wsView?.width > 0 && seen(small((D().wsView.draw(), D().wsView.three.domElement))) > 500, 10000));
+  await take(); check('taken with the others: still one note', await until(() => d().querySelectorAll('[data-engine="lost"]').length === 1, 3000)); check('given back: it is there again', await give() && await until(() => seen(small((D().wsView.draw(), D().wsView.three.domElement))) > 500, 5000));
+
+  section('a slow phone');
+  w().__dice = null; frame.src = '../games/dice.html?slow'; await until(() => w().__diceReady && D(), 30000); D().play(id); { let n = 0; const v = D().view, real = v.judge; v.judge = () => { n++; }; await wait(600); check('a still table does not count', n === 0, n); tap(d().getElementById('roll'), { win: w() }); check('rolling dice do', await until(() => n > 3, 10000), n); v.judge = real; v.stop();
+    for (let i = 0; i < 600; i++) v.judge(40); check('fewer pixels, not under 0.8, and the table is laid out anew', v.pixels === 0.8 && v.three.domElement.width === Math.floor(v.width * 0.8), `${v.pixels} ${v.three.domElement.width}`); }
+  { const e = frameErrors(frame); check('no errors in the page', !e.length && !w().__diceErr, `${e.join(' | ')} ${w().__diceErr ?? ''}`); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+finally { done(); }
+t.done();
+</script>

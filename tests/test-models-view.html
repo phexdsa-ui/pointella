@@ -46,7 +46,7 @@ try {
       check('apart: nearer, and it does not turn', near > whole * 1.3 && s().yaw === yaw, `${whole} ${near}`); put('pointerup', 1, 160); put('pointerup', 2, 230); }
 
     section(`${title}: Play all waits`);
-    check('it plays', await open('px=1&tour=1&tourSecs=6', one) && s().tour, s()?.error);
+    check('it plays', await open('px=1&tour=1&tourSecs=25', one) && s().tour, s()?.error);
     { const into = () => frame.contentWindow.performance.now() - s().shownAt, at = performance.now(), a = into(); await take(); await wait(1500); await give(); const away = performance.now() - at, b = into();
       check('the time away does not count', s()[what] === one && b - a < away - 1200, `${Math.round(a)} -> ${Math.round(b)}, away ${Math.round(away)} ms`); }
 

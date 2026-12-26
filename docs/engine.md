@@ -85,7 +85,7 @@ A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
 | Story scene | on it: the ships' view runs the frames, the two people's views follow its pixels. The scene stands still while the memory is gone |
 | The opening (`games/lms/opening-3d.js`) | on it, drawn by the opening's own frames. While the memory is gone it goes on with the flat ships, as on a phone without WebGL2 |
-| Dice table | last: its own shadows, its second and third view |
+| Dice table | on it, with its still pictures and the workshop's die as views of their own. The table draws only when something moves; only rolling dice count for the speed control. Dice in the air wait while the memory is gone |
 | Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
 
 What still needs a look on a real phone is in one place: the start page's **Phone check**, "Back from another app", a line for each page on the engine (`tests/phone-checks.js`).
