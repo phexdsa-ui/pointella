@@ -83,7 +83,7 @@ for (const f of FLAG_CHOICES) choice('flags', f === 'mix' ? 'modifier' : f, f ==
 const hpS = createSlider({ label: 'Hit points', marks: HP.map((v) => ({ v, word: `${v}x` })), ...logScale(HP_MAX), onInput: (v) => { hp = v; save(HP_KEEP, v); paintOptions(); } });
 const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG, 'All big'], [HALF, 'Half'], [100, 'All']].map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: setFine });
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
-function options(open, fight = false) { $('options').hidden = !open; $('life').hidden = fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); paintOptions(); }
+function options(open, fight = false) { $('options').hidden = !open; $('life').hidden = fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); fp?.el.classList.toggle('dials', open && fight); paintOptions(); }
 function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
 function paintOptions() { hpS.set(hp); fineS.set(fine); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
 $('optKey').addEventListener('click', () => options($('options').hidden));

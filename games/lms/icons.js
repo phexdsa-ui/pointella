@@ -71,6 +71,7 @@ export const SHAPES = {
   more: I('Move round', 'Open the list', '▾ other systems', [['soft', (d) => d.l([[16, 36], [50, 70], [84, 36]], 11)], ['dot', (d) => d.c(50, 70, 8)]]),
   info: I('Move round', 'About it', 'ⓘ the sideboard', [['sky', (d) => d.o(50, 50, 38, 7)], ['ink', (d) => { d.r(44, 42, 12, 32); }], ['amber', (d) => d.c(50, 28, 7)]]),
   search: I('Move round', 'Find', 'find a system', [['soft', (d) => d.o(42, 42, 26, 8)], ['amber', (d) => d.l([[62, 62], [86, 86]], 12)], ['ink', (d) => d.c(34, 34, 6)]]),
+  above: I('Move round', 'Flat', 'a fight straight from above', [['steel', (d) => d.l([[14, 14], [86, 14], [86, 86], [14, 86], [14, 14]], 7)], ['sky', (d) => { d.c(36, 38, 8); d.c(34, 64, 8); }], ['rose', (d) => { d.c(66, 34, 8); d.c(68, 60, 8); }]]),
   share: I('Move round', 'Share the link', '🔗', [['mint', (d) => { d.o(30, 64, 16, 8); d.o(70, 36, 16, 8); }], ['sky', (d) => d.l([[38, 56], [62, 44]], 8)]], { was: '🔗 emoji' }),
   // ---- fleet commands ----
   teleport: I('Fleets', 'Teleport', 'jump a fleet', [['sky', (d, t) => { for (let k = 0; k < 3; k++) d.a(50, 50, 16 + k * 12, t * 2 + k, t * 2 + k + 3.6, 6); }], ['ink', (d) => d.c(50, 50, 9)]], { moves: true, loop: TAU / 2 }),

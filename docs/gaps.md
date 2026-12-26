@@ -30,6 +30,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.
+- The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how the pinch and the double tap feel, whether the
+  shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
   engine flames, streaks and smoke (2026-12-25: "its smooth"; the fps field is newer). On it 4 x 100 fleets run at 38 fps and 4 x 300 at 4 to 5 (Phex, 2026-12-26, before the groups and the faster rules).
   Not seen on a phone yet: the groups with room between them, the new setup, finer ships at All, and the fps of all that. Confirm its choices: Huge and Giant (100, 300), hit

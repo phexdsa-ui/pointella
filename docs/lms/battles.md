@@ -52,16 +52,31 @@ The real fight, live, not a scene made up for it:
 - A besieged mothership fires back and burns as its hull goes down. A monster moves, goes for the biggest fleet, and has its kin round it.
 - The system's sun stands where it is, seen from the fight.
 
-Choices: the camera flies in from above and turns slowly until you touch it. On its side the screen shows your fleets on the
-left and the enemy on the right; upright it looks over your fleets at the enemy. Drag looks round, two fingers or the wheel
-come closer. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
+Choices: the camera flies in from above. On its side the screen shows your fleets on the left and the enemy on the right; upright
+it looks over your fleets at the enemy. What it does then: "The camera", below. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
+
+### The camera
+
+**Phex** (2026-12-26): "following a fleet needs to be fine tuned", "repositioning camera needs to be cinematic while not folllowing",
+"when the player decides to interact the zoom needs to be better. also flat surface view". `games/lms/fight-camera.js`:
+
+- **You steer.** One finger looks round. Two fingers zoom to the spot between them, which stays under them, and move the picture; from
+  one ship to the whole battle. Two taps fly to that spot. Mouse: the wheel zooms to the pointer, the right button or Shift moves.
+- **Flat**, a key at the left: straight from above, like the map. One finger moves, nothing tilts, and each fleet has an arrow in its
+  side's colour the way it flies; close up the arrow fades for the ships. No shots of its own there (choice): it is a map you chose.
+- **Follow.** A tap on a fleet, in the picture or at the side, follows it until you tap beside the fleets (or it at the side once more).
+  The camera is behind and above it, turns softly into its curves and looks a little ahead, to whom it flies at. A drag turns it round
+  the fleet and stays so. Is the fleet beaten, the nearest of its group is next, else of its side (choice). Its name is in a pill.
+- **Nobody steers** for 8 s: one shot after the other, 7 to 9 s each: all of it, along a group, close behind one that attacks, where the
+  most ships blow up (a flagship's fleet first), the monster or mothership from below. All of it comes back after every third. Between
+  two shots it flies, it never cuts. A finger on the screen, and it is yours from right there. Not with "reduced motion" set on the phone.
 
 **Phex** (2026-12-25), after a first look: "a) sidebar showing own fleet state. also those flying (docked, joining, flying home,
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
 
 - **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon with its word: Docked, Idle,
   Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The same icons sit on the fleet discs of the map's HUD
-  ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera goes to it.
+  ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera follows it.
 - **Items** (**Phex**, 2026-12-26: "item activation like fortify has to be available"): Fortify at the left edge, with how many you have,
   golden while it runs, and then a golden shell round your fleets; Double where there are points. The same two as in the map's HUD.
 - **Speed buttons** (**Phex**, 2026-12-26: "speed buttons to the fleets"): each fleet at the side that can use its speed-up has one. One that
