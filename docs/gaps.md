@@ -39,6 +39,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   points up to 30x, no monsters in it, motherships only as a look (Whole faction, off to begin with).
 - Fights in the game in 3D ([lms/battles.md](lms/battles.md)): Fortify, Double, the speed buttons, sending new fleets once yours are gone and the
   treasure as the prize are not tried on a phone or online. Confirm: the words at the end, and that a free fleet's speed button sends it.
+- The seven extra effects of the 3D fight ([lms/battles.md](lms/battles.md#extra-effects)): not tried on a phone: the fps with Max in a big battle, how the
+  sounds are. The game's own View does not have them yet.
 - Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a
   start offline after it, the update bubble, the icon and the name (both choices).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they

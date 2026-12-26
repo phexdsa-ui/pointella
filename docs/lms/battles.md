@@ -55,6 +55,30 @@ The real fight, live, not a scene made up for it:
 Choices: the camera flies in from above. On its side the screen shows your fleets on the left and the enemy on the right; upright
 it looks over your fleets at the enemy. What it does then: "The camera", below. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
 
+### Extra effects
+
+**Phex**, 2026-12-26, on a list of seven ideas: "add them all with an effects button popping up a menu and to enable them each and a slider: none,
+medium, max". `games/lms/fight-extra.js`, `games/lms/fight-sound.js`. In the simulator's fight the key **Effects** opens the menu: a round switch
+for each, and one slider for how strong all of them are. Kept on the device. Looks and sound only, the game's rules know nothing of them.
+
+| Switch | What it does |
+| --- | --- |
+| Powers | What a flagship can do is seen: a Bulwark has a dome over its fleet, a Jammer sends rings and the lights of who is jammed flicker, a Burster's hit jumps on to a second fleet as lightning, a Piercer's beam goes through its target, violet lights run round a Shifter's fleet |
+| Wrecks | The flagship of a beaten fleet stays behind: fires, it breaks in two, a flash, a shock wave |
+| Shields | A ripple where a shot lands |
+| Jump in | At the start the fleets drop in out of streaks of light, a mothership last |
+| Debris | Wreckage and glowing dust stay for up to a minute where ships were lost |
+| Space | A sun with glare, and a planet, a belt of rocks or both, each fight another |
+| Sound | Engines, shots, explosions, made on the spot without files: louder near the camera, from the side they are on, a crowd not louder than a few |
+
+Choices, not confirmed by Phex: all on and Medium to begin with; only the simulator has them, the game's own View not yet; the effects from
+before (engine flames, streaks, smoke) stay also at None. By the rules a beaten fleet goes home at half its ships, so the flagship that blows up
+is looks: the result still counts that fleet as retreated. The lightning of a Burster goes to the nearest other enemy, so it is seen; the rules
+hit the biggest one.
+
+In a crowd there are fewer ripples and waves, at most 120 domes (Medium 84) and 12 flagships going down at once (Medium 8). With 4 x 300 fleets the
+code of a frame took as long with Max as with None here; what the graphics card needs for it only a phone can show.
+
 ### Huge battles
 
 **Phex** (2026-12-26): "think > 30 fps are more than sufficiant"; 4 x 300 fleets ran at 25 fps, 18 with Flat. So what nobody can see is left out
@@ -186,7 +210,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- Keys: Setup, Slow (half speed), Details, Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
+- Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
   and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how

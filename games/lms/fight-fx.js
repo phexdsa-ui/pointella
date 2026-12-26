@@ -2,7 +2,7 @@
 // (movement engines, thrusters, ...)"): engine flames, side thrusters, streaks, smoke and wrecks. Each kind is one draw for all of
 // them. Flames are set anew every frame; streaks, smoke and wrecks are written once and the graphics card moves and fades them.
 //
-//   const fx = createFightFx({ scene, time, scale })    time, scale: { value } the clock and px a unit at distance 1 (fight-3d.js)
+//   const fx = createFightFx({ scene, time, scale, room })    room: how many of each at once (ROOM); time, scale: { value } the clock and px a unit at distance 1 (fight-3d.js)
 //   fx.begin()                          before the ships of a frame: no flames yet
 //   fx.flame(at, dir, len, w, c, k)     a flame from `at` along `dir` (one long), k its brightness
 //   fx.streak(a, b, c, w, life)         a piece of a light trail from a to b
@@ -25,33 +25,35 @@ export function nozzles(geo) {
   return at(0.1) > 0.055 ? [{ x: at(0.5), y, z }, { x: -at(0.5), y, z }] : [{ x: 0, y, z }];
 }
 
-const NOISE = `float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+export const NOISE = `float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.0), f.x), f.y); }`;
 
-export function createFightFx({ scene, time, scale }) {
+// A list on the card: attrs { name: numbers each }, written round and round; next(): where the next one goes, send(): only what is new
+export function cardList(scene, base, attrs, room, material, order) {
+  const geo = new THREE.InstancedBufferGeometry(); geo.index = base.index; for (const [k, a] of Object.entries(base.attributes)) geo.setAttribute(k, a);
+  for (const [k, size] of Object.entries(attrs)) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(room * size), size).setUsage(THREE.DynamicDrawUsage));
+  geo.instanceCount = 0;
+  const mesh = new THREE.Mesh(geo, material); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
+  const A = Object.fromEntries(Object.keys(attrs).map((k) => [k, geo.attributes[k]])); let head = 0, fresh = 0;
+  return { A, mesh, room,
+    next() { const i = head; head = (head + 1) % room; fresh++; geo.instanceCount = Math.min(room, Math.max(geo.instanceCount, i + 1)); return i; },
+    restart() { head = fresh = 0; geo.instanceCount = 0; },
+    send() {
+      if (!fresh) return; const m = Math.min(fresh, room), from = (head - m + room) % room;
+      for (const [k, a] of Object.entries(A)) { const s = attrs[k]; a.clearUpdateRanges(); a.addUpdateRange(from * s, Math.min(m, room - from) * s); if (from + m > room) a.addUpdateRange(0, (from + m - room) * s); a.needsUpdate = true; }
+      fresh = 0;
+    } };
+}
+
+export function createFightFx({ scene, time, scale, room = ROOM }) {
   const n = { flames: 0, streaks: 0, smoke: 0, wrecks: 0 }, rnd = (a = 1) => (Math.random() * 2 - 1) * a;
-  // a list on the card: attrs { name: numbers each }, written round and round
-  function list(base, attrs, room, material, order) {
-    const geo = new THREE.InstancedBufferGeometry(); geo.index = base.index; for (const [k, a] of Object.entries(base.attributes)) geo.setAttribute(k, a);
-    for (const [k, size] of Object.entries(attrs)) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(room * size), size).setUsage(THREE.DynamicDrawUsage));
-    geo.instanceCount = 0;
-    const mesh = new THREE.Mesh(geo, material); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
-    const A = Object.fromEntries(Object.keys(attrs).map((k) => [k, geo.attributes[k]])); let head = 0, fresh = 0;
-    return { A, mesh, room,
-      next() { const i = head; head = (head + 1) % room; fresh++; geo.instanceCount = Math.min(room, Math.max(geo.instanceCount, i + 1)); return i; },
-      restart() { head = fresh = 0; geo.instanceCount = 0; },
-      send() {
-        if (!fresh) return; const m = Math.min(fresh, room), from = (head - m + room) % room;
-        for (const [k, a] of Object.entries(A)) { const s = attrs[k]; a.clearUpdateRanges(); a.addUpdateRange(from * s, Math.min(m, room - from) * s); if (from + m > room) a.addUpdateRange(0, (from + m - room) * s); a.needsUpdate = true; }
-        fresh = 0;
-      } };
-  }
+  const list = (base, attrs, most, material, order) => cardList(scene, base, attrs, most, material, order);
   const light = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: time, uScale: scale }, vertexShader, fragmentShader });
 
   // a flame: a strip along it that turns to the eye, and a disc at the nozzle, so it is there from behind too
   const two = new THREE.BufferGeometry();   // x across -1..1, y along 0..1 (the disc: -1..1), z: 1 the disc
   two.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0, -1, -1, 1, 1, -1, 1, -1, 1, 1, 1, 1, 1]), 3)); two.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
-  const flames = list(two, { aAt: 3, aDir: 3, aC: 4 }, ROOM.flames, light(`attribute vec3 aAt, aDir; attribute vec4 aC; varying vec3 q; varying vec4 c; varying float s;   // aDir: along it, as long as it is; aC.a: its width
+  const flames = list(two, { aAt: 3, aDir: 3, aC: 4 }, room.flames, light(`attribute vec3 aAt, aDir; attribute vec4 aC; varying vec3 q; varying vec4 c; varying float s;   // aDir: along it, as long as it is; aC.a: its width
       void main() { q = position; c = aC; s = fract(float(gl_InstanceID) * 0.618); vec4 a = viewMatrix * vec4(aAt, 1.0); vec3 d = mat3(viewMatrix) * aDir;
         vec2 side = normalize(vec2(-d.y, d.x) + vec2(1e-5, 0.0)); float seen = length(d.xy) / max(length(d), 1e-4);
         if (position.z < 0.5) { a.xyz += d * position.y; a.xy += side * position.x * aC.a * (0.4 + 0.6 * seen); } else { a.xy += position.xy * aC.a * 1.5; c.rgb *= 0.55; }
@@ -65,7 +67,7 @@ export function createFightFx({ scene, time, scale }) {
 
   // a streak's piece: a strip from a to b that turns to the eye, thinner and darker with its age
   const strip = new THREE.BufferGeometry(); strip.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0]), 3)); strip.setIndex([0, 1, 2, 2, 1, 3]);
-  const streaks = list(strip, { aA: 3, aB: 3, aC: 3, aT: 4 }, ROOM.streaks, light(`uniform float uT, uScale; attribute vec3 aA, aB, aC; attribute vec4 aT; varying vec2 q; varying vec3 c;   // aT: born, how long it lasts, width, age at its old end
+  const streaks = list(strip, { aA: 3, aB: 3, aC: 3, aT: 4 }, room.streaks, light(`uniform float uT, uScale; attribute vec3 aA, aB, aC; attribute vec4 aT; varying vec2 q; varying vec3 c;   // aT: born, how long it lasts, width, age at its old end
       void main() { q = position.xy; float k = (uT - aT.x + (1.0 - position.y) * aT.w) / max(aT.y, 0.001); vec4 a = viewMatrix * vec4(aA, 1.0), b = viewMatrix * vec4(aB, 1.0), m = mix(a, b, position.y);
         vec2 d = b.xy - a.xy; vec2 side = normalize(vec2(-d.y, d.x) + vec2(1e-6, 0.0)); float left = max(0.0, 1.0 - k), w = max(aT.z * (0.25 + 0.75 * left), 0.9 * -m.z / uScale);
         m.xy += side * position.x * w; c = aC * left * left; gl_Position = aT.y <= 0.0 || uT - aT.x > aT.y ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m; }`,
@@ -73,7 +75,7 @@ export function createFightFx({ scene, time, scale }) {
 
   // smoke: dark, so it covers what is behind it instead of adding to it
   const card = new THREE.BufferGeometry(); card.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); card.setIndex([0, 1, 2, 2, 1, 3]);
-  const smoke = list(card, { aP: 3, aV: 3, aT: 4 }, ROOM.smoke, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: time },
+  const smoke = list(card, { aP: 3, aV: 3, aT: 4 }, room.smoke, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: time },
     vertexShader: `uniform float uT; attribute vec3 aP, aV; attribute vec4 aT; varying vec2 q; varying vec3 s;   // aT: born, life, size, warm
       void main() { float age = uT - aT.x, k = age / max(aT.y, 0.001), r = float(gl_InstanceID) * 2.4 + age * 0.35; q = position.xy; s = vec3(k, aT.w, r);
         vec4 m = viewMatrix * vec4(aP + aV * (1.0 - exp(-1.2 * age)) / 1.2, 1.0); m.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * position.xy * aT.z * (0.4 + 1.6 * sqrt(max(k, 0.0)));
@@ -84,7 +86,7 @@ export function createFightFx({ scene, time, scale }) {
 
   // wrecks: broken plates, each pulled a little out of shape, their edges glowing until they have cooled
   const plate = new THREE.IcosahedronGeometry(0.5, 0); { const p = plate.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (p.getZ(i) > 0.2 ? 1.5 : 0.8), p.getY(i) * 0.32, p.getZ(i) * (p.getX(i) > 0 ? 1.3 : 0.7)); plate.computeVertexNormals(); }
-  const wrecks = list(plate, { aP: 3, aV: 3, aT: 4 }, ROOM.wrecks, new THREE.ShaderMaterial({ uniforms: { uT: time },
+  const wrecks = list(plate, { aP: 3, aV: 3, aT: 4 }, room.wrecks, new THREE.ShaderMaterial({ uniforms: { uT: time },
     vertexShader: `uniform float uT; attribute vec3 aP, aV; attribute vec4 aT; varying vec3 vN, vP; varying float vK;   // aT: born, life, size, its own number
       mat3 turn(vec3 u, float a) { float c = cos(a), s = sin(a), k = 1.0 - c; return mat3(c + u.x * u.x * k, u.y * u.x * k + u.z * s, u.z * u.x * k - u.y * s, u.x * u.y * k - u.z * s, c + u.y * u.y * k, u.z * u.y * k + u.x * s, u.x * u.z * k + u.y * s, u.y * u.z * k - u.x * s, c + u.z * u.z * k); }
       void main() { float age = uT - aT.x, k = age / max(aT.y, 0.001); mat3 R = turn(normalize(vec3(sin(aT.w * 9.0), cos(aT.w * 5.0), sin(aT.w * 3.0) + 0.1)), age * (1.0 + 3.0 * fract(aT.w)) + aT.w * 6.0);
@@ -100,7 +102,7 @@ export function createFightFx({ scene, time, scale }) {
     n, nozzles,
     begin() { flames.restart(); n.flames = 0; },
     flame(at, dir, len, w, c, k = 1) {
-      if (n.flames >= ROOM.flames) return; n.flames++; const i = flames.next(), d = flames.A.aDir.array;
+      if (n.flames >= room.flames) return; n.flames++; const i = flames.next(), d = flames.A.aDir.array;
       three(flames.A.aAt, i, at); d[i * 3] = dir.x * len; d[i * 3 + 1] = dir.y * len; d[i * 3 + 2] = dir.z * len; four(flames.A.aC, i, c.r * k, c.g * k, c.b * k, w);
     },
     streak(a, b, c, w, life, gap = 0) { n.streaks++; const i = streaks.next(), q = streaks.A.aC.array; three(streaks.A.aA, i, a); three(streaks.A.aB, i, b); q[i * 3] = c.r; q[i * 3 + 1] = c.g; q[i * 3 + 2] = c.b; four(streaks.A.aT, i, time.value, life, w, gap); },
