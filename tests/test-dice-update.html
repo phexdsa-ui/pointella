@@ -211,7 +211,7 @@ try {
       }
     }
     const files = [...seen].filter((f) => f !== 'games/dice.html');
-    const missing = files.filter((f) => !gradle.includes(`"${f}"`));
+    const folder = (f) => f.replace(/[^/]+(?=\.\w+$)/, '*'), missing = files.filter((f) => !gradle.includes(`"${f}"`) && !gradle.includes(`"${folder(f)}"`)); // by its name, or its whole folder ("src/engine/*.js")
     check('the APK packs every file the page loads, and theirs', files.includes('src/app/update-notice.js') && files.includes('ui/update-bubble.css') && missing.length === 0, missing.join(', ') || files.join(', '));
     const man = await text('../android/dice/src/main/AndroidManifest.xml');
     check('the dice app may install its update and hears Android\'s answer', man.includes('android.permission.REQUEST_INSTALL_PACKAGES') && man.includes('com.phex.dotface.SelfUpdate$Done'));
