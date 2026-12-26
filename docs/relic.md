@@ -32,7 +32,7 @@ confirm or change.
 The faces differ, and that is what one learns over a few days: Vesper frowns before it is too much, Marek and Rook show
 things late and faintly, Doge, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
 
-A day is five different customers, Doge and four of eight others, and five different things out of fourteen (and what the workshop made). The sum gives a rank, from Junk man
+A day is five different customers, Doge and four of eight others, and five different things out of twenty (and what the workshop made). The sum gives a rank, from Junk man
 to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated with the first eight things: a perfect day is about
 11,000, a good one 8,600, blind guessing 3,700.
 
@@ -53,8 +53,15 @@ and will to learn made him valueable. In a raid on their ship he escaped and sur
 So with customers he is warm, quick and curious; alone he thinks of his savings and what to learn next. He never calls his goods junk
 and never laughs at a customer. A new line for him keeps to that. For every moment between the deals (`IVAN` in `words.js`) he has
 several lines, one by chance and never the same twice in a row (`ivanSays`; Phex: "we need variety anyway").
-The new lines are agreed; the extra ones for variety and those of the six newer things are choices made while building.
+The new lines are agreed; the extra ones for variety and those of the twelve newer things are choices made while building.
 His time as a slave is in no line on purpose, only that he once lived in hiding.
+
+## The things
+
+Twenty. Six of them (teapot, clock, cactus, traffic cone, snow globe, trophy) were kinds from the workshop first, which Phex noticed:
+"we had a cactus and a clock already. those aint new or?" So the next six are new shapes, in the shop and as kinds in the workshop:
+plastic flamingo, disco ball, rubber chicken, lava lamp, broken umbrella, parking meter. What to add is chosen while building.
+**New for the shop means a new shape**, not one the workshop already has.
 
 ## Money
 
@@ -69,7 +76,7 @@ Phex: "the game needs an editor to generate more". `games/relic-workshop.html`, 
 address). It is a viewer page ([ui-patterns.md](ui-patterns.md)) with the game's own shop as the picture. What it does and how
 is chosen while building, for Phex to confirm:
 
-- **Invent** makes a whole piece of junk at once: one of 16 kinds (vase, teapot, pan, clock, ... `KINDS` in `forge.js`), its
+- **Invent** makes a whole piece of junk at once: one of 22 kinds (vase, teapot, pan, clock, ... `KINDS` in `forge.js`), its
   colours and size, a name, what it is worth, three tales, the doubt and Ivan's three answers. Then every part can be changed: tap a
   kind or a colour, slide tall, wide and dirt, type a line, or tap its die for another idea. A line somebody typed stays when the
   kind changes, the others follow.
@@ -94,8 +101,8 @@ The app has the workshop too, without the raiders: their models would make its d
 | --- | --- |
 | `words.js` | everything said: the goods with tales, doubts, answers; the customers, what they like and how they show it |
 | `rules.js` | the day, what they believe, the limit, the patience, the face; no picture; `RULE` has the numbers |
-| `goods.js` | the first eight things as 3D models, built from simple shapes (`shapes.js`); the six newer ones have a `look` in `words.js`, for `forge.js` |
-| `forge.js` | the workshop's 16 kinds of junk, in any colour and size |
+| `goods.js` | the first eight things as 3D models, built from simple shapes (`shapes.js`); the twelve newer ones have a `look` in `words.js`, for `forge.js` |
+| `forge.js` | the workshop's 22 kinds of junk, in any colour and size |
 | `ideas.js` | the workshop's ideas: whole things and customers from many short parts |
 | `made.js` | what was made: kept, checked, put into the game, sent as text |
 | `shop.js` | the shop, the night market, the two people, the camera, on the engine's view ([engine.md](engine.md)) |
