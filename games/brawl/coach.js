@@ -9,7 +9,9 @@
 //     .skip()  .watch()  .touch()   the next one; show it again; a touch while it is shown: your turn now
 //     .lesson  .stage ('show' | 'try' | 'good')  .fingers (the shown ones, now: [{ id, down, x, y }])  .note (what went wrong)  .learned
 // A path is [seconds, forward, down] in dots of the screen, from where the finger lands.
-const tap = (t) => [[t, 0, 0], [t + 0.07, 1, 1]], swipe = (t, f, d) => [[t, 0, 0], [t + 0.13, f, d]], turn = (t, a, b, stay = 0) => [[t, 0, 0], [t + 0.12, ...a], [t + 0.26, ...b], ...(stay ? [[t + 0.26 + stay, ...b]] : [])];
+const tap = (t) => [[t, 0, 0], [t + 0.07, 1, 1]], swipe = (t, f, d) => [[t, 0, 0], [t + 0.13, f, d]], turn = (t, a, b) => [[t, 0, 0], [t + 0.12, ...a], [t + 0.26, ...b]];
+// a bow of a circle 72 dots wide: from this angle to that one (0: at the rival's side, quarter turns go down first)
+const bow = (t, secs, from, to) => { const at = (k) => { const a = (from + (to - from) * k) * Math.PI / 2; return [36 * Math.cos(a), 36 * Math.sin(a)]; }, [x, y] = at(0), n = 24; return Array.from({ length: n + 1 }, (_, i) => { const [f, d] = at(i / n); return [t + secs * i / n, f - x, d - y]; }); };
 const slide = (t, f, d, secs) => [[t, 0, 0], [t + 0.18, 0, 0], [t + 0.3, f, d], [t + secs, f, d]];
 // group; how: one line; show: the fingers' paths; want: what has to happen, in this order; gap: how far away the rival stands (0: near
 // enough); charge: in the bar; foe: what the rival does, [every so many seconds, event]; flick: lifted at once, else it is a slide;
@@ -36,8 +38,8 @@ export const LESSONS = [
   { id: 'airRise', title: 'Rising kick', group: 'Air', how: 'Swipe up, then up again: it lifts the rival', show: [swipe(0.3, 0, -80), swipe(0.6, 0, -80)], want: ['hit:airRise'], flick: true },
   { id: 'dive', title: 'Dive kick', group: 'Air', how: 'Swipe up, then down', show: [swipe(0.3, 0, -80), swipe(0.68, 0, 80)], want: ['hit:dive'], flick: true },
   { id: 'chase', title: 'Up and after', group: 'Air', how: 'Launcher, swipe up after the rival, tap, tap', show: [turn(0.3, [0, 60], [0, -30]), swipe(0.86, 0, -80), tap(1.18), tap(1.42)], want: ['hit:launcher', 'hit:airJab', 'hit:airHook'], flick: true },
-  { id: 'hyper', title: 'Hyper', group: 'Hyper', how: 'Down, then to the rival, stay until the ring is there, lift', show: [turn(0.3, [0, 62], [72, 62], 0.55)], want: ['hyper:1'], gap: 2, charge: 1, stay: 2.2 },
-  { id: 'ultra', title: 'Ultra hyper', group: 'Hyper', how: 'The same with a full bar: stay until the ring is gold', show: [turn(0.3, [0, 62], [72, 62], 1.1)], want: ['hyper:3'], gap: 2, charge: 3, stay: 3.2 },
+  { id: 'hyper', title: 'Hyper', group: 'Hyper', how: 'Half a circle, one charge', show: [bow(0.3, 0.45, 2, 0)], want: ['hyper:1'], gap: 2, charge: 1, stay: 2.2 },
+  { id: 'ultra', title: 'Ultra hyper', group: 'Hyper', how: 'A full circle, with a full bar', show: [bow(0.3, 0.75, 3, -1)], want: ['hyper:3'], gap: 2, charge: 3, stay: 3.2 },
 ];
 export const GROUPS = [...new Set(LESSONS.map((l) => l.group))];
 export const lessonOf = (id) => LESSONS.find((l) => l.id === id);
@@ -82,7 +84,7 @@ export function createCoach({ learned = [], put = () => {}, nameOf = (move) => m
       else if (e.who !== 0) return;
       else if (e.kind === 'block') met(`block:${e.move}`) || met('block');
       else if (e.kind === 'broke') met('broke');
-      else if (e.kind === 'hyper') { if (!met(`hyper:${e.level}`)) oops(L.group !== 'Hyper' ? 'You stayed at the end, that calls a hyper: lift sooner' : e.level === 1 ? 'That was the simple one: stay longer' : 'That was the ultra: lift sooner'); }
+      else if (e.kind === 'hyper') { if (!met(`hyper:${e.level}`)) oops(L.group !== 'Hyper' ? 'That was half a circle, a hyper: only one corner here' : e.level === 1 ? 'That was half a circle: go all the way round' : 'That was a full circle: only half of it'); }
       else if (e.kind === 'empty') oops('The bar is empty: again');
       else if (e.kind === 'miss') oops('It did not reach the rival: again');
       else if (NAMES[e.kind]) { if (!met(e.kind) && !(e.kind === 'jump' && L.group === 'Air')) oops(`That was ${NAMES[e.kind]}`); }
