@@ -63,12 +63,15 @@ camera's key has **Samples** in its list (`games/sim/shot-editor.js`). The battl
 1. Choose when the shot fits: Attack, Losses, Powers, Group or Overview. A fleet it fits is chosen, with its target; a tap takes another one.
 2. Fly to where the shot starts, **Start**. Fly to where it ends, **End**. The slider sets the seconds from one to the other (3 to 20).
 3. **Try** lets the battle go on and flies it, with nothing else on the screen. **Other fleet** shows the same shot on another one.
-4. **Save.** The arrows go through the saved ones; Delete, New.
+4. **Save.** The arrows go through the saved ones; Delete, New. It says when other ships are in the way with some of the fleets it could show now.
+5. **Undo**, at the top, takes back every step, also Save, Delete and Paste (40 of them).
 
 A sample (`games/lms/shots.js`) is kept as seen from the fleet, along the line from it to the one it shoots at, so it fits any fleet, upright and on its side; an
 Overview as seen from the middle, in parts of the battle's size. From then on Cinematic shows it for its kind, one after the other when there are more, also
 mirrored when fewer fleets are in the way there. A kind without samples is worked out as before, and a flagship going down always is. Saved ones are kept
-on the device; **Copy** gives all of them as text to paste in the chat, and in `SAVED` they are for everybody, in the game too. All of this but the wish itself is a choice.
+on the device. **Files** gives all of them as text (Copy) or as a studio file ([../studio.md](../studio.md), kind `pointella-shots`, `games/sim/shots-file.js`) and
+takes them back in (Paste, Open) beside those that are there, none twice; the app has no files, only Copy and Paste. `node tools/shots-put.mjs <file>` puts them
+into `SAVED`, and there they are for everybody, in the game too. All of this but the wish itself is a choice.
 
 ### Full screen and Hide
 
