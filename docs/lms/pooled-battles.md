@@ -49,9 +49,14 @@ single handled"), `games/sim/cost.js`: ms a step, the mean of the last 5 s. Pool
 With Today that is everything; with Pools it is who goes home and each fleet's ships for the screen. Motherships and monsters would count as single too,
 but the simulator has none.
 
-180 battles by chance, two to four sides of 10 to 120 fleets: where today's rules have a clear winner (135) the pools have the same one in 121, with the
-ships left about 10 points apart and the time about 13%. In all 180 the winner is the same in 133; today's rules with another seed agree with
-themselves in 145. Close fights can go the other way, and equal sides can fight up to twice as long.
+180 battles by chance, two to four sides of 10 to 120 fleets, all fighting to the last ship: where today's rules have a clear winner (112) the pools
+have the same one in 105, with the ships left about 8 points apart and the time about 16%. In all 180 the winner is the same in 137; today's rules with
+another seed agree with themselves in 146. Close fights can go the other way.
+
+**Home at half made it worse** (**Phex**, 2026-12-27, with a picture of 4 x 300 where only Wards were left: "not sure if that is right"). All fleets of a type
+left almost together, in the pools the Lances just before the Darts, and then Wards shot at Wards for two more minutes: 187 s against today's 79. With the
+rule turned off (**Phex**: "deactivate it (set to 0)", [rules.md](rules.md)) all three types fight on for about two minutes in both, and the pools follow
+today's rules to the end: 540 s against 490 at 10x hit points.
 
 ## Coming and going
 
@@ -62,8 +67,8 @@ turned into its final numbers once, with what the account brings, and who retrea
 
 - **Who is shot at.** Today all of a side and type shoot at the enemy's biggest fleet, so an enemy's fleets come level. In a pool they are level
   anyway; between pools, the one with the healthier fleets draws most of the fire (its mean health to the 16th).
-- **No luck.** When an effect comes is averaged out, so equal sides would go home in the same tick. The simulator lets each fleet go home a little
-  before or after half its ships (40 to 60%), by the fight's seed.
+- **No luck.** When an effect comes is averaged out, so equal sides would be gone in the same tick. Which fleet loses its last ship first is by the
+  fight's seed. Should fleets go home early again (`RULES.defeatAt`), each does it up to 10 points of its health before or after that.
 - **Whole ships.** All of a pool are equally healthy; rounded alike, a hundred fleets would lose a ship in the same moment, and the counters and
   explosions would jump. Each fleet rounds at its own point, so they fall one by one and still add up.
 - **Jammers** keep the effect of half an enemy fleet each off. Today it is a few fleets, however many Jammers there are.

@@ -2,7 +2,7 @@
 // and the column of fleets: "the information feels redundant to the top bar. so replacing that one would be interesting. and it would work
 // ingame and in sim", then "more info like wards/lances/darts left": B2). One for each side: its ships' picture in a ring, on it how many
 // ships still fight, under it how many of them are Darts, Lances and Wards. Ships, not fleets (Phex, 2026-12-27: "the counters seem to
-// update strange"): a fleet leaves at half its ships, so in a big battle the fleets stood at 300 while the ring went down, then fell all at once.
+// update strange"): in a big battle all fleets come level, so they stood at 300 while the ring went down, then fell all at once.
 //
 //   const r = createFightRings({ fleetOf })     r.el: goes into the page; fleetOf(pid): the ships a player flies (fleets.js)
 //     r.reset()                    another fight

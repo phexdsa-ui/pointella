@@ -87,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 34;
+export const RULES_VERSION = 35;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -116,7 +116,9 @@ export const RULES = Object.freeze({
   msR: 160,            // a fleet this close to a hostile mothership attacks it
   dps: 0.5,            // damage a ship does a second, times its attack
   strong: 1.5, weak: 0.67,
-  defeatAt: 0.5,       // a fleet that has lost half the ships it came with is beaten: home with the rest
+  // at which part of the ships it came with a fleet is beaten and goes home with the rest. 0: it fights to its last ship (Phex, 2026-12-27:
+  // "the home at half is anyway a misunderstanding from early days. dont remove it but deactivate it (set to 0)"); it was 0.5 until rules 34
+  defeatAt: 0,
   retreatS: 3, retreatLoss: 0.1,
   boost: 1.8, boostS: 5, boostCd: 20,
   teleportCd: 90,      // the first teleport is free (at the start), then this recharge
@@ -1197,7 +1199,7 @@ export function createGame(opts = {}) {
       if (killed) award(owner, killed, TYPES[t.type].value / g.size[t.type], b, t.x, t.y);
       if (killed && P(owner).team !== tp.team) g.war?.lost(tp, killed);
     }
-    // beaten fleets go home with what is left
+    // beaten fleets go home with what is left: nothing, with defeatAt at 0, and they fill up from the reserve there
     for (const u of units) {
       if (u.battle !== b.id) continue;
       if (u.ships <= Math.floor(u.start * RULES.defeatAt)) {
@@ -1415,7 +1417,7 @@ export function createGame(opts = {}) {
         u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp;
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
-        // beaten (half gone): home, whole again there
+        // beaten (defeatAt): home, whole again there. With none left it is out of reach on its way, as in the Rift (rift.js hurt)
         if (u.ships <= Math.floor(u.start * RULES.defeatAt)) { ev({ type: 'monsterBeat', fid: u.id, pid: u.owner, mid: m.id, x: u.x, y: u.y }); leaveMonster(u); }
       }
     }
