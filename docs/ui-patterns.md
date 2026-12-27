@@ -197,7 +197,7 @@ fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` 
 our apps (full screen already) or where the browser has none. Where it sits (**choices**):
 
 - A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too.
-- A mini-game: in the game bar (`games/kit.js`). The dice table: in its header.
+- A mini-game: in the game bar and on the card between games (`games/kit.js`); the bar's key goes where a small phone has no room for it beside the stats. The dice table: in its header.
 - A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
 - The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page
   ends it when it goes to the next one (browsers do that).
