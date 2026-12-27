@@ -62,7 +62,7 @@ function audit() {
   }
   return { n: boxes.length, bad: [...new Set(bad)] };
 }
-const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
+const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard ?? W().__interior, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
 async function sizes(what, also = () => null) {
   for (const [w, h] of SIZES) {
     frame.style.width = `${w}px`; frame.style.height = `${h}px`;
@@ -204,6 +204,13 @@ try {
     check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
     await sizes(`Ship designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
     if (tab === 'build') for (const ring of ['tools', 'size', 'turn']) { W().__shipyard.openRing(3, ring); await wait(600); await sizes(`Ship designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('Interior designer');
+  for (const [room, tabs] of [['bridge', ['build', 'add', 'plan', 'paint', 'level', 'menu']], ['ship', ['build', 'paint', 'check']]]) for (const tab of tabs) {
+    check(`it loads on ${tab}, ${room}`, await open(`games/interior-designer.html?from=lived&room=${room}&tab=${tab}`, () => W().__interior?.ready && W().__interior.tab === tab));
+    await sizes(`Interior designer, ${room}, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build' && room === 'bridge') for (const ring of ['tools', 'turn', 'level']) { W().__interior.openRing(3, ring); await wait(600); await sizes(`Interior designer, the ring: ${ring}`, wordsApart); }
   }
 
   section('Face tool');

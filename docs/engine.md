@@ -110,6 +110,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Character designer ([designer.md](designer.md)) | on it since its first day, with `createOrbit`. Its check of all moves does not count for the speed control |
 | Ship designer ([ship-designer.md](ship-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
 | Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) | on it since its first day. Only dots, moved on the graphics card |
+| Interior designer ([interior-designer.md](interior-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
