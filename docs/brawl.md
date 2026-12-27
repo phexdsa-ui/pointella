@@ -93,17 +93,21 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 
 Phex: "moves need an explanation (preview + imitate) training mode. guided or selectable".
 
-- **Practice** opens with the list of all 23 moves (`LESSONS`), each with a small picture of what the finger does: a ring where it lands, dots along its
-  way, an arrow where it lifts, a filled ring where it stays. In practice the **Moves** key brings the list back.
+- **Practice** opens with the list of all 23 moves (`LESSONS`). The first one was a box of tiles over the fight; Phex: "that needs a different solution. thats
+  ugly". Now there is no box: five slanted tabs (Move, Hit, Defend, Air, Hyper), each in its own light and with what is learned of it, under them that
+  group's moves as slanted rows, and beside the list the fighter does the picked move again and again, with the finger that makes it. Sideways the list is on
+  the left, upright below. Nothing scrolls from 640 x 320 up. In practice the **Moves** key brings the list back, where one was.
+- Each row has a small picture of what the finger does: a ring where it lands, dots along its way, an arrow where it lifts, a filled ring where it stays.
+- A tap picks a move. **Try it**, a second tap on it or a touch of the fight begins the training with it. On the list there is no sound of blows.
 - **A move is shown first**: a yellow finger draws it on the screen, a little slower, and your fighter does it. That finger is read by the same code as
   yours and the rules decide what comes of it, so what is shown is what the move does. A tap goes on to your turn at once.
 - **Then you copy it.** It counts when it works (the kick has to land). If something else came out, a line says what it was ("That was Sweep", "That was a
   slide: lift the finger at the end of the swipe") and both go back to their places. After three wrong ones it is shown again. The eye key shows it any time.
 - **Guided** goes through all that are not learned yet, one after the other; picked by hand a move stays, as often as you like. Learned ones have a
-  tick, kept on the phone (`brawl.learned`). **Just practice** is the free fight against a rival who stands there.
+  tick, kept on the phone (`brawl.learned`). **Free practice** is the free fight against a rival who stands there.
 - To block, and to break a throw, the rival attacks every second or so.
 - `?rival=train&learn` starts with the list, `&learn=<id>` with one move.
-- Choices made while building, for Phex to confirm: the order, once is enough to have learned it, the words.
+- Choices made while building, for Phex to confirm: the groups and their colors, the order, once is enough to have learned it, the words.
 
 ## The end of a fight
 
