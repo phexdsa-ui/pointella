@@ -1,0 +1,200 @@
+// A station drawn from an interior (rooms.js): solid rooms and furniture, with the dots on them (docs/interior-designer.md).
+//
+//   const station = createStation({ scene, around })      around: the texture polished things mirror, or null
+//     station.set(interior)             built anew where it changed
+//     station.level = 6                 what opens later: dots only (station.ghosts true, in the tool) or not there
+//     station.focus('bridge')           that room is solid, the rest fades to faint dots; null: the whole ship. Smoothly, in update()
+//     station.hold({ room, i })         that thing glows; station.wrong: a set of 'room i' that glow red
+//     station.update(dt, seconds)       every frame       station.scale(px)   the drawing's height in px over 2 tan(half the view angle)
+//     station.hit(ray)                  { room, i } or { room } or null      station.floor(ray, room)   [x, z] on that room's floor
+//     station.place(room, [x, y, z])    a Vector3 in the ship      station.middle({ room, i })   the middle of a thing
+//     station.piece(part, colour)       one thing on its own, for a picture: a Group
+import * as THREE from 'three';
+import { edgeLines } from '../chars/sample.js';
+import { PARTS, sitting, standing } from './parts.js';
+import { AREAS, HALL, RING, ROOMS, layer, open, pipesOf } from './rooms.js';
+import { box, cyl, join, lathe, sheet, strip, torus, TAU, ZONES } from './solids.js';
+
+const HUB = { inner: 8, outer: 10 }, DECK = -0.42, HULL = RING + 9.6;
+const geometry = (s) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); g.setAttribute('aZone', new THREE.Float32BufferAttribute(s.z, 1)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(s.w ?? new Float32Array(s.z.length * 2), 2)); g.setIndex(s.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g; };
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+// ---- one skin for everything solid: each zone its colour; `show` 0..1 lets it go in dots, like a printed picture
+const COLOURS = ['#1b2338', '#8a9cc0', '#408cff', '#8fbaff', '#0b0f1c', '#e0b25a'];
+function skin(shared, { plates = 0, envMap = null } = {}) {
+  const u = { uCols: { value: COLOURS.map((c) => new THREE.Color(c)) }, uShow: { value: 1 }, uHeld: { value: 0 }, uWrong: { value: 0 }, uPlates: { value: plates }, uPx: shared.uPx, uTime: shared.uTime };
+  const m = new THREE.MeshStandardMaterial({ envMap, envMapIntensity: 0.5 }); m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = `attribute float aZone; attribute vec2 aIn; varying float vZone, vIn; varying vec3 vAt;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vZone = aZone; vAt = position; vIn = aIn == vec2(0.0) ? 1.0 : dot(normalize((modelMatrix * vec4(aIn.x, 0.0, aIn.y, 0.0)).xz), normalize(cameraPosition.xz - (modelMatrix * vec4(position, 1.0)).xz)) * 5.0;');
+    sh.fragmentShader = `uniform vec3 uCols[6]; uniform float uShow, uHeld, uWrong, uPlates, uPx, uTime; varying float vZone, vIn; varying vec3 vAt;\n${sh.fragmentShader}`
+      .replace('#include <color_fragment>', `int zone = int(vZone + 0.5);
+        float show = uShow * clamp(vIn, 0.0, 1.0); /* a wall between the eye and the room lets go */ if (show < 0.995) { vec2 c = mod(gl_FragCoord.xy, 5.0 * uPx) - 2.5 * uPx; if (show <= 0.0 || length(c) > show * 3.7 * uPx) discard; }
+        diffuseColor.rgb = uCols[zone] * (zone == 3 ? 0.25 : 1.0); float seam = 0.0;
+        if (uPlates > 0.0 && zone == 0) { vec2 q = vAt.xz / uPlates, f = abs(fract(q) - 0.5); vec2 cell = floor(q); seam = smoothstep(0.48, 0.492, max(f.x, f.y)) * 0.6; diffuseColor.rgb *= (0.88 + 0.26 * fract(sin(dot(cell, vec2(12.9, 78.2))) * 437.5)) * (1.0 - 0.55 * seam); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = zone == 0 ? 0.5 + 0.3 * seam : zone == 1 ? 0.34 : zone == 2 ? 0.42 : zone == 5 ? 0.3 : 0.7;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = zone == 0 ? 0.55 : zone == 1 ? 0.75 : zone == 2 ? 0.35 : zone == 5 ? 0.9 : 0.1;')
+      .replace('#include <emissivemap_fragment>', `if (zone == 3) totalEmissiveRadiance += uCols[3] * (1.15 + 0.12 * sin(uTime * 1.7 + vAt.x + vAt.z)); if (zone == 2) totalEmissiveRadiance += uCols[2] * 0.05;
+        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2); totalEmissiveRadiance += uHeld * (vec3(0.01, 0.04, 0.1) + vec3(0.1, 0.35, 0.8) * rim) + uWrong * (vec3(0.12, 0.02, 0.02) + vec3(0.9, 0.22, 0.16) * rim);`);
+  };
+  m.customProgramCacheKey = () => 'station'; return m;
+}
+const tint = (m, own, glow) => { const c = m.userData.u.uCols.value; c[2].set(own); c[3].set(glow ?? own).lerp(new THREE.Color('#ffffff'), 0.18); };
+
+// ---- one kind of dot for all: round, soft, added up; a light runs up through them now and then
+function dotSkin(shared, { size = 0.09, twinkle = 0.2, own = null } = {}) {
+  return new THREE.ShaderMaterial({ uniforms: { uCol: { value: own ?? new THREE.Color() }, uShow: { value: 1 }, uSize: { value: size }, uTwinkle: { value: twinkle }, uScale: shared.uScale, uTime: shared.uTime, uScan: shared.uScan, uMin: shared.uPx },
+    vertexShader: `uniform vec3 uCol; uniform float uShow, uSize, uTwinkle, uScale, uTime, uScan, uMin; attribute vec4 aCol; varying vec3 vCol;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0), mv = viewMatrix * w; gl_Position = projectionMatrix * mv; float s = aCol.a, d = (w.y - uScan) / 0.35, band = exp(-d * d) * 0.55;
+        float px = uSize * mix(0.7, 1.3, s) * (1.0 + band * 0.5) * uScale / -mv.z, small = min(px / (1.6 * uMin), 1.0); gl_PointSize = clamp(px, 1.6 * uMin, 18.0 * uMin);
+        vCol = mix(uCol * aCol.rgb, vec3(1.0), band * 0.5) * (1.0 - uTwinkle * (0.5 + 0.5 * sin(uTime * (2.0 + 5.0 * s) + s * 40.0))) * small * small * uShow * (1.0 + band); }`,
+    fragmentShader: 'varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; vec3 c = vCol * (1.0 - d * d); gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+}
+class Dots { // gathered, then one Points
+  constructor() { this.p = []; this.c = []; }
+  add(x, y, z, k = 1, c = null) { this.p.push(x, y, z); this.c.push((c?.r ?? 1) * k, (c?.g ?? 1) * k, (c?.b ?? 1) * k, rnd()); }
+  row(a, b, step = 0.2, k = 1) { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / step)); for (let i = 0; i <= n; i++) this.add(...a.map((v, q) => v + (b[q] - v) * i / n), k); }
+  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(this.c, 4)); g.computeBoundingSphere(); return g; }
+}
+function outlined(g, { spacing = 0.15, k = 0.8, angle = 0.55, minLen = 0.5 } = {}) { // dots along a shape's edges
+  const o = new THREE.Group(); o.add(new THREE.Mesh(g)); const E = edgeLines(o, { angle, minLen, spacing, border: false, line: () => [1, 1, 1] }), d = new Dots(); for (let i = 0; i < E.pos.length; i += 3) d.add(E.pos[i], E.pos[i + 1], E.pos[i + 2], k); return d.geometry();
+}
+const hexes = { amber: new THREE.Color('#ffb347'), mint: new THREE.Color('#5ef0a0'), rose: new THREE.Color('#ff4fa3'), sun: new THREE.Color('#ffd166'), lilac: new THREE.Color('#b388eb'), ice: new THREE.Color('#9ad0ff'), ink: new THREE.Color('#eaf0ff') };
+const shell = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; f(Math.cos(a) * r, y, Math.sin(a) * r, i); } };
+
+// the dots that move with a thing: made once a kind
+const FX = {
+  galaxy: () => { const d = new Dots(); for (let i = 0; i < 1500; i++) { const k = i % 4, t = rnd(), r = 0.08 + 1.05 * t, a = k * TAU / 4 + t * 4 + (rnd() - 0.5) * 0.42; d.add(Math.cos(a) * r, (rnd() - 0.5) * 0.07, Math.sin(a) * r, 0.85, t < 0.15 ? hexes.amber : [hexes.mint, hexes.rose, hexes.sun, hexes.lilac][k]); } return d.geometry(); },
+  drops: () => { const d = new Dots(); for (let i = 0; i < 260; i++) { const a = rnd() * TAU, r = rnd() * 0.45; d.add(Math.cos(a) * r, rnd() * 3, Math.sin(a) * r, 1, [hexes.sun, hexes.ice, hexes.mint][i % 3]); } return d.geometry(); },
+  core: () => { const d = new Dots(); shell(700, (x, y, z, i) => { const r = 1.02 + 0.22 * ((i * 0.618) % 1); d.add(x * r, y * r, z * r, 0.7); }); return d.geometry(); },
+  globe: () => { const d = new Dots(); shell(420, (x, y, z, i) => d.add(x * 0.6, y * 0.6, z * 0.6, i % 7 ? 0.45 : 1.3, i % 7 ? null : hexes.ink)); return d.geometry(); },
+  port: () => { const d = new Dots(); for (let i = 0; i < 90; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 90) * 0.58; d.add(0.12, Math.cos(a) * r, Math.sin(a) * r, 0.4 + ((i * 0.37) % 1), hexes.ink); } return d.geometry(); },
+};
+function headDots() { const d = new Dots(), eye = hexes.ink; shell(260, (x, y, z) => d.add(x * 0.2, y * 0.245, z * 0.2, 0.62)); for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const a = k * 2.4, r = Math.sqrt(k / 9) * 0.03; d.add(0.2, 0.045 + Math.cos(a) * r, s * 0.07 + Math.sin(a) * r, 1.5, eye); } for (let k = -4; k <= 4; k++) d.add(0.2, -0.1 + (k / 4) ** 2 * 0.026, k * 0.02, 1.3, eye); return d.geometry(); }
+
+// ---- the rooms' own shapes. Walls are drawn from inside only: the one nearest to the eye is just its dots
+function roomShape(R) {
+  const list = [], line = R.line, n = line.length, big = line.map(([x, z]) => { const k = 1 + 0.3 / R.reach; return [x * k, z * k]; }), roundRoom = n > 20, d = new Dots();
+  list.push([sheet(big, 0), 'dark']); for (let i = 0; i < n; i++) { const a = big[i], b = big[(i + 1) % n]; list.push([strip(b, a, DECK, 0), 'light']); }
+  const front = (x) => (R === ROOMS.bridge && x > -1.6) || (R === ROOMS.hangar && x > R.reach - 0.05), wall = [];
+  line.forEach((a, i) => { const b = line[(i + 1) % n], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, door = mx < -R.reach * 0.9 && Math.abs(mz) < 1.4, open = R === ROOMS.hangar ? mx > R.reach - 0.1 : front(mx), L = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], low = R.dome ? R.high : open ? 0.5 : R.high;
+    const way = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L], add = (...x) => { while (x.length < 3) x.push(undefined); wall.push([...x, ...way]); }; const inn = ([x, z], by) => { const k = 1 - by / R.reach; return [x * k, z * k]; };
+    const piece = (u, v, y0, y1) => { add(strip(at(u), at(v), y0, y1), 'own'); if (y1 > 1) for (let k = 0; k < (v - u) * L * (y1 - y0) * 5; k++) { const [x, z] = at(u + rnd() * (v - u)); d.add(x * 0.995, y0 + rnd() * (y1 - y0), z * 0.995, 0.16 + 0.3 * rnd()); } };
+    if (door && roundRoom) return; // a round room leaves out the short walls at its door
+    if (door) { const g = 1.15 / L; piece(0, 0.5 - g, 0, low); piece(0.5 + g, 1, 0, low); piece(0.5 - g, 0.5 + g, 2.7, low); } else piece(0, 1, 0, low);
+    if (!door) { add(strip(inn(a, 0.06), inn(b, 0.06), 0.12, 0.2), 'glow'); if (!open) { add(strip(inn(a, 0.05), inn(b, 0.05), low - 0.36, low - 0.28), 'glow'); add(strip(inn(a, 0.04), inn(b, 0.04), low * 0.42, low * 0.46), 'light'); } }
+    const posts = roundRoom ? (i % 4 === 0 ? [0] : []) : L > 3 ? Array.from({ length: Math.round(L / 2.2) + 1 }, (_, k) => k / Math.round(L / 2.2)).filter((u) => !(door && Math.abs(u - 0.5) * L < 1.3)) : [0, 1];
+    for (const u of posts) { const [x, z] = inn(at(u), 0.12), turn = -Math.atan2(z, x) * 180 / Math.PI, flat = roundRoom ? turn : Math.round(Math.atan2(-(b[0] - a[0]), b[1] - a[1]) * 180 / Math.PI) * -1, high = R.high; add(box(0.26, high, open ? 0.14 : 0.34, 0.05), 'light', { at: [x, high / 2, z], turn: [0, flat, 0] }); }
+    d.row([a[0], 0.02, a[1]], [b[0], 0.02, b[1]], 0.24, 0.85); if (!R.dome) d.row([a[0], R.high, a[1]], [b[0], R.high, b[1]], 0.24, 0.5);
+    if (!roundRoom && !door) for (const u of [0, 0.5, 1]) { const [x, z] = at(u); d.row([x, 0, z], [x, R.high, z], 0.3, 0.32); }
+  });
+  { const t = R.reach - 0.02; for (const s of [-1, 1]) list.push([box(0.42, 2.8, 0.3, 0.07), 'light', { at: [-t, 1.4, s * 1.3] }], [box(0.46, 2.3, 0.07, 0.02), 'glow', { at: [-t, 1.35, s * 1.13] }]); list.push([box(0.42, 0.34, 2.9, 0.07), 'light', { at: [-t, 2.9, 0] }]); } // the door's frame, whole from both sides
+  for (let x = -R.reach; x <= R.reach; x += 0.6) for (let z = -R.reach; z <= R.reach; z += 0.6) if (inside(line, x, z, 0.3)) d.add(x, 0.02, z, 0.85); // the floor's dots
+  if (R === ROOMS.hangar) { for (let x = -R.reach + 0.6; x <= R.reach; x += 3) { for (let k = -1; k < 1; k += 0.5) d.row([x, R.high, k * R.reach], [x, R.high, (k + 0.5) * R.reach], 0.22, 0.5); } list.push([box(0.5, 0.3, 2 * R.reach - 2.6, 0.08), 'light', { at: [R.reach - 0.1, 0.15, 0] }], [box(0.12, 0.05, 2 * R.reach - 3.4, 0.02), 'glow', { at: [R.reach - 0.1, 0.32, 0] }]); }
+  const W = join(wall.map(([a, b, c]) => [a, b, c])), ways = wall.flatMap(([a, , , x, z]) => Array.from({ length: a.p.length / 3 }, () => [x, z])).flat(), L = join(list), n0 = L.p.length / 3;
+  return { solid: { p: L.p.concat(W.p), n: L.n.concat(W.n), z: L.z.concat(W.z), w: new Array(n0 * 2).fill(0).concat(ways), i: L.i.concat(W.i.map((k) => k + n0)) }, dots: d.geometry() };
+}
+const inside = (line, x, z, gap) => line.every((a, i) => { const b = line[(i + 1) % line.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return ((x - a[0]) * -(b[1] - a[1]) + (z - a[1]) * (b[0] - a[0])) / l > gap; });
+function airDots(id) { // the bridge's window, the hangar's force field, the dome
+  const R = ROOMS[id], d = new Dots(); if (id === 'bridge') for (let i = 0; i < 1900; i++) { const a = (rnd() - 0.5) * Math.PI * 1.1; d.add(Math.cos(a) * 7.15, 0.55 + rnd() * (R.high - 0.6), Math.sin(a) * 7.15, 0.45 + 0.5 * rnd()); }
+  if (id === 'hangar') for (let i = 0; i < 1300; i++) d.add(R.reach - 0.02, 0.35 + rnd() * (R.high - 0.4), (rnd() - 0.5) * (2 * R.reach - 2.6), 0.45 + 0.6 * rnd());
+  if (id === 'observ') { shell(4400, (x, y, z) => { if (y > 0.16) d.add(x * R.reach, y * R.reach, z * R.reach, 0.5); }); for (let k = 0; k < 8; k++) for (let i = 8; i <= 46; i++) { const a = k / 8 * TAU, e = i / 46 * TAU / 4; d.add(Math.cos(a) * Math.cos(e) * R.reach, Math.sin(e) * R.reach, Math.sin(a) * Math.cos(e) * R.reach, 0.85); } for (let i = 0; i < 460; i++) { const y = 0.18 + rnd() * 0.8, r = Math.sqrt(1 - y * y), a = rnd() * TAU; d.add(Math.cos(a) * r * 6.4, y * 6.4, Math.sin(a) * r * 6.4, 0.5 + rnd() * 1.1, hexes.ink); } }
+  return d.p.length ? d.geometry() : null;
+}
+function hullShape() {
+  const d = new Dots(), list = [[lathe([[0, DECK], [HULL - 0.5, DECK], [HULL, DECK - 0.4], [HULL, DECK - 1.0], [HULL - 1.2, DECK - 1.5], [HULL - 5, DECK - 2.7], [HULL - 13, DECK - 4.2], [5, DECK - 5], [4.4, DECK - 6], [0, DECK - 6]], 90), 'dark'], [torus(HULL, 0.09, 120, 6), 'glow', { at: [0, DECK - 0.7, 0] }], [torus(HULL - 4, 0.12, 100, 6), 'light', { at: [0, DECK - 2.45, 0] }]];
+  const at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], deg = (a) => -a * 180 / Math.PI, { inner, outer } = HUB;
+  list.push([lathe([[inner, 0], [outer, 0], [outer, DECK], [inner, DECK], [inner, 0]], 80), 'dark'], [torus((inner + outer) / 2, 0.035, 90, 6), 'glow', { at: [0, 0.0, 0] }]);
+  for (const r of [inner, outer]) list.push([torus(r, 0.1, 90, 8), 'light', { at: [0, 0.06, 0] }], [torus(r, 0.07, 90, 8), 'light', { at: [0, 2.6, 0] }]);
+  for (let i = 0; i < 20; i++) { const a = (i + 0.5) / 20 * TAU; for (const r of [inner, outer]) { list.push([box(0.13, 2.6, 0.13, 0.03), 'light', { at: at(a, r, 1.3), turn: [0, deg(a), 0] }]); d.row(at(a, r, 0), at(a, r, 2.6), 0.3, 0.6); } list.push([box(2, 0.08, 0.1, 0.02), 'light', { at: at(a, (inner + outer) / 2, 2.62), turn: [0, deg(a), 0] }]); }
+  for (let i = 0; i < 170; i++) for (const r of [inner, outer]) d.add(...at(i / 170 * TAU, r, 0.17), 0.5);
+  for (const R of Object.values(ROOMS)) { const from = outer - 0.05, to = RING - R.reach - 0.1, m = (from + to) / 2, l = to - from; list.push([box(l, -DECK, 2.2, 0.04), 'dark', { at: at(R.ang, m, DECK / 2 + 0.005), turn: [0, deg(R.ang), 0] }], [box(l, 0.03, 0.12, 0.01), 'glow', { at: at(R.ang, m, 0.02), turn: [0, deg(R.ang), 0] }]); for (const s of [-1, 1]) { const c = Math.cos(R.ang), q = Math.sin(R.ang), off = s * 1.05; list.push([box(l, 0.24, 0.12, 0.03), 'light', { at: [c * m - q * off, 0.1, q * m + c * off], turn: [0, deg(R.ang), 0] }]); d.row([c * from - q * off, 0.24, q * from + c * off], [c * to - q * off, 0.24, q * to + c * off], 0.25, 0.7); } }
+  list.push([lathe([[0, 0.3], [2.8, 0.3], [3.1, 0], [3.1, DECK]], 48), 'dark'], [torus(2.7, 0.05, 60, 6), 'glow', { at: [0, 0.32, 0] }], [cyl(1.15, 5.8, 32, 0.12), 'own', { at: [0, 3.2, 0] }], ...[0.9, 2.3, 3.7, 5.1].map((y) => [torus(1.2, 0.1, 44, 8), 'light', { at: [0, y, 0] }]), ...Array.from({ length: 6 }, (_, k) => [box(0.06, 5.1, 0.16, 0.02), 'glow', { at: at(k / 6 * TAU, 1.16, 3.1), turn: [0, deg(k / 6 * TAU), 0] }]), [torus(0.7, 0.06, 32, 6), 'glow', { at: [0, 6.12, 0] }]);
+  for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * TAU; list.push([box(1.5, 0.34, 2.6, 0.1), 'light', { at: at(a, HULL - 1.9, DECK + 0.14), turn: [0, deg(a), 0] }], [box(0.05, 0.12, 2.0, 0.02), 'glow', { at: at(a, HULL - 1.14, DECK + 0.16), turn: [0, deg(a), 0] }]); }
+  shell(5200, (x, y, z) => { if (y * 7 > 3 || y < -0.2) return; d.add(x * (HULL + 0.8), y * 7 - 0.5, z * (HULL + 0.8), 0.6); });
+  for (let i = 0; i < 260; i++) { const a = i / 260 * TAU; d.add(...at(a, HULL - 0.5, DECK + 0.03), 0.6); }
+  return { solid: join(list), dots: d.geometry() };
+}
+
+export function createStation({ scene, around = null, still = false }) {
+  const shared = { uTime: { value: 0 }, uScale: { value: 400 }, uScan: { value: -9 }, uPx: { value: 1 } }, root = new THREE.Group(), MADE = new Map(), made = (key, f) => { if (!MADE.has(key)) MADE.set(key, f()); return MADE.get(key); };
+  scene.add(root);
+  const shapeOf = (id) => made(`shape ${id}`, () => { const solid = geometry(PARTS[id].shape()); return { solid, dots: outlined(solid) }; }), movesOf = (id) => made(`moves ${id}`, () => (PARTS[id].moves ?? []).map((m) => { const solid = geometry(m.shape()), d = new Dots(), p = solid.attributes.position; for (let i = 0; i < p.count; i += 3) d.add(p.getX(i) * 1.004, p.getY(i) * 1.02, p.getZ(i) * 1.004, 0.4); return { ...m, solid, dots: d.geometry() }; }));
+  const fxOf = (id) => made(`fx ${id}`, FX[id]), person = (how) => made(`person ${how}`, () => { const solid = geometry((how === 'sits' ? sitting : standing)()); return { solid, dots: outlined(solid, { spacing: 0.07, k: 0.3, minLen: 0.3 }) }; }), headOf = () => made('head', headDots);
+
+  function thing(part, colour, glow) { // { group, mats: solid skins, dots: dot skins, spins, fx }
+    const P = PARTS[part], S = shapeOf(part), group = new THREE.Group(), T = { group, mats: [], dots: [], spins: [], fx: [], part, meshes: [] };
+    const m = skin(shared, { envMap: around }), d = dotSkin(shared); T.mats.push(m); T.dots.push(d); const mesh = new THREE.Mesh(S.solid, m); T.meshes.push(mesh); group.add(mesh, new THREE.Points(S.dots, d));
+    for (const mv of movesOf(part)) { const g = new THREE.Group(), o = new THREE.Mesh(mv.solid, m); g.position.set(...mv.at); g.rotation.order = 'YXZ'; g.add(o, new THREE.Points(mv.dots, d)); group.add(g); T.spins.push({ g, ...mv }); T.meshes.push(o); }
+    for (const id of P.fx ?? []) { const s = dotSkin(shared, { size: id === 'galaxy' ? 0.055 : 0.07, twinkle: 0.35 }), o = new THREE.Points(fxOf(id), s); s.userData.own = id !== 'galaxy' && id !== 'drops'; group.add(o); T.fx.push({ id, o, s }); T.dots.push(s); }
+    recolour(T, colour, glow); return T;
+  }
+  function recolour(T, colour, glow) { const own = colour ?? PARTS[T.part].own; for (const m of T.mats) tint(m, own, glow ?? own); T.dots.forEach((d) => d.uniforms.uCol.value.set(d.userData.own === false ? '#ffffff' : own)); }
+  function captain(T) { const P = person('sits'), h = PARTS[T.part].seat, g = new THREE.Group(), m = skin(shared, { envMap: around }), d = dotSkin(shared, { size: 0.045 }), hd = dotSkin(shared, { size: 0.042 }), head = new THREE.Points(headOf(), hd); g.position.set(...h); tint(m, '#d08a2e', '#ffb347'); d.uniforms.uCol.value.set('#ffb347'); hd.uniforms.uCol.value.set('#ffb347'); head.position.set(-0.17, 1.0, 0); g.add(new THREE.Mesh(P.solid, m), new THREE.Points(P.dots, d), head); T.group.add(g); T.captain = { g, head }; T.mats.push(m); T.dots.push(d, hd); }
+
+  // ---- what never moves
+  const parts = { hall: null, rooms: {} }; // each { group, mats, dots, show, items }
+  { const S = hullShape(), group = new THREE.Group(), m = skin(shared, { plates: 1.7, envMap: around }), d = dotSkin(shared, { size: 0.13 }); group.add(new THREE.Mesh(geometry(S.solid), m), new THREE.Points(S.dots, d)); root.add(group); parts.hall = { group, mats: [m], dots: [d], skin: m, dot: d, show: 1, items: [] }; }
+  for (const [id, R] of Object.entries(ROOMS)) {
+    const S = roomShape(R), group = new THREE.Group(), m = skin(shared, { plates: 1.2, envMap: around }), d = dotSkin(shared, { size: 0.1 }), air = airDots(id), box3 = new THREE.Mesh(new THREE.CylinderGeometry(R.reach, R.reach, 3, 16)); group.position.set(R.x, 0, R.z); group.rotation.y = -R.ang;
+    const mesh = new THREE.Mesh(geometry(S.solid), m); group.add(mesh, new THREE.Points(S.dots, d)); const dots = [d]; let win = null; if (air) { win = dotSkin(shared, { size: 0.09, twinkle: 0.45 }); group.add(new THREE.Points(air, win)); dots.push(win); }
+    box3.position.y = 1.5; box3.visible = false; group.add(box3); root.add(group); parts.rooms[id] = { group, mats: [m], dots, skin: m, dot: d, win, show: 1, items: [], whole: box3, pipes: [] };
+  }
+  const crew = Array.from({ length: 9 }, (_, i) => { const P = person('walks'), g = new THREE.Group(), m = skin(shared, { envMap: around }), d = dotSkin(shared, { size: 0.045 }), head = new THREE.Points(headOf(), d); tint(m, ['#6f8fd0', '#5e9c86', '#a07fc4'][i % 3], '#8fbaff'); d.uniforms.uCol.value.set('#dfe8ff'); head.position.y = 1.68; g.add(new THREE.Mesh(P.solid, m), new THREE.Points(P.dots, d), head); parts.hall.group.add(g); parts.hall.mats.push(m); parts.hall.dots.push(d); return { g, a: i / 9 * TAU, by: (i % 2 ? 1 : -1) * (0.06 + (i % 3) * 0.015), r: 9 + (i % 3 - 1) * 0.55 }; });
+
+  // ---- what the interior says
+  let now = null, level = 14, ghosts = true, focus = null, held = null, wrong = new Set(); const paint = (id) => ({ ...(ROOMS[id] ?? HALL).paint, ...(id === 'hall' ? now?.hall : now?.rooms[id])?.paint });
+  function colours(id) { const p = paint(id), P = id === 'hall' ? parts.hall : parts.rooms[id], c = P.skin.userData.u.uCols.value; c[0].set(p.floor); c[1].set(p.trim); c[2].set(p.walls); c[3].set(p.light); P.dot.uniforms.uCol.value.set(p.light).lerp(new THREE.Color('#8fbaff'), 0.35); P.win?.uniforms.uCol.value.set(p.light); if (id === 'hall') c[0].copy(new THREE.Color(p.walls)).lerp(new THREE.Color(p.floor), 0.6); }
+  function pose(T, it) { const lift = PARTS[it.part].lift ?? 0; T.group.position.set(it.at[0], lift, it.at[1]); T.group.rotation.y = (it.turn ?? 0) * Math.PI / 180; T.group.scale.setScalar(it.size ?? 1); }
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function pipes(id) { // from each tank's side to its smelter
+    const P = parts.rooms[id], items = now.rooms[id].items; for (const p of P.pipes) P.group.remove(p.o); P.pipes = pipesOf(items).map(([a, b]) => {
+      const A = items[a], B = items[b], ka = A.size ?? 1, kb = B.size ?? 1, far = Math.hypot(B.at[0] - A.at[0], B.at[1] - A.at[1]) || 1, dir = [(B.at[0] - A.at[0]) / far, (B.at[1] - A.at[1]) / far]; v.set(A.at[0] + dir[0] * 1.2 * ka, 3.3 * ka, A.at[1] + dir[1] * 1.2 * ka); w.set(B.at[0] - dir[0] * 0.75 * kb, 2.5 * kb, B.at[1] - dir[1] * 0.75 * kb);
+      const l = Math.max(0.1, v.distanceTo(w)), g = made('pipe', () => { const solid = geometry(join([[cyl(0.13, 1, 14, 0.001), 'light']])), d = new Dots(); for (let k = 0; k < 90; k++) { const a = k * 2.4; d.add(Math.cos(a) * 0.15, k / 90 - 0.5, Math.sin(a) * 0.15, 0.8); } return { solid, dots: d.geometry() }; }), o = new THREE.Group(), m = skin(shared, { envMap: around }), d = dotSkin(shared, { size: 0.06 }); d.uniforms.uCol.value.set(A.colour ?? PARTS.tank.own); o.add(new THREE.Mesh(g.solid, m), new THREE.Points(g.dots, d)); o.position.lerpVectors(v, w, 0.5); o.quaternion.setFromUnitVectors(UP, w.clone().sub(v).normalize()); o.scale.set(1, l, 1); P.group.add(o); return { o, m, d, of: [a, b] };
+    });
+  }
+  function drop(T, P) { P.group.remove(T.group); for (const m of [...T.mats, ...T.dots]) m.dispose(); }
+  const stationView = {
+    root, shared, get level() { return level; }, set level(x) { level = x; }, get ghosts() { return ghosts; }, set ghosts(x) { ghosts = x; }, get wrong() { return wrong; }, set wrong(x) { wrong = x; },
+    set(interior) {
+      now = interior; colours('hall');
+      for (const id of Object.keys(ROOMS)) { colours(id); const P = parts.rooms[id], items = interior.rooms[id].items;
+        while (P.items.length > items.length) drop(P.items.pop(), P);
+        items.forEach((it, i) => { let T = P.items[i]; if (T && T.part !== it.part) { drop(T, P); T = null; } if (!T) { T = P.items[i] = thing(it.part, it.colour); T.show = 1; P.group.add(T.group); } if (T.colour !== it.colour) { recolour(T, it.colour); if (T.captain) recolourCaptain(T); } T.colour = it.colour; T.it = it; pose(T, it); if (PARTS[it.part].seat && !T.captain) { captain(T); recolourCaptain(T); } }); pipes(id); }
+    },
+    focus(room, at_once = false) { focus = room; if (at_once) for (const [id, P] of [['hall', parts.hall], ...Object.entries(parts.rooms)]) P.show = !focus || id === focus ? 1 : 0; }, hold(x) { held = x; },
+    scale(px, pixels = 1) { shared.uScale.value = px; shared.uPx.value = pixels; },
+    update(dt, t) {
+      shared.uTime.value = t; shared.uScan.value = focus && !still ? -1 + ((t * 0.3) % 1.6) * 8 : -9; const k = 1 - Math.exp(-dt * 5);
+      const set = (P, solid, faint) => { for (const m of P.mats) m.userData.u.uShow.value = solid; for (const d of P.dots) d.uniforms.uShow.value = faint; };
+      for (const [id, P] of [['hall', parts.hall], ...Object.entries(parts.rooms)]) {
+        const to = !focus || id === focus ? 1 : 0; P.show += (to - P.show) * k; if (Math.abs(to - P.show) < 0.004) P.show = to; const faint = 0.05 + 0.95 * P.show; set(P, P.show, faint); P.group.children.forEach((o) => { if (o.isMesh && o !== P.whole) o.visible = P.show > 0.01; });
+        P.items.forEach((T, i) => { const is = open(T.it, level), want = is ? 1 : 0; T.show += (want - T.show) * k; if (Math.abs(want - T.show) < 0.004) T.show = want; const solid = P.show * T.show; T.group.visible = T.show > 0.01 || ghosts; set(T, solid, faint * (T.show + (1 - T.show) * (ghosts ? 0.45 : 0))); for (const o of T.meshes) o.visible = solid > 0.01; const me = held?.room === id && held.i === i; T.mats[0].userData.u.uHeld.value = me ? 0.8 + 0.2 * Math.sin(t * 4) : 0; T.mats[0].userData.u.uWrong.value = ghosts && wrong.has(`${id} ${i}`) ? 0.8 : 0;
+          if (T.captain) { T.captain.g.visible = T.show > 0.5 && is; T.captain.g.children.forEach((o) => { if (o.isMesh) o.visible = solid > 0.01; }); if (!still) { T.captain.head.rotation.y = Math.sin(t * 0.7 + i * 1.9) * 0.35; T.captain.head.position.y = 1.0 + Math.sin(t * 1.5 + i) * 0.012; } }
+          const q = still ? 0 : t; for (const s of T.spins) s.g.rotation.set(s.tilt * Math.PI / 180, q * s.speed, 0); for (const f of T.fx) moveFx(f, q); });
+        for (const p of P.pipes ?? []) { const s = Math.min(...p.of.map((i) => P.items[i].show)); p.m.userData.u.uShow.value = P.show * s; p.d.uniforms.uShow.value = faint * s; p.o.children[0].visible = P.show * s > 0.01; }
+      }
+      for (const m of crew) { if (!still) m.a += m.by * dt; m.g.position.set(Math.cos(m.a) * m.r, still ? 0 : Math.abs(Math.sin(m.a * 40)) * 0.05, Math.sin(m.a) * m.r); m.g.rotation.y = -m.a - Math.sign(m.by) * Math.PI / 2; m.g.children.forEach((o) => { if (o.isMesh) o.visible = parts.hall.show > 0.01; }); }
+    },
+    hit(ray, inRoom = focus) {
+      root.updateMatrixWorld(); let best = null; const all = inRoom ? [inRoom] : Object.keys(ROOMS);
+      if (inRoom) for (const id of all) parts.rooms[id].items.forEach((T, i) => { if (!ghosts && !open(T.it, level)) return; const h = ray.intersectObjects(T.meshes, false)[0]; if (h && (!best || h.distance < best.d)) best = { d: h.distance, room: id, i }; });
+      else for (const id of all) { const o = parts.rooms[id].whole, h = ray.intersectObject(o, false)[0]; if (h && (!best || h.distance < best.d)) best = { d: h.distance, room: id }; }
+      return best && { room: best.room, ...(best.i === undefined ? {} : { i: best.i }) };
+    },
+    floor(ray, room, y = 0) { const p = new THREE.Vector3(), g = parts.rooms[room].group; if (!ray.ray.intersectPlane(new THREE.Plane(UP, -y), p)) return null; g.updateMatrixWorld(); g.worldToLocal(p); return [p.x, p.z]; },
+    place(room, [x, y, z], to = new THREE.Vector3()) { const g = parts.rooms[room].group; g.updateMatrixWorld(); return g.localToWorld(to.set(x, y, z)); },
+    middle({ room, i }, to = new THREE.Vector3()) { const it = now.rooms[room].items[i], P = PARTS[it.part]; return stationView.place(room, [it.at[0], (P.lift ?? 0) + (P.on === 'wall' ? 0 : P.high * (it.size ?? 1) / 2), it.at[1]], to); },
+    piece(part, colour) { const T = thing(part, colour); for (const m of T.mats) m.userData.u.uShow.value = 1; for (const s of T.spins) s.g.rotation.set(s.tilt * Math.PI / 180, 0.5, 0); for (const f of T.fx) moveFx(f, 0.6); return T.group; },
+    around(tex) { around = tex; root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) { o.material.envMap = tex; } }); },
+    parts, crew,
+  };
+  function recolourCaptain(T) { const at = T.mats.length - 1; tint(T.mats[at], '#d08a2e', '#ffb347'); for (const d of T.dots.slice(-2)) d.uniforms.uCol.value.set('#ffb347'); }
+  function moveFx({ id, o }, t) {
+    if (id === 'galaxy') { o.position.y = 1.75; o.rotation.set(0.35, 0, 0); o.rotateY(t * 0.25); } else if (id === 'drops') { o.position.y = 3.2 + ((t * 0.6) % 1) - 0.5; o.rotation.y = t * 0.8; }
+    else if (id === 'core') { o.position.y = 3; o.rotation.set(Math.sin(t * 0.3) * 0.4, t * 0.5, 0); } else if (id === 'globe') { o.position.y = 1.32; o.rotation.set(0.3, t * 0.3, 0); }
+  }
+  return stationView;
+}
+export { AREAS, ZONES, layer };

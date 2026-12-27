@@ -14,6 +14,8 @@
 //   createPictures({ engine, take, size })   pictures of things to pick, drawn by the page's own engine before its real picture, one a frame
 //     pics.picture(canvas, key, what)   what is taken once a key; pics.waiting, pics.next() (in the page's frame, before it draws), pics.clear()
 //     take(what, dots) -> { scene, at, r, from?, bright?, undo? }   what to look at: a ball round `at`; dots: the size scale for dots in it
+//   createColours({ field, sliders, get, set, grab, drop, ready })   a field of dots to slide a finger over (hue across, brightness down) and a Strength slider
+//     get() -> '#rrggbb'   set(hex)   grab() before the first change of a finger, drop() after its last     .show() draws it, .forget() when another thing is painted
 //   cardLine(dot, stage, card, side, ends, on)   the plan's line of dots from a card to the nearest of `ends` on its side; dot(x, y, r, alpha)
 import * as THREE from 'three';
 import { dotIcon } from '../games/lms/icons.js';
@@ -98,4 +100,24 @@ export function createPictures({ engine, take, size = 184 }) {
       T.undo?.(); taken.set(q.key, c); for (const f of q.to) f(c);
     },
   };
+}
+
+export function createColours({ field, sliders, get, set, grab, drop, ready = () => true }) {
+  const HUES = 26, SHADES = 7, DARK = 0.1, PALE = 0.9, c = new THREE.Color(), SRGB = THREE.SRGBColorSpace; let own = null, held = null; // own: the colour as picked, since a grey forgets its hue in #rrggbb
+  const now = () => own ?? c.set(get()).getHSL({}, SRGB), hex = (h, s, l) => `#${c.setHSL(h, s, l, SRGB).getHexString()}`, put = (n) => { own = { ...now(), ...n }; set(hex(own.h, own.s, own.l)); C.show(); };
+  const strength = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.001 }), much = document.createElement('b'), label = document.createElement('label'), word = document.createElement('span'); word.textContent = 'Strength'; strength.dataset.way = 'paint-s'; strength.setAttribute('aria-label', 'Strength'); label.append(word, much, strength); sliders.append(label);
+  strength.oninput = () => { if (!ready()) return; grab(); put({ s: +strength.value }); }; strength.onchange = drop;
+  const pick = (e) => { const r = field.getBoundingClientRect(), x = Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, ((e.clientY - r.top) / r.height * SHADES - 0.5) / (SHADES - 1))); grab(); put({ h: x, l: PALE - (PALE - DARK) * y, ...(now().s < 0.15 ? { s: 0.6 } : {}) }); }; // on a grey a colour first gets strength
+  field.addEventListener('pointerdown', (e) => { if (!ready()) return; held = e.pointerId; try { field.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } pick(e); });
+  field.addEventListener('pointermove', (e) => { if (held === e.pointerId) pick(e); }); for (const end of ['pointerup', 'pointercancel']) field.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; drop(); } });
+  const C = {
+    forget() { own = null; },
+    show() {
+      const { h, s, l } = now(), w = field.clientWidth, high = field.clientHeight, k = Math.min(2, devicePixelRatio || 1); if (document.activeElement !== strength || Math.abs(+strength.value - s) > 0.002) strength.value = s; much.textContent = `${Math.round(s * 100)}%`; if (!w) return;
+      if (field.width !== Math.round(w * k)) { field.width = w * k; field.height = high * k; } const g = field.getContext('2d'), cw = w / HUES, ch = high / SHADES, r = Math.min(cw, ch) * 0.4, dot = (x, y, q, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, high);
+      for (let i = 0; i < HUES; i++) for (let j = 0; j < SHADES; j++) dot((i + 0.5) * cw, (j + 0.5) * ch, r, hex((i + 0.5) / HUES, s < 0.15 ? 0.6 : s, PALE - (PALE - DARK) * j / (SHADES - 1)));
+      const x = Math.max(9, Math.min(w - 9, h * w)), y = Math.max(9, Math.min(high - 9, (0.5 + (PALE - l) / (PALE - DARK) * (SHADES - 1)) * ch)); dot(x, y, 8, hex(h, s, l)); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; dot(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 1.5, '#fff'); }
+    },
+  };
+  return C;
 }
