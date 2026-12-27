@@ -55,6 +55,21 @@ The real fight, live, not a scene made up for it:
 Choices: the camera flies in from above. On its side the screen shows your fleets on the left and the enemy on the right; upright
 it looks over your fleets at the enemy. What it does then: "The camera", below. Join, Speed join and Retreat are there too. When it is over the camera goes along with who is left until you go back to the map.
 
+### Camera samples
+
+**Phex** (2026-12-27): "i still think that the camera angles are often strange. i guess we need an editor to make camera samples". In the simulator's fight the
+camera's key has **Samples** in its list (`games/sim/shot-editor.js`). The battle stands still and only the camera moves, as in Locked.
+
+1. Choose when the shot fits: Attack, Losses, Powers, Group or Overview. A fleet it fits is chosen, with its target; a tap takes another one.
+2. Fly to where the shot starts, **Start**. Fly to where it ends, **End**. The slider sets the seconds from one to the other (3 to 20).
+3. **Try** lets the battle go on and flies it, with nothing else on the screen. **Other fleet** shows the same shot on another one.
+4. **Save.** The arrows go through the saved ones; Delete, New.
+
+A sample (`games/lms/shots.js`) is kept as seen from the fleet, along the line from it to the one it shoots at, so it fits any fleet, upright and on its side; an
+Overview as seen from the middle, in parts of the battle's size. From then on Cinematic shows it for its kind, one after the other when there are more, also
+mirrored when fewer fleets are in the way there. A kind without samples is worked out as before, and a flagship going down always is. Saved ones are kept
+on the device; **Copy** gives all of them as text to paste in the chat, and in `SAVED` they are for everybody, in the game too. All of this but the wish itself is a choice.
+
 ### Full screen and Hide
 
 **Phex** (2026-12-26): "lacking a full screen and i would also add an option to totally hide the UI inside (idea to leave it while being able
@@ -148,7 +163,8 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
   pass each other the camera steps back while it turns slowly. Before a shot starts it looks from which side, and how high, the fewest other fleets
   are in the way. All of it, along a group, close behind one that attacks, where the most ships blow up (a flagship's fleet first), a flagship at
   work (dome, lightning, beams), one that goes down, the monster or mothership from below. All of it comes back after every fifth. Between two shots
-  it flies, it never cuts. An editor for Phex's own camera samples comes next.
+  it flies, it never cuts.
+- **Camera samples** made by hand take the place of these shots, kind by kind ([Camera samples](#camera-samples)).
 - **Where the shots go** (**Phex**, 2026-12-26, on giant battles at Max: "i dont see all those effects in the sim happening", "that means the cinematic
   view needs to pick better targets"). Every fleet is weighed (`action()`): an enemy close by counts most, then ships being lost, a dome or lightning,
   beams, a mothership, and how many others fight round it; one shown just now counts little, a near one more than a far one. When a flagship

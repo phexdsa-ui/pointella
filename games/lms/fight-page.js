@@ -32,7 +32,7 @@ import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
-export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => null, whole = () => false, effects = () => null, items = () => [], keys = null, title = null, board = null, onLeave = () => {}, doc = document }) {
+export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => null, whole = () => false, effects = () => null, items = () => [], keys = null, views: moreViews = [], title = null, board = null, onLeave = () => {}, doc = document }) {
   let key = null, rush = null, rushOf = null, f3 = null, making = null, open = null, over = null, sideT = 0, was = null, quiet = null;   // was: the open fight as it was last
   const at = (k) => fightOf(game(), k) ?? (k === open ? quiet : null);
   const now = () => (key ? fightOf(game(), key) : null);
@@ -122,6 +122,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // your fingers (fight-camera.js), as on a map (Phex: "it rotates most of the time ... no better solution for rotation and moving
   // camera?"): one moves, round a fleet you follow it turns and tilts (Phex: "they should be able to adjust the angle"); two zoom to the spot between them, turned they turn it, both up or down tilt it. A tap on a fleet follows it,
   // one beside lets it go; two taps fly to that spot. With a mouse: the wheel zooms, the right button or Shift turns and tilts
+  let toEditor = null;   // a tap goes to the camera sample editor instead
   const pts = new Map(), SLACK = 9, TAP_MS = 350, TWIST = 0.16; let pinch = null, tap = null, tapped = null, fling = null;
   const spot = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const two = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
@@ -161,7 +162,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     if (pts.size === 1 && f3) { const [q] = pts.values(); f3.camera.grab(q.x, q.y); } fling = null;
     if (e.type !== 'pointerup' || !t || t.far || pts.size || e.timeStamp - t.at > TAP_MS || !f3) return;
     const c = f3.camera, again = tapped && e.timeStamp - tapped.at < TAP_MS && Math.hypot(t.x - tapped.x, t.y - tapped.y) < 40; tapped = again ? null : { ...t, at: e.timeStamp };
-    if (again) c.dive(t.x, t.y); else { const fid = c.pick(t.x, t.y); if (fid !== c.fid || fid != null) c.follow(fid); paintView(); }
+    if (again) c.dive(t.x, t.y); else if (toEditor) toEditor(c.pick(t.x, t.y)); else { const fid = c.pick(t.x, t.y); if (fid !== c.fid || fid != null) c.follow(fid); paintView(); }
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); const p = spot(e); f3?.camera.zoom(Math.exp(e.deltaY * 0.0012), p.x, p.y); }, { passive: false });
@@ -171,11 +172,12 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const viewKey = $('.fp-view'), viewBox = $('.fp-views'), secs = doc.createElement('small'); viewKey.append(secs);
   for (const [id, icon, word, about] of VIEWS) { const b = doc.createElement('button'); b.className = 'pt-disc'; b.dataset.view = id; b.title = about; b.setAttribute('role', 'menuitemradio'); dotIcon(b, icon); discLabel(b, word); b.addEventListener('click', () => { f3?.camera.setStyle(id); views(false); }); viewBox.append(b); }
   function views(on) { viewBox.hidden = !on; viewKey.setAttribute('aria-expanded', on); el.classList.toggle('viewing', on); paintView(); }
+  for (const v of moreViews) { const b = doc.createElement('button'); b.className = 'pt-disc'; b.dataset.more = v.id; b.title = v.title; dotIcon(b, v.icon); discLabel(b, v.label); b.addEventListener('click', () => { views(false); v.run(); }); viewBox.append(b); }
   viewKey.addEventListener('click', () => views(viewBox.hidden));
   function paintView() {
     const c = f3?.camera, now = c?.style ?? 'free', q = VIEWS.find((v) => v[0] === now), word = q?.[2] ?? 'Focused', left = c?.left != null && c.left <= 5 ? String(Math.ceil(c.left)) : '';
     dotIcon(viewKey, q?.[1] ?? 'target'); discLabel(viewKey, word); if (secs.textContent !== left) secs.textContent = left;
-    const what = `Camera: ${word}`; if (viewKey.title !== what) { viewKey.title = what; viewKey.setAttribute('aria-label', what); } for (const b of viewBox.children) { b.classList.toggle('lit', b.dataset.view === now); b.setAttribute('aria-checked', b.dataset.view === now); }
+    const what = `Camera: ${word}`; if (viewKey.title !== what) { viewKey.title = what; viewKey.setAttribute('aria-label', what); } for (const b of viewBox.querySelectorAll('[data-view]')) { b.classList.toggle('lit', b.dataset.view === now); b.setAttribute('aria-checked', b.dataset.view === now); }
     card();
   }
   // the fleet you follow: what it is, its ships, what it does
@@ -312,13 +314,13 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     while (el2.length > list.length) names.lastChild.remove();
     list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.classList.toggle('aim', l.aim); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
   }
-  function frame(dt, events = [], gap = 0) {
+  function frame(dt, events = [], gap = 0, eye = null) {   // eye: see fight-3d.js
     rush?.tick(); if (!open) return;
     const next = fightOf(game(), open) ?? (keys ? null : nextAt(game(), was)), fight = next ? goesOn(next) : over ? null : noFight(events);
-    if ((sideT -= dt) <= 0) { sideT = 0.2; side(); if (fight) paint(fight); paintView(); room = $('.fp-score').hidden ? 96 : $('.fp-score').getBoundingClientRect().bottom - el.getBoundingClientRect().top + 24; }
-    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); f3.frame(dt, fight, gap); if (!bare) label(); }
+    if ((sideT -= eye ?? dt) <= 0) { sideT = 0.2; side(); if (fight) paint(fight); paintView(); const top = $('.fp-score').getBoundingClientRect(); room = top.height ? top.bottom - el.getBoundingClientRect().top + 24 : 96; }
+    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); f3.frame(dt, fight, gap, eye); if (!bare) label(); }
     if (prize) drawPrize(dt);
   }
-  return { get key() { return key; }, get isOpen() { return !!open; }, get bare() { return bare; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,
+  return { get key() { return key; }, get isOpen() { return !!open; }, get bare() { return bare; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, set onTap(run) { toEditor = run; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,
     reset() { close(); leave(); rush = null; } };
 }

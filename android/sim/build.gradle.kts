@@ -17,7 +17,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "games/lms/fight-page.js", "games/lms/fight-rings.js", "games/lms/fights.js", "games/lms/fleet-state.js", "games/lms/fleets.js", "games/lms/fullscreen.js", "games/lms/galaxy.js",
                 "games/lms/gauges.js", "games/lms/hud.css", "games/lms/hud.js", "games/lms/icons.js", "games/lms/looks.js", "games/lms/mercs.js",
                 "games/lms/monsters.js", "games/lms/pirates.js", "games/lms/places.js", "games/lms/rift.js", "games/lms/ring.js",
-                "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
+                "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/shots.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
                 "games/lms/walls.js", "games/lms/war.js", "games/lms/zones.js", "src/beasts/beasts.js", "src/engine/*.js",
                 "src/res/keep.js", "src/res/steady.js", "src/ships/light-mesh.js")
         // the update bubble, shared with the other apps

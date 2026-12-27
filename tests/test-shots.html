@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Camera samples test</title>
+<!--
+  Camera samples for the 3D fights (games/sim/shot-editor.js, games/lms/shots.js, games/lms/fight-camera.js, docs/lms/battles.md), with touches:
+    - what a sample is: a broken one from storage or a text is left out
+    - from the fight's camera menu: the battle stands still, the camera still moves; Start, End, seconds, Try, Save, New, Delete, Copy
+    - a view recorded with one fleet looks the same on another; the cinematic view shows what is saved; it is kept on the device
+    - nothing overlaps at six sizes
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, drag, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { clean, KINDS, SAVED } from '../games/lms/shots.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage(), KEEP = 'lms.sim.shots';
+let frame, win, doc, S, E;
+async function openSim() {
+  frame?.remove(); frame = document.createElement('iframe'); frame.src = '../games/battle-sim.html?test&seed=5'; document.body.append(frame);
+  await until(() => frame.contentWindow?.__sim, 20000); win = frame.contentWindow; doc = frame.contentDocument; S = win.__sim; E = S.shots; safeCapture(win); await wait(200);
+}
+const $ = (s) => doc.querySelector(s), key = (id) => $(`[data-se="${id}"]`), press = (id) => tap(key(id), { win }), seen = (e) => e && e.getClientRects().length > 0 && win.getComputedStyle(e).visibility !== 'hidden';
+const clash = (sel) => { const list = [...doc.querySelectorAll(sel)].filter(seen), out = []; list.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < -0.5 || r.right > win.innerWidth + 0.5 || r.top < -0.5 || r.bottom > win.innerHeight + 0.5) out.push(`${a.className || a.id} off`); for (const b of list.slice(i + 1)) { if (a.contains(b) || b.contains(a)) continue; const s = b.getBoundingClientRect(); if (r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a.className || a.id} x ${b.className || b.id}`); } }); return out; };
+const near = (a, b, by = 0.03) => Math.abs(a - b) <= by, alike = (a, b, by = 0.03) => !!a && !!b && near(a.yaw, b.yaw, by) && near(a.pitch, b.pitch, by) && near(a.dist / b.dist, 1, by) && a.at.every((v, i) => near(v, b.at[i], by * 20));
+
+try {
+  section('a sample');
+  const V = { yaw: 0.2, pitch: 0.3, dist: 20, at: [-4, 0, 1] }, W = { yaw: 1.4, pitch: 0.1, dist: 11, at: [2, 1, -3] };
+  check('one from a text is taken, its seconds kept in bounds', clean({ kind: 'attack', s: 99, a: V, b: W })?.s === 20 && clean({ kind: 'attack', s: 7, a: V, b: W }).b.at.join() === '2,1,-3');
+  check('a broken one is not', !clean(null) && !clean({ kind: 'attack', s: 5, a: V }) && !clean({ kind: 'nope', s: 5, a: V, b: W }) && !clean({ kind: 'fire', s: 5, a: V, b: { ...W, dist: 'x' } }) && !clean({ kind: 'fire', s: 5, a: V, b: { ...W, at: [1, 2] } }));
+  check('those everybody has are whole', SAVED.every((q) => JSON.stringify(clean(q)) === JSON.stringify(q)));
+
+  section('the editor');
+  localStorage.setItem(KEEP, '[{"kind":"attack"}]'); localStorage.setItem('lms-fight-touch', '1');
+  await openSim(); check('a broken saved list is no trouble', E.list.length === 0);
+  for (const s of S.sides) s.n = { dart: 3, lance: 3, ward: 3 }; S.fx.off = []; S.paint(); await tap($('#fightKey'), { win }); await until(() => S.fp.f3?.state.k >= 1 && S.b.g.T > 1, 60000); const f3 = S.fp.f3, c = f3.camera;
+  for (const q of S.b.g.players) S.b.g.testDmg[q.id] = 0.03;   // it lasts
+  await tap($('#fight .fp-view'), { win }); check('it is in the camera\'s menu', seen($('[data-more="shots"]'))); await tap($('[data-more="shots"]'), { win }); await wait(300);
+  const T0 = S.b.g.T, p0 = new Map(f3.spots().map((q) => [q.fid, q])), moved = () => Math.max(...f3.spots().map((q) => Math.hypot(q.x - p0.get(q.fid).x, q.z - p0.get(q.fid).z))); await wait(700);
+  check('the battle stands still, its keys are away', E.isOpen && E.still && S.b.g.T === T0 && moved() < 0.05 && !seen($('#fight .fp-keys')) && !seen($('#fight .fp-view')) && seen(key('a')), `${S.b.g.T - T0} s, ${moved().toFixed(3)} moved`);
+  check('a fleet is chosen, its name on the screen; Try and Save wait for a start and an end', E.fid != null && c.mark === E.fid && !!$('#fight .fp-names .on') && key('try').disabled && key('save').disabled && key('del').disabled && key('copy').disabled);
+  await wait(900); const y0 = f3.view.yaw, l0 = c.look.clone(); await press('a'); const cv = $('#fight .fp-3d'); await drag(cv, { x: 200, y: 250 }, { x: 120, y: 290 }, { win }); await wait(500); c.zoom(0.7); c.twist(-0.7, 206, 260); c.tilt(-14); await wait(1500); check('…the camera flies on meanwhile, and no shots begin', c.look.distanceTo(l0) > 0.3 && Math.abs(f3.view.yaw - y0) > 0.4 && c.mode === 'free' && c.left === null && S.b.g.T === T0, `${c.look.distanceTo(l0).toFixed(2)} ${(f3.view.yaw - y0).toFixed(2)}`);
+  await press('b'); check('Start and End are set, not saved yet', !!E.draft.a && !!E.draft.b && !alike(E.draft.a, E.draft.b) && !key('try').disabled && $('.se-top small').textContent === 'not saved');
+  { const z = $('.se-time input'); z.value = 100; z.dispatchEvent(new win.Event('input')); check('seconds by a slider', E.draft.s === 5 && $('.se-time b').textContent === '5 s', E.draft.s); }
+
+  const d = JSON.parse(JSON.stringify(E.draft)), id0 = E.fid; c.peek(d, 0, id0); check('its start looks as it was recorded', alike(c.record('attack', id0), d.a), JSON.stringify([c.record('attack', id0), d.a])); c.peek(d, 1, id0); check('…and its end', alike(c.record('attack', id0), d.b));
+  await press('other'); check('Other fleet: another one, seen the same way from the start', E.fid !== id0 && c.mark === E.fid && alike(c.record('attack', E.fid), d.a), `${id0} ${E.fid} ${JSON.stringify(c.record('attack', E.fid))}`);
+  c.peek({ kind: 'attack', s: 9, a: { ...V, dist: 60 }, b: V }, 0, id0); await wait(100); { let to = null; for (let y = 120; y < 420 && !to; y += 15) for (let x = 20; x < 390 && !to; x += 15) { const id = c.pick(x, y); if (id != null && id !== E.fid) to = { x, y, id }; } await tap(cv, { win, at: to }); await wait(100); check('a tap on a fleet takes that one, and does not follow it', !!to && E.fid === to.id && c.mark === to.id && c.fid === null, JSON.stringify([to, E.fid])); }
+
+  await press('try'); check('Try: the battle goes on, only Stop is on the screen', E.trying && !E.still && seen(key('try')) && key('try').textContent === 'Stop' && !seen(key('a')) && !seen($('.se-time'))); await until(() => !E.trying, 60000);
+  check('…to its end, then it is yours again and stands', !E.trying && E.still && c.mode === 'free' && S.b.g.T > T0 + 3 && seen(key('a')), S.b.g.T - T0); await press('try'); await wait(300); await press('try'); check('…Stop ends it', !E.trying && E.still && c.mode === 'free');
+
+  section('saved');
+  await press('save'); check('Save: it is in the list and on the device', E.list.length === 1 && JSON.parse(localStorage.getItem(KEEP)).length === 1 && $('.se-top b').textContent === 'Shot 1 of 1' && $('.se-top small').textContent === 'saved' && key('save').disabled && !key('copy').disabled);
+  await press('wide'); check('Overview is seen from the middle, so its views start anew', E.draft.kind === 'wide' && !E.draft.a && key('other').disabled); await press('new'); await press('wide'); c.zoom(1.4); await wait(900); await press('a'); c.twist(0.5, 206, 300); await wait(900); await press('b'); await press('save'); check('a second one', E.list.length === 2 && E.list[1].kind === 'wide' && E.list[0].kind === 'attack', E.list.map((q) => q.kind).join());
+  c.peek(E.list[1], 0, null); check('an overview comes back as it was', alike(c.record('wide'), E.list[1].a), JSON.stringify([c.record('wide'), E.list[1].a]));
+  await tap($('.se-go[data-go="1"]'), { win }); check('the arrows go through them and a new one', E.draft.a === null); await tap($('.se-go[data-go="1"]'), { win }); check('…round to the first', E.draft.kind === 'attack' && !!E.draft.a && $('.se-top b').textContent === 'Shot 1 of 2');
+  let text = ''; try { Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async (v) => { text = v; } } }); } catch { /* not here */ } await press('copy'); await wait(100); check('Copy: all of them as text that can be read back', !!text && JSON.parse(text).map(clean).every(Boolean) && JSON.parse(text).length === 2, text.slice(0, 60));
+  const SEL = '#fight .fp-hide, #fight .fp-hide .lms-lbl, #fight .fp-full, #fight .fp-close, #fight .se, #fight .se .pt-disc, #fight .se .lms-lbl, #fight .se .sl, #fight .se-top b, #fight .se-go, #fight .fp-name, #hintLine';
+  for (const [w, h] of [[320, 568], [360, 640], [412, 915], [640, 360], [844, 390], [1280, 720]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(SEL); check(`${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200);
+
+  section('Cinematic uses them');
+  await press('close'); check('Finish: the battle goes on in Cinematic, its keys are back', !E.isOpen && c.mode === 'cinema' && c.mark === null && seen($('#fight .fp-keys')) && !seen($('.se')));
+  { const { fightOf } = await win.eval("import('../games/lms/fights.js')"), draw = f3.stage.draw; S.hold = true; f3.stage.draw = () => {}; const all = c.samples, used = new Set(); let wide = null, off = null; c.idle = 99;
+    for (let i = 0; i < 1600; i++) { if (S.b.g.battles.length) S.b.step(0.05); S.b.g.events.length = 0; f3.frame(0.05, fightOf(S.b.g, S.b.key), 0); used.add(c.shot); if (c.shot === 'wide' && c.sample === all[1]) wide ??= true; if (c.shot === 'attack') { off ??= c.sample === all[0]; } } f3.stage.draw = draw; S.hold = false;
+    check('the overview is the saved one, an attack too when one comes; the other kinds are still worked out', all.length === 2 && wide && off !== false && [...used].some((k) => !['wide', 'attack'].includes(k)), `${[...used]} ${wide} ${off}`); }
+  await openSim(); check('kept on the device', E.list.length === 2 && E.list[0].s === 5);
+  await tap($('#fightKey'), { win }); await until(() => S.fp.f3?.state.k >= 1, 60000); await tap($('#fight .fp-view'), { win }); await tap($('[data-more="shots"]'), { win }); await tap($('.se-go[data-go="1"]'), { win }); await press('del'); await press('del'); check('Delete: they go, also from the device', E.list.length === 0 && localStorage.getItem(KEEP) === '[]' && key('del').disabled);
+  await tap($('#fight .fp-close'), { win }); check('closing the fight closes it too', !E.isOpen && !S.fp.isOpen); check('every kind has its key', KINDS.every((k) => key(k.id)));
+  check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
+} catch (e) { check(`no exception: ${e.stack ?? e}`, false); }
+frame?.remove(); back(); t.done();
+</script>

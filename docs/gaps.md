@@ -33,7 +33,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Huge battles in 3D ([lms/battles.md](lms/battles.md#huge-battles)): the fps of 4 x 300 fleets since tiny ships are simpler is not measured on a phone yet.
 - Full screen and Hide in the 3D fights ([lms/battles.md](lms/battles.md#full-screen-and-hide)): not tried on a phone yet, above all whether the faint eye is easy to find over a bright battle.
 - The 3D fight's shots that go to the action, full effects near the camera and the Darts' dashes ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone, above all the fps of 4 x 300 fleets at Max and whether the dashes are too fast or not fast enough.
-- The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for Phex's camera samples is not built yet.
+- The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the

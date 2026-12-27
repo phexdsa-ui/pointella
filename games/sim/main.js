@@ -11,6 +11,7 @@ import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
 import { fullKey } from '../lms/fullscreen.js';
 import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
+import { createShotEditor } from './shot-editor.js';
 import { resultBoard } from './result.js';
 import { createSlider, logScale } from './slider.js';
 import { EFFECTS } from '../lms/fight-extra.js';
@@ -156,8 +157,10 @@ const fp = createFightPage({
     { id: 'effects', icon: 'glow', label: 'Effects', title: 'Which extra effects there are, and how strong', run: () => effectsMenu($('effects').hidden) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
-  onLeave: () => { options(false); effectsMenu(false); $('setup').hidden = false; },
+  views: [{ id: 'shots', icon: 'photo', label: 'Samples', title: 'Make camera samples: the shots Cinematic shows', run: () => { options(false); effectsMenu(false); shots.open(); } }],   // Phex: "i guess we need an editor to make camera samples"
+  onLeave: () => { shots.close(); options(false); effectsMenu(false); $('setup').hidden = false; },
 });
+const shots = createShotEditor({ fp, hint });
 fullKey($('full'));   // Phex: "lacking a full screen"; the fight has its own key for it
 // how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
 const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
@@ -173,7 +176,7 @@ async function ships(say = false) {
 async function start() {
   $('fightKey').disabled = true;
   const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; await fp.view(b.key);
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
@@ -181,8 +184,8 @@ function tick(now) {
   requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) { fps.pause(); return; }
   const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
-  if (ready && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  const t1 = performance.now(); fp.frame(dt, b.g.events.splice(0), gap);
+  if (ready && !shots.still && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
+  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else fp.frame(dt, b.g.events.splice(0), gap); shots.tick();
   if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);
@@ -195,4 +198,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, fps, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };
+if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };

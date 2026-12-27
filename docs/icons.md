@@ -341,6 +341,10 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `slow` | Slow | soft, amber | at half the speed (the Lip tool) |  |
 | `around` | Around here | amber, sky | only this sound and what is next to it (the Lip tool) |  |
 | `split` | Split | sky, amber, ink | one block becomes two (the Lip tool) |  |
+| `pause` | Pause | amber, sky | the battle stands still (camera samples) |  |
+| `from` | Start | mint, sky | a shot starts here (camera samples) |  |
+| `till` | End | coral, sky | a shot ends here (camera samples) |  |
+| `plus` | New | mint, ink | an empty one (camera samples) |  |
 | `takeout` | Remove | coral, steel | a block goes (the Lip tool) |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |
