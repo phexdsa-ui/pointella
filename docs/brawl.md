@@ -57,7 +57,8 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 | Rest, then slide, or swipe and stay there | walk, duck (up jumps at the lift, too); a tap of a second finger in a duck is a low punch |
 | Rest, then a short nudge up or down | sidestep |
 | Any other swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
-| Down, then to the rival, and stay | hyper at the lift; stay on with a full bar: ultra hyper |
+| Half a circle | hyper |
+| A full circle, with a full bar | ultra hyper |
 
 - Forward is to the rival as seen on the screen. It is asked when the finger lands, so a swipe keeps its meaning.
 - **A move comes when the finger lifts.** Phex: "the input should trigger moves on release". So a swipe with a turn is one move, without the start of
@@ -124,12 +125,17 @@ Phex: "hypers need a multi charge bar. you know simple hyper uses one charge. ul
 
 - The bar under the health has three charges of six dots. Hits fill it, a full charge turns gold, and it stays until it is spent. A hyper itself
   fills nothing. For trying it out a fight starts with one charge (`CHARGE.start`).
-- **Simple** (`HYPERS[1]`): stay at the end of a special for 0.25 s, then lift. The Dart, the Burster and the Shifter fly over and fire two salvos of three. The fighter
+- **They come at the lift, without holding.** Phex: "actions are on release. so concatinated action cant be holding long". So a corner is a special, half a
+  circle the hyper, a full one the ultra: either way round, begun anywhere, small or large. Half a circle is three directions in a row (`around` and `round` in
+  `gestures.js`), a full one is four and ends near where it began. A resting finger may draw one as well. A full circle with one or two charges gives the
+  simple hyper; without a charge a circle is the flying kick. The gestures are a choice made while building, for Phex to confirm.
+- A hyper that was asked for waits up to a second for its moment, also through a blow that lands meanwhile.
+- **Simple** (`HYPERS[1]`): half a circle. The Dart, the Burster and the Shifter fly over and fire two salvos of three. The fighter
   moves again before the second, so a combo can go on under them.
-- **Ultra** (`HYPERS[3]`): stay on for 0.6 s more with a full bar. The rings turn gold, the sky goes dark, the camera makes room, and the mothership's beam
+- **Ultra** (`HYPERS[3]`): a full circle with a full bar. The rings turn gold, the sky goes dark, the camera makes room, and the mothership's beam
   holds the rival up for ten hits; the last one throws it away. Its Destroyer and Cruiser teleport in at both sides.
 - A hyper comes out of the special once that has landed or missed. While it is called the rival hangs where it is.
-- Choices made while building, for Phex to confirm: the holding times, the damage, no destroyer for two charges (it was in the plan).
+- Choices made while building, for Phex to confirm: the two circles, the damage, no destroyer for two charges (it was in the plan).
 
 ## Ships
 
