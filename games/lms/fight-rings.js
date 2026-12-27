@@ -1,13 +1,14 @@
 // Last Man Standing: the rings over a fight in 3D (fight-page.js, docs/lms/battles.md "The rings at the top"; Phex, 2026-12-27, on the bar
 // and the column of fleets: "the information feels redundant to the top bar. so replacing that one would be interesting. and it would work
 // ingame and in sim", then "more info like wards/lances/darts left": B2). One for each side: its ships' picture in a ring, on it how many
-// fleets still fight, under it how many of them are Darts, Lances and Wards.
+// ships still fight, under it how many of them are Darts, Lances and Wards. Ships, not fleets (Phex, 2026-12-27: "the counters seem to
+// update strange"): a fleet leaves at half its ships, so in a big battle the fleets stood at 300 while the ring went down, then fell all at once.
 //
 //   const r = createFightRings({ fleetOf })     r.el: goes into the page; fleetOf(pid): the ships a player flies (fleets.js)
 //     r.reset()                    another fight
 //     r.see(g, fight)              often: who is in it, and who was and has left
 //     r.paint(g, fight, first)     draws them, the side of team `first` in front
-//     r.rows                       what they show: [{ team, fight, back, lost: parts of the ring, n, types: { dart, lance, ward } }]   (tests)
+//     r.rows                       what they show: [{ team, fight, back, lost: parts of the ring, n: fleets, ships, types: { dart, lance, ward }: ships }]   (tests)
 // The ring: bright the ships that fight, dim those of fleets that have left, dark the lost ones, of all that came. A monster's ring is its
 // health, a besieged side's that of the station: that is what decides there. No rule of its own, and no drawing but the DOM.
 import { RULES, TEAMS, TYPES, TYPE_IDS } from './rules.js';
@@ -27,10 +28,10 @@ export function createFightRings({ fleetOf, doc = document }) {
     for (const [id, q] of came) if (q.in && !now.has(id)) { q.in = false; if ((g.F(id)?.ships ?? 0) <= 0) q.left = 0; }
   }
   function rowsOf(g, fight, first) {
-    const by = new Map(sidesOf(g, fight).map((s) => [s.team, { team: s.team, k: s.k, fight: 0, back: 0, lost: 0, n: 0, all: 0, owner: null, types: Object.fromEntries(TYPE_IDS.map((t) => [t, 0])) }]));
+    const by = new Map(sidesOf(g, fight).map((s) => [s.team, { team: s.team, k: s.k, fight: 0, back: 0, lost: 0, n: 0, ships: 0, all: 0, owner: null, types: Object.fromEntries(TYPE_IDS.map((t) => [t, 0])) }]));
     for (const q of came.values()) {
-      if (!by.has(q.team)) by.set(q.team, { team: q.team, fight: 0, back: 0, lost: 0, n: 0, all: 0, owner: null, types: Object.fromEntries(TYPE_IDS.map((t) => [t, 0])) });   // all of them have left
-      const r = by.get(q.team); r.all += q.all; r.owner ??= q.owner; if (q.in) { r.fight += q.left; r.n++; r.types[q.type]++; } else r.back += q.left;
+      if (!by.has(q.team)) by.set(q.team, { team: q.team, fight: 0, back: 0, lost: 0, n: 0, ships: 0, all: 0, owner: null, types: Object.fromEntries(TYPE_IDS.map((t) => [t, 0])) });   // all of them have left
+      const r = by.get(q.team); r.all += q.all; r.owner ??= q.owner; if (q.in) { r.fight += q.left; r.ships += q.left; r.n++; r.types[q.type] += q.left; } else r.back += q.left;
     }
     for (const r of by.values()) {
       if (r.team < 0) { r.fight = r.k; r.back = 0; r.lost = 1 - r.k; r.share = true; continue; }
@@ -52,9 +53,9 @@ export function createFightRings({ fleetOf, doc = document }) {
       s.dataset.team = r.team; s.classList.toggle('gone', !beast && !r.n && !r.share); img.hidden = beast; d.children[1].hidden = !beast; s.lastChild.hidden = beast;
       if (beast) dotIcon(d.children[1], 'monster');
       else { const id = r.owner == null ? null : fleetOf(r.owner), ships = fleetOk(r.team, id) ? id : TEAM_FLEETS[r.team][0], src = new URL(`./factions/${fleetPicture(r.team, ships)}`, import.meta.url).href; if (img.src !== src) img.src = src; img.title = FLEETS[ships].name; }
-      put(d.lastChild, r.share ? `${Math.ceil(r.fight * 100)}%` : String(r.n));
-      for (const e of s.lastChild.children) { const n = r.types[e.dataset.t]; put(e.lastChild, String(n)); e.classList.toggle('none', !n); }
-      const what = beast ? `${Math.ceil(r.fight * 100)}% health` : `${TEAMS[r.team].name}: ${r.share ? `station ${Math.ceil(r.fight * 100)}%, ` : ''}${r.n} fleet${r.n === 1 ? '' : 's'} fighting, ${TYPE_IDS.map((t) => `${r.types[t]} ${TYPES[t].name}`).join(', ')}`;
+      put(d.lastChild, r.share ? `${Math.ceil(r.fight * 100)}%` : r.ships.toLocaleString('en'));
+      for (const e of s.lastChild.children) { const n = r.types[e.dataset.t]; put(e.lastChild, n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 9950 ? 1 : 0)}k`); e.classList.toggle('none', !n); }
+      const what = beast ? `${Math.ceil(r.fight * 100)}% health` : `${TEAMS[r.team].name}: ${r.share ? `station ${Math.ceil(r.fight * 100)}%, ` : ''}${r.ships} ships in ${r.n} fleet${r.n === 1 ? '' : 's'} fighting: ${TYPE_IDS.map((t) => `${r.types[t]} ${TYPES[t].name}`).join(', ')}`;
       if (s.title !== what) { s.title = what; s.setAttribute('role', 'img'); s.setAttribute('aria-label', what); }
     });
   }

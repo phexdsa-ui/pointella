@@ -7,8 +7,12 @@ import { createPools, finals } from './pools.js';
 import { RULES } from '../lms/rules.js';
 
 // The pools know no luck, and two equal sides would go home in the same tick. So each fleet's nerve breaks a little before or after
-// half its ships (choice; today it is at half)
-export const NERVE = 0.05;
+// half its ships, at 40 to 60% (choice; today it is at half): with less a whole type was gone within two seconds
+export const NERVE = 0.1;
+
+// Up to this many fleets fly where the game has them; more fly in groups of the 3D view's own (fight-groups.js) and need no place after
+// the first seconds, in which they come in
+const FEW = 8, COME_S = 5;
 
 export function poolFight(g, own, { hp = 1, roll }) {
   const b = g.battles[0], pools = createPools({ sides: own.length }), left = new Set(own.flat()); let took = 0, ticks = 0;
@@ -28,7 +32,7 @@ export function poolFight(g, own, { hp = 1, roll }) {
       Object.assign(f, { ships: h.ships, battle: null, state: 'home', order: null, path: null, dmg: 0, x: p.x, y: p.y }); p.kills += h.kills;
       g.events.push({ type: 'beaten', fid: f.id, pid: p.id, team: p.team, ...at, x: f.x, y: f.y, ships: h.ships });
     }
-    for (const f of left) { f.ships = pools.look(f.id).ships; f.fx += dt; circle(f, dt); }   // only because all of them are on the screen
+    const move = left.size <= FEW || b.t < COME_S; for (const f of left) { f.ships = pools.ships(f.id); f.fx += dt; if (move) circle(f, dt); }   // only because all of them are on the screen
     const there = own.map((_, i) => i).filter((i) => pools.fleets(i)); if (there.length > 1) return;
     g.battles.length = 0; for (const f of left) Object.assign(f, { battle: null, state: 'hold', fx: 0 });
     g.events.push({ type: 'battleEnd', bid: b.id, x: b.x, y: b.y, team: there.length ? g.P(own[there[0]][0].owner).team : null });

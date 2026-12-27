@@ -220,7 +220,9 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
 - **The rings at the top** ([mock](../mocks/lms/fight-rings.jpg), **Phex** picked B2, 2026-12-27; "replacing that one would be interesting. and it would work
   ingame and in sim", "more info like wards/lances/darts left"; `games/lms/fight-rings.js`). One for each side, yours first, with a ship of its
   faction in it. The ring: bright the ships that fight, dim those that went home with their fleet, empty the lost ones. The number on it:
-  fleets still fighting; under it how many of them are Darts, Lances and Wards, a type that is gone faded. A monster has its health as its
+  ships still fighting; under it how many of them are Darts, Lances and Wards (1.8k from a thousand on), a type that is gone faded. It was fleets at
+  first (**Phex**, 2026-12-27, with 4 x 300: "the counters seem to update strange"): fleets leave at half their ships and all come level, so the
+  numbers stood at 300 while the rings went down, then fell all at once. Its title still says how many fleets. A monster has its health as its
   ring, a besieged side its station's hull (choices). A side with no fleet left fades.
 
 Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone.
