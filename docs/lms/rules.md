@@ -32,8 +32,13 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: the mothership **teleports once at the start**, then recharges.
   **choice**: 90 s recharge; no teleport while under attack.
 - **Phex**: fleets can attack motherships. A **defeated fleet loses 50%**
-  and can be sent again. **choice**: "defeated" = lost half the ships it
-  came with; it flies home with the rest.
+  and can be sent again. The first builds read that as: beaten at half its ships,
+  home with the rest. **Phex**, 2026-12-27: "the home at half is anyway a
+  misunderstanding from early days. dont remove it but deactivate it (set to 0)".
+  So a fleet **fights to its last ship** (`RULES.defeatAt` 0, was 0.5; rules 35),
+  is back at its mothership empty and fills up from the reserve there. To save
+  ships, retreat. A monster's fight goes by the same number; its lost ships
+  still come back whole when the fleet is home, after the way back.
 - **Phex**: a **retreat** button per fleet: teleport home, −10%, takes
   a few seconds (**choice**: 3 s).
 - **Phex**: a fleet **speed-up** with a cooldown, easy to reach (⚡ All,

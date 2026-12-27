@@ -3,7 +3,7 @@
 Phex wants it "for having a single identity over different devices and a recovery option", and: "Multi Account playing
 shall not be forbidden but I dont want them on the same binding". Phex on the rules below: "sounds solid" (2026-12-27).
 
-`GOOGLE_CLIENT` in `server/lms/google.js` has our id since 2026-12-27; it goes live with the next release. Empty, the game shows
+`GOOGLE_CLIENT` in `server/lms/google.js` has our id, live since 2026-12-27. Empty, the game shows
 nothing of Google; a server without a disk (Render, the dev server) shows nothing of it either.
 
 | What | Where |
@@ -14,6 +14,7 @@ nothing of Google; a server without a disk (Render, the dev server) shows nothin
 | The messages | `google`, `others` and `signin` in `server/lms/match.js`; `net.google`, `net.others` in `games/lms/net.js` |
 | In the game | the You tab of `games/lms/people-view.js`; `games/lms/sign-in.js` opens the browser |
 | The page in the browser | `games/lms-signin.html` |
+| Back into the app | `SignInLink.java` and `DiceActivity.java` in `android/shell`, the link in `android/lms`'s manifest; `lmsSignIn` in `games/lms/ui.js` |
 | What we keep, for everybody to read | `games/lms-privacy.html` |
 | Tests | `server/test/google.test.js`, `tests/test-lms-google.html` (with a made-up Google) |
 
@@ -26,7 +27,9 @@ nothing of Google; a server without a disk (Render, the dev server) shows nothin
 - **Several players are fine**: a guest, or another Google account for each.
 - **The account already plays as somebody else**: the game says who, and that phone becomes that player on a second tap.
   When the guest there has neither a code nor Google, it says so and offers a code first. Players are never merged.
-- **Another Google account**: disconnect, then connect the other one. Disconnecting takes two taps.
+- **Switch player** (Phex: "how do i get from one account to rhe other?"): with Google connected, sign in with another Google
+  account and the phone plays as that account's player; if it has none, it can start a new one (**choice**). Both stay safe with their own.
+- **Another Google account for the same player**: disconnect, then connect the other one. Disconnecting takes two taps.
 - **Sign out my other phones**: this phone gets a new key, every other phone's opens nothing any more. A recovery code
   and Google go on working. It works without Google too.
 
@@ -38,15 +41,36 @@ nothing of Google; a server without a disk (Render, the dev server) shows nothin
 2. The page asks the server whose ticket it is, says the player's name and shows Google's button.
 3. Google's answer goes to the server, which checks signature, sender, receiver, time and that it was made for this ticket.
    It keeps the account's number (`sub`) and nothing else.
-4. The page shows a number of six digits. In the same browser the game picks it up by itself; in an app it is typed.
+4. The page gets a number of six digits. In the same browser the game picks it up by itself and the tab closes. In the app
+   "Back to the game" opens `pointella-lms://signin/<number>` and nothing is typed; the number stands below it for a browser
+   that does not open apps. An app without that link (`Android.signInLink`) gets the number to type.
 
 **Why the number**: the link can be sent to somebody. Without the number, the sender's game would become the player of
 whoever signs in there. A ticket lasts ten minutes and one sign-in, with five tries at the number (**choice**).
 **Why not Android's account picker**: the key our apps are signed with is in this public repo, so anybody could build an
 app that Google takes for ours.
+**Why not Google Play Games** (Phex asked): it signs in by itself on Android, but is no account for the web, and needs a Play
+developer account and a private signing key. An extra for the day the game is on the Play Store.
 The page talks to the players' server only; `?server=` takes `.test` names, which exist nowhere, for the tests.
 
+**Can codes be guessed?** (Phex asked.) A recovery code is 16 of 30 letters and digits (4 × 10^23 codes), the server keeps only
+its hash and takes 60 tries a minute from all phones together, ten a connection: with a million players a hit takes
+billions of years. The six digits work only for the player whose ticket it is.
+
 Whoever holds a phone that plays as you can also disconnect Google there. "Sign out my other phones" ends that.
+
+## How it looks
+
+Phex on the first version: "guess it works but feels kinda unfinished". Since then (all **choices**):
+
+- **Start screen**: a key on the faction's picture says "Sign in". Once the player is safe (Google or a recovery code) it
+  has the name and a mint dot. The server says who you are with its `welcome`.
+- **You page**: first one line, with a dot, whether this player is safe; then Google; codes, other phones and what is kept
+  are folded away under it.
+- **The page in the browser**: the game's logo, the player's name, Google's button; then a tick and the way back.
+
+The link into the app is no way in for others: any page can open it, but only six digits get through, and the server takes
+them only from the player whose ticket it was.
 
 ## How it was switched on
 

@@ -22,9 +22,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
   address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): has its client id since 2026-12-27 and
-  comes with the next release. Never tried against the real Google or on a phone: does the app's browser open and come back, does the game keep its
-  connection meanwhile? Confirm the choices marked there. The privacy page (`games/lms-privacy.html`) names only the project's public page to write to.
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): live since 2026-12-27 and tried by Phex ("guess it works but feels kinda unfinished").
+  Its new look and "Back to the game" in the app come with the next release; not tried on a phone: does each browser open the app from that key, and does
+  the game keep its place when the phone closed it meanwhile? The privacy page has no contact address of its own yet.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone. On the OVH server the disk is in use and a first
@@ -38,10 +38,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The 3D fight's shots that go to the action, full effects near the camera and the Darts' dashes ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone, above all the fps of 4 x 300 fleets at Max and whether the dashes are too fast or not fast enough.
 - The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
 - Fleets by size in the battle simulator ([lms/battles.md](lms/battles.md)): the look and the fps not tried on a phone; whether it goes into the game (a rules change, and there the map, the fill-up at home and monster fights need it too) is Phex's choice.
+- Fleets fight to the last ship (rules 35, [lms/rules.md](lms/rules.md)): not tried on a phone. To watch in the game: a lost fight costs up to twice the ships, so the reserve empties sooner, and monsters are easier, since a fleet stays twice as long and loses nothing. In eight ten-minute matches of bots only, 53 motherships were beaten instead of 27 with home at half. The simulator starts at 3x hit points instead of 10x for it, a choice for Phex.
 - Joining late in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone; how many come, when, and how many leave early are choices for Phex.
 - The gap simulator (**Phex**, 2026-12-27: "Gap Simulator on the list"): how many less developed players it takes to beat a highly developed one. Not started; it can use the account bonuses of "Joining late".
 - Your fleets at the side in the battle simulator ([lms/battles.md](lms/battles.md)): not tried on a phone.
-- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: who draws the fire, 40 to 60% for going home, what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
+- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: who draws the fire, what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the

@@ -8,8 +8,8 @@
 import { createPools, finals } from './pools.js';
 import { RULES } from '../lms/rules.js';
 
-// The pools know no luck, and two equal sides would go home in the same tick. So each fleet's nerve breaks a little before or after
-// half its ships, at 40 to 60% (choice; today it is at half): with less a whole type was gone within two seconds
+// The pools know no luck. Fleets fight to their last ship (rules.js defeatAt, 0), and which one loses it first is by the fight's seed (turn).
+// With defeatAt turned on again each fleet's nerve breaks a little before or after it (choice): with less a whole type was gone within two seconds
 export const NERVE = 0.1;
 
 // Up to this many fleets fly where the game has them; more fly in groups of the 3D view's own (fight-groups.js) and need no place after
@@ -17,8 +17,8 @@ export const NERVE = 0.1;
 const FEW = 8, COME_S = 5;
 
 export function poolFight(g, own, { hp = 1, roll }) {
-  const b = g.battles[0], pools = createPools({ sides: own.length, size: g.size }), left = new Set(own.flat()); let ms = 0;
-  const enter = (f, side, bonus) => pools.join(f.id, side, finals(f.type, { flag: f.flag, size: g.size[f.type], ships: f.ships, hp, bonus }), RULES.defeatAt + (roll() * 2 - 1) * NERVE);
+  const b = g.battles[0], pools = createPools({ sides: own.length, size: g.size, turn: Math.floor(roll() * 2 ** 20) }), left = new Set(own.flat()); let ms = 0;
+  const enter = (f, side, bonus) => pools.join(f.id, side, finals(f.type, { flag: f.flag, size: g.size[f.type], ships: f.ships, hp, bonus }), RULES.defeatAt && RULES.defeatAt + (roll() * 2 - 1) * NERVE);
   own.forEach((list, side) => { for (const f of list) enter(f, side); });
   function join(f, side, bonus) { if (enter(f, side, bonus)) left.add(f); }
   // it goes: beaten, or by order, and then a tenth of its ships stays behind
