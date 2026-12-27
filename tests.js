@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-studio-file.html', title: 'The studio tools\' file', group: 'resources', about: 'The file the galaxy, star system and interior tools save (src/studio/file.js, docs/studio.md): saved and opened the same, unknown keys kept, the id stays, what is no such file is refused with a reason.' },
   { file: 'tests/test-lms-google.html', title: 'LMS sign in with Google', group: 'lms', limit: 120000, about: 'One Google account, one player (games/lms-signin.html, games/lms/people-view.js, docs/lms/google.md): connect, the number from the browser, another phone, a guest who is not saved, disconnect, sign out other phones. With a made-up Google' },
   { file: 'tests/test-lms-pools.html', title: 'Pooled maths for large battles', group: 'lms', limit: 90000, about: 'A test for battles with thousands of fleets (games/sim/pools.js, docs/lms/pooled-battles.md): the same as fleet by fleet while fleets come and go, no drift, ships shot down add up, account bonuses, a tick costs the same with 100 and 10,000 fleets, clear fights end as by today\'s rules, and players join and leave a running fight' },
   { file: 'tests/test-fullscreen.html', title: 'Full screen on every page', group: 'core', limit: 240000, about: 'Full screen is a standard feature of every page (docs/ui-patterns.md): each has its key, a tap asks for it, the next one leaves, a no is fine; the start page keeps it from page to page; none in our apps.' },
