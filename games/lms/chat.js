@@ -45,7 +45,7 @@ export function eventLine(g, me, e) {
     case 'begin': return ['The match begins'];
     case 'msDown': return [mine ? `Your mothership is destroyed by ${g.P(e.by).name}` : `${who(e.by)} destroyed ${g.P(e.pid).name}'s mothership`, e.team];
     case 'monsterFight': return e.guard && mine ? [`The ${MONSTERS[g.M(e.mid).kind].name} guards its planet: your ${fleet(e.fid)} has to fight it`, g.P(me).team] : null;
-    case 'beaten': return mine ? [`Your ${fleet(e.fid)} is beaten: home with ${e.ships} ships`, e.team] : null;
+    case 'beaten': return mine ? [e.ships ? `Your ${fleet(e.fid)} is beaten: home with ${e.ships} ships` : `Your ${fleet(e.fid)} is destroyed. New ships join it at your mothership`, e.team] : null;
     case 'shieldDown': return mine ? [e.why === 'time' ? 'Your shield has run out' : e.why === 'broken' ? 'Your shield was broken' : 'Your shield is down: you attacked', e.team] : null;
     case 'help': return e.team === team && !mine ? [`${who(e.from)} asks for help: ${e.kind === 'defend' ? 'defend them' : 'attack with them'}`, e.team] : null;
     case 'helpAnswer': return e.to === me ? [`${who(e.pid)} sends you ${e.n} fleet${e.n === 1 ? '' : 's'}`, team] : null;
@@ -65,7 +65,7 @@ export function eventLine(g, me, e) {
     case 'seatIn': return e.pid === me ? null : [`${g.P(e.pid).name} is here`, e.team];
     case 'seatOut': return [`${g.P(e.pid).name} left`, e.team];
     case 'monsterBack': return [`The ${MONSTERS[e.kind].name} is back`];
-    case 'monsterBeat': return mine ? [`Your ${fleet(e.fid)} lost to the ${MONSTERS[g.M(e.mid).kind].name} and flies home`, team] : null;
+    case 'monsterBeat': return mine ? [`Your ${fleet(e.fid)} lost to the ${MONSTERS[g.M(e.mid).kind].name} and comes back whole at home`, team] : null;
     case 'whole': return mine ? [`Your ${fleet(e.fid)} is whole again: ${e.n} ship${e.n === 1 ? '' : 's'} back`, e.team] : null;
     case 'pirates': return [`Pirates! ${e.n} coming in from the edge`];
     case 'pirateDown': return e.pid === me ? [`You beat a pirate: +${e.loot} ore`, team] : null;
