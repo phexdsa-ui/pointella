@@ -65,6 +65,11 @@ export const FEATURED = [
     file: 'games/ship-designer.html', card: 'thumbs/ship-designer.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Galaxy designer',
+    about: 'Shape the galaxy of Last Man Standing: move systems, grow new arms, lay lanes, write their stories.',
+    file: 'games/galaxy-designer.html', card: 'thumbs/galaxy-designer.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Face tool',
     about: 'Drag a character\'s eyes, lips and chin into place, set how strong each mood is, and hear it talk.',
     file: 'games/face.html', card: 'thumbs/face-tool.jpg',
@@ -229,6 +234,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-27', title: 'Galaxy designer', pic: 'thumbs/galaxy-designer.jpg', text: 'The whole galaxy in your hands: move systems, grow new arms, lay lanes, give places a name and a story, and see at once what would break the game.', page: 'games/galaxy-designer.html' },
   { date: '2026-12-26', title: 'Ship designer', pic: 'thumbs/ship-designer.jpg', text: 'Build a ship from 20 parts, wings, engines, guns and more: shape it, paint it, fly it and let it fight.', page: 'games/ship-designer.html' },
   { date: '2026-12-26', title: 'Character designer', pic: 'thumbs/designer.jpg', text: 'Drag, turn and resize what a character wears, and let it play all its moves to see where something goes through the body.', page: 'games/designer.html' },
   { date: '2026-12-26', title: 'Six treasures nobody has seen', pic: 'thumbs/relic-dealer.jpg', text: 'Relic dealer: a garden flamingo, a disco ball, a rubber chicken, a lava lamp, a broken umbrella and a parking meter, in the shop and in the workshop.', page: 'games/relic.html' },

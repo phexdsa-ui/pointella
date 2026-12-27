@@ -30,7 +30,7 @@ function fake(win) { // the browser's full screen, played
 const load = async (url, app) => { frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../${url}`; await until(() => W().location.href !== 'about:blank' && D().readyState !== 'loading', 20000); if (app) W().Android = app; };
 const inView = (b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= W().innerWidth && r.width >= 36 && r.height >= 36; };
 const PAGES = [['Monsters', 'games/beasts.html?px=0.5'], ['Buildings', 'games/builds.html?px=0.5'], ['Ships', 'games/ships.html?px=0.5'], ['Characters', 'games/rigged.html?px=0.5&voice=0'], ['Face tool', 'games/face.html'], ['Lip tool', 'games/lips.html'],
-  ['Talking faces', 'games/talk.html'], ['Character designer', 'games/designer.html'], ['Ship designer', 'games/ship-designer.html'], ['Staged fight', 'games/fight.html'], ['Characters in dots', 'games/characters.html'], ['Cards', 'games/cards.html'],
+  ['Talking faces', 'games/talk.html'], ['Character designer', 'games/designer.html'], ['Ship designer', 'games/ship-designer.html'], ['Galaxy designer', 'games/galaxy-designer.html'], ['Staged fight', 'games/fight.html'], ['Characters in dots', 'games/characters.html'], ['Cards', 'games/cards.html'],
   ['Relic workshop', 'games/relic-workshop.html'], ['Logo', 'games/logo.html', '#full'], ['The games', 'games/index.html', '#full'], ['Dice table', 'games/dice.html', '#full'], ['Start page', 'index.html', '#full']];
 const kept = Object.entries(localStorage);
 try {
