@@ -244,7 +244,8 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
     to scroll, the same slider for this side, what flies ("mixed by default": as many Darts, Lances and Wards; or all of one type) and one flagship
     for all or all five, as round buttons with the word beneath ("like the lms buttons. icon + text beneath"). A faction in another side's
     colour: that side gets yours in exchange (choice).
-  - **Options**: hit points and finer ships, as sliders too. **Random**: other rivals, as many fleets as set.
+  - **Options**: hit points and finer ships, as sliders too, and **Maths**: today's rules, or the pools, a test for large battles
+    ([pooled-battles.md](pooled-battles.md)). The result says so, and the details behind the frame rate what a step of them takes. **Random**: other rivals, as many fleets as set.
   - Its look: a soft light in the side's colour behind the ship that fades out to the edges, quiet borders, the slider's card blue with a
     filling ("focus on the fleet. fill till to the edges. but less intense and decreasing to the edges", "blue was fine. just needed a filling").
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
@@ -276,7 +277,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   only for the factions in the fight, about 5 MB each, once; the fight goes on with the light ones until they are there. The game's own
   View (fights on the map) keeps the light ones. Kept on the device.
 - **The fight** is a match of the game's own rules (`rules.js`) with nothing in it but these fleets (`games/sim/battle.js`), shown by
-  the same 3D page. So what wins here wins there. All fleets are in one battle from the start.
+  the same 3D page. So what wins here wins there (not with Maths on Pools). All fleets are in one battle from the start.
 - **Its own app**, Pointella Battle (**Phex**, 2026-12-25: "pack the simulator in a standalonr apk"): `android/sim`, on the same shell as the
   dice apps, release `battle-sim` from `main`. Pages and scripts are in the APK; the ships of all twelve factions (27 MB) come once, at the
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others

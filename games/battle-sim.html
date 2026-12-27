@@ -56,7 +56,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 /* Options: over the setup's keys, and over the fight's */
 #options, #effects { position: fixed; z-index: 31; left: 50%; bottom: calc(max(8px, var(--in-b)) + 108px); transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px; border-radius: 28px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .97); display: grid; gap: 10px; } #options.fight, #effects { bottom: calc(max(8px, var(--in-b)) + 98px); width: min(360px, calc(100vw - 132px)); }
 #options .how, #effects .how { border-radius: 20px; } #options .mk, #effects .mk { height: 32px; } #options .mk button, #effects .mk button { height: 32px; padding-bottom: 10px; font-size: 13px; } .oh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 4px; font: 500 14px/1.1 var(--font-text); color: var(--ink-muted); } .oh b { font: 400 17px/1.1 var(--font-display); color: var(--ink); text-align: right; } #options.fight .oh b { font-size: 14px; }
-#crew { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 8px 10px; gap: 8px; } #crew .oh { margin-right: auto; } #crew .pick { min-width: 74px; gap: 4px; } #crew .pick .pt-disc { width: 44px; height: 44px; } #crew .pick .ti { width: 26px; height: 26px; }
+#crew, #maths { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 8px 10px; gap: 8px; } #crew .oh, #maths .oh { margin-right: auto; } #crew .pick, #maths .pick { min-width: 74px; gap: 4px; } #crew .pick .pt-disc, #maths .pick .pt-disc { width: 44px; height: 44px; } #crew .pick .ti, #maths .pick .ti { width: 26px; height: 26px; }
 /* the extra effects of the fight: a round switch each, and how strong they are */
 #fx { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 0; padding: 4px 0 0; } #fx .pick { flex: 0 0 25%; min-width: 0; gap: 4px; font-size: 12px; } #fx .pick .pt-disc { width: 46px; height: 46px; } #fx .pick .ti { width: 27px; height: 27px; } #effects.none #fx { opacity: .45; } #fight .fp-keys { gap: clamp(4px, calc((100vw - 280px) / 5), 26px); }
 @media (min-aspect-ratio: 1/1) { #effects { width: min(470px, calc(100vw - 132px)); } #fx .pick { flex-basis: 14.28%; } #fx .pick .pt-disc { width: 44px; height: 44px; } }
@@ -129,6 +129,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 <div id="options" role="group" aria-label="Options" hidden>
   <div id="life" class="how"><div class="oh"><span>Hit points</span><b id="hpN"></b></div></div>
   <div id="crew" class="how" role="group" aria-label="Ships in a fleet"><div class="oh"><span>Ships in a fleet</span></div></div>
+  <div id="maths" class="how" role="group" aria-label="Maths"><div class="oh"><span>Maths</span></div></div>
   <div id="fine" class="how"><div class="oh"><span>Finer ships</span><b id="fineN"></b></div></div>
 </div>
 <p id="hintLine" role="status" hidden></p>

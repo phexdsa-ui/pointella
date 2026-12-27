@@ -10,7 +10,7 @@ import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
 import { fullKey } from '../lms/fullscreen.js';
-import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
+import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
 import { createShotEditor } from './shot-editor.js';
 import { resultBoard } from './result.js';
 import { createSlider, logScale } from './slider.js';
@@ -28,7 +28,8 @@ let at = -1; tidy();   // at: the side whose page is open, -1: none
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }, had = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // ---------- setting up (Phex, 2026-12-26, on the page before: "thats too overloaded"): four slots, one slider for all, a page for each side ----------
-const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer';
+const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer', MATHS_KEEP = 'lms.sim.maths';
+let maths = MATHS.includes(had(MATHS_KEEP)) ? had(MATHS_KEEP) : MATHS[0];   // which rules a fight is fought by (Phex, 2026-12-27: "test it now", ./pools.js)
 let hp = 10; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
 // Finer ships, 0 to 100: up to ALL_BIG more and more of the flagships, from there on of the others too, half of them at HALF
 const ALL_BIG = 33, HALF = 66;
@@ -91,6 +92,7 @@ const hpS = createSlider({ label: 'Hit points', marks: HP.map((v) => ({ v, word:
 const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG, 'All big'], [HALF, 'Half'], [100, 'All']].map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: setFine });
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
 for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'All factions', 'Each side flies all three factions of its colour, and a mothership leads it']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; if (fine && fp.isOpen) finer(); }, title).dataset.crew = id;
+for (const [id, icon, word, title] of [['today', 'attack', 'Today', 'The game\'s own rules: every fleet on its own'], ['pools', 'group', 'Pools', 'A test for large battles: all fleets of a side and type are worked out as one']]) choice('maths', icon, word, () => { maths = id; save(MATHS_KEEP, id); }, title).dataset.maths = id;
 // Effects: the extra ones of the fight (../lms/fight-extra.js), a round switch each and one slider for all of them; kept on the device.
 // Choices: all on and Medium to begin with; only the simulator has them so far
 const FX_KEEP = 'lms.sim.fx', FX_AT = [[0, 'None'], [50, 'Medium'], [100, 'Max']], fxSet = { amount: 0.5, off: [] };
@@ -105,9 +107,9 @@ function paintEffects() {
 function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
 function effectsMenu(open) { if (open) options(false); $('effects').hidden = !open; paintEffects(); dials(); }
 addEventListener('pointerdown', (e) => { if (!$('effects').hidden && !e.target.closest('#effects, .fp-effects')) effectsMenu(false); }, true);   // a tap elsewhere shuts it
-function options(open, fight = false) { if (open) effectsMenu(false); $('options').hidden = !open; $('life').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
+function options(open, fight = false) { if (open) effectsMenu(false); $('options').hidden = !open; $('life').hidden = fight; $('maths').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
 function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
-function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, allWhole(b.dataset.crew === 'all')); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
+function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, allWhole(b.dataset.crew === 'all')); for (const b of $('maths').querySelectorAll('.pick')) lit(b, b.dataset.maths === maths); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
 $('optKey').addEventListener('click', () => options($('options').hidden));
 addEventListener('pointerdown', (e) => { if (!$('options').hidden && !e.target.closest('#options, .fp-details, #optKey')) options(false); }, true);   // a tap elsewhere shuts it
 let asking = 0;
@@ -148,7 +150,7 @@ const fp = createFightPage({
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
-    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T }) };
+    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
   },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
@@ -165,7 +167,7 @@ fullKey($('full'));   // Phex: "lacking a full screen"; the fight has its own ke
 // how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
 const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
 const fps = createFps({ into: meter, build: VERSION?.app ? `app build ${VERSION.build}` : undefined, info:   // the app's own number is written in when it is built (android/sim)
-  () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''}\n${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles` : ''; } });
+  () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''}\n${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles${b.pools ? `\npools ${b.pools.ms.toFixed(3)} ms a step` : ''}` : ''; } });
 // the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
 async function ships(say = false) {
   const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;
@@ -176,7 +178,7 @@ async function ships(say = false) {
 async function start() {
   $('fightKey').disabled = true;
   const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
@@ -198,4 +200,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };
+if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get maths() { return maths; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };

@@ -10,13 +10,15 @@
 //   MIXES                      what a side's fleets are made of: { id, name, icon, of: { dart, lance, ward } } shares
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
 //   HP, HP_MAX                 how many times the game's hit points a ship can have here: the slider's fixed points, and its end
-//   createBattle(sides, seed, hp) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
+//   MATHS                      by which rules it is fought: 'today' the game's own, 'pools' the test for large battles (pools.js)
+//   createBattle(sides, seed, hp, maths) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
 //                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; tally(i): { survivors, retreated, lost },
 //                              still in the fight, gone home with a beaten fleet, and shot down; me: your
-//                              player's id, the first of side 0
+//                              player's id, the first of side 0; maths: which rules; pools: null, or { pools, ms }: them, and what a tick of them took so far, in the mean
 import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
 import { FLEETS, fleetOk, TEAM_FLEETS } from '../lms/fleets.js';
 import { fightsOf } from '../lms/fights.js';
+import { poolFight } from './pool-fight.js';
 
 export const MAX_SIDES = 4, PER = 5;   // four: the game has four colours, all each other's enemies (Phex, 2026-12-25: "can we rander 4 factions")
 export const MAX_N = 3000;   // no limit asked for (Phex, 2026-12-26: "simply dont limit it"); this is where a side's setting up takes seconds
@@ -30,6 +32,7 @@ export function mixed(n, { of }) {   // what does not divide goes to the first
   return out;
 }
 export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
+export const MATHS = Object.freeze(['today', 'pools']);
 export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
@@ -50,7 +53,7 @@ export function apart(sides) {
   return out;
 }
 
-export function createBattle(sides, seed = 1, hp = 1) {
+export function createBattle(sides, seed = 1, hp = 1, maths = 'today') {
   // a fleet shoots at the biggest one, and among equals at the first in the game's list: with three sides everybody would start on the
   // same one and the last in the list would always win. So who comes first is drawn anew for each fight
   const roll = seeded(seed), people = sides.flatMap((s, i) => Array(Math.ceil(count(s) / PER)).fill(i)), had = sides.map(() => 0);
@@ -92,10 +95,12 @@ export function createBattle(sides, seed = 1, hp = 1) {
   const last = new Map(), out = new Set();
   for (const f of own.flat()) { f.fx = roll() * 4; last.set(f, f.ships); }
   // a beaten fleet docks and fills up again: what it came out with is what counts
+  const pools = maths === 'pools' ? poolFight(g, own, { hp, roll }) : null;
   const step = (dt) => {
-    g.step(dt); for (const e of g.events) if (e.type === 'beaten') { const f = g.F(e.fid); if (!out.has(f)) { out.add(f); last.set(f, e.ships); } }
+    if (pools) pools.step(dt); else g.step(dt);
+    for (const e of g.events) if (e.type === 'beaten') { const f = g.F(e.fid); if (!out.has(f)) { out.add(f); last.set(f, e.ships); } }
     for (const f of last.keys()) if (!out.has(f)) last.set(f, f.ships);
   };
   const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + last.get(f), 0), survivors = sum(own[i].filter((f) => !out.has(f))), retreated = sum(own[i].filter((f) => out.has(f))); return { survivors, retreated, lost: own[i].length * RULES.cap - survivors - retreated }; };
-  return { g, step, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => own[i].length * RULES.cap };
+  return { g, step, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, maths, pools, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => own[i].length * RULES.cap };
 }

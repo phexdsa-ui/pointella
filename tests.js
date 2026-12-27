@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-pools.html', title: 'Pooled maths for large battles', group: 'lms', limit: 90000, about: 'A test for battles with thousands of fleets (games/sim/pools.js, docs/lms/pooled-battles.md): the same as fleet by fleet while fleets come and go, no drift, ships shot down add up, account bonuses, a tick costs the same with 100 and 10,000 fleets, and clear fights end as by today\'s rules' },
   { file: 'tests/test-fullscreen.html', title: 'Full screen on every page', group: 'core', limit: 240000, about: 'Full screen is a standard feature of every page (docs/ui-patterns.md): each has its key, a tap asks for it, the next one leaves, a no is fine; the start page keeps it from page to page; none in our apps.' },
   { file: 'tests/test-rigged-zoom.html', title: 'Zoom on the characters page', group: 'resources', limit: 180000, about: 'The characters page (games/rigged.html): two fingers zoom onto what is between them (the face, the boots) and move the picture while zoomed in; zoomed out the whole character is back in the middle. Textured and in dots.' },
   { file: 'tests/test-shots.html', title: 'Camera samples', group: 'lms', limit: 240000, about: 'The editor for camera samples in the battle simulator (games/sim/shot-editor.js, games/lms/shots.js, docs/lms/battles.md), with touches: the battle stands still, Start, End, seconds, Try, another fleet, Save, Copy; the cinematic view shows what is saved' },

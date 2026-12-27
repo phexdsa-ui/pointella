@@ -12,6 +12,7 @@
     - from the Aerie: its key on the board, your ships in it, Close
     - the app (android/sim): its ships with a word how far, the bubble for a newer build
     - how fast it runs, in the corner, a tap for the details
+    - Maths in Options: today's rules or the pools; a fight by the pools in 3D, and the result says which it was
     - finer ships: a slider, all big ones first; they come into a running fight, as many as set
     - every side flies in groups of one type with room round each; a group stays together
     - fleets hold formation, pass their enemy in even curves, and keep their places when one dies
@@ -82,7 +83,7 @@ try {
     check('the slider: from 1 to 300, evenly for twice as many, and its points catch the ball', seen2[0] === 1 && seen2[1] === 10 && seen2[2] > 15 && seen2[2] < 20 && seen2[3] === 300, seen2.join()); z.set(1200); check('…past its end it stays at the end', z.input.value === '1000'); }
 
   section('setting up');
-  for (const k of ['lms.sim', 'lms.sim.hp', 'lms.sim.finer']) localStorage.removeItem(k); await openSim();
+  for (const k of ['lms.sim', 'lms.sim.hp', 'lms.sim.finer', 'lms.sim.maths']) localStorage.removeItem(k); await openSim();
   const card = (i) => $(`.slot[data-side="${i}"]`), move = (box, p) => { const e = $(`${box} input`); e.value = p; e.dispatchEvent(new win.Event('input', { bubbles: true })); }, word = (box, v) => tap($(`${box} .mk [data-v="${v}"]`), { win }), by = (box, d) => tap($(`${box} .by${d}`), { win }), num = (i) => Number(card(i).querySelector('.k').textContent), big = (box) => $(`${box} .st b`).textContent, ns = () => S.sides.map(count).join();
   const add = () => tap($('.add'), { win }), out = (i) => tap(card(i).querySelector('.out'), { win }), openSide = (i) => tap(card(i).querySelector('.open'), { win }), leaveSide = () => tap($('#back'), { win }), teams = () => new Set(S.sides.map((s) => s.team)).size;
   check('two sides to begin with, three mixed fleets each, and two free slots', ns() === '3,3' && S.sides.every((s) => s.mix === 'mixed') && doc.querySelectorAll('.add').length === 2 && big('#all') === '3' && !$('.out'));
@@ -109,6 +110,7 @@ try {
   { const was = ns(), me = JSON.stringify(S.sides[0]); await tap($('#chance'), { win }); check('Random: other rivals, each its own colour, as many fleets as set; you stay', teams() === 4 && ns() === was && JSON.stringify(S.sides[0]) === me); }
 
   await tap($('#optKey'), { win }); check('Options: hit points and finer ships, ten times and all big ones to begin with', seen($('#options')) && S.hp === 10 && $('#hpN').textContent === '10x' && S.fine === 33 && $('#fineN').textContent === 'All big ones' && $('#life .mk [data-v="10"]').classList.contains('on'));
+  { const m = (id) => $(`#maths [data-maths="${id}"]`), on = (id) => S.maths === id && m(id).classList.contains('on') && !m(id === 'pools' ? 'today' : 'pools').classList.contains('on'); check('Maths: today\'s rules to begin with (Phex: "test it now", on pools for large battles)', seen($('#maths')) && on('today')); await tap(m('pools'), { win }); check('…or the pools, kept', on('pools') && localStorage.getItem('lms.sim.maths') === 'pools'); await tap(m('today'), { win }); check('…and back', on('today')); }
   check('…and what a fleet is made of is not there: it has a switch in each slot', !seen($('#crew')));
   await word('#life', 30); check('30x', S.hp === 30); move('#life', 0); check('1x: as in the game', S.hp === 1 && $('#hpN').textContent === '1x'); await tap($('.head h1'), { win }); check('a tap elsewhere shuts them', !seen($('#options')));
   { // Phex: "add a whole faction switch to the first side in each selection"
@@ -119,7 +121,7 @@ try {
   const UI = '.head h1, .head .pt-disc, .slot .who, .slot .name, .slot .crew, .slot .out, .slot .sl, .slot b.k, .add, .st button, .st b, .how .sub, .how .sl, .how .mk button, #go .pt-disc, #go .lms-lbl', inCards = () => [...doc.querySelectorAll('.slot:not(.add) .who, .slot:not(.add) .name, .slot:not(.add) b.k')].every((e) => { const r = e.getBoundingClientRect(), c = e.closest('.slot').getBoundingClientRect(); return r.right <= c.right && r.left >= c.left && r.top >= c.top && r.bottom <= c.bottom && e.scrollWidth <= e.clientWidth + 1; });
   move('.slot[data-side="1"]', 1000); await sizes('four slots', UI); check('every word is inside its slot', inCards());
   await openSide(3); const PAGE = '.head h1, .head .pt-disc, #stage, .strip, #set .st button, #set .st b, #set .sub, #set .sl, #set .mk button, #set .lab, #set .pick';
-  await sizes('a side\'s page', PAGE); await leaveSide(); await tap($('#optKey'), { win }); await sizes('Options', '#go .pt-disc, #options .oh > *, #options .sl, #options .mk button'); await tap($('.head h1'), { win }); await out(3); await out(2); await sizes('two slots', UI);
+  await sizes('a side\'s page', PAGE); await leaveSide(); await tap($('#optKey'), { win }); await sizes('Options', '#go .pt-disc, #options .oh > *, #options .sl, #options .mk button, #maths .pick'); await tap($('.head h1'), { win }); await out(3); await out(2); await sizes('two slots', UI);
   frame.style.width = '360px'; frame.style.height = '640px'; await wait(150); const small = () => [...doc.querySelectorAll('.open, .crew, .out, .add, .st button, .mk button, .fac, .pick, #go .pt-disc, .sl input, #back')].filter(seen).filter((e) => { const r = e.getBoundingClientRect(); return r.width < 38 || r.height < 38; }).map((e) => `${e.className || e.id} ${e.getBoundingClientRect().width | 0}x${e.getBoundingClientRect().height | 0}`);
   { const a = small(); await openSide(0); a.push(...small()); await leaveSide(); check('keys are big enough for a finger', !a.length, a.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px';
 
@@ -244,7 +246,12 @@ slide(33); await until(() => f3.state.high > 0 && f3.state.high === f3.state.hig
   await sizes('four sides fighting', '#fight .fp-view, #fight .fp-hide, #fight .fp-full, #fight .fp-view .lms-lbl, #fight .fp-name, #fight #fps, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc');
   for (let i = 0; i < 6000 && S.b.g.battles.length; i++) { S.b.step(0.05); if (S.b.g.battles.length) S.b.g.events.length = 0; } await until(() => S.fp.over, 8000); await wait(800); fits = true; await sizes('the end of four sides', END, () => { fits &&= inEnd(); }); check('…also its title, and four rows', fits && doc.querySelectorAll('.rs-n').length === 4); check('…each name with its "you" on one line', [...doc.querySelectorAll('.rs-n')].every((e) => e.offsetHeight < 24 && e.scrollWidth <= e.clientWidth + 1), [...doc.querySelectorAll('.rs-n')].map((e) => e.offsetHeight).join());
   await clear();
+  check('that was by today\'s rules, and the result says nothing more', S.b.maths === 'today' && !S.b.pools && /fought for \d+:\d\d$/.test($('.rs-f').textContent), $('.rs-f').textContent);
   await tap($('.fp-setup'), { win });
+  await word('#all', 30); await tap($('#optKey'), { win }); await tap($('#maths [data-maths=pools]'), { win }); await tap($('.head h1'), { win }); await tap($('#fightKey'), { win }); await until(() => S.b.maths === 'pools' && S.fp.f3?.state.k >= 1 && S.b.g.T > 0.2, 60000);
+  { const f3 = S.fp.f3, n = f3.state.ships; check('a fight by the pools, in 3D', S.fp.isOpen && n > 1000 && S.b.pools.pools.size > 40, `${n} ships, ${S.b.pools.pools.size} fleets`); await tap($('#fight #fps'), { win }); await until(() => /pools [\d.]+ ms a step/.test($('#fight #fps').textContent), 8000); check('…the details say what a step of them takes', /pools [\d.]+ ms a step/.test($('#fight #fps').textContent)); await tap($('#fight #fps'), { win }); S.hold = true; const booms = f3.state.booms; for (let i = 0; i < 900; i++) { S.b.step(0.05); if (i % 30 === 0) S.fp.frame(0.05, S.b.g.events.splice(0), 0); } await until(() => f3.state.ships < n * 0.85, 8000); check('…ships fall and blow up in the picture', f3.state.ships < n * 0.85 && f3.state.booms > booms, `${n} -> ${f3.state.ships}, ${f3.state.booms - booms} explosions`); S.hold = false; }
+  for (let i = 0; i < 12000 && S.b.g.battles.length; i++) { S.b.step(0.05); if (S.b.g.battles.length) S.b.g.events.length = 0; } await until(() => S.fp.over, 8000); await wait(600); check('…and it ends with the same board', S.fp.over && doc.querySelectorAll('.rs-n').length === S.sides.length && / by pools$/.test($('.rs-f').textContent), $('.rs-f').textContent);
+  await sizes('the end of a fight by the pools', END); await tap($('.fp-setup'), { win });
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
 
   section('the app');

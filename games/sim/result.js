@@ -1,10 +1,10 @@
 // How a simulator's battle ended (docs/lms/battles.md; Phex, 2026-12-26: "it anyway is a boring result. survivors, retreated, losses"):
 // a row for each side with its ships in three numbers and as one bar. Its looks are in games/battle-sim.html (.rs).
 //
-//   resultBoard({ rows, seconds }) -> element
+//   resultBoard({ rows, seconds, maths }) -> element      maths: which rules it was fought by (battle.js MATHS)
 //     rows: [{ name, color, you, won, survivors, retreated, lost }]   ships; the winner goes first, then who saved the most
 const n3 = (n) => n.toLocaleString('en');
-export function resultBoard({ rows, seconds }) {
+export function resultBoard({ rows, seconds, maths = 'today' }) {
   const el = document.createElement('div'); el.className = 'rs';
   const put = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; el.append(e); return e; };
   put('span', ''); for (const [cls, word] of [['live', 'Survivors'], ['back', 'Retreated'], ['lost', 'Losses']]) put('span', `rs-h ${cls}`, word);
@@ -14,6 +14,6 @@ export function resultBoard({ rows, seconds }) {
     const bar = put('div', 'rs-b'); bar.style.setProperty('--c', r.color);
     for (const [cls, k] of [['live', 'survivors'], ['back', 'retreated'], ['lost', 'lost']]) { const i = document.createElement('i'); i.className = cls; i.style.flexGrow = r[k]; i.hidden = !r[k]; bar.append(i); }
   }
-  put('p', 'rs-f', `${n3(rows.reduce((a, r) => a + r.survivors + r.retreated + r.lost, 0))} ships fought for ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`);
+  put('p', 'rs-f', `${n3(rows.reduce((a, r) => a + r.survivors + r.retreated + r.lost, 0))} ships fought for ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}${maths === 'pools' ? ' by pools' : ''}`);
   return el;
 }
