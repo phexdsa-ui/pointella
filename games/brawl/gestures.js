@@ -11,7 +11,8 @@
 //   swipe  { dir, power, lean }    dir 'f' forward (to the rival), 'b' back, 'u' up, 'd' down; power 0..1 from its speed;
 //                                  lean: how far off that direction, -1..1
 //   turn   { from, to }            it turned a corner on its way: throw, launcher, roll, special, a jump with what follows (from 'u')
-//   hold / release { from, to }    it stays at the end of a turn / lifts again: instead of turn
+//   circle { full }                it went round: half a circle (three directions in a row), or a full one; either way round, begun
+//                                  anywhere. Instead of turn
 //   stick  { on, f, u, soon }      a finger that rests, then slides, or a swipe that stays where it ends: f is -1, 0 or 1, u -1 or 0;
 //                                  soon: u before it is sure. Slid up and lifted there: a swipe up
 //   side   { dir }                 a short nudge up or down of a resting finger
@@ -22,9 +23,10 @@ export const FEEL = {
   slow: 0.22,    // s: one that is on its way may take this long to become a swipe
   still: 8,      // px: less is not moving
   turn: 50,      // degrees off the first leg
-  turnIn: 0.3,   // s after the first leg was known
+  turnIn: 0.5,   // s after the last leg was known: a slow thumb still makes a turn
   back: 18,      // px: the heading is read over this much of the way
-  hold: 0.25,    // s still at the end of a turn
+  round: 3,      // px it goes on after the last corner of a circle was seen: a hook at the end of a turn is none
+  close: 0.6,    // a full circle ends this near to where it began, as a share of its size
   again: 0.25,   // s still at the end of a swipe: it is a slide now, from where the finger landed
   stick: 20, lift: 26, // px from the centre: walking; ducking, or a jump at the lift
   nudge: 0.14,   // s: up or down and back, or lifted, within this is a sidestep
@@ -46,6 +48,24 @@ export function createGestures({ facing = () => 1, emit = () => {}, feel = {} } 
     while (i > 0 && l < C.back) { i--; l = Math.hypot(x - f.way[i][0], y - f.way[i][1]); }
     return [x - f.way[i][0], y - f.way[i][1], l];
   }
+  // a circle is followed on its own: also a slow one, or one a resting finger draws, counts. It begins anew where a finger has stopped
+  function around(f, t) {
+    const { x, y } = f; let r = f.ring;
+    if (!(f.mode === 'turned' && r.legs.length > 2) && (t - r.t1 > C.turnIn || (f.mode === 'rest' && t - f.moved > C.again))) r = f.ring = { x, y, box: [x, y, x, y], legs: [], t1: t, corner: [x, y] };
+    r.box = [Math.min(r.box[0], x), Math.min(r.box[1], y), Math.max(r.box[2], x), Math.max(r.box[3], y)];
+    if (!r.legs.length) { const dx = x - r.x, dy = y - r.y, d = Math.hypot(dx, dy); if (d >= C.swipe) { r.legs.push(dirOf(f, dx, dy)); r.leg = [dx / d, dy / d]; r.t1 = t; } return; }
+    const [hx, hy, l] = heading(f), to = dirOf(f, hx, hy);
+    if (l >= C.back * 0.8 && to !== r.legs.at(-1) && (hx * r.leg[0] + hy * r.leg[1]) / l < Math.cos(C.turn * Math.PI / 180)) { r.legs.push(to); r.leg = [hx / l, hy / l]; r.t1 = t; r.corner = [x, y]; }
+  }
+  // 0: no circle, 1: half of one, 2: all of it
+  function round(f, t) {
+    const r = f.ring, legs = [...r.legs]; if (f.mode === 'rest' && t - r.t1 > C.turnIn) return 0; // a slide that has come to rest
+    if (Math.hypot(f.x - r.corner[0], f.y - r.corner[1]) < C.round) legs.pop();
+    let run = 1, most = 1, way = 0;
+    for (let i = 1; i < legs.length; i++) { const d = ('fdbu'.indexOf(legs[i]) - 'fdbu'.indexOf(legs[i - 1]) + 4) % 4; run = d === 2 ? 1 : d === way ? run + 1 : 2; way = d === 2 ? 0 : d; most = Math.max(most, run); }
+    const [x0, y0, x1, y1] = r.box, size = Math.max(x1 - x0, y1 - y0);
+    return most > 3 && Math.hypot(f.x - r.x, f.y - r.y) < size * C.close ? 2 : most > 2 ? 1 : 0;
+  }
   function stick(f, t) {
     let dx = f.x - f.ox, dy = f.y - f.oy;
     if (Math.abs(dx) > C.leash) { f.ox = f.x - Math.sign(dx) * C.leash; dx = f.x - f.ox; }
@@ -61,13 +81,12 @@ export function createGestures({ facing = () => 1, emit = () => {}, feel = {} } 
     const age = t - f.t0;
     if (f.mode === 'new' && age >= C.rest && (f.far < C.still || age >= C.slow)) rest(f, t, f.t0 + (f.far < C.still ? C.rest : C.slow));
     else if (f.mode === 'swiped' && t - f.moved >= C.again) rest(f, t, f.moved + C.again);
-    else if (f.mode === 'turned' && !f.held && t - f.moved >= C.hold) { if (f.due === f.moved) { f.held = true; say(f, t, 'hold', { from: f.dir, to: f.to }); } else f.due = f.moved; } // seen twice: after a long frame the finger may have gone on
     else if (f.mode === 'rest') stick(f, t);
   }
   const G = {
     fingers,
     down(id, x, y, t) {
-      const f = { id, x, y, t0: t, x0: x, y0: y, sign: facing() < 0 ? -1 : 1, mode: 'new', far: 0, moved: t, mx: x, my: y, way: [[x, y]] };
+      const f = { id, x, y, t0: t, x0: x, y0: y, sign: facing() < 0 ? -1 : 1, mode: 'new', far: 0, moved: t, mx: x, my: y, way: [[x, y]], ring: { x, y, box: [x, y, x, y], legs: [], t1: t, corner: [x, y] } };
       fingers.set(id, f); say(f, t, 'touch');
     },
     move(id, x, y, t) {
@@ -82,6 +101,7 @@ export function createGestures({ facing = () => 1, emit = () => {}, feel = {} } 
         const [hx, hy, l] = heading(f), cos = (hx * f.leg[0] + hy * f.leg[1]) / (l || 1);
         if (l >= C.back * 0.8 && cos < Math.cos(C.turn * Math.PI / 180)) { const to = dirOf(f, hx, hy); if (to !== f.dir) { f.mode = 'turned'; f.to = to; } }
       } else if (f.mode === 'rest') stick(f, t);
+      around(f, t);
     },
     up(id, x, y, t) {
       const f = fingers.get(id); if (!f) return;
@@ -89,13 +109,15 @@ export function createGestures({ facing = () => 1, emit = () => {}, feel = {} } 
       if (f.mode !== 'rest' && !(f.mode === 'new' && t - f.t0 < C.tap)) step(f, t);
       fingers.delete(id);
       if (f.far < C.swipe && t - f.t0 < C.tap && (f.mode === 'new' || (f.mode === 'rest' && !f.f && !f.edge))) { if (f.mode === 'rest') say(f, t, 'stick', { on: false, f: 0, u: 0, soon: 0 }); say(f, t, 'tap'); return; }
+      const n = round(f, t);
+      if (n) { if (f.mode === 'rest') say(f, t, 'stick', { on: false, f: 0, u: 0, soon: 0 }); say(f, t, 'circle', { full: n > 1 }); return; }
       if (f.mode === 'rest') {
         const up = f.edge?.way > 0 && t - f.edge.t >= C.nudge, way = f.f; nudge(f, t); say(f, t, 'stick', { on: false, f: 0, u: 0, soon: 0 });
         if (up) say(f, t, 'swipe', { dir: 'u', power: 0.5, lean: way * 0.7 });
       } else if (f.mode === 'swiped') { // the whole way counts, unless it came back to where it began
         const dx = f.x - f.x0, dy = f.y - f.y0, d = Math.hypot(dx, dy), far = d >= C.swipe, dir = far ? dirOf(f, dx, dy) : f.dir;
         say(f, t, 'swipe', { dir, power: f.power, lean: !far ? 0 : /[fb]/.test(dir) ? -dy / d : dx * f.sign / d });
-      } else if (f.mode === 'turned') say(f, t, f.held ? 'release' : 'turn', { from: f.dir, to: f.to });
+      } else if (f.mode === 'turned') say(f, t, 'turn', { from: f.dir, to: f.to });
     },
     cancel(id) { const f = fingers.get(id); if (!f) return; fingers.delete(id); if (f.mode === 'rest') say(f, f.moved, 'stick', { on: false, f: 0, u: 0, soon: 0 }); },
     tick(t) { for (const f of [...fingers.values()]) step(f, t); },

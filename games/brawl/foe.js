@@ -22,8 +22,8 @@ const PLANS = {
   special: { near: 9.5, steps: [[0, [TURN('d', 'f')]]] },
   jump: { near: 8.5, steps: [[0, [{ type: 'swipe', dir: 'u', power: 0.7, lean: 0.7 }]], [16, T('f')]] },
   dive: { near: 7.5, steps: [[0, [{ type: 'swipe', dir: 'u', power: 0.7, lean: 0.7 }]], [18, T('d')]] },
-  hyper: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'hold', from: 'd', to: 'f' }]], [16, [{ type: 'release' }]]] },
-  ultra: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'hold', from: 'd', to: 'f' }]], [100, [{ type: 'release' }]]] },
+  hyper: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'circle', full: false }]]] },
+  ultra: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'circle', full: true }]]] },
 };
 export function createFoe(level = 'normal', { seed = 1 } = {}) {
   const L = LEVELS[level] ?? LEVELS.normal; let s = seed >>> 0 || 1;

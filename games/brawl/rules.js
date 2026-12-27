@@ -39,7 +39,7 @@ export const RULE = {
   side: 15, sideWay: 3, // a sidestep: ticks, how far
   dash: 18, dashFar: 5.6, dashOpen: 12, dashSafe: 8, // a dash back: ticks, how far, when the next move may follow, until when blows go past it
   roll: 34, rollFar: 7, rollMost: 11, rollSafe: [3, 24], // a roll: ticks, how far at least and at most (past the other one), the ticks in which nothing hits it
-  wait: 9, // ticks a move that came too early waits
+  wait: 9, asked: 60, // ticks a move that came too early waits; a hyper waits longer, also through a blow it takes
   chain: 24, // ticks after a tap in which the next one goes on with the chain
   apart: 3.1, ring: 15, // the closest they stand; how far from the middle they get
   down: 34, rise: 62, throwing: 46,
@@ -53,15 +53,15 @@ export const HYPERS = {
   1: { cost: 1, free: 32, last: 96, shots: [32, 37, 42, 62, 67, 72], hurt: 4, power: 1.1, freeze: 3 },
   3: { cost: 3, free: 126, last: 156, shots: [48, 54, 60, 66, 72, 78, 84, 90, 96, 104], hurt: 7, power: 1.4, freeze: 2, end: true },
 };
-// The bar: how many charges it holds, what is in it at the start, what a point of damage fills; calling: ticks until the
-// simple one goes off at the soonest / until the finger that stays makes it the ultra / until it goes off without a lift, since the other one hangs meanwhile
-export const CHARGE = { full: 3, start: 1, gain: 0.03, soon: 14, ultra: 36, most: 58 };
+// The bar: how many charges it holds, what is in it at the start, what a point of damage fills; calls: ticks the simple one / the
+// ultra is called for before it goes off; the other one hangs meanwhile
+export const CHARGE = { full: 3, start: 1, gain: 0.03, calls: { 1: 14, 3: 40 } };
 const CHAIN = ['jab', 'cross', 'hook'], AIR = ['airJab', 'airHook'], SWIPES = { f: 'kick', d: 'sweep' }, TURNS = { du: 'launcher', bf: 'throw', fd: 'roll' }, FLYING = { f: 'airKick', b: 'airKick', u: 'airRise', d: 'dive' }; // a swipe up from the ground jumps, one back dashes; any other turn is the special
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => u * u * (3 - 2 * u), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) {
   const man = (id, x, face, wide) => ({ id, wide, x, z: 0, y: 0, vx: 0, vy: 0, vz: 0, face, act: 'stand', at: 0, move: null, seq: 0, landed: false, way: 0, charge: 0, level: 0, hp: RULE.full, power: 0, lean: 0, react: null, guarding: false, taken: 0,
-    stick: { on: false, f: 0, u: 0, soon: 0 }, want: null, chain: 0, till: -1, held: false }); // till: the chain of taps goes on until then
+    stick: { on: false, f: 0, u: 0, soon: 0 }, want: null, chain: 0, till: -1 }); // till: the chain of taps goes on until then
   const me = man(0, -gap / 2, Math.PI / 2, mine), rival = man(1, gap / 2, -Math.PI / 2, wide), who = [me, rival]; for (const f of who) Object.defineProperty(f, 'foe', { value: who[1 - f.id] }); me.charge = CHARGE.start; if (fight) rival.charge = CHARGE.start;
   let out = [], calm = 0, out0 = [], due = []; // out0: told with the next tick; due: the blows that land in this one
   const to = (f = me) => Math.atan2(f.foe.x - f.x, f.foe.z - f.z), dist = () => Math.hypot(rival.x - me.x, rival.z - me.z);
@@ -79,11 +79,12 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
       if (e.type === 'tap') f.want = { kind: 'tap', till: B.now + RULE.wait };
       if (e.type === 'swipe') f.want = { kind: 'swipe', dir: e.dir, power: e.power, lean: e.lean, till: B.now + RULE.wait };
       if (e.type === 'side') f.want = { kind: 'side', way: (e.dir === 'u' ? 1 : -1) * (e.view ?? 1), till: B.now + RULE.wait };
-      if (e.type === 'hold' && e.from !== 'u' && !TURNS[e.from + e.to]) { // it stays at the end of a special
-        if (f.charge < 1) out0.push({ kind: 'empty', who: i }); else if (!B.hyper) { f.held = true; f.want = { kind: 'hyper', till: B.now + 40 }; }
+      if (e.type === 'circle') { // half a circle: a hyper, a full one: the ultra, or with less in the bar the simple one. Without a charge the flying kick
+        const level = e.full && f.charge >= HYPERS[3].cost ? 3 : f.charge >= 1 ? 1 : 0; if (!level) out0.push({ kind: 'empty', who: i });
+        if (level && !B.hyper) { f.want = { kind: 'hyper', level, till: B.now + RULE.asked }; return; }
+        f.want = { kind: 'turn', turn: 'df', power: 1, lean: 0, till: B.now + RULE.wait + 6 }; return;
       }
-      const called = f.held || f.act === 'call' || f.act === 'hyper'; if (e.type === 'release') f.held = false;
-      if (e.type === 'turn' || (e.type === 'release' && !called)) { // stayed for nothing: the move itself, at the lift
+      if (e.type === 'turn') {
         const till = B.now + RULE.wait + 6, next = { kind: 'swipe', dir: e.to, power: 1, lean: 0, till };
         if (e.from !== 'u') f.want = { kind: 'turn', turn: e.from + e.to, power: 1, lean: 0, till };
         else if (f.want?.dir === 'u') { f.want.then = next; f.want.till = till; } // the jump itself still waits
@@ -109,7 +110,7 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
       return out;
     },
   };
-  function end(winner, how) { B.over = { who: winner, how, at: 0 }; for (const f of who) { f.want = null; f.held = false; Object.assign(f.stick, { on: false, f: 0, u: 0, soon: 0 }); } out.push({ kind: 'over', who: winner, how }); }
+  function end(winner, how) { B.over = { who: winner, how, at: 0 }; for (const f of who) { f.want = null; Object.assign(f.stick, { on: false, f: 0, u: 0, soon: 0 }); } out.push({ kind: 'over', who: winner, how }); }
   // may the waiting move of f start now?
   function begin(f) {
     if (!f.want) return; if (f.want.till < B.now) { f.want = null; return; }
@@ -118,7 +119,7 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
     const open = f.act === 'stand' || f.act === 'duck' || (f.act === 'side' && f.at > 7) || (f.act === 'dash' && f.at > RULE.dashOpen) || (up && f.act === 'jump') || (f.act === 'strike' && (f.at >= m.free || (f.landed && f.at >= m.next && (!f.blocked || want.kind === 'tap')))); // a blocked blow leads on to the next tap only
     if (want.kind === 'hyper') { // out of a special once that has landed or missed, out of a blow that landed, or standing
       if (B.hyper || calling() || f.y > 0 || !(/stand|duck|side/.test(f.act) || (f.act === 'dash' && open) || (f.act === 'strike' && f.at > m.hit))) return;
-      act(f, 'call', { level: 1 }); f.vx = f.vz = 0; f.chain = f.till = -1; f.want = null; tell('call', f, { level: 1 }); return;
+      const { level } = want; act(f, 'call', { level }); f.vx = f.vz = 0; f.chain = f.till = -1; f.want = null; tell('call', f, { level }); return;
     }
     const swap = want.kind === 'turn' && f.act === 'strike' && !m.air && f.landed && !f.blocked; // a turn follows a blow that landed at once
     if (!open && !swap) return;
@@ -180,10 +181,9 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
         else if (f.act === 'strike' && f.at >= MOVES[f.move].free) { f.act = 'jump'; f.at = 99; f.move = null; f.seq++; }
       }
     } else if (s === 'strike') strike(f);
-    else if (s === 'call') { // the finger stays on and the bar is full: the ultra
+    else if (s === 'call') { // the rings close, then the ships come
       turnTo(f, to(f), 0.3);
-      if (f.held && f.level === 1 && f.at >= CHARGE.ultra && f.charge >= HYPERS[3].cost) { f.level = 3; tell('call', f, { level: 3 }); }
-      if (f.at >= CHARGE.soon && (!f.held || f.at >= CHARGE.most)) {
+      if (f.at >= CHARGE.calls[f.level]) {
         const level = f.level; f.charge -= HYPERS[level].cost; B.hyper = { level, by: f.id, at: 0, x: foe.x, z: foe.z, face: to(f), hits: 0 };
         act(f, 'hyper', { level }); tell('hyper', f, { level });
       }
@@ -254,7 +254,7 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
   }
   function fill(f, points) { const was = Math.floor(f.charge); f.charge = Math.min(CHARGE.full, f.charge + points * CHARGE.gain); if (Math.floor(f.charge) > was) tell('charge', f, { n: Math.floor(f.charge) }); }
   function hurt(f, M, move, counter = false) {
-    const ship = /hyper|ultra/.test(move), foe = f.foe; f.taken++; if (f === rival) { B.best = Math.max(B.best, f.taken); calm = 0; } f.held = false; f.want = null;
+    const ship = /hyper|ultra/.test(move), foe = f.foe; f.taken++; if (f === rival) { B.best = Math.max(B.best, f.taken); calm = 0; } if (f.want?.kind !== 'hyper') f.want = null; // a hyper that is asked for waits out the blow
     f.hp = Math.max(fight ? 0 : 1, f.hp - M.cost * Math.max(ship ? 0.5 : 0.3, 1 - 0.1 * (f.taken - 1)) * (counter ? RULE.counter : 1)); if (fight && f.hp < 0.5) f.hp = 0;
     if (!ship) { fill(foe, M.cost); if (fight) fill(f, M.cost * 0.5); }
     tell('hit', f, { move, power: M.power, n: f.taken, counter }); if (fight && f.hp <= 0 && !B.over) end(foe.id, 'ko'); return f.taken;
