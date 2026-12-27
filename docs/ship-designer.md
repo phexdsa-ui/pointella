@@ -28,7 +28,7 @@ The ship has the whole screen. Five discs at the bottom: Parts, Paint, **Add a p
 | The plan (Parts) | The ship from above, a card for every part with its picture, place and size, and a line of dots to where it sits. Tap a card for that part's ring, a glowing dot to fill it |
 | Paint | Plates, Belly, Metal, Stripes and Lights as swatches; slide a finger over the field of colours, and set how strong it is. The lights shine in the team colour until they get their own |
 | Test | **Fly** runs the engines, **Fight** sets it against a ship of another fleet (tap **Rival** for the next one), the weapon disc goes through Darts, Lances and Wards |
-| Menu | The ships to start from, with pictures as you changed them; Save, Open, Copy, Reset |
+| Menu | The ships to start from, with pictures as you changed them; the ship's name; Save, Open, Copy, Reset |
 
 - At the top: how many of the 40 parts are used, and how long, wide and high the ship is (a Ball is 2 wide).
 - One finger turns the picture, two zoom and move it (on a computer the wheel and the right mouse button). By itself the whole ship always
@@ -38,7 +38,16 @@ The ship has the whole screen. Five discs at the bottom: Parts, Paint, **Add a p
 - 20 parts. Hulls: Ball, Open city, Bowl, Burst ball, Keel, Hoop. Round a hull or a gun: Ring, Plates. On a spot: Long gun, Spike,
   Fork, Rod engine, Big drive, Cone engine, Wing, Side engine, Side ball, Bridge, Turret, Dish. A hull can sit on another one. At most 40 parts, eight deep; a part from a fifth to five times its size, stretched up to four times.
 - A changed ship stays on the device under the one it came from; Reset goes back, Undo takes a step.
-- **Save** (or **Copy**) gives the ship as a small file, **Open** brings one back, also on another device.
+- **Save** (or **Copy**) gives the ship as a small file, **Open** brings one back, also on another device. It is the studio's file
+  ([studio.md](studio.md)), `pointella-ship`: `base` says which ship it was started from (`template`), `ship` holds the weapon, the paint and
+  the parts. Its `id` stays when the name changes, once it was saved. Files from before that (all keys side by side) open too.
+
+## The check
+
+After every change the page looks for parts that **can't be seen** (92% or more of the surface is inside others) and parts that **stick in** one
+they don't sit on (30% or more). The plan says it in coral on the part's card, the line at the bottom when a part is put on or a ship is
+opened. It is advice: nothing is refused, some ships want it so. The two limits are a **choice**; the twelve ships to start from come out clean.
+For files: `node tools/ship-check.mjs <file> [...]`.
 
 ## From the file to a ship in the game
 
@@ -58,6 +67,9 @@ README and the design file in `source/`, an entry in `src/ships/ships.js` (`code
   `more-shapes.js`: the parts that fleet did not have. All share one texture, so a new part needs no picture.
 - `src/ships/parts/parts.js`: what each part is, its spots, what a ship's file may hold (`tidyShip`) and where everything stands
   (`layout`). The page and the tool both build from it, so the finished ship is the one on the screen.
+- `src/ships/parts/check.js`: each part as a small grid of cells that are inside it, made once; 160 points on every other part are looked up in it.
+  An open bowl counts as empty. About 0.2 s the first time for all parts, then under a thousandth of a second a ship.
+- `src/ships/parts/file.js`: the file, for the page and the tools.
 - `src/ships/parts/paint.js`: a colour takes the place of an area's own and keeps its seams and dirt; the same sum in the page and in the tool.
 - The ring is `.pt-ring` with `ui/ring.js` ([ui-patterns.md](ui-patterns.md)). The pictures of parts and ships are taken by the page itself, one a frame, so a new part
   needs none.

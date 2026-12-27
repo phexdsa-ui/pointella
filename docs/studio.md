@@ -16,15 +16,15 @@ What is written here about the file is a **choice** the three tools share.
 
 | Key | |
 | --- | --- |
-| `kind` | `pointella-galaxy`, `pointella-system` or `pointella-interior` |
+| `kind` | `pointella-galaxy`, `pointella-system`, `pointella-interior`, `pointella-ship` or `pointella-character` |
 | `form` | The version of this format. A tool refuses a newer one |
 | `id` | A slug that never changes, also when the title does. Files point to each other by it (a system in a galaxy: `"inside": "<id>"`) |
 | `title`, `story` | What people read. The story is free text |
-| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }` |
+| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }`, a ship `{ template }`, a character `{ who }` |
 | the tool's name | The content: the whole thing, or only the changes against what is generated, as each tool says in its own doc |
 | `by` | On a change, if known: `person` or `ai` |
 
 - Keys a tool does not know are kept, so no tool deletes another one's work.
 - Each tool has a `tidy…` (what can't be is left out) and a `check…` that returns a list of findings, `finding(how, what, at)`: `wrong` or
   `look`, a sentence, and where. The page shows them, and a Node script prints the same ones for an AI or a test.
-- A ship of the [Ship designer](ship-designer.md) has its own older file (`pointella-ship`).
+- The [Ship designer](ship-designer.md) (`pointella-ship`) and the [Character designer](designer.md) (`pointella-character`) save the same kind of file.

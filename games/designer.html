@@ -34,13 +34,14 @@
       <div class="vw-sliders" style="grid-template-columns: minmax(0, 1fr)"><label><span>Moment</span><b id="when">0.0 s</b><input id="moment" type="range" min="0" max="1" step="0.01" value="0"></label></div>
     </div>
     <div class="part" data-part="menu"><div id="cast" class="tiles" role="group" aria-label="Characters"></div><div id="files" class="discs"></div></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
   <div id="ghost" hidden><canvas></canvas></div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The Character designer (docs/designer.md). ?who=<id>&gear=blade,jet&tab=build|add|plan|check|menu&piece=<id> (its ring is open)
-// &pose=<one of POSES>; tests read window.__designer. What is set is kept on this device until it is saved as src/chars/gear/fits.js.
+// &pose=<one of POSES>; tests read window.__designer. What is set is kept on this device ; Save gives a character's file (tools/character-fits.mjs puts it in the repo).
 import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
@@ -49,6 +50,8 @@ import { loadMore } from '../src/chars/moves/load-more.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SLOTS, SLOT_TABS, slotsOf, canDress, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { FITS } from '../src/chars/gear/fits.js';
+import { characterFile, readCharacter, withCharacter } from '../src/chars/gear/character-file.js';
+import { write } from '../src/studio/file.js';
 import { LIMITS, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
 import { spread, pick } from '../src/chars/gear/clear.js';
 import { createCheck, titleOf, secsOf, MOVE_LIST, THROUGH } from '../src/chars/gear/check.js';
@@ -120,7 +123,7 @@ const MID = new Map(), midOf = (id) => c.outfit.partsOf(id).map((o) => { if (!MI
 
 // ---- what is set
 const fitNow = () => state.fits[state.who]?.[state.piece] ?? {}, undos = [];
-const snap = () => ({ fits: copyOf(state.fits), who: state.who, gear: c.outfit.outfit.gear.slice() });
+const snap = () => ({ fits: copyOf(state.fits), who: state.who, outfit: copyOf(c.outfit.outfit) });
 const remember = (was = snap()) => { undos.push(was); if (undos.length > 60) undos.shift(); };
 function put(n) { // the piece in hand gets n; shown at once
   const t = tidyFit(n); if (t) (state.fits[state.who] ??= {})[state.piece] = t; else delete state.fits[state.who]?.[state.piece];
@@ -281,14 +284,25 @@ function setTab(tab) {
   showKeys(); showRing(); tip();
 }
 $('menu').onclick = () => { if (state.tab === 'build') return setTab('menu'); const ring = state.tab === 'add' && state.piece && state.ready; setTab('build'); if (ring) hold(state.piece); };
-$('undo').onclick = async () => { if (!state.ready) return; const u = undos.pop(); if (!u) return; const o = c.outfit; state.fits = u.fits; if (u.gear.join() !== o.outfit.gear.join()) { state.ring = null; if (!await dress({ ...o.outfit, gear: u.gear }, 'what was on')) return; choose(state.piece); } setFits(state.fits); tip(); };
-for (const [id, word, icon] of [['save', 'Save', 'save'], ['copy', 'Copy', 'copy']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon)); }
+$('undo').onclick = async () => { if (!state.ready) return; const u = undos.pop(); if (!u) return; const o = c.outfit; state.fits = u.fits; if (JSON.stringify(cleanOutfit(state.who, u.outfit)) !== JSON.stringify(cleanOutfit(state.who, o.outfit))) { state.ring = null; if (!await dress(u.outfit, 'what was on')) return; choose(state.piece); fillGear(); } setFits(state.fits); tip(); };
+for (const [id, word, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon)); }
 for (const [id, word, icon] of [['toFace', 'Face tool', 'face'], ['toLips', 'Lip tool', 'mouth'], ['toMoves', 'Moves', 'moves']]) { const a = document.createElement('a'); a.className = 'pt-disc'; a.id = id; $('files').append(disc(a, word, icon)); }
-$('save').onclick = () => { // the file, to put at src/chars/gear/fits.js (or to send to whoever keeps the repo)
-  const text = state.saved = fitsText(state.fits), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = 'fits.js'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  tip('fits.js is in your downloads, with every character\'s settings');
+const FILES = 'pointella.designer-files', filesKept = () => { try { return JSON.parse(localStorage.getItem(FILES)) ?? {}; } catch { return {}; } }; // the file each character was opened from: its id, story and what other tools wrote in it
+function keepFile(who, file) { try { localStorage.setItem(FILES, JSON.stringify({ ...filesKept(), [who]: file })); } catch { /* the next file has a new head */ } }
+const text = () => write(characterFile(state.who, c.outfit.outfit, state.fits[state.who], { title: RIGGED[state.who].title }, filesKept()[state.who]));
+const others = () => { const n = Object.keys(tidyFits(state.fits)).filter((id) => id !== state.who && JSON.stringify(tidyFits({ [id]: state.fits[id] })) !== JSON.stringify(tidyFits({ [id]: FITS[id] }))).map((id) => RIGGED[id].title); return n.length ? `. Also changed, each with a file of their own: ${n.join(', ')}` : ''; };
+$('save').onclick = () => { if (!state.ready) return; const a = document.createElement('a'); state.saved = text(); keepFile(state.who, JSON.parse(state.saved));
+  a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${state.who}-character.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads${others()}`);
 };
-$('copy').onclick = async () => { const text = state.saved = fitsText(state.fits); try { await navigator.clipboard.writeText(text); tip('Every character\'s settings are copied'); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); try { await navigator.clipboard.writeText(state.saved); tip(`${RIGGED[state.who].title} is copied as text${others()}`); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+$('open').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f || !state.ready) return; const one = readCharacter(await f.text()); if (one.error || !CAST.includes(one.who)) return tip(`${f.name}: ${(one.error ?? 'This character is not here').replace(/^T/, 't')}`, true);
+  const { who, outfit } = one, was = { fits: copyOf(state.fits), who, outfit: who === state.who ? copyOf(c.outfit.outfit) : cleanOutfit(who, outfits()[who]) }, fits = withCharacter(state.fits, one);
+  if (who !== state.who) { try { localStorage.setItem(WEAR, JSON.stringify({ ...outfits(), [who]: outfit })); } catch { /* it just is not kept */ } state.fits = fits; await show(who); if (!state.ready || state.who !== who) return; if (JSON.stringify(cleanOutfit(who, c.outfit.outfit)) !== JSON.stringify(outfit) && !await dress(outfit, 'what is in the file')) return; }
+  else if (!await dress(outfit, 'what is in the file')) return;
+  keepFile(who, one.file); remember(was); state.fits = fits; choose(state.piece); fillGear(); setFits(fits); tip(`${one.file.title} is here, as in the file`);
+};
 for (const id of CAST) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { setTab('build'); show(id); }), i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height), g = b.firstChild; g.width = g.height = 184; g.getContext('2d').drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 184, 184); }; i.src = new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href; b.lastChild.remove(); $('cast').append(b); }
 
 // ---- drawing
@@ -325,7 +339,7 @@ function draw(now) {
 }
 // tests: where the piece is on the page
 state.where = () => { const o = c.outfit.partsOf(state.piece)[0], r = canvas.getBoundingClientRect(), [x, y] = toScreen(v.copy(pointsOf(o)[0]).applyMatrix4(o.matrixWorld)); return { x: r.left + x, y: r.top + y }; };
-state.fileText = () => fitsText(state.fits);
+state.fileText = text;
 
 state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
 

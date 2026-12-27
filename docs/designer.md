@@ -22,18 +22,22 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 | Stand | Goes through the poses: stand, arms out, guard, strike, walk |
 | Close | A piece in hand is looked at from close, or the whole body stays |
 | Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` |
-| Menu | The characters with their pictures, Save, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
+| Menu | The characters with their pictures, Save, Open, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
 
 - A pair of pads is set together: the right one is the mirror of the left.
 - While a thing in the hand is dragged it is shown as it is held; let go, wrist and arm turn it clear of the body again.
 - Undo takes back a setting, and putting on or taking off. What is set stays on the device until it is in the file.
-- **Save** or **Copy** gives one file with every character's settings: it goes in as `src/chars/gear/fits.js`. All pages, Brawl
+- **Save** or **Copy** gives a file for this character, the studio's ([studio.md](studio.md)): `pointella-character`, with `who` in `base`, and what
+  they wear, the colours and how each piece sits under `character`. **Open** brings one back, for whichever character it is; Undo takes it
+  off again. When others were changed too, the line at the bottom names them: each has a file of their own.
+- `node tools/character-fits.mjs <file> [...]` puts how the pieces sit into `src/chars/gear/fits.js`. All pages, Brawl
   and Last Man Standing use it from then on, since `makePiece` puts every piece there. Then make the
   portraits again ([gear.md](gear.md)) when a commander's look changed.
 
 ## How it works
 
-- `src/chars/gear/fit.js`: what a setting is (`move`, `turn`, `size` on top of the place `pieces.js` gives), its limits, the file.
+- `src/chars/gear/fit.js`: what a setting is (`move`, `turn`, `size` on top of the place `pieces.js` gives), its limits; `fits-file.js`: the same
+  without the 3D library, and the text of `fits.js`; `character-file.js`: a character's own file.
 - `outfit.refit(id, n)` in `wear.js` moves a worn piece at once, in any pose.
 - `src/chars/gear/check.js`: the moves, one picture in 1/30 s. A thing in the hand is measured against the whole body and the
   ground; what is worn against the arms, and against the head where it stands beside it, beyond what already touches when the

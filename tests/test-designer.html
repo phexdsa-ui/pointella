@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { createChecks, fire, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
 import { FITS } from '../src/chars/gear/fits.js';
 import { tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+import { characterFile, readCharacter, withCharacter } from '../src/chars/gear/character-file.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e) => Math.abs(a - b) <= e;
@@ -43,6 +44,11 @@ try {
   check('what is in the repo is tidy, and written again it is the same', same(tidyFits(FITS), JSON.parse(JSON.stringify(FITS))) && same(await load(fitsText(FITS)), JSON.parse(JSON.stringify(FITS))));
   const mine = { doge: { blade: { move: [0.1, -0.25, 0], turn: [10, 0, -5.5], size: 1.2 } }, mechanic: { torque: { size: 0.9 } } };
   check('settings come back from the file as they went in', same(await load(fitsText(mine)), mine));
+  { const o = { gear: ['blade', 'steel'], scheme: 'original', glow: 'scheme' }, f = characterFile('punk-man', o, mine['punk-man'], { title: 'Spike' }), back = readCharacter(JSON.stringify({ ...f, story: 'Loud', notes: 1 }));
+    check('one character is a studio file, and comes back as it went in', f.kind === 'pointella-character' && f.form === 1 && f.id === 'punk-man' && f.base.who === 'punk-man' && same(back.outfit, o) && same(back.fits, tidyFits(mine)['punk-man'] ?? {}), JSON.stringify(f));
+    const again = characterFile('punk-man', o, {}, {}, back.file); check('its story and other tools\' keys stay', again.story === 'Loud' && again.notes === 1 && again.title === 'Spike');
+    check('put in with the others it takes the place of that character only', same(withCharacter({ mechanic: { jet: { size: 1.2 } }, 'punk-man': { blade: { size: 2 } } }, { who: 'punk-man', fits: { blade: { size: 0.8 } } }), { mechanic: { jet: { size: 1.2 } }, 'punk-man': { blade: { size: 0.8 } } }));
+    for (const [name, x] of [['a ship', '{"kind":"pointella-ship","form":1,"ship":{}}'], ['somebody else', '{"kind":"pointella-character","form":1,"base":{"who":"nobody"},"character":{}}'], ['no file of ours', 'hello']]) check(`refused with a reason: ${name}`, readCharacter(x).error?.length > 10); }
   check('nothing changed is nothing in the file', tidyFit({ move: [0, 0, 0], turn: [0, 360, 0], size: 1 }) === null && tidyFit(null) === null);
   check('what cannot be is left out or held back', same(tidyFits({ nobody: { blade: { size: 2 } }, 'punk-man': { torque: { size: 2 }, blade: { move: [99, NaN, 'x'], size: 50 } } }), { 'punk-man': { blade: { move: [4, 0, 0], size: 2.2 } } }));
   { const n = setTurn({}, turnOf({ turn: [20, -35, 50] })), m = setTurn({}, turnOf({ turn: [20, -35, 50] }, true), true); check('a turn there and back, the mirrored one too', [n, m].every((x) => x.turn.every((v, i) => near(v, [20, -35, 50][i], 0.01)))); }
@@ -87,8 +93,14 @@ try {
   section('the menu, and what is kept');
   await tap($('menu')); check('every character has a picture, the other tools open for the same one', $('cast').children.length > 8 && ['toFace', 'toLips', 'toMoves'].every((id) => $(id).href.endsWith('who=punk-man')));
   const kept = JSON.stringify(s().fits), text = s().fileText();
-  { let got = null; const make = W().URL.createObjectURL; W().URL.createObjectURL = (b) => { got = b; return make.call(W().URL, b); }; await tap($('save')); W().URL.createObjectURL = make; check('Save writes the file', got && await got.text() === text && same(await load(text), JSON.parse(kept)), text); }
+  { let got = null; const make = W().URL.createObjectURL; W().URL.createObjectURL = (b) => { got = b; return make.call(W().URL, b); }; await tap($('save')); W().URL.createObjectURL = make; check('Save writes the file of this character', got && await got.text() === text && same(readCharacter(text).fits, JSON.parse(kept)['punk-man']) && same(readCharacter(text).outfit.gear, s().outfit.outfit.gear), text); }
   { let got = null; Object.defineProperty(W().navigator, 'clipboard', { value: { writeText: async (x) => { got = x; } }, configurable: true }); await tap($('copy')); await wait(50); check('Copy copies it', got === text); }
+  const openFile = async (x) => { const l = new (W().DataTransfer)(); l.items.add(new (W().File)([x], 'one.json', { type: 'application/json' })); $('file').files = l.files; $('file').dispatchEvent(new (W().Event)('change')); await wait(300); };
+  { const f = JSON.parse(text); f.story = 'Loud'; f.character.gear = ['visor']; f.character.fits = { visor: { size: 1.3 } }; await openFile(JSON.stringify(f)); check('Open: they wear what is in the file, as it sits there', await until(() => s().outfit.worn.visor, 9000) && !s().outfit.worn.blade && fit('visor')?.size === 1.3 && !fit('blade'), JSON.stringify(s().fits));
+    check('saved again the story is still in it', JSON.parse(s().fileText()).story === 'Loud'); await tap($('undo')); check('Undo: as before the file', await until(() => s().outfit.worn.blade && !s().outfit.worn.visor, 9000) && JSON.stringify(s().fits) === kept, JSON.stringify(s().fits));
+    await openFile('{"kind":"pointella-ship","form":1,"ship":{}}'); check('Open: another tool\'s file is refused', $('tip').classList.contains('bad') && JSON.stringify(s().fits) === kept, $('tip').textContent); }
+  { const m = characterFile('mechanic', { gear: ['jet'] }, { jet: { size: 1.2 } }, { title: 'Nova' }); await openFile(JSON.stringify(m)); check('the file of another character: they come, dressed as in it', await until(() => s().who === 'mechanic' && s().ready && s().outfit.worn.jet && !$('undo').disabled, 60000) && fit('jet', 'mechanic')?.size === 1.2 && $('tip').textContent.startsWith('Nova is here'), $('tip').textContent);
+    check('the first one\'s settings are still there', same(s().fits['punk-man'], JSON.parse(kept)['punk-man'])); await tap($('undo')); await wait(300); check('Undo takes the file back', JSON.stringify(s().fits) === kept, JSON.stringify(s().fits)); await tap($('menu')); await tap(one('[data-who="punk-man"]')); await until(() => s().who === 'punk-man' && s().ready, 60000); await tap($('menu')); }
   await tap(one('[data-who="mechanic"]')); check('tap another character: there they are', await until(() => s().who === 'mechanic' && s().ready, 60000) && $('name').textContent === 'Nova' && s().tab === 'build');
   check('opened again: the changes are still there, on the body too', await open('who=punk-man&piece=blade') && s().ring === 'tools' && JSON.stringify(s().fits) === kept && near(blade().scale.x, k0 * fit('blade').size, 1e-4));
   await tap(one('[data-tool="reset"]')); await wait(80); check('Reset takes the piece back to the file', same(fit('blade') ?? null, FITS['punk-man']?.blade ?? null) && !$('undo').disabled);
