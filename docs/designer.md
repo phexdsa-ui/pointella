@@ -10,15 +10,23 @@ What is not in quotes is a **choice** made while building.
 
 ## What is there
 
-| Tab | What you do |
+The character has the whole screen, and there are no rows of buttons (**Phex**, 2026-12-27, on those in the Ship designer: "that button
+stufd is horrible"; on giving this page the same views: "yes"). How such a page is built: [ui-patterns.md](ui-patterns.md), "A workshop".
+
+| Where | What you do |
 | --- | --- |
-| Outfit | Tap a piece on or off (the same outfit as on the Characters page). Keys to the Face tool, the Lip tool and the Characters page for the same character |
-| Place | Drag the piece itself: **Move**, **Turn** or **Size**. Beside it the finger turns the picture, two fingers zoom. Sliders for small steps. **Close** looks at the piece or the whole body, **Stand** goes through the poses: stand, arms out, guard, strike, walk |
-| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first. Tap one: the character stands still at the worst moment, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` |
+| The body | A glowing dot marks each piece. Tap a piece: its **ring** opens. Beside it the finger turns the picture, two fingers zoom |
+| The ring | **Move**, **Turn**, **Size**, **Others** (the shelf, for something else there), **Reset** (as the file has it), **Take off**. While the ring is open a drag on the piece itself moves it; under Turn it turns, under Size it grows and shrinks. For small steps slide along the dial of dots, one direction at a time |
+| Worn | The **plan**: a card for each place, what is worn there and how it was changed, a line to where it sits. A free place opens the shelf |
+| Add gear | The **shelf**: a picture of every piece, by where it is worn. Tap it on or off, or drag it onto the body (the same outfit as on the Characters page) |
+| Stand | Goes through the poses: stand, arms out, guard, strike, walk |
+| Close | A piece in hand is looked at from close, or the whole body stays |
+| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` |
+| Menu | The characters with their pictures, Save, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
 
 - A pair of pads is set together: the right one is the mirror of the left.
 - While a thing in the hand is dragged it is shown as it is held; let go, wrist and arm turn it clear of the body again.
-- Undo, and Reset for the piece in hand. What is set stays on the device until it is in the file.
+- Undo takes back a setting, and putting on or taking off. What is set stays on the device until it is in the file.
 - **Save** or **Copy** gives one file with every character's settings: it goes in as `src/chars/gear/fits.js`. All pages, Brawl
   and Last Man Standing use it from then on, since `makePiece` puts every piece there. Then make the
   portraits again ([gear.md](gear.md)) when a commander's look changed.
@@ -31,6 +39,8 @@ What is not in quotes is a **choice** made while building.
   ground; what is worn against the arms, and against the head where it stands beside it, beyond what already touches when the
   character just stands. 3 cm and more counts. The body is the simple solids of `clear.js`, so a few cm either way are normal.
   About 12 s for all moves on a computer without a graphics card; a phone is not measured yet.
+- The shelf's pictures are taken of the pieces themselves (`outfit.piece(id)` in `wear.js`, `createPictures` in `ui/workshop.js`), one a frame, only
+  for the place that is open; until then the piece's dot icon stands there.
 - Centimetres: a character counts as 1.80 m tall.
 
 ## Not in it yet

@@ -38,7 +38,7 @@ const OPEN = {
   monsters: ['beasts.html?beast=kraken', (w) => w.__beasts.beast === 'kraken'],
   buildings: ['builds.html?build=station', (w) => w.__builds.build === 'station'],
   face: ['face.html?who=mechanic&tab=moods', (w) => w.__face.ready],
-  designer: ['designer.html?who=punk-man&gear=blade,jet&tab=place', (w) => w.__designer.ready],
+  designer: ['designer.html?who=punk-man&gear=blade,jet&tab=build&piece=blade', (w) => w.__designer.ready],
   shipyard: ['ship-designer.html?ship=heron&tab=test&fly=1', (w) => w.__shipyard.ready],
   talk: ['talk.html?who=mechanic&view=textured&talk=1&voice=0', (w) => w.__talk.ready && w.__talk.textured],
   fight: ['fight.html?', (w) => !w.__fight.loading && w.__fight.frames > 3],

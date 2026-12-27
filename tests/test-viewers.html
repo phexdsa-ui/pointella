@@ -30,7 +30,7 @@ function audit() {
   const w = W(), doc = d(), vw = w.innerWidth, vh = w.innerHeight, bad = [];
   const page = doc.scrollingElement;
   if (page.scrollWidth > vw + 1) bad.push(`the page is ${page.scrollWidth} wide on ${vw}`);
-  const all = [...doc.querySelectorAll('button, a.pt-key, a.pt-tab, a.card, a.open')].filter((el) => el.checkVisibility?.({ visibilityProperty: true }) ?? el.getClientRects().length);
+  const all = [...doc.querySelectorAll('button, a.pt-key, a.pt-disc, a.pt-tab, a.card, a.open')].filter((el) => el.checkVisibility?.({ visibilityProperty: true }) ?? el.getClientRects().length);
   const name = (el) => `"${(el.textContent.trim() || el.getAttribute('aria-label') || el.id).slice(0, 24)}"`;
   const boxes = [];
   for (const el of all) {
@@ -62,7 +62,7 @@ function audit() {
   }
   return { n: boxes.length, bad: [...new Set(bad)] };
 }
-const settle = () => new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60)));
+const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
 async function sizes(what, also = () => null) {
   for (const [w, h] of SIZES) {
     frame.style.width = `${w}px`; frame.style.height = `${h}px`;
@@ -75,10 +75,16 @@ async function sizes(what, also = () => null) {
 // The three boxes of a viewer page share the screen: the picture never runs under the controls, and keeps its share.
 function boxesApart(w, h) {
   const r = (q) => d().querySelector(q)?.getBoundingClientRect(), s = r('.vw-stage'), out = [];
-  for (const q of ['.vw-top', '.vw-dock']) { const o = r(q); if (Math.min(s.right, o.right) - Math.max(s.left, o.left) > 1 && Math.min(s.bottom, o.bottom) - Math.max(s.top, o.top) > 1) out.push(`the picture lies under ${q}`); }
+  for (const q of ['.vw-top', '.vw-dock']) { const o = r(q); if (o && Math.min(s.right, o.right) - Math.max(s.left, o.left) > 1 && Math.min(s.bottom, o.bottom) - Math.max(s.top, o.top) > 1) out.push(`the picture lies under ${q}`); }
   if (s.width * s.height < w * h * 0.38) out.push(`the picture has only ${(100 * s.width * s.height / w / h).toFixed(0)}% of the screen`);
   const cv = [...d().querySelectorAll('.vw-stage > canvas')].find((c) => !c.hidden);
   if (cv && Math.abs(cv.width / cv.height - s.width / s.height) > 0.03) out.push(`the picture is stretched: ${cv.width} x ${cv.height}`);
+  return out.join(' · ');
+}
+// The small words under the discs lie on no other disc and on no other word.
+function wordsApart() {
+  const seen = (e) => e.checkVisibility(), words = [...d().querySelectorAll('.pt-disc > span')].filter(seen), all = [...words, ...[...d().querySelectorAll('.pt-disc')].filter(seen)], out = [];
+  for (const a of words) { const p = a.getBoundingClientRect(); if (p.left < -1 || p.right > W().innerWidth + 1 || p.bottom > W().innerHeight + 1 && !a.closest('.vw-dock')) out.push(`"${a.textContent}" runs off`); for (const b of all) { if (b === a || b.contains(a)) continue; const q = b.getBoundingClientRect(); if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`"${a.textContent}" lies on "${b.textContent}"`); } }
   return out.join(' · ');
 }
 // The row of fleets scrolls where it has little room: the open one is always whole in view, also after a turn of the phone.
@@ -180,15 +186,17 @@ try {
   });
 
   section('Character designer');
-  for (const tab of ['outfit', 'place', 'check']) {
+  for (const tab of ['build', 'add', 'plan', 'check', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/designer.html?who=punk-man&gear=blade,jet&tab=${tab}`, () => W().__designer?.ready && W().__designer.tab === tab));
-    await sizes(`Character designer, ${tab}`, boxesApart);
+    await sizes(`Character designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'move', 'turn', 'size']) { W().__designer.openRing('jet', ring); await wait(600); await sizes(`Character designer, the ring: ${ring}`, wordsApart); }
   }
 
   section('Ship designer');
-  for (const tab of ['build', 'shape', 'paint', 'test']) {
+  for (const tab of ['build', 'add', 'plan', 'paint', 'test', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
-    await sizes(`Ship designer, ${tab}`, boxesApart);
+    await sizes(`Ship designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'size', 'turn']) { W().__shipyard.openRing(3, ring); await wait(600); await sizes(`Ship designer, the ring: ${ring}`, wordsApart); }
   }
 
   section('Face tool');
