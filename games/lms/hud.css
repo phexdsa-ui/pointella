@@ -923,7 +923,7 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people .pp-title { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); }
 #people .pt-key { min-width: 44px; min-height: 44px; }
 #people .pp-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
-#people .pp-kept { display: flex; flex-direction: column; gap: 10px; }
+#people .pp-kept, #people .pp-google { display: flex; flex-direction: column; gap: 10px; }
 #people h3 { margin: 10px 0 0; font: 400 14px/1.1 var(--font-display); color: var(--dot-soft); }
 #people p { margin: 0; }
 #people .pp-about, #people .pp-no { color: var(--ink-muted); }
