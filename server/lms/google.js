@@ -17,7 +17,7 @@
 // whoever signed in there. The number only shows where the person signed in, so only they can finish it.
 
 // Google's id for our sign-in: no secret, it is in every page that has the button. Empty: switched off
-export const GOOGLE_CLIENT = '';
+export const GOOGLE_CLIENT = '340198948828-ajtv3fjea51qql9tmhv3vgafbfblf50l.apps.googleusercontent.com';
 
 export const SIGN = { ms: 10 * 60000, codes: 5, checks: 5, most: 2000 };
 const OVER = 'This sign-in is over. Go back to the game and tap Google again';

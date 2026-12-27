@@ -3,8 +3,8 @@
 Phex wants it "for having a single identity over different devices and a recovery option", and: "Multi Account playing
 shall not be forbidden but I dont want them on the same binding". Phex on the rules below: "sounds solid" (2026-12-27).
 
-**Switched off until `GOOGLE_CLIENT` in `server/lms/google.js` has our id** (see "Switching it on"). Until then the game
-shows nothing of it.
+`GOOGLE_CLIENT` in `server/lms/google.js` has our id since 2026-12-27; it goes live with the next release. Empty, the game shows
+nothing of Google; a server without a disk (Render, the dev server) shows nothing of it either.
 
 | What | Where |
 | --- | --- |
@@ -48,9 +48,9 @@ The page talks to the players' server only; `?server=` takes `.test` names, whic
 
 Whoever holds a phone that plays as you can also disconnect Google there. "Sign out my other phones" ends that.
 
-## Switching it on
+## How it was switched on
 
-Phex, once, in the [Google Cloud console](https://console.cloud.google.com/auth/overview):
+Done by Phex on 2026-12-27; again only for a new project, in the [Google Cloud console](https://console.cloud.google.com/auth/overview):
 
 1. A new project, "Pointella". Google Auth Platform, Get started: app name "Pointella", a contact address, audience External.
 2. Data access: add nothing. Audience: Publish app. The basic sign-in works without Google's review.

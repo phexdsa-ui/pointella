@@ -52,7 +52,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/testers.md](lms/testers.md) | Last Man Standing: testers: the code (1234) that gives the badge, where the badge shows, the Tester tab (bug reports to the server, game speed, a full bank, the preview). |
 | [lms/opening.md](lms/opening.md) | Last Man Standing: the chill opening scene: the first time someone picks Chill, about 46 s in their own galaxy and home system (galaxy, home, gather, build, pirates warping in, further in, your turn) with the cast talking in a chat (their textured models' heads and the new ships in live 3D), Skip, Replay in the guide. Built offline; online not tried on the real server. |
 | [lms/people.md](lms/people.md) | Last Man Standing: who the players are for the server: name and number, keys, the recovery code, what is kept on the server's disk and its backups. |
-| [lms/google.md](lms/google.md) | Last Man Standing: signing in with Google: one account a player, the page in the browser, why there is a number, signing out other phones, how Phex switches it on. |
+| [lms/google.md](lms/google.md) | Last Man Standing: signing in with Google: one account a player, the page in the browser, why there is a number, signing out other phones, how it was switched on. |
 | [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
 | [lms/mail.md](lms/mail.md) | Last Man Standing: mail (players, the Wing, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
 | [lms/events.md](lms/events.md) | Last Man Standing: events for everybody and for a Wing: yes, maybe, no, invitations, the countdown and the mail when one starts. |

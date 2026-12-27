@@ -22,8 +22,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
   address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): switched off until Phex has made the Google project and its client id is in
-  `GOOGLE_CLIENT`. Never tried against the real Google or on a phone: does the app's browser open and come back, does the game keep its
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): has its client id since 2026-12-27 and
+  comes with the next release. Never tried against the real Google or on a phone: does the app's browser open and come back, does the game keep its
   connection meanwhile? Confirm the choices marked there. The privacy page (`games/lms-privacy.html`) names only the project's public page to write to.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
