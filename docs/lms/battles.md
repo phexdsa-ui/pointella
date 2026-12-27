@@ -99,8 +99,8 @@ for each, and one slider for how strong all of them are. Kept on the device. Loo
 | Sound | Lasers, charge-ups, beams, zaps, explosions, engines ("The sounds" below): louder near the camera, from the side they are on, a crowd not louder than a few |
 
 Choices, not confirmed by Phex: all on and Medium to begin with; only the simulator has them, the game's own View not yet; the effects from
-before (engine flames, streaks, smoke) stay also at None. By the rules a beaten fleet goes home at half its ships, so the flagship that blows up
-is looks: the result still counts that fleet as retreated. The lightning of a Burster goes to the nearest other enemy, so it is seen; the rules
+before (engine flames, streaks, smoke) stay also at None. A beaten fleet has no ship left (until rules 34 it went home at half),
+so its flagship blows up by the rules too. The lightning of a Burster goes to the nearest other enemy, so it is seen; the rules
 hit the biggest one.
 
 **A beaten fleet blows up** (Phex, 2026-12-26: "sometimes the fleet where to focus is on follow gets vaporized and just disappears. that must
@@ -220,9 +220,9 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   the whole fight and the graphics card moves it: with 1,200 ships 0.8 ms more code a frame here (1.3 to 2.1).
 - **The rings at the top** ([mock](../mocks/lms/fight-rings.jpg), **Phex** picked B2, 2026-12-27; "replacing that one would be interesting. and it would work
   ingame and in sim", "more info like wards/lances/darts left"; `games/lms/fight-rings.js`). One for each side, yours first, with a ship of its
-  faction in it. The ring: bright the ships that fight, dim those that went home with their fleet, empty the lost ones. The number on it:
+  faction in it. The ring: bright the ships that fight, dim those that got away (Retreat), empty the lost ones. The number on it:
   ships still fighting; under it how many of them are Darts, Lances and Wards (1.8k from a thousand on), a type that is gone faded. It was fleets at
-  first (**Phex**, 2026-12-27, with 4 x 300: "the counters seem to update strange"): fleets leave at half their ships and all come level, so the
+  first (**Phex**, 2026-12-27, with 4 x 300: "the counters seem to update strange"): fleets all come level, so the
   numbers stood at 300 while the rings went down, then fell all at once. Its title still says how many fleets. A monster has its health as its
   ring, a besieged side its station's hull (choices). A side with no fleet left fades.
 
@@ -271,7 +271,8 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   it is, is up to the phone (**Phex**: "> 30 fps are more than sufficiant"): 38 fps with 4 x 100 fleets; 4 x 300 was at 6 fps before the
   rules got faster ([performance.md](performance.md), "Huge battles").
 - **Hit points** 1x to 30x, 10x at first (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"; 30x is a
-  choice): with 10x a duel lasts about 45 s, a skirmish 80 s, a battle 2 minutes. Everybody hits that much softer (`g.testDmg`), so the
+  choice): with 10x a duel lasted about 45 s, a skirmish 80 s, a battle 2 minutes. Since fleets fight to the last ship (2026-12-27,
+  [rules.md](rules.md)) equal sides take 3 to 12 minutes at 10x and a tenth of that at 1x; whether 10x stays the first setting is Phex's choice. Everybody hits that much softer (`g.testDmg`), so the
   rules are untouched and Darts still beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game
   itself keeps its own hit points. Kept on the device. From the game your side starts with your colour and ships.
 - **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "all factions means i.e. Orb +
@@ -298,20 +299,20 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
 - **Your fleets at the side** (**Phex**, 2026-12-27: "I'm missing the ability to select my own fleet and see if it got destroyed, or focus on my
-  fleet"): the first five of your side, the ones named You in the picture, with type and ships left. A tap follows one, another stops that. A beaten one turns dotted and says Beaten,
-  with the ships that got away; a tap on it says so in words. No orders and no Docked there, since nobody comes back (**Phex**, the same day: "in game players could
+  fleet"): the first five of your side, the ones named You in the picture, with type and ships left. A tap follows one, another stops that. A beaten one turns dotted and says Beaten;
+  a tap on it says so in words. No orders and no Docked there, since nobody comes back (**Phex**, the same day: "in game players could
   rejoin, in the sim not. so thats confusing in the sim only"). Which five, and hiding them behind the result, are choices.
 - **Fleets by size** (**Phex**, 2026-12-27, on Wards, Lances and Darts: "one [Ward] is way larger, so you got technically less, basically setting the numbers of the
   darts higher and reducing the hit points based on it"): Options > Fleets, Even (20 of each, as in the game, to begin with) or By size: 40 Darts with 1.5 hit points
   and half the attack, 20 Lances, 10 Wards with 16 and double. A full fleet is worth what it was. Points a ship go the same way, and today's rules then shoot at the fullest fleet,
   not at the one with the most ships. Wards are drawn 1.5 times as long, Darts 0.66 (their number to the power of -0.6, a choice). In code: `CREWS` in `games/sim/battle.js`, `g.size` in
-  `games/lms/rules.js`, all 1 in the game, so `RULES_VERSION` is as it was. 60 battles by chance, 50 clear ones: by today's rules the same winner in 43 (another seed alone changes
+  `games/lms/rules.js`, all 1 in the game, so `RULES_VERSION` is as it was. 60 battles by chance (still with home at half), 50 clear ones: by today's rules the same winner in 43 (another seed alone changes
   6 of the 60), about 9 points of the ships apart, points and time as before; by the pools the same winner in all 60. An even mix has 17% more ships to draw.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles, the maths
   (pool handled and single handled, [pooled-battles.md](pooled-battles.md)) and the build (in the app its own number).
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
-  and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how
+  and as a bar: survivors (still in the fight at the end), retreated (left by Leave, or early as a latecomer), losses; the winner first, under it how
   long it took (`games/sim/result.js`). It never lies on the ships (**Phex**, 2026-12-26: "landscape win screen is colliding with the ships"): on its
   side it has the right half, upright the lower one, and the picture moves into the rest (`beside()` in `fight-page.js`, `f3.within`), where the
   camera goes slowly round everyone who is left, without shots (`rest` in `fight-camera.js`). A touch steers as ever.

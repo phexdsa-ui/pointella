@@ -111,7 +111,7 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'e
   const cost = createCost(), pools = maths === 'pools' ? poolFight(g, own, { hp, roll }) : null;
   // ---------- who comes in later ----------
   const sideOf = (pid) => sides.findIndex((s) => s.team === g.P(pid).team), inIt = (f) => f.battle != null && g.battles.some((q) => q.id === f.battle);
-  const span = 7 * hp, late = createLate({ roll, span, sides: own.map((l) => Math.ceil(l.length / PER)), ...lateSet }), leaving = [];
+  const span = 22 * hp, late = createLate({ roll, span, sides: own.map((l) => Math.ceil(l.length / PER)), ...lateSet }), leaving = [];
   const live = (i) => own[i].some(inIt), before = sides.map(() => 0);   // before: ships of fleets that got away and came again
   let came = 0, went = 0;
   function enter(p, level, t = g.battles[0]) {
