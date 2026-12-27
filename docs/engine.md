@@ -15,7 +15,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
-| `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom, the wheel, turning by itself, the camera so far off that it is whole | the ships page |
+| `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom (and move the picture, where the page says how: `onSlide`), the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
