@@ -66,6 +66,8 @@ import { createFightPage } from './fight-page.js';
 import { enterFull, fullKey } from './fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createPeopleView } from './people-view.js';
+import { SERVER_URL } from './server-url.js';
+import { openSignIn } from './sign-in.js';
 import { createKept, longText, shortText } from './places.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
@@ -1270,7 +1272,7 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : conn.recover(m.code)) : false), onCopy: copyText,
+const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, onGoogle: openSignIn,
   here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
@@ -1879,7 +1881,6 @@ $('guideAll').addEventListener('click', () => openHow(false));
 const showFull = fullKey($('cam-full'), 'on');
 
 // ---------- online (net.js, server/lms) ----------
-const SERVER_URL = 'wss://158-69-0-205.sslip.io/lms';   // the OVH server (docs/lms-vps.md); Render's pointella-lms is the fallback
 const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 // the galaxy's server: main's preview page (on the site, not the released /lms/) plays on the dev server with main's
 // code; the released game and the app on the live server, which runs the same code as they do (choice)
@@ -1952,10 +1953,11 @@ function openNet() {
     onReported(n) { if (peopleView.isOpen) peopleView.say('Thank you: the report is sent'); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name
-    onRecovered(name) {
+    onGoogle: (m) => peopleView.google(m),
+    onRecovered(name, others) {
       conn = null; lobby = null; if (net) leaveMatch();
       const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
-      peopleView.close(); openNet(); showLobby(); hint(`Welcome back${n ? `, ${n}` : ''}`, 3000);
+      peopleView.close(); openNet(); showLobby(); hint(others ? 'Your other phones are signed out' : `Welcome back${n ? `, ${n}` : ''}`, 3000);
     },
     onLooks: (m) => looksGot(m),
     onEvents: (m) => aerieView.take(m),

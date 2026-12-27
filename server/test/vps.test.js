@@ -13,7 +13,7 @@ test('the setup and deploy scripts parse', () => {
 });
 
 test('the game, the deploy and the release workflow name the same server', () => {
-  const url = read('games/lms/ui.js').match(/const SERVER_URL = '(wss:\/\/([\d-]+)\.sslip\.io\/lms)'/);
+  const url = read('games/lms/server-url.js').match(/export const SERVER_URL = '(wss:\/\/([\d-]+)\.sslip\.io\/lms)'/);
   assert.ok(url, 'SERVER_URL is the OVH server');
   const ip = url[2].replaceAll('-', '.');
   assert.match(read('server/vps-deploy.sh'), new RegExp(`HOST=\\$\\{2:-${ip.replaceAll('.', '\\.')}\\}`));

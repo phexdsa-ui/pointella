@@ -3,7 +3,7 @@
 Players' game server since 2026-12-21 (Phex booked it after Oracle stayed
 full): an OVH VPS-1 in Beauharnois, Canada (2 vCores, 4 GB, Ubuntu 26.04). It
 answers at `https://158-69-0-205.sslip.io` (`/health`), and the game connects
-to `wss://158-69-0-205.sslip.io/lms` (`SERVER_URL` in `games/lms/ui.js`).
+to `wss://158-69-0-205.sslip.io/lms` (`SERVER_URL` in `games/lms/server-url.js`).
 `sslip.io` turns the name into the IP, so Caddy gets a free certificate
 without a domain. Render's `pointella-lms` stays as the fallback, and
 `pointella-lms-dev` stays the dev server ([lms-render.md](lms-render.md)).
