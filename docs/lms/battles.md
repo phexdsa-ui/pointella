@@ -158,6 +158,7 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
   when it takes a fleet in focus or enters there cinematic and watches something else"). The camera stands behind the fleet on the line through
   both, a little aside, when you follow one and in every shot of a fleet or a group (there: the fleet that leads it). A followed fleet's target
   has its name in a red ring (choice). The rules change targets often: the camera stays with one until it is gone.
+  When the target goes round the fleet faster than the camera turns, the camera looks less far ahead, so the fleet you follow never slips out at the side.
 - **Calm shots** (**Phex**, 2026-12-27: "the camera angles are often strange", "how long it focus needs a bit time"). A shot is 9 to 10 s long,
   counted from when the camera has arrived, and keeps the target it began with to its end: with each new one the picture swung round. When fleet and target
   pass each other the camera steps back while it turns slowly. Before a shot starts it looks from which side, and how high, the fewest other fleets
