@@ -13,9 +13,9 @@ All of those need players the server remembers. This page is the ground they sta
 
 ## A player
 
-There is no account, email or password (**choice**). A phone has a key (32 hex digits in `localStorage`), and the server
-keeps for each key: the public id, name, a number of four digits, team, when last seen, and the hash of the recovery
-code. Others see "Ann #4821": the name and the number (**choice**), because two people can share a name.
+No account, email or password is needed (**choice**); a Google account can be connected ([google.md](google.md)). A phone has a key (32 hex digits in `localStorage`), and the server
+keeps for each key: the public id, name, a number of four digits, team, when last seen, the hash of the recovery
+code, and Google's number for the account if one is connected. Others see "Ann #4821": the name and the number (**choice**), because two people can share a name.
 
 - **The key is a login.** It goes only to its own phone, never into anything another player gets. The public id
   (12 hex digits, random) stands for a person everywhere else.

@@ -17,7 +17,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, drag, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { createChecks, drag, fire, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
 import { clean, KINDS, SAVED } from '../games/lms/shots.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage(), KEEP = 'lms.sim.shots';
@@ -52,7 +52,7 @@ try {
 
   const d = JSON.parse(JSON.stringify(E.draft)), id0 = E.fid; c.peek(d, 0, id0); check('its start looks as it was recorded', alike(c.record('attack', id0), d.a), JSON.stringify([c.record('attack', id0), d.a])); c.peek(d, 1, id0); check('…and its end', alike(c.record('attack', id0), d.b));
   await press('other'); check('Other fleet: another one, seen the same way from the start', E.fid !== id0 && c.mark === E.fid && alike(c.record('attack', E.fid), d.a), `${id0} ${E.fid} ${JSON.stringify(c.record('attack', E.fid))}`);
-  c.peek({ kind: 'attack', s: 9, a: { ...V, dist: 60 }, b: V }, 0, id0); for (let i = 0; i < 3; i++) await new Promise((r) => win.requestAnimationFrame(r)); /* the camera stands there from the next frame on, however slow it is */ { let to = null; for (let y = 120; y < 420 && !to; y += 15) for (let x = 20; x < 390 && !to; x += 15) { const id = c.pick(x, y); if (id != null && id !== E.fid) to = { x, y, id }; } await tap(cv, { win, at: to }); await wait(100); check('a tap on a fleet takes that one, and does not follow it', !!to && E.fid === to.id && c.mark === to.id && c.fid === null, JSON.stringify([to, E.fid])); }
+  c.peek({ kind: 'attack', s: 9, a: { ...V, dist: 60 }, b: V }, 0, id0); for (let i = 0; i < 3; i++) await new Promise((r) => win.requestAnimationFrame(r)); /* the camera stands there from the next frame on, however slow it is */ { let to = null; for (let y = 120; y < 420 && !to; y += 15) for (let x = 20; x < 390 && !to; x += 15) { const id = c.pick(x, y); if (id != null && id !== E.fid) to = { x, y, id }; } /* down and up in one go: with a slow frame between them it would be a long press */ for (const type of ['pointerdown', 'pointerup']) fire(win, cv, type, to.x, to.y); await wait(100); check('a tap on a fleet takes that one, and does not follow it', !!to && E.fid === to.id && c.mark === to.id && c.fid === null, JSON.stringify([to, E.fid])); }
 
   await press('try'); check('Try: the battle goes on, only Stop is on the screen', E.trying && !E.still && seen(key('try')) && key('try').textContent === 'Stop' && !seen(key('a')) && !seen($('.se-time'))); await until(() => !E.trying, 60000);
   check('…to its end, then it is yours again and stands', !E.trying && E.still && c.mode === 'free' && S.b.g.T > T0 + 3 && seen(key('a')), S.b.g.T - T0); await press('try'); await wait(300); await press('try'); check('…Stop ends it', !E.trying && E.still && c.mode === 'free');

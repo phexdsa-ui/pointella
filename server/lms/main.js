@@ -25,6 +25,8 @@ import { WebSocketServer } from 'ws';
 import { createLobby } from './match.js';
 import { createSeal } from './seal.js';
 import { openDisk } from './disk.js';
+import { GOOGLE_CLIENT } from './google.js';
+import { createVerify } from './google-token.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net'];
@@ -36,14 +38,14 @@ const MAX_TEXT = 4096;          // bytes from a phone, but for the copy of its m
 const MAX_COPY = 2 << 20;
 const MAX_BEHIND = 4 << 20;     // bytes waiting for one phone: it is gone or far too slow
 
-export async function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats, sealKey, galaxy = 1, explore = true, testerCode, dataDir = null, log = (line) => console.log(line) } = {}) {
+export async function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats, sealKey, galaxy = 1, explore = true, testerCode, dataDir = null, googleClient = GOOGLE_CLIENT, log = (line) => console.log(line) } = {}) {
   // a disk that does not open must not keep the game from running: it goes on as it did without one
   let disk = null;
   if (dataDir) try { disk = await openDisk(dataDir); } catch (e) { log(`[disk] nothing is kept: ${e.message}`); }
   const backup = () => { try { if (disk?.backup()) log('[disk] backup made'); } catch (e) { log(`[disk] no backup: ${e.message}`); } };
   backup();
   const backups = setInterval(backup, 3600000); backups.unref();
-  const lobby = createLobby({ maxSeats, galaxy, explore, log, disk, hash: (s) => createHash('sha256').update(s).digest('hex'), ...(testerCode !== undefined && { testerCode }), ...createSeal(sealKey) });
+  const lobby = createLobby({ maxSeats, galaxy, explore, log, disk, hash: (s) => createHash('sha256').update(s).digest('hex'), ...(googleClient && { google: { client: googleClient, verify: createVerify({ client: googleClient }) } }), ...(testerCode !== undefined && { testerCode }), ...createSeal(sealKey) });
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0];
     const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };

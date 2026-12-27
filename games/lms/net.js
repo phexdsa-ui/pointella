@@ -56,6 +56,10 @@
 //                       net.recover(code): that person's key for this phone; the net hangs up and onRecovered() says to
 //                       connect again (a wrong code: onSay). A key the server replaces (newkey) is written down before
 //                       the server hears it arrived, so a lost connection in between loses nobody
+//   net.google(m)       signing in with Google (docs/lms/google.md): { do: 'start', ticket } | { do: 'code', code } | { do: 'take' } |
+//                       { do: 'off' }; onGoogle({ waiting }) the browser's page has a number to type, onGoogle({ found: { name, no },
+//                       saved }) that account plays as somebody else. 'take' ends in onRecovered, as a code does
+//   net.others()        a new key for this phone, every other one is signed out; then onRecovered(name, true)
 //   net.people(m)       friends and the blacklist (docs/lms/friends.md): {} asks for the page, else { do, who, ... };
 //                       onPeople(state), onPerson({ who, person }); net.whos: Map(pid -> public id) of the people in your match
 //   net.mail(m)         the mail (docs/lms/mail.md): {} asks for it, else { do, ... }; onMail({ list, unread, only, got }), onMailed(to)
@@ -83,7 +87,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -141,13 +145,14 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     newkey(m) { try { localStorage.setItem(NEXT, m.token); } catch { /* private mode: it stays with the old one */ } say({ t: 'keyed', ok: next() === m.token }); },
     me(m) { onMe(m); },
     code(m) { onCode(m.code); },
+    google: (m) => onGoogle(m),
     people: (m) => onPeople(m),
     person: (m) => onPerson(m),
     mail: (m) => onMail(m),
     calendar: (m) => onCalendar(m),
     mailed: (m) => onMailed(m.to),
     erased() { net.close(); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
-    recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name); },
+    recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name, !!m.others); },
     welcome(m) { try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
     copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
@@ -234,6 +239,8 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     mail(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'mail' }); return up; },
     calendar(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'calendar' }); return up; },
     erase() { const up = ws?.readyState === 1; say({ t: 'erase', sure: true }); return up; },
+    google(m) { const up = ws?.readyState === 1; say({ ...m, t: 'google' }); return up; },
+    others() { const up = ws?.readyState === 1; say({ t: 'others' }); return up; },
     newCode() { say({ t: 'code' }); },
     recover(code) { const up = ws?.readyState === 1; say({ t: 'recover', code }); return up; },
     tellShips,

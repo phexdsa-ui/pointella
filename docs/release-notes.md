@@ -5,6 +5,160 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
+## 2026-12-27, PR 549
+
+Since the release of 25 December (PR 504). Same rules, so running matches go on.
+The game and the server talk in new messages: **reload the page once**, or take
+the app's update.
+
+**Last Man Standing**
+
+- **Friends.** Add someone from the chat, the Wing page, their commander's
+  picture, "Met lately", or by name and number ("Ann #4821"). You see who is
+  online, and where friends of your own team are. "Appear offline" hides you.
+  Whoever bothers you can be blocked: their lines, requests and invitations
+  stop, the fight goes on (PR 509).
+- **Mail.** Write to a player or, as a founder or steward, to your whole Wing.
+  "While you were away" tells you what happened with you gone. A rose dot on the
+  Mail disc says something is waiting (PR 509).
+- **Events.** A Wing sets a time and a place, everyone answers Yes, Maybe or No,
+  and those who said Yes are called when it starts (PR 509).
+- **The server remembers you.** You have a name with a number and can get a
+  recovery code, on the Player disc round your frame. Type it on another phone
+  and you play on there as yourself. No account, no email. You can also see
+  what is kept of you, and delete it (PRs 507, 509).
+- **Coordinates.** Every system and every spot has a number, such as
+  `C25 512:488`. Hold a finger on the map to chat, copy or keep a spot. In the
+  chat and in mails, a tap on one takes you there (PR 505).
+- **Fights in 3D look like fights.** Fleets fly in formations and in groups,
+  Darts dash, engines burn, and a beaten fleet explodes (PRs 514, 519, 525, 535,
+  539).
+- **A camera for the 3D fight.** One finger moves, two zoom, turn and tilt. Tap a
+  fleet to follow it. Leave it alone and it films by itself. Choose Cinematic,
+  Free, Locked or Flat, and hide everything but the battle (PRs 527, 529, 530,
+  538, 544).
+- **More to do in the 3D fight.** Fortify, Double and speed buttons are there. When
+  your fleets are gone you can send new ones, and in Chill the treasure is shown
+  as the prize. Rings at the top show how each side is doing (PRs 522, 544).
+- **The battle simulator grew.** Up to four sides, as many fleets as your phone
+  can take, longer battles, finer ships, seven extra effects you can switch, and
+  its own sounds. The result says who survived, retreated and was lost
+  (PRs 510, 511, 515, 517, 519, 526, 531 to 533, 535).
+- **Brawl.** Training shows every move and lets you copy it. New: a dash back and
+  a roll. Moves come when the finger lifts: half a circle is the hyper, a full
+  circle with a full bar the ultra (PRs 521, 545, 546).
+- **What the hand holds stays out of the head**, for every character, in the
+  Hangar and in Brawl (PR 536).
+- **The picture comes back** after another app took the phone's graphics memory,
+  in the opening and on your commander's page, too. Models take
+  about a quarter of that memory (PR 537).
+
+**On the site** (it follows `main`, no release needed)
+
+- Ship designer and Character designer: build a ship from parts, or put gear on a
+  character and set how it sits (PRs 540 to 542).
+- Relic dealer: twelve new things to sell, Ivan's own voice, a price that stays
+  after a no, and a workshop to make your own junk (PRs 523, 524, 528, 534).
+- Full screen on every page, and two fingers zoom on the characters, monsters and
+  buildings (PRs 537, 543).
+- Gate Racer: your ship keeps its dots when its big model arrives (PR 512).
+
+**New apps for Android**
+
+- Pointella Battle (the simulator), Pointella Brawl, Pointella Racer and Relic
+  Dealer. Each downloads its big files once and then plays offline
+  (PRs 511, 513).
+- Pointella Assets, if you want it, keeps those files once for all our apps
+  (PR 520).
+
+## 2026-12-25, PR 504
+
+Since the release of the evening before (PR 490). Same rules, same messages:
+running matches go on and nobody has to reload.
+
+**Last Man Standing**
+
+- **Battles have a place on the map.** Crossed blades in a ring mark every
+  battle, siege and monster fight. Tap one to join, join at speed, retreat,
+  cancel, or look at it (PR 500).
+- **See the real fight in 3D.** The fleets in it, their ships as they are now and
+  whom they shoot at, with your own fleets at the side and what each is doing
+  (PRs 500, 506).
+- **A battle simulator** on the Aerie's board: from a duel to a mass battle, by the
+  game's own rules. It gives and costs nothing (PR 506).
+- **A clearer mark for your fleets.** A ring of blue dots with a wave running
+  round it, in place of the filled glow. A selected fleet's wave is higher and
+  faster (PR 499).
+- **Loading comes first**, then the logo's film and the start screen, so they no
+  longer stutter over each other. After 5 seconds a key lets you go on without the
+  rest (PR 493).
+- **A dropped connection no longer leaves holes.** Files that broke off are asked
+  for again (PR 494).
+- **Smoother**: the icons and the characters' glowing dots cost the phone much
+  less (PRs 494, 496).
+
+**On the site** (it follows `main`, no release needed)
+
+- Four space raiders join the cast, with voices: Grimm, Echo, Viktor and Rivet
+  (PRs 495, 497).
+- Lip tool: fix the shape of a mouth by hand, sound by sound (PR 501).
+- Characters: a tall hat fits in the picture, and so do the boots (PRs 492, 501).
+
+## 2026-12-24, PR 490 (the evening)
+
+Since the release that afternoon (PR 486). Same rules, same messages: running
+matches go on and nobody has to reload.
+
+**Last Man Standing**
+
+- **Christmas gear** for every character, a gift from the start: Santa hat, fir
+  pads, a sack of presents, a candy cane and a little reindeer, and a red and
+  white colour scheme. Only Ivan goes without the pads (PR 491).
+- **A word under the icons.** The round buttons over the map say what they are
+  (PR 485).
+- **Doge** fights in Brawl, wears gear and can be your commander. His own piece
+  is a rising chart with a golden moon (PR 484).
+- **Brawl keeps its pace.** A slow phone draws fewer pixels, and the picture comes
+  back after another app took the graphics memory (PR 489).
+
+**The Pointella app**: in the singer's Library over other apps the search box opens
+the keyboard, and saved songs land in the phone's music under Pointella (PR 488).
+
+## 2026-12-24, PR 486
+
+Since the release of 23 December (PR 464). **New rules**: matches that were
+running ended, and everybody had to reload once.
+
+**Last Man Standing**
+
+- **Online games stay in step.** They drifted from the server within seconds and
+  downloaded the whole game again and again. That is over (PR 476).
+- **A new start screen.** It opens on Chill and connects by itself; Battle and
+  Breach have tabs of their own. Offline is a switch for all three (PR 468).
+- **Pick a faction.** Twelve, three for each colour. It sets your ships and your
+  colour, and in Chill your island (PR 468).
+- **How to play** is a book for each game, sixteen chapters for Chill. The ? in a
+  game opens the right one (PR 468).
+- **Flagships can be changed at home** in Chill (PR 468).
+- **A logo** in the four team colours, with a short film. Tap it to see it again
+  (PR 469).
+- **Brawl**, a fighting game with taps and swipes, opens from the Aerie. Three
+  strengths, rounds, hypers with the ships of every fleet, and a dressing room.
+  You stay online meanwhile (PRs 467, 470, 471, 474, 478, 482, 483).
+- **Calm monsters have a life.** They blink, look round, sink into their hole and
+  swallow rocks (PR 463).
+
+**On the site** (it follows `main`, no release needed)
+
+- Gate Racer: a race through gates and rifts, with six ships and three laps
+  (PR 472).
+- Relic dealer: sell junk as ancient treasure and read the customer's face. Doge
+  is the first through the door (PRs 473, 479, 480).
+- News: the battle film, a card for every fleet, and all models on one picture
+  (PR 475).
+- Ships: a new model for the Heavy cruiser (PR 466). On a computer, scenes and
+  videos fly the full models (PR 477).
+
 ## 2026-12-23, PR 464
 
 Since the release of the evening before (PR 414). Same rules, so running

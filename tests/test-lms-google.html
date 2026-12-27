@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: sign in with Google</title>
+<!--
+  Signing in with Google (docs/lms/google.md; games/lms/people-view.js, sign-in.js, games/lms-signin.html, server/lms/google.js): the
+  game and the browser's sign-in page side by side on the real server code, with a made-up Google. Connect, the number typed (the app) and
+  taken by itself (a browser), another phone, the warning for a guest, disconnect, other phones signed out. The server's own checks,
+  Google's signatures too: server/test/google.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { border: 0; display: block; position: fixed; top: 0; z-index: 1; }
+  #game { width: 412px; height: 780px; right: 0; } #sign { width: 340px; height: 420px; right: 412px; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 430px 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test', 'lms.google', 'lms.name']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+const google = { client: 'test-client', verify: async (credential, nonce) => { const [sub, n] = credential.split('|'); return n === nonce ? sub : null; } };
+let lobby = createLobby({ seed: () => 5, disk: mapDisk(), google });
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+const SERVER = 'ws://game.test/lms';
+
+let game = null, w, d, q, L, opened = [];   // opened: the addresses the game wanted a browser for
+async function openGame(app = false) {
+  game?.remove(); game = document.createElement('iframe'); game.id = 'game';
+  game.src = `../games/lms.html?test&server=${SERVER}&setup&mode=chill`;
+  document.body.append(game);
+  const dress = () => { const x = game.contentWindow; if (!x) return; x.WebSocket = FakeSocket; if (app) x.Android ??= { openOutside: (u) => opened.push(u) }; x.open = (u) => { opened.push(u); return {}; }; };
+  dress();
+  await until(() => { dress(); return game.contentWindow?.__lms?.peopleView; }, 20000);
+  w = game.contentWindow; d = game.contentDocument; q = (s) => d.querySelector(`#people ${s}`); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+  await until(() => w.localStorage.getItem(KEY) && vis(d.getElementById('netPlayer')), 10000);
+  await tap(d.getElementById('netPlayer'));
+  await until(() => vis(q('.pp-name')), 5000);
+}
+// the page in the browser; as: the Google account that signs in there
+let sign = null;
+const s$ = (id) => sign.contentDocument?.getElementById(id);
+async function openSign(as, apart = false) {   // apart: another browser than the game's, as beside the app: the game sees nothing of its storage
+  sign?.remove(); sign = document.createElement('iframe'); sign.id = 'sign';
+  const [address, ticket] = opened.at(-1).split('#');
+  sign.src = `../games/lms-signin.html?server=${SERVER}#${ticket}`;
+  let setup = null;
+  const button = (box, o) => { const b = box.ownerDocument.createElement('button'); b.id = 'g'; b.textContent = 'Continue with Google'; b.style.height = '44px'; b.onclick = () => setup.callback({ credential: `${as}|${setup.nonce}` }); box.replaceChildren(b); };
+  const dress = () => { const x = sign.contentWindow; if (x) { x.WebSocket = FakeSocket; x.google = { accounts: { id: { initialize(o) { setup = o; }, renderButton: button } } }; if (apart) x.Storage.prototype.setItem = () => {}; } };
+  document.body.append(sign); dress();
+  await until(() => { dress(); return vis(s$('g')); }, 10000);
+  return { address, setup };
+}
+const code = async () => { await tap(s$('g')); await until(() => vis(s$('number')), 5000); return s$('number').textContent; };
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button, #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+try {
+  section('the app: the browser opens, the number is typed');
+  await openGame(true);
+  const ann = w.localStorage.getItem(KEY), name = `${q('.pp-name').textContent} ${q('.pp-no').textContent}`;
+  check('Google stands on the You page', vis(q('.pp-g-go')) && q('.pp-g-go').textContent === 'Continue with Google' && !vis(q('.pp-g-code')));
+  await tap(q('.pp-g-go'));
+  check('the released page opens in the phone\'s browser, with a ticket', opened.length === 1 && /^https:\/\/phexdsa-ui\.github\.io\/pointella\/lms\/games\/lms-signin\.html#[0-9a-f]{32}$/.test(opened[0]), opened[0]);
+  check('the game waits for the number', vis(q('.pp-g-code')));
+  const { setup } = await openSign('111', true);
+  check('the page says which player, and warns of a sent link', s$('who').textContent === name && /send you this page/.test(s$('ask').textContent), s$('who').textContent);
+  check('Google\'s button has our id and a nonce, and never signs in by itself', setup.client_id === 'test-client' && /^[0-9a-f]{32}$/.test(setup.nonce) && setup.auto_select === false);
+  check('the ticket is gone from the address', sign.contentWindow.location.hash === '');
+  const first = await code();
+  check('a number of six digits', /^\d{3} \d{3}$/.test(first), first);
+  await wait(200); check('the game was not told it', !/^Connected/.test(q('.pp-g-text').textContent) && vis(q('.pp-g-code')));
+  q('.pp-g-code').value = '12'; await tap(q('.pp-g-ok'));
+  check('too short is told at once', /six digits/.test(q('.pp-say').textContent));
+  q('.pp-g-code').value = first === '000 000' ? '000001' : '000000'; await tap(q('.pp-g-ok'));
+  check('a wrong number is told', await until(() => /not right/.test(q('.pp-say').textContent), 3000), `${q('.pp-g-code').value} ${q('.pp-say').textContent}`);
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { game.style.width = `${W}px`; game.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  game.style.width = ''; game.style.height = '';
+  q('.pp-g-code').value = first; await tap(q('.pp-g-ok'));
+  check('the right one connects', await until(() => /^Connected/.test(q('.pp-g-text').textContent) && q('.pp-g-go').textContent === 'Disconnect Google', 3000), q('.pp-g-text').textContent);
+  check('the same player as before', w.localStorage.getItem(KEY) === ann);
+
+  section('a browser on another phone: the number is taken by itself');
+  forget(); opened = [];
+  await openGame();
+  const pip = w.localStorage.getItem(KEY);
+  check('a stranger so far', pip && pip !== ann);
+  await tap(q('.pp-g-go'));
+  check('the page beside the game opens', opened.length === 1 && new URL(opened[0]).origin === location.origin && /\/games\/lms-signin\.html#[0-9a-f]{32}$/.test(opened[0]), opened[0]);
+  await openSign('111'); await code();
+  check('the game says whose Google account it is', await until(() => q('.pp-g-text').textContent.includes(`already plays as ${name}`), 5000), q('.pp-g-text').textContent);
+  check('and that the guest is not saved', /not saved anywhere/.test(q('.pp-g-text').textContent) && vis(q('.pp-g-save')) && vis(q('.pp-g-stay')));
+  check('nothing changed yet', w.localStorage.getItem(KEY) === pip);
+  await tap(q('.pp-g-save'));
+  check('a recovery code for the guest, the warning goes', await until(() => vis(q('.pp-code')) && !vis(q('.pp-g-save')) && !/not saved/.test(q('.pp-g-text').textContent), 3000));
+  await tap(q('.pp-g-go'));
+  check('then this phone is the same player', await until(() => w.localStorage.getItem(KEY) === ann && !L.peopleView.isOpen, 5000));
+  check('nothing is left lying about', localStorage.getItem('lms.google') === null);
+
+  section('sign out my other phones, and disconnect');
+  await tap(d.getElementById('netPlayer')); await until(() => vis(q('.pp-others')), 5000);
+  check('still connected', await until(() => q('.pp-g-go').textContent === 'Disconnect Google', 3000));
+  await tap(q('.pp-others')); await wait(80);
+  check('it asks for a second tap', w.localStorage.getItem(KEY) === ann && /Tap again/.test(q('.pp-say').textContent));
+  await tap(q('.pp-others'));
+  check('this phone has a new key', await until(() => w.localStorage.getItem(KEY) !== ann && !L.peopleView.isOpen, 5000) && w.localStorage.getItem(`${KEY}.next`) === null);
+  await tap(d.getElementById('netPlayer'));
+  check('and is the same player', await until(() => `${q('.pp-name').textContent} ${q('.pp-no').textContent}` === name && q('.pp-g-go').textContent === 'Disconnect Google', 5000));
+  await tap(q('.pp-g-go')); await wait(80);
+  check('disconnecting asks too, and says there is no code', q('.pp-g-go').textContent === 'Disconnect Google' && /no recovery code/.test(q('.pp-say').textContent), q('.pp-say').textContent);
+  await tap(q('.pp-g-go'));
+  check('then it is off', await until(() => q('.pp-g-go').textContent === 'Continue with Google', 3000));
+
+  section('the page alone, and a server without Google');
+  opened = [`x#${'f'.repeat(32)}`]; sign?.remove(); sign = document.createElement('iframe'); sign.id = 'sign'; sign.src = `../games/lms-signin.html?server=${SERVER}#${'f'.repeat(32)}`; document.body.append(sign);
+  await until(() => { if (sign.contentWindow) sign.contentWindow.WebSocket = FakeSocket; return /is over/.test(s$('say')?.textContent ?? ''); }, 8000);
+  check('a ticket nobody has: it says so, no button', /is over/.test(s$('say').textContent) && !vis(s$('ask')), s$('say').textContent);
+  forget(); lobby = createLobby({ seed: () => 5, disk: mapDisk() });
+  await openGame();
+  check('switched off: no Google on the page, the recovery code stays', !vis(q('.pp-google')) && vis(q('.pp-new')));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); game?.remove(); sign?.remove(); restore();
+t.done();
+</script>

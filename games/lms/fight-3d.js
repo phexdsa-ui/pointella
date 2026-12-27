@@ -283,15 +283,19 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   // fleet shows all three. Whoever leads a side has the mothership in place of its flagship. Looks only.
   // { kinds: [{ k, len }], who: which of them ship i is }
   const teamOf = (f) => g.P(f.owner).team;
+  // Few ships of a type are bigger ones, many are smaller (g.size, the simulator's "By size"): between as much hull and as much length (choice)
+  const big = (type) => g.size[type] ** -0.6;
+  // a longer arrowhead of Darts: its flagship is that much further back
+  const rows = (n) => (Math.sqrt(8 * n + 1) - 1) / 2, behind = (type) => (type === 'dart' ? (rows(g.capOf(type)) - rows(RULES.cap)) * 8 : 0);
   const crews = new Map(), leads = new Set(), turnOf = new Map(), LEN = { dart: SPACE.ship, lance: SPACE.ship * 1.4, ward: SPACE.ship * 1.25 }, ESCORT = 3, WIDE = 1.35, ORDER = [0, 0, 1, 0, 3, 0, 2, 0, 4, 0, 0, 0, 2, 0, 5, 0, 1, 0, 6, 0], OWN = [0];
   const threeOf = (team, first) => [first ?? TEAM_FLEETS[team][0], ...TEAM_FLEETS[team].filter((q) => q !== (first ?? TEAM_FLEETS[team][0]))];
   // whose ships a fleet flies: what its player picked, or its turn among the three
   function wingOf(f) { const mine = fleetOf(f.owner), team = teamOf(f); return whole(team) ? threeOf(team, mine)[(turnOf.get(f.id) ?? f.id) % 3] : mine; }
   function crewOf(f, col, pick) {
     const all = whole(teamOf(f)), key = `${col} ${f.type} ${pick} ${all ? f.flag : ''}`; let q = crews.get(key); if (q) return q;
-    const kind = (t, of = pick) => ({ k: fleetShipOf(col, t, of), len: LEN[t] }), kinds = [kind(f.type)];
+    const kind = (t, of = pick) => ({ k: fleetShipOf(col, t, of), len: LEN[t] * big(t) }), kinds = [kind(f.type)];
     if (all) { const [, a, b] = threeOf(teamOf(f), pick), [t, u] = Object.keys(LEN).filter((x) => x !== f.type); kinds.push(kind(t, a), kind(u, b)); FLAG_IDS.filter((x) => x !== f.flag).slice(0, 4).forEach((x, i) => kinds.push({ k: flagshipOf(col, x, i % 2 ? b : a), len: ESCORT })); }
-    crews.set(key, q = { kinds, who: all ? ORDER : OWN, wide: all ? WIDE : 1 }); return q;
+    crews.set(key, q = { kinds, who: all ? ORDER : OWN, wide: (all ? WIDE : 1) * big(f.type) }); return q;
   }
   function asOne(f, s, n, crew, lod, px, out, cos, sin, boost, c) {
     const xy = placesOf(f.type, n), k = SPACE.form * crew.wide, spin = f.type === 'ward' ? T * 0.05 : 0, cs = Math.cos(spin), sn = Math.sin(spin), alone = out || (above > 0.9 && px < FAR.arrow), waves = px > FAR.flame;
@@ -444,9 +448,9 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   }
   function fleet(f, fight, dt, lod) { const back = drawFleet(f, fight, dt, lod); if (back) back.pos.sub(back.late); }   // it was drawn where it jumps in from; its place is where it was
   function drawFleet(f, fight, dt, lod) {
-    const inIt = inFight.has(f), c = extra.jammed(colOf(f), f.jamUntil ?? 0, g.T), pick = wingOf(f), n = Math.min(f.ships, RULES.cap), col = TEAMS[g.P(f.owner).team].color;
+    const inIt = inFight.has(f), c = extra.jammed(colOf(f), f.jamUntil ?? 0, g.T), pick = wingOf(f), n = Math.min(f.ships, g.capOf(f.type)), col = TEAMS[g.P(f.owner).team].color;
     let s = seen.get(f.id);
-    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
+    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5 || !!f.leap, leap: !!f.leap, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
     s.heat = (s.heat ?? 0) * Math.exp(-dt * 0.35);   // how much it loses just now: the camera likes it (fight-camera.js)
     s.fled = f.retreat > 0;   // on its way out by order
     if (inIt !== s.was) { s.was = inIt; if (inIt) s.y = heightOf(f, fight); }
@@ -454,10 +458,10 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     let aim = inIt && f.retreat <= 0 ? targetOf3(f, aimOf(fight, f)) : null, eff = inIt ? effectNow(f, g.T) : effectAt(f.type, 0);
     preyOf(s, aim, dt); follow(f, s, dt); s.fresh = false; const cos = Math.cos(s.a), sin = Math.sin(s.a), late = extra.behind(s, f.id, leads.has(f.id) && !!whole(teamOf(f))), back = late ? s : null; if (late) { aim = null; s.pos.add((s.late ??= V()).set(-cos * late, 0, -sin * late)); }
     // ships the game took since the last frame blow up where they were
-    for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85, c); s.heat = (s.heat ?? 0) + 1; extra.lost(p, s.v[s.ships - 1] ?? s.way, s.c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship); }
+    for (let k = 0; f.ships < s.ships && k < 6; k++, s.ships--) { const p = s.at[s.ships - 1] ?? s.at.at(-1) ?? s.pos; boom(p, 0.85 * big(f.type), c); s.heat = (s.heat ?? 0) + 1; extra.lost(p, s.v[s.ships - 1] ?? s.way, s.c); wreck(p, s.v[s.ships - 1] ?? s.way, SPACE.ship * big(f.type)); }
     // it leaves the line for a pass: its engines full for a moment, and a flash and a ring where there is room for it
     crowd = crowdAt(s.pos); if (s.burn === 1 && dt > 0 && crowd < 0.35) flash(s, c, f); s.burn = Math.max(0, s.burn - dt / 1.3);
-    const boost = s.burn + (g.T < f.boostUntil && !inIt ? 1 : 0), small = LEN[f.type], crew = s.crew = crewOf(f, col, pick), mark = (s.trail -= dt) <= 0, hurt = inIt ? Math.min(1, (f.dmg ?? 0) / TYPES[f.type].hp) : 0;
+    const boost = s.burn + (g.T < f.boostUntil && !inIt ? 1 : 0), small = LEN[f.type] * big(f.type), crew = s.crew = crewOf(f, col, pick), mark = (s.trail -= dt) <= 0, hurt = inIt ? Math.min(1, (f.dmg ?? 0) / TYPES[f.type].hp * g.size[f.type]) : 0;
     if (mark) s.trail = 0.075 + 0.045 * crowd;
     const px = small * scale.value / Math.max(1, cam.position.distanceTo(s.pos)); ball.center.copy(s.pos); const out = !frustum.intersectsSphere(ball), piece = !s.fresh && (out || px < FAR.piece * (s.piece ? 1.15 : 1)); s.piece = piece;
     s.ships = f.ships; s.tail.length = s.spin.length = s.push.length = Math.min(s.at.length, n); s.hi.length = s.at.length = Math.min(s.at.length, n); s.v.length = s.at.length;
@@ -480,14 +484,14 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       }
     }
     // the flagship, bigger, behind or in the middle of them
-    const lead = f.flag && leads.has(f.id) && whole(teamOf(f)), fl = lead ? SPACE.lead : SPACE.flag, [flx] = FLAG_AT[f.type], fo = lead ? (flx ? -6 : 0) : (flx ? flx - 6 : 0) * SPACE.form * crew.wide; dirV.set(cos, 0, sin);
+    const lead = f.flag && leads.has(f.id) && whole(teamOf(f)), fl = lead ? SPACE.lead : SPACE.flag, [flx] = FLAG_AT[f.type], fo = lead ? (flx ? -6 : 0) : (flx ? flx - 6 - behind(f.type) : 0) * SPACE.form * crew.wide; dirV.set(cos, 0, sin);
     s.flag.set(s.pos.x + cos * fo, s.pos.y + (lead ? 3.2 : 0.9) + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z + sin * fo);
     const boss = lead ? shipOf(col, fleetOf(f.owner)) : f.flag ? flagshipOf(col, f.flag, pick) : -1, bpx = fl * scale.value / Math.max(1, cam.position.distanceTo(s.flag)), bl = state.crowded || lead ? (bpx < 60 ? 2 : bpx < 150 ? 1 : 0) : 0;   // over 1,200 ships also the far flagships are light
     if (f.flag && hidden) state.ships++;   // it is there, under its arrow or beside the picture
     if (f.flag && !hidden) put(boss, finer(boss, bl, s.flag, fl, s.hiFlag, (q) => { s.hiFlag = q; }, true), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.05 + s.bank * 0.7, fl, c, lead ? 0 : 0.15);
     if (f.flag && !hidden) { const go = Math.min(1, Math.hypot(s.way.x, s.way.z) / 14) + boost * 0.8; engines(boss, 0, s.flag, dirV, fl, go, c); if (mark) { const was = s.wake ??= s.flag.clone(), far = was.distanceTo(s.flag); if (far > 0.1 && far < 9) fx.streak(was, s.flag, c, 0.13, 0.9, 0.075); was.copy(s.flag); } }
     if (f.retreat > 0 && Math.random() < dt * 40) dot(t1.copy(s.pos).add(V(rnd(4), rnd(3), rnd(4))), V(0, 6, 0), WHITE, 0.6, 0.25);
-    if (g.T < g.P(f.owner).fortifyUntil && f.state !== 'home' && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 12) * SPACE.form * k), GOLD, 0.5 + 0.12 * Math.sin(T * 3));   // Fortify: a golden shell
+    if (g.T < g.P(f.owner).fortifyUntil && f.state !== 'home' && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 12) * SPACE.form * big(f.type) * k), GOLD, 0.5 + 0.12 * Math.sin(T * 3));   // Fortify: a golden shell
     s.boss = boss; s.bossLen = fl; if (inIt && !hidden && px > 5) extra.power(f, s, { c: s.c, n, dt, on: eff.on, aim: aim ? aimSpot(aim) : null, other: () => secondOf(f, aim), flag: Object.keys(POWERS).find((q) => hasFlag(f, q, g.T)) });
     if (!aim) return back;
     if (f.flag && (s.big -= dt) <= 0) { s.big = 1.1 + Math.random() * 0.8; for (let i = 0; i < 3; i++) fire(t1.copy(s.flag).addScaledVector(sideV.set(-sin, 0, cos), (i - 1) * 0.9), aim, c, { speed: 52, w: 0.2, len: 2.4, hit: 1.5, trail: true }); extra.sound.play('cannon', s.flag); }   // its flagship's guns
@@ -502,7 +506,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
         for (const b of s.beams) { const p = s.at[b.i]; if (!p) continue; const to = b.to(); state.beams++; dirV.copy(to).sub(p); const l = dirV.length(), m = t1.copy(p).addScaledVector(dirV, 0.5); place(beamMesh, m, dirV, 0.05, 0.05, l, WHITE, k); place(beamMesh, m, dirV, 0.17, 0.17, l, c, k * 0.55); if (Math.random() < dt * 14) { spark(to, c, 0.7); extra.hit(to, p, c, 1.15); } } }
     } else {
       if (s.t <= 0) { s.t = 0.16 * (1 + 1.2 * crowd); fire(any(), aim, c, { speed: 55, w: 0.08, len: 1.1 }); extra.sound.play('shot', s.pos); }
-      if (eff.on && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 9) * SPACE.form * k), c, Math.sin(eff.k * Math.PI) * 0.9);
+      if (eff.on && shellMesh.count < SHELLS) place(shellMesh, s.pos, dirV, ...[1, 0.62, 1].map((k) => (10 + n * 0.7 + 9) * SPACE.form * big(f.type) * k), c, Math.sin(eff.k * Math.PI) * 0.9);
     }
     return back;
   }

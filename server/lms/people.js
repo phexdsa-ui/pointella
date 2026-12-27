@@ -11,6 +11,9 @@
 //   people.byId(id)               the record behind a public id, or null; people.find('Ann #4821') by name and number
 //   people.newCode(token)         a new recovery code (the one before stops working); it is told once and not kept
 //   people.byCode(text)           the token a code belongs to, or null
+//   people.byGoogle(sub)          the token a Google account belongs to, or null (google.js, docs/lms/google.md)
+//   people.bind(token, sub)       this Google account opens this person: { ok, why }. One account a person, one person an account
+//   people.unbind(token)          and no longer
 //   people.stale(token)           this key was made before keys were kept: hand out a new one
 //   people.stay(token)            the phone could not take a new one: it stays, and is asked again next time
 //   people.rekey(old, token)      the person's key is another one now; the old one is worth nothing from here on
@@ -37,9 +40,9 @@ export const cleanCode = (text) => { const s = String(text ?? '').toUpperCase().
 export const showCode = (s) => s.match(/.{4}/g).join('-');
 
 export function createPeople({ disk = null, idOf = createIds().of, now = () => Date.now(), hash = (s) => s } = {}) {
-  const people = new Map(), ids = new Map(), codes = new Map(), old = new Map();   // token -> record; hash -> token; old token -> the one after it
+  const people = new Map(), ids = new Map(), codes = new Map(), googles = new Map(), old = new Map();   // token -> record; hash -> token; Google's number -> token; old token -> the one after it
   const keep = (p) => { const { token, ...rest } = p; disk?.put('people', token, rest); };
-  for (const [token, p] of disk?.all('people') ?? []) { people.set(token, { ...p, token }); ids.set(p.id, token); if (p.code) codes.set(p.code, token); }
+  for (const [token, p] of disk?.all('people') ?? []) { people.set(token, { ...p, token }); ids.set(p.id, token); if (p.code) codes.set(p.code, token); if (p.google) googles.set(p.google, token); }
   for (const [token, to] of disk?.all('old') ?? []) old.set(token, to);
 
   const api = {
@@ -69,6 +72,15 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
       return showCode(code);
     },
     byCode(text) { const c = cleanCode(text); return (c && codes.get(hash(c))) ?? null; },
+    byGoogle: (sub) => googles.get(sub) ?? null,
+    bind(token, sub) {
+      const p = api.touch(token);
+      if (googles.has(sub) && googles.get(sub) !== token) return { ok: false, why: 'That Google account belongs to another player' };
+      if (p.google && p.google !== sub) return { ok: false, why: 'This player has another Google account: disconnect it first' };
+      p.google = sub; googles.set(sub, token); keep(p);
+      return { ok: true };
+    },
+    unbind(token) { const p = people.get(token); if (!p?.google) return; googles.delete(p.google); delete p.google; keep(p); },
     stale: (token) => !people.get(token)?.fresh,
     stay(token) { const p = api.touch(token); p.fresh = false; keep(p); return token; },
     rekey(was, token) {
@@ -76,13 +88,13 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
       old.set(was, token); disk?.put('old', was, token);
       if (!p) return;
       people.delete(was); disk?.del('people', was);
-      p.token = token; p.fresh = true; people.set(token, p); ids.set(p.id, token); if (p.code) codes.set(p.code, token); keep(p);
+      p.token = token; p.fresh = true; people.set(token, p); ids.set(p.id, token); if (p.code) codes.set(p.code, token); if (p.google) googles.set(p.google, token); keep(p);
     },
     erase(token) {
       const p = people.get(token);
       old.set(token, ''); disk?.put('old', token, '');
       if (!p) return;
-      people.delete(token); ids.delete(p.id); if (p.code) codes.delete(p.code); disk?.del('people', token);
+      people.delete(token); ids.delete(p.id); if (p.code) codes.delete(p.code); if (p.google) googles.delete(p.google); disk?.del('people', token);
     },
     retired: (token) => old.has(token),
     renewed(copy) {

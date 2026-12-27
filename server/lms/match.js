@@ -55,6 +55,7 @@ import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
+import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
@@ -308,7 +309,7 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, news = NEWS, calendar = CALENDAR } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, google = null, news = NEWS, calendar = CALENDAR } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
@@ -317,6 +318,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // who the players are and what the server keeps on its disk (people.js, disk.js); no disk: nothing new to keep
   const people = disk ? createPeople({ disk, now, hash, ...(gx && { idOf: gx.idOf }) }) : null;
   if (gx && disk) { gx.keepIds(people.all().map((p) => [p.token, p.id])); for (const [, c] of disk.all('galaxy')) gx.take(people.renewed(c)); }
+  // signing in with Google (google.js, docs/lms/google.md); google: { client, verify }, null: switched off
+  const signs = people && google ? createSignIn({ people, now, ...google, tell: (token, m) => socks.get(token)?.(m) }) : null;
   // friends and the blacklist (social.js, docs/lms/friends.md); what every match needs to know of a person
   const live = (token) => ({ on: socks.has(token), sys: matches.find((m) => m.sys !== null && m.seats.get(token)?.send)?.sys ?? null });
   const social = people && createSocial({ disk, people, now, live, tagOf: (t) => gx?.wings.tagOf(t) ?? '' });
@@ -786,7 +789,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       // who you are, any time (docs/lms/people.md): me what the server keeps of you, code a new recovery code,
       // recover a code typed on another phone: this phone gets that person's key
       const mine = {
-        me() { const p = people?.touch(token); say({ t: 'me', kept: !!people, ...(p && { ...people.card(token), code: !!p.code }) }); },
+        me() { const p = people?.touch(token); say({ t: 'me', kept: !!people, ...(p && { ...people.card(token), code: !!p.code, google: signs ? signs.state(token) : null }) }); },
+        // Google (google.js): start, code, take, off
+        google(m) { if (!signs) { mine.me(); return; } const r = signs.act(token, m); if (r.token) say({ t: 'recovered', token: r.token, name: people.of(r.token).name }); else if (r.why) say({ t: 'no', name: 'google', why: r.why }); else if (r.found) say({ t: 'google', found: r.found, saved: r.saved }); else if (m.do !== 'start') mine.me(); },
+        // sign out my other phones: a new key for this one, every other phone's opens nothing (docs/lms/google.md)
+        others() { if (!people) { mine.me(); return; } keying = { was: token, to: id(16), live: true }; say({ t: 'newkey', token: keying.to }); },
         code() { if (!people) { mine.me(); return; } say({ t: 'code', code: people.newCode(token) }); },
         // friends and the blacklist (social.js): do undefined asks for the page, look for one person
         people(m) {
@@ -855,7 +862,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       // A key from before the server kept people is replaced by a new one, once. The phone writes the new one down
       // first and says so ('keyed'); a phone that lost the connection in between sends both (next).
       function rekey(was, to) {
-        socks.get(was)?.({ t: 'moved' }); ends.get(was)?.();   // whoever still plays with the old key
+        if (socks.get(was) !== say) socks.get(was)?.({ t: 'moved' });
+        ends.get(was)?.();   // whoever still plays with the old key
         for (const x of matches) x.rekey(was, to);
         gx?.rekey(was, to); people.rekey(was, to);
         for (const x of [homers, socks, wingSaid, analysing]) x.delete(was);
@@ -907,10 +915,16 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (keying) {
             if (m.t !== 'keyed') return;
             const k = keying; keying = null;
+            if (k.live) {   // from the game itself: this phone comes back at once with its new key
+              if (!m.ok || people.retired(k.was)) { say({ t: 'no', name: 'others', why: 'This phone keeps nothing: try it in a normal window' }); return; }
+              watching?.unwatch(send); watching = null; match?.drop(k.was, send); match = null;   // its seat waits for it, as after a lost connection
+              rekey(k.was, k.to); end(); say({ t: 'recovered', token: k.to, name: people.of(k.to).name, others: true }); return;
+            }
             if (m.ok && !people.retired(k.was)) { rekey(k.was, k.to); people.touch(k.to); welcome(k.m, k.to); } else welcome(k.m, m.ok ? id(16) : people.stay(k.was));   // a phone that keeps nothing stays with its old key
             return;
           }
-          if (!token) { if (m.t === 'hello') hello(m); return; }
+          if (!token) { if (m.t === 'hello') hello(m); else if (m.t === 'signin') signs ? signs.page(m, say) : say({ t: 'signin', why: 'Google sign-in is not switched on yet' }); return; }
+          if (people?.retired(token)) { end(); say({ t: 'moved' }); return; }   // signed out from another phone, or deleted there
           if (Object.hasOwn(mine, m.t)) { mine[m.t](m); return; }
           if (m.t === 'tester') { testerCheck(m.code); return; }
           if (m.t === 'report') { report(m); return; }

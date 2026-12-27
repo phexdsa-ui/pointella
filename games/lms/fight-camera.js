@@ -144,7 +144,14 @@ export function createFightCamera({ cam, size, world }) {
     F.t += dt; last.copy(f.pos); const k = Math.min(1, F.t / 1.6), rate = 1 + 5 * ease(k);   // it sets off gently
     t1.copy(f.pos); if (!F.prey || !alive(F.prey, all)) F.prey = f.target;   // it stays with one target: the picture does not swing to and fro
     if (!F.own) { const q = behind(f.pos, f.a, F.prey, view.dist * ease(k), t1); view.yaw += wrap(q.yaw + aside() * 0.35 - view.yaw) * soft(dt, 1.3 * k * q.sure); }
-    look.lerp(t1, soft(dt, rate)); return true;
+    look.lerp(t1, soft(dt, rate)); beside(f.pos, ease(k)); return true;
+  }
+  // its target goes round it faster than the camera turns: the point looked at lies far to the side then, and in an upright picture the fleet
+  // you follow would slip out. It gives way so far that the fleet stays inside
+  function beside(p, k) {
+    const { width: w, height: h } = size(), c = Math.cos(view.yaw), s = Math.sin(view.yaw), dx = look.x - p.x, dz = look.z - p.z, off = dz * c - dx * s;
+    const deep = Math.max(1, view.dist * room() + (dx * c + dz * s) * Math.cos(view.pitch)), most = Math.tan(cam.fov * Math.PI / 360) * w / Math.max(1, h) * deep * 0.8, over = (off - clamp(off, -most, most)) * k;
+    look.x += s * over; look.z -= c * over;
   }
 
   // ---------- the shots, while nobody steers ----------

@@ -6,7 +6,8 @@
 //     before: the element the page goes in front of; ring: the ring's box (.lms-ring); game(), me(): the game and your seat;
 //     picked(): the fleets in your group; fleetOf(pid): the ships a player picked; name(pid); hint(text, ms); sent(): after an order
 //     keys: the page's discs in place of the game's own: [{ id, icon, label, title, when: 'fight' | 'end' | undefined (always),
-//     main, run }]; there is no column of fleets then; title: over the page; board(won): what stands at the end instead of the game's words, { text, colour, el }; onLeave()
+//     main, run }]; the fleets at the side take no orders then, a tap only looks at one: own() says which and what each does,
+//     [{ f, ships, key, word, icon, title }] (fleet-state.js; out: it is beaten, there is nothing to look at); title: over the page; board(won): what stands at the end instead of the game's words, { text, colour, el }; onLeave()
 //     (the battle simulator, games/sim/); items(): what you can use in the fight, at the left edge: [{ id, icon, label, title, n: how many
 //     are left, left and total: seconds it still works, run }]; details(): which ships are finer ones, whole(team): that side flies all three factions of its colour (fight-3d.js); effects(): the extra effects (fight-extra.js)
 //   fp.open(key) / fp.close(), fp.key      the ring, on that fight (fights.js)
@@ -32,7 +33,7 @@ import { xyText } from './places.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
-export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => null, whole = () => false, effects = () => null, items = () => [], keys = null, views: moreViews = [], title = null, board = null, onLeave = () => {}, doc = document }) {
+export function createFightPage({ before, ring, game, me, picked, fleetOf, name, hint, sent = () => {}, details = () => null, whole = () => false, effects = () => null, items = () => [], keys = null, own = () => [], views: moreViews = [], title = null, board = null, onLeave = () => {}, doc = document }) {
   let key = null, rush = null, rushOf = null, f3 = null, making = null, open = null, over = null, sideT = 0, was = null, quiet = null;   // was: the open fight as it was last
   const at = (k) => fightOf(game(), k) ?? (k === open ? quiet : null);
   const now = () => (key ? fightOf(game(), key) : null);
@@ -184,7 +185,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   function card() {
     const e = $('.fp-card'), g = game(), f = open && f3?.camera.fid != null ? g.F(f3.camera.fid) : null; e.hidden = !f || !viewBox.hidden || !!over; if (e.hidden) return;
     const p = g.P(f.owner), put = (q, text) => { if (q.textContent !== text) q.textContent = text; }; dotIcon(e.firstChild, f.type); e.style.setProperty('--c', TEAMS[p.team].color);
-    put(e.querySelector('b'), `${f.owner === me() ? 'Your' : name(f.owner)} ${TYPES[f.type].name}`); put(e.querySelector('small'), `${f.ships} of ${RULES.cap} ships · ${fleetState(g, f).word}`);
+    put(e.querySelector('b'), `${f.owner === me() ? 'Your' : name(f.owner)} ${TYPES[f.type].name}`); put(e.querySelector('small'), `${f.ships} of ${g.capOf(f.type)} ships · ${fleetState(g, f).word}`);
   }
 
   // Hide (Phex: "totally hide the UI inside ... while being able to zoom, select"): all of it goes but the battle; the key itself stays
@@ -220,20 +221,21 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // way there turns back, one in the fight is looked at
   function sideTap(id) {
     const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
+    if (keys) { const q = own().find((o) => o.f === f); if (q?.out || q?.away) { hint(q.title, 2200); return; } }
     if (fight.units.includes(f)) { if (f3) { f3.look(f3.camera.fid === id ? null : id); paintView(); side(); } return; }   // once more: no longer
     const back = headed(fight, f); if (!back && !freeFor(g, fight, [f]).length) { hint(`This fleet is ${fleetState(g, f).word.toLowerCase()}`, 1800); return; }
     const r = g.send(me(), [id], back ? { kind: 'home' } : targetOf(fight)); hint(r.ok ? `Fleet ${f.idx + 1} ${back ? 'turns back' : 'joins the fight'}` : r.why, 1800); sent();
   }
   function side() {
-    const g = game(), fight = at(open), box = $('.fp-side'), list = keys ? [] : mine();   // in the simulator nobody comes back: no orders, no column (Phex: "confusing in the sim only")
+    const g = game(), fight = at(open), box = $('.fp-side'), list = keys ? own() : mine().map((f) => ({ f, ships: f.ships, ...fleetState(g, f) }));   // in the simulator nobody comes back: no orders there
     while (box.children.length > list.length) box.lastChild.remove();
     while (box.children.length < list.length) { const row = doc.createElement('div'), sp = doc.createElement('button'), b = doc.createElement('button'); row.className = 'fp-row'; sp.className = 'pt-disc fp-sp'; dotIcon(sp, 'boost'); sp.append(doc.createElement('small')); sp.addEventListener('click', () => speed(Number(b.dataset.fid))); b.className = 'fp-fl'; b.innerHTML = '<span class="tx"><span class="w"></span><small></small></span><span class="d"><span class="ic"></span><span class="n"></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); row.append(sp, b); box.append(row); }
-    list.forEach((f, i) => {
-      const b = box.children[i].lastChild, sp = b.previousSibling, q = fleetState(g, f), far = q.eta != null ? `${Math.max(1, Math.ceil(q.eta))} s` : '', put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
-      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(f.ships)); put('.w', q.word); put('small', far); dotIcon(b.querySelector('.ic'), f.type);
-      if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = `Fleet ${f.idx + 1}: ${f.ships} ships, ${q.word.toLowerCase()}`;
+    list.forEach((q, i) => {
+      const { f } = q, b = box.children[i].lastChild, sp = b.previousSibling, far = q.eta != null ? `${Math.max(1, Math.ceil(q.eta))} s` : '', put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
+      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(q.ships)); put('.w', q.word); put('small', far); dotIcon(b.querySelector('.ic'), f.type);
+      if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = q.title ?? `Fleet ${f.idx + 1}: ${q.ships} ships, ${q.word.toLowerCase()}`;
       // its speed-up: one that flies goes faster, a free one is sent into the fight and goes faster
-      const wait = Math.ceil(f.boostReady - g.T), on = g.T < f.boostUntil, there = !fight ? false : f.state === 'move' && f.retreat <= 0 ? true : freeFor(g, fight, [f]).length > 0;
+      const wait = Math.ceil(f.boostReady - g.T), on = g.T < f.boostUntil, there = !fight || keys ? false : f.state === 'move' && f.retreat <= 0 ? true : freeFor(g, fight, [f]).length > 0;
       sp.hidden = !there; sp.disabled = wait > 0; sp.classList.toggle('lit', on); const n = wait > 0 ? String(wait) : ''; if (sp.lastChild.textContent !== n) sp.lastChild.textContent = n; sp.title = f.state === 'move' ? `Speed up fleet ${f.idx + 1}` : `Send fleet ${f.idx + 1} at full speed`; sp.setAttribute('aria-label', sp.title);
     });
     use();
@@ -309,7 +311,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   let room = 96;   // px at the top that the rings have
   function label() {
     const list = [], el2 = names.children;
-    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (l.on || l.aim) l.y = Math.max(room, l.y); if (!l.on && !l.aim && (l.y < room || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - (keys ? 0 : 150) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H))) continue; list.push(l); }
+    for (const l of f3.labels()) { if (list.length >= LABELS) break; if (l.on || l.aim) l.y = Math.max(room, l.y); if (!l.on && !l.aim && (l.y < room || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - ($('.fp-side').childElementCount ? 150 : 0) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H))) continue; list.push(l); }
     while (el2.length < list.length) names.append(doc.createElement('span'));
     while (el2.length > list.length) names.lastChild.remove();
     list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.classList.toggle('aim', l.aim); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
