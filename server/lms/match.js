@@ -548,7 +548,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     get reports() { return reports; },
     // GET /reports?code=...: the testers' reports, newest first; null: wrong code
     reportsFor: (code) => (testerCode && code === testerCode ? [...reports].reverse() : null),
-    stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }) }),
+    stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }), disk: !!disk }),
     step(dt) {
       triesIn -= dt; if (triesIn <= 0) { triesIn = 60; tries = 0; }
       if (events && (startIn -= dt) <= 0) { startIn = 5; for (const [t, title] of events.due()) { tellMail(t, { got: { starts: title } }); tellEvents(t); } }
