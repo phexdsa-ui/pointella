@@ -288,7 +288,8 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - No fleets at the side here (**Phex**, 2026-12-27: "in game players could rejoin, in the sim not. so thats confusing in the sim only"): the rings and the
   card of the fleet you tap say it all.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
-  Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
+  Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles, the maths
+  (pool handled and single handled, [pooled-battles.md](pooled-battles.md)) and the build (in the app its own number).
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
   and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how
   long it took (`games/sim/result.js`). It never lies on the ships (**Phex**, 2026-12-26: "landscape win screen is colliding with the ships"): on its

@@ -10,6 +10,7 @@ today's rules, and `RULES_VERSION` is as it was.
 | --- | --- |
 | The maths, nothing else | `games/sim/pools.js` |
 | A simulator's battle by it, for the 3D view | `games/sim/pool-fight.js` |
+| What a step costs, for the fps details | `games/sim/cost.js` |
 | Tests | `tests/test-lms-pools.html`, the switch in `tests/test-battle-sim.html` |
 | Against today's rules, many battles by chance | `node tests/pool-compare.mjs [battles] [seed]` |
 
@@ -42,6 +43,11 @@ multiplied, each kind ends at +50%. +20% attack and +20% hull are worth 20% more
 
 A server needs no single fleet, so it has the whole gain. The simulator shows all of them. It asks each only for its ships (`ships`; at first it worked
 out kills and points too, at every step), and in a big fight it moves none on the map, since the 3D view places the groups by itself.
+
+**On the phone** a tap on the fps number shows the maths (**Phex**, 2026-12-27: "math is a detail of the FPS tab?", "split it between pool handled and
+single handled"), `games/sim/cost.js`: ms a step, the mean of the last 5 s. Pools: the tick, pool against pool. Single: all that goes fleet by fleet.
+With Today that is everything; with Pools it is who goes home and each fleet's ships for the screen. Motherships and monsters would count as single too,
+but the simulator has none.
 
 180 battles by chance, two to four sides of 10 to 120 fleets: where today's rules have a clear winner (135) the pools have the same one in 121, with the
 ships left about 10 points apart and the time about 13%. In all 180 the winner is the same in 133; today's rules with another seed agree with

@@ -1,7 +1,7 @@
 // A battle of the simulator fought by the pooled maths (pools.js) in place of the game's rules (docs/lms/pooled-battles.md). The game
 // only holds the fleets for the 3D view: what a step comes to is written into them, and the events are the ones the rules send.
 //
-//   poolFight(g, own, { hp, roll }) -> { pools, step(dt), ms }     ms: what a tick of the pools alone took, in the mean; own: [side 0's fleets, ...]; hp: times the game's hit points;
+//   poolFight(g, own, { hp, roll }) -> { pools, step(dt), ms }     ms: what the last step's tick of the pools alone took; own: [side 0's fleets, ...]; hp: times the game's hit points;
 //                                                             roll: 0..1 by the fight's seed
 import { createPools, finals } from './pools.js';
 import { RULES } from '../lms/rules.js';
@@ -15,7 +15,7 @@ export const NERVE = 0.1;
 const FEW = 8, COME_S = 5;
 
 export function poolFight(g, own, { hp = 1, roll }) {
-  const b = g.battles[0], pools = createPools({ sides: own.length }), left = new Set(own.flat()); let took = 0, ticks = 0;
+  const b = g.battles[0], pools = createPools({ sides: own.length }), left = new Set(own.flat()); let ms = 0;
   own.forEach((list, side) => { for (const f of list) pools.join(f.id, side, finals(f.type, { flag: f.flag, ships: f.ships, hp }), RULES.defeatAt + (roll() * 2 - 1) * NERVE); });
 
   function circle(f, dt) {   // as the rules' move(): round the battle on its player's side; the 3D view places small fights by it
@@ -26,7 +26,7 @@ export function poolFight(g, own, { hp = 1, roll }) {
   function step(dt) {
     g.T += dt; if (!g.battles.length) return;
     b.t += dt;
-    const t0 = performance.now(), home = pools.tick(dt); took += performance.now() - t0; ticks++;
+    const t0 = performance.now(), home = pools.tick(dt); ms = performance.now() - t0;
     for (const h of home) {
       const f = g.F(h.id), at = { fx: f.x, fy: f.y }, p = g.P(f.owner); left.delete(f);
       Object.assign(f, { ships: h.ships, battle: null, state: 'home', order: null, path: null, dmg: 0, x: p.x, y: p.y }); p.kills += h.kills;
@@ -37,5 +37,5 @@ export function poolFight(g, own, { hp = 1, roll }) {
     g.battles.length = 0; for (const f of left) Object.assign(f, { battle: null, state: 'hold', fx: 0 });
     g.events.push({ type: 'battleEnd', bid: b.id, x: b.x, y: b.y, team: there.length ? g.P(own[there[0]][0].owner).team : null });
   }
-  return { pools, step, get ms() { return ticks ? took / ticks : 0; } };
+  return { pools, step, get ms() { return ms; } };
 }
