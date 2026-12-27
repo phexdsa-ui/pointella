@@ -27,7 +27,7 @@ import { fightsOf, fightOf, sidesOf, shotAt, headed, freeFor } from '../games/lm
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
-let frame, win, doc, L, g, ME, me, $;
+let sizes3, frame, win, doc, L, g, ME, me, $;
 
 async function openGame(query, w = 412, h = 780) {
   frame?.remove(); frame = document.createElement('iframe'); frame.style.width = `${w}px`; frame.style.height = `${h}px`;
@@ -46,7 +46,9 @@ const mark = () => L.view.fightMarks[0];
 const tapMap = (p) => tap($('#map'), { win, at: p });
 const seen = (el) => el && el.getClientRects().length > 0 && win.getComputedStyle(el).visibility !== 'hidden';
 const disc = (id) => $(`#bfring [data-id="${id}"]`);
-const settle = () => wait(350);
+// the ring's discs have popped in: a slow machine is still at it after any fixed time (GitHub, PR 522: a disc under 40 px)
+const popping = () => [...doc.querySelectorAll('#bfring .pt-disc')].some((b) => b.getAnimations().some((a) => a.playState !== 'finished'));
+const settle = async () => { await wait(350); await until(() => !popping(), 8000); };
 // my first two fleets against two of another team, in the open, some way out
 function fight(n = 2, foes = 2) {
   const foe = g.players.find((p) => p.team !== me.team), x = me.x + (foe.x - me.x) * 0.45, y = me.y + (foe.y - me.y) * 0.45;
@@ -81,7 +83,7 @@ try {
   await tapMap(mark()); await settle();
   const ids = [...doc.querySelectorAll('#bfring .pt-disc')].map((b) => b.dataset.id);
   check('a tap on it opens join, speed join, view, retreat, cancel', !$('#bfring').hidden && ids.join() === 'join,fast,view,retreat,cancel', ids.join());
-  check('…every disc on the screen and big enough to tap', [...doc.querySelectorAll('#bfring .pt-disc')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.width >= 40; }));
+  check('…every disc on the screen and big enough to tap', [...doc.querySelectorAll('#bfring .pt-disc')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.width >= 40; }), [...doc.querySelectorAll('#bfring .pt-disc')].map((b) => { const r = b.getBoundingClientRect(); return `${b.dataset.id} ${r.left | 0},${r.top | 0} ${r.width.toFixed(1)}`; }).join(' / '));
   check('…with the ships of both sides', /\d+.*\d+/.test($('#bfring .sum').textContent), $('#bfring .sum').textContent);
   await tapMap({ x: 60, y: 500 }); await settle();
   check('a tap elsewhere shuts it', $('#bfring').hidden);
@@ -136,27 +138,89 @@ try {
   const picture = () => { f3.stage.draw(); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage($('#fight .fp-3d'), 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let hi = 0, lo = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v > 150) hi++; if (v < 90) lo++; } return { hi, lo }; };
   const pic = picture(); check('…and there is something to see', pic.hi > 3 && pic.lo > 200, JSON.stringify(pic));
   const booms = f3.state.booms, shots = f3.state.shots, lost = inside.units[0].ships; run(1.5); await until(() => f3.state.shots > shots && f3.state.booms > booms, 8000);
+  check('a lost ship leaves wrecks and smoke', f3.fx.n.wrecks >= 3 && f3.fx.n.smoke >= 3, JSON.stringify(f3.fx.n));
   check('time goes on: they shoot, and lost ships blow up', f3.state.shots > shots && f3.state.booms > booms && inside.units[0].ships <= lost);
-  const yaw = f3.view.yaw, want = f3.view.want; await drag($('#fight .fp-3d'), { x: 200, y: 400 }, { x: 320, y: 430 }, { win });
-  check('a drag looks round', Math.abs(f3.view.yaw - yaw) > 0.3 && f3.view.drift === 0);
+  const cam3 = f3.camera; cam3.auto = false; cam3.zoom(1);   // no shots of its own while these check
+  const shifted = (type, x, y) => $('#fight .fp-3d').dispatchEvent(new win.PointerEvent(type, { bubbles: true, pointerId: 9, pointerType: 'mouse', shiftKey: true, clientX: x, clientY: y }));
+  const yaw = f3.view.yaw, want = f3.view.want; shifted('pointerdown', 200, 400); for (let i = 1; i <= 6; i++) shifted('pointermove', 200 + i * 20, 400 + i * 5); shifted('pointerup', 320, 430);
+  check('a mouse with Shift looks round', Math.abs(f3.view.yaw - yaw) > 0.3 && f3.view.drift === 0);
   $('#fight .fp-3d').dispatchEvent(new win.WheelEvent('wheel', { deltaY: -400, cancelable: true, bubbles: true })); check('the wheel comes closer', f3.view.want < want);
   const finger = (id, type, x, y) => $('#fight .fp-3d').dispatchEvent(new win.PointerEvent(type, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
   const w0 = f3.view.want; finger(1, 'pointerdown', 150, 300); finger(2, 'pointerdown', 250, 300); finger(2, 'pointermove', 200, 300); finger(1, 'pointerup', 150, 300); finger(2, 'pointerup', 200, 300);
   check('two fingers together go further away', f3.view.want > w0);
-  await until(() => $('#fight .fp-names').children.length > 0, 3000);
+  // the camera (fight-camera.js; Phex: "following a fleet needs to be fine tuned", "cinematic while not folllowing", "the zoom needs to be better. also flat surface view")
+  { const step = (s) => { const d = f3.stage.draw; f3.stage.draw = () => {}; for (let i = 0; i < s * 20; i++) f3.frame(0.05, fightOf(g, f.key), 0); f3.stage.draw = d; }, at3 = (x, y) => Object.assign(cam3.spot(x, y), { yaw: f3.view.yaw }),   // the battle turns and the camera with it: so does a spot in it
+      gap = (p, x, y) => { const a = f3.view.yaw - p.yaw, c = Math.cos(a), s = Math.sin(a), q = cam3.onScreen(p.clone().set(p.x * c - p.z * s, p.y, p.x * s + p.z * c)); return q ? Math.hypot(q[0] - x, q[1] - y) : 999; };
+    const pinch = (x, y, from, to, mx = 0, my = 0) => { finger(1, 'pointerdown', x - from, y); finger(2, 'pointerdown', x + from, y); for (let i = 1; i <= 8; i++) { const d = from + (to - from) * i / 8; finger(1, 'pointermove', x - d + mx * i / 8, y + my * i / 8); finger(2, 'pointermove', x + d + mx * i / 8, y + my * i / 8); } };
+    // two fingers round x, y: from so far apart to so far, moved by mx, my, turned by a
+    const spread = (x, y, from, to, mx, my, a) => { for (let i = 0; i <= 12; i++) { const k = i / 12, d = from + (to - from) * k, c = Math.cos(a * k) * d, s = Math.sin(a * k) * d; for (const [id, q] of [[1, -1], [2, 1]]) finger(id, i ? 'pointermove' : 'pointerdown', x + mx * k + c * q, y + my * k + s * q); } };
+    // is the fleet in the picture together with its target? null: it has none
+    const duo = (fid) => { const all = f3.spots(), s = all.find((q) => q.fid === fid), t = s && cam3.target && all.reduce((a, q) => (Math.hypot(q.x - cam3.target.x, q.z - cam3.target.z) < 0.01 ? q : a), null), inside = (o) => { const q = cam3.onScreen({ x: o.x, y: o.y, z: o.z, isVector3: true }); return !!q && q[0] >= 0 && q[0] <= win.innerWidth && q[1] >= 0 && q[1] <= win.innerHeight; }; return t ? +(inside(s) && inside(t)) : null; };
+    // one finger that stops before it lets go: no glide
+    const pull = async (x0, y0, x1, y1) => { finger(4, 'pointerdown', x0, y0); for (let i = 1; i <= 10; i++) finger(4, 'pointermove', x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10); await wait(120); finger(4, 'pointerup', x1, y1); };
+    const lift = () => { finger(1, 'pointerup', 0, 0); finger(2, 'pointerup', 0, 0); }, poke = async (x, y, n = 1) => { while (n--) { finger(3, 'pointerdown', x, y); finger(3, 'pointerup', x, y); } await wait(30); }, apartNow = () => wait(420);
+    cam3.follow(null); step(2); const x = 110, y = 300, P = at3(x, y), d0 = f3.view.dist;
+    pinch(x, y, 30, 75); lift(); step(1.5); check('two fingers apart: closer, and the spot between them stays under them', f3.view.dist < d0 * 0.5 && gap(P, x, y) < 30, `${d0.toFixed(1)} -> ${f3.view.dist.toFixed(1)}, ${gap(P, x, y).toFixed(1)} px`);
+    const Q = at3(200, 380); pinch(200, 380, 50, 50, -70, 60); lift(); step(1.5); check('…two fingers together move the picture along', gap(Q, 130, 440) < 45, gap(Q, 130, 440).toFixed(1));
+    // like a map (Phex: "it rotates most of the time. dunno is there no better solution for rotation and moving camera?")
+    { step(1); const M = at3(150, 420), y1 = f3.view.yaw, p1 = f3.view.pitch, spun = () => Math.abs(f3.view.yaw - y1); await pull(150, 420, 230, 350); step(1.5); check('one finger moves the picture along, and turns nothing', gap(M, 230, 350) < 45 && spun() < 0.35 && f3.view.pitch === p1, `${gap(M, 230, 350).toFixed(1)} px, ${spun().toFixed(2)}`); }
+    { const y1 = f3.view.yaw; spread(180, 350, 40, 90, 0, 0, 0.12); lift(); check('a pinch that is not quite straight turns nothing', Math.abs(f3.view.yaw - y1) < 0.02, (f3.view.yaw - y1).toFixed(3)); step(1); }
+    { const A = at3(120, 350), B = at3(240, 350), y1 = f3.view.yaw; spread(180, 350, 60, 60, 0, 0, 0.9); lift(); step(1); const a = cam3.onScreen(A), b = cam3.onScreen(B), way = Math.atan2(b[1] - a[1], b[0] - a[0]); check('two fingers turned turn it the same way', Math.abs(f3.view.yaw - y1) > 0.5 && way > 0.2, `${(f3.view.yaw - y1).toFixed(2)} ${way.toFixed(2)}`); }
+    { const y1 = f3.view.yaw, p1 = f3.view.pitch; spread(180, 330, 50, 50, 2, 90, 0); lift(); check('both down: more from above, nothing else', f3.view.pitch > p1 + 0.25 && Math.abs(f3.view.yaw - y1) < 0.02, `${p1.toFixed(2)} -> ${f3.view.pitch.toFixed(2)}`); spread(180, 420, 50, 50, 0, -90, 0); lift(); check('…both up: flatter again', Math.abs(f3.view.pitch - p1) < 0.1, f3.view.pitch.toFixed(2)); step(1); }
+    for (let i = 0; i < 40; i++) f3.zoom(0.8); step(2); check('as close as one ship', f3.view.dist < 5.5, f3.view.dist); for (let i = 0; i < 60; i++) f3.zoom(1.25); step(2); check('…and out until all of it is small', f3.view.dist > 390, f3.view.dist); f3.view.want = 60; step(2);
+    // a tap on a fleet follows it; it stays so, from behind, through its curves
+    await apartNow(); const L3 = f3.labels().find((l) => cam3.pick(l.x, l.y + 20)), id = cam3.pick(L3.x, L3.y + 20); await poke(L3.x, L3.y + 20); check('a tap on a fleet follows it, its name marked', cam3.mode === 'follow' && cam3.fid === id && f3.labels()[0].fid === id && f3.labels()[0].on);
+    step(4); let both = 0, asked = 0, lost = 0; for (let i = 0; i < 40; i++) { step(0.5); const s = f3.spots().find((q) => q.fid === id), q = s && cam3.onScreen({ x: s.x, y: s.y, z: s.z, isVector3: true }); if (!s || !q || q[0] < 0 || q[0] > win.innerWidth || q[1] < 0 || q[1] > win.innerHeight) lost++; const r = duo(id); if (r != null) { asked++; both += r; } }
+    check('…for as long as you like, always in the picture', cam3.fid === id && !lost, `${lost}`);
+    check('…together with the one it shoots at (Phex: "the camera should also show the target of the fleet")', asked > 20 && both >= asked * 0.85, `${both} of ${asked}`);
+    { const y1 = f3.view.yaw; spread(180, 350, 60, 60, 0, 0, 0.7); lift(); check('…two fingers turned look round it and do not let it go', cam3.fid === id && Math.abs(f3.view.yaw - y1) > 0.3, (f3.view.yaw - y1).toFixed(2)); }
+    { cam3.follow(id); step(3); const y1 = f3.view.yaw, p1 = f3.view.pitch; await pull(150, 420, 260, 470); const y2 = f3.view.yaw, p2 = f3.view.pitch; check('…one finger turns and tilts it (Phex: "they should be able to adjust the angle"), and it is still followed', cam3.fid === id && Math.abs(y2 - y1) > 0.4 && p2 > p1 + 0.15, `${(y2 - y1).toFixed(2)} ${(p2 - p1).toFixed(2)}`);
+      let spun = 0, was = y2; for (let i = 0; i < 100; i++) { step(0.05); spun = Math.max(spun, Math.abs(f3.view.yaw - was)); was = f3.view.yaw; } const s = f3.spots().find((q) => q.fid === id); check('…that angle stays, with the fleet in the middle', cam3.fid === id && spun < 0.02 && f3.view.pitch === p2 && Math.hypot(cam3.look.x - s.x, cam3.look.z - s.z) < 6, `${spun.toFixed(3)} a frame, ${Math.hypot(cam3.look.x - s.x, cam3.look.z - s.z).toFixed(1)}`);
+      check('its card: what it is, its ships, what it does', seen($('#fight .fp-card')) && /\d+ of 20 ships · \w+/.test($('#fight .fp-card').textContent) && $('#fight .fp-view .lms-lbl').textContent === 'Focused', `${$('#fight .fp-card').textContent} ${$('#fight .fp-view').textContent}`); }
+    const u = g.F(id), ships = u.ships, mate = f3.spots().filter((s) => s.fid !== id && g.P(g.F(s.fid).owner).team === g.P(u.owner).team).map((s) => s.fid); u.ships = 0; step(0.3); { const p = cam3.look.clone(), n = f3.state.doomed; step(1.5); check('it is beaten: it blows up and the camera stays to watch (Phex: "that must explode!")', n > 0 && cam3.fid === id && cam3.look.distanceTo(p) < 6, `${n} ships, ${cam3.look.distanceTo(p).toFixed(1)}`); } step(2.4); check('…then it goes on to one of its side', cam3.mode === 'follow' && mate.includes(cam3.fid), `${cam3.fid} of ${mate}`); u.ships = ships; step(0.3);
+    await apartNow(); let free = null; for (let yy = 440; yy < 640 && !free; yy += 20) for (let xx = 60; xx < 260 && !free; xx += 20) if (!cam3.pick(xx, yy)) free = [xx, yy]; await poke(...free); check('a tap beside the fleets lets it go', cam3.fid === null && cam3.mode === 'free');
+    await apartNow(); f3.view.want = 60; step(2); const w = f3.view.want, S = at3(...free); await poke(...free, 2); /* in one go: a frame drawn between them takes too long on a slow machine */ step(2); { const c = [win.innerWidth / 2, win.innerHeight / 2]; check('two taps fly to that spot', f3.view.dist < w * 0.6 && gap(S, ...c) < 90, `${f3.view.dist.toFixed(1)} of ${w.toFixed(1)}, ${gap(S, ...c).toFixed(0)} px, ${cam3.mode} ${cam3.fid}, ${[S.x, S.z, cam3.look.x, cam3.look.z, f3.view.pitch].map((v) => v.toFixed(1))} from ${free}`); }
+    cam3.follow(null);
+    // who moves it: the key and its choice (Phex: "we got flat, cinematic, focused, free with timer to cinematic or on event (end), total free (only end takes over)")
+    const choose = async (v) => { await tap($('#fight .fp-view'), { win }); const open = seen($('#fight .fp-views')); await tap($(`#fight [data-view="${v}"]`), { win }); return open && !seen($('#fight .fp-views')); }, says = () => $('#fight .fp-view .lms-lbl').textContent;
+    f3.view.want = 60; const opened = await choose('flat'); step(3); const R = at3(180, 400); check('Flat: straight from above, the key says so', opened && cam3.flat && cam3.style === 'flat' && Math.abs(f3.view.pitch - Math.PI / 2) < 0.01 && says() === 'Flat', `${f3.view.pitch} ${says()}`);
+    await pull(180, 400, 120, 330); step(1.5); check('…one finger moves it and does not turn it', gap(R, 120, 330) < 40 && Math.abs(f3.view.pitch - Math.PI / 2) < 0.01, gap(R, 120, 330).toFixed(1));
+    let arrows = null; f3.stage.scene.traverse((o) => { if (o.isInstancedMesh && o.renderOrder === -1) arrows = o; }); check('…an arrow in its side\'s colour under each fleet', arrows.visible && arrows.count === f3.spots().length && arrows.material.opacity > 0.1, `${arrows.count} of ${f3.spots().length}`);
+    cam3.follow(f3.spots()[0].fid); step(3); check('a fleet followed is never flat (Phex: "flat + focused shouldnt be possible")', !cam3.flat && cam3.style === 'follow' && f3.view.pitch < 0.6, f3.view.pitch); cam3.follow(null); step(3); check('…let go, it is flat again', cam3.flat && Math.abs(f3.view.pitch - Math.PI / 2) < 0.01, f3.view.pitch);
+    cam3.auto = true; await choose('locked'); step(3); check('Locked: as before Flat', !cam3.flat && f3.view.pitch < 1.2 && !arrows.visible && says() === 'Locked', f3.view.pitch); step(20); check('…and no shots, however long', cam3.mode === 'free' && cam3.left === null);
+    await choose('cinema'); step(0.1); check('Cinematic: the shots begin at once', cam3.mode === 'cinema' && says() === 'Cinematic', cam3.mode); await choose('free'); check('Free: yours, with a count to the shots', cam3.mode === 'free' && cam3.style === 'free' && cam3.left > 6);
+    // nobody steers: shots, one after the other, without a jump
+    cam3.auto = true; cam3.idle = 0; step(7); L.fightPage.frame(0.21, [], 0); check('until 8 s after the last touch it stays where you left it, the last seconds counted on the key', cam3.mode === 'free' && $('#fight .fp-view small').textContent > 0, $('#fight .fp-view small').textContent); step(1.5); check('…then the shots begin', cam3.mode === 'cinema' && !!cam3.shot, cam3.shot);
+    const kinds = new Set(); let jump = 0, was3 = null, seen3 = 0, n3 = 0, duo3 = 0, of3 = 0; for (let i = 0; i < 1000; i++) { step(0.05); kinds.add(cam3.shot); const p = cam3.look.clone(); if (was3) jump = Math.max(jump, p.distanceTo(was3)); was3 = p; if (i % 10 === 0 && cam3.subject != null) { const r = duo(cam3.subject); if (r != null) { of3++; duo3 += r; } } if (i % 40 === 0) { n3++; if (f3.labels().length) seen3++; } }
+    check('…of at least three kinds, with a flight between them, never a jump', kinds.size >= 3 && jump < 6, `${[...kinds]} ${jump.toFixed(2)}`); check('…and there are fleets in the picture', seen3 >= n3 * 0.8, `${seen3} of ${n3}`); check('…a fleet it shows is there with its target', of3 > 10 && duo3 >= of3 * 0.8, `${duo3} of ${of3}`);
+    finger(3, 'pointerdown', 150, 300); finger(3, 'pointermove', 190, 300); check('a finger on the screen: it is yours at once', cam3.mode === 'free'); finger(3, 'pointerup', 190, 300); step(3); check('…and stays yours', cam3.mode === 'free');
+    cam3.auto = false; f3.show(g, fightOf(g, f.key), me.id); cam3.zoom(1); step(3); }
+  await until(() => [...$('#fight .fp-names').children].some((s) => /^You/.test(s.textContent)), 5000);
   check('fleets have their player\'s name and ships on them', [...$('#fight .fp-names').children].some((s) => /^You \d+$/.test(s.textContent)), [...$('#fight .fp-names').children].map((s) => s.textContent).join());
-  const clash = () => { const list = [...doc.querySelectorAll('#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d, #fight .fp-end')].filter(seen), out = [];
+  const clash = () => { const list = [...doc.querySelectorAll('#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d, #fight .fp-sp, #fight .fp-items .pt-disc, #fight .fp-items .lms-lbl, #fight .fp-view, #fight .fp-view .lms-lbl, #fight .fp-views .pt-disc, #fight .fp-views .lms-lbl, #fight .fp-card, #fight .fp-hide, #fight .fp-hide .lms-lbl, #fight .fp-full, #fight .fp-end')].filter(seen), out = [];
     list.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < 0 || r.right > win.innerWidth + 0.5 || r.top < 0 || r.bottom > win.innerHeight + 0.5) out.push(`${a.className} off`); for (const b of list.slice(i + 1)) { const s = b.getBoundingClientRect(); if (r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a.className} x ${b.className}`); } }); return out; };
-  const sizes = async (what) => { for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [320, 568]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(); check(`${what}, ${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200); };
+  const sizes = sizes3 = async (what) => { for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [320, 568]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(); check(`${what}, ${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200); };
   const rows = [...doc.querySelectorAll('#fight .fp-fl')], word = (i) => rows[i].querySelector('.w').textContent, want5 = me.fleets.map((u) => u.ships);
   check('the sidebar has my five fleets with their ships', rows.length === 5 && rows.every((r, i) => Number(r.querySelector('.n').textContent) === want5[i]), rows.map((r) => r.textContent).join());
   check('…those in it are Fighting, those at home Docked, each with its icon', word(0) === 'Fighting' && word(4) === 'Docked' && rows.every((r) => r.querySelector('.sig canvas.di')));
   // they fly at each other: the map holds them still, here they move, pass the middle and come near the enemy
   const seenAt = new Map(); let nearest = 1e9, far = 0; const side3 = (id) => g.P(g.F(id).owner).team; const spots = f3.spots();
   for (const q of spots) seenAt.set(q.fid, q);
-  for (let i = 0; i < 160; i++) { f3.frame(0.05, fightOf(g, f.key), 0); const now = f3.spots(); for (const a of now) { const w = seenAt.get(a.fid); if (w) far = Math.max(far, Math.hypot(a.x - w.x, a.z - w.z)); for (const b of now) if (side3(a.fid) !== side3(b.fid)) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z)); } }
-  check('fleets charge: they leave their place and meet the enemy', far > 8 && nearest < 8, `${far.toFixed(1)} ${nearest.toFixed(1)}`);
+  for (let i = 0; i < 420; i++) { f3.frame(0.05, fightOf(g, f.key), 0); const now = f3.spots(); for (const a of now) { const w = seenAt.get(a.fid); if (w) far = Math.max(far, Math.hypot(a.x - w.x, a.z - w.z)); for (const b of now) if (side3(a.fid) !== side3(b.fid)) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z)); } }
+  check('fleets engage: they leave the line and pass the enemy', far > 8 && nearest < 8, `${far.toFixed(1)} ${nearest.toFixed(1)}`);
+  check('every ship has its engine flame, and they draw light streaks', f3.state.drawn > 10 && f3.fx.n.flames >= f3.state.drawn - 2 && f3.fx.n.streaks > 50, `${JSON.stringify(f3.fx.n)} ${f3.state.ships}`);
+  { const { nozzles } = f3.fx, geo = (list) => ({ attributes: { position: { count: list.length, getX: (i) => list[i][0], getY: (i) => list[i][1], getZ: (i) => list[i][2] } } });
+    const two = nozzles(geo([[0, 0, 0.5], [0.3, 0, -0.5], [-0.3, 0, -0.5], [0.28, 0.02, -0.45], [-0.28, 0.02, -0.45]])), one = nozzles(geo([[0, 0, 0.5], [0.3, 0, 0], [0, 0.1, -0.5], [0.02, 0.1, -0.48], [-0.1, 0.1, -0.46]]));
+    check('a ship open at the middle of its tail has two engines, else one', two.length === 2 && two[0].x > 0.25 && two[1].x === -two[0].x && one.length === 1 && one[0].x === 0 && one[0].z < -0.4, JSON.stringify([two, one])); }
   await sizes('the fight');
+  { const item = (id) => $(`#fight .fp-items [data-id=${id}]`), sp = (i) => doc.querySelectorAll('#fight .fp-sp')[i], had = me.fortifyN;   // Phex: "item activation like fortify has to be available", "speed buttons to the fleets"
+    check('Fortify and Double at the left edge, with how many are left', item('fortify') && item('double') && item('fortify').querySelector('small').textContent === `${had}x`, $('#fight .fp-items').textContent);
+    await tap(item('fortify'), { win }); await settle(); check('a tap on Fortify uses one: it runs, gold, with its seconds', me.fortifyN === had - 1 && me.fortifyUntil > g.T && /^\d+ s$/.test(item('fortify').querySelector('small').textContent) && item('fortify').classList.contains('live') && fp.isOpen, item('fortify').textContent);
+    await tap(item('double'), { win }); await settle(); check('Double too', !!me.double && item('double').classList.contains('live'));
+    put(me.fleets[3], f.x - 800, f.y, { state: 'hold', order: null }); put(me.fleets[4], f.x - 800, f.y, { order: { kind: 'battle', id: f.id } }); await settle();
+    check('a speed button on fleets that can use it, none on those in the fight', !seen(sp(0)) && seen(sp(3)) && seen(sp(4))); await sizes('the fight with speed buttons');
+    await tap(sp(4), { win }); check('one on its way: faster', me.fleets[4].boostUntil > g.T); await tap(sp(3), { win }); await settle(); check('a free one: into the fight, and faster', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && sp(3).disabled && /\d/.test(sp(3).textContent), sp(3).textContent);
+    Object.assign(me.fleets[4], { state: 'home', order: null, x: me.x, y: me.y, boostUntil: 0, boostReady: 0 }); await settle(); }
   put(me.fleets[3], f.x - 800, f.y); await wait(350); L.view.selected.clear(); await tap($('#fight .fp-fast'), { win }); await settle();
   check('Speed join works from in there', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && fp.isOpen);
   await until(() => word(3) === 'Joining', 2000); check('…the sidebar says Joining, with the seconds', word(3) === 'Joining' && /^\d+ s$/.test(rows[3].querySelector('small').textContent), rows[3].textContent);
@@ -164,11 +228,23 @@ try {
   me.fleets[3].state = 'hold'; me.fleets[3].order = null; await settle(); check('one that waits is Idle', word(3) === 'Idle'); await tap(rows[3], { win }); await settle();
   check('…and a tap sends it into the fight', headed(fightOf(g, f.key), me.fleets[3]));
   foe.fleets.forEach((u) => { if (u.battle) { u.ships = 1; } }); L.speed = 1; await until(() => fp.over, 20000); L.speed = 0;
-  check('the fight won: it says so, and who is left is still there', /wins/.test(fp.over ?? '') && seen($('#fight .fp-map')) && !seen($('#fight .fp-join')) && f3.state.ships > 0, `${fp.over} ${f3.state.ships}`);
+  check('the fight won: it says so, and who is left is still there', fp.over === 'Victory!' && /holds the field/.test($('#fight .fp-end').textContent) && seen($('#fight .fp-map')) && !seen($('#fight .fp-join')) && f3.state.ships > 0, `${fp.over} ${f3.state.ships}`);
   await sizes('the end');
   await tap($('#fight .fp-map'), { win }); await settle();
   check('To the map goes back', !fp.isOpen && !seen($('#fight')) && seen($('#skills')) && seen($('#minimap')));
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
+
+  // Phex: "dont end the battle just cause the fleets are all gone, the player may want to reengage"
+  section('my fleets are gone');
+  await openGame('team=2'); ({ foe, f } = fight(1, 2)); g.players.forEach((p) => { if (p.id !== ME) p.fleets.slice(2).forEach((u) => { u.ships = 0; }); }); await wait(300);
+  L.fightPage.view(f.key); await until(() => L.fightPage.f3?.state.k >= 1, 60000);
+  { const fp = L.fightPage, end = () => $('#fight .fp-end'); await tap($('#fight .fp-hide'), { win }); check('Hide: the fight alone, the orders gone', fp.bare && !seen($('#fight .fp-join')) && !seen($('#fight .fp-side .d')) && seen($('#fight .fp-hide'))); me.fleets[0].ships = 3; L.speed = 1; await until(() => fp.quiet, 15000); L.speed = 0; await settle(); check('…back by itself when my fleets are gone', !fp.bare && seen($('#fight .fp-join')));
+    check('the page stays: they hold the field, and the keys to send more are there', fp.isOpen && !fp.over && end().textContent.startsWith('They hold the field') && seen($('#fight .fp-join')) && !$('#fight .fp-join').disabled && !seen($('#fight .fp-map')), end().textContent);
+    check('…the enemy is still to be seen', fp.f3.state.ships >= 20, `${fp.f3.state.ships}`); await sizes('waiting for more fleets');
+    await tap($('#fight .fp-join'), { win }); await settle(); const go = me.fleets.filter((u) => u.state === 'move' && u.order?.kind === 'fleet'); check('Join sends new ones at them', go.length >= 3 && !seen(end()), `${go.length}`);
+    go.forEach((u, i) => { u.x = f.x - 60; u.y = f.y + i * 10; }); L.speed = 1; await until(() => !fp.quiet && fightOf(g, fp.openKey), 10000); L.speed = 0; await settle();
+    check('…and the battle goes on, on the same page', fp.isOpen && !fp.over && fp.openKey !== f.key && fightOf(g, fp.openKey).units.some((u) => u.owner === ME) && seen($('#fight .fp-score')), `${f.key} ${fp.openKey}`);
+    fightOf(g, fp.openKey).units.forEach((u) => { if (u.owner === ME) u.ships = 2; }); L.speed = 1; await until(() => fp.quiet, 15000); L.speed = 0; foe.fleets.forEach((u) => { u.ships = 0; }); await until(() => fp.over, 5000); check('they leave too: now it is over, and says who won', fp.over === 'Defeat' && seen($('#fight .fp-map')), fp.over); fp.leave(); }
 
   section('a monster');
   await openGame('mode=chill');
@@ -178,8 +254,13 @@ try {
   check('its marker is over it', L.view.fightMarks.some((q) => q.key === f.key));
   await tapMap(L.view.fightMarks.find((q) => q.key === f.key)); await settle(); await tap(disc('view'), { win }); await until(() => L.fightPage.f3?.state.k >= 1, 60000);
   check('in 3D with its name', L.fightPage.f3?.state.ships > 40 && $('#fight .fp-name').textContent.length > 4, $('#fight .fp-name').textContent);
-  m.hp = 0.5; L.speed = 1; await until(() => L.fightPage.over, 15000); L.speed = 0;
-  check('beaten: it says so', L.fightPage.over === 'It is beaten', L.fightPage.over);
+  { const fp = L.fightPage; check('Chill has no points: Fortify, no Double', !!$('#fight .fp-items [data-id=fortify]') && !$('#fight .fp-items [data-id=double]'));
+    const in3 = fightOf(g, f.key).units; in3.forEach((u) => { u.ships = 2; }); L.speed = 1; await until(() => fp.quiet, 15000); L.speed = 0; check('my fleets beaten: the monster still stands, the page stays', fp.isOpen && !fp.over && /still stands/.test($('#fight .fp-end').textContent), $('#fight .fp-end').textContent);
+    const two = me.fleets.slice(3); two.forEach((u, i) => put(u, me.x + 40, me.y + i * 20, { state: 'hold', order: null })); await settle(); await tap($('#fight .fp-join'), { win }); await settle(); check('…Join sends the others', two.every((u) => u.order?.kind === 'monster' && u.order.id === m.id));
+    two.forEach((u) => { u.x = m.x - 60; u.y = m.y; }); L.speed = 1; await until(() => !fp.quiet, 10000); L.speed = 0; check('…and it goes on', !fp.over && two.some((u) => fightOf(g, f.key)?.units.includes(u)) && seen($('#fight .fp-score')) && !seen($('#fight .fp-end')), JSON.stringify([fp.over, me.fleets.map((u) => [u.state, u.ships, u.order?.kind])])); }
+  const got = me.treasures; m.hp = 0.5; L.speed = 1; await until(() => L.fightPage.over, 15000); L.speed = 0;
+  await wait(900); { const c = $('#fight .fp-prize'), d = c?.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; d && i < d.length; i += 4) if (d[i] > 120) n++;   // Phex: "win is the treasure or? so present it"
+    check('won: its treasure is the prize, drawn big, with how many I have', me.treasures === got + 1 && /'s treasure!$/.test(L.fightPage.over) && n > 800 && $('#fight .fp-end').textContent.includes(me.treasures > 1 ? `${me.treasures} treasures` : 'Your first treasure') && !seen($('#fight .fp-side')), `${$('#fight .fp-end').textContent} ${n}`); await sizes3('the prize'); }
   await tap($('#fight .fp-close'), { win }); check('✕ goes back', !L.fightPage.isOpen);
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
 frame?.remove();

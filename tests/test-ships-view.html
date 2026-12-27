@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: ships page on the engine</title>
+<!--
+  The ships page (games/ships.html) on the engine (docs/engine.md), with simulated touches in a phone-sized frame: the phone takes
+  the graphics memory and gives it back: the very same picture, polished metal, room and all, also for a ship kept for later;
+  Play all and Battle stand still meanwhile and go on; a slow phone gets fewer pixels, but not with the full model on show.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="ships page"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const s = () => frame.contentWindow.__ships, d = () => frame.contentDocument, el = (id) => d().getElementById(id), g = () => s().stage;
+const open = async (query, id) => { if (s()) s().stale = true; frame.src = `../games/ships.html?${query}`; return until(() => s() && !s().stale && s().ship === id && s().frames > 3, 90000); };
+const pick = async (set, id) => { await tap(d().querySelector(`#sets [data-set="${set}"]`)); if (s().wanted !== id) await tap(d().querySelector(`#fleet [data-ship="${id}"]`)); return until(() => s().ship === id, 90000); };
+const px = () => { const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 60; g().draw(); x.drawImage(el('gl'), 0, 0, 60, 60); return x.getImageData(0, 0, 60, 60).data; };
+const apart = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length, seen = (a) => a.reduce((n, v, i) => n + (i % 4 === 3 && v > 100), 0);
+let ext;
+const take = async () => { ext = g().three.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => g().lost, 3000); };
+const give = async () => { ext.restoreContext(); const ok = await until(() => !g().lost, 5000); await wait(300); return ok; };
+try {
+  section('the memory taken and given back');
+  check('a polished ship comes', await open('ship=relic-dart&px=1', 'relic-dart') && s().mirrors === 'studio', s()?.error);
+  await tap(el('spin')); await tap(el('lights')); await wait(200); // it stands still, without the running light: the same picture every frame
+  const polished = px(), f = s().frames; check('it is in the picture', seen(polished) > 100, seen(polished));
+  await take(); const f0 = s().frames; await wait(700);
+  check('taken: nothing is drawn, and it says why', s().frames === f0 && !!d().querySelector('[data-engine="lost"]'), `${f} ${f0} ${s().frames}`);
+  check('given back: it goes on', await give() && await until(() => s().frames > f0 + 2, 10000) && !d().querySelector('[data-engine="lost"]'));
+  { const n = apart(polished, px()); check('... with the very same picture, what the metal mirrors too', n < 0.5, n.toFixed(2)); }
+
+  check('a ship that mirrors the plain room comes', await pick('orb', 'orb-dart') && s().mirrors === 'room', `${s().ship} ${s().mirrors} ${s().error}`); await wait(200);
+  { const room = px(); await take(); await give(); const n = apart(room, px()); check('... it is the same after the memory was gone too', seen(room) > 100 && n < 0.5, `${seen(room)} ${n.toFixed(2)}`); }
+  check('the first one, kept for later meanwhile, comes back', await pick('relic', 'relic-dart')); await wait(200);
+  { const n = apart(polished, px()); check('... as polished as before', n < 0.5, n.toFixed(2)); }
+
+  section('Battle and Play all wait');
+  await tap(el('fight')); check('a fight is on', await until(() => s().battle?.data.shots[0] > 0, 60000), s().error);
+  { await take(); const b = s().battle.data, was = [...b.hp, ...b.shots].join(); await wait(700); check('it stands while the memory is gone', [...b.hp, ...b.shots].join() === was);
+    const shots = b.shots[0] + b.shots[1]; check('... and goes on', await give() && await until(() => b.shots[0] + b.shots[1] > shots, 60000)); }
+  await tap(el('fight')); check('Play all opens', await open('ship=frigate&px=1&tour=1&tourSecs=8', 'frigate') && await until(() => s().tourPhase === 'stand', 30000), s().tourPhase);
+  { const at = performance.now(); await take(); const into = frame.contentWindow.performance.now() - s().shownAt; await wait(1500); await give(); const away = performance.now() - at, now = frame.contentWindow.performance.now() - s().shownAt;
+    check('the time away does not count: the ship keeps its whole turn', s().ship === 'frigate' && now - into < away - 1200, `${Math.round(into)} -> ${Math.round(now)}, away ${Math.round(away)} ms`); }
+
+  section('a slow phone');
+  check('the page opens with the pixels of the screen', await open('ship=dusk-dart', 'dusk-dart') && g().pixels === Math.min(2, Math.max(0.5, devicePixelRatio)), g().pixels);
+  g().stop(); // the page's own frames would count too
+  { const step = async (n) => { for (let i = 0; i < n; i++) g().judge(40); }; await step(600); check('fewer pixels, not under 0.8', g().pixels === 0.8, g().pixels); check('... the canvas has them', el('gl').width === Math.floor(g().width * 0.8), `${el('gl').width} ${g().width}`); }
+  { let asked = 0; g().judge = () => { asked++; }; g().start(); check('its frames count', await until(() => asked > 3, 10000), asked);
+    await tap(el('full')); check('the full model comes', await until(() => s().detail?.full, 90000), s().error); await wait(200); asked = 0; const n = s().frames; await until(() => s().frames > n + 5, 20000);
+    check('it is there to be looked at closely: its frames do not count', asked === 0, asked); }
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>

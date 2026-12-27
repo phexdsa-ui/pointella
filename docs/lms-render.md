@@ -9,7 +9,7 @@ nothing for them.
 | --- | --- | --- |
 | Server | `live` | the OVH server ([lms-vps.md](lms-vps.md)); `pointella-lms` on Render as the fallback (`render.yaml`) |
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
-| App | `live` | release `lms` (`pointella-lms.apk`) |
+| App | `live` | release `lms` (`pointella-lms.apk`); the battle simulator's own app follows `main` (release `battle-sim`) |
 | Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |
 | Newest page | `main` | `games/lms.html?dev` (plays on the dev server), `games/lms.html?galaxy` (the galaxy on the dev server; the released game's Chill opens the galaxy on the live server), and the test pages |
 
@@ -118,7 +118,7 @@ phexdsa-ui.github.io and the app may connect; other origins go in `ORIGINS`
 - 750 free instance hours a month for the whole workspace: one service always
   on fits, two don't. Both sleep when nobody is on; don't keep them awake.
   When the hours are used up, both stop until the next month.
-- No persistent disk. The server writes nothing and keeps matches in memory;
+- No persistent disk. The server writes nothing there (no `DATA_DIR`, [lms/people.md](lms/people.md)) and keeps matches in memory;
   over a restart the phones carry them (the takeover, above).
 - 512 MB RAM, 0.1 CPU. Measured 2026-12-15: 50 a team at full speed, 100 a
   team at 12.6 of 20 ticks a second, so `MAX_SEATS` is 200.

@@ -36,10 +36,12 @@ Everything below except the idea is a choice made while building, for Phex to co
 - Places across the track are x to the right and y up, inside an ellipse. The track may turn about itself (`rolls`), the
   camera turns with it, so steering stays the same.
 - Rivals and everything along the way are light models (a ship 50 to 120 KB). Your own ship starts as one, and is
-  swapped for the ships page's model (1 to 10 MB) when that has come; `?hero=0` leaves it out.
+  swapped for the ships page's model (1 to 10 MB) when that has come, with its highlight dots in your colour (Phex: "player dots disappear after loading"); `?hero=0` leaves it out.
 - The music is the `rift` loop ([music.md](music.md)). The page keeps your ship, colour, best time and the rivals' step on the
   device (`pointella.race`).
-- `?fleet=`, `?colour=`, `?laps=`, `?seed=`, `?px=1` (fewer pixels), `?voice=0`, `?music=0`, `?auto=1` (it flies by itself).
+- `?fleet=`, `?colour=`, `?laps=`, `?seed=`, `?px=1` (fewer pixels, and fixed), `?voice=0`, `?music=0`, `?auto=1` (it flies by itself).
+- It runs on our engine ([engine.md](engine.md)): fewer pixels on a phone too slow for a race, and the race stands while the phone has taken
+  the graphics memory away, then goes on.
 - The frames a second are top left (`ui/fps.js`). Hidden, the page waits and says so.
 - On the site only: the ships' models are not in the Pointella app.
 - Tests: `tests/test-race.html`. How it feels and how fast it is, only a phone can say.
@@ -47,3 +49,7 @@ Everything below except the idea is a choice made while building, for Phex to co
 ## Later, if wanted
 
 More courses, a ghost of your best race, weapons, a place in Last Man Standing's Aerie, racing online.
+
+## Its app
+
+It is an Android app of its own too, Pointella Racer: [game-apps.md](game-apps.md).

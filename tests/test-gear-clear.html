@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: weapons stay out of the body test</title>
+<!--
+  What the hand holds never goes through the body (src/chars/gear/clear.js, docs/gear.md "Never through the head"):
+  every character with every thing they can hold, in moves that bring the fist to the head or the hip, sixty
+  pictures a second. The pages that show it: test-gear-clear-play.html.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks } from './test-touch.js';
+import { GEAR, canDress, gearFor } from '../src/chars/gear/gear.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { createOutfit } from '../src/chars/gear/wear.js';
+import { createActor, showPose, SHOWS, clip } from '../src/chars/moves/play.js';
+import { loadMore, morePose } from '../src/chars/moves/load-more.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const IN = 0.15; // deeper than this is through it, not a touch (a character is about 10 tall)
+const RAISED = ['punch', 'block', 'hit', 'boxing', 'salute', 'joy'], fmt = (o) => Object.entries(o).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ');
+// a move played through at 60 pictures a second: the share of pictures with the piece in each part of the body
+function play(c, move, off) {
+  const K = c.outfit.clear, n = Math.round((move in SHOWS ? SHOWS[move].secs ?? 1 : clip(move).secs) * 60) + 20, in_ = { head: 0, body: 0, limb: 0, floor: 0 }; let far = 0, jump = 0, last = null;
+  K.off = off; c.outfit.tick(0);
+  for (let i = 0; i < n; i++) {
+    const S = move in SHOWS ? showPose(move, i / 60) : morePose(move, i / 60);
+    c.actor.apply(S.pose, { fist: S.fist }); c.actor.grip('R'); if (i === 0) c.outfit.tick(0); c.outfit.tick(10 + i / 60);
+    const m = K.measure(); for (const k in in_) if (m[k] > IN) in_[k] += 1 / n; far = Math.max(far, K.turned, K.swung);
+    if (last !== null) jump = Math.max(jump, Math.abs(K.turned - last)); last = K.turned;
+  }
+  K.off = false; return { in: in_, far, jump };
+}
+try {
+  await loadMore();
+  section('every character, every thing in the hand');
+  const scene = new THREE.Scene();
+  for (const who of Object.keys(RIGGED).filter((id) => canDress(id) && RIGGED[id].texture)) {
+    const c = await buildTextured(scene, who, { step: async () => {} }); c.outfit = createOutfit(c, who); c.actor = createActor(c);
+    for (const id of gearFor(who).filter((g) => GEAR[g].slot === 'hand')) {
+      await c.outfit.set({ gear: [id] }); const was = { head: 0, body: 0, limb: 0, floor: 0 }, now = { ...was }; let jump = 0, far = 0;
+      for (const m of RAISED) { const a = play(c, m, true), b = play(c, m, false); for (const k in was) { was[k] += a.in[k] / RAISED.length; now[k] += b.in[k] / RAISED.length; } jump = Math.max(jump, b.jump); far = Math.max(far, b.far); }
+      const stiff = id !== 'lantern';
+      check(`${RIGGED[who].title}, ${GEAR[id].name}: out of the head${stiff ? ' (the moves alone put it there)' : ''}`, now.head < 0.01 && (!stiff || was.head > 0.02), `was ${fmt(was)}; now ${fmt(now)}`);
+      if (stiff) check('... and out of the body, the limbs and the ground', now.body < 0.01 && now.limb < 0.03 && now.floor < 0.01, fmt(now));
+      check('... no wrist turned past what a wrist can, no jump from one picture to the next', far < 1.25 && jump < 0.7, `${far.toFixed(2)} ${jump.toFixed(2)}`);
+    }
+    if (who === 'punk-man') {
+      await c.outfit.set({ gear: ['blade'] }); const hand = c.outfit.body.bones.R_Hand, S = morePose('boxing', 0.4), put = () => { c.actor.apply(S.pose, { fist: 1 }); c.actor.grip('R'); };
+      put(); c.outfit.tick(0); const q = hand.quaternion.clone(); for (let i = 0; i < 5; i++) c.outfit.tick(0);
+      check('a picture that stands: asked again and again, the hand stays where it is', hand.quaternion.angleTo(q) < 0.01, hand.quaternion.angleTo(q).toFixed(4));
+      const T = performance.now(); for (let i = 1; i < 200; i++) { put(); c.outfit.tick(20 + i / 60); } const all = performance.now() - T; check('it costs little: under 3 ms a picture with the pose, also without a graphics card', all / 199 < 3, (all / 199).toFixed(2));
+      await c.outfit.set({ gear: [] }); put(); const bare = hand.quaternion.clone(); c.outfit.tick(30); check('nothing in the hand: the move stays as recorded', hand.quaternion.equals(bare));
+    }
+    c.outfit.dispose(); c.model.material.map?.dispose(); c.model.material.dispose(); c.dispose?.(); scene.clear();
+  }
+} catch (e) { check('no exception', false, e.stack || e.message); }
+t.done();
+</script>

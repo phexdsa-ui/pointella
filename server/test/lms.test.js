@@ -2,6 +2,9 @@
 // sockets, then one over a real WebSocket.   cd server && npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import WebSocket from 'ws';
 import { createGame, rng, RULES } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
@@ -478,11 +481,23 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     ws.send(JSON.stringify({ t: 'go' }));
     await ticks;
     assert.deepEqual(got.slice(0, 2).map((m) => m.t), ['welcome', 'lobby']);
-    assert.deepEqual(await (await get('/health')).json(), { version: VERSION, matches: 1, people: 1, awake: 0 });
+    assert.deepEqual(await (await get('/health')).json(), { version: VERSION, matches: 1, people: 1, awake: 0, disk: false });
     assert.equal((await get('/reports')).status, 403, 'the reports want the tester code');
     assert.deepEqual(await (await get('/reports?code=1234')).json(), [], 'with it: the list');
     ws.close();
   } finally { await s.close(); }
+});
+
+test('/health says whether the server keeps its players, also when the disk does not open', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lms-')), lines = [], log = (l) => lines.push(l);
+  const disk = async (dataDir) => { const s = await startServer({ port: 0, dataDir, log }); try { return (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()).disk; } finally { await s.close(); } };
+  try {
+    assert.equal(await disk(join(dir, 'data')), true);
+    assert.ok(existsSync(join(dir, 'data', 'lms.db')) && lines.includes('[disk] backup made'));
+    writeFileSync(join(dir, 'file'), '');
+    assert.equal(await disk(join(dir, 'file')), false, 'the game runs on without');
+    assert.ok(lines.some((l) => l.startsWith('[disk] nothing is kept')));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the ships you picked: others hear them, only fleets of your own team, gone with your seat', async () => {

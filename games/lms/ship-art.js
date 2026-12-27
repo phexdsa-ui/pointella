@@ -3,11 +3,16 @@
 // tools/model-kit/game.mjs), drawn with plain WebGL2: seen from a slant while the map stays flat, lit from the upper
 // left, their glowing parts in the team colour. Three meshes a ship, the fewest triangles for the smallest.
 //
-//   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
+//   loadShipArt({ fleetsOnly })   starts loading (once); true when the ships are ready, false when they stay dots;
+//                          fleetsOnly: without the Rim's ships, buildings and beasts (the battle simulator)
 //   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
 //   shipArt.all            settles when all others are there too (they load after the motherships)
 //   shipArt.n, shipArt.of  how many of those are there, for a loading bar
 //   loadFleet(team, fleet) a picked fleet's nine; settles when they are there
+//   loadHigh(team, fleet, on)   its flagships and small ships six times finer, for the 3D fight's the Details slider (fight-3d.js; the map
+//                          never draws them); on(): after each. True when all eight came. src/ships/game-high/, only in the repo:
+//                          the site and the apps get them when they are asked for (docs/resources.md)
+//   highShip(k)            ship number k in that quality, or null
 //   shipOf(colour, fleet)  a team colour -> its mothership's number (TEAMS' order), -1 for any other colour; fleet: the one
 //                          its player picked (fleets.js), loaded the first time it is asked for, the team's usual one until then
 //   fleetThere(team, fleet)   that fleet's mothership is there (asks for it)
@@ -25,6 +30,7 @@
 import { FLAG_IDS, TEAMS } from './rules.js';
 import { FLEETS, TEAM_FLEETS, fleetOk } from './fleets.js';
 import { steady, steadyFetch } from '../../src/res/steady.js';
+import { keepFetch, repoRoot } from '../../src/res/keep.js';
 import { readLight } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
 
@@ -42,6 +48,7 @@ const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length, MOVES = Object.valu
 // the fleets a player can pick besides those four: nine each (mothership, flagships, Dart, Lance, Ward), each ship loaded the first time it is to be drawn
 const EXTRA = Object.keys(FLEETS).filter((id) => !FACTIONS.some((f) => f.id === id)), EXTRA0 = LIST.length, NINE = 1 + FLAG_IDS.length + TYPES3.length;
 for (const id of EXTRA) { const f = FLEETS[id]; LIST.push(f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet); }
+export const shipId = (k) => LIST[k] ?? null;   // its model's name (tests)
 const roleOf = (k) => (k < FLAGS0 ? 'ms' : k < FLEET0 ? 'flag' : k < RIM0 ? 'small' : k < BUILD0 ? 'rim' : k < EXTRA0 ? '' : (k - EXTRA0) % NINE === 0 ? 'ms' : (k - EXTRA0) % NINE <= FLAG_IDS.length ? 'flag' : 'small');
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
@@ -90,16 +97,34 @@ export async function loadFleet(team, fleet) {
   const e = fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;
   if (e >= 0) await Promise.all(Array.from({ length: NINE }, (_, i) => fetchShip(EXTRA0 + e * NINE + i)));
 }
+// the finer ones, one job a ship; one that did not come is asked for again the next time
+const high = new Map(), highJobs = new Map();
+export const highShip = (k) => high.get(k) ?? null;
+async function fetchHigh(k) {
+  const at = `${repoRoot(new URL('../../', import.meta.url).href)}src/ships/game-high/${LIST[k]}`;
+  const [mesh, skin] = await Promise.all(['bin', 'webp'].map(async (x) => { const r = await keepFetch(`${at}.${x}`); if (!r.ok) throw new Error(`${r.status} high ${LIST[k]}.${x}`); return x === 'bin' ? r.arrayBuffer() : r.blob(); }));
+  const url = URL.createObjectURL(skin); try { high.set(k, { ...readShip(mesh), picture: await pictureOf(url) }); } finally { URL.revokeObjectURL(url); }
+}
+export async function loadHigh(team, fleet, on = () => {}) {
+  const e = fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1, flags = FLAG_IDS.length;
+  const own = e >= 0 ? Array.from({ length: NINE - 1 }, (_, i) => EXTRA0 + e * NINE + 1 + i) : [...FLAG_IDS.map((_, i) => FLAGS0 + team * flags + i), ...TYPES3.map((_, i) => FLEET0 + team * TYPES3.length + i)];
+  const got = await Promise.all(own.map((k) => {
+    if (!highJobs.has(k)) highJobs.set(k, fetchHigh(k).then(() => true, (err) => { console.warn('ships:', err?.message ?? err); highJobs.delete(k); return false; }));
+    return highJobs.get(k).then((ok) => { on(); return ok; });
+  }));
+  return got.every(Boolean);
+}
 let loading = null;
-export function loadShipArt() {
+export function loadShipArt({ fleetsOnly = false } = {}) {
+  const to = fleetsOnly ? RIM0 : EXTRA0;
   return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
-    const there = (s) => { shipArt.n++; return s; }; shipArt.of = EXTRA0;
+    const there = (s) => { shipArt.n++; return s; }; shipArt.of = to;
     shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms).then(there)));
     // the others one by one as they come; one that does not load stays dots
-    shipArt.all = Promise.all(LIST.slice(FLAGS0, EXTRA0).map((id, i) =>
+    shipArt.all = Promise.all(LIST.slice(FLAGS0, to).map((id, i) =>
       load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e)).then(there)));
     return (shipArt.ready = true);
-  })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
+  })().catch((e) => { console.warn('ships:', e?.message ?? e); if (fleetsOnly) loading = null; return false; }));   // the simulator asks again with the next fight
 }
 
 const VS = `#version 300 es

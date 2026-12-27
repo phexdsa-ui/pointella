@@ -28,6 +28,7 @@
             radial-gradient(circle, rgba(64, 140, 255, 0.28) 1.1px, transparent 1.6px) 50% 0 / 14px 14px; }
   #head > div { max-width: 1080px; margin: 0 auto; box-sizing: border-box; padding: calc(18px + env(safe-area-inset-top)) 14px 16px;
             background: radial-gradient(60% 90% at 0 50%, var(--night-900) 30%, transparent); }
+  #full { float: right; width: 44px; height: 44px; padding: 0; }
   #head .brand { display: inline-block; vertical-align: middle; color: var(--fg); text-decoration: none; font: 400 clamp(28px, 8vw, 44px)/1.05 var(--font-display); }
   #head .brand small { display: block; margin-top: 4px; font: 400 11px/1.2 var(--font-text); color: var(--dim); }
   #tagline { margin: 10px 0 0; font-size: 16px; line-height: 1.45; color: var(--dim); max-width: 34em; }
@@ -175,13 +176,14 @@
            opacity: 0; pointer-events: none; z-index: -1; }
 </style>
 <header id="head"><div>
+  <button id="full" class="pt-key" data-ic="full" title="Fullscreen" aria-label="Fullscreen"></button>
   <a class="brand" href="#top"><span>Pointella</span><small id="version" title="The site's build: Pages build number, commit, when it was published">local copy</small></a>
   <p id="tagline"><b>Pointella</b> is a face made of dots. It follows your face, sings along with music
     and floats over the other apps on your Android phone. Its games, ships and characters are here too.</p>
 </div></header>
 <nav id="nav"><div class="in">
-  <span class="page"><button id="pageClose" class="pt-key" data-ic="close" title="Back to the start page" aria-label="Back to the start page"></button><b id="pageTitle"></b><a id="pageAlone"
-    class="pt-key" data-ic="full" target="_blank" title="Open this page on its own" aria-label="Open this page on its own"></a></span>
+  <span class="page"><button id="pageClose" class="pt-key" data-ic="close" title="Back to the start page" aria-label="Back to the start page"></button><b id="pageTitle"></b><button id="pageFull" class="pt-key" data-ic="full" title="Fullscreen" aria-label="Fullscreen"></button><a id="pageAlone"
+    class="pt-key" data-ic="alone" target="_blank" title="Open this page on its own" aria-label="Open this page on its own"></a></span>
   <div class="pt-tabs" id="tabs">
     <a class="pt-tab" href="#resources" data-section="resources" data-ic="models" aria-label="Resources"><span>Resources</span></a>
     <a class="pt-tab" href="#news-section" data-section="news-section" data-ic="news" aria-label="News"><span>News</span></a>
@@ -248,6 +250,7 @@ import { realErrors } from './tests/judge.js';
 import { checkFresh, freshButton } from './ui/fresh.js';
 import { viewKey, lit } from './ui/viewer.js';
 import { dotIcon, dotIcons } from './games/lms/icons.js';
+import { fullKey } from './games/lms/fullscreen.js';
 // The build under the name, so a new one is easy to spot (stamped by the Pages
 // workflow). Fetched fresh each time: a cached copy would show an old build.
 import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
@@ -312,11 +315,12 @@ function route() {
     peek(false);
     page.focus();
   } else if (root.classList.contains('open')) {
+    const kept = document.fullscreenElement === root; // full screen begun here stays, page after page
     root.classList.remove('open', 'peek');
     page?.remove(); // stops its camera and sound
     page = null;
     openedHere = false;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (document.fullscreenElement && !kept) document.exitFullscreen().catch(() => {});
     // A menu link closed it: go to that section.
     if (location.hash === '#top') scrollTo(0, 0); else document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
@@ -337,6 +341,7 @@ function closePage() {
 
 addEventListener('hashchange', route);
 $('pageClose').onclick = closePage;
+for (const id of ['full', 'pageFull']) fullKey($(id), 'on');
 $('handle').onclick = () => peek(true);
 // A tap on the page (focus moves into the frame) hides the menu again.
 addEventListener('blur', () => { if (root.classList.contains('open')) setTimeout(() => peek(false), 0); });

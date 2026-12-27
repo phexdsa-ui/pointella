@@ -16,7 +16,7 @@
 //   o3.progress               { k: 0..1 (by weight: a head 5, a ship 3, the library 1), done: everything asked is ready
 //                             or failed, now: what loads now ('Marek', 'Cruiser'), n, of } for the start card's bar
 //   o3.head(who), o3.ship(id) 'ready' | 'loading' | 'waiting' | 'failed' | 'none' (no textured model) | null (not asked)
-//   o3.draw({ ships, heads, W, H, dpr, dt })  one frame on the one canvas: ships [{ key, ship, team (css colour or null),
+//   o3.draw({ ships, heads, W, H, dt })  one frame on the one canvas: ships [{ key, ship, team (css colour or null),
 //                             x, y, hd, len, alpha }] (screen px, heading in radians, length in px) over the stage, then
 //                             heads [{ who, line, talk: { talking, text, at, level, mouth }, frame, row, dim }] in their
 //                             portraits' spots (frame, row: DOMRects); returns { ships: keys drawn, heads: lines drawn }
@@ -34,25 +34,20 @@ export function createOpening3d({ host = document.body, after = null, base = '..
   let L = null, libP = null, failed = false;
   const heads = new Map(), ships = new Map(), state = { libs: 'no', heads: {}, ships: {}, renders: 0, shipRenders: 0 };
   let queue = [], busy = false, asked = '', gen = 0, total = 0, doneW = 0, partW = 0, now = '', n = 0, of = 0;   // gen: dispose() drops what was loading then
-  let sr = null, sCanvas = null, sScene = null, sCam = null, dimMesh = null, teamMat = new Map(), shipMat = null, shown = new Map(), drawn = false, plan = [];
+  let view = null, sr = null, sCanvas = null, sScene = null, sCam = null, dimMesh = null, teamMat = new Map(), shipMat = null, shown = new Map(), drawn = false, plan = [];
 
   function libs() {
     libP ??= Promise.all([import('three'), import('../../src/chars/cast/build-textured.js'), import('../../src/chars/skin.js'),
-      import('../../src/chars/talk.js'), import('../../src/ships/load-ship.js')])
-      .then(([THREE, tex, skin, talk, ship]) => { L = { THREE, ...tex, ...skin, ...talk, ...ship }; state.libs = 'ready'; return L; })
+      import('../../src/chars/talk.js'), import('../../src/ships/load-ship.js'), import('../../src/engine/stage.js'), import('../../src/engine/lights.js')])
+      .then(([THREE, tex, skin, talk, ship, stage, lights]) => { L = { THREE, ...tex, ...skin, ...talk, ...ship, ...stage, ...lights }; state.libs = 'ready'; return L; })
       .catch((e) => { failed = true; state.libs = 'failed'; state.error = String(e?.message ?? e); throw e; });
     state.libs = L ? 'ready' : 'loading';
     return libP;
   }
   const hasGl = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
 
-  function lights(THREE, scene) {
-    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
-    const k = new THREE.DirectionalLight(0xfff2e0, 2.4); k.position.set(-3, 6, 8); scene.add(k);
-    const r = new THREE.DirectionalLight(0x7fa2ff, 1.5); r.position.set(6, 3, -8); scene.add(r);
-  }
   async function loadHead(who) {
-    const T = L.THREE, scene = new T.Scene(); lights(T, scene);
+    const T = L.THREE, scene = L.light(new T.Scene(), 'people');
     const my = gen, c = await L.buildTextured(scene, who, { jaw: true, step: async (k) => { if (my === gen) partW = W.head * k; } });
     if (my !== gen) { c.dispose?.(); return; }
     const h = { who, scene, c, cam: new T.PerspectiveCamera(HEAD_VIEW.fov, 1, 0.1, 400), talkers: new Map(), clock: Math.random() * 9 };
@@ -83,20 +78,20 @@ export function createOpening3d({ host = document.body, after = null, base = '..
 
   // one WebGL canvas over the stage and the chat (under the start card and Skip): the ships first, then each chat line's
   // head in its portrait's spot (no copy back from the graphics chip: drawImage of a WebGL canvas stalls a phone)
-  function renderer(Wd, Hd, dpr) {
+  function renderer(Wd, Hd) {
     const T = L.THREE;
     if (!sr) {
       sCanvas = document.createElement('canvas'); sCanvas.className = 'op-3d'; sCanvas.hidden = true;
       if (after?.parentNode) after.after(sCanvas); else host?.prepend(sCanvas);
-      sr = new T.WebGLRenderer({ canvas: sCanvas, antialias: true, alpha: true }); sr.outputColorSpace = T.SRGBColorSpace; sr.setClearColor(0x000000, 0); sr.autoClear = false;
-      sScene = new T.Scene(); sScene.add(new T.HemisphereLight(0xdfe8ff, 0x2a1c26, 2.2));
+      // the engine's view (src/engine/, docs/engine.md): its size, fewer pixels on a slow phone, the picture back after lost memory; the
+      // opening's own loop draws it. While it is lost the scene goes on as on a phone without WebGL2 (draw() has drawn nothing).
+      view = L.createStage({ canvas: sCanvas, host: host ?? document.body, quiet: true }); view.fit(); sr = view.three; sr.setClearColor(0x000000, 0); sr.autoClear = false;
+      sScene = view.scene; sScene.add(new T.HemisphereLight(0xdfe8ff, 0x2a1c26, 2.2));
       const k = new T.DirectionalLight(0xfff2e0, 3.4); k.position.set(-0.4, 1, -0.5); sScene.add(k);
       const r = new T.DirectionalLight(0x7fa2ff, 1.2); r.position.set(0.6, 0.4, 0.8); sScene.add(r);
       sCam = new T.PerspectiveCamera(20, 1, 1, 1e5); sCam.up.set(0, 0, -1);
       dimMesh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x05070d, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })); dimMesh.renderOrder = 999; dimMesh.frustumCulled = false;
     }
-    if (sr.getPixelRatio() !== dpr) sr.setPixelRatio(dpr);
-    if (sCanvas.width !== Math.round(Wd * dpr) || sCanvas.height !== Math.round(Hd * dpr)) sr.setSize(Wd, Hd, false);
     // the ships: looking straight down from high up, a point (x, 0, y) of the ground is at the screen's (x, y) px
     const D = Hd / (2 * Math.tan(10 * Math.PI / 180));
     sCam.aspect = Wd / Hd; sCam.position.set(Wd / 2, D, Hd / 2); sCam.lookAt(Wd / 2, 0, Hd / 2); sCam.updateProjectionMatrix();
@@ -133,8 +128,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
   // ready a loaded model on the graphics chip while the start card shows: its shaders built and textures sent, so
   // its first frame in the scene does not stall (Phex: "some stuttering, switches nit smooth")
   function warm(kind, id) {
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-    renderer(Math.max(1, innerWidth), Math.max(1, innerHeight), dpr);
+    renderer(Math.max(1, innerWidth), Math.max(1, innerHeight)); if (view.lost) return;
     const send = (root) => root.traverse((o) => { for (const m of [o.material].flat()) for (const v of Object.values(m ?? {})) if (v?.isTexture) sr.initTexture(v); });
     if (kind === 'head') {
       const H = heads.get(id); if (!H) return;
@@ -153,6 +147,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
   const o3 = {
     get state() { return state; },
     get canvas() { return sCanvas; },
+    get stage() { return view; }, // tests
     get progress() {
       const done = !busy && !queue.length && (failed || state.libs === 'ready' || !total);
       return { k: done ? 1 : total ? Math.min(0.99, (doneW + partW) / total) : 0, done, now, n, of };
@@ -175,10 +170,13 @@ export function createOpening3d({ host = document.body, after = null, base = '..
     // one frame: ships [{ key, ship, team, x, y, hd, len, alpha }] (screen px) over the stage, then heads
     // [{ who, line, talk, frame: DOMRect of the portrait, row: DOMRect of its chat line, dim }] in the chat.
     // Returns { ships: the keys drawn (draw the rest in 2D), heads: the lines drawn }
-    draw({ ships: list = [], heads: hl = [], W: Wd, H: Hd, dpr, dt = 0 }) {
+    draw({ ships: list = [], heads: hl = [], W: Wd, H: Hd, dt = 0 }) {
       const out = { ships: new Set(), heads: new Set() };
       if (!L || (!list.length && !hl.length) || (!ships.size && !heads.size)) { o3.clear(); return out; }
-      const T = L.THREE, D = renderer(Wd, Hd, dpr);
+      const T = L.THREE, D = renderer(Wd, Hd);
+      if (view.lost) { o3.clear(); state.lastShips = []; return out; }
+      if (dt > 0) view.judge(dt * 1000);
+      const dpr = view.pixels;
       sr.setScissorTest(false); sr.setViewport(0, 0, Wd, Hd); sr.clear();
       if (list.length && ships.size) {
         const used = new Set();
@@ -196,7 +194,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
         const px = Math.max(1.2, Math.min(3, (list[0]?.len ?? 40) * 0.035)) * dpr;
         const uScale = px * D / (3.4 * 0.05), t = performance.now() / 1000;
         for (const m of [shipMat, ...[...teamMat.values()].map((x) => x.mat)]) if (m) { m.uniforms.uScale.value = uScale; m.uniforms.uTime.value = t; }
-        sr.render(sScene, sCam); state.shipRenders++;
+        view.draw(sScene, sCam); state.shipRenders++;
       }
       state.lastShips = [...out.ships];
       sr.setScissorTest(true);
@@ -209,7 +207,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
         sr.setScissor(f.left, Hd - f.bottom, f.width, f.height); sr.setViewport(f.left, Hd - f.bottom, f.width, f.height);
         H.c.highlights.material.uniforms.uScale.value = f.height * dpr / (2 * Math.tan(HEAD_VIEW.fov * Math.PI / 360));
         if (h.dim) { const c = H.cam; dimMesh.position.copy(c.position).add(c.getWorldDirection(new T.Vector3()).multiplyScalar(0.5)); dimMesh.quaternion.copy(c.quaternion); dimMesh.scale.setScalar(5); H.scene.add(dimMesh); }
-        sr.render(H.scene, H.cam);
+        view.draw(H.scene, H.cam);
         if (h.dim) H.scene.remove(dimMesh);
         out.heads.add(h.line); state.renders++;
       }
@@ -224,7 +222,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
       heads.clear(); ships.clear(); shown.clear(); teamMat.clear(); shipMat = null; asked = ''; queue = [];
       for (const k of Object.keys(state.heads)) delete state.heads[k];
       for (const k of Object.keys(state.ships)) delete state.ships[k];
-      if (sr) { sr.dispose(); sr.forceContextLoss(); sr = null; sCanvas.remove(); sCanvas = null; sScene = null; dimMesh = null; }
+      if (sr) { view.dispose(); sr.forceContextLoss(); view = sr = null; sCanvas.remove(); sCanvas = null; sScene = null; dimMesh = null; }
     },
   };
   return o3;

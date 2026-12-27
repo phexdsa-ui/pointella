@@ -1,88 +1,201 @@
 // The battle simulator's page (games/battle-sim.html, docs/lms/battles.md; Phex, 2026-12-25: "i need a battle simulator in the
-// aerie. duel to massbattle"): set two sides up, then watch the fight in 3D. Links: ?in=lms (from the Aerie: Close sends
+// aerie. duel to massbattle", "can we rander 4 factions"): set two to four sides up, then watch the fight in 3D. Links: ?in=lms (from the Aerie: Close sends
 // { sim: 'leave' }), ?team=0..3 &ships=<fleet> (yours), ?seed=, ?test (window.__sim, and the clock waits for it).
-import { FLAGS, RULES, TEAMS, TYPE_IDS, TYPES } from '../lms/rules.js';
+import { FLAGS, RULES, TEAMS } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
-import { dotIcon, dotIcons } from '../lms/icons.js';
+import { dotIcons } from '../lms/icons.js';
+import { createFps } from '../../ui/fps.js';
+import { VERSION } from '../../version.js';
 import { discLabel } from '../lms/hud.js';
-import { loadShipArt, shipArt } from '../lms/ship-art.js';
+import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
-import { clean, count, createBattle, FLAG_CHOICES, MAX_FLEETS, SIZES } from './battle.js';
+import { fullKey } from '../lms/fullscreen.js';
+import { apart, clean, count, createBattle, FLAG_CHOICES, HP, HP_MAX, MAX_N, MAX_SIDES, MIXES, resize, SIZES } from './battle.js';
+import { createShotEditor } from './shot-editor.js';
+import { resultBoard } from './result.js';
+import { createSlider, logScale } from './slider.js';
+import { EFFECTS } from '../lms/fight-extra.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TEST = q.has('test'), KEEP = 'lms.sim', STEP = 0.05;
 const ALL = TEAMS.flatMap((_, team) => TEAM_FLEETS[team].map((ships) => ({ team, ships })));
-const FIRST = [{ team: 0, ships: 'gravity', flag: 'mix', n: SIZES[1].n }, { team: 2, ships: 'dice', flag: 'mix', n: SIZES[1].n }];
+const FIRST = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']].map(([team, ships]) => ({ team, ships, flag: 'mix', mix: 'mixed', n: { dart: 1, lance: 1, ward: 1 } }));
 
-let sides = FIRST;
-try { const had = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(had) && had.length === 2) sides = had; } catch { /* none, or a broken one */ }
-if (q.has('team')) sides = [{ ...sides[0], team: Number(q.get('team')), ships: q.get('ships') }, sides[1]];
-sides = sides.map((s, i) => clean(s, FIRST[i]));
-if (sides[0].team === sides[1].team) sides[1] = clean({ ...sides[1], team: (sides[0].team + 2) % 4, ships: null }, FIRST[1]);
-const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(sides)); } catch { /* private mode */ } };
+let sides = FIRST.slice(0, 2);
+try { const had = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(had) && had.length >= 2 && had.length <= MAX_SIDES) sides = had; } catch { /* none, or a broken one */ }
+if (q.has('team')) sides = [{ ...sides[0], team: Number(q.get('team')), ships: q.get('ships') }, ...sides.slice(1)];
+const tidy = () => { sides = apart(sides.map((s, i) => clean(s, FIRST[i]))); };
+let at = -1; tidy();   // at: the side whose page is open, -1: none
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }, had = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-// ---------- setting up ----------
-const sizeOf = () => SIZES.find((z) => sides.every((s) => count(s) === count(z)))?.id ?? null;
-for (const z of SIZES) { const b = document.createElement('button'); b.dataset.size = z.id; b.textContent = z.name; b.title = `${count(z)} fleet${count(z) > 1 ? 's' : ''} a side`; b.addEventListener('click', () => { for (const s of sides) s.n = { ...z.n }; paint(); }); $('sizes').append(b); }
-sides.forEach((_, i) => {
-  const el = document.createElement('section'); el.className = 'side'; el.dataset.side = i;
-  el.innerHTML = `<b class="who">${i ? 'Rival' : 'You'}</b><div class="pic"><img alt=""><button class="prev" data-ic="back" title="Other ships" aria-label="Other ships, back"></button><button class="next" data-ic="next" title="Other ships" aria-label="Other ships, next"></button></div><span class="name"></span>
-  ${TYPE_IDS.map((t) => `<div class="step" data-type="${t}"><button class="pt-disc less" title="Fewer ${TYPES[t].name}" aria-label="Fewer ${TYPES[t].name}" data-ic="lower"></button><span class="v" title="${TYPES[t].name}"><i class="ti" data-ic="${t}"></i><span class="n"></span></span><button class="pt-disc plus" title="More ${TYPES[t].name}" aria-label="More ${TYPES[t].name}" data-ic="raise"></button></div>`).join('')}
-  <button class="flagk"><i class="ti"></i><span></span></button><span class="sum"></span>`;
-  const turn = (d) => { let k = ALL.findIndex((a) => a.team === sides[i].team && a.ships === sides[i].ships); do k = (k + d + ALL.length) % ALL.length; while (ALL[k].team === sides[1 - i].team); Object.assign(sides[i], ALL[k]); paint(); };
-  el.querySelector('.prev').addEventListener('click', () => turn(-1)); el.querySelector('.next').addEventListener('click', () => turn(1));
-  for (const st of el.querySelectorAll('.step')) for (const [c, d] of [['less', -1], ['plus', 1]]) st.querySelector(`.${c}`).addEventListener('click', () => { sides[i].n[st.dataset.type] += d; paint(); });
-  el.querySelector('.flagk').addEventListener('click', () => { sides[i].flag = FLAG_CHOICES[(FLAG_CHOICES.indexOf(sides[i].flag) + 1) % FLAG_CHOICES.length]; paint(); });
-  $('sides').append(el);
-});
-function paint() {
-  sides = sides.map((s, i) => clean(s, FIRST[i])); keep(); const size = sizeOf();
-  for (const b of $('sizes').children) { b.classList.toggle('on', b.dataset.size === size); b.setAttribute('aria-pressed', b.dataset.size === size); }
-  sides.forEach((s, i) => {
-    const el = $('sides').children[i], n = count(s), src = new URL(`../lms/factions/${fleetPicture(s.team, s.ships)}`, import.meta.url).href, img = el.querySelector('img');
-    el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; el.querySelector('.name').textContent = FLEETS[s.ships].name;
-    for (const st of el.querySelectorAll('.step')) { const v = s.n[st.dataset.type]; st.querySelector('.n').textContent = v; st.querySelector('.less').disabled = v < 1 || n < 2; st.querySelector('.plus').disabled = n >= MAX_FLEETS; }
-    const f = el.querySelector('.flagk'); dotIcon(f.querySelector('.ti'), s.flag === 'mix' ? 'modifier' : s.flag); f.querySelector('span').textContent = s.flag === 'mix' ? 'All flagships' : FLAGS[s.flag].name; f.title = s.flag === 'mix' ? 'Each fleet another flagship' : FLAGS[s.flag].about;
-    el.querySelector('.sum').textContent = `${n} fleet${n > 1 ? 's' : ''}, ${n * RULES.cap} ships`;
+// ---------- setting up (Phex, 2026-12-26, on the page before: "thats too overloaded"): four slots, one slider for all, a page for each side ----------
+const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer';
+let hp = 10; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
+// Finer ships, 0 to 100: up to ALL_BIG more and more of the flagships, from there on of the others too, half of them at HALF
+const ALL_BIG = 33, HALF = 66;
+let fine = ALL_BIG; { const v = had(FINE_KEEP); if (v != null && v >= 0 && v <= 100) fine = Math.round(v); }
+const details = () => ({ flags: Math.min(1, fine / ALL_BIG), ships: fine <= ALL_BIG ? 0 : fine <= HALF ? (fine - ALL_BIG) / (HALF - ALL_BIG) / 2 : 0.5 + (fine - HALF) / (100 - HALF) / 2 });
+const fineText = () => { const d = details(), pc = (v) => `${Math.round(v * 100)}%`; return !fine ? 'None' : fine < ALL_BIG ? `${pc(d.flags)} of the big ones` : fine === ALL_BIG ? 'All big ones' : fine === 100 ? 'All' : `All big, ${pc(d.ships)} of the rest`; };
+
+const pictureOf = (team, ships) => new URL(`../lms/factions/${fleetPicture(team, ships)}`, import.meta.url).href;
+function button(cls, html, run, title = '') { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.addEventListener('click', () => { run(b); paint(); }); return b; }
+const lit = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+// All factions (Phex, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "add a whole faction switch to the first side in each
+// selection", "all factions means i.e. Orb + Reef + Gravity"): each side has its own switch in its slot, on: it flies all three factions of its colour; looks only, off to begin with (choice)
+const whole = (team) => !!sides.find((s) => s.team === team)?.whole, allWhole = (on) => sides.every((s) => s.whole === on);
+const wings = (s) => (s.whole ? [s.ships, ...TEAM_FLEETS[s.team].filter((q) => q !== s.ships)] : [s.ships]), nameOf = (s) => wings(s).map((q) => FLEETS[q].name).join(' + ');   // whose ships it flies
+const whoIs = (i) => (!i ? 'You' : sides.length > 2 ? `Rival ${i}` : 'Rival'), fleets = (n) => `${n} fleet${n > 1 ? 's' : ''}`;
+const scale = logScale(SIZES.at(-1).v);
+
+// how many fleets: −10 −1 the number +1 +10 over the slider with the sizes; the same card for all sides and on a side's page
+function howMany(box, { of, label }) {   // of(): the sides it sets
+  const step = document.createElement('div'), n = document.createElement('b'), sub = document.createElement('p'), set = (f) => { for (const s of of()) resize(s, f(count(s))); }; step.className = 'st'; sub.className = 'sub';
+  for (const d of [-10, -1, 0, 1, 10]) step.append(d ? button(`by${d}`, `${d < 0 ? '−' : '+'}${Math.abs(d)}`, () => set((k) => k + d), `${Math.abs(d)} ${d < 0 ? 'fewer' : 'more'}`) : n);
+  const s = createSlider({ label, marks: SIZES.map((z) => ({ ...z, top: z.v })), ...scale, onInput: (v) => { set(() => v); paint(); } });
+  box.append(step, sub, s.el, s.words);
+  return (text) => {
+    const k = of().map(count), lo = Math.min(...k), hi = Math.max(...k); n.textContent = lo === hi ? hi : `${lo} to ${hi}`; n.classList.toggle('two', lo !== hi); sub.textContent = lo === hi ? text : 'Move it: all sides the same again'; s.set(lo === hi ? hi : Math.sqrt(lo * hi));
+    for (const [d, off] of [[-10, hi <= 1], [-1, hi <= 1], [1, lo >= MAX_N], [10, lo >= MAX_N]]) step.querySelector(`.by${d}`).disabled = off;
+  };
+}
+const paintAll = howMany($('all'), { of: () => sides, label: 'Fleets on every side' }), paintOne = howMany($('one'), { of: () => [sides[Math.max(0, at)]], label: 'Fleets of this side' });
+
+// the slots: as many sides as are filled (Phex: "number is simply defined by filling the slot")
+let slots = [];
+function cards() {
+  slots = sides.map((_, i) => {
+    const el = document.createElement('div'); el.className = 'slot'; el.dataset.side = i;
+    const open = button('open', '<span class="who"></span><img alt=""><span class="name"></span>', () => page(i)), s = createSlider({ label: 'Fleets', ...scale, onInput: (v) => { resize(sides[i], v); paint(); } }), k = Object.assign(document.createElement('b'), { className: 'k' }), row = document.createElement('div'); row.className = 'q'; row.append(s.el, k);
+    const crew = button('crew', '<i class="disc"><i class="ti" data-ic="group"></i></i>All<br>factions', () => { sides[i].whole = !sides[i].whole; }, 'All factions: this side flies all three of its colour together, and a mothership leads them'); el.append(open, crew, row); if (i && sides.length > 2) { const x = button('out', '<i class="ti" data-ic="close"></i>', () => { sides.splice(i, 1); tidy(); cards(); }, 'Take this side out'); el.append(x); }
+    return { el, open, crew, s, k };
   });
+  const free = Array.from({ length: MAX_SIDES - sides.length }, () => button('slot add', '<span class="plus">+</span>Add a side', () => {   // a colour nobody flies yet, as many fleets as you
+    const a = FIRST.find((f) => !sides.some((s) => s.team === f.team)); sides.push(resize({ ...a }, count(sides[0]))); tidy(); cards();
+  }));
+  $('slots').replaceChildren(...slots.map((q) => q.el), ...free); dotIcons($('slots'));
+}
+
+// a side's own page: its faction, how many, what flies, its flagships
+function page(i) { at = i; $('main').hidden = i >= 0; $('page').hidden = i < 0; options(false); if (i >= 0) { paint(); $('page').scrollTop = $('set').scrollTop = 0; toFaction(); } }
+$('back').addEventListener('click', () => { page(-1); paint(); });
+for (const a of ALL) {   // a strip to scroll; one in another side's colour: that side takes yours in exchange
+  const b = button('fac', `<img alt="" src="${pictureOf(a.team, a.ships)}"><span>${FLEETS[a.ships].name}</span>`, () => { const o = sides.find((s, i) => i !== at && s.team === a.team), was = { team: sides[at].team, ships: sides[at].ships }; if (o) Object.assign(o, was); Object.assign(sides[at], a); toFaction(true); }, `${FLEETS[a.ships].name}, ${TEAMS[a.team].name}`);
+  b.style.setProperty('--c', TEAMS[a.team].color); b.dataset.team = a.team; b.dataset.ships = a.ships; $('facs').append(b);
+}
+function toFaction(smooth = false) { if (at < 0) return; const b = $('facs').querySelector(`[data-team="${sides[at].team}"][data-ships="${sides[at].ships}"]`), box = $('facs'); box.scrollTo({ left: b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' }); }
+const choice = (box, icon, word, run, title) => { const b = button('pick', `<i class="pt-disc"><i class="ti" data-ic="${icon}"></i></i>${word}`, run, title); $(box).append(b); return b; };
+for (const m of MIXES) choice('mixes', m.icon, m.name, () => { sides[at].mix = m.id; resize(sides[at], count(sides[at])); }, m.id === 'mixed' ? 'As many of each type' : `All fleets: ${m.name}`).dataset.mix = m.id;
+for (const f of FLAG_CHOICES) choice('flags', f === 'mix' ? 'modifier' : f, f === 'mix' ? 'All five' : FLAGS[f].name, () => { sides[at].flag = f; }, f === 'mix' ? 'Each fleet another flagship' : FLAGS[f].about).dataset.flag = f;
+
+// Options: hit points and finer ships; in the fight its key Details opens what the fleets of all sides are made of, and finer ships
+const hpS = createSlider({ label: 'Hit points', marks: HP.map((v) => ({ v, word: `${v}x` })), ...logScale(HP_MAX), onInput: (v) => { hp = v; save(HP_KEEP, v); paintOptions(); } });
+const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG, 'All big'], [HALF, 'Half'], [100, 'All']].map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: setFine });
+$('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
+for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'All factions', 'Each side flies all three factions of its colour, and a mothership leads it']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; if (fine && fp.isOpen) finer(); }, title).dataset.crew = id;
+// Effects: the extra ones of the fight (../lms/fight-extra.js), a round switch each and one slider for all of them; kept on the device.
+// Choices: all on and Medium to begin with; only the simulator has them so far
+const FX_KEEP = 'lms.sim.fx', FX_AT = [[0, 'None'], [50, 'Medium'], [100, 'Max']], fxSet = { amount: 0.5, off: [] };
+try { const v = JSON.parse(had(FX_KEEP)); if (v?.amount >= 0 && v.amount <= 1) fxSet.amount = v.amount; if (Array.isArray(v?.off)) fxSet.off = EFFECTS.map((e) => e.id).filter((id) => v.off.includes(id)); } catch { /* as they come */ }
+const fxS = createSlider({ label: 'Effects', marks: FX_AT.map(([v, word]) => ({ v, word })), at: (v) => v / 100, of: (p) => Math.round(p * 100), onInput: (v) => { fxSet.amount = v / 100; paintEffects(); } });
+$('fxHow').append(fxS.el, fxS.words);
+for (const e of EFFECTS) { const pickOne = document.createElement('button'); pickOne.className = 'pick'; pickOne.dataset.fx = e.id; pickOne.title = e.about; pickOne.innerHTML = `<i class="pt-disc"><i class="ti" data-ic="${e.icon}"></i></i>${e.word}`; pickOne.addEventListener('click', () => { fxSet.off = fxSet.off.includes(e.id) ? fxSet.off.filter((id) => id !== e.id) : [...fxSet.off, e.id]; paintEffects(); }); $('fx').append(pickOne); }
+function paintEffects() {
+  save(FX_KEEP, JSON.stringify(fxSet)); const v = Math.round(fxSet.amount * 100); fxS.set(v); for (const p of $('fx').children) lit(p, !fxSet.off.includes(p.dataset.fx));
+  $('effects').classList.toggle('none', !v); $('fxN').textContent = FX_AT.find(([at]) => at === v)?.[1] ?? `${v}%`;
+}
+function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
+function effectsMenu(open) { if (open) options(false); $('effects').hidden = !open; paintEffects(); dials(); }
+addEventListener('pointerdown', (e) => { if (!$('effects').hidden && !e.target.closest('#effects, .fp-effects')) effectsMenu(false); }, true);   // a tap elsewhere shuts it
+function options(open, fight = false) { if (open) effectsMenu(false); $('options').hidden = !open; $('life').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
+function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
+function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, allWhole(b.dataset.crew === 'all')); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
+$('optKey').addEventListener('click', () => options($('options').hidden));
+addEventListener('pointerdown', (e) => { if (!$('options').hidden && !e.target.closest('#options, .fp-details, #optKey')) options(false); }, true);   // a tap elsewhere shuts it
+let asking = 0;
+async function finer() {   // the finer ships of the sides as they are now; the fight goes on with the light ones until they are here
+  const mine = ++asking, all = sides.flatMap((s) => wings(s).map((q) => [s.team, q])), of = all.length * 8, t0 = performance.now(); let n = 0; const say = () => { if (mine === asking && fine) hint(`Getting the finer ships, ${n} of ${of}`, 1500); }, late = setTimeout(say, 400);
+  const ok = (await Promise.all(all.map(([team, q]) => loadHigh(team, q, () => { n++; if (n < of && performance.now() - t0 > 400) say(); })))).every(Boolean); clearTimeout(late);
+  if (mine === asking && fine && !ok) hint('Some finer ships did not load. Are you online? The light ones fly for them', 4000);
+}
+
+function paint() {
+  tidy(); save(KEEP, JSON.stringify(sides)); if (slots.length !== sides.length) cards();
+  slots.forEach(({ el, open, crew, s: bar, k }, i) => {
+    const s = sides[i], n = count(s), src = pictureOf(s.team, s.ships), img = open.querySelector('img'), mix = s.mix === 'mixed' ? '' : `, ${MIXES.find((m) => m.id === s.mix).name}`;
+    el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; open.querySelector('.who').textContent = whoIs(i); open.querySelector('.name').textContent = nameOf(s) + mix; open.querySelector('.name').classList.toggle('all', s.whole); k.textContent = n; lit(crew, s.whole); k.classList.toggle('long', n > 999); bar.set(n);
+    open.title = `${whoIs(i)}: ${nameOf(s)}, ${fleets(n)}, ${n * RULES.cap} ships`; open.setAttribute('aria-label', open.title);
+  });
+  paintAll('fleets on every side'); paintOptions();
+  if (at < 0) return;
+  const me = sides[at], src = pictureOf(me.team, me.ships); $('page').style.setProperty('--c', TEAMS[me.team].color); $('page').dataset.side = at; $('whose').textContent = whoIs(at); if ($('hero').src !== src) $('hero').src = src; paintOne(`fleets of ${FLEETS[me.ships].name}`);
+  for (const b of $('facs').children) lit(b, Number(b.dataset.team) === me.team && b.dataset.ships === me.ships);
+  for (const b of $('mixes').children) lit(b, b.dataset.mix === me.mix); for (const b of $('flags').children) lit(b, b.dataset.flag === me.flag);
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-$('chance').addEventListener('click', () => {   // as many fleets as you, all else by chance
-  const n = { dart: 0, lance: 0, ward: 0 }; for (let k = count(sides[0]); k > 0; k--) n[pick(TYPE_IDS)]++;
-  sides[1] = { ...pick(ALL.filter((a) => a.team !== sides[0].team)), flag: pick(FLAG_CHOICES), n }; paint();
+$('chance').addEventListener('click', () => {   // the others by chance; how many each has and its switch stay as they are set
+  for (let i = 1; i < sides.length; i++) sides[i] = resize({ ...pick(ALL.filter((a) => !sides.slice(0, i).some((s) => s.team === a.team))), flag: pick(FLAG_CHOICES), mix: pick(MIXES).id, whole: sides[i].whole }, count(sides[i]));
+  paint();
 });
-$('swap').addEventListener('click', () => { sides.reverse(); paint(); });
 $('leave').hidden = !q.has('in'); $('leave').addEventListener('click', () => parent.postMessage({ sim: 'leave' }, location.origin));
-for (const [id, word] of [['chance', 'Random rival'], ['fightKey', 'Fight'], ['swap', 'Swap']]) discLabel($(id), word);
-dotIcons(document.body); paint();
+for (const [id, word] of [['chance', 'Random'], ['fightKey', 'Fight'], ['optKey', 'Options']]) discLabel($(id), word);
 
 // ---------- the fight ----------
-let b = null, seed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6), pace = 0.5, bank = 0, hintT = 0;
+let b = null; dotIcons(document.body); cards(); paint(); addEventListener('resize', () => toFaction());
+let seed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6), pace = 1, bank = 0, hintT = 0;
 const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLine').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('hintLine').hidden = true; }, ms); };
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
-  before: $('after'), ring, hint, game: () => b.g, me: () => 0, picked: () => [], name: (pid) => b.g.P(pid).name, title: 'Battle simulator',
-  fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
-  summary: (team) => { const i = b.sides.findIndex((s) => s.team === team); return i < 0 ? '' : `${b.left(i)} of ${b.of(i)} ships left`; },
+  before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
+  fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
+  board: (won) => {
+    const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
+    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T }) };
+  },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
     { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
+    { id: 'details', icon: 'modifier', label: 'Details', title: 'What a fleet is made of, and how many ships are finer ones, downloaded once', run: () => options($('options').hidden, true) },
+    { id: 'effects', icon: 'glow', label: 'Effects', title: 'Which extra effects there are, and how strong', run: () => effectsMenu($('effects').hidden) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
-  onLeave: () => { $('setup').hidden = false; },
+  views: [{ id: 'shots', icon: 'photo', label: 'Samples', title: 'Make camera samples: the shots Cinematic shows', run: () => { options(false); effectsMenu(false); shots.open(); } }],   // Phex: "i guess we need an editor to make camera samples"
+  onLeave: () => { shots.close(); options(false); effectsMenu(false); $('setup').hidden = false; },
 });
-fp.el.querySelector('.fp-slow').classList.add('lit');   // a duel is over in five seconds else
+const shots = createShotEditor({ fp, hint });
+fullKey($('full'));   // Phex: "lacking a full screen"; the fight has its own key for it
+// how fast it runs (Phex, 2026-12-25: "fps would help"): ui/fps.js, a tap opens the details
+const meter = document.createElement('div'); meter.className = 'fp-meter'; fp.el.append(meter);
+const fps = createFps({ into: meter, build: VERSION?.app ? `app build ${VERSION.build}` : undefined, info:   // the app's own number is written in when it is built (android/sim)
+  () => { const f = fp.f3; return f ? `${f.state.ships.toLocaleString('en')} ships${f.state.high ? ` · ${f.state.high} fine` : ''}\n${(f.stage.three.info.render.triangles / 1e6).toFixed(2)} M triangles` : ''; } });
+// the ships of the sides; the first time they come from the net (docs/resources.md): how far that is, on the screen
+async function ships(say = false) {
+  const t = say ? setInterval(() => { if (shipArt.n < shipArt.of) hint(`Getting the ships, ${shipArt.n} of ${shipArt.of}`, 1500); }, 500) : 0;
+  try { await loadShipArt({ fleetsOnly: true }); await shipArt.all; await Promise.all(sides.flatMap((s) => wings(s).map((q) => loadFleet(s.team, q)))); } finally { clearInterval(t); }
+  if (shipArt.ready || q.get('ships') === '0') return true;
+  hint('The ships did not load. Are you online? They come once, then it plays offline', 5000); return false;
+}
 async function start() {
   $('fightKey').disabled = true;
-  await loadShipArt(); await shipArt.all; $('fightKey').disabled = false;
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++); bank = 0; $('setup').hidden = true; await fp.view(b.key);
+  const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
 function tick(now) {
-  requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) return;
+  requestAnimationFrame(tick); const gap = now - last, dt = Math.min(0.1, gap / 1000) * pace; last = now; if (!fp.isOpen) { fps.pause(); return; }
+  const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
-  if (ready && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  fp.frame(dt, b.g.events.splice(0), gap);
+  if (ready && !shots.still && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
+  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else fp.frame(dt, b.g.events.splice(0), gap); shots.tick();
+  if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);
-if (TEST) window.__sim = { fp, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; } };
+
+// ---------- the app (android/sim): all ships at the first start, and the bubble when a newer build is out ----------
+if (window.Android && !q.has('in')) ships(true);
+let updLoad = null;
+const loadUpdate = () => (updLoad ??= import('../dice-update.js').then(({ startDiceUpdate }) => startDiceUpdate({ el: $('upd') })));   // it takes over the two below and reads what they kept
+window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
+window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
+if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
+window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
+if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };

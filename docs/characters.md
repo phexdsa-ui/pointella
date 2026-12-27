@@ -232,7 +232,7 @@ characters page, in the talking frame and the Face tool, and the story scene pic
 `games/rigged.html` (a card on the start page, "Rigged characters"): the
 warrior and the green-haired man live in dots, Phex: "i assumed an engine
 sample showing the character". A row of keys for who, tabs for the move (Idle, Look
-around, Swing), keys for the look, the tour and the sound, laid out as the viewer page of [ui-patterns.md](ui-patterns.md); drag to turn, the wheel zooms. It builds the dots in the
+around, Swing), keys for the look, the tour and the sound, laid out as the viewer page of [ui-patterns.md](ui-patterns.md); drag to turn, two fingers (or the wheel) zoom onto what is between them, up to the face, and move the picture while zoomed in; zoomed out the character is back in the middle, and the next one comes whole (choices). It builds the dots in the
 browser when it opens: the high poly's dots coloured from the four views,
 highlight lines from the clean mesh, the face lines, all tied to the rigged
 model; then every frame poses the skeleton, moves the dots on the CPU

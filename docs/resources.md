@@ -14,6 +14,8 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | --- | --- | --- |
 | Pointella | all pages and scripts, the faces, the singer's first song | the voice filter (Listen, 26 MB), the face tracking (Me, 19 MB), the two library songs (one at a time) |
 | Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; the commander's characters and gear, one at a time, when looked at |
+| Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
+| Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 93, 79 and 58 MB |
 | Dice, Tower | everything (1.4 MB) | nothing |
 
 - So the floater, the dice and a match work offline right after installing.
@@ -37,6 +39,8 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
   (`ResFiles.java`). A page or `VoiceModel` just reads its file and need not
   know. The first read downloads it into `files/res/<hash>`; the rest of its
   bundle follows in the background (`each: true`: only the file asked for).
+- **Pointella Assets** ([assets-app.md](assets-app.md)): with that app on the phone the files are kept there, once for all our apps; without it everything
+  here is as described.
 - **After an update** the app opens with the new list: files it does not name
   are deleted; on Wi-Fi the changed files of bundles in use come at once,
   otherwise when they are needed. *Choice made while building.*
@@ -75,6 +79,8 @@ site load them from the repo's main branch (`REPO` in `src/res/keep.js`), kept i
 
 - the light copies of the ships `offSite()` in `src/ships/ships.js` names: Thorn, Dusk, Orb, Aexes and by itself every fleet added later. The older
   fleets (Gravity, Terran, alien, dice, Rim) stay on the site: the game's opening flies some of them;
+- `src/ships/game-high/`: the finer ships of the 3D fight, for its Details slider ([lms/battles.md](lms/battles.md#the-battle-simulator)); the apps get
+  each from the release `res` when it is first asked for (the bundle `fine-ships`);
 - everything in `models-full/`: full-quality models ([ships.md](ships.md), "Light copies and full models").
 
 The released game in `/lms/` loads the light ships of its map (`src/*/game/`) and four big models, the ships of its opening. The other
@@ -101,8 +107,8 @@ update that changed only pages and scripts is one download of 1 to 2 MB with no
 install; a change to the Android part still needs the new APK. Same bubble, same
 tap: the app takes the set when it fits, else the APK.
 
-**What a build makes** (`android/tools/web-set.mjs`, for Pointella and Last Man
-Standing; the dice apps are 1.4 MB and stay as they are, *choice made while
+**What a build makes** (`android/tools/web-set.mjs`, for Pointella, Last Man
+Standing and Pointella Battle; the dice apps are 1.4 MB and stay as they are, *choice made while
 building*). Beside the APK in the same release:
 
 | File | What it is |

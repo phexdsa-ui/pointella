@@ -24,6 +24,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system
 header{display:flex;align-items:center;gap:8px;padding:6px 12px;max-width:720px;margin:0 auto;height:56px;position:sticky;top:0;z-index:3;background:rgba(5,7,15,.92);backdrop-filter:blur(6px)}
 h1{font:400 19px/1.05 Bungee,Fredoka,sans-serif;margin:0;margin-right:auto;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #count{font-size:15px;color:var(--dim)}
+@media(max-width:420px){h1{font-size:15px;white-space:normal}} /* four discs beside it: two short lines */
+@media(max-width:360px){header{gap:5px;padding:6px 8px}header .disc{width:38px;height:38px}h1{font-size:14px}}
 select,input,textarea{font:16px Fredoka,system-ui,sans-serif;color:var(--ink);background:var(--tray);border:2px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px}
 select{flex:1;appearance:none;background-image:radial-gradient(circle,var(--acc) 4px,transparent 5px);background-repeat:no-repeat;background-position:right 16px center;background-size:12px 12px;padding-right:38px}
 textarea{border-radius:18px;padding:10px 14px;width:100%;min-height:84px;resize:vertical}
@@ -270,7 +272,7 @@ main[hidden]{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head>
 <body>
-<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><img id="appIcon" alt="" hidden><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
+<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><img id="appIcon" alt="" hidden><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="full" aria-label="Fullscreen" hidden>⛶</button><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
 
 <main id="launcher">
  <div class="cards" id="cards"></div>
@@ -373,7 +375,12 @@ import {SHAPES as HEAD_SHAPES,headShape} from './head-shapes.js';
 import {startDiceUpdate} from './dice-update.js';
 import {createPlayfield} from './playfield.js';
 import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,FX_REST,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
-const envFor=r=>{const p=new THREE.PMREMGenerator(r),t=p.fromScene(new RoomEnvironment(),.04).texture;p.dispose();return t};
+import {createStage} from '../src/engine/stage.js';
+import {fullKey} from './lms/fullscreen.js';
+import {createSurroundings} from '../src/engine/surroundings.js';
+// The engine's views (src/engine/, docs/engine.md): the table, the still pictures, the workshop's die. Each has a room to mirror,
+// drawn anew when the phone took the graphics memory and gave it back.
+function viewOf(o){let around;const v=createStage({...o,onBack(){around.again();o.onBack?.()}});around=createSurroundings(v);v.scene.environment=around.get('room',()=>new RoomEnvironment(),.04);v.scene.environmentIntensity=.45;return v}
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -722,10 +729,11 @@ function materials(T){const key=tkey(T);return matCache[key]||(matCache[key]=mak
 
 // ---------- scene ----------
 const table=$('table');
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+table.prepend(document.createElement('canvas'));
+const view=viewOf({canvas:table.firstChild,host:table,cam:new THREE.PerspectiveCamera(12,1,1,400),pixels:new URLSearchParams(location.search).get('px'),onFrame:frame,onSize(){layout();dirty=true},onBack(){dirty=true}});
+const {three:renderer,scene,cam:camera}=view;let camTilt=0;
 renderer.localClippingEnabled=true;
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-table.prepend(renderer.domElement);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 // Phex: "can the selection be that fancy ring from the game modes?" and then "those marking circles are not those i meant ...
 // yellow and green ones about pairs": a selected die gets the same turning dotted ring the combos get (pairs, runs),
 // kept while it is selected, in the combos' yellow
@@ -735,8 +743,7 @@ function drawPicks(now){const want=new Set(rolling?[]:dice.filter(d=>!d.aside&&d
  want.forEach(d=>{let m=pickRings.get(d);
   if(!m){m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({map:ringTex,color:MOODC.wow,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.userData.t0=now;m.name='pickRing';scene.add(m);pickRings.set(d,m)}
   const t=(now-m.userData.t0)/1000,sc=d.S.R*2.5*(1+.06*Math.sin(t*5));m.scale.set(sc,sc,1);m.rotation.z=t*.6;m.position.set(d.body.position.x,.03,d.body.position.z);m.material.opacity=Math.min(1,t*4);dirty=true})}
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);let camTilt=0;
-scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));scene.environment=envFor(renderer);scene.environmentIntensity=.45;
+scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-4,14,5);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.32}));floorMesh.rotation.x=-Math.PI/2;floorMesh.receiveShadow=true;scene.add(floorMesh);
@@ -759,8 +766,8 @@ function fieldLevel(){let lv='off';try{lv=R().show.field||'off'}catch(e){}if(lv=
 // the field covers the floor the camera sees (y = 0), dots about 15 css px apart
 function fieldFit(W,H){const r=new THREE.Raycaster(),pl=new THREE.Plane(up,0),at=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
  const a=at(-1,1),b=at(1,1),c=at(-1,-1),d=at(1,-1),x0=Math.min(a.x,c.x),x1=Math.max(b.x,d.x),z0=Math.min(a.z,b.z),z1=Math.max(c.z,d.z),sp=15*(x1-x0)/W;
- const key=[x0,x1,z0,z1].map(v=>v.toFixed(2)).join();if(key===fieldKey)return;fieldKey=key;printKey='';
- field.resize({x0,y0:z0,x1,y1:z1,spacing:sp});fieldMat.uniforms.uPx.value=Math.min(devicePixelRatio,2)*1.3;fieldUpload()}
+ const key=[x0,x1,z0,z1].map(v=>v.toFixed(2)).join();fieldMat.uniforms.uPx.value=view.pixels*1.3;if(key===fieldKey)return;fieldKey=key;printKey='';
+ field.resize({x0,y0:z0,x1,y1:z1,spacing:sp});fieldUpload()}
 function fieldUpload(){const n=field.n,o=field.out;
  if(n!==fieldN){fieldN=n;['position','aCol','aLit','aAl'].forEach(k=>fieldGeo.deleteAttribute(k));
   ['position','aCol'].forEach(k=>fieldGeo.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*3),3)));['aLit','aAl'].forEach(k=>fieldGeo.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n),1)))}
@@ -1061,7 +1068,7 @@ let dockAt=0;function dockBand(H){let tray=96;try{tray=R().asideMax>0?96:0}catch
  const h=dk&&dk.offsetHeight?dk.offsetHeight-(open?ab.offsetHeight+6:0)+tray:($('roll')?.parentElement?.offsetHeight||44)+tray;dockAt=Math.round(Math.min(H*.5,h+20));return dockAt}
 function layout(){
  const W=table.clientWidth,H=table.clientHeight;if(!W||!H)return;
- renderer.setSize(W,H,false);camera.aspect=W/H;
+ view.fit();camera.aspect=W/H;
  // Phex: a die size, so many dice roll freely: smaller dice = a wider table under the same camera
  // Phex 2026-12-17 (a landscape phone, the head squeezed at the top): "guess we need another arrangement in landscape".
  // On a wide table the tower game turns its view a quarter: the head sits on the left and spits its dice to the
@@ -1249,8 +1256,9 @@ function squareStep(now){const ease=t=>1-Math.pow(1-t,3);squaring=squaring.filte
 
 // ---------- loop ----------
 let last=performance.now();
-function frame(now){
- try{frameStep(now)}catch(e){window.__diceErr=String(e&&e.stack||e);console.error("dice frame: "+window.__diceErr)}finally{requestAnimationFrame(frame)}}
+function frame(now,gap){
+ if(rolling)view.judge(gap);   // only while dice roll: a still table draws nothing
+ try{frameStep(now)}catch(e){window.__diceErr=String(e&&e.stack||e);console.error("dice frame: "+window.__diceErr)}}
 function frameStep(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(rolling){world.step(1/120,dt,10);rollTime+=dt;
@@ -1267,12 +1275,12 @@ function frameStep(now){
  fieldStep(dt);
  fxStep(now,dt);
  drawPicks(now);
- if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false;placeMarks()}
+ if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});view.draw();dirty=false;placeMarks()}
  }
 
 // ---------- still pictures (aside tray, lists) ----------
-const shot=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});shot.setSize(176,176,false);
-const shotScene=new THREE.Scene();shotScene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));shotScene.environment=envFor(shot);shotScene.environmentIntensity=.45;
+const shotView=viewOf({canvas:document.createElement('canvas'),host:document.body,quiet:true,options:{preserveDrawingBuffer:true}}),{three:shot,scene:shotScene}=shotView;shot.setSize(176,176,false);   // never fitted: its size stays
+shotScene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));
 const shotSun=new THREE.DirectionalLight(0xffffff,2.2);shotSun.position.set(-4,14,5);shotScene.add(shotSun);
 const shotCam=new THREE.PerspectiveCamera(30,1,.1,50);shotCam.position.set(.95,2.3,1.55);shotCam.lookAt(0,0,0);
 const shotMesh=new THREE.Mesh();shotScene.add(shotMesh);
@@ -1286,7 +1294,7 @@ function picture(T,quat,thId,cam=shotCam){const S=shape(T.shape),temp=thId&&thId
  shot.render(shotScene,cam);const url=shot.domElement.toDataURL();if(temp)disposeMats(temp);return url}
 function pictureWith(T,m){const S=shape(T.shape);dress(shotMesh,null);shotMesh.geometry=S.geo;shotMesh.material=m;shotMesh.scale.setScalar(Math.min(1.15,.87/S.R));const F=S.faces[S.faces.length-1];shotMesh.quaternion.setFromAxisAngle(up,.35).multiply(new THREE.Quaternion().setFromUnitVectors(F.n,down));shot.render(shotScene,shotCam);return shot.domElement.toDataURL()}
 const prevCache={};
-const preview=(T,id)=>{const k=tkey(T,id);return prevCache[k]||(prevCache[k]=picture(T,null,id))};
+const preview=(T,id)=>{const k=tkey(T,id);if(prevCache[k])return prevCache[k];const url=picture(T,null,id);if(!shotView.lost)prevCache[k]=url;return url};
 
 function trayDie(d){const b=document.createElement('button');b.className='die';const im=new Image();im.alt='';im.src=d.pic;b.appendChild(im);
  b.setAttribute('aria-label',faceLabel(valueOf(d))+' on the '+d.T.name+', aside. Tap to put it back on the table');b.addEventListener('click',()=>putBack(d));return b}
@@ -1953,6 +1961,7 @@ $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]'
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
 $('cards').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList.contains('card'))e.target.click()});
 $('home').addEventListener('click',()=>{if(!rolling)showLauncher()});
+fullKey($('full'),'on');
 $('quit').addEventListener('click',()=>{if(window.Android&&Android.close)Android.close();else location.href='index.html'});
 
 // ---------- set editor ----------
@@ -2052,14 +2061,14 @@ $('thDone').addEventListener('click',()=>{thFor=null;close('themeSheet')});
 // ---------- die workshop: the die in the middle, a ring of discs around it ----------
 let wsVel={x:0,y:0},wsDrag=false,wsMoveT=0;
 const turn=(ay,ax)=>wsMesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(AY,ay)).premultiply(new THREE.Quaternion().setFromAxisAngle(AX,ax));
-let draft=null,wsFace=0,wsR=null,wsScene,wsCam,wsMesh,wsMats=null,wsTarget=null,wsOpen=false,wsSpin=true,wsTimer=0;
+let draft=null,wsFace=0,wsView=null,wsScene,wsCam,wsMesh,wsMats=null,wsTarget=null,wsOpen=false,wsSpin=true,wsTimer=0;
 const AX=new THREE.Vector3(1,0,0),AY=new THREE.Vector3(0,1,0),AZ=new THREE.Vector3(0,0,1);
 const COLS=['blue','pink','yellow','orange','green','black','red','purple','white'];
-function wsInit(){if(wsR)return;
- wsR=new THREE.WebGLRenderer({antialias:true,alpha:true});wsR.setPixelRatio(Math.min(devicePixelRatio,2));$('wsDie').appendChild(wsR.domElement);
- wsScene=new THREE.Scene();wsScene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));const l=new THREE.DirectionalLight(0xffffff,2.2);l.position.set(-3,5,6);wsScene.add(l);
- wsScene.environment=envFor(wsR);wsScene.environmentIntensity=.45;
- wsCam=new THREE.PerspectiveCamera(30,1,.1,50);wsCam.position.set(0,0,4.3);wsMesh=new THREE.Mesh();wsScene.add(wsMesh);
+function wsInit(){if(wsView)return;
+ const cv=$('wsDie').appendChild(document.createElement('canvas'));
+ wsView=viewOf({canvas:cv,host:$('wsDie'),cam:new THREE.PerspectiveCamera(30,1,.1,50),onFrame:wsFrame,quiet:true});({scene:wsScene,cam:wsCam}=wsView);
+ wsScene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));const l=new THREE.DirectionalLight(0xffffff,2.2);l.position.set(-3,5,6);wsScene.add(l);
+ wsCam.position.set(0,0,4.3);wsMesh=new THREE.Mesh();wsScene.add(wsMesh);
  const el=$('wsDie');let p=null,moved=0,lp=0,held=false;
  const stopHold=()=>{clearTimeout(lp);clearInterval(lp)};
  el.addEventListener('pointerdown',e=>{p=[e.clientX,e.clientY];moved=0;held=false;el.setPointerCapture(e.pointerId);
@@ -2073,17 +2082,16 @@ function wsInit(){if(wsR)return;
  el.addEventListener('pointerup',()=>{if(!end())return;if(held)return;if(moved>8){if(performance.now()-wsMoveT>90)wsVel.x=wsVel.y=0;return}
   // short tap: the next choice
   walkInner()})}
-function wsSize(){const el=$('wsDie'),w=el.clientWidth;if(w){wsR.setSize(w,w,false)}}
 function wsMarkPreview(){const w=$('wsDie');if(!w)return;w.querySelectorAll('.rring').forEach(e=>e.remove());if(cat!='mark'||!draft)return;const m=markEl(draft);if(m)w.appendChild(m)}
 function wsBuild(){wsMarkPreview();const S=shape(draft.shape);if(wsMats)disposeMats(wsMats);wsMats=makeMats(draft,resolve(draft),256);wsMesh.geometry=S.geo;wsMesh.material=wsMats;dress(wsMesh,draft);wsMesh.scale.setScalar(Math.min(1.15,.87/S.R))}
 const wsLater=()=>{clearTimeout(wsTimer);wsTimer=setTimeout(wsBuild,160)};
-function wsFrame(){if(!wsOpen)return;
+function wsFrame(){if(!wsOpen){wsView.stop();return}
  if(wsTarget)wsMesh.quaternion.slerp(wsTarget,.14);
  else if(!wsDrag){const sp=Math.hypot(wsVel.x,wsVel.y);
   if(sp>.0004){turn(wsVel.y,wsVel.x);wsVel.x*=.965;wsVel.y*=.965;if(cat!='faces'&&sp<.008)wsSpin=true}
   // idle spin fades in as the flick fades out
   if(wsSpin)turn(.006*Math.max(0,1-sp/.008),0)}
- wsR.render(wsScene,wsCam);requestAnimationFrame(wsFrame)}
+ wsView.draw()}
 function faceTarget(){const S=shape(draft.shape);let n,u=null;
  if(S.vertex)n=S.verts[wsFace].clone().normalize();else{const F=S.box?S.faces.find(F=>F.f===wsFace):S.faces[wsFace];n=F.n;u=F.up}
  const q=new THREE.Quaternion().setFromUnitVectors(n,AZ);
@@ -2142,8 +2150,8 @@ function mark(){[...$('ringOut').children].forEach(b=>b.classList.toggle('on',b.
  innerList.forEach((it,i)=>kids[i]&&kids[i].classList.toggle('on',it.on()))}
 function setFace(v){draft.faces[wsFace]=v;$('wsFaceIn').value=v;fillKind=null;wsBuild();mark()}
 function editDie(T){draft=structuredClone(T);draft.theme=draft.theme||(T.builtin?themeId(T):'classic');wsInit();wsOpen=true;$('shop').classList.add('on');
- $('wsName').value=draft.name;$('wsDel').style.display=draft.id?'':'none';wsFace=0;wsSize();wsBuild();
- wsMesh.quaternion.setFromAxisAngle(AX,.45).multiply(new THREE.Quaternion().setFromAxisAngle(AY,.6));wsSpin=true;wsVel.x=wsVel.y=0;fillKind=null;renderOuter();selectCat('theme');requestAnimationFrame(wsFrame)}
+ $('wsName').value=draft.name;$('wsDel').style.display=draft.id?'':'none';wsFace=0;wsView.fit();wsBuild();
+ wsMesh.quaternion.setFromAxisAngle(AX,.45).multiply(new THREE.Quaternion().setFromAxisAngle(AY,.6));wsSpin=true;wsVel.x=wsVel.y=0;fillKind=null;renderOuter();selectCat('theme');wsView.start()}
 // the workshop opened from the table: a die of your own is changed, a built-in one becomes a die of your own (same look to
 // start with) that joins this game; the dice of that kind on the table take the new look where they lie (same shape), or
 // are taken off and thrown in again when the shape changed - no other die moves
@@ -2179,7 +2187,7 @@ $('wsFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
   const t=document.createElement('canvas');t.width=t.height=16;const tg=t.getContext('2d',{willReadFrequently:true});tg.drawImage(c,0,0,16,16);const d=tg.getImageData(0,0,16,16).data;let L=0;for(let i=0;i<d.length;i+=4)L+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];L/=256*255;
   const data=c.toDataURL('image/jpeg',.82);await loadImg(data);draft.texture=data;draft.ink=L>.55?'#1b1b1e':'#ffffff';draft.theme='image';wsBuild();renderInner(false);mark();catHint()}
  catch(err){hint('That picture could not be opened. Try a JPEG or PNG.')}});
-new ResizeObserver(()=>{if(wsOpen){wsSize();renderOuter();renderInner(false);mark()}}).observe($('stage'));
+new ResizeObserver(()=>{if(wsOpen){renderOuter();renderInner(false);mark()}}).observe($('stage'));
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('themeSheet').classList.contains('on'))$('thDone').click();else if(wsOpen)wsClose();else if($('setSheet').classList.contains('on'))$('setDone').click()}});
 
 // ---------- the dice app (android/dice): a newer build of it ----------
@@ -2202,9 +2210,9 @@ await Promise.all([JADE,...store.custom.map(t=>t.texture)].map(loadImg));
 if(START&&store.sets.some(g=>g.id===START))play(START);
 else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playing);else showLauncher();
 new ResizeObserver(()=>{layout();sideLayout();if(dice.length)marks()}).observe(table);
-requestAnimationFrame(frame);
+view.start();
 window.__diceReady=true;
-window.__dice={get box(){return box},draftShape:()=>draft&&draft.shape,SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={view,shotView,get wsView(){return wsView},still:()=>picture(dice[0].T,null),editDie:()=>editDie(dice[0].T),play:id=>play(id),get box(){return box},draftShape:()=>draft&&draft.shape,SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>

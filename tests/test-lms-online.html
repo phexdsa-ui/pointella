@@ -88,11 +88,11 @@ try {
     const foe = L.g.players.find((p) => p.team !== L.g.P(0).team);
     L.g.events.push({ type: 'msDown', pid: foe.id, by: 0, team: foe.team, x: foe.x, y: foe.y }, { type: 'kill', pid: 3, team: 1, ships: 1, pts: 1, x: 0, y: 0 });
     await until(() => /You destroyed/.test(d.querySelector('.lines.team').textContent));
-    check('a mothership going down is told, every single hit is not', new RegExp(`^\\d:\\d\\dYou destroyed ${foe.name}'s mothership$`).test(d.querySelector('.lines.team').lastElementChild.textContent));
+    check('a mothership going down is told, every single hit is not', new RegExp(`^\\d:\\d\\dYou destroyed ${foe.name}'s mothership\\d{3}:\\d{3}$`).test(d.querySelector('.lines.team').lastElementChild.textContent));
     const mon = L.g.monsters[0];
     L.g.events.push({ type: 'monsterDown', mid: mon.id, kind: mon.kind, pid: 0, team: 0, pts: 150, x: mon.x, y: mon.y });
     await until(() => /You beat the/.test(d.querySelector('.lines.team').textContent));
-    check('so is a beaten monster', /You beat the .+: \+150 points$/.test(d.querySelector('.lines.team').lastElementChild.textContent));
+    check('so is a beaten monster', /You beat the .+: \+150 points\d{3}:\d{3}$/.test(d.querySelector('.lines.team').lastElementChild.textContent));
     // Phex: "icons for coordinates to click in each line (having a location)"
     const last = d.querySelector('.lines.team').lastElementChild, loc = last.querySelector('button.loc');
     L.g.events.push({ type: 'ships', pid: 0, team: L.g.P(0).team, n: 40 });

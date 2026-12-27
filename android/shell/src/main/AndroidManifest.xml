@@ -10,6 +10,12 @@
          nothing (ResFiles.tidy: is this network metered?). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Pointella Assets, which keeps the big files once for all our apps
+         (SharedRes): without this line Android 11+ hides it from this app. -->
+    <queries>
+        <package android:name="com.phex.pointella.assets" />
+    </queries>
+
     <application>
         <!-- Merged into every app built on the shell: after an update the app
              started (SelfUpdate.run), it opens again. Pointella's own update

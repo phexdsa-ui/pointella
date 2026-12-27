@@ -55,6 +55,16 @@ export const FEATURED = [
     file: 'games/talk.html?view=textured', card: 'thumbs/talk.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Character designer',
+    about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.',
+    file: 'games/designer.html', card: 'thumbs/designer.jpg',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Ship designer',
+    about: 'Build a ship from parts that snap together, shape and paint it, then fly it and let it fight.',
+    file: 'games/ship-designer.html', card: 'thumbs/ship-designer.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Face tool',
     about: 'Drag a character\'s eyes, lips and chin into place, set how strong each mood is, and hear it talk.',
     file: 'games/face.html', card: 'thumbs/face-tool.jpg',
@@ -131,21 +141,31 @@ export const FEATURED = [
     section: 'games', kind: 'page', title: 'Relic dealer',
     about: 'Ivan sells junk as ancient treasure. Pick the tale they want to hear, then push the price and watch their face.',
     file: 'games/relic.html', card: 'thumbs/relic-dealer.jpg', go: 'Play',
+    apks: [{ label: 'Relic app', release: 'relic-dealer', asset: 'pointella-relic.apk' }],
   },
   {
     section: 'games', kind: 'page', tag: 'Race', title: 'Gate Racer',
     about: 'Six ships, three laps: slide your thumb through the gates for a boost, and through a rift to another track.',
     file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
+    apks: [{ label: 'Racer app', release: 'gate-racer', asset: 'pointella-racer.apk' }],
   },
   {
     section: 'games', kind: 'page', title: 'Battle simulator',
-    about: 'Set up two sides, from a duel to a mass battle of 1,200 ships, and watch them fight in 3D by the rules of Last Man Standing.',
+    about: 'Set up two to four factions, from a duel to a mass battle of 1,200 ships, and watch them fight in 3D by the rules of Last Man Standing.',
     file: 'games/battle-sim.html', card: 'thumbs/battle-sim.jpg', go: 'Play',
+    apks: [{ label: 'Battle app', release: 'battle-sim', asset: 'pointella-battle.apk' }],
   },
   {
     section: 'games', kind: 'page', title: 'Brawl',
     about: 'A 3D fighting game with no buttons: tap and swipe wherever your thumb lands, block, call your ships. Ten fighters, best of three.',
     file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
+    apks: [{ label: 'Brawl app', release: 'brawl', asset: 'pointella-brawl.apk' }],
+  },
+  {
+    section: 'games', kind: 'apk', title: 'Pointella Assets',
+    about: 'For more than one of our Android apps: it keeps their models and music once for all of them.',
+    releases: ['assets'], asset: 'pointella-assets.apk', card: 'thumbs/assets.jpg',
+    note: 'Install it, then open your games: they find it by themselves.',
   },
 
   // ---- watch ----
@@ -209,6 +229,14 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-26', title: 'Ship designer', pic: 'thumbs/ship-designer.jpg', text: 'Build a ship from 20 parts, wings, engines, guns and more: shape it, paint it, fly it and let it fight.', page: 'games/ship-designer.html' },
+  { date: '2026-12-26', title: 'Character designer', pic: 'thumbs/designer.jpg', text: 'Drag, turn and resize what a character wears, and let it play all its moves to see where something goes through the body.', page: 'games/designer.html' },
+  { date: '2026-12-26', title: 'Six treasures nobody has seen', pic: 'thumbs/relic-dealer.jpg', text: 'Relic dealer: a garden flamingo, a disco ball, a rubber chicken, a lava lamp, a broken umbrella and a parking meter, in the shop and in the workshop.', page: 'games/relic.html' },
+  { date: '2026-12-26', title: 'Ivan finds his words', pic: 'thumbs/relic-dealer.jpg', text: 'Relic dealer: Ivan talks like the self-taught charmer he is, with several lines for every moment, and he sells six more treasures, from a leaking teapot to a bowling trophy.', page: 'games/relic.html' },
+  { date: '2026-12-26', title: 'Make your own junk', pic: 'thumbs/relic-workshop.jpg', text: 'Relic dealer has a workshop: Invent makes a whole piece of junk with its tales, or a new customer. Change what you like, try to sell it, and send it to a friend.', page: 'games/relic-workshop.html' },
+  { date: '2026-12-26', title: 'One store for all apps', pic: 'thumbs/assets.jpg', text: 'Pointella Assets keeps the models and music once for all our Android apps, so a second game downloads only what is new.' },
+  { date: '2026-12-25', title: 'Three games, three apps', pic: 'thumbs/brawl.jpg', text: 'Brawl, Gate Racer and Relic dealer are Android apps of their own now: they load their models once, then they play without a connection.', page: 'games/brawl.html' },
+  { date: '2026-12-25', title: 'Four factions, one battle', pic: 'thumbs/battle-sim.jpg', text: 'The battle simulator takes up to four sides now, everybody against everybody, and it is an Android app of its own.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Battle simulator', pic: 'thumbs/battle-sim.jpg', text: 'Pick the ships of two sides, one fleet each or thirty, and watch them charge at each other in 3D.', page: 'games/battle-sim.html' },
   { date: '2026-12-25', title: 'Fix the lips by hand', pic: 'thumbs/lip-tool.jpg', text: 'The Lip tool shows every sound of a spoken line on a strip under the face. Pick another mouth shape, pull it longer or shorter, and hear it, slowly too.', page: 'games/lips.html' },
   { date: '2026-12-24', title: 'Four raiders, long dead', pic: 'thumbs/raiders.jpg', text: 'Grimm, Echo, Viktor and Rivet: undead space raiders with glowing eyes and voices of their own, ready for the story scenes.', page: 'games/scene.html?left=grimm&right=echo' },

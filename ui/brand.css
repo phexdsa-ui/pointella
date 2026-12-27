@@ -6,6 +6,10 @@
 @font-face { font-family: 'Fredoka'; src: url('../media/fonts/Fredoka.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
 @font-face { font-family: 'Bungee'; src: url('../media/fonts/Bungee-Regular.ttf') format('truetype'); font-display: swap; }
 
+/* the camera hole's strip: what the browser says, or the app (Cutout.java sets --cut-*). A full screen page's ground goes under it, its
+   controls keep clear of it with max(12px, var(--in-l)) and the like */
+:root { --in-l: max(env(safe-area-inset-left, 0px), var(--cut-l, 0px)); --in-r: max(env(safe-area-inset-right, 0px), var(--cut-r, 0px));
+  --in-t: max(env(safe-area-inset-top, 0px), var(--cut-t, 0px)); --in-b: max(env(safe-area-inset-bottom, 0px), var(--cut-b, 0px)); }
 :root {
   --night-900: #05070f;
   --night-800: #0a0e1f;
@@ -57,6 +61,15 @@
 .pt-disc.big { width: 96px; height: 96px; font-size: 40px; display: flex; flex-direction: column; gap: 2px; }
 .pt-disc.big small { font: 500 14px/1 var(--font-text); }
 .pt-disc.sm { width: 40px; height: 40px; font-size: 18px; }
+/* a ring of discs round a spot of a picture (ui/ring.js; docs/ui-patterns.md): the box has no size, its middle on the spot. --R the ring's
+   radius, --s a disc's size, --S the halo's; ring.js sets each disc's --x / --y. .lms-ring in games/lms/hud.css is the same for the map. */
+.pt-ring { --R: 104px; --s: 56px; --S: 330px; position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
+.pt-ring[hidden] { display: none; }
+.pt-ring > .halo { position: absolute; left: calc(var(--S) / -2); top: calc(var(--S) / -2); width: var(--S); height: var(--S); pointer-events: none; }
+.pt-ring > .pt-disc { position: absolute; left: calc(var(--x) * var(--R) - var(--s) / 2); top: calc(var(--y) * var(--R) - var(--s) / 2); width: var(--s); height: var(--s); background: rgba(18, 26, 51, .94); animation: pt-ring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+.pt-ring > .pt-disc.on { background: var(--dot); }
+@keyframes pt-ring-pop { from { transform: scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pt-ring > .pt-disc { animation: none; } }
 .pt-disc:focus-visible, .pt-btn:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
 
 /* Pill buttons. Primary = dot blue, once per view. Game = the warm-to-cool gradient, games only. */

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The files' download and the update check. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The update bubble's tap installs the newer build over this one (SelfUpdate). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Which of our apps are still on the phone, and their names (AssetsProvider.clean, AssetsActivity). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- No backup: everything here can be downloaded again. -->
+    <application
+        android:label="Pointella Assets"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name="com.phex.dotface.AssetsActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The files, for our other apps only: it checks the caller's signature itself. A permission of our own would
+             depend on which app was installed first. -->
+        <provider
+            android:name="com.phex.dotface.AssetsProvider"
+            android:authorities="com.phex.pointella.assets.files"
+            android:exported="true" />
+
+        <!-- Android's answer to an update's install (SelfUpdate): ask, or say why it failed. -->
+        <receiver android:name="com.phex.dotface.SelfUpdate$Done" android:exported="false" />
+    </application>
+</manifest>

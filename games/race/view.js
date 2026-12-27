@@ -1,11 +1,11 @@
 // Gate Racer's picture (docs/gate-racer.md): the track in dots, gates, rifts, rocks, the places round it, the ships and the
 // camera behind yours. It only reads the race (rules.js) and never changes it.
-//   const view = createView(renderer, course)
+//   const view = createView(course)
 //   await view.dress()                      the pieces along the way (a piece that does not load is left out)
 //   view.setRacers([{ piece, colour }])     the ships, yours first; view.setHero(root): a better model of yours (nose to +z)
 //   view.happen(event, race)                a tick's event: bursts, lit gates, the jump
 //   view.update(race, f, dt, { orbit })     f: how far between two ticks; orbit: the camera goes round your ship (the start)
-//   view.size(w, h, px), view.scene, view.camera, view.seen (tests)
+//   view.size(w, h, px), view.scene, view.camera, view.uScale, view.uT (what dots need: how big, and the time), view.seen (tests)
 import * as THREE from 'three';
 import { FIELD, seeded } from './course.js';
 import { loadPiece, pieceMesh, lampDir } from './models.js';
@@ -32,7 +32,7 @@ function stand(o, c, x, y, turn = 0) { // on the track at c, nose along it
   basis.makeBasis(v3(c.t), v3(c.u), v3(c.r)); o.quaternion.setFromRotationMatrix(basis); if (turn) o.rotateY(turn); o.position.set(...spot(c, x, y));
 }
 
-export function createView(renderer, course) {
+export function createView(course) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.3, 4000), uScale = { value: 800 }, uT = { value: 0 }, rnd = seeded(4);
   scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a1c36, 1.5)); const key = new THREE.DirectionalLight(0xfff2e0, 2.6); key.position.copy(lampDir).multiplyScalar(100); scene.add(key);
 
@@ -120,7 +120,7 @@ export function createView(renderer, course) {
 
   // ---- the ships ----
   let ships = [], hero = null;
-  const V = { scene, camera, seen: { track: 0, bursts: 0, jumps: 0, pieces: 0 }, jump: 0 };
+  const V = { scene, camera, uScale, uT, seen: { track: 0, bursts: 0, jumps: 0, pieces: 0 }, jump: 0 };
   V.dress = () => Promise.all(tracks.flatMap((K) => K.place.along.map(async (P) => {
     try {
       const mesh = pieceMesh(await loadPiece(P.id), { colour: P.colour, beast: P.beast, own: P.own, haze: K.place.high.map((v) => v * 1.4), fade: 0.0022 }); mesh.scale.setScalar(P.size); mesh.P = P; stand(mesh, K.T.at(P.s), P.x, P.y, P.turn); K.group.add(mesh); K.pieces.push(mesh); V.seen.pieces++;

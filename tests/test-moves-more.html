@@ -78,7 +78,7 @@ try {
   await tap(el('dress')); check('tap Outfit: that opens instead', !el('wear').hidden && el('more').hidden && el('fights').hidden && !el('extras').classList.contains('on') && s().move === 'moonwalk');
   await tap(el('extras')); check('tap Moves: back to the dances', el('wear').hidden && !el('more').hidden && !move('moonwalk').hidden);
   await tap(el('extras')); check('tap it again: the moves as before', el('more').hidden && !el('moves').hidden && !el('fights').hidden);
-  await tap(d().querySelector('#moves [data-move="idle"]')); check('tap Idle: that plays, the credit as before', s().move === 'idle' && /drag to turn/.test(el('credit').textContent) && !move('moonwalk').classList.contains('on'));
+  await tap(d().querySelector('#moves [data-move="idle"]')); check('tap Idle: that plays, the credit as before', s().move === 'idle' && /drag or pinch/.test(el('credit').textContent) && !move('moonwalk').classList.contains('on'));
   await tap(d().querySelector('#cast [data-who="warrior"]'));
   check('Ivan: his hands are free, the moves are open to him', await until(() => s().who === 'warrior' && !s().loading, 90000) && !move('salute').disabled);
   frame.src = '../games/rigged.html?who=green-man&voice=0&move=salute';

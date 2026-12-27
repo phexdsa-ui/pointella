@@ -131,7 +131,7 @@ export function createOpening({ host = document.body, before = null, view, game,
   // the live 3D's frame: the ships it can draw and the heads; returns the ship keys it drew
   function draw3d(list = []) {
     if (!three) return new Set();
-    try { const out = three.draw({ ships: list, heads: headsNow, W, H, dpr, dt: frameDt }); return out.ships; } catch { three.clear(); return new Set(); }
+    try { const out = three.draw({ ships: list, heads: headsNow, W, H, dt: frameDt }); return out.ships; } catch { three.clear(); return new Set(); }
   }
   let frameDt = 0, lit = 1;
   let lineN = 0;

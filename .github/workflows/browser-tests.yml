@@ -37,7 +37,8 @@ jobs:
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
-          git fetch -q --depth=1 origin "$SHA"
+          # a fetch now and then hangs for good: give it 5 minutes, three times
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 origin "$SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
           git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
@@ -76,7 +77,8 @@ jobs:
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
-          git fetch -q --depth=1 origin "$SHA"
+          # a fetch now and then hangs for good: give it 5 minutes, three times
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 origin "$SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
           git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with:

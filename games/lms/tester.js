@@ -20,6 +20,7 @@
 //   reportText({ note, ... })   the text of a report
 //   createTesterTab({ ... })    the Tester tab's wiring (ui.js)
 import { MERC, MERC_NAMES } from './mercs.js';
+import { xyText } from './places.js';
 
 export const TESTER_CODE = '1234';   // Phex: "We keep it simple for now 1234"
 export const TESTER_KEY = 'lms.tester';
@@ -57,7 +58,7 @@ export function forget() { try { localStorage.removeItem(TESTER_KEY); } catch { 
 
 // what a report says: the tester's note first, then what the page knows
 export function reportText({ note = '', version = '', page = '', server = '', state = '', g = null, seed = null, me = -1, sys = null, sysName = '', errors = [], screen = '' }) {
-  const p = g?.P?.(me), where = p && Number.isFinite(p.x) ? `${Math.round(p.x)}, ${Math.round(p.y)}` : '';
+  const p = g?.P?.(me), where = p && Number.isFinite(p.x) ? xyText(p.x, p.y) : '';
   const lines = [
     'Last Man Standing · tester report',
     `Note: ${String(note).trim().slice(0, NOTE_MAX) || '(none)'}`,

@@ -91,6 +91,7 @@ public class DiceActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
+        bridges(web);
         // a file field (<input type=file>): Android's own picker; without this the field does nothing in a WebView
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -139,6 +140,9 @@ public class DiceActivity extends Activity {
         checkUpdate();
         ResFiles.tidy(this); // the big files kept out of the APK: old ones go, changed ones come
     }
+
+    /** What an app on this page adds for its own page (AssetsActivity). */
+    protected void bridges(WebView web) { }
 
     private static final int ASK_NOTES = 41, ASK_FILE = 42, ASK_PHOTO = 43;
     private ValueCallback<Uri[]> picked; // the file field waiting for Android's picker

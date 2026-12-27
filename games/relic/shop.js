@@ -1,6 +1,7 @@
 // Ivan's shop in 3D (docs/relic.md): the counter, the shelves of junk behind him, the night market behind the customer, the two
 // of them, the thing on the counter, and where the camera looks from.
-//   const shop = createShop(canvas)
+//   const shop = createShop(canvas, { host, pixels, onFrame, onSize })   on the engine's view (src/engine/stage.js): these go to it
+//     .engine                the view: start(), draw(), judge(gap), lost
 //     .person(id, { step })  builds a character (kept while they are needed); .drop(id)
 //     .dealer, .buyer        who stands where now (.set({ dealer, buyer }))
 //     .enter(), .leave()     the buyer walks up to the counter, or away; promises
@@ -9,8 +10,10 @@
 //     .act(person, move)     a move of the shared moves (src/chars/moves), then back to standing
 //     .update(dt, faces)     faces: { dealer, buyer } = what the talker needs (talk.js), with k: how strong a mood shows
 //     .coins()               a burst of gold from the counter
-//     .size(w, h, px), .draw()
+//     .draw()
 import * as THREE from 'three';
+import { createStage } from '../../src/engine/stage.js';
+import { createSurroundings } from '../../src/engine/surroundings.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildTextured } from '../../src/chars/cast/build-textured.js';
 import { createActor, createTrack } from '../../src/chars/moves/play.js';
@@ -39,10 +42,12 @@ function points(list, size) { // [x, y, z, r, g, b, big]
   const o = new THREE.Points(g, dotMat(size)); o.frustumCulled = false; return o;
 }
 
-export function createShop(canvas) {
-  const three = new THREE.WebGLRenderer({ canvas, antialias: true }); three.outputColorSpace = THREE.SRGBColorSpace; three.setClearColor(0x070a18);
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.3, 120); scene.fog = new THREE.Fog(0x070a18, 20, 48);
-  const pm = new THREE.PMREMGenerator(three), env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+export function createShop(canvas, { host, pixels, onFrame, onSize } = {}) {
+  const engine = createStage({ canvas, host, pixels, onFrame, cam: new THREE.PerspectiveCamera(30, 1, 0.3, 120), options: { alpha: false },
+    onSize: () => { S.scale = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); scene.traverse((o) => { if (o.isPoints) o.material.uniforms.uScale.value = S.scale; }); onSize?.(); },
+    onBack: () => { around.again(); engine.draw(); } }), { three, scene, cam } = engine; // what the relics mirror is drawn anew
+  three.setClearColor(0x070a18); scene.fog = new THREE.Fog(0x070a18, 20, 48);
+  const around = createSurroundings(engine), room = () => around.get('room', () => new RoomEnvironment(), 0.04);
   scene.add(new THREE.HemisphereLight(0xcfdcff, 0x3a2418, 1.15));
   const sun = new THREE.DirectionalLight(0xffe6c4, 2.1); scene.add(sun, sun.target); // it follows the camera: a face is always lit from the front
   for (const [x, z, c] of [[-9, -6, 0x4fd1ff], [10, 13, 0xff7b54]]) { const l = new THREE.DirectionalLight(c, 1.1); l.position.set(x, 7, z); scene.add(l); }
@@ -60,7 +65,7 @@ export function createShop(canvas) {
   for (let k = 0; k < 5; k++) box(24, 0.2, 1.7, wood, 0, 3.1 + k * 2.75, BACK + 0.7);
   for (const x of [-11.6, -5.8, 0.2, 6.2, 11.8]) box(0.24, 16, 1.7, wood, x, 8, BACK + 0.75);
   let r = 11; const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 4294967296; };
-  const stock = MODELS.map((k) => { const g = makeGood(k); g.traverse((o) => { if (o.material) { o.material.envMap = env; o.material.envMapIntensity = 0.4; } }); return g; }); let n = 0;
+  const stock = MODELS.map((k) => { const g = makeGood(k); g.traverse((o) => { if (o.material) { o.material.envMap = room(); o.material.envMapIntensity = 0.4; } }); return g; }); let n = 0;
   for (let k = 0; k < 4; k++) for (let x = -10.6; x < 11; x += 1.75 + rnd() * 0.8) { const g = stock[(n++ * 3 + k) % stock.length].clone(); g.position.set(x, 3.2 + k * 2.75, BACK + 0.6 + rnd() * 0.3); g.rotation.y = Math.PI + (rnd() - 0.5) * 1.4; g.scale.setScalar(0.8 + rnd() * 0.18); scene.add(g); }
   for (let k = 0; k < 5; k++) for (let x = -11.4; x <= 11.6; x += 0.42) edge.push([x, 3.1 + k * 2.75, BACK - 0.17, 1, 0.55, 0.22, 0.8]);
   scene.add(points(edge, 0.13));
@@ -86,7 +91,7 @@ export function createShop(canvas) {
   const GOLD = 70, gp = Array.from({ length: GOLD }, () => ({ p: [0, -9, 0], v: [0, 0, 0] })), gold = points(gp.map(() => [0, -9, 0, 1, 0.75, 0.25, 1]), 0.3); scene.add(gold); let goldT = 9;
 
   // ---- people ----
-  const made = new Map(), S = { three, scene, cam, dealer: null, buyer: null, good: null, gain: 1.7, shot: 'title', t: 0, made, moving: null };
+  const made = new Map(), S = { engine, three, scene, cam, dealer: null, buyer: null, good: null, gain: 1.7, shot: 'title', t: 0, made, moving: null };
   S.person = async (id, { step } = {}) => {
     if (made.has(id)) return made.get(id);
     const c = await buildTextured(scene, id, { jaw: true, step });
@@ -106,7 +111,7 @@ export function createShop(canvas) {
   const walk = (from, to, turn, secs) => new Promise((done) => { S.moving?.done(); S.moving = { from, to, turn, secs, t: 0, done }; S.buyer.track.play(S.t, 'stroll', { fade: 0.25, speed: 0.95 }); S.buyer.back = null; });
   S.enter = () => walk(FAR, SPOT.buyer[1], [0, 0], 2.3);
   S.leave = () => walk(SPOT.buyer[1], FAR, [0, Math.PI], 2.5);
-  S.show = (key) => { if (S.good) dropGood(S.good); S.good = null; if (!key) return; const g = S.good = makeGood(key); g.traverse((o) => { if (o.material) { o.material.envMap = env; o.material.envMapIntensity = 0.75; } }); g.position.set(GOOD[0], TOP + 0.12, GOOD[1]); g.born = S.t; scene.add(g); };
+  S.show = (key) => { if (S.good) dropGood(S.good); S.good = null; if (!key) return; const g = S.good = makeGood(key); g.traverse((o) => { if (o.material) { o.material.envMap = room(); o.material.envMapIntensity = 0.75; } }); g.position.set(GOOD[0], TOP + 0.12, GOOD[1]); g.born = S.t; scene.add(g); };
   S.coins = () => { goldT = 0; for (const o of gp) { const a = Math.random() * 6.28, s = 1 + Math.random() * 2.2; o.p = [GOOD[0], TOP + 0.6, GOOD[1]]; o.v = [Math.cos(a) * s, 6 + Math.random() * 5, Math.sin(a) * s]; } };
 
   let eye = null;
@@ -144,10 +149,6 @@ export function createShop(canvas) {
     scene.traverse((o) => { if (o.isPoints && o.material.uniforms?.uT) o.material.uniforms.uT.value = S.t; });
     frame(dt);
   };
-  S.size = (w, h, px) => {
-    three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); S.scale = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360);
-    scene.traverse((o) => { if (o.isPoints) o.material.uniforms.uScale.value = S.scale; });
-  };
-  S.draw = () => three.render(scene, cam);
+  S.draw = engine.draw;
   return S;
 }

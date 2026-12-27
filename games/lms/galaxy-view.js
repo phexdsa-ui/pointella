@@ -4,7 +4,7 @@
 // colour. Drag to look round, pinch or wheel to zoom, tap a system: its name and what it is show beside
 // it on the map, no card. The HUD's buttons (ui.js) call home(), whole(), showRoute() and the visit.
 //
-//   const gv = createGalaxyView(host, gal, { team, before, onPick })
+//   const gv = createGalaxyView(host, gal, { team, before, onPick, onShare })   onShare(id): a system's number tapped on the board
 //   gv.open(id?)  gv.close()  gv.pick(id)  gv.goHome()  gv.whole()  gv.showRoute()  gv.at(id) -> [x, y]  gv.isOpen  gv.cam
 //   online (step 2): gv.setTeam(t) your arm's home, gv.setHere(id) the system you are in ("You" is there, the
 //   lanes count from there), gv.setPeople([[id, n], ...]) where people are: a mint ring of dots and the number,
@@ -24,6 +24,7 @@ import { ruinsOf } from './ancients.js';
 import { planOf } from './system-plan.js';
 import { STRUCT } from './build.js';
 import { teleportOf } from './travel.js';
+import { sectorCodes } from './places.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -32,7 +33,7 @@ const MAX_Z = 20;   // close enough to see a system's planets and moons
 const WALL_COLOUR = { veil: C['mood-sky'], warden: C['mood-amber'], rift: C['mood-lilac'] };
 const ZONE_NAME = Object.fromEntries(ZONES.map((z) => [z.id, z.name]));
 
-export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick } = {}) {
+export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick, onShare = () => {} } = {}) {
   let team = team0;
   const el = document.createElement('div'); el.id = 'galaxy'; el.hidden = true;
   el.innerHTML = '<canvas></canvas>';
@@ -45,7 +46,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // in one short line, then pictures and numbers: lanes, monsters, pirates, deposits, its wall's gate, its ruins.
   // Words only in each picture's title. On its side it stands at the right, upright it is the bottom half (built.md).
   const board = document.createElement('div'); board.className = 'pt-panel gal-board'; board.hidden = true;
-  board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>';
+  board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><button class="at gb-at" title="Put it in the chat"></button><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>';
   Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gap: '8px 10px', alignContent: 'start', overflow: 'hidden auto', touchAction: 'pan-y' });
   el.append(board);
   const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d'), where = board.querySelector('.gb-where'), wx = where.getContext('2d');
@@ -58,6 +59,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   Object.assign(board.querySelector('.gb-stats').style, { gridArea: 'stats', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' });
   Object.assign(board.querySelector('.gb-rows').style, { gridArea: 'rows', display: 'flex', flexDirection: 'column', gap: '8px' });
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) board.addEventListener(ev, (e) => e.stopPropagation());
+  const codes = sectorCodes(gal);   // the systems' sector numbers (docs/lms/coordinates.md)
+  board.querySelector('.gb-at').addEventListener('click', () => { if (picked >= 0) onShare(picked); });
   let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null, war = null, halls = new Map();
   const isKnown = (i) => !known || known.has(i);
   // one lane from a found system: seen from there, a dot without a name (choice)
@@ -231,7 +234,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     for (const [id, n] of people) { if (id === here) continue; const [x, y] = at(id); cx.font = `400 11px ${BRAND.font.display}`; cx.fillStyle = C['mood-mint']; cx.fillText(String(n), x, y - Math.max(14 + 2 * big, R + 6)); }
     cx.font = `400 ${12}px ${BRAND.font.text}`;
     const [hx, hy] = at(here); cx.fillStyle = TEAMS[team].color; cx.fillText(people.get(here) > 1 ? `You +${people.get(here) - 1}` : 'You', hx, hy - Math.max(16 + 2 * big, R + 8));
-    if (picked >= 0) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(gal.systems[picked]), px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name only: the rest is on the side board
+    if (picked >= 0) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(`${nameOf(gal.systems[picked])} ${codes[picked]}`, px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name and number only: the rest is on the side board
     drawBoard(t);
     if (ver) {   // centred under the counters (the minimap is hidden on the galaxy map, Phex: "the minimap makes no sense in the galaxy view")
       cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'center'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
@@ -243,7 +246,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       cx.globalAlpha = 0.75; cx.fillStyle = C['night-800']; cx.beginPath(); cx.roundRect(W / 2 - w / 2, y - 18, w, 26, 13); cx.fill();   // a night pill under it: readable over the arms
       cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.95;
       cx.fillText(text, W / 2, y); cx.globalAlpha = 1; cx.textAlign = 'left'; } }
-    if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || !isKnown(s.id)) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + starR(s) * 1.7 + 12); } }
+    // close enough: each system's number, and its name once your team has found it
+    if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || (s.own != null && s.own !== team)) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(isKnown(s.id) ? `${s.name} ${codes[s.id]}` : codes[s.id], x, y + starR(s) * 1.7 + 12); } }
   }
   // one picture and its number, in a colour; its words are its title (read out, shown on a long press)
   const cell = (icon, text, col, title, sign) => {
@@ -257,7 +261,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const opener = { veil: 'st-anchor', warden: 'monster', rift: 'st-gateway' };
   function fillBoard() {
     const s = gal.systems[picked], kn = isKnown(picked), p = kn ? playOf(s) : null;
-    board.querySelector('.gb-name').textContent = nameOf(s);
+    board.querySelector('.gb-name').textContent = nameOf(s); board.querySelector('.gb-at').textContent = codes[picked];
     board.querySelector('.gb-about').textContent = about(s);
     const stats = board.querySelector('.gb-stats'), rows = board.querySelector('.gb-rows'), made = [];
     stats.replaceChildren(); rows.replaceChildren();
@@ -392,6 +396,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     get ver() { return ver; },
     // what the map says under the picked system (drawn on the canvas, no card)
     get board() { return board; },
+    codes,
+    nameFor: (id) => (isKnown(id) ? nameOf(gal.systems[id]) : ''),   // '' while your team has not found it: its number says enough
     planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { const s = gal.systems[home], [x, y] = V(s.x, s.y); fly(x, y, Math.max(cam.z, 6)); pick(home); },

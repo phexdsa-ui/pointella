@@ -8,6 +8,7 @@ import { createRenderer } from '../render.js';
 import { LIGHT } from '../cast/build-rigged.js';
 import { GEAR, SCHEMES, GLOWS, cleanOutfit } from './gear.js';
 import { measure, makePiece, over } from './pieces.js';
+import { createClear } from './clear.js';
 
 const DENSITY = 420; // dots per unit of area: a piece is smaller than a body, which has 180
 const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
@@ -55,6 +56,7 @@ function sample(m, G, glow) {
 
 export function dotOutfit(c, who, { crest = null } = {}) {
   const body = measure(c), glow = { value: new THREE.Color('#6bbfff') }, worn = {}, made = {}, bones = c.mesh.skeleton.bones, ix = Object.fromEntries(bones.map((b, i) => [b.name, i])), still = bones.findIndex((b) => !b.parent?.isBone);
+  const clear = createClear(c.mesh, null), restHand = c.mesh.skeleton.bones.find((b) => b.name === 'R_Hand').matrixWorld.clone().invert();
   const B0 = c.bound, D0 = { ...c.dots, col: Float32Array.from(c.dots.col) }, n0 = B0.count;
   const boneOf = (i) => { let k = 0; for (let j = 1; j < 4; j++) if (B0.weight[i * 4 + j] > B0.weight[i * 4 + k]) k = j; return bones[B0.index[i * 4 + k]].name; };
   const isLine = (i) => D0.kind[i * 2] === 2, part = Array.from({ length: n0 }, (_, i) => (isLine(i) ? null : partOf(boneOf(i), D0.col.subarray(i * 3, i * 3 + 3))));
@@ -62,7 +64,7 @@ export function dotOutfit(c, who, { crest = null } = {}) {
   const toLocal = c.mesh.matrixWorld.clone().invert(), turnLocal = new THREE.Matrix3().setFromMatrix4(toLocal), v = new THREE.Vector3(); // the bound dots lie in the mesh's own space (skin.js bindToSkin)
   let asked = 0, gone = false; const first = c.draw;
   const O = {
-    worn, body, outfit: cleanOutfit(who, null), over: 0, parts: n,
+    worn, body, clear, outfit: cleanOutfit(who, null), over: 0, parts: n,
     async set(next) {
       const mine = ++asked, o = cleanOutfit(who, next), S = SCHEMES[o.scheme], hex = GLOWS[o.glow].dot ?? S.glow;
       const all = await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).then((m) => Object.assign(m, { over: over(m, body) })).catch((e) => { delete made[id]; throw e; }))));
@@ -89,10 +91,11 @@ export function dotOutfit(c, who, { crest = null } = {}) {
       Object.assign(c, { dots: D, bound: B, draw });
       for (const id of Object.keys(worn)) delete worn[id];
       o.gear.forEach((id, k) => { worn[id] = all[k].parts[0].object; });
+      const h = o.gear.findIndex((id) => GEAR[id].slot === 'hand'), held = h < 0 ? null : all[h].parts[0].object; clear.hold(held, held && restHand.clone().multiply(held.matrixWorld)); // the lantern is stiff on him
       O.over = Math.max(0, ...all.map((m) => m.over)); O.outfit = o;
     },
     get grips() { return O.outfit.gear.some((id) => GEAR[id].slot === 'hand'); },
-    tick() {}, scale() {},
+    tick(t) { clear.tick(t); }, scale() {},
     glowOf: () => [glow.value.r, glow.value.g, glow.value.b],
     dispose() { gone = true; if (c.draw !== first) c.draw.dispose(); },
   };

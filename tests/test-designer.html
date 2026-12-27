@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Character designer test</title>
+<!--
+  The Character designer (games/designer.html, docs/designer.md) and the settings file it writes (src/chars/gear/fits.js, fit.js):
+  the file holds together and comes back the same; with simulated touches a piece is taken off the shelf, dragged, turned and
+  resized on the body and on the ring's dial, the right shoulder pad mirrors the left; the plan's cards; Undo, Reset, Copy, Save, kept on the device; Check finds what goes through and shows it;
+  the other pages use what is saved. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Character designer"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, fire, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { FITS } from '../src/chars/gear/fits.js';
+import { tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e) => Math.abs(a - b) <= e;
+const load = async (text) => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); try { return (await import(u)).FITS; } finally { URL.revokeObjectURL(u); } };
+const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/designer.html?px=1&${query}`; await until(() => s()?.ready || s()?.error, 120000); await wait(900); return s()?.ready; };
+const at = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), fit = (id, who = 'punk-man') => s().fits[who]?.[id];
+const pull = async (dx, dy) => { const p = s().where(); await drag($('view'), p, { x: p.x + dx, y: p.y + dy }); await wait(120); };
+const mid = (el) => { const r = el.getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; };
+const touch = async (p) => { fire(W(), $('view'), 'pointerdown', p.x, p.y); await wait(40); fire(W(), $('view'), 'pointerup', p.x, p.y); await wait(60); };
+const words = () => [...d().querySelectorAll('#ring .pt-disc')].map((b) => b.textContent);
+// a slide along the dial of dots, from one angle to another (0: the top), round the ring's middle
+const dial = async (from, to) => { const r = $('ring').getBoundingClientRect(), at = (a) => [r.left + Math.sin(a * Math.PI / 180) * 60, r.top - Math.cos(a * Math.PI / 180) * 60], el = $('dial'); fire(W(), el, 'pointerdown', ...at(from)); for (let i = 1; i <= 6; i++) { fire(W(), el, 'pointermove', ...at(from + (to - from) * i / 6)); await wait(16); } fire(W(), el, 'pointerup', ...at(to)); await wait(150); };
+const ink = (c) => { const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 40) n++; return n; }; // drawn points of a picture
+// where a spot of the world is on the picture
+const seen = (p) => { const e = s().stage, q = p.clone().applyMatrix4(e.cam.matrixWorldInverse).applyMatrix4(e.cam.projectionMatrix); return [(q.x + 1) / 2 * e.width, (1 - q.y) / 2 * e.height]; };
+
+try {
+  section('the settings file');
+  check('what is in the repo is tidy, and written again it is the same', same(tidyFits(FITS), JSON.parse(JSON.stringify(FITS))) && same(await load(fitsText(FITS)), JSON.parse(JSON.stringify(FITS))));
+  const mine = { doge: { blade: { move: [0.1, -0.25, 0], turn: [10, 0, -5.5], size: 1.2 } }, mechanic: { torque: { size: 0.9 } } };
+  check('settings come back from the file as they went in', same(await load(fitsText(mine)), mine));
+  check('nothing changed is nothing in the file', tidyFit({ move: [0, 0, 0], turn: [0, 360, 0], size: 1 }) === null && tidyFit(null) === null);
+  check('what cannot be is left out or held back', same(tidyFits({ nobody: { blade: { size: 2 } }, 'punk-man': { torque: { size: 2 }, blade: { move: [99, NaN, 'x'], size: 50 } } }), { 'punk-man': { blade: { move: [4, 0, 0], size: 2.2 } } }));
+  { const n = setTurn({}, turnOf({ turn: [20, -35, 50] })), m = setTurn({}, turnOf({ turn: [20, -35, 50] }, true), true); check('a turn there and back, the mirrored one too', [n, m].every((x) => x.turn.every((v, i) => near(v, [20, -35, 50][i], 0.01)))); }
+
+  section('the shelf');
+  localStorage.removeItem('pointella.designer'); localStorage.setItem('pointella-outfits', '{}');
+  check('it loads with a blade in the hand', await open('who=punk-man') && same(Object.keys(s().outfit.worn), ['blade']), s()?.error);
+  check('nothing changed yet: Undo rests, and there are no rows of keys', $('undo').disabled && !d().querySelector('.pt-key, .pt-tab'));
+  await tap($('add')); await tap(one('[data-slot="shoulders"]')); check('Add gear opens the shelf: the shoulders\' pieces, each with its picture', !$('sheet').hidden && [...$('gear').children].every((b) => ['steel', 'scale', 'jaw', 'fir'].includes(b.dataset.gear)) && await until(() => [...$('gear').children].every((b) => b.firstChild.shows === b.dataset.gear && ink(b.firstChild) > 400), 30000));
+  await tap(one('[data-gear="steel"]')); check('tap Steel pads: they are on, their picture is lit', await until(() => s().outfit.worn.steel && s().piece === 'steel', 20000) && one('[data-gear="steel"]').classList.contains('on') && $('sum').textContent === '2 pieces on');
+  check('the Characters page would dress Spike the same', JSON.parse(localStorage.getItem('pointella-outfits'))['punk-man'].gear.join() === 'blade,steel');
+  { const b = one('[data-gear="scale"]'), p = mid(b), v = mid($('view')); await drag(b, p, { x: p.x, y: v.y }); check('another pair, dragged from the shelf onto the body, takes their place', await until(() => s().outfit.worn.scale && !s().outfit.worn.steel, 20000) && $('ghost').hidden); }
+  await until(() => s().piece === 'scale', 2000); { const b = one('[data-gear="jaw"]'), p = mid(b); await drag(b, p, { x: p.x, y: p.y - 25 }); await wait(300); check('let go over the shelf it stays there', !s().outfit.worn.jaw && $('ghost').hidden); }
+  await tap($('undo')); check('Undo gives the first pair back', await until(() => s().outfit.worn.steel && !s().outfit.worn.scale, 20000)); await tap(one('[data-gear="scale"]')); await until(() => s().piece === 'scale', 20000);
+  await tap($('menu')); await wait(1300); check('Back opens the ring round what was put on', s().tab === 'build' && s().ring === 'tools' && words().join() === 'Move,Turn,Size,Others,Reset,Take off', words().join());
+
+  section('the ring, by touch');
+  { const [L, R] = s().outfit.partsOf('scale'), l = at(L), r = at(R), [x, y] = seen(l); await pull(14, -30); const l2 = at(L), r2 = at(R), [x2, y2] = seen(l2);
+    check('a drag on the pad moves it with the finger', near(x2 - x, 14, 2) && near(y2 - y, -30, 3), `${(x2 - x).toFixed(1)} ${(y2 - y).toFixed(1)}`);
+    const a = l2.sub(l), b = r2.sub(r); check('the right pad mirrors it', a.length() > 0.1 && near(a.x, -b.x, a.length() * 0.35) && near(a.y, b.y, a.length() * 0.35), `${a.toArray().map((v) => v.toFixed(2))} / ${b.toArray().map((v) => v.toFixed(2))}`);
+    check('Undo is awake, the ring says set by hand, and it is kept on the device', !$('undo').disabled && one('#ring .mid').textContent.includes('set by hand') && !!JSON.parse(localStorage.getItem('pointella.designer'))['punk-man'].scale.move); }
+  await tap($('undo')); await wait(80); check('Undo takes it back', !fit('scale') && localStorage.getItem('pointella.designer') === null);
+  { const yaw = s().orbit.yaw; const r = $('view').getBoundingClientRect(); await drag($('view'), { x: r.left + 12, y: r.bottom - 60 }, { x: r.left + 72, y: r.bottom - 60 }); check('a drag beside the piece turns the picture and leaves the piece', Math.abs(s().orbit.yaw - yaw) > 0.3 && !fit('scale')); }
+  { const r = $('view').getBoundingClientRect(); await touch({ x: r.left + 6, y: r.bottom - 6 }); check('a tap beside everything closes the ring', s().ring === null && $('ring').hidden); s().orbit.yaw = 0.5; await wait(1200); s().piece = 'blade'; const p = s().where(); await touch(p); await wait(1300); check('a tap on the blade opens its ring', s().ring === 'tools' && s().piece === 'blade' && one('#ring .mid').textContent.startsWith('Light blade'), `${s().piece} ${s().ring}`); }
+  { // caught while the picture still glides to the piece (a slow machine does that by itself): it must not slip from the finger
+    const e = s().stage; await tap($('near')); await wait(700); await tap($('near')); await until(() => e.cam.position.length() > 0 && s().frames, 500); const v = $('view'), p = s().where(), n = s().frames; const c0 = () => e.cam.position.toArray(); fire(W(), v, 'pointerdown', p.x, p.y); await until(() => s().frames > n + 1); const c1 = c0(); await until(() => s().frames > n + 5); const c2 = c0(); fire(W(), v, 'pointerup', p.x, p.y);
+    check('the picture stands still under a finger that holds the piece', same(c1, c2)); await wait(900); check('and goes on when it lets go', !same(c0(), c2)); }
+  const blade = () => s().outfit.partsOf('blade')[0], way = () => new THREE.Vector3(0, 1, 0).applyQuaternion(blade().getWorldQuaternion(new THREE.Quaternion()));
+  const bare = async (on) => { s().outfit.clear.off = on; await wait(100); }; // on: the piece as it is held, the wrist not turned out of the body's way
+  { await bare(true); const w = way(), p = at(blade()); await tap(one('[data-tool="turn"]')); await pull(45, 0); await bare(true); check('Turn: a drag on the blade turns it in the fist, about where it is held', way().angleTo(w) > 0.1 && at(blade()).distanceTo(p) < 0.02 && !!fit('blade').turn, `${way().angleTo(w).toFixed(2)}`); }
+  await tap($('undo')); await wait(80);
+  { await bare(true); const w = way(); await tap(one('[data-way="turnx"]')); await dial(0, 40); await bare(true); check('Tilt on the dial of dots: a slide of 40 degrees is 48 degrees', near(fit('blade').turn[0], 48, 4) && near(way().angleTo(w) * 180 / Math.PI, 48, 5) && one('#ring .mid').textContent === `Tilt${Math.round(fit('blade').turn[0])}°`, `${fit('blade')?.turn}`); await dial(40, 1); check('slid back to the top it is as it was made', !fit('blade')?.turn); await dial(0, 30); }
+  const k0 = blade().scale.x / (fit('blade')?.size ?? 1); { await tap(one('[data-tool="back"]')); await tap(one('[data-tool="size"]')); check('Size has its own dial', words().join() === 'Size,Back'); await pull(0, -40); check('Size: a drag up is bigger', blade().scale.x > k0 * 1.2 && fit('blade').size > 1.2, `${fit('blade').size}`); }
+  { await tap(one('[data-tool="back"]')); await tap(one('[data-tool="move"]')); await tap(one('[data-way="movey"]')); await bare(true); const p = at(blade()); await dial(0, 37.5); await bare(true); check('Move, "Handle" slides it through the fist', near(fit('blade').move[1], 0.5, 0.06) && at(blade()).distanceTo(p) > 0.4 && /^Handle(8|9|10) cm$/.test(one('#ring .mid').textContent), one('#ring .mid').textContent); s().outfit.clear.off = false; }
+  { const word = $('pose').textContent, y = at(s().outfit.body.bones.R_Hand).y; await tap($('pose')); await tap($('pose')); await wait(200); check('Pose: Guard lifts the hand, the blade goes with it', word === 'Stand' && $('pose').textContent === 'Guard' && at(s().outfit.body.bones.R_Hand).y > y + 1); }
+
+  section('the plan');
+  await tap($('plan')); await wait(700); { const cards = [...d().querySelectorAll('.card')], word = (x) => cards.find((b) => b.dataset.row === x || b.dataset.free === x)?.lastChild.textContent; check('a card for every place: what is worn, how it was changed, what is free', cards.length === 5 && !!word('scale') && /moved, turned, 1\d\d%/.test(word('blade')) && word('head').startsWith('free'), cards.map((b) => b.textContent).join('|')); }
+  await tap(one('[data-free="head"]')); check('a free place opens the shelf there', s().tab === 'add' && s().slot === 'head' && !!one('[data-gear="visor"]')); await tap($('menu')); await tap($('plan')); await wait(300); await tap(one('[data-row="scale"]')); check('a card opens the ring of its piece', s().tab === 'build' && s().ring === 'tools' && s().piece === 'scale');
+  await wait(400); await tap(one('[data-tool="remove"]')); check('Take off', await until(() => !s().outfit.worn.scale, 5000) && s().ring === null);
+
+  section('the menu, and what is kept');
+  await tap($('menu')); check('every character has a picture, the other tools open for the same one', $('cast').children.length > 8 && ['toFace', 'toLips', 'toMoves'].every((id) => $(id).href.endsWith('who=punk-man')));
+  const kept = JSON.stringify(s().fits), text = s().fileText();
+  { let got = null; const make = W().URL.createObjectURL; W().URL.createObjectURL = (b) => { got = b; return make.call(W().URL, b); }; await tap($('save')); W().URL.createObjectURL = make; check('Save writes the file', got && await got.text() === text && same(await load(text), JSON.parse(kept)), text); }
+  { let got = null; Object.defineProperty(W().navigator, 'clipboard', { value: { writeText: async (x) => { got = x; } }, configurable: true }); await tap($('copy')); await wait(50); check('Copy copies it', got === text); }
+  await tap(one('[data-who="mechanic"]')); check('tap another character: there they are', await until(() => s().who === 'mechanic' && s().ready, 60000) && $('name').textContent === 'Nova' && s().tab === 'build');
+  check('opened again: the changes are still there, on the body too', await open('who=punk-man&piece=blade') && s().ring === 'tools' && JSON.stringify(s().fits) === kept && near(blade().scale.x, k0 * fit('blade').size, 1e-4));
+  await tap(one('[data-tool="reset"]')); await wait(80); check('Reset takes the piece back to the file', same(fit('blade') ?? null, FITS['punk-man']?.blade ?? null) && !$('undo').disabled);
+
+  section('Check');
+  await tap($('check'));
+  { const was = s().check.move('block').filter((x) => x.id === 'blade' && x.part === 'head'); s().outfit.clear.off = true; const raw = s().check.move('block').filter((x) => x.id === 'blade' && x.part === 'head'); s().outfit.clear.off = false;
+    check('the guard as recorded puts the blade through the head, on the page it stays out', raw.length === 1 && raw[0].deep > 0.3 && raw[0].share > 0.1 && !was.length, JSON.stringify([was, raw.map((x) => x.deep)])); }
+  await tap($('run')); check('Check all starts, its word is Stop', await until(() => s().checking, 2000) && $('run').textContent === 'Stop');
+  await tap($('run')); check('Stop ends it', await until(() => !s().checking, 5000) && s().found === null && $('run').textContent === 'Check all');
+  await tap($('menu')); await tap($('add')); await tap(one('[data-slot="back"]')); await tap(one('[data-gear="jet"]')); await until(() => s().outfit.worn.jet, 20000); await tap($('menu')); await tap($('check'));
+  await tap($('run')); check('all moves are played', await until(() => s().found, 200000)); const F = s().found;
+  check('what goes through is listed, the deepest first, a picture each', F.length > 0 && F.every((x, i) => x.deep > 0.15 && (!i || x.deep <= F[i - 1].deep)) && $('found').querySelectorAll('button').length === F.length && await until(() => s().shots() === 0 && [...$('found').querySelectorAll('canvas')].every((c) => ink(c) > 2000), 60000), `${F.length}`);
+  check('the first one is shown at its worst moment, with its spot', await until(() => s().move === F[0].move && near(s().at, F[0].at, 0.01) && s().through && !$('spot').hidden, 3000) && near(s().through.deep, F[0].deep, 0.25), `${s().through?.deep} ${F[0].deep}`);
+  { const f = F.at(-1), b = [...$('found').querySelectorAll('button')].at(-1); await tap(b); await wait(200); check('tap another: that move, that moment', s().move === f.move && near(s().at, f.at, 0.01) && b.classList.contains('on')); }
+  { const a = s().at; await tap($('play')); await wait(500); check('Play runs the move', s().playing && s().at !== a); await tap($('play')); const m = $('moment'); m.value = '0.3'; m.dispatchEvent(new (W().Event)('input')); await wait(80); check('Moment goes to a time in it', !s().playing && near(s().at, 0.3, 0.011)); }
+  await tap($('raw')); check('Recorded shows the move without the help', s().outfit.clear.off && $('raw').classList.contains('on')); await tap($('raw'));
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join());
+
+  section('the other pages use it');
+  frame.src = '../games/rigged.html?voice=0&who=punk-man&gear=visor'; const r = () => W().__rigged; await wait(50); await until(() => r()?.who === 'punk-man' && !r().loading && r().frames > 2, 90000);
+  { const F2 = (await W().eval("import('../src/chars/gear/fits.js')")).FITS; F2['punk-man'] = { jet: { move: [0, 0.8, 0], size: 1.5 } }; const make = async () => { const m = await W().eval("import('../src/chars/gear/pieces.js')"); const T = await W().eval("import('three')"); return (await m.makePiece('jet', 'punk-man', r().wearing.body, { value: new T.Color() }, {})).parts[0].object; };
+    const b = await make(); F2['punk-man'] = {}; const a = await make(); check('a piece is made where the file has it', near(b.position.y - a.position.y, 0.8, 1e-3) && near(b.scale.x / a.scale.x, 1.5, 1e-3)); }
+} catch (e) { check('no exception', false, e.stack || e.message); }
+restore(); t.done();
+</script>

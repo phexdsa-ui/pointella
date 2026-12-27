@@ -65,7 +65,10 @@ import { MOODS, MOOD_PARTS, moodParams, marksProblems, tidyTune, tuneText } from
 import { createTalker, talkTurns, KEYS, TALK_LINES, moodOf } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { PRESETS } from '../src/plugins/presets.js';
-import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
+import { light } from '../src/engine/lights.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const COLOUR = { neutral: 'sky', joy: 'mint', sadness: 'peri', anger: 'coral', surprise: 'amber', fear: 'lilac' }; // the moods' dots, as the talking frame's
@@ -81,18 +84,17 @@ const GRAB = 44, TYPE = 16;
 const state = window.__face = { who: null, ready: false, error: null, tab: ['eyes', 'mouth', 'face', 'moods'].includes(q.get('tab')) ? q.get('tab') : 'eyes', mood: MOODS.includes(q.get('mood')) ? q.get('mood') : 'joy',
   try: null, tune: null, held: null, talking: false, line: 0, at: 0, saying: null, saved: null, frames: 0, rigged: 0, params: null, hold: null };
 
-const N = 10; for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
-async function step(at, text) {
-  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N))); $('msg').textContent = text;
-  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-}
+const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
 
 // ---- the picture
-const three = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true }), world = new THREE.Scene();
-three.outputColorSpace = THREE.SRGBColorSpace;
-world.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)); { const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(-2, 5, 8.5); world.add(sun); } // the talking frame's light
-const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 60), deep = new THREE.PerspectiveCamera(30, 1, 0.01, 100), g2 = $('marks').getContext('2d');
-let W = 1, H = 1, yaw = -0.4, c = null, talker = createTalker();
+let W = 1, H = 1, yaw = -0.4, c = null, talker = createTalker(), drawn = null;
+// The engine's view (src/engine/, docs/engine.md). The points lie over it on a canvas of their own, as sharp as the picture.
+const deep = new THREE.PerspectiveCamera(30, 1, 0.01, 100), engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), cam: deep, pixels: q.get('px'),
+  onFrame: (now, gap) => { if (state.tab === 'moods' && c && state.ready) engine.judge(gap); if (!state.paused) draw(now); }, // the face stands still in the other tabs
+  onSize: (w, h) => { W = w; H = h; $('marks').width = $('view').width; $('marks').height = $('view').height; drawn = null; draw(performance.now()); },
+  onBack: () => { drawn = null; } }), { three, scene: world } = engine;
+light(world, 'faces');
+const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 60), g2 = $('marks').getContext('2d');
 
 const voice = state.voice = createVoice({ on: q.get('voice') !== '0' });
 addEventListener('pointerdown', () => voice.unlock(), true);
@@ -299,7 +301,7 @@ function moodStep(now, dt) {
 }
 
 // ---- drawing
-let last = performance.now(), drawn = null;
+let last = performance.now();
 function draw(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!c || !state.ready) { three.clear(); drawn = null; drawMarks(); return; }
@@ -312,11 +314,9 @@ function draw(now) {
   if (inMoods) { const M = state.tune.marks, d = 1.9 * tex.frame * (c.R.muzzle ? 1.7 : 1), y = n[1] + (M.eye + M.chin) / 2 + 0.03; cam = deep; deep.aspect = W / H; deep.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 0.85 * H / W)) * 180 / Math.PI; deep.position.set(n[0] + d * Math.sin(yaw), y + d * 0.04, n[2] - 0.2 + d * Math.cos(yaw)); deep.lookAt(n[0], y, n[2] - 0.2); }
   else { if (!drag) fr = frameOf(state.tab); const w = fr.half * W / H; Object.assign(flat, { left: -w, right: w, top: fr.half, bottom: -fr.half }); flat.position.set(n[0] + fr.x, n[1] + fr.y, n[2] + 20); }
   const same = inMoods ? '' : [state.rigged, state.try, state.who, W, H, fr.x, fr.y, fr.half].join(); // the face stands still while its points are set: drawn again only when something changed
-  if (inMoods || state.hold || same !== drawn) { cam.updateProjectionMatrix(); three.render(world, cam); state.frames++; }
+  if (inMoods || state.hold || same !== drawn) { cam.updateProjectionMatrix(); engine.draw(world, cam); state.frames++; }
   drawn = state.hold ? null : same; drawMarks();
 }
-onStage($('stage'), (w, h) => { W = w; H = h; const k = Math.min(devicePixelRatio || 1, 2); three.setPixelRatio(k); three.setSize(w, h, false); $('marks').width = Math.round(w * k); $('marks').height = Math.round(h * k); draw(performance.now()); });
-(function frame(now) { requestAnimationFrame(frame); if (!state.paused) draw(now); })(performance.now());
 
 // tests and tests/face-shots.mjs: where the points are on the page; a still with these parameters
 state.points = () => { const r = $('marks').getBoundingClientRect(); return points().map((p) => { const [x, y] = toScreen(p.x, p.y); return { id: p.id, x: r.left + x, y: r.top + y, mx: p.x, my: p.y }; }); };
@@ -325,6 +325,7 @@ state.moodNow = (m) => moodParams(m, state.tune); state.text = ''; state.fileTex
 Object.defineProperty(state, 'rig', { get: () => c?.tex.face ?? null }); Object.defineProperty(state, 'perPx', { get: perPx });
 
 dressKeys(document); setTab(state.tab); setMood(state.mood); if (q.get('try')) setTry(q.get('try')); showKeys();
+engine.start();
 show(RIGGED[q.get('who')]?.tune ? q.get('who') : 'mechanic');
 </script>
 </body>

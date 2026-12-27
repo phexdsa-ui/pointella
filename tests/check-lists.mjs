@@ -11,7 +11,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,9 +22,12 @@ import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
+import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { takeOut, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
+import { FLEETS } from '../games/lms/fleets.js';
+import { FLAG_IDS } from '../games/lms/rules.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -46,6 +49,8 @@ export function parseError(source, module = true) {
   return at ? `${msg} (line ${at})` : msg;
 }
 
+// A page's own key, a viewer page's (viewer.js puts it in .vw-top), or a mini-game's (its page only opens overlay.html, the bar is games/kit.js).
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html) || /overlay\.html\?game=/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.
@@ -239,9 +244,52 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
+  const simGradle = rd('android/sim/build.gradle.kts') || '', simApp = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: simGradle, gradlePath: 'android/sim/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  check('the battle simulator\'s own app carries every file its page loads', !simApp.length, simApp.join('\n'));
+  check('... and writes its build into version.js before its pages become a set, for the fps details', simGradle.indexOf('"version.js").writeText') > 0 && simGradle.indexOf('"version.js").writeText') < simGradle.indexOf('listOf("web-set.mjs"'));
+  const simShips = [...simGradle.matchAll(/"src\/ships\/game\/([^"]+)"/g)].map((m) => globRe(m[1])), shipFiles = Object.values(FLEETS).flatMap((f) => [f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet]).flatMap((id) => [`${id}.bin`, `${id}.webp`]);
+  const fine = shipFiles.filter((f) => !Object.values(FLEETS).some((x) => f.startsWith(`${x.ms}.`)));
+  check('... and every fleet ship and flagship has its finer model for the Details slider, in a bundle that comes one at a time', fine.every((f) => existsSync(join(ROOT, 'src/ships/game-high', f))) && ['lms', 'sim'].every((a) => BUNDLES[a].find((b) => b.files.includes('src/ships/game-high/*'))?.each), fine.filter((f) => !existsSync(join(ROOT, 'src/ships/game-high', f))).join(' '));
+  check('... and every ship of all the factions, and nothing else of the map', shipFiles.every((f) => existsSync(join(ROOT, 'src/ships/game', f)) && simShips.some((r) => r.test(f))) && !simShips.some((r) => r.test('kraken.bin') || r.test('station.bin') || r.test('raider.bin')), shipFiles.filter((f) => !simShips.some((r) => r.test(f))).join('\n'));
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
+}
+
+// ---- the mini-games' own apps (android/games, docs/game-apps.md): each is complete, and its big files leave the APK ----
+{
+  const read = (f) => { try { return readFileSync(join(ROOT, f), 'utf8'); } catch { return ''; } };
+  const gradle = read('android/games/build.gradle.kts'), ci = read('.github/workflows/android-overlay.yml'), bad = [], seen = new Map();
+  for (const [id, A] of Object.entries(GAME_APPS)) {
+    let files = []; try { files = appFiles(ROOT, id); } catch (e) { bad.push(e.message); continue; }
+    const res = A.bundles.map((b) => b.files.map(globRe)), big = files.filter((f) => /\.(glb|mp3)$/.test(f) || statSync(join(ROOT, f)).size > 1e6);
+    for (const f of big) if (!res.some((r) => r.some((x) => x.test(f)))) bad.push(`${id}: ${f} stays in the APK`);
+    for (const [i, r] of res.entries()) if (!files.some((f) => r.some((x) => x.test(f)))) bad.push(`${id}: its bundle ${A.bundles[i].id} is empty`);
+    const src = A.module ? `android/${A.module}/src/main` : `android/games/src/${id}`, xml = read(`${src}/res/values/dice.xml`), said = (n) => new RegExp(`name="${n}"[^>]*>([^<]+)<`).exec(xml)?.[1];
+    for (const [n, v] of [['dice_page', A.page], ['dice_release', A.release], ['dice_apk', A.apk]]) if (said(n) !== v) bad.push(`${id}: ${n} is ${said(n)}, not ${v}`);
+    if (A.module ? !read(`${src}/AndroidManifest.xml`).includes(`android:label="${A.name}"`) || !read('android/settings.gradle.kts').includes(`":${A.module}"`) : !gradle.includes(`"${id}" to "${A.name}"`)) bad.push(`${id}: not in android/games/build.gradle.kts as ${A.name}`);
+    if (A.module ? !ci.includes(`gh release create ${A.release} ${A.apk} `) || !ci.includes(`--title "${A.name}"`) : !ci.includes(`game ${id} ${A.release} ${A.apk} "${A.name}"`)) bad.push(`${id}: the workflow does not publish it as ${A.release}, ${A.apk}, ${A.name}`);
+    if (!home?.FEATURED?.some?.((f) => f.apks?.some((a) => a.release === A.release && a.asset === A.apk) || f.releases?.includes(A.release) && f.asset === A.apk)) bad.push(`${id}: no link to its app in home.js`);
+    for (const dpi of ICON_DENSITIES) for (const n of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
+      const f = `${src}/res/mipmap-${dpi}/${n}`, b = existsSync(join(ROOT, f)) ? createHash('sha256').update(readFileSync(join(ROOT, f))).digest('hex') : null;
+      if (!b) bad.push(`${id} has no mipmap-${dpi}/${n}`); else if (seen.has(b)) bad.push(`${f} is the same as ${seen.get(b)}`); seen.set(b, f);
+    }
+  }
+  { // Pointella Assets and the apps that read from it agree on its name (docs/assets-app.md)
+    const J = 'java/com/phex/dotface', app = /APP = "([^"]+)"/.exec(read(`android/shell/src/main/${J}/SharedRes.java`))?.[1], store = read('android/store/src/main/AndroidManifest.xml');
+    check('Pointella Assets: its id, its provider and what the other apps look for are the same', !!app && read('android/store/build.gradle.kts').includes(`applicationId = "${app}"`) && store.includes(`android:authorities="${app}.files"`)
+      && read('android/shell/src/main/AndroidManifest.xml').includes(`<package android:name="${app}" />`), app);
+    check('... and it answers only apps with our key', (read(`android/store/src/main/${J}/AssetsProvider.java`).match(/\) (?:throws \w+ )?\{\n        ours\(\);/g) ?? []).length === 2);
+  }
+  check(`the mini-games' apps and Pointella Assets (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
+}
+
+// ---- Android's XML: no "--" inside a comment, the APK build stops there (2026-12-25) ----
+export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some((m) => m[1].includes('--'));
+{
+  const xml = execFileSync('git', ['ls-files', 'android/*.xml'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean), bad = xml.filter((f) => xmlDashes(readFileSync(join(ROOT, f), 'utf8')));
+  check(`Android's ${xml.length} XML files have no "--" in a comment`, xml.length > 20 && !bad.length, bad.join('\n'));
+  check('self-test: such a comment is caught', xmlDashes('<a/><!-- see --in-t -->') && !xmlDashes('<!-- a - b --><a/><!-- c -->'));
 }
 
 // ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
@@ -280,6 +328,12 @@ export function flavourIconProblems({ gradle, bytes }) {
   } finally { rmSync(web, { recursive: true, force: true }); }
 }
 
+// ---- a workflow that downloads the repo by hand gives up on a hung download and tries again (docs/testing.md) ----
+{
+  const dir = join(ROOT, '.github/workflows'), bad = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).flatMap((f) => readFileSync(join(dir, f), 'utf8').split('\n').map((l, i) => [l, `${f}:${i + 1}`])).filter(([l]) => /\bgit fetch\b/.test(l) && !/for n in .*timeout \d+ git fetch/.test(l)).map(([, at]) => at);
+  check('every workflow gives up on a hung download of the repo and tries again', !bad.length, bad.join('\n'));
+}
+
 // ---- the newer ships' models stay out of the published site (docs/resources.md, "Left in the repo") ----
 {
   const lms = readFileSync(join(ROOT, 'android/lms/build.gradle.kts'), 'utf8'), flown = Object.keys(SHIPS).filter((id) => lms.includes(`src/ships/models/${id}/`));
@@ -288,9 +342,9 @@ export function flavourIconProblems({ gradle, bytes }) {
   try {
     for (const f of ['src/ships/ships.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
     for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
-    put('models-full/ships/dusk-dart.glb', 'F');
+    put('models-full/ships/dusk-dart.glb', 'F'); put('src/ships/game-high/dart.bin', 'H'); put('src/ships/game/dart.bin', 'L');
     const gone = await takeOut(site), is = (f) => existsSync(join(site, f));
-    check('the Pages build leaves the newer fleets and the full models out, and nothing else', gone.length === 3 && !is('models-full') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
+    check('the Pages build leaves the newer fleets and the full models out, the fight\'s finer ships too, and nothing else', gone.length === 4 && !is('models-full') && !is('src/ships/game-high') && is('src/ships/game/dart.bin') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
     const opening = readFileSync(join(ROOT, 'games/lms/opening-3d.js'), 'utf8'), game = join(site, 'lms');
     for (const id of [...flown, 'frigate']) put(`lms/src/ships/models/${id}/${id}.glb`, 'M');
     put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M');
@@ -341,6 +395,13 @@ export function flavourIconProblems({ gradle, bytes }) {
     bad.slice(0, 12).join('\n') + (bad.length > 12 ? `\n... and ${bad.length - 12} more` : ''));
 }
 
+// ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
+{
+  const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
+  const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
+  check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in games/lms/fullscreen.js)', !bad.length, bad.join(', '));
+}
+
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
@@ -372,6 +433,7 @@ if (process.argv.includes('--self-test')) {
   check('self-test: a voice file with no shapes, or shapes from another recording, is caught', shapesMissing({ ivan: { a: ogg, b: ogg, c: ogg }, nova: { d: ogg } }, { ivan: { a: [fileKey(other), 'A5'], b: [fileKey(ogg), ''] }, nova: null }).join() ===
     'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
   check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
+  check('self-test: a page without a full screen key is caught', !hasFullKey('<canvas></canvas>') && hasFullKey('<button data-ic="full">') && !hasFullKey("<script>import '../ui/viewer.js'</script>"));
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 

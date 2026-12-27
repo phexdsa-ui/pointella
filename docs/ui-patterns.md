@@ -114,9 +114,24 @@ middle with `ui/center-rings.js`: see [rings.md](rings.md). They are sized
 in `vw` round the face, not round a spot on a map, so they don't use
 `ring.js` (**choice**).
 
-The ring and the arc stay in the game for now: they move to `ui/` (as
-`.pt-ring` / `.pt-arc` in `brand.css`) once a second page needs a ring round
-a spot (Phex picked "Keep them in the game for now", 2026-12-18).
+Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `ring.js` adds only its places and halos): the
+[Ship designer](ship-designer.md)'s tools round a part, with a dial of dots inside the ring for "how much". The arc stays in the game until a second page needs it
+(Phex picked "Keep them in the game for now", 2026-12-18; the second page came 2026-12-27).
+
+**Many options for one thing** (Phex on rows of keys under a picture: "that button stufd is horrible"): not rows of keys, but a ring round the thing,
+a shelf of pictures for what can be added, and a plan for what is there. That is **a workshop**, below.
+
+**A workshop** (`ui/workshop.css` on `viewer.css`, `ui/workshop.js`): one thing has the whole screen; the [Ship designer](ship-designer.md) and
+the [Character designer](designer.md) are built so, and the next tool starts from them.
+
+| Piece | What it is | From |
+| --- | --- | --- |
+| `#head`, `#bar` | Menu or Back, the name and one line of numbers, Undo; below up to five discs with a word each, the main one larger | `disc()` |
+| Ring | Tap a part: its tools stand round it. "How much" is a dial of dots inside the ring, its top is "as it always is" | `createTools()` |
+| Shelf | Pictures by kind in a sheet that comes only when asked for; tap, or lift one off and drag it over | `tile()`, `createLift()`, `createPictures()` |
+| Plan | A card for every part with a picture and its state, a line of dots to where it sits; free places are cards too | `tile('card', …)`, `cardLine()` |
+
+A new option goes on one of these, never in a row of keys. `tests/test-viewers.html` checks each view and each ring on six sizes.
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
@@ -174,6 +189,20 @@ Now nothing is placed by hand:
 
 The story scene keeps its own full-screen layout, with the same keys, and is in
 that test too.
+
+### 9. Full screen
+
+A standard feature of every page (Phex 2026-12-27: "full screen should be a standard feature for all views. web sites not being able going
+fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
+our apps (full screen already) or where the browser has none. Where it sits (**choices**):
+
+- A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too.
+- A mini-game: in the game bar and on the card between games (`games/kit.js`); the bar's key goes where a small phone has no room for it beside the stats. The dice table: in its header.
+- A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
+- The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page
+  ends it when it goes to the next one (browsers do that).
+
+`tests/check-lists.mjs` fails on a page in `games/` without a key, `tests/test-fullscreen.html` taps each one.
 
 ## Placing a new HUD part
 

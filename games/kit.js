@@ -16,6 +16,7 @@
 //   kit.screen({ ... })                      the full-screen card between games
 
 import { BRAND } from '../ui/brand.js';
+import { canFull, fullKey } from './lms/fullscreen.js';
 
 const FONT = new URL('../media/fonts/', import.meta.url);
 const C = BRAND.color; // the brand's night, ink and discs (docs/brand.md); the gradient stays the games' own
@@ -78,9 +79,9 @@ function addStyle() {
     .dfg-play { font: 20px ${DISPLAY}; padding: 14px 28px; border: 0; border-radius: 30px; color: #1a0f2e; background: ${FILL};
       box-shadow: 0 6px 22px rgba(255, 79, 163, 0.45); }
     .dfg-play:active { transform: scale(0.96); }
-    .dfg-quit { font: 20px ${TEXT}; width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid ${C['rim-strong']};
+    .dfg-quit, .dfg-full { font: 20px ${TEXT}; width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid ${C['rim-strong']};
       color: ${C.ink}; background: ${C['night-600']}; }
-    .dfg-quit:active { background: ${C.dot}; border-color: ${C.dot}; color: ${C['on-dot']}; }
+    .dfg-quit:active, .dfg-full:active, .dfg-full.on { background: ${C.dot}; border-color: ${C.dot}; color: ${C['on-dot']}; }
     .dfg-hint { position: fixed; left: 0; right: 0; text-align: center; z-index: 4; pointer-events: none;
       font: 600 16px ${TEXT}; color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px rgba(0, 0, 0, 0.6); }
   `;
@@ -91,6 +92,7 @@ export function createKit({ host, face, name }) {
   const added = [];
   const stops = [];   // undo steps for stop() besides removing elements
   let audio = null;
+  let offFull = null; // stops the full screen key of the card between games
   addStyle();
 
   const roundButton = (text, act, size = 42) => {
@@ -153,8 +155,18 @@ export function createKit({ host, face, name }) {
         right.append(b);
         return b;
       });
+      let full = null;
+      if (canFull()) { // full screen, on every game (in the app there is none)
+        const b = full = document.createElement('button');
+        b.className = 'dfg-btn';
+        b.textContent = '⛶';
+        b.setAttribute('aria-label', 'Fullscreen');
+        for (const type of ['pointerdown', 'pointerup']) b.addEventListener(type, (e) => e.stopPropagation());
+        stops.push(fullKey(b, 'on').stop);
+        right.prepend(b);
+      }
       // Narrow screens: the title gives way to the stats.
-      if (stats.length * 64 + 150 > innerWidth - 120) t.innerHTML = icon;
+      if (stats.length * 64 + 150 > innerWidth - right.childElementCount * 48 - 24) t.innerHTML = icon;
       bar.append(t, mid, right);
       bar.addEventListener('pointerdown', (e) => e.stopPropagation());
       bar.addEventListener('pointerup', (e) => e.stopPropagation());
@@ -163,12 +175,19 @@ export function createKit({ host, face, name }) {
       // growing (a shield countdown, a long score) never pushes one out of
       // sight; they grow back when there is room again.
       const fitStats = () => {
-        let size = 20;
-        mid.style.setProperty('--stat', `${size}px`);
-        while (size > 12 && mid.scrollWidth > mid.clientWidth + 0.5) {
-          size -= 1;
+        const over = () => mid.scrollWidth > mid.clientWidth + 0.5;
+        const fit = () => {
+          let size = 20;
           mid.style.setProperty('--stat', `${size}px`);
-        }
+          while (size > 12 && over()) {
+            size -= 1;
+            mid.style.setProperty('--stat', `${size}px`);
+          }
+        };
+        if (full) full.style.display = '';
+        fit();
+        // No room for all of them: the full screen key goes, the card between games has it too.
+        if (full && over()) { full.style.display = 'none'; fit(); }
       };
       addEventListener('resize', fitStats);
       stops.push(() => removeEventListener('resize', fitStats));
@@ -235,11 +254,12 @@ export function createKit({ host, face, name }) {
           ${result?.isBest ? '<div class="dfg-badge">★ best ever ★</div>' : `<div class="dfg-sub">Highscore <b class="dfg-grad" style="font-family:${DISPLAY}">${best}</b>${result?.rank ? ` · #${result.rank} on the board` : ''}</div>`}
           ${sub ? `<div class="dfg-sub">${sub}</div>` : ''}`}
         <div class="dfg-board"><h2 class="dfg-grad">Leaderboard</h2>${rows || '<div class="dfg-empty">No games yet. Be the first!</div>'}</div>
-        <div class="dfg-actions"><button class="dfg-play">▶ ${score === null ? play : 'Again'}</button><button class="dfg-quit">✕</button></div>`;
+        <div class="dfg-actions"><button class="dfg-play">▶ ${score === null ? play : 'Again'}</button>${canFull() ? '<button class="dfg-full" aria-label="Fullscreen">⛶</button>' : ''}<button class="dfg-quit">✕</button></div>`;
       const stop = (e) => e.stopPropagation();
       el.addEventListener('pointerdown', stop);
       el.addEventListener('pointerup', stop);
       el.querySelector('.dfg-play').addEventListener('pointerup', (e) => { e.stopPropagation(); kit.closeScreen(); onPlay?.(); });
+      if (el.querySelector('.dfg-full')) offFull = fullKey(el.querySelector('.dfg-full'), 'on').stop;
       el.querySelector('.dfg-quit').addEventListener('pointerup', (e) => { e.stopPropagation(); onExit?.(); });
       // A count up to the score.
       const big = el.querySelector('.dfg-big');
@@ -256,7 +276,7 @@ export function createKit({ host, face, name }) {
       kit.screenEl = el;
       return el;
     },
-    closeScreen() { kit.screenEl?.remove(); kit.screenEl = null; },
+    closeScreen() { offFull?.(); offFull = null; kit.screenEl?.remove(); kit.screenEl = null; },
     get screenOpen() { return !!kit.screenEl; },
 
     canvas() {
@@ -301,6 +321,8 @@ export function createKit({ host, face, name }) {
       return best;
     },
     stop() {
+      offFull?.();
+      offFull = null;
       for (const el of added) el.remove();
       added.length = 0;
       for (const f of stops.splice(0)) f();

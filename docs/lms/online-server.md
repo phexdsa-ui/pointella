@@ -122,6 +122,8 @@ A battle always has 4 teams and a size picked from the same quick picks the setu
 
 ## Accounts and identity
 
+**Built** (players, recovery code, the disk): [people.md](people.md). What follows is the first plan.
+
 Start without sign-in. Add it only when there is something worth keeping across phones, such as stats or a ranking.
 
 | Stage | What a player has | Stored on the server |

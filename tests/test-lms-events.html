@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing events</title>
+<!--
+  The events (docs/lms/events.md; games/lms/event-list.js, server/lms/events.js) with touches: an event for everybody
+  answered, a Wing event made by its founder at the place looked at, a friend invited, the countdown, the mail when it
+  starts, cancelling. As test-lms-people.html. The server's own checks: server/test/events.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+let skip = 0;   // the server's clock runs ahead by this
+let lobby = createLobby({ seed: () => 5, disk: mapDisk(), news: [], calendar: [{ id: 'rift', at: Date.now() + 3 * 3600000, end: Date.now() + 4 * 3600000, title: 'Big Rift', text: 'All in at C00', aerie: true }], now: () => Date.now() + skip });
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null, w, d, $, q, L;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test&server=ws://game.test/lms${query}`;
+  document.body.append(frame);
+  frame.contentWindow.WebSocket = FakeSocket;
+  await until(() => { if (frame.contentWindow) frame.contentWindow.WebSocket = FakeSocket; return frame.contentWindow?.__lms?.peopleView; }, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; $ = (id) => d.getElementById(id); q = (s) => d.querySelector(`#people ${s}`); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+}
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button:not(.at), #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+// a second phone, by hand
+function phone(name, team) {
+  const p = { got: [], last: (k) => p.got.findLast((m) => m.t === k) };
+  const c = lobby.connect((text) => { const m = JSON.parse(text); p.got.push(m); if (m.t === 'welcome') p.token = m.token; });
+  p.say = (m) => c.message(JSON.stringify(m)); p.close = () => c.close();
+  p.say({ t: 'hello', v: VERSION }); p.say({ t: 'galaxy', name, team }); return p;
+}
+const says = (sel) => [...d.querySelectorAll(`#people ${sel}`)].filter(vis).map((x) => x.textContent);
+const keyOf = (root, word) => [...root.querySelectorAll('.pt-key')].find((b) => vis(b) && b.textContent.trim() === word);
+try {
+  section('the tab');
+  await open('&galaxy');
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000));
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  const token = w.localStorage.getItem(KEY), me = lobby.galaxy.people.get(token), gx = lobby.galaxy;
+  await until(() => vis($('cam-mail')), 3000); await tap($('cam-mail')); await tap(q('[data-tab="events"]'));
+  const card = (x) => [...d.querySelectorAll('#people .ev-card')].find((r) => vis(r) && r.textContent.includes(x));
+  check('an event for everybody, with its countdown', await until(() => /in 2 h 59 min|in 3 h 0 min/.test(card('Big Rift')?.querySelector('.ev-in').textContent), 3000), card('Big Rift')?.textContent);
+  check('…a count on the tab and the dot on the disc', q('[data-tab="events"] b').textContent === '1' && $('cam-mail').classList.contains('new'));
+  check('…its place a key, and a way to the Aerie', !!card('Big Rift').querySelector('.at') && !!keyOf(card('Big Rift'), 'Aerie'));
+  check('the weekly ranking, without keys', card('Wing ranking') && !card('Wing ranking').querySelector('.pt-key') && /Mon|Sun|Mo|So|\d/.test(card('Wing ranking').querySelector('.ev-when').textContent));
+  check('no New event without a Wing', !q('.ev-new'));
+  await tap(card('Big Rift').querySelector('[data-a="yes"]'));
+  check('Yes: counted, no dot any more', await until(() => card('Big Rift').querySelector('[data-a="yes"]').getAttribute('aria-pressed') === 'true' && !$('cam-mail').classList.contains('new'), 3000) && /Yes 1/.test(card('Big Rift').textContent));
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  frame.style.width = ''; frame.style.height = ''; await wait(100);
+  await tap(q('.pp-close'));
+
+  section('an event for the Wing');
+  const bob = phone('Bob', me.team), cat = phone('Cat', me.team);
+  gx.wings.act(token, me.team, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }); gx.wings.act(bob.token, me.team, 'Bob', { do: 'apply', id: 1 }); L.net.wing({ do: 'accept', who: gx.idOf(bob.token) });
+  await until(() => L.net.wingState?.mine?.n === 2, 3000);
+  cat.say({ t: 'people' }); const mine = cat.last('people').met.find((p) => p.name !== 'Bob').id; cat.say({ t: 'people', do: 'ask', who: mine });
+  await until(() => L.peopleView.asks === 1, 3000); L.net.people({ do: 'accept', who: gx.idOf(cat.token) });
+  await tap($('cam-mail')); await tap(q('[data-tab="events"]')); await until(() => vis(q('.ev-new')), 3000);
+  await tap(q('.ev-new')); check('the form, a time in it', vis(q('.ev-title')) && /^\d{4}-/.test(q('.ev-at').value));
+  await tap(q('.ev-make')); check('it wants a name', /name/.test(q('.pp-say').textContent));
+  for (const [W, H] of [[320, 560], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: the form fits`, fits()); }
+  frame.style.width = ''; frame.style.height = ''; await wait(100);
+  q('.ev-title').value = '<b>Hall</b> night'; await tap(keyOf(q('.pp-new-event'), 'Here'));
+  check('Here is where you look', /^[A-Z]+\d\d \d{3}:\d{3}$/.test(q('.ev-place').value), q('.ev-place').value);
+  await tap(q('.ev-make'));
+  check('made: in the list, as text', await until(() => card('<b>Hall</b> night') && /Your Wing sees it/.test(q('.pp-say').textContent), 3000), q('.pp-say').textContent);
+  const ev = () => bob.last('calendar').list.find((e) => e.kind === 'wing');
+  check('Bob has it, with the place', await until(() => /\d{3}:\d{3}/.test(ev()?.place), 3000), ev()?.place);
+  bob.say({ t: 'calendar', do: 'answer', id: ev().id, a: 'yes' });
+  check('Bob\'s yes shows, with the name', await until(() => /Yes 2/.test(card('Hall').textContent) && /Coming: .*Bob/.test(card('Hall').textContent), 3000));
+  await tap(keyOf(card('Hall'), 'Invite')); await tap(keyOf(card('Hall'), 'Cat'));
+  check('a friend outside the Wing is invited by mail', await until(() => cat.last('mail')?.list.some((x) => x.ev === ev().id) && cat.last('calendar').list.some((e) => e.id === ev().id), 3000));
+
+  section('it starts');
+  await tap(q('.pp-close'));
+  skip = ev().at - Date.now() + 500; lobby.step(6);
+  check('a pill says so', await until(() => /night starts now/.test($('hintText').textContent), 3000), $('hintText').textContent);
+  await tap($('cam-mail')); const item = [...d.querySelectorAll('#people .pp-item')].find((r) => /starts now/.test(r.textContent)); await tap(item);
+  await tap(keyOf(q('.pp-letter'), 'Events'));
+  check('the mail leads to it: on now', await until(() => /on now/.test(card('Hall')?.textContent), 3000), card('Hall')?.textContent);
+
+  section('cancelled');
+  await tap(keyOf(card('Hall'), 'Cancel')); await wait(80); check('a second tap is needed', !!card('Hall'));
+  await tap(keyOf(card('Hall'), 'Cancel'));
+  check('gone, and Bob has a mail', await until(() => !card('Hall') && bob.last('mail').list.some((x) => /cancelled/.test(x.text)), 3000));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore();
+t.done();
+</script>

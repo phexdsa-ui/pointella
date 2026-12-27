@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../test-errors.js"></script>
+<title>Pointella Assets</title>
+<link rel="stylesheet" href="../ui/brand.css">
+<!--
+  The one page of Pointella Assets (android/store, docs/assets-app.md): what it keeps for our other apps and what can go. The app gives
+  window.Assets: held() -> '{ all, spare, apps: [{ id, name, bytes }] }' in bytes, clean(). Without it (a browser) the page says what the app is for.
+-->
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--night-900); color: var(--ink); font: 400 16px/1.4 var(--font-text); }
+  main { box-sizing: border-box; max-width: 520px; margin: 0 auto; padding: calc(24px + var(--in-t)) max(16px, var(--in-r)) calc(110px + var(--in-b)) max(16px, var(--in-l)); }
+  h1 { margin: 0; font: 400 22px/1.2 var(--font-display); }
+  .muted { color: var(--ink-muted); margin: 4px 0 0; }
+  .sum { margin: 24px 0 0; font: 400 52px/1 var(--font-display); }
+  .sum small { font: 500 20px/1 var(--font-text); color: var(--ink-muted); }
+  .saved { color: var(--mood-mint); font-weight: 500; margin: 8px 0 0; min-height: 1.4em; }
+  #apps { margin: 20px 0 0; }
+  .pt-row { margin-bottom: 8px; }
+  .mb { font: 500 16px/1 var(--font-text); white-space: nowrap; }
+  .dots { display: block; height: 6px; margin-top: 8px; background: radial-gradient(circle at 3px 3px, var(--dot) 2.4px, transparent 2.9px) 0 0 / 9px 6px repeat-x; }
+  html.in-app #upd { top: auto; bottom: calc(16px + var(--in-b)); }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Pointella Assets</h1>
+  <p class="muted" id="what">Keeps the models and music of our apps, once for all of them.</p>
+  <div id="kept" hidden>
+    <p class="sum"><span id="all">0</span> <small>MB</small></p>
+    <p class="saved" id="saved"></p>
+    <hr class="pt-dotline">
+    <div id="apps"></div>
+    <p class="muted" id="none" hidden>Nothing here yet. Open one of our apps: its files move here, and new ones come here.</p>
+    <div class="pt-row" id="spare" hidden>
+      <div class="txt"><b>No longer needed</b><span id="spareMb"></span></div>
+      <button class="pt-key" id="clean" type="button">Remove</button>
+    </div>
+  </div>
+  <p class="muted" id="web" hidden>This page belongs to the Android app. Without the app, each of our apps keeps its own files.</p>
+</main>
+<script type="module">
+import { gameApp } from './game-app.js';
+const el = (id) => document.getElementById(id), mb = (n) => (n > 0 && n < 5e5 ? 'under 1' : String(Math.round(n / 1e6)));
+
+// what the app holds, on the page. Names come from other apps' labels: always as text
+function show() {
+  const app = window.Assets; el('kept').hidden = !app; el('web').hidden = !!app;
+  if (!app) return null;
+  const h = JSON.parse(app.held()), apps = [...h.apps].sort((a, b) => b.bytes - a.bytes), most = Math.max(1, ...apps.map((a) => a.bytes));
+  const saved = apps.reduce((n, a) => n + a.bytes, 0) + h.spare - h.all; // what the apps would keep on their own, less what is here
+  el('all').textContent = mb(h.all); el('saved').textContent = saved > 5e5 ? `Saves ${mb(saved)} MB` : '';
+  el('apps').replaceChildren(...apps.map((a) => {
+    const row = Object.assign(document.createElement('div'), { className: 'pt-row' }), txt = Object.assign(document.createElement('div'), { className: 'txt' }), bar = Object.assign(document.createElement('i'), { className: 'dots' });
+    row.dataset.app = a.id; bar.style.width = `${a.bytes / most * 100}%`;
+    txt.append(Object.assign(document.createElement('b'), { textContent: a.name }), bar);
+    row.append(txt, Object.assign(document.createElement('span'), { className: 'mb', textContent: `${mb(a.bytes)} MB` }));
+    return row;
+  }));
+  el('none').hidden = apps.length > 0; el('spare').hidden = !(h.spare > 0); el('spareMb').textContent = `${mb(h.spare)} MB no app uses`;
+  return h;
+}
+el('clean').onclick = () => { window.Assets?.clean(); show(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); }); // back from a game: it may have brought files
+show();
+window.__assets = { show, asApp: () => gameApp() };
+window.__assets.asApp();
+</script>
+</html>

@@ -12,7 +12,7 @@
 //   drawAttack(g, kind, mx, my, R, fx, fy, t)   a monster's attack on the fleet at (fx, fy)
 //   drawKin(g, kind, x, y, r, t, tx, ty)        one of a boss's family
 //   drawCall(g, x, y, R, f, col, words)         a boss calling its family: a ring of dots and a shout
-//   BOSS[kind]                                  { name, call, kin } the words for it
+//   BOSS[kind]                                  { name, call, kin, down } the words for it; down: when it is beaten
 
 import { PARTS } from './monsters.js';
 
@@ -24,12 +24,12 @@ const qp = (a, c, b, f) => [(1 - f) * (1 - f) * a[0] + 2 * (1 - f) * f * c[0] + 
 
 // the words (my picks, Phex can change them)
 export const BOSS = Object.freeze({
-  kraken: { name: 'THE ELDER KRAKEN', call: 'KRAKENLINGS!', kin: 'krakenlings' },
-  maw: { name: 'THE GREAT MAW', call: 'LITTLE MAWS!', kin: 'little maws' },
-  wyrm: { name: 'THE ELDER WYRM', call: 'WYRMLINGS!', kin: 'wyrmlings' },
-  hive: { name: 'THE HIVE MOTHER', call: 'GUARDS!', kin: 'guards' },
-  spider: { name: 'THE BROOD SPIDER', call: 'SPIDERLINGS!', kin: 'spiderlings' },
-  watcher: { name: 'THE ALL-SEEING', call: 'EYES!', kin: 'floating eyes' },
+  kraken: { name: 'THE ELDER KRAKEN', call: 'KRAKENLINGS!', kin: 'krakenlings', down: 'The kraken is slain' },
+  maw: { name: 'THE GREAT MAW', call: 'LITTLE MAWS!', kin: 'little maws', down: 'The void maw is shut' },
+  wyrm: { name: 'THE ELDER WYRM', call: 'WYRMLINGS!', kin: 'wyrmlings', down: 'The star wyrm has fallen' },
+  hive: { name: 'THE HIVE MOTHER', call: 'GUARDS!', kin: 'guards', down: 'The hive is silent' },
+  spider: { name: 'THE BROOD SPIDER', call: 'SPIDERLINGS!', kin: 'spiderlings', down: 'The crystal spider is shattered' },
+  watcher: { name: 'THE ALL-SEEING', call: 'EYES!', kin: 'floating eyes', down: 'The watcher is blind' },
 });
 const KIN_COL = { kraken: C.lilac, maw: C.coral, wyrm: C.mint, hive: C.amber, spider: C.mint, watcher: C.rose };
 

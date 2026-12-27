@@ -25,7 +25,8 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 #dock { justify-content: center; touch-action: none; height: 268px; padding-top: 12px; }
 #dock h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 16px/1.2 var(--font-text); } #dock h2 small { font: 400 13px/1.2 var(--font-text); color: var(--ink-muted); }
 #dock p { margin: 0; text-align: center; color: var(--ink-muted); font-size: 14px; line-height: 1.35; }
-.line { display: grid; grid-template-columns: 34px 1fr; justify-content: stretch; text-align: left; height: auto; min-height: 62px; width: 100%; box-sizing: border-box; padding: 6px 12px 8px 10px; font: 400 14px/1.28 var(--font-text); }
+.line { display: grid; grid-template-columns: 34px 1fr; justify-content: stretch; text-align: left; height: auto; flex: none; min-height: 58px; width: 100%; box-sizing: border-box; padding: 4px 10px 6px; font: 400 14px/1.2 var(--font-text); } /* three of the longest lines just fit (test-relic.html tries them all) */
+@media (max-width: 350px) { .line { font-size: 13px; padding: 3px 10px 5px; } }
 .line canvas.di { width: 30px; height: 30px; } .line b { display: block; font: 400 11px/1.3 var(--font-display); letter-spacing: .5px; color: var(--dot-soft); }
 .line { order: 0; } .line span { order: 2; } 
 .patience { display: flex; gap: 5px; } .patience i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-600); transition: background .2s; } .patience i.on { background: var(--mood-sky); box-shadow: 0 0 6px var(--mood-sky); } .patience.low i.on { background: var(--mood-coral); box-shadow: 0 0 6px var(--mood-coral); }
@@ -42,7 +43,7 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 #wheel.up .near:first-child { color: var(--mood-amber); opacity: 1; } #wheel.down .near:last-child { color: var(--mood-sky); opacity: 1; }
 #price { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; height: 70px; border-radius: 35px; background: linear-gradient(180deg, var(--night-900), var(--night-700)); border: 1.5px solid var(--rim); box-shadow: inset 0 3px 10px rgba(0, 0, 0, .5); font: 400 min(46px, 19.5cqw)/1 var(--font-display); transition: border-color .15s; }
 #wheel.up #price { border-color: var(--mood-amber); } #wheel.down #price { border-color: var(--mood-sky); }
-#dock .pt-btn { align-self: center; justify-content: center; min-width: 200px; }
+#dock .pt-btn { align-self: center; justify-content: center; min-width: 200px; } #dock .two { display: flex; justify-content: center; gap: 10px; } #dock .two .pt-btn { flex: 0 1 200px; min-width: 0; }
 #won { display: flex; justify-content: center; font: 400 40px/1 var(--font-display); text-align: center; } #won.lost { color: var(--mood-coral); font-size: 26px; }
 #card { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px; box-sizing: border-box; text-align: center; pointer-events: none; background: linear-gradient(transparent 38%, rgba(5, 7, 15, .82)); }
 #card h1 { margin: 0; font: 400 clamp(32px, 10.5vw, 54px)/1.02 var(--font-display); animation: bob 3.2s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(-5px); } }
@@ -52,7 +53,7 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 #board { display: grid; gap: 4px; width: min(300px, 100%); font-size: 14px; } #board div { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 4px 12px; border-radius: 999px; text-align: left; background: rgba(18, 26, 51, .85); } #board .me { box-shadow: inset 0 0 0 1.5px var(--mood-rose); } #board .cash { font: 400 15px/1.2 var(--font-display); color: var(--mood-amber); } #board span { color: var(--ink-muted); }
 .vw-load { top: 30%; z-index: 4; }
 @media (orientation: landscape) and (max-height: 560px) {
-  #price { height: 58px; } #dock { height: auto; justify-content: safe center; gap: 7px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { min-height: 54px; padding: 4px 10px 6px; font-size: 13px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
+  #price { height: 58px; } #dock { height: auto; justify-content: safe center; gap: 5px; padding-block: 6px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { flex: none; min-height: 48px; padding: 2px 6px 4px; column-gap: 6px; font-size: 13px; line-height: 1.18; } #dock h2 { font-size: 14px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
 }
 @media (max-height: 620px) and (orientation: portrait) { #card.end #board div:nth-child(n+3) { display: none; } #card p { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #card h1 { animation: none; } }
@@ -80,7 +81,8 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // Relic dealer (docs/relic.md): Ivan sells junk as ancient treasure. Rules: relic/rules.js, words: relic/words.js, the shop: relic/shop.js.
-// ?voice=0 no voices; ?seed=<n> always the same day; ?quick=1 every line is short (tests); ?px=1 pixels a dot of the screen (at most 2)
+// ?voice=0 no voices; ?seed=<n> always the same day; ?quick=1 every line is short (tests); ?px=1 pixels a dot of the screen (else the screen's own, at most 2, fewer on a slow phone)
+// ?try=<key>: one deal with that thing or customer, then back to the workshop (relic-workshop.html); it counts for nothing
 // tests read window.__relic (day, shop, stage, said, loading, error, frames, hold: the clock stands, run(s): so much further, skip())
 import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 import { loadMore } from '../src/chars/moves/load-more.js';
@@ -88,20 +90,24 @@ import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { moodOf } from '../src/chars/talk.js';
 import { createMusic } from '../src/audio/music.js';
 import { createKit } from './kit.js';
-import { dressKeys, lit, onStage } from '../ui/viewer.js';
+import { gameApp } from './game-app.js';
+import { dressKeys, lit } from '../ui/viewer.js';
 import { dotIcons, dotIcon, ti } from './lms/icons.js';
-import { GOODS, PEOPLE, TOPICS, TONES, IVAN, DEALER, doubtOf } from './relic/words.js';
-import { createDay, rankOf, RULE } from './relic/rules.js';
+import { GOODS, PEOPLE, TOPICS, TONES, ivanSays, DEALER, doubtOf } from './relic/words.js';
+import { createDay, rankOf, RULE, tryOut } from './relic/rules.js';
+import { loadMade } from './relic/made.js';
 import { createShop } from './relic/shop.js';
 import { createSounds } from './relic/sounds.js';
+import { createLoader } from '../src/engine/loader.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), quick = q.get('quick') === '1';
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 const money = (n) => Math.round(n).toLocaleString('en-US');
 const cash = (n, before = '') => { const e = el('span', { className: 'cash' }); e.innerHTML = ti('credit'); e.prepend(before); e.append(el('b', { textContent: money(n), style: 'font-weight:inherit' })); dotIcons(e); return e; }; // a sum, with the sign of the credits
 const coin = () => { const e = el('i', { className: 'ti' }); dotIcon(e, 'credit'); return e; };
-const shop = createShop($('gl')), voice = createVoice({ on: q.get('voice') !== '0' }), music = createMusic({}), sounds = createSounds(), kit = createKit({ host: document.body, face: el('div'), name: 'relic' });
-const S = window.__relic = { shop, voice, sounds, kit, day: null, stage: 'load', said: [], loading: true, error: null, frames: 0, hold: false, games: 0 };
+const shop = createShop($('gl'), { host: $('stage'), pixels: q.get('px'), onFrame: tick, onSize: () => { if (!S.hold) shop.draw(); } }), voice = createVoice({ on: q.get('voice') !== '0' }), music = createMusic({}), sounds = createSounds(), kit = createKit({ host: document.body, face: el('div'), name: 'relic' });
+const S = window.__relic = { shop, voice, sounds, kit, day: null, stage: 'load', said: [], loading: true, error: null, frames: 0, hold: false, games: 0, made: loadMade(), trying: q.get('try') };
+const workshop = () => { location.href = `relic-workshop.html${S.trying ? `?on=${encodeURIComponent(S.trying)}` : ''}`; };
 let seed = q.has('seed') ? +q.get('seed') || 1 : null;
 const chance = () => { if (seed == null) return Math.random; let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -110,8 +116,7 @@ let clock = 0; const waits = [];
 const pause = (secs) => new Promise((r) => { waits.push({ at: clock + (quick ? Math.min(secs, 0.05) : secs), r }); });
 
 // ---- loading ----
-for (let i = 0; i < 12; i++) $('steps').append(el('i'));
-const step = (from, to) => async (at, text) => { [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round((from + (to - from) * at) * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (from, to) => (at, text) => load(from + (to - from) * at, text);
 const fetched = new Set(), ahead = (id) => { if (fetched.has(id)) return; fetched.add(id); const f = filesOf(id); for (const u of [f.texture, f.rigged, f.lines]) if (u) fetch(u).then((r) => r.arrayBuffer()).catch(() => {}); }; // the next customer's files, while this one still thinks
 
 // ---- who says what ----
@@ -218,22 +223,22 @@ async function customer() {
   say('buyer', doubtOf(d.who, d.good)).then(() => { if (S.stage === 'doubt') D.hurry(); });
   const tone = await reply; if (tone && line) hush();
   S.stage = 'telling'; const v2 = tone ? D.answer(tone) : -1;
-  shop.look('dealer'); await say('dealer', tone ? d.answers.find((a) => a.tone === tone).line : IVAN.silent); await takes(v2);
+  shop.look('dealer'); await say('dealer', tone ? d.answers.find((a) => a.tone === tone).line : ivanSays('silent')); await takes(v2);
   let end = null;
   for (let first = true; ; first = false) {
     shop.look('close'); S.stage = 'price'; $('say').hidden = true; d.left = first ? RULE.haggle : RULE.again; end = await haggle(first); drag = null;
     if (end.result !== 'high') break;
     S.stage = 'telling'; sounds.no(); feel('anger', 1, { no: 1, lean: -0.05 }); for (const b of $('dock').querySelectorAll('button')) b.disabled = true; await say('buyer', PEOPLE[d.who].high);
   }
-  S.stage = 'result'; score(); const sold = end.result === 'sold', limit = D.sales.at(-1).limit;
+  S.stage = 'result'; score(); const sold = end.result === 'sold';
   if (sold) { sounds.till(end.best); shop.coins(); feel('joy', 1, { yes: 1, lean: 0.06 }); shop.look('buyer'); } else { sounds.no(); feel('anger', 1, { no: 1, lean: -0.1 }); shop.look('buyer'); }
   const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost' }, sold ? cash(end.price, '+') : 'No deal');
-  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, el('p', {}, sold ? 'They would have paid ' : 'Their limit was ', cash(limit)), button(last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
+  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, button(S.trying ? 'Done' : last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
   let gone = false; next.then(() => { gone = true; hush(); });
   await say('buyer', PEOPLE[d.who][sold ? 'sold' : 'walk']);
   if (sold) shop.show(null);
   const leaving = shop.leave();
-  if (!gone && (end.best || !sold || D.at === 0)) { await pause(0.5); if (!gone) { shop.look('dealer'); if (end.best) shop.act(shop.dealer, 'happy', { secs: 3 }); await say('dealer', end.best ? IVAN.best : sold ? IVAN.sold : IVAN.lost); } }
+  if (!gone && (end.best || !sold || D.at === 0)) { await pause(0.5); if (!gone) { shop.look('dealer'); if (end.best) shop.act(shop.dealer, 'happy', { secs: 3 }); await say('dealer', end.best ? ivanSays('best') : sold ? ivanSays('sold') : ivanSays('lost')); } }
   await next; $('say').hidden = true; dock(el('p', { textContent: 'The door opens…' })); await leaving;
 }
 async function build(first) { // the next customer, ready to walk in
@@ -245,25 +250,28 @@ async function build(first) { // the next customer, ready to walk in
   return true;
 }
 async function open() { // before a day: Ivan behind his counter
-  S.stage = 'load'; S.day = createDay({ rand: chance() }); await build(step(S.games ? 0 : 0.5, 1)); score(); $('load').hidden = true; S.loading = false;
+  S.stage = 'load'; const rand = chance(), one = S.trying ? tryOut(S.trying, rand) : null; if (!one) S.trying = null; S.day = createDay({ rand, ...(one && { coming: one }) }); await build(step(S.games ? 0 : 0.5, 1)); score(); $('load').hidden = true; S.loading = false;
+  if (S.trying) { shop.look('title', true); play().catch(fail); return; }
   shop.look('title', true); S.stage = 'title'; $('card').className = ''; $('say').hidden = true;
   $('card').replaceChildren(el('h1', { className: 'pt-grad', textContent: 'Relic dealer' }), el('p', { textContent: 'Ivan sells junk as ancient treasure. How much will they believe?' })); $('card').hidden = false;
   const how = el('ul', { id: 'how' }); for (const [k, t] of [['chat', 'Listen to what they want, and pick the tale that fits.'], ['face', 'Push the price while their face stays happy. Wide eyes: you are close.'], ['nope', 'Too high twice, or too slow, and they walk out.']]) { const li = el('li'); li.innerHTML = ti(k); li.append(el('span', { textContent: t })); how.append(li); }
-  dock(how, button('Play', 'play', () => { play().catch(fail); }));
+  dock(how, el('div', { className: 'two' }, button('Workshop', 'workshop', workshop, false), button('Play', 'play', () => { play().catch(fail); })));
 }
 async function play() {
-  S.games++; $('card').hidden = true; full(true);
-  dock(el('p', { textContent: `${RULE.count} customers today.` })); S.stage = 'open'; shop.look('dealer'); shop.act(shop.dealer, 'happy', { secs: 2.6 }); await say('dealer', IVAN.open);
+  S.games++; $('card').hidden = true; if (!S.trying) full(true);
+  if (!S.trying) { dock(el('p', { textContent: `${RULE.count} customers today.` })); S.stage = 'open'; shop.look('dealer'); shop.act(shop.dealer, 'happy', { secs: 2.6 }); await say('dealer', ivanSays('open')); }
   for (let on = true; on;) { shop.buyer.place.visible = shop.buyer.highlights.visible = true; await customer(); S.stage = 'load'; shop.look('dealer'); on = await build(); }
   over();
 }
 function over() {
-  S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? IVAN.close : IVAN.lost).then(() => { $('say').hidden = true; }); $('say').hidden = true;
+  if (S.trying) { S.stage = 'end'; shop.set({ buyer: null }); shop.show(null); shop.look('title'); $('say').hidden = true; dock(el('p', { textContent: 'That was your own deal. It counts only in a real day.' }), el('div', { className: 'two' }, button('Workshop', 'workshop', workshop, false), button('Try again', 'again', again))); return; }
+  S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? ivanSays('close') : ivanSays('lost')).then(() => { $('say').hidden = true; }); $('say').hidden = true;
   const board = el('div', { id: 'board' }, ...r.board.slice(0, 5).map((b, i) => el('div', { className: r.rank === i + 1 ? 'me' : '' }, el('span', { textContent: i + 1 }), el('span', { textContent: b.detail }), cash(b.score))));
   $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big' }, coin(), el('span', { className: 'pt-grad', textContent: money(D.total) })), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
   const best = D.sales.filter((s) => s.sold).sort((a, b) => b.price - a.price)[0], n = D.sales.filter((s) => s.best).length;
-  dock(best ? el('p', {}, `Best deal: ${GOODS[best.good].name.toLowerCase()} to ${RIGGED[best.who].title} for `, cash(best.price)) : el('p', { textContent: 'Nobody believed a word.' }), el('p', { textContent: `Masterpieces: ${n} of ${D.count}` }), button('Another day', 'again', () => { S.loading = true; hush(); $('card').hidden = true; $('load').hidden = false; dock(); open().then(() => $('play').click()).catch(fail); }));
+  dock(best ? el('p', {}, `Best deal: ${GOODS[best.good].name.toLowerCase()} to ${RIGGED[best.who].title} for `, cash(best.price)) : el('p', { textContent: 'Nobody believed a word.' }), el('p', { textContent: `Masterpieces: ${n} of ${D.count}` }), button('Another day', 'again', again));
 }
+function again() { S.loading = true; hush(); $('card').hidden = true; $('load').hidden = false; dock(); open().then(() => $('play')?.click()).catch(fail); }
 function fail(e) { console.warn(e); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the shop: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 
 // ---- keys, sound, size, the loop ----
@@ -277,18 +285,17 @@ $('full').onclick = () => full(false); document.addEventListener('fullscreenchan
 for (const ev of ['pointerdown', 'click']) addEventListener(ev, () => { voice.unlock(); sounds.unlock(); music.unlock(); }, true);
 addEventListener('contextmenu', (e) => e.preventDefault());
 sounds.on = voice.on; show();
-const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
-onStage($('stage'), (w, h) => { shop.size(w, h, px); if (!S.hold) shop.draw(); });
 function advance(dt) {
   clock += dt; for (const w of waits.splice(0)) if (clock >= w.at) w.r(); else waits.push(w);
   if (S.stage === 'doubt' || S.stage === 'price') { const e = S.day.tick(dt); if (e === 'silent') choose?.(null); if (e === 'walk') settle?.({ result: 'walk', price: S.day.deal.price }); dots(); if (S.stage === 'price') hold(dt); else held = null; }
   talkOn(); shop.update(dt, faces());
 }
-let last = performance.now();
-(function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; if (S.loading || S.error || S.hold) return;
+function tick(now, gap) { // the engine's frames: none while the picture is lost, so nobody loses patience meanwhile
+  const dt = Math.min(0.05, gap / 1000); if (S.loading || S.error || S.hold) return;
+  if (!['load', 'title', 'end'].includes(S.stage)) shop.engine.judge(gap);
   music.play(document.hidden ? null : 'chill', { duck: !!line?.v }); advance(dt); shop.draw(); S.frames++;
-})(last);
+}
+shop.engine.start(); (S.asApp = () => gameApp({ busy: () => !['load', 'title', 'end'].includes(S.stage) }))();
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * 30); i++) advance(1 / 30); shop.draw(); };
 (async () => { await Promise.all([loadMore(), document.fonts.load('700 60px Fredoka').catch(() => {})]); shop.set({ dealer: await shop.person(DEALER, { step: step(0, 0.5) }) }); await open(); })().catch(fail);
 </script>

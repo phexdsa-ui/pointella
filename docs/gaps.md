@@ -7,16 +7,56 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
+  download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
+  Standing's app uses it from the next release on. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+- The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
+  controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
+- Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
+  the app?). Confirm the choices marked there: the letters and the counting, 500:500 as the middle, the hold, the kept places.
+- Last Man Standing's events ([lms/events.md](lms/events.md)): not tried on a phone (the time picker there). No push message when the game is shut:
+  who is not playing finds the mail later. The list for everybody is empty: Phex's first event goes in `games/lms/calendar.js`. Confirm the
+  choices marked there.
+- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
+  address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
+  seven days. No push message when the game is shut. Confirm the choices marked there.
+- Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
+  yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
+- Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone or on the OVH server (its disk starts with the next
+  release; tried here with the same Node, 22.12). The backups are on the same machine: a copy on Phex's PC would cover losing the server. Confirm
+  the choices marked there: no email, name and four digits, the limits.
 - Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
   sieges and monster fights have a marker too, the camera, a tap on a fleet at the side. A system you only watch shows the markers, but a tap there does nothing yet.
-- The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: does a mass battle (1,200 ships) run
-  smoothly? Confirm its choices: the sizes, 30 fleets at most, slow at first, no motherships or monsters in it.
+- Huge battles in 3D ([lms/battles.md](lms/battles.md#huge-battles)): the fps of 4 x 300 fleets since tiny ships are simpler is not measured on a phone yet.
+- Full screen and Hide in the 3D fights ([lms/battles.md](lms/battles.md#full-screen-and-hide)): not tried on a phone yet, above all whether the faint eye is easy to find over a bright battle.
+- The 3D fight's shots that go to the action, full effects near the camera and the Darts' dashes ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone, above all the fps of 4 x 300 fleets at Max and whether the dashes are too fast or not fast enough.
+- The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
+- The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
+  shots are calm enough, and how long they should be.
+- The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
+  engine flames, streaks and smoke (2026-12-25: "its smooth"; the fps field is newer). On it 4 x 100 fleets run at 38 fps and 4 x 300 at 4 to 5 (Phex, 2026-12-26, before the groups and the faster rules).
+  Not seen on a phone yet: the groups with room between them, the new setup, finer ships at All, fleets of all three factions of a colour, and the fps of all that. Confirm its choices: Huge and Giant (100, 300), hit
+  points up to 30x, no monsters in it, motherships only as a look (All factions, off to begin with).
+- Fights in the game in 3D ([lms/battles.md](lms/battles.md)): Fortify, Double, the speed buttons, sending new fleets once yours are gone and the
+  treasure as the prize are not tried on a phone or online. Confirm: the words at the end, and that a free fleet's speed button sends it.
+- The seven extra effects of the 3D fight ([lms/battles.md](lms/battles.md#extra-effects)): with Max a big battle ran at more than 30
+  fps on Phex's phone (2026-12-26). Phex picks the style of each sound on a sound board; until then they are our choice. The game's own View does not have them yet.
+- Pointella Battle, its app ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone: the first start (27 MB of ships, once), a
+  start offline after it, the update bubble, the icon and the name (both choices).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
-- The engine's core ([engine.md](engine.md)): Brawl and the Characters page: leave them for another app for a while
+- `tests/test-battle-sim.html` with three copies running at once: "All factions for both" counts only the kinds of ships in the picture and can miss one (23 of 24), and the charge-ups before beams can be too few. Alone it passes; not looked into further.
+- `tests/test-lms-battles.html` fails now and then in the 3D fight's follow camera: "for as long as you like, always in the picture" (the followed fleet was outside it in 3 of 40 looks).
+  The fight there runs on unseeded chance; 8 of 9 runs passed on a computer (2026-12-26). Not looked into: the camera may really lose a fleet at times.
+- Compressed pictures on the graphics card ([engine.md](engine.md)): Phex saw Bärchen on the phone (2026-12-27: "it looks fine"), but could not zoom in on him yet; how they look close up and how long the packing takes is open (Phone check, "Compressed pictures").
+- The Character designer ([designer.md](designer.md)) is not tried on a phone: its ring and dial, dragging a piece on the body and off the shelf, the plan, how long Check all takes there. No piece has been set with it yet: the worst
+  finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
+- The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
+  the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
+- The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, the Ship designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
@@ -34,13 +74,15 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
-- Brawl ([brawl.md](brawl.md)): the dressing room and the select screen's tabs are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
+- Brawl ([brawl.md](brawl.md)): the dressing room, the select screen's tabs, moves on the lift of the finger, the dash back, the roll, the circles for the hypers, the training and its list of moves are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
 - The space raiders ([characters.md](characters.md), "The space raiders"): not tried on a phone; their voices for Phex to listen to; no gear, not in Brawl;
   Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
+- Relic dealer's workshop ([relic.md](relic.md#the-workshop)): not tried on a phone (typing with the keyboard open, the drop in frames with a character). Its lines have no voice. Phex to confirm the choices there.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
+- Relic dealer: Ivan's extra lines per moment and the twelve newer things with their tales ([relic.md](relic.md#ivan)) are choices made while building, for Phex to confirm; the recordings of 2026-12-26 nobody has listened to.
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it
   smooth, does a turning track feel good, how loud it is). Phex to say how it feels and to confirm the choices marked there.
@@ -183,7 +225,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
-- Last Man Standing online: there is no way to mute someone. While the server
+- Last Man Standing online: while the server
   restarts for a release, a phone that drops out of the old one can
   restart the match from an older copy on the new one.
 - Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).
@@ -211,6 +253,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
 - Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU, and on the phone in Rift Breach only (94 frames a second); Chill and Battle not yet (Phex: compare `lms.html` with `lms.html?gl=0`); Watch and the 🏗 page's model draw on the GPU too since 2026-12-23, not tried on a phone; the galaxy still draws on 2D.
 - Characters from Tripo ([characters.md](characters.md)): the rigged characters page (games/rigged.html) is not tried on a phone yet (it builds the dots when it opens, the warrior in about 3 s headless, and moves them on the CPU each frame); the models are not baked, and the page works on the site only (the Pointella app leaves the models out); the warrior's rig is not tried in a pose (his cape, cross and gun may bend badly); the green-haired man's skin reads dim in the dots.
+- Weapons kept out of the head ([gear.md](gear.md), "Never through the head"): not tried on a phone (what it costs there, how a blow with the blade looks); the lantern still touches a leg now and then.
 - Gear and colours ([gear.md](gear.md)): the first pieces passed on Phex's phone (2026-12-22), the rest is not tried there. On the Characters page and as your commander in the Hangar (not in the scene, the talking frame or the fight); the Hangar's commander tab is not tried in the app either (does it stay smooth with a match behind it?). Earning gear and seeing others' commanders were checked with the real server code in a browser, not yet between two phones.
 - Ships page ([ships.md](ships.md)): not tried on a phone yet (the battle moves up to 24 000 dots on the CPU each frame); works on the site only (the Pointella app leaves the models out).
 - Story scene draft ([story-scene.md](story-scene.md)): not tried on a phone yet (two characters built and skinned on the CPU plus the ships: may be heavy); works on the site only (the Pointella app leaves the models out); the talk's words, the number of ships, the frame sizes and Auto on are choices for Phex; the mouth only opens the jaw (the textured two too: their chin and lower lip drop; on the warrior the chin stretches more than the lip opens). Two of its checks (the frames' tint, the listener keeping still) failed once on Phex's PC and were made sturdier (tints read from `--side`, the jaw kept per line); watch them there. The boss fight (a battle a ship, up to 24 000 effect dots each, moved on the CPU) is not tried on a phone. The core boss scene and the story load 16 ships and run 16 battles: likely heavy on a phone, not tried there; with the two textured characters (5.5 and 4.2 MB, a three.js renderer a frame) heavier still. Full screen and the landscape lock on the phone are not tried (headless refuses them; the test checks the asks).

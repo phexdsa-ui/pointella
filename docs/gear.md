@@ -144,6 +144,7 @@ real server code), `server/test/wings.test.js`.
 | `pieces.js` | measures a body, makes each piece in its size and puts it where it sits (`PLACE`); the pieces with no file (`DRAWN`) |
 | `christmas.js` | the Christmas set, drawn; many small shapes of one colour are one mesh (`heap`), so a piece stays a few draws |
 | `wear.js` | `createOutfit(c, who)`: hangs them on what `buildTextured` made, and the colours |
+| `clear.js` | keeps what the hand holds out of the body, after every pose (below) |
 | `dots.js` | the same for a character in dots: the pieces turned into dots on the same bones, the colours laid on his dots |
 | `paint.js`, `models/<id>/paint.png` | the colour maps, made by `bake-paint.mjs`, never edited |
 | `models/` | the pieces' models, 1 wide and the flat side or the front to +z (a pad: its outer side to +x; a thing for the hand: 1 tall); `source/` the pictures they were made from |
@@ -156,6 +157,7 @@ real server code), `server/test/wings.test.js`.
   raised arm does not go through them.
 - **In the hand**: the right hand's fingers close round it (`actor.grip`). A blade or a wrench points down and
   forwards from the fist; the lantern hangs upright in every move.
+- **Never through the head**: see below.
 - **Beside you**: the drone and the eye fly beside the left ear, bob, and follow the chest.
 - **Drawn, with no file**: the visor (a band of dark glass, three rows of dots, the eyes showing through), the
   light blade, the banner (its cloth waves; the crest is the Wing's, `createOutfit(c, who, { crest })`, until then a
@@ -170,6 +172,29 @@ real server code), `server/test/wings.test.js`.
   one picked on its own. A lamp with a colour of its own (honey, the lantern, the red eye) keeps it (`lamp`).
 
 ![Schemes tried on pictures, before building](mocks/gear/colours.jpg)
+
+## Never through the head
+
+Phex (2026-12-26): "could we also solve the issues with weapons going through heads". The moves were recorded with
+empty hands and a piece hangs stiffly on the hand, so a fist beside the chin put the blade through the skull (the
+blade in about 7 of 100 pictures over all moves). `clear.js` mends it after every pose, on every character and in every move, also
+new ones: `outfit.tick` does it, so whoever draws a dressed character has it.
+
+- **The body** is a few simple solids, measured once on the figure at rest: how far the head and each part of the
+  trunk reach in every direction, round bars for the arms and legs, and the ground.
+- **The wrist turns** just far enough for the piece to pass with a little air, at most 70 degrees. It stays on the side
+  it is on and glides there, faster while the piece is in the body. Where the move is fine nothing changes.
+- **The arm swings out** a little too (at most 34 degrees) where the wrist is not enough: Doge's and Bärchen's big
+  heads, and the lantern, which hangs upright whatever the wrist does.
+- **What stays**: single pictures in very quick moves, and moves that press the hand to the body (sit ups, a roll, golf).
+  The lantern, which cannot be turned, touches a leg now and then.
+- `ground` in `createOutfit`: Brawl's floor, since a ducking body sinks against it.
+- It costs about 0.1 to 0.4 ms a character on a computer; a phone is not measured yet.
+- Tests: `tests/test-gear-clear.html` (every character and piece), `tests/test-gear-clear-play.html` (the pages, Brawl). `outfit.clear.off = true` shows a move as it was recorded, `clear.measure()` says how deep the piece is.
+
+Choices made while building: the air it keeps, how far wrist and arm may go, and that only the piece in the hand is
+cleared (not wings or a cape against the arms). The Character designer ([designer.md](designer.md)) finds those too, and sets by hand how a
+piece sits or is held (`fits.js`).
 
 ## Making a piece
 

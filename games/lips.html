@@ -68,7 +68,6 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The Lip tool. ?who=<id>&line=<a line's key>&voice=0 (silent, by the clock); tests read window.__lips.
-import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, MOVES } from '../src/chars/skin.js';
@@ -80,6 +79,7 @@ import { HAND, blocksOf, textOf, steps, startOf, blockAt, setShape, moveEdge, sp
 import { steadyFetch } from '../src/res/steady.js';
 import { createStage } from '../src/engine/stage.js';
 import { createLoader } from '../src/engine/loader.js';
+import { light } from '../src/engine/lights.js';
 import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
@@ -100,7 +100,7 @@ function tip(text = TIP, bad = false) { $('tip').firstChild.textContent = text; 
 // ---- the picture: the face up close
 let c = null, talker = createTalker(), yaw = -0.35;
 const stage = createStage({ canvas: $('view'), host: $('stage'), onSize: () => {}, onFrame: frame });
-stage.scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)); { const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(-2, 5, 8.5); stage.scene.add(sun); } // the talking frame's light
+light(stage.scene, 'faces');
 
 // ---- who, and which line
 const bosses = MONSTER_IDS.map((id) => MONSTERS[id].name);

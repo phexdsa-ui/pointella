@@ -54,10 +54,12 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
-- Viewer pages (ships, characters, talking frame, Face tool) and the start page: controls
+- Viewer pages (ships, characters, talking frame, Face tool, the two designers) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html`, a new one gets a line there.
+- Every page has a full screen key ([docs/ui-patterns.md](docs/ui-patterns.md), "Full screen"; Phex: "a standard feature for all views"):
+  a viewer page gets it by itself, others use `games/lms/fullscreen.js`; `tests/check-lists.mjs` fails without.
 - Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
   [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
   map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;
@@ -87,6 +89,10 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
 When Phex says "Pointella style", that is brand.md plus the pieces each
 project built on it: the table "Where Pointella style lives, per project" in
 brand.md says where they are. A new project's pieces get a row there.
+A tool's options never stand in rows of buttons (Phex: "that button stufd is
+horrible"): tools go on a ring round the thing in hand, what can be added on a
+shelf of pictures, what is there on a plan. That is a workshop, `ui/workshop.js`
+(docs/ui-patterns.md, "A workshop"); a new tool page starts from it.
 How the controls are built and how to add one (the layers, the shapes:
 disc, arc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
 `.lms-arc`): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
@@ -115,6 +121,10 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   names them, the app downloads each once by its hash, the site loads them with
   `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
   the release `res`.
+- The mini-games' apps (`android/games`, [docs/game-apps.md](docs/game-apps.md)): a page that loads a new kind of file by a name built at run
+  time gets it in `android/tools/game-apps.mjs`; imports, style sheets and fonts are found by themselves.
+- All our apps share their big files through Pointella Assets when it is installed (`android/store`, [docs/assets-app.md](docs/assets-app.md)): a big file
+  is read only through `WebAssets.open`, never from `files/res` by name.
 - Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):
   quiet check, update bubble, update in the app, and it opens again by itself
   after the install. A new APK builds on `android/shell` and `SelfUpdate`;

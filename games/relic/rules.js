@@ -1,8 +1,8 @@
 // The rules of Relic dealer (docs/relic.md): who comes, what Ivan tells them, how much they believe and how far the price can go.
 // No picture, no clock of its own: the page calls tick(dt). The same `rand` gives the same day.
-//   const day = createDay({ rand, count })
+//   const day = createDay({ rand, count, coming })   coming: who comes with what, instead of by chance (tryOut makes one)
 //     .deal            the customer now, or null: { who, ask, good, tales: [{ topic, line }], answers: [{ tone, line }], stage,
-//                      belief, limit, price, strikes, left (seconds of patience, or null), log }
+//                      belief, limit, price, strikes, again (their second and last look), left (seconds of patience, or null), log }
 //     .next()          the next customer (null: the day is over)
 //     .tell(topic)     -> how it went over: 1 they love it, 0 fine, -1 they know better;   stage 'tale' -> 'doubt'
 //     .hurry()         the doubt has been asked: from now on the patience runs
@@ -28,7 +28,6 @@ export const RULE = {
   best: 0.9,           // from here on it was as high as it goes
   gone: 1.6,           // so far over the limit they leave at once
   strikes: 2,          // the second price too high is the last
-  after: 0.93,         // each time too high, they will pay a little less
   back: 0.35,          // going down looks guilty: half the price down costs this much of a half
   think: 14, haggle: 16, again: 10, // seconds: for an answer, for the price, for another price
 };
@@ -40,13 +39,32 @@ export function round(p) { const step = p < 200 ? 10 : p < 1000 ? 20 : 50; retur
 
 const shuffled = (list, rand) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+// How they look at a price that is this share of their limit
+export function faceAt(f, share) {
+  const r = share + f.early, up = (a, b) => Math.max(0, Math.min(1, (r - a) / (b - a)));
+  if (r > 1) return { mood: 'anger', k: 0.6 + 0.4 * up(1, 1.3) };
+  if (r > 0.8) return { mood: 'surprise', k: 0.5 + 0.5 * up(0.8, 1) };
+  if (r > 0.55) return { mood: 'neutral', k: 1 };
+  return { mood: 'joy', k: 1 - 0.4 * up(0.3, 0.55) };
+}
+
+// One deal to try something from the workshop: a thing (with someone who loves one of its tales) or a customer (with a thing they love)
+export function tryOut(key, rand = Math.random) {
+  const all = Object.keys(PEOPLE).flatMap((who) => PEOPLE[who].asks.flatMap((ask) => Object.keys(GOODS).filter((g) => GOODS[g].tales[ask.topic]).map((good) => ({ who, ask, good })))).filter((c) => c.good === key || c.who === key);
+  return all.length ? [all[Math.floor(rand() * all.length)]] : null;
+}
+
+// Things made in the workshop are for the second and the fourth customer, and a customer made there comes every day (one of them, by chance).
 // Who comes and what Ivan has for them: always FIRST first, then by chance; no thing and no person twice, each thing with a tale they love, and with one they know better if there is one left
 export function plan(rand, count = RULE.count) {
   let best = null;
   for (let go = 0; go < 60; go++) {
     const used = new Set(), out = []; let traps = 0;
-    for (const who of [FIRST, ...shuffled(Object.keys(PEOPLE).filter((id) => id !== FIRST), rand)].slice(0, count)) {
-      const p = PEOPLE[who], ask = p.asks[Math.floor(rand() * p.asks.length)];
+    const rest = shuffled(Object.keys(PEOPLE).filter((id) => id !== FIRST), rand), own = rest.findIndex((id) => PEOPLE[id].mine); if (own >= count - 1) rest.unshift(...rest.splice(own, 1));
+    for (const [i, who] of [FIRST, ...rest].slice(0, count).entries()) {
+      const p = PEOPLE[who]; let ask = p.asks[Math.floor(rand() * p.asks.length)];
+      const mine = i % 2 ? p.asks.flatMap((a) => Object.keys(GOODS).filter((g) => GOODS[g].mine && !used.has(g) && GOODS[g].tales[a.topic]).map((good) => ({ ask: a, good }))) : [];
+      if (mine.length) { const m = mine[Math.floor(rand() * mine.length)]; ask = m.ask; if (GOODS[m.good].tales[p.cold]) traps++; used.add(m.good); out.push({ who, ...m }); continue; }
       const fit = shuffled(Object.keys(GOODS).filter((g) => !used.has(g) && GOODS[g].tales[ask.topic]), rand), trap = fit.find((g) => GOODS[g].tales[p.cold]), good = trap ?? fit[0];
       if (!good) break;
       if (trap) traps++; used.add(good); out.push({ who, ask, good });
@@ -57,8 +75,8 @@ export function plan(rand, count = RULE.count) {
   return best.out;
 }
 
-export function createDay({ rand = Math.random, count = RULE.count } = {}) {
-  const coming = plan(rand, count);
+export function createDay({ rand = Math.random, count = RULE.count, coming = plan(rand, count) } = {}) {
+  count = coming.length;
   const D = {
     count, at: -1, deal: null, total: 0, sales: [], coming,
     next() {
@@ -85,15 +103,15 @@ export function createDay({ rand = Math.random, count = RULE.count } = {}) {
     setPrice(p) {
       const d = D.deal; if (d?.stage !== 'price') return;
       d.price = round(p); d.peak = Math.max(d.peak, d.price);
-      d.guilt = Math.max(d.guilt, 1 - d.price / d.peak); d.limit = d.full * (1 - RULE.back * d.guilt);
+      if (!d.again) d.guilt = Math.max(d.guilt, 1 - d.price / d.peak); d.limit = d.full * (1 - RULE.back * d.guilt);
     },
     offer() {
       const d = D.deal; if (d?.stage !== 'price') return null;
       const r = d.price / d.limit;
       if (r <= 1) return end(d, 'sold', r >= RULE.best);
       if (r > RULE.gone || ++d.strikes >= RULE.strikes) return end(d, 'walk');
-      const limit = d.limit; d.full = d.limit * RULE.after; d.limit = d.full; d.peak = d.price = Math.min(d.price, round(d.price * 0.8)); d.guilt = 0; d.left = RULE.again; // they talk him down a step, that one is free
-      return { result: 'high', price: d.price, limit };
+      d.again = true; d.guilt = 0; d.limit = d.full; d.left = RULE.again; // price and limit stay as they are, and from here going down is free: they asked for it
+      return { result: 'high', price: d.price, limit: d.limit };
     },
     tick(dt) {
       const d = D.deal; if (!d || d.left == null || d.stage === 'done') return null;
@@ -103,11 +121,7 @@ export function createDay({ rand = Math.random, count = RULE.count } = {}) {
     },
     face() {
       const d = D.deal, f = PEOPLE[d?.who]?.face; if (d?.stage !== 'price') return null;
-      const r = d.price / d.limit + f.early, up = (a, b) => Math.max(0, Math.min(1, (r - a) / (b - a)));
-      if (r > 1) return { mood: 'anger', k: 0.6 + 0.4 * up(1, 1.3) };
-      if (r > 0.8) return { mood: 'surprise', k: 0.5 + 0.5 * up(0.8, 1) };
-      if (r > 0.55) return { mood: 'neutral', k: 1 };
-      return { mood: 'joy', k: 1 - 0.4 * up(0.3, 0.55) };
+      return faceAt(f, d.price / d.limit);
     },
   };
   function end(d, result, best = false) {

@@ -2,7 +2,7 @@
 // wings"; "Wings need tags and names selected by them". Opened from your frame's ring (the Wing disc) in the
 // galaxy online. A night page in the map's place, like the 🏗 page: icons and numbers, tabs and keys.
 //
-//   const wv = createWingView({ before, send, onHall })   send(m): { do, ... } to the server (net.wing); onHall(mine): the hall key (hall-view.js); onCommander(member): a tap on the picture of a member's commander (commander-card.js); onHangar(): the Hangar key (hangar-view.js)
+//   const wv = createWingView({ before, send, onHall })   send(m): { do, ... } to the server (net.wing); onHall(mine): the hall key (hall-view.js); onCommander(member): a tap on the picture of a member's commander (commander-card.js); onWho(member): a tap on a member's name; onHangar(): the Hangar key (hangar-view.js)
 //   wv.take(state)       the server's 'wing' message: { mine, list, applied }
 //   wv.open() / wv.close() / wv.isOpen / wv.place(box)
 //   wv.state             the last state taken
@@ -20,7 +20,7 @@ const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
 const ROLE_WORD = { founder: 'Founder', steward: 'Steward', member: 'Member' };
 const days = (ms) => Math.ceil(ms / 86400000);
 
-export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onGive = null, doc = document }) {
+export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, doc = document }) {
   const el = doc.createElement('div'); el.id = 'wings'; el.hidden = true;
   el.innerHTML = `<div class="wg-in pt-panel">
   <div class="wg-top"><span class="wg-crest"></span><b class="wg-name"></b><span class="wg-lv"></span><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -56,6 +56,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
   const row = (cls) => { const r = doc.createElement('div'); r.className = `wg-row ${cls}`; return r; };
   const key = (ic, title, fn, kind = '') => { const b = doc.createElement('button'); b.className = `pt-key ${kind}`; b.dataset.ic = ic; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; };
   const text = (cls, s) => { const n = doc.createElement('span'); n.className = cls; n.textContent = s; return n; };
+  const person = (x) => { const b = doc.createElement('button'); b.type = 'button'; b.className = 'nm who'; b.title = `${x.name}: friend, block, report`; b.textContent = x.name; b.addEventListener('click', () => onWho(x)); return b; };
   const icon = (ic) => { const i = doc.createElement('i'); i.className = 'ti'; i.dataset.ic = ic; return i; };
   // a key that does its thing on the second tap (leave, kick, report)
   const twice = (id, fn, why) => () => { if (armed === id) { armed = null; fn(); } else { armed = id; say(why); fill(); } };
@@ -154,7 +155,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
       const lead = m.role === 'founder', stew = m.role === 'steward';
       $('.wg-members').replaceChildren(...m.members.map((x) => {
         const r = row(`mem${x.me ? ' me' : ''}`);
-        r.append(ROLE_ICON[x.role] ? icon(ROLE_ICON[x.role]) : text('ri', ''), ...(x.cmd ? [face(x)] : []), text('nm', x.me ? `${x.name} (you)` : x.name));
+        r.append(ROLE_ICON[x.role] ? icon(ROLE_ICON[x.role]) : text('ri', ''), ...(x.cmd ? [face(x)] : []), x.me ? text('nm', `${x.name} (you)`) : person(x));
         r.title = ROLE_WORD[x.role];
         if (!x.me && lead) r.append(key('shield', x.role === 'steward' ? `${x.name}: no longer a steward` : `${x.name}: steward`, () => send({ do: 'steward', who: x.who, on: x.role !== 'steward' }), x.role === 'steward' ? 'main' : ''));
         if (!x.me && (lead || (stew && x.role === 'member'))) r.append(key('takedown', `${x.name} out of the Wing. Tap twice`, twice(`kick:${x.who}`, () => send({ do: 'kick', who: x.who }), `Tap again: ${x.name} leaves the Wing`), `danger${armed === `kick:${x.who}` ? ' on' : ''}`));

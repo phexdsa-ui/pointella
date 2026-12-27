@@ -10,12 +10,16 @@ request keeps these true and extends them: what to update is listed in
 | --- | --- |
 | [engine.md](engine.md) | Our own engine (`src/engine/`): the 3D view every page can start on, speed control, the picture back after lost graphics memory, which pages are on it, what comes next. |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
+| [assets-app.md](assets-app.md) | Pointella Assets, the Android app that keeps the big files once for all our apps: how the others find it, hand over and fall back, what it deletes. |
+| [game-apps.md](game-apps.md) | Brawl, Gate Racer and Relic dealer as Android apps of their own: what is in them, how the build finds their files, how to add one. |
 | [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
 | [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked; models made with Tripo, the rigged characters page, the shared moves and the staged fight, the Face tool, the talking frame and faces that talk (the engine's face rig on the characters: jaw, mouth shapes, moods while talking) and the resource tests. |
 | [gear.md](gear.md) | What the characters can wear: five slots, 23 pieces, colour schemes, all built on the Characters page (Outfit key); your commander in Last Man Standing's Hangar, how gear is earned, how others see your commander; how a piece and a colour map are made. |
+| [designer.md](designer.md) | The Character designer: gear dragged, turned and resized on the body, how a hand holds a thing, all moves checked for what goes through the body; its settings file. |
+| [ship-designer.md](ship-designer.md) | The Ship designer: a ship from parts that snap together, shaped, painted, flown and tried in a fight; its file, and how the finished models are made from it. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the Lip tool that fixes a mouth shape by hand; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
 | [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (wide screen, two framed people bottom left and right, their talk in a chat log between them, ships flying behind, fighting one of the game's monsters, or two team fleets turning on a core boss, the vault, also as a timed story with a retreat). |
@@ -30,7 +34,7 @@ request keeps these true and extends them: what to update is listed in
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
 | [brawl.md](brawl.md) | Brawl, the 3D fighting game with taps and swipes: the steps to it, the controls, how one move goes into the next. Built: fights against the computer, hypers, ships, gear. |
-| [relic.md](relic.md) | Relic dealer: Ivan sells junk as treasure; the rules of a deal, the faces, the files. Built: a day of five customers. |
+| [relic.md](relic.md) | Relic dealer: Ivan sells junk as treasure; the rules of a deal, the faces, the files; the workshop, where one makes junk and customers. Built: a day of five customers. |
 | [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
 | [mini-games.md](mini-games.md) | The floater's mini-games: shape of a game, controls Phex ruled out. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
@@ -47,7 +51,12 @@ request keeps these true and extends them: what to update is listed in
 | [lms/mercs.md](lms/mercs.md) | Last Man Standing: draft of Mercs: up to 3 bot crews hired at the Aerie's Merc dock and called for one mission at a time in the chill galaxy (hourly rent, missions with 10-minute breaks, no ship regrowth in a mission, looks). Built: rules, the crews' brain, the Mercs page, the looks, the Aerie in the galaxy, online. |
 | [lms/testers.md](lms/testers.md) | Last Man Standing: testers: the code (1234) that gives the badge, where the badge shows, the Tester tab (bug reports to the server, game speed, a full bank, the preview). |
 | [lms/opening.md](lms/opening.md) | Last Man Standing: the chill opening scene: the first time someone picks Chill, about 46 s in their own galaxy and home system (galaxy, home, gather, build, pirates warping in, further in, your turn) with the cast talking in a chat (their textured models' heads and the new ships in live 3D), Skip, Replay in the guide. Built offline; online not tried on the real server. |
-| [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator in the Aerie. |
+| [lms/people.md](lms/people.md) | Last Man Standing: who the players are for the server: name and number, keys, the recovery code, what is kept on the server's disk and its backups. |
+| [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
+| [lms/mail.md](lms/mail.md) | Last Man Standing: mail (players, the Wing, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
+| [lms/events.md](lms/events.md) | Last Man Standing: events for everybody and for a Wing: yes, maybe, no, invitations, the countdown and the mail when one starts. |
+| [lms/coordinates.md](lms/coordinates.md) | Last Man Standing: coordinates: every system's sector number, a spot's numbers, the card of a spot, coordinates in the chat that take you there, places you keep. |
+| [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator (two to four sides) in the Aerie and as its own app. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (three fleets a team to choose from), slanted over the flat map, turning. Built: motherships, flagships, fleets, convoys, pirates and buildings. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |

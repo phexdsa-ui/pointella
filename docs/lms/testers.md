@@ -42,7 +42,8 @@ the menu.
   - Online it goes to the server: kept in memory (the newest 200) and written
     to the server's log as a `[report]` line. Phex reads them at
     `https://pointella-lms.onrender.com/reports?code=1234` (the dev server the
-    same way), newest first. One report a phone every 20 s; testers only.
+    same way), newest first. One report a phone every 20 s; testers only (a player's report about another player lands
+    there too, with `about`: [friends.md](friends.md)).
   - With no server it opens the phone's share sheet, or copies the report,
     to send to Phex by hand. **Copy** does that online too.
 - **Game speed** ×1 ×2 ×4 ×8, **My damage**, **Call bot aid** (below) and **Fill my bank** (yours and your team's:

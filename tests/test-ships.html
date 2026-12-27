@@ -48,7 +48,7 @@ try {
     check(`tap ${T.name}: it is lit and the glow and highlights take its colour`, s().team === T.id && d().querySelector(`#teams [data-team="${T.id}"]`).classList.contains('on') && s().teamRGB.join() !== before);
   }
   section('shots in bursts, only ahead (Phex: "the shots need to be in bursts and cant last when the ships turn away")');
-  { // two ships 30 apart, noses on each other, the clock stepped by hand
+  { // two ships 30 apart, noses on each other, the clock stepped by hand (2.3 s: darts can fire again after 2.38)
     const duel = (kindA, { omni = false } = {}) => {
       const sc = new THREE.Scene(), a = new THREE.Object3D(), b = new THREE.Object3D();
       a.position.set(-15, 0, 0); b.position.set(15, 0, 0); a.lookAt(b.position); b.lookAt(a.position); sc.add(a, b);
@@ -62,11 +62,11 @@ try {
     const groups = (ts, gap) => ts.reduce((g, x, i) => g + (i && x - ts[i - 1] > gap ? 1 : 0), ts.length ? 1 : 0);
     { const D = duel('lance'); D.A.timer = 0; D.run(2.5);
       check('a lance: three short pulses, each a hit', D.bt.shots[0] === 1 && D.hits.length === WEAPONS.lance.pulses && groups(D.hits, 0.2) === 3, D.hits.map((x) => x.toFixed(2)).join(' ')); D.bt.dispose(); }
-    { const D = duel('darts'); D.A.timer = 0; D.run(2.4);
+    { const D = duel('darts'); D.A.timer = 0; D.run(2.3);
       check('darts: two salvos of three', D.bt.shots[0] === 1 && D.hits.length === 6 && groups(D.hits, 0.25) === 2, D.hits.map((x) => x.toFixed(2)).join(' ')); D.bt.dispose(); }
     { const D = duel('darts'); D.a.lookAt(-40, 0, 0); D.A.timer = 0; D.run(6);
       check('turned away: it holds its fire', D.bt.shots[0] === 0, D.bt.shots[0]); D.bt.dispose(); }
-    { const D = duel('darts', { omni: true }); D.a.lookAt(-40, 0, 0); D.A.timer = 0; D.run(2.4);
+    { const D = duel('darts', { omni: true }); D.a.lookAt(-40, 0, 0); D.A.timer = 0; D.run(2.3);
       check('a boss (omni) fires all round', D.bt.shots[0] === 1 && D.hits.length === 6); D.bt.dispose(); }
     { const D = duel('lance'); D.A.timer = 0; D.run(0.9);
       const on = D.bt.beams.length; D.a.lookAt(-40, 0, 0); D.run(0.1);

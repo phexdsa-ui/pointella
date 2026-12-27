@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: story scene on the engine</title>
+<!--
+  The story scene (games/scene.html) on the engine (docs/engine.md), in a phone-sized frame: the phone takes the graphics memory of
+  the ships and of both people and gives it back: the scene stands still meanwhile and goes on with the same picture; a character
+  in dots is built again; a slow phone gets fewer pixels everywhere.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="story scene"></iframe>
+<script type="module">
+import { createChecks, until, wait, frameErrors } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const s = () => frame.contentWindow.__scene, d = () => frame.contentDocument, v = () => s().stage, note = () => d().querySelectorAll('[data-engine="lost"]').length;
+const open = async (query) => { if (s()) s().stale = true; frame.src = `../games/scene.html?seed=3&ships=3&full=0&voice=0&fs=0&left=mechanic&right=captain&${query}`; return until(() => s() && !s().stale && (s().error || (s().ready && s().frames > 3)), 150000).then((ok) => ok && !s().error); };
+const small = (cv) => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 40; g.drawImage(cv, 0, 0, 40, 40); return g.getImageData(0, 0, 40, 40).data; };
+const seen = (a) => a.reduce((n, x, i) => n + (i % 4 === 3 && x > 60), 0), sum = (a) => a.reduce((n, x) => n + x, 0), alike = (a, b, by) => Math.abs(sum(a) / sum(b) - 1) < by;
+// a picture taken in the frame it was drawn in
+const after = (view, cv) => new Promise((r) => { const draw = view.draw; view.draw = (...a) => { draw(...a); view.draw = draw; r(small(cv)); }; });
+let exts = [];
+const take = (gls) => { exts = gls.map((g) => g.getExtension('WEBGL_lose_context')); exts.forEach((e) => e.loseContext()); return until(() => gls.every((g) => g.isContextLost()), 3000).then(() => wait(50)); };
+const give = async () => { exts.forEach((e) => e.restoreContext()); const ok = await until(() => !v().lost, 5000); await wait(200); return ok; };
+try {
+  section('the memory taken and given back');
+  check('a scene plays, both people textured', await open('px=1') && s().people.left.textured && s().people.right.textured, s()?.error);
+  const view = (side) => s().views[side], cv = (side) => d().querySelector(`#${side} canvas.tex`);
+  const was = { left: await after(view('left'), cv('left')), right: await after(view('right'), cv('right')) }; check('both are in the picture', seen(was.left) > 200 && seen(was.right) > 200, `${seen(was.left)} ${seen(was.right)}`);
+  const n0 = s().line; await until(() => s().line > n0 && s().typing, 60000); // as a line begins
+  await take([v(), view('left'), view('right')].map((x) => x.three.getContext())); const f = s().frames, line = s().line, shown = s().shown; await wait(2500);
+  check('taken from all three: the scene stands still, and says so once', s().frames === f && s().line === line && s().shown === shown && note() === 1, `${s().frames - f} ${note()}`);
+  { exts.forEach((e) => e.restoreContext()); const first = await until(() => s().frames > f, 10000), at = [s().line, s().shown]; // the first frame, before the next ones take their time
+    check('given back: it goes on from where it was', first && at[0] === line && at[1] <= shown + 30, `${line} ${at[0]} ${shown} ${at[1]}`); check('... and the note is gone', await until(() => s().frames > f + 3, 10000) && !note()); }
+  for (const side of ['left', 'right']) { const now = await after(view(side), cv(side)); check(`${side}: the character as before`, seen(now) > 200 && alike(was[side], now, 0.06), `${seen(was[side])} ${seen(now)} ${(sum(now) / sum(was[side])).toFixed(3)}`); }
+  await take([view('left').three.getContext()]); { const g = s().frames; check('only one person\'s taken: the scene goes on', await until(() => s().frames > g + 3, 10000) && !note()); } exts[0].restoreContext(); await until(() => !view('left').lost, 3000);
+  { const now = await after(view('left'), cv('left')); check('... and they are back', alike(was.left, now, 0.06)); }
+
+  section('a slow phone');
+  check('it opens with the screen\'s pixels', await open('') && v().pixels <= 2); v().stop(); for (let i = 0; i < 600; i++) v().judge(40);
+  check('fewer pixels, for the people too', v().pixels === 0.8 && s().views.left.pixels === 0.8 && cv('left').width === Math.floor(s().views.left.width * 0.8), `${v().pixels} ${s().views.left.pixels} ${cv('left').width}`);
+
+  section('in dots');
+  check('both come in dots', await open('px=1&look=dots') && !s().people.left.textured, s()?.error);
+  { const old = s().people.left, dots = d().querySelector('#left canvas'); check('their canvas is as large as the frame', dots.width === s().views.left.width); await take([dots.getContext('webgl2')]); exts[0].restoreContext();
+    check('the dots\' memory taken and given back: the character is built again', await until(() => s().people.left !== old && s().people.left.frames > 3, 60000), s().error); }
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>

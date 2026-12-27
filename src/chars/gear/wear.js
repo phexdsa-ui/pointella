@@ -4,8 +4,15 @@
 //                                                    root: a group that carries the body about (games/brawl.html), still
 //                                                    in the middle; without it the body is not moved or turned
 //     await outfit.set({ gear: ['visor', 'jet'], scheme: 'ember', glow: 'sky' })   (cleanOutfit's shape)
+//     outfit.refit(id, n)   a worn piece put off its own place by n (fit.js), in whatever pose (the Character designer)
 //     outfit.worn       the pieces on the body now: { id: THREE.Object3D }, a pair by its left one
-//     outfit.tick(t)    after every pose: what hangs, floats or goes along with an arm
+//                                                    ground: the ground's height in the world, when the body can sink
+//                                                    against it (ducking in Brawl)
+//     await outfit.piece(id)   a piece made and not put on: { parts, shine(), scale(k) } (pieces.js), for a picture of it
+//     outfit.partsOf(id)    its objects (a pair: left, right)
+//     outfit.tick(t)    after every pose: keeps what the hand holds out of the body (clear.js), then what hangs, floats
+//                       or goes along with an arm
+//     outfit.clear      that keeper
 //     outfit.grips      true: something is in the right hand, the fingers must close (actor.grip)
 //     outfit.scale(k)   the dots' size on screen, as the highlights' uScale
 //     outfit.over       how far what is worn stands over the head, at rest (a hat): room for the picture
@@ -21,6 +28,7 @@ import { GEAR, SCHEMES, GLOWS, canDress, cleanOutfit } from './gear.js';
 import { measure, makePiece, over } from './pieces.js';
 import { dotOutfit } from './dots.js';
 import { PAINT } from './paint.js';
+import { createClear } from './clear.js';
 
 const painted = new WeakSet();
 function paintable(material, who) {
@@ -38,36 +46,47 @@ function paintable(material, who) {
   return U;
 }
 
-export function createOutfit(c, who, { crest = null, root = null } = {}) {
+export function createOutfit(c, who, { crest = null, root = null, ground = null } = {}) {
   if (!canDress(who)) return null;
   if (!c.model) return dotOutfit(c, who, { crest });
   const body = measure(c), glow = { value: new THREE.Color('#6bbfff') }, worn = {}, made = {}, on = {}, col = c.highlights.geometry.attributes.aCol, own = Float32Array.from(col.array);
   if (root) body.root = root;
+  const clear = createClear(c.mesh, body.root, { ground });
   let U = null, asked = 0, gone = false;
   const free = (o) => o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } });
+  const make = (id) => made[id] ??= makePiece(id, who, body, glow, { crest }).then((m) => Object.assign(m, { over: over(m, body) })).catch((e) => { delete made[id]; throw e; });
   const O = {
-    worn, body, outfit: cleanOutfit(who, null), over: 0,
+    worn, body, clear, outfit: cleanOutfit(who, null), over: 0,
     async set(next) {
       const mine = ++asked, o = cleanOutfit(who, next), S = SCHEMES[o.scheme], hex = GLOWS[o.glow].dot ?? S.glow;
       if (S.suit && !U) { const T = await steady(() => new THREE.TextureLoader().loadAsync(filesOf(who, new URL('../../../', import.meta.url).href).paint)); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; if (gone) { T.dispose(); return; } if (!U) { U = paintable(c.model.material, who); U.uPaint.value = T; } }
-      await Promise.all(o.gear.map((id) => (made[id] ??= makePiece(id, who, body, glow, { crest }).then((m) => Object.assign(m, { over: over(m, body) })).catch((e) => { delete made[id]; throw e; }))));
+      await Promise.all(o.gear.map(make));
       if (gone || mine !== asked) return; // a later choice is on its way
       if (U) { U.uDress.value.setScalar(S.suit ? 1 : 0); if (S.suit) { U.uSuit.value.set(S.suit); U.uTrim.value.set(S.trim); } }
       glow.value.set(hex ?? '#6bbfff');
       for (let i = 0; i < col.array.length; i += 3) for (let k = 0; k < 3; k++) col.array[i + k] = hex ? own[i + 2] * [glow.value.r, glow.value.g, glow.value.b][k] : own[i + k];
       col.needsUpdate = true;
-      for (const id of Object.keys(worn)) if (!o.gear.includes(id)) { for (const p of on[id].parts) p.object.removeFromParent(); delete worn[id]; delete on[id]; }
-      for (const id of o.gear) { const m = await made[id]; m.shine(); if (!worn[id]) { for (const p of m.parts) hang(p); worn[id] = m.parts[0].object; on[id] = m; } }
+      for (const id of Object.keys(worn)) if (!o.gear.includes(id)) { for (const p of on[id].parts) p.object.removeFromParent(); delete worn[id]; delete on[id]; if (GEAR[id].slot === 'hand') clear.hold(null); }
+      for (const id of o.gear) { const m = await made[id]; m.shine(); if (!worn[id]) { for (const p of m.parts) hang(p); if (GEAR[id].slot === 'hand') hold(m.parts[0]); worn[id] = m.parts[0].object; on[id] = m; } }
       O.over = Math.max(0, ...o.gear.map((id) => on[id].over)); O.outfit = o;
     },
+    refit(id, n) {
+      const m = on[id]; if (!m) return;
+      for (const p of m.parts) { p.object.removeFromParent(); for (const k of ['fit', 'up', 'at', 'turn']) delete p[k]; }
+      m.fit(n); m.over = over(m, body); for (const p of m.parts) hang(p); if (GEAR[id].slot === 'hand') hold(m.parts[0]);
+      O.over = Math.max(0, ...Object.values(on).map((x) => x.over));
+    },
+    piece: make,
+    partsOf: (id) => on[id]?.parts.map((p) => p.object) ?? [],
     get grips() { return O.outfit.gear.some((id) => worn[id] && GEAR[id].slot === 'hand'); },
-    tick(t) { for (const m of Object.values(on)) { m.tick(t); for (const p of m.parts) follow(p, t); } },
+    tick(t) { clear.tick(t); for (const m of Object.values(on)) { m.tick(t); for (const p of m.parts) follow(p, t); } },
     scale(k) { for (const m of Object.values(on)) m.scale(k); },
     glowOf: () => [glow.value.r, glow.value.g, glow.value.b],
     dispose() { gone = true; for (const p of Object.values(made)) p.then((m) => { for (const q of m.parts) { q.object.removeFromParent(); free(q.object); } }, () => {}); U?.uPaint.value?.dispose(); },
   };
   // onto a bone in whatever pose it is in: the piece was placed on the body at rest
   const rest = Object.fromEntries(Object.entries(body.bones).map(([n, b]) => [n, b.matrixWorld.clone()])), turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m));
+  const fist = body.hand.at.clone().applyMatrix4(rest.R_Hand.clone().invert()), hold = (p) => clear.hold(p.object, p.fit, { up: p.up, at: fist });
   function hang(p) {
     const o = p.object;
     if (p.float) { p.at ??= o.position.clone().sub(new THREE.Vector3().setFromMatrixPosition(rest.Spine02)); p.turn ??= o.rotation.y; body.root.add(o); return; }

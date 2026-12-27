@@ -255,6 +255,13 @@ per rock: rocks don't turn. On the PC that is slower than the pictures (rocks
 decides. Fewer dots on small rocks looked blotchy, so every dot is kept.
 `?gl=0` keeps the pictures. Checked by `test-lms-gl` ("rocks on the GPU").
 
+## Huge battles (2026-12-26)
+
+**Phex**'s phone, the simulator with 4 x 300 fleets (24,700 ships): 6 fps, the rules 141 of 167 ms a frame, the 3D code 32. In `fight()` every
+fleet looked through all the others for its target, 1,200 x 1,200 times a step. The answer is the same for a whole team and type (nobody loses
+ships before all have picked), so it is looked up once each: 46 ms a step became 1.6 (Node, cloud), 5.3 became 0.85 with 4 x 100. The results are
+the same to the last ship (compared with the old rules at 4 x 1, 5, 30, 100 and 300 fleets), so `RULES_VERSION` stays. Not measured on the phone yet.
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;

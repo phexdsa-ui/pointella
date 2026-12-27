@@ -27,12 +27,13 @@ export const HUD_PARTS = [
   ['ask', '#asks .ask'],
   ['label', '.lms-lbl'],   // the small word under an icon disc (discLabel)
   ['watch bar', '#watch .wv-bar'],
+  ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
 ];
 const LAP = new Set(['avatar|name field', 'avatar|badge']);   // the name's field in the frame's foot, the tester badge on its corner
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
-const OVER = new Set(['open chat', 'planet card']);
+const OVER = new Set(['open chat', 'planet card', 'place card']);
 const TAP = new Set(['avatar disc', 'your disc', 'name field', 'minimap disc', 'fleet', 'skill', 'camera disc', 'avatar']);
 
 // how far from each edge buttons and text stay, in px: the HUD's own edge, or the camera hole's strip where that is

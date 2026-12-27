@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Relic workshop · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* Relic dealer's workshop (docs/relic.md): junk and customers of one's own. A viewer page: what to make at the top, the game's own shop, the settings. */
+.vw-top { flex-direction: row; align-items: flex-end; } .vw-top #back { flex: none; width: 46px; height: 46px; min-width: 0; padding: 0 0 2px; } .vw-top > .pt-tabs { flex: 1; min-width: 0; }
+#name { font: 400 18px/1.15 var(--font-display); text-shadow: 0 1px 6px #000; } #tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; padding: 0 14px; text-align: center; font-size: 12.5px; line-height: 1.3; color: var(--ink); text-shadow: 0 1px 4px #000, 0 0 8px #000; pointer-events: none; }
+#tip.bad { color: var(--mood-coral); }
+#list { min-height: 48px; } #list .off { opacity: .6; } #list i { width: 9px; height: 9px; border-radius: 50%; background: var(--mood-amber); box-shadow: 0 0 8px var(--mood-amber); }
+#panel { display: flex; flex-direction: column; gap: 9px; height: clamp(100px, 62dvh - 286px, 380px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--night-600) transparent; padding: 2px; }
+#panel > * { flex: none; }
+.colours { display: grid; grid-template-columns: repeat(8, minmax(32px, 1fr)); gap: 4px; } .colours button { height: 34px; border-radius: 999px; border: 2px solid var(--rim); background: var(--c); cursor: pointer; padding: 0; } .colours button.on { border-color: var(--ink); box-shadow: var(--glow-dot); }
+h3 { margin: 2px 0 -3px; font: 600 13px/1.2 var(--font-text); color: var(--ink-muted); }
+.field { display: grid; grid-template-columns: 58px minmax(0, 1fr) 42px; gap: 6px; align-items: center; }
+.field .pt-key { flex-direction: column; gap: 2px; min-width: 0; padding: 0 2px 2px; height: 54px; font-size: 11px; } .field .pt-key canvas.di { width: 22px; height: 22px; } .field > b { font: 500 12px/1.2 var(--font-text); color: var(--ink-muted); text-align: center; }
+textarea, #panel input[type=text] { box-sizing: border-box; width: 100%; resize: none; min-height: 54px; padding: 8px 11px; border-radius: 16px; border: 1.5px solid var(--rim-strong); background: var(--night-900); color: var(--ink); font: 400 16px/1.25 var(--font-text); } /* 16px: a phone does not zoom in on it */
+#panel input[type=text] { min-height: 44px; } textarea:focus, input[type=text]:focus { outline: none; border-color: var(--dot); box-shadow: var(--glow-dot); }
+#panel p { margin: 0; font-size: 13.5px; line-height: 1.35; color: var(--ink-muted); }
+#text { height: 120px; font: 400 16px/1.3 ui-monospace, monospace; }
+#keys .pt-key.sure { color: var(--mood-coral); border-color: var(--mood-coral); }
+#panel .vw-pick { padding-bottom: 2px; } #panel .vw-pick .pt-key { height: 40px; }
+@media (orientation: portrait) and (max-height: 720px) { #keys .pt-key { height: 46px; gap: 2px; } #keys canvas.di { width: 20px; height: 20px; } #panel { height: max(76px, 62dvh - 278px); } }
+@media (orientation: landscape) and (max-height: 560px) { #panel { height: auto; overflow: visible; } }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top">
+    <button class="pt-key" id="back" data-ic="back" aria-label="Back to the shop"></button>
+    <div id="tabs" class="pt-tabs" role="tablist" aria-label="What to make">
+      <button class="pt-tab" role="tab" data-tab="goods" data-ic="treasure"><span>Junk</span></button>
+      <button class="pt-tab" role="tab" data-tab="people" data-ic="people"><span>Customers</span></button>
+    </div>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="vw-over"><div id="name"></div></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+    <div id="tip" role="status"></div>
+  </div>
+  <div class="vw-dock">
+    <div id="list" class="vw-pick"></div>
+    <div id="parts" class="pt-tabs" role="tablist" aria-label="What to change"></div>
+    <div id="panel"></div>
+    <div id="keys" class="vw-keys">
+      <button class="pt-key" id="roll" data-ic="roll"><span>Invent</span></button>
+      <button class="pt-key" id="try" data-ic="play"><span>Try it</span></button>
+      <button class="pt-key" id="share" data-ic="share"><span>Share</span></button>
+      <button class="pt-key" id="gone" data-ic="takeout"><span>Delete</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The workshop of Relic dealer: ideas from relic/ideas.js, shapes from relic/forge.js, kept by relic/made.js, shown in the game's own shop.
+// ?on=<key> starts with that thing or customer; ?px=1 pixels a dot of the screen; tests read window.__workshop
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { loadMore } from '../src/chars/moves/load-more.js';
+import { createLoader } from '../src/engine/loader.js';
+import { gameApp } from './game-app.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+import { GOODS, PEOPLE, TOPICS, TONES } from './relic/words.js';
+import { faceAt } from './relic/rules.js';
+import { createShop } from './relic/shop.js';
+import { KINDS, SKINS } from './relic/forge.js';
+import { idea, newGood, newPerson, COLOURS } from './relic/ideas.js';
+import { loadMade, keepMade, newKey, originalOf, castFor, tidyGood, tidyPerson, textOf, readText, LONG, NAME } from './relic/made.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), rand = Math.random;
+const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
+const shop = createShop($('gl'), { host: $('stage'), pixels: q.get('px'), onFrame: tick, onSize: () => shop.draw() }), load = createLoader({ dots: $('steps'), msg: $('msg') });
+const S = window.__workshop = { shop, made: loadMade(), tab: 'goods', on: { goods: null, people: null }, part: { goods: 'look', people: 'who' }, price: 0.3, ready: false, busy: false, error: null, sharing: false, gone: null };
+const PARTS = { goods: [['look', 'Look', 'look'], ['tales', 'Tales', 'chat'], ['answers', 'Answers', 'say']], people: [['who', 'Taste', 'health'], ['face', 'Face', 'face'], ['says', 'Lines', 'say']] };
+const now = () => (S.tab === 'goods' ? S.made.goods[S.on.goods] : S.made.people[S.on.people] ?? person(S.on.people));
+const person = (id) => originalOf(id) && { ...originalOf(id), typed: ['ask0', 'ask1', 'sold', 'high', 'walk'] }; // as in the game until it is changed; its own lines stay
+
+let tipping = 0;
+function tip(text = '', bad = false) { clearTimeout(tipping); $('tip').textContent = text; $('tip').classList.toggle('bad', bad); if (text) tipping = setTimeout(() => tip(), 4500); }
+const keep = () => { if (!keepMade(S.made)) tip('This browser keeps nothing: send it to yourself with Share.', true); };
+
+// ---- a change ----
+let saving = 0;
+function change(fn, { model = false, panel = false } = {}) { // fn changes the thing or the customer
+  const x = now(); if (!x) return; fn(x);
+  if (S.tab === 'people') S.made.people[S.on.people] = x;
+  clearTimeout(saving); saving = setTimeout(keep, 250); // a slider moves many times
+  if (model) { GOODS[S.on.goods] = { ...x, mine: true }; S.stale = true; }
+  if (panel) fill(); names();
+}
+S.flush = () => { clearTimeout(saving); keep(); };
+addEventListener('resize', () => { for (const t of $('panel').querySelectorAll('textarea')) t.grow?.(); });
+addEventListener('pagehide', () => S.flush());
+const typed = (x, k) => { if (!x.typed.includes(k)) x.typed.push(k); }, free = (x, k) => { x.typed = x.typed.filter((t) => t !== k); }; // a line somebody typed is not replaced when something round it changes
+
+// ---- the settings ----
+const slider = (word, a, b, step, get, set, show = (v) => `${Math.round((v - a) / (b - a) * 100)}%`, model = false) => {
+  const v = get(), n = el('b', { textContent: show(v) }), i = el('input', { type: 'range', min: a, max: b, step, value: v }); i.setAttribute('aria-label', word);
+  i.oninput = () => { n.textContent = show(+i.value); set(+i.value); if (model !== null) change(() => {}, { model }); }; return el('label', {}, word, n, i);
+};
+const keys = (list, on, click, n = list.length) => { const box = el('div', { className: 'vw-dots' }); box.style.setProperty('--n', n); box.append(...list.map(([k, word]) => viewKey(word, null, { data: { key: k }, on: k === on, onclick: () => click(k) }))); return box; };
+function choice(list, on, click) { const box = el('div', { className: 'vw-pick' }); box.append(...list.map(([k, word, icon]) => viewKey(word, icon, { data: { key: k }, on: k === on, onclick: () => click(k) }))); const show = pickRow(box); requestAnimationFrame(() => { const b = box.querySelector('.on'); if (b) show(b); }); return box; }
+function colours(which, x) { const box = el('div', { className: 'colours' }); box.dataset.which = which; box.append(...COLOURS.map((c, i) => { const b = el('button', { type: 'button', onclick: () => change(() => { x.look[which] = c; }, { model: true, panel: true }) }); b.style.setProperty('--c', c); b.setAttribute('aria-label', `Colour ${i + 1}`); lit(b, x.look[which] === c); return b; })); return box; }
+// a line: what it is for (a key when that can change), the words, and a die for another idea
+function field(id, head, get, set, again, { short = false } = {}) {
+  const t = el(short ? 'input' : 'textarea', { value: get(), maxLength: short ? NAME : LONG, id: `f-${id}`, ...(short ? { type: 'text' } : { rows: 2 }) }); t.setAttribute('aria-label', head.textContent || id);
+  const grow = () => { if (!short && t.isConnected) { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 3}px`; } }; t.grow = grow; // every line of it shows
+  t.oninput = () => { grow(); const v = t.value.replace(/\s+/g, ' ').trim(); if (v) change((x) => { set(x, v); typed(x, id); }); };
+  t.onblur = () => { t.value = get(); grow(); }; // left empty: the last words come back
+  const die = viewKey('', 'roll', { id: `r-${id}`, onclick: () => { change((x) => { set(x, again(x, get())); free(x, id); }); t.value = get(); grow(); } }); die.setAttribute('aria-label', `Another idea: ${head.textContent || id}`);
+  return el('div', { className: 'field' }, head, t, die);
+}
+const word = (text) => el('b', { textContent: text });
+const topicKey = (id, topic, click) => viewKey(TOPICS[topic].name, TOPICS[topic].icon, { id: `t-${id}`, onclick: click });
+const nextOf = (keys, k, not) => { for (let i = keys.indexOf(k) + 1; ; i++) { const n = keys[i % keys.length]; if (!not.includes(n)) return n; } };
+
+const FILL = {
+  look(x) {
+    const kind = (k) => change(() => { x.look = { ...x.look, kind: k, a: KINDS[k].colours[0], b: KINDS[k].colours[1], skin: KINDS[k].skin }; reword(x); }, { model: true, panel: true });
+    return [choice(Object.entries(KINDS).map(([k, K]) => [k, K.word[0].toUpperCase() + K.word.slice(1)]), x.look.kind, kind),
+      field('name', word('Name'), () => x.name, (y, v) => { y.name = v; }, (y, not) => idea.name(rand, y.look.kind, not), { short: true }),
+      el('h3', { textContent: 'First colour' }), colours('a', x), el('h3', { textContent: 'Second colour' }), colours('b', x),
+      keys(Object.entries(SKINS).map(([k, s]) => [k, s.name]), x.look.skin, (k) => change(() => { x.look.skin = k; }, { model: true, panel: true })),
+      el('div', { className: 'vw-sliders' }, slider('Tall', 0, 1, 0.05, () => x.look.tall, (v) => { x.look.tall = v; }, undefined, true), slider('Wide', 0, 1, 0.05, () => x.look.wide, (v) => { x.look.wide = v; }, undefined, true),
+        slider('Dirt', 0, 1, 0.05, () => x.look.dirt, (v) => { x.look.dirt = v; }, undefined, true), slider('Really worth', 1, 20, 1, () => x.worth, (v) => { x.worth = v; }, (v) => String(v)))];
+  },
+  tales: (x) => [el('p', { textContent: 'Three tales for three tastes. Tap a sign to change what a tale is about.' }), ...Object.keys(x.tales).map((topic, i) => field(`tale${i}`, topicKey(i, topic, () => change(() => {
+    const all = Object.entries(x.tales), to = nextOf(Object.keys(TOPICS), topic, all.map(([k]) => k)); all[i] = [to, idea.tale(rand, to, x.look.kind)]; x.tales = Object.fromEntries(all); free(x, `tale${i}`); }, { panel: true })),
+  () => x.tales[topic], (y, v) => { y.tales[topic] = v; }, (y, not) => idea.tale(rand, topic, y.look.kind, not)))],
+  answers: (x) => [field('doubt', word('They doubt'), () => x.doubt, (y, v) => { y.doubt = v; }, (y, not) => idea.doubt(rand, y.look.kind, not)), el('h3', { textContent: 'And Ivan says' }),
+    ...Object.entries(TONES).map(([k, T]) => field(k, word(T.name), () => x.answers[k], (y, v) => { y.answers[k] = v; }, (y, not) => idea.answer(rand, k, y.look.kind, not)))],
+  who(x) {
+    const T = Object.entries(TOPICS).map(([k, t]) => [k, t.name, t.icon]), O = Object.entries(TONES).map(([k, t]) => [k, t.name]), set = (fn) => change(() => { fn(); resay(x); }, { panel: true });
+    return [el('h3', { textContent: 'They are tired of' }), choice(T, x.cold, (k) => set(() => { x.asks.forEach((a, i) => { if (a.topic === k) { a.topic = nextOf(Object.keys(TOPICS), k, [k, x.asks[1 - i].topic]); free(x, `ask${i}`); } }); x.cold = k; })),
+      el('h3', { textContent: 'They fall for' }), keys(O, x.falls, (k) => set(() => { if (x.sees === k) x.sees = x.falls; x.falls = k; })), el('h3', { textContent: 'They see through' }), keys(O, x.sees, (k) => set(() => { if (x.falls === k) x.falls = x.sees; x.sees = k; })),
+      el('div', { className: 'vw-sliders' }, slider('Money', 0.6, 1.5, 0.05, () => x.purse, (v) => { x.purse = v; }))];
+  },
+  face: (x) => [el('p', { textContent: 'Slide the price and watch the face: this is all a player gets to see.' }), el('div', { className: 'vw-sliders' },
+    slider('Try a price', 0.1, 1.3, 0.01, () => S.price, (v) => { S.price = v; }, (v) => (v > 1 ? 'too high' : v > 0.9 ? 'very close' : `${Math.round(v * 100)}%`), null),
+    slider('Shows it', 0.5, 1, 0.05, () => x.face.open, (v) => { x.face.open = v; }), slider('Shows it late', 0, 0.6, 0.05, () => x.face.slow, (v) => { x.face.slow = v; }, (v) => `${v.toFixed(2)} s`), slider('Pretends it is too much', 0, 0.2, 0.01, () => x.face.early, (v) => { x.face.early = v; }))],
+  says: (x) => [...x.asks.map((a, i) => field(`ask${i}`, topicKey(i, a.topic, () => change(() => { a.topic = nextOf(Object.keys(TOPICS), a.topic, [x.cold, x.asks[1 - i].topic]); a.line = idea.ask(rand, a.topic, x); free(x, `ask${i}`); }, { panel: true })), () => a.line, (y, v) => { y.asks[i].line = v; }, (y, not) => idea.ask(rand, y.asks[i].topic, y, not))),
+    ...[['sold', 'They buy'], ['high', 'Too high'], ['walk', 'They leave']].map(([k, w]) => field(k, word(w), () => x[k], (y, v) => { y[k] = v; }, (y, not) => idea[k](rand, not)))],
+};
+function reword(x) { // another kind of thing: its words follow, but not the ones somebody typed
+  const kind = x.look.kind, t = (k) => x.typed.includes(k);
+  if (!t('name')) x.name = idea.name(rand, kind); if (!t('doubt')) x.doubt = idea.doubt(rand, kind);
+  Object.keys(x.tales).forEach((k, i) => { if (!t(`tale${i}`)) x.tales[k] = idea.tale(rand, k, kind); }); for (const k of Object.keys(TONES)) if (!t(k)) x.answers[k] = idea.answer(rand, k, kind);
+}
+function resay(x) { x.asks.forEach((a, i) => { if (!x.typed.includes(`ask${i}`)) a.line = idea.ask(rand, a.topic, x); }); } // another taste: what they ask for says so
+
+// ---- the page ----
+const titleOf = (id) => RIGGED[id].title;
+function names() {
+  const x = now(); $('name').textContent = S.sharing ? '' : S.tab === 'goods' ? x?.name ?? '' : titleOf(S.on.people) + (x ? '' : ' is not a customer yet');
+  const b = $('list').querySelector('.on > span'); if (b && S.tab === 'goods' && x) b.textContent = x.name;
+  if (S.tab === 'people') for (const k of $('list').children) { const mine = !!S.made.people[k.dataset.key]; if (mine !== !!k.querySelector('i')) { if (mine) k.prepend(el('i')); else k.querySelector('i').remove(); } }
+  $('gone').disabled = S.tab === 'goods' ? !x : !S.made.people[S.on.people]; $('try').disabled = !x;
+}
+let pickShow = pickRow($('list'));
+function list() {
+  $('list').replaceChildren(...(S.tab === 'goods' ? Object.entries(S.made.goods).map(([k, g]) => viewKey(g.name, null, { data: { key: k }, on: k === S.on.goods, onclick: () => choose(k) })) : castFor().map((id) => viewKey(titleOf(id), null, { data: { key: id }, on: id === S.on.people, onclick: () => choose(id) }))));
+  if (!$('list').children.length) $('list').append(el('p', { textContent: 'Nothing made yet. Tap Invent.', style: 'margin:auto;font-size:14px;color:var(--ink-muted)' }));
+  const on = $('list').querySelector('.on'); if (on) pickShow(on);
+}
+function fill() {
+  const top = $('panel').scrollTop, x = now(), P = PARTS[S.tab];
+  $('gone').querySelector('span').textContent = S.tab === 'goods' ? 'Delete' : 'Reset'; $('gone').classList.remove('sure'); S.gone = null;
+  $('parts').hidden = S.sharing || !x;
+  if (!S.sharing) $('parts').replaceChildren(...P.map(([k, w, icon]) => viewKey(w, icon, { data: { part: k }, tab: true, on: k === S.part[S.tab], onclick: () => { S.part[S.tab] = k; $('panel').scrollTop = 0; fill(); } })));
+  $('panel').replaceChildren(...(S.sharing ? sharing() : x ? FILL[S.part[S.tab]](x) : [el('p', { textContent: S.tab === 'goods' ? 'Invent makes a whole piece of junk: its shape, its tales and Ivan\'s answers. Then change what you like. It turns up in your shop from the next day on.' : 'They have never been to the shop. Tap Invent to give them a taste, a purse and something to say.' })]));
+  for (const t of $('panel').querySelectorAll('textarea')) t.grow?.();
+  $('panel').scrollTop = top; lit($('share'), S.sharing); for (const b of $('tabs').children) lit(b, b.dataset.tab === S.tab); names();
+}
+let asked = 0;
+async function choose(key) {
+  S.sharing = false; S.on[S.tab] = key; $('panel').scrollTop = 0; list(); fill(); await see();
+}
+async function see() { // in the picture: the thing on the counter, or the customer's face
+  const mine = ++asked;
+  if (S.tab === 'goods') { shop.set({ buyer: null }); $('load').hidden = true; S.busy = false; shop.show(S.on.goods); shop.look('good', !S.seen); S.seen = true; return; }
+  shop.show(null); shop.look('close', true); const id = S.on.people; shop.set({ buyer: null });
+  for (const k of [...shop.made.keys()]) if (k !== id) shop.drop(k); // a phone keeps one here
+  if (!shop.made.has(id)) { $('load').hidden = false; S.busy = true; }
+  try { const c = await shop.person(id, { step: (at, text) => (mine === asked ? load(at, text) : undefined) }); if (mine !== asked) { if (S.tab === 'goods' || S.on.people !== id) shop.drop(id); return; } shop.set({ buyer: c }); c.z = 0; $('load').hidden = true; S.busy = false; }
+  catch (e) { if (mine === asked) { console.warn(e); S.busy = false; $('load').hidden = false; $('msg').textContent = `Could not load ${titleOf(id)}. Tap the name to try again.`; } }
+}
+async function tab(k) { S.tab = k; S.sharing = false; $('panel').scrollTop = 0; list(); fill(); await see(); }
+for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.tab);
+
+$('roll').onclick = () => {
+  if (S.tab === 'goods') { const k = newKey(S.made); S.made.goods[k] = newGood(); S.flush(); choose(k); tip('Invented. Change what you like, it is kept by itself.'); }
+  else { S.made.people[S.on.people] = newPerson(); S.sharing = false; S.flush(); fill(); tip(`${titleOf(S.on.people)} has a new taste. Reset brings the old one back.`); if (!originalOf(S.on.people)) tip(`${titleOf(S.on.people)} is a customer now.`); }
+};
+$('gone').onclick = () => {
+  if (!S.gone) { S.gone = true; $('gone').classList.add('sure'); $('gone').querySelector('span').textContent = 'Sure?'; setTimeout(() => { if (S.gone) { S.gone = null; $('gone').classList.remove('sure'); $('gone').querySelector('span').textContent = S.tab === 'goods' ? 'Delete' : 'Reset'; } }, 3000); return; }
+  if (S.tab === 'goods') { const all = Object.keys(S.made.goods), i = all.indexOf(S.on.goods); delete S.made.goods[S.on.goods]; S.on.goods = all[i + 1] ?? all[i - 1] ?? null; S.flush(); choose(S.on.goods); } else { delete S.made.people[S.on.people]; S.flush(); fill(); }
+};
+$('try').onclick = () => { S.flush(); location.href = `relic.html?try=${encodeURIComponent(S.on[S.tab])}`; };
+$('back').onclick = () => { S.flush(); location.href = 'relic.html'; };
+
+// ---- sending it on ----
+$('share').onclick = () => { S.sharing = !S.sharing; $('panel').scrollTop = 0; fill(); };
+function sharing() {
+  const n = Object.keys(S.made.goods).length, m = Object.keys(S.made.people).length, t = el('textarea', { id: 'text', spellcheck: false, value: n + m ? textOf(S.made) : '', placeholder: 'Paste what somebody sent you' }); t.setAttribute('aria-label', 'Everything as text');
+  const copy = viewKey('Copy', 'copy', { id: 'copy', onclick: async () => { try { await navigator.clipboard.writeText(t.value); tip('Copied. Send it to a friend, or to us for the real game.'); } catch { t.focus(); t.select(); tip('Marked: copy it with your phone\'s own menu.'); } } });
+  const add = viewKey('Add', 'save', { id: 'add', onclick: () => { const x = readText(t.value); if (!x) { tip('This is no text from the workshop.', true); return; }
+    let a = 0, b = 0; for (const [k, g] of Object.entries(x.goods)) { if (JSON.stringify(S.made.goods[k]) === JSON.stringify(g)) continue; S.made.goods[S.made.goods[k] ? newKey(S.made) : k] = g; a++; } for (const [id, p] of Object.entries(x.people)) if (JSON.stringify(S.made.people[id]) !== JSON.stringify(p)) { S.made.people[id] = p; b++; }
+    S.flush(); S.sharing = false; if (!S.on.goods) S.on.goods = Object.keys(S.made.goods)[0] ?? null; list(); fill(); see(); tip(a + b ? `Added: ${a} junk, ${b} ${b === 1 ? 'customer' : 'customers'}.` : 'You have all of this already.'); } });
+  const clear = viewKey('Empty', 'close', { id: 'empty', onclick: () => { t.value = ''; t.focus(); } });
+  return [el('p', { textContent: `Everything you made, as text: ${n} junk, ${m} ${m === 1 ? 'customer' : 'customers'}. Copy it to send it. To get somebody else's: Empty, paste, Add.` }), t, el('div', { className: 'vw-keys' }, copy, clear, add)];
+}
+
+// ---- the picture ----
+let shown = null, wait = 0;
+function tick(at, gap) {
+  const dt = Math.min(0.05, gap / 1000); if (!S.ready) return; shop.engine.judge(gap);
+  if (S.stale && S.tab === 'goods') { S.stale = false; const born = shop.good?.born; shop.show(S.on.goods); if (shop.good && born != null) shop.good.born = born; } // a new shape in the old one's place, once a frame
+  const x = S.tab === 'people' && now(); let f = { mood: 'neutral', k: 1 };
+  if (x) { f = S.part.people === 'face' ? faceAt(x.face, S.price) : { mood: 'joy', k: 0.6 }; f.k *= x.face.open; if (f.mood !== shown?.mood) { wait += dt; if (shown && wait < x.face.slow) f = shown; else wait = 0; } else wait = 0; }
+  shown = f; S.shown = f; shop.update(dt, { buyer: { talking: false, show: true, ...f, no: f.mood === 'anger' ? 0.8 * f.k : 0 } }); shop.draw();
+}
+dressKeys(document); gameApp();
+addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea, input')) e.preventDefault(); });
+(async () => {
+  const on = q.get('on'); S.on.goods = S.made.goods[on] ? on : Object.keys(S.made.goods).at(-1) ?? null; S.on.people = castFor().includes(on) ? on : castFor().find((id) => !originalOf(id)) ?? castFor()[0]; if (S.on.people === on) S.tab = 'people';
+  await loadMore(); shop.engine.start(); S.ready = true; await tab(S.tab);
+})().catch((e) => { console.warn(e); S.error = String(e?.message ?? e); $('load').hidden = false; $('msg').textContent = `Could not load the workshop: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); });
+</script>
+</body>
+</html>

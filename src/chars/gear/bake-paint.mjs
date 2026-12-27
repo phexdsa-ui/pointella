@@ -82,7 +82,7 @@ import { buildTextured } from '/src/chars/cast/build-textured.js';
 const N = 1024, PARTS = ['head', 'torso', 'arm', 'forearm', 'hand', 'hip', 'leg', 'foot', 'calf'];
 const partOf = (b) => /Head|Neck|Eye|Facial/.test(b) ? 0 : /Spine|Waist|Clavicle/.test(b) ? 1 : /Upperarm/.test(b) ? 2 : /Forearm|Elbow/.test(b) ? 3 : /Hand|Thumb|Index|Mid|Ring|Pinky/.test(b) ? 4 : /Hip|Pelvis|Root/.test(b) ? 5 : /Foot|Toe/.test(b) ? 7 : /Calf/.test(b) ? 8 : 6;
 window.bake = async (who, ruleText) => {
-  const rule = eval(ruleText), c = await buildTextured(new THREE.Scene(), who), g = c.model.geometry, uv = g.attributes.uv, ix = g.index.array;
+  const rule = eval(ruleText), c = await buildTextured(new THREE.Scene(), who, { plain: true }), g = c.model.geometry, uv = g.attributes.uv, ix = g.index.array;
   const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, bones = c.mesh.skeleton.bones, part = new Uint8Array(uv.count);
   for (let i = 0; i < uv.count; i++) { let k = 0; for (let j = 1; j < 4; j++) if (SW.getComponent(i, j) > SW.getComponent(i, k)) k = j; part[i] = partOf(bones[SI.getComponent(i, k)].name); }
   // which part every texel lies on (0: none, else part + 1)

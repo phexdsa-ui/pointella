@@ -39,6 +39,8 @@ scaled down JPEGs of the originals.
   gold fleet, second round; Phex said yes to them as one fleet ([../ships.md](../ships.md)).
 - [reef-look.jpg](ships/reef-look.jpg): the nine pictures of the sea-creature
   fleet; Phex picked the cruiser to be built first ([../ships.md](../ships.md)).
+- [ship-designer-views.jpg](ships/ship-designer-views.jpg): three views for the Ship
+  designer instead of rows of buttons; Phex picked all three together (2026-12-27).
 - [aexes-look.jpg](ships/aexes-look.jpg): the first four ships of the red war-paint
   fleet, second round; Phex: "those are good now" ([../ships.md](../ships.md)).
 - [orb-look.jpg](ships/orb-look.jpg): the look of the grey sphere fleet, a
@@ -159,5 +161,9 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   phases and family, and who each monster calls (Phex: "fine do it").
 - [fleet-rings.jpg](lms/fleet-rings.jpg): four animated rings for your own fleets and mothership
   ([../lms/hud.md](../lms/hud.md), "Your marks on the map"). Phex picked C with the outside points of D. Built.
+- [battle-setup.jpg](lms/battle-setup.jpg): the battle simulator's setup, slots with sliders, a side's page, Options
+  ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
+- [fight-rings.jpg](lms/fight-rings.jpg): the top of the 3D fight, a ring for each side with its types left, three ways
+  ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.

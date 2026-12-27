@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shell's page (DiceActivity reads these): the battle simulator, and the release it looks in for updates. -->
+    <string name="dice_page" translatable="false">games/battle-sim.html</string>
+    <string name="dice_release" translatable="false">battle-sim</string>
+    <string name="dice_apk" translatable="false">pointella-battle.apk</string>
+    <!-- The whole screen for the fight, like Last Man Standing. -->
+    <bool name="dice_immersive">true</bool>
+</resources>

@@ -1,0 +1,119 @@
+// The mail (docs/lms/mail.md): mail.js, and through the lobby (match.js): letters, the Wing's mail, what happened while
+// you were away, news, the limits, the blacklist, and everything of a person deleted.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPeople } from '../lms/people.js';
+import { createSocial } from '../lms/social.js';
+import { createMail, cleanMail, MAIL } from '../lms/mail.js';
+import { openDisk } from '../lms/disk.js';
+import { createLobby } from '../lms/match.js';
+import { NEWS } from '../../games/lms/calendar.js';
+import { VERSION } from '../../games/lms/sync.js';
+
+const T = (k) => k.toString(16).padStart(32, '0'), DAY = 86400000;
+async function world(news = []) {
+  const disk = await openDisk(':memory:'); let clock = 1e12; const now = () => clock;
+  const people = createPeople({ disk, now }), social = createSocial({ disk, people, now }), make = () => createMail({ disk, people, social, now, news });
+  const [ann, bob, cat] = ['Ann', 'Bob', 'Cat'].map((n, i) => { people.touch(T(i + 1), n, 0); return T(i + 1); });
+  return { disk, people, social, make, mail: make(), ann, bob, cat, id: (t) => people.of(t).id, later: (ms) => { clock += ms; }, befriend(a, b) { social.act(a, { do: 'ask', who: people.of(b).id }); social.act(b, { do: 'accept', who: people.of(a).id }); } };
+}
+
+test('a letter: cleaned, unread, read, kept, deleted; there after a restart', async () => {
+  const { mail, make, ann, bob, id } = await world();
+  assert.equal(cleanMail('  a\u0000b\r\nc\n\n\n\nd  '), 'ab\nc\n\nd'); assert.equal(cleanMail('x'.repeat(900)).length, MAIL.text);
+  assert.equal(mail.send(ann, id(bob), '  ').why, 'Write something first');
+  assert.equal(mail.send(ann, id(bob), 'Meet at C25 512:488', { re: 'where\nare you' }).to, bob);
+  const [x] = mail.view(bob).list; assert.deepEqual([x.name, x.text, x.re, x.read], ['Ann', 'Meet at C25 512:488', 'where are you', false]);
+  assert.equal(mail.view(bob).unread, 1); assert.ok(!JSON.stringify(mail.view(bob)).includes(ann), 'no key in it');
+  mail.act(bob, { do: 'read', n: x.n }); mail.act(bob, { do: 'keep', n: x.n, on: true });
+  const again = make(); assert.deepEqual([again.view(bob).unread, again.view(bob).list[0].kept], [0, true]);
+  assert.equal(again.act(ann, { do: 'del', n: x.n }).ok, false, 'not someone else\'s');
+  again.act(bob, { do: 'del', n: x.n }); assert.equal(make().view(bob).list.length, 0);
+});
+
+test('limits: strangers 3 an hour, friends and Wing more; friends only; the blacklist without a word', async () => {
+  const { mail, social, ann, bob, cat, id, later, befriend } = await world();
+  for (let i = 0; i < MAIL.strangers; i++) assert.ok(mail.send(ann, id(i % 2 ? bob : cat), `n${i}`).ok);
+  assert.match(mail.send(ann, id(bob), 'x').why, /not your friends/);
+  assert.ok(mail.send(ann, id(bob), 'Wing', { near: true }).ok);
+  later(3600000); assert.ok(mail.send(ann, id(bob), 'x').ok);
+  mail.act(bob, { do: 'only', on: true }); assert.match(mail.send(ann, id(bob), 'x').why, /friends and their Wing only/);
+  befriend(ann, bob); assert.ok(mail.send(ann, id(bob), 'friend').ok);
+  const n = mail.view(bob).list.length;
+  social.act(bob, { do: 'block', who: id(ann) }); mail.act(bob, { do: 'only', on: false });
+  assert.deepEqual(mail.send(ann, id(bob), 'hey'), { ok: true, to: null }); assert.equal(mail.view(bob).list.length, n);
+  assert.match(mail.send(bob, id(ann), 'x').why, /unblock/);
+});
+
+test('a full box drops the oldest, kept ones stay; 30 days', async () => {
+  const { mail, ann, bob, id, later, disk } = await world();
+  for (let i = 0; i < MAIL.box; i++) { assert.ok(mail.send(ann, id(bob), `n${i}`, { near: true }).ok); later(3600000 / MAIL.friends); }
+  const first = mail.view(bob).list.at(-1); mail.act(bob, { do: 'keep', n: first.n, on: true });
+  later(3600000); mail.send(ann, id(bob), 'last', { near: true });
+  const texts = mail.view(bob).list.map((x) => x.text); assert.equal(texts.length, MAIL.box);
+  assert.ok(texts.includes('n0') && !texts.includes('n1') && texts[0] === 'last');
+  for (const x of mail.view(bob).list) mail.act(bob, { do: 'keep', n: x.n, on: true });
+  later(3600000); assert.match(mail.send(ann, id(bob), 'x').why, /full/);
+  for (const x of mail.view(bob).list.slice(1)) mail.act(bob, { do: 'keep', n: x.n, on: false });
+  later(31 * DAY); mail.sweep(); assert.equal(disk.all('mail').length, 1);
+});
+
+test('while you were away: lines gather in one mail until it is read; news for everyone', async () => {
+  const at = 1e12, { mail, ann, later } = await world([{ id: 'a', at, title: 'Hello', text: 'News' }, { id: 'b', at: at + DAY, title: 'Later', text: 'x' }]);
+  mail.report(ann, 'one'); mail.report(ann, 'two');
+  let v = mail.view(ann); assert.deepEqual(v.list.find((x) => x.kind === 'report').lines.map((l) => l[1]), ['one', 'two']); assert.equal(v.unread, 2);
+  mail.act(ann, { do: 'read', n: v.list.find((x) => x.kind === 'report').n }); mail.report(ann, 'three');
+  mail.act(ann, { do: 'read', n: 'news:a' });
+  v = mail.view(ann); assert.equal(v.list.filter((x) => x.kind === 'report').length, 2); assert.equal(v.unread, 1);
+  mail.act(ann, { do: 'del', n: 'news:a' }); assert.ok(!mail.view(ann).list.some((x) => x.kind === 'news'));
+  later(DAY); assert.deepEqual(mail.view(ann).list.filter((x) => x.kind === 'news').map((x) => x.title), ['Later'], 'only from its time on');
+});
+
+test('the written news: ids once, short enough', () => {
+  assert.equal(new Set(NEWS.map((x) => x.id)).size, NEWS.length);
+  for (const x of NEWS) { assert.match(x.id, /^[a-z0-9-]+$/); assert.ok(Number.isFinite(x.at) && x.title.length <= 40 && x.text.length <= MAIL.text, x.id); }
+});
+
+function phone(lobby, hello = {}) {
+  const p = { got: [], last: (k) => p.got.findLast((m) => m.t === k) };
+  const c = lobby.connect((text) => { const m = JSON.parse(text); p.got.push(m); if (m.t === 'welcome') p.token = m.token; });
+  p.say = (m) => c.message(JSON.stringify(m)); p.close = () => c.close(); p.say({ t: 'hello', v: VERSION, ...hello }); return p;
+}
+test('through the lobby: a letter, the Wing\'s mail, a lost building while away', async () => {
+  const lobby = createLobby({ seed: () => 5, disk: await openDisk(':memory:'), news: [] }), gx = lobby.galaxy;
+  const [ann, bob] = [phone(lobby), phone(lobby)];
+  ann.say({ t: 'galaxy', name: 'Ann', team: 0 }); bob.say({ t: 'galaxy', name: 'Bob', team: 0 });
+  ann.say({ t: 'people' }); const who = ann.last('people').met[0].id; bob.say({ t: 'me' });
+  ann.say({ t: 'mail', do: 'send', name: `Bob #${bob.last('me').no}`, text: 'hi' });
+  assert.equal(ann.last('mailed').to, 'Bob'); assert.deepEqual([bob.last('mail').unread, bob.last('mail').got.name], [1, 'Ann']);
+  bob.say({ t: 'mail', do: 'wing', text: 'x' }); assert.match(bob.last('no').why, /founder/);
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' }); bob.say({ t: 'wing', do: 'apply', id: 1 });
+  bob.close(); ann.say({ t: 'wing', do: 'accept', who }); ann.say({ t: 'mail', do: 'wing', text: 'Meet at the Heart' });
+  const m = lobby.matches.find((x) => x.sys === gx.gal.homes[0]);
+  gx.builder(m.sys, 77, bob.token); m.g.events.push({ T: m.g.T + 0.01, type: 'structLost', id: 77, kind: 'drill', team: 0, pid: 0, x: 100, y: 100 }); lobby.step(0.1);
+  const back = phone(lobby, { token: bob.token }), list = back.last('mail').list;
+  const lines = list.find((x) => x.kind === 'report').lines.map((l) => l[1]);
+  assert.match(lines[0], /You are in the Wing \[SKYT\]/); assert.match(lines[1], /Pirates destroyed your .* M01 · \d{3}:\d{3}/); assert.equal(lines.length, 2, 'once');
+  assert.deepEqual([list.find((x) => x.kind === 'wing').tag, list.find((x) => x.kind === 'wing').text], ['SKYT', 'Meet at the Heart']);
+});
+
+test('delete my data: nothing of the person is left, in lists, mails, the Wing, or a phone\'s copy', async () => {
+  const seal = { seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) }, disk = await openDisk(':memory:');
+  const lobby = createLobby({ seed: () => 5, disk, news: [], ...seal }), gx = lobby.galaxy;
+  const [ann, bob] = [phone(lobby), phone(lobby)];
+  ann.say({ t: 'galaxy', name: 'Annabel', team: 0 }); bob.say({ t: 'galaxy', name: 'Bob', team: 0 });
+  bob.say({ t: 'people' }); const who = bob.last('people').met[0].id;
+  bob.say({ t: 'people', do: 'ask', who }); ann.say({ t: 'people', do: 'accept', who: ann.last('people').asks[0].id });
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' }); ann.say({ t: 'mail', do: 'send', who: ann.last('people').friends[0].id, text: 'hi' }); ann.say({ t: 'code' });
+  const copy = gx.copy(lobby.matches);
+  ann.say({ t: 'erase' }); assert.equal(ann.last('erased'), undefined, 'not without sure');
+  ann.say({ t: 'erase', sure: true }); assert.ok(ann.last('erased'));
+  bob.say({ t: 'people' }); bob.say({ t: 'mail' });
+  assert.equal(bob.last('people').friends.length, 0); assert.equal(bob.last('mail').list[0].name, 'Someone who left');
+  const rest = ['people', 'social', 'mail', 'mailbox', 'galaxy'].flatMap((k) => disk.all(k)); const text = JSON.stringify(rest);
+  assert.ok(!text.includes(ann.token) && !text.includes(who), 'neither key nor id'); assert.equal(gx.wings.size, 0);
+  gx.take(JSON.parse(JSON.stringify(copy))); // the lobby cleans copies first (people.renewed): through a hello
+  const next = createLobby({ seed: () => 5, disk, news: [], ...seal }), old = phone(next, { gal: gx.seed, galAt: Date.now() + 1e6 });
+  old.say({ t: 'galcopy', data: seal.seal(copy) }); assert.ok(!next.galaxy.people.has(ann.token)); assert.equal(next.galaxy.wings.of(ann.token), null);
+  assert.notEqual(phone(next, { token: ann.token }).token, ann.token, 'the old key is a stranger');
+});

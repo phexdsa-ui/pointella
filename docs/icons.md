@@ -56,7 +56,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-196 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+200 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -71,8 +71,10 @@ nothing in the game uses the new drawings yet.
 | `whole` | Whole map | soft, amber, peri | zoom out to all | one pale colour |
 | `me` | You | dot, ink, team | camera to your mothership |  |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
+| `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |
+| `alone` | On its own | soft, sky | a page in a tab of its own |  |
 | `all` | All fleets | dot, mint, ink | select every fleet |  |
 | `home` | Home | mint, amber | ⌂ your home | ⌂ glyph |
 | `menu` | Menu | soft, dot, amber | ☰ | one pale colour |
@@ -82,6 +84,8 @@ nothing in the game uses the new drawings yet.
 | `more` | Open the list | soft, dot | ▾ other systems |  |
 | `info` | About it | sky, ink, amber | ⓘ the sideboard |  |
 | `search` | Find | soft, amber, ink | find a system |  |
+| `lock` | Locked | steel, amber, ink | the camera of a fight stays yours |  |
+| `above` | Flat | steel, sky, rose | a fight straight from above |  |
 | `share` | Share the link | mint, sky | 🔗 | 🔗 emoji |
 
 ### Fleets
@@ -246,6 +250,10 @@ nothing in the game uses the new drawings yet.
 
 | Key | Icon | Colours | Used for | Was |
 |---|---|---|---|---|
+| `date` | Events | peri, amber, ink, rose | the events ([lms/events.md](lms/events.md)) |  |
+| `mail` | Mail | dot, ink, rose | the mail, write to someone ([lms/mail.md](lms/mail.md)) |  |
+| `friend` | Friends | dot, mint, rose | the People page, add a friend ([lms/friends.md](lms/friends.md)) |  |
+| `blocked` | Blocked | steel, bad | the blacklist, block someone |  |
 | `photo` | Take a photo | sky, ink, dot | 📷 | 📷 emoji |
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |
@@ -334,6 +342,10 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `slow` | Slow | soft, amber | at half the speed (the Lip tool) |  |
 | `around` | Around here | amber, sky | only this sound and what is next to it (the Lip tool) |  |
 | `split` | Split | sky, amber, ink | one block becomes two (the Lip tool) |  |
+| `pause` | Pause | amber, sky | the battle stands still (camera samples) |  |
+| `from` | Start | mint, sky | a shot starts here (camera samples) |  |
+| `till` | End | coral, sky | a shot ends here (camera samples) |  |
+| `plus` | New | mint, ink | an empty one (camera samples) |  |
 | `takeout` | Remove | coral, steel | a block goes (the Lip tool) |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |

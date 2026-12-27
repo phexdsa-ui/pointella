@@ -4,6 +4,7 @@
 //   pieceMesh(piece, { colour, beast, fade }) a mesh of it in a team colour (glowing parts); mesh.uniforms.uPhase: how far through its movement
 //   lampDir                           where the light comes from, in the world
 import * as THREE from 'three';
+import { pack } from '../../src/engine/squeeze.js';
 import { readShip } from '../lms/ship-art.js';
 import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
 
@@ -23,7 +24,7 @@ export function loadPiece(id) {
     g.setIndex(new THREE.BufferAttribute(s.index.slice(s.lods[0].from, s.lods[0].from + s.lods[0].n), 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.4);
     const map = new THREE.Texture(picture); map.flipY = false; map.anisotropy = 4; map.needsUpdate = true;
-    return { id, geometry: g, map };
+    return { id, geometry: g, map: await pack(map) };
   })().catch((e) => { had.delete(id); throw e; }));
   return had.get(id);
 }

@@ -72,6 +72,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
     gal, seed, records, people, explore, found, wings, looks, commanders, now, idOf: ids.of,
+    keepIds: ids.take,   // the public ids the server kept (people.js), before any copy
     setCommander(token, m) {
       const was = JSON.stringify(gx.cmdOf(token)), c = cleanSent(m);
       if (c) commanders.set(token, c); else commanders.delete(token);
@@ -131,6 +132,22 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       const left = wings.act(token, p.team, '', { do: 'leave' });
       p.team = team; p.sys = gal.homes[team]; at = Date.now();
       return left.ok ? left.touched : [];
+    },
+    // a person's data goes (docs/lms/mail.md): what they built stays with the team, nobody's
+    erase(token) {
+      const p = people.get(token), left = p ? wings.act(token, p.team, '', { do: 'leave' }) : null;
+      wings.erase(token);
+      for (const m of [people, commanders, looks]) m.delete(token);
+      for (const [key, t] of builders) if (t === token) builders.delete(key);
+      ids.erase(token); at = Date.now();
+      return left?.ok ? left.touched.filter((t) => t !== token) : [];
+    },
+    // a person's key is another one now (people.js): everything of theirs goes along
+    rekey(was, token) {
+      for (const m of [people, commanders, looks]) if (m.has(was)) { m.set(token, m.get(was)); m.delete(was); }
+      for (const [key, t] of builders) if (t === was) builders.set(key, token);
+      ids.rekey(was, token); wings.rekey(was, token);
+      at = Date.now();
     },
     moved(token, sys, carry) { const p = people.get(token); if (p) { p.sys = sys; p.carry = carry; at = Date.now(); } },
     seated(token) { const p = people.get(token); if (p) p.carry = null; },
