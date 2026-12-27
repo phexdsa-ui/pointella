@@ -62,10 +62,10 @@ to zoom, select, ...)", then "but how to see the HUD again?".
 
 - **Full screen**: a key in the fight's top bar and in the simulator's setup, lit while it is on (`games/lms/fullscreen.js`, the HUD's own key too).
   Not in the apps, which are full screen already, nor where the browser has none.
-- **Hide**, over Flat at the left (beside it on a low screen): names, score, keys, fleets and frame rate go, only the battle stays. Fingers do what they did: move, zoom,
+- **Hide**, over the camera's key at the left (beside it on a low screen): names, score, keys, fleets and frame rate go, only the battle stays. Fingers do what they did: move, zoom,
   turn, tilt, follow a fleet by a tap, two taps fly there. The key itself stays in its place as a faint eye and brings all of it back; a line
   says so once. (Choices from here on:) the controls come back by themselves when the battle ends or your fleets are gone, since then there is
-  something to read or to order, and each fight starts with them. Over the result there is no Hide. A followed fleet has no name in a pill meanwhile.
+  something to read or to order, and each fight starts with them. Over the result there is no Hide. A followed fleet has no card meanwhile.
 
 ### Extra effects
 
@@ -122,25 +122,39 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
   Two fingers zoom to the spot between them, which stays under them; turned they turn it, but only past 9 degrees, so a pinch never does;
   both up or down tilt it. Two taps fly to that spot. Mouse: the wheel zooms to the pointer, the right button or Shift turns and tilts.
   A line says so once. In to one ship, out until every fleet is in the picture ("maximum zoom doesnt show all").
-- **Flat**, a key at the left: straight from above, like the map. It starts with all of the battle in the picture; nothing tilts, and each fleet has an arrow in its
-  side's colour the way it flies; close up the arrow fades for the ships. No shots of its own there (choice): it is a map you chose.
-- **Follow.** A tap on a fleet, in the picture or at the side, follows it until you tap beside the fleets (or it at the side once more).
-  The camera is behind and above it, turns softly into its curves and looks a little ahead, to whom it flies at. Two fingers zoom,
-  turn and tilt round the fleet; one finger moves on and lets it go. Is the fleet beaten, the nearest of its group is next, else of its side (choice). Its name is in a pill.
+- **Who moves it** (**Phex**, 2026-12-27: "flat + focused shouldnt be possible. we got flat, cinematic, focused, free with timer to cinematic or on
+  event (end), total free (only end takes over)"). One key at the left says it and opens the choice:
+
+  | Mode | What it does |
+  | --- | --- |
+  | Cinematic | Shots, one after the other, from now on. A finger makes it Free. |
+  | Free | Yours. 8 s after the last touch Cinematic takes over; the last 5 s are counted on the key (choice). |
+  | Locked | Yours, for as long as you like. |
+  | Flat | Straight from above, like the map. It starts with all of the battle in the picture; nothing tilts, and each fleet has an arrow in its side's colour the way it flies; close up the arrow fades for the ships. No shots there. |
+  | Focused | Not in the list: a tap on a fleet starts it. Let go, it is the mode from before again (choice). |
+
+  The end takes the camera in every mode; from Flat it stays flat.
+- **Focused.** A tap on a fleet, in the picture or at the side, follows it until you tap beside the fleets. From Flat it leaves Flat for as long.
+  The camera is behind and above it, turns softly into its curves and looks a little ahead, to whom it flies at. "when a player interacts after a
+  manual focus action I guess they should be able to adjust the angle": one finger turns and tilts round the fleet, two fingers zoom too, and
+  that angle stays; a tap on the same fleet goes behind it again (choice). A card says what it is, how many ships it has left and what it does.
+  Is the fleet beaten, the nearest of its group is next, else of its side (choice).
 - **The one it shoots at is in the picture too** (Phex, 2026-12-26: "the camera should also show the target of the fleet. it looks strange
   when it takes a fleet in focus or enters there cinematic and watches something else"). The camera stands behind the fleet on the line through
   both, a little aside, when you follow one and in every shot of a fleet or a group (there: the fleet that leads it). A followed fleet's target
-  has its name in a red ring (choice). The rules change targets often: the camera stays with one until it is gone, or 3 s after the
-  fleet turned to another (choice).
-- **Nobody steers** for 8 s: one shot after the other, 6 to 9 s each: all of it, along a group, close behind one that attacks, where the
-  most ships blow up (a flagship's fleet first), a flagship at work (dome, lightning, beams), one that goes down, the monster or mothership
-  from below. All of it comes back after every fifth. Between two shots it flies, it never cuts.
+  has its name in a red ring (choice). The rules change targets often: the camera stays with one until it is gone.
+- **Calm shots** (**Phex**, 2026-12-27: "the camera angles are often strange", "how long it focus needs a bit time"). A shot is 9 to 10 s long,
+  counted from when the camera has arrived, and keeps the target it began with to its end: with each new one the picture swung round. When fleet and target
+  pass each other the camera steps back while it turns slowly. Before a shot starts it looks from which side, and how high, the fewest other fleets
+  are in the way. All of it, along a group, close behind one that attacks, where the most ships blow up (a flagship's fleet first), a flagship at
+  work (dome, lightning, beams), one that goes down, the monster or mothership from below. All of it comes back after every fifth. Between two shots
+  it flies, it never cuts. An editor for Phex's own camera samples comes next.
 - **Where the shots go** (**Phex**, 2026-12-26, on giant battles at Max: "i dont see all those effects in the sim happening", "that means the cinematic
   view needs to pick better targets"). Every fleet is weighed (`action()`): an enemy close by counts most, then ships being lost, a dome or lightning,
   beams, a mothership, and how many others fight round it; one shown just now counts little, a near one more than a far one. When a flagship
-  goes down near by the camera leaves a shot that has run 3.5 s for it. The shots are closer than before, upright too. With 4 x 100 fleets the
+  goes down near by the camera leaves a shot that has been there for 5 s for it. The shots are closer than before, upright too. With 4 x 100 fleets the
   one shown has its nearest enemy about 30 away (98 before) and two or more enemy fleets round it (none before). The weights are choices.
-- A finger on the screen, and it is yours from right there. Not with "reduced motion" set on the phone.
+- Shots never start by themselves with "reduced motion" set on the phone.
 
 **Phex** (2026-12-25), after a first look: "a) sidebar showing own fleet state. also those flying (docked, joining, flying home,
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
@@ -187,7 +201,11 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   engines full for a moment; the ship that is hit next smokes and sparks; a lost one leaves glowing plates and smoke. Over 160 ships the light
   gets weaker, at 900 a third to a half less, so the ships stay to be seen, and only Darts and flagships draw streaks. Each kind is one draw for
   the whole fight and the graphics card moves it: with 1,200 ships 0.8 ms more code a frame here (1.3 to 2.1).
-- Your side is always the first in the score, so the two don't swap places as ships fall.
+- **The rings at the top** ([mock](../mocks/lms/fight-rings.jpg), **Phex** picked B2, 2026-12-27; "replacing that one would be interesting. and it would work
+  ingame and in sim", "more info like wards/lances/darts left"; `games/lms/fight-rings.js`). One for each side, yours first, with a ship of its
+  faction in it. The ring: bright the ships that fight, dim those that went home with their fleet, empty the lost ones. The number on it:
+  fleets still fighting; under it how many of them are Darts, Lances and Wards, a type that is gone faded. A monster has its health as its
+  ring, a besieged side its station's hull (choices). A side with no fleet left fades.
 
 Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone.
 The match goes on while you look.
@@ -214,7 +232,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   - Its look: a soft light in the side's colour behind the ship that fades out to the edges, quiet borders, the slider's card blue with a
     filling ("focus on the fleet. fill till to the edges. but less intense and decreasing to the edges", "blue was fine. just needed a filling").
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
-  fights everybody, as the game's rules have it. They stand round the middle, and over the fight are only their numbers, in their colours. A fleet shoots at the biggest
+  fights everybody, as the game's rules have it. They stand round the middle, and over the fight each has its ring. A fleet shoots at the biggest
   one, among equals at the first in the game's list; with three sides that would let the same one win every time, so the order is drawn anew
   for each fight.
 - **No limit** (**Phex**, 2026-12-26: "simply dont limit it"): up to 3,000 fleets a side, where setting up takes seconds. Over six players a
@@ -248,6 +266,8 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
+- No fleets at the side here (**Phex**, 2026-12-27: "in game players could rejoin, in the sim not. so thats confusing in the sim only"): the rings and the
+  card of the fleet you tap say it all.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers

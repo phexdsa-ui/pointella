@@ -630,7 +630,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     groups: () => bands.map((b) => ({ id: b.id, team: b.team, type: b.type, n: b.who.size, laid: b.laid, r: b.r, out: !!b.pass, x: b.pos.x, y: b.pos.y, z: b.pos.z, bx: b.base.x, by: b.base.y, bz: b.base.z })),
     labels() {
       const out = []; if (!stage.width) return out;
-      for (const [fid, s] of seen) { t1.copy(s.pos).setY(s.pos.y + 3.4).project(cam); if (t1.z > 1 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) continue; out.push({ fid, pid: s.f.owner, ships: s.f.ships, team: g.P(s.f.owner).team, x: (t1.x + 1) / 2 * stage.width, y: (1 - t1.y) / 2 * stage.height, near: cam.position.distanceTo(s.pos), on: fid === camera.fid, aim: camera.fid != null && fid === seen.get(camera.fid)?.prey?.fid }); }
+      for (const [fid, s] of seen) { t1.copy(s.pos).setY(s.pos.y + 3.4).project(cam); if (t1.z > 1 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) continue; out.push({ fid, pid: s.f.owner, ships: s.f.ships, team: g.P(s.f.owner).team, x: (t1.x + 1) / 2 * stage.width, y: (1 - t1.y) / 2 * stage.height, near: cam.position.distanceTo(s.pos), on: fid === camera.fid, aim: camera.fid != null && s.pos === camera.target }); }
       return out.sort((a, b) => b.on - a.on || b.aim - a.aim || (b.pid === me) - (a.pid === me) || a.near - b.near);
     },
     within(box) { if (!free !== !box) camera.rest(!!box); free = box; },

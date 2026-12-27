@@ -144,7 +144,7 @@ const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLin
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
   before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
-  fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships, fleets: () => b.fleets[0].slice(0, 5),
+  fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
     return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T }) };
