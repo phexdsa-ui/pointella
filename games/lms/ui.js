@@ -1940,7 +1940,8 @@ function openNet() {
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
-    onMe: (m) => peopleView.me(m),
+    onMe(m) { peopleView.me(m); if (m.kept) showWho({ name: m.name, no: m.no, code: m.code, google: !!m.google?.linked }, !!m.google); },
+    onWho(who, google) { showWho(who, google); peopleView.arrived(); },
     onPeople(m) {
       const was = peopleView.asks; peopleView.take(m); mailShow();
       if (peopleView.asks > was) hint(`${m.asks.at(-1).name} wants to be your friend`, 4000);
@@ -2010,6 +2011,15 @@ function showNet() {
 }
 // the start screen's words that hang on the server: Play, who is there, a move to another island, the open matches
 let said = '';   // the line showLobby wrote: anything else in it (a wrong code, a match that is gone) stays until your next pick
+// your player on the start screen: safe (Google or a code) shows its name, else it asks you to sign in
+function showWho(who, google) {
+  const b = $('netPlayer'), safe = !!(who?.google || who?.code);
+  b.querySelector('span').textContent = safe ? who.name : google ? 'Sign in' : 'Player'; b.classList.toggle('safe', safe);
+  b.title = safe ? `You are ${who.name} #${who.no}: your player is safe` : 'You: sign in, keep your player';
+}
+// back from the browser's sign-in page into the app (SignInLink.java): the number comes along
+window.lmsSignIn = () => { const code = window.__lmsSignIn; delete window.__lmsSignIn; if (code) peopleView.signed(code); };
+if (window.__lmsSignIn) window.lmsSignIn();
 function showLobby(fresh = false) {
   document.body.toggleAttribute('data-offline', isOffline());
   $('netPlayer').hidden = !!net || isOffline();

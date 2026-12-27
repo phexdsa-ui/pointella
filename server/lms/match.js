@@ -791,7 +791,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       const mine = {
         me() { const p = people?.touch(token); say({ t: 'me', kept: !!people, ...(p && { ...people.card(token), code: !!p.code, google: signs ? signs.state(token) : null }) }); },
         // Google (google.js): start, code, take, off
-        google(m) { if (!signs) { mine.me(); return; } const r = signs.act(token, m); if (r.token) say({ t: 'recovered', token: r.token, name: people.of(r.token).name }); else if (r.why) say({ t: 'no', name: 'google', why: r.why }); else if (r.found) say({ t: 'google', found: r.found, saved: r.saved }); else if (m.do !== 'start') mine.me(); },
+        google(m) { if (!signs) { mine.me(); return; } const r = signs.act(token, m); if (r.token) say({ t: 'recovered', token: r.token, name: people.of(r.token).name }); else if (r.why) say({ t: 'no', name: 'google', why: r.why }); else if (r.found !== undefined) say({ t: 'google', found: r.found, saved: r.saved }); else if (m.do !== 'start') mine.me(); },
         // sign out my other phones: a new key for this one, every other phone's opens nothing (docs/lms/google.md)
         others() { if (!people) { mine.me(); return; } keying = { was: token, to: id(16), live: true }; say({ t: 'newkey', token: keying.to }); },
         code() { if (!people) { mine.me(); return; } say({ t: 'code', code: people.newCode(token) }); },
@@ -886,7 +886,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       function welcome(m, key) {
         token = key;
         if (people) ends.set(token, end);
-        say({ t: 'welcome', token });
+        // a player the server knows already, for the start screen; a visitor who only looks is not written down
+        const me = people?.of(token);
+        say({ t: 'welcome', token, ...(people && { who: me ? { name: me.name, no: me.no, code: !!me.code, google: !!me.google } : null, google: !!signs }) });
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);
