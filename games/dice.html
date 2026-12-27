@@ -24,6 +24,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system
 header{display:flex;align-items:center;gap:8px;padding:6px 12px;max-width:720px;margin:0 auto;height:56px;position:sticky;top:0;z-index:3;background:rgba(5,7,15,.92);backdrop-filter:blur(6px)}
 h1{font:400 19px/1.05 Bungee,Fredoka,sans-serif;margin:0;margin-right:auto;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #count{font-size:15px;color:var(--dim)}
+@media(max-width:420px){h1{font-size:15px;white-space:normal}} /* four discs beside it: two short lines */
+@media(max-width:360px){header{gap:5px;padding:6px 8px}header .disc{width:38px;height:38px}h1{font-size:14px}}
 select,input,textarea{font:16px Fredoka,system-ui,sans-serif;color:var(--ink);background:var(--tray);border:2px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px}
 select{flex:1;appearance:none;background-image:radial-gradient(circle,var(--acc) 4px,transparent 5px);background-repeat:no-repeat;background-position:right 16px center;background-size:12px 12px;padding-right:38px}
 textarea{border-radius:18px;padding:10px 14px;width:100%;min-height:84px;resize:vertical}
@@ -270,7 +272,7 @@ main[hidden]{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head>
 <body>
-<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><img id="appIcon" alt="" hidden><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
+<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><img id="appIcon" alt="" hidden><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="full" aria-label="Fullscreen" hidden>⛶</button><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
 
 <main id="launcher">
  <div class="cards" id="cards"></div>
@@ -374,6 +376,7 @@ import {startDiceUpdate} from './dice-update.js';
 import {createPlayfield} from './playfield.js';
 import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,FX_REST,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
 import {createStage} from '../src/engine/stage.js';
+import {fullKey} from './lms/fullscreen.js';
 import {createSurroundings} from '../src/engine/surroundings.js';
 // The engine's views (src/engine/, docs/engine.md): the table, the still pictures, the workshop's die. Each has a room to mirror,
 // drawn anew when the phone took the graphics memory and gave it back.
@@ -1958,6 +1961,7 @@ $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]'
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
 $('cards').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList.contains('card'))e.target.click()});
 $('home').addEventListener('click',()=>{if(!rolling)showLauncher()});
+fullKey($('full'),'on');
 $('quit').addEventListener('click',()=>{if(window.Android&&Android.close)Android.close();else location.href='index.html'});
 
 // ---------- set editor ----------

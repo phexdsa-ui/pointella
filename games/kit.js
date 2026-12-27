@@ -16,6 +16,7 @@
 //   kit.screen({ ... })                      the full-screen card between games
 
 import { BRAND } from '../ui/brand.js';
+import { canFull, fullKey } from './lms/fullscreen.js';
 
 const FONT = new URL('../media/fonts/', import.meta.url);
 const C = BRAND.color; // the brand's night, ink and discs (docs/brand.md); the gradient stays the games' own
@@ -153,8 +154,17 @@ export function createKit({ host, face, name }) {
         right.append(b);
         return b;
       });
+      if (canFull()) { // full screen, on every game (in the app there is none)
+        const b = document.createElement('button');
+        b.className = 'dfg-btn';
+        b.textContent = '⛶';
+        b.setAttribute('aria-label', 'Fullscreen');
+        for (const type of ['pointerdown', 'pointerup']) b.addEventListener(type, (e) => e.stopPropagation());
+        stops.push(fullKey(b, 'on').stop);
+        right.prepend(b);
+      }
       // Narrow screens: the title gives way to the stats.
-      if (stats.length * 64 + 150 > innerWidth - 120) t.innerHTML = icon;
+      if (stats.length * 64 + 150 > innerWidth - right.childElementCount * 48 - 24) t.innerHTML = icon;
       bar.append(t, mid, right);
       bar.addEventListener('pointerdown', (e) => e.stopPropagation());
       bar.addEventListener('pointerup', (e) => e.stopPropagation());

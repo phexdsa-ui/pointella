@@ -74,6 +74,7 @@ nothing in the game uses the new drawings yet.
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |
+| `alone` | On its own | soft, sky | a page in a tab of its own |  |
 | `all` | All fleets | dot, mint, ink | select every fleet |  |
 | `home` | Home | mint, amber | ⌂ your home | ⌂ glyph |
 | `menu` | Menu | soft, dot, amber | ☰ | one pale colour |

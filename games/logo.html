@@ -19,6 +19,7 @@
 <canvas id="c" role="img" aria-label="Last Man Standing. Tap to play it again"></canvas>
 <script type="module">
 import { makeLogo, END } from './lms/logo.js';
+import { fullCorner } from './lms/fullscreen.js';
 const q = new URLSearchParams(location.search), c = document.getElementById('c'), g = c.getContext('2d'), bg = q.get('bg') !== '0';
 if (!bg) document.documentElement.style.background = document.body.style.background = 'transparent';
 let logo, W, H, dpr, sky, t0 = 0, raf = 0, last = 0;
@@ -44,6 +45,7 @@ size(); addEventListener('resize', () => { size(); draw(last); });
 window.__logo = { draw, play, END, logo, get t() { return last; } };
 if (q.has('t')) draw(+q.get('t')); else play();
 c.addEventListener('click', play);
+if (bg && !q.has('t')) fullCorner(); // not over a video, nor in the recorded film
 </script>
 </body>
 </html>

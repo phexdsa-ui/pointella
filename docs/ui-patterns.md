@@ -175,6 +175,20 @@ Now nothing is placed by hand:
 The story scene keeps its own full-screen layout, with the same keys, and is in
 that test too.
 
+### 9. Full screen
+
+A standard feature of every page (Phex 2026-12-27: "full screen should be a standard feature for all views. web sites not being able going
+fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
+our apps (full screen already) or where the browser has none. Where it sits (**choices**):
+
+- A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`).
+- A mini-game: in the game bar (`games/kit.js`). The dice table: in its header.
+- A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
+- The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page
+  ends it when it goes to the next one (browsers do that).
+
+`tests/check-lists.mjs` fails on a page in `games/` without a key, `tests/test-fullscreen.html` taps each one.
+
 ## Placing a new HUD part
 
 1. Put its element in `games/lms.html`, inside `#hud` if it can sit in the

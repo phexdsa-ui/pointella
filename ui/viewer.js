@@ -4,8 +4,10 @@
 //   dressKeys(root)      the same for keys written in the page: <button class="pt-key" data-ic="turn"><span>Turn</span></button>
 //   lit(el, on)          a key that is on: .on and aria-pressed (a tab: aria-selected)
 //   pickRow(el)          a .vw-pick row fades at the side where it goes on; returns show(key), which scrolls a key into view
+//   (by itself)          a full screen key at the right end of the page's first row, unless the page has its own (data-ic="full")
 //   onStage(el, size)    size(width, height) now and whenever the stage changes its size (the controls wrap, the phone turns)
 import { dotIcon, dotIcons } from '../games/lms/icons.js';
+import { fullKey } from '../games/lms/fullscreen.js';
 
 export function lit(el, on) {
   el.classList.toggle('on', !!on);
@@ -68,3 +70,13 @@ export function onStage(el, size) {
   new ResizeObserver(run).observe(el);
   run();
 }
+
+// Full screen, on every viewer page in the same place: the first row gives it room, so it lies on nothing.
+{ const top = document.querySelector('.vw-top');
+  if (top?.firstElementChild && !document.querySelector('[data-ic="full"]')) {
+    const b = viewKey('Fullscreen', 'full', { id: 'fullscreen' }), first = top.firstElementChild;
+    b.classList.add('vw-full'); b.querySelector('span').remove();
+    if (getComputedStyle(top).flexDirection === 'row') top.append(b); // the page has one row already
+    else { const row = document.createElement('div'); row.className = 'vw-first'; first.replaceWith(row); row.append(first, b); }
+    fullKey(b, 'on');
+  } }

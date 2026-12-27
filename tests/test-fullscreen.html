@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: full screen on every page</title>
+<!--
+  Full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen"): each has its key, a tap asks the browser for
+  it, the key is lit while it is on, the next tap leaves; a no from the browser is fine; the start page keeps it from page to page;
+  in our apps there is no key. The browser's full screen is a stand-in here: the real one would cover the checks.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="the page"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const W = () => frame.contentWindow, D = () => frame.contentDocument, seen = (b) => !!b && b.getClientRects().length > 0 && !b.hidden;
+function fake(win) { // the browser's full screen, played
+  const doc = win.document, root = doc.documentElement; let on = null; const asked = [];
+  const turn = (to) => { on = to; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
+  Object.defineProperty(doc, 'fullscreenElement', { configurable: true, get: () => on });
+  root.requestFullscreen = (o) => { asked.push(o?.navigationUI); return turn(root); }; doc.exitFullscreen = () => { asked.push('exit'); return turn(null); };
+  return { asked, no() { root.requestFullscreen = () => Promise.reject(new Error('no')); } };
+}
+const load = async (url, app) => { frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../${url}`; await until(() => W().location.href !== 'about:blank' && D().readyState !== 'loading', 20000); if (app) W().Android = app; };
+const inView = (b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= W().innerWidth && r.width >= 36 && r.height >= 36; };
+const PAGES = [['Monsters', 'games/beasts.html?px=0.5'], ['Buildings', 'games/builds.html?px=0.5'], ['Ships', 'games/ships.html?px=0.5'], ['Characters', 'games/rigged.html?px=0.5&voice=0'], ['Face tool', 'games/face.html'], ['Lip tool', 'games/lips.html'],
+  ['Talking faces', 'games/talk.html'], ['Character designer', 'games/designer.html'], ['Ship designer', 'games/ship-designer.html'], ['Staged fight', 'games/fight.html'], ['Characters in dots', 'games/characters.html'], ['Cards', 'games/cards.html'],
+  ['Relic workshop', 'games/relic-workshop.html'], ['Logo', 'games/logo.html', '#full'], ['The games', 'games/index.html', '#full'], ['Dice table', 'games/dice.html', '#full'], ['Start page', 'index.html', '#full']];
+const kept = Object.entries(localStorage);
+try {
+  for (const [title, url, at = '#fullscreen'] of PAGES) {
+    section(title); await load(url);
+    const key = () => D().querySelector(at); check('it has the key, whole on the screen', await until(() => seen(key()), 30000) && inView(key()), key()?.outerHTML.slice(0, 120)); if (!key()) continue;
+    const f = fake(W()), b = key(); await tap(b, { win: W() }); check('a tap asks for full screen, and the key is lit', f.asked.join() === 'hide' && b.classList.contains('on') && b.getAttribute('aria-pressed') === 'true', f.asked.join());
+    await tap(b, { win: W() }); check('the next tap leaves it', f.asked.join() === 'hide,exit' && !b.classList.contains('on'), f.asked.join());
+    f.no(); await tap(b, { win: W() }); await wait(50); const e = frameErrors(frame); check('a no from the browser is fine', !b.classList.contains('on') && !e.length, e.join(' | '));
+  }
+
+  section('a mini-game');
+  { const { createKit } = await import('../games/kit.js'), root = document.documentElement, real = root.requestFullscreen; let asked = 0; root.requestFullscreen = () => { asked++; return Promise.reject(new Error('no')); };
+    const host = document.body.appendChild(document.createElement('div')), kit = createKit({ host, face: null, name: 'test' }), hud = kit.hud({ icon: '★', title: 'Test', stats: [['score', 'Score']], buttons: [['✕', () => {}]] }), keys = [...hud.el.querySelectorAll('.dfg-btn')];
+    check('its bar has the key, before its own', keys.map((k) => k.textContent).join('') === '⛶✕' && hud.buttons.length === 1); await tap(keys[0]); check('a tap asks', asked === 1, asked); hud.el.remove(); host.remove(); root.requestFullscreen = real;
+    window.Android = {}; const app = createKit({ host, face: null, name: 'test' }).hud({ title: 'Test', buttons: [['✕', () => {}]] }); check('in our app there is none', [...app.el.querySelectorAll('.dfg-btn')].map((k) => k.textContent).join('') === '✕'); delete window.Android; app.el.remove(); }
+
+  section('the start page, page after page');
+  await load('index.html'); await until(() => seen(D().getElementById('full')), 20000);
+  { const f = fake(W()), id = (x) => D().getElementById(x); await tap(id('full'), { win: W() }); W().location.hash = 'open=games/cards.html';
+    const inner = () => id('page')?.contentDocument?.querySelector('#fullscreen'); check('a page opens in it, its key is lit too', await until(() => seen(inner()) && inner().classList.contains('on'), 30000));
+    check('the bar has the key as well', id('pageFull').classList.contains('on')); W().location.hash = 'top'; await until(() => !id('page'), 5000); check('the page closed: full screen stays', f.asked.join() === 'hide' && id('full').classList.contains('on'), f.asked.join());
+    W().location.hash = 'open=games/cards.html'; await until(() => seen(inner()) && inner().classList.contains('on'), 30000); await tap(inner(), { win: id('page').contentWindow }); check('the key in the page leaves it', f.asked.join() === 'hide,exit' && !id('pageFull').classList.contains('on'), f.asked.join()); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+frame.src = 'about:blank'; await wait(200); localStorage.clear(); for (const [k, v] of kept) localStorage.setItem(k, v);
+t.done();
+</script>
