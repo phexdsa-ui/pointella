@@ -53,7 +53,8 @@ Whoever holds a phone that plays as you can also disconnect Google there. "Sign 
 Phex, once, in the [Google Cloud console](https://console.cloud.google.com/auth/overview):
 
 1. A new project, "Pointella". Google Auth Platform, Get started: app name "Pointella", a contact address, audience External.
-2. Data access: add nothing. Audience: Publish app. With only the basic sign-in there is no review; a logo would need one.
+2. Data access: add nothing. Audience: Publish app. The basic sign-in works without Google's review.
+   Google shows our name and a logo on its page only after a check of the brand, for which the site has to be proven ours; that can come later.
 3. Clients, Create client, Web application. Authorized JavaScript origin: `https://phexdsa-ui.github.io`. No redirect address.
 4. The client id (`....apps.googleusercontent.com`) goes in `GOOGLE_CLIENT`; it is no secret. The client secret is not used: it
    stays with Google and never goes in the repo or a chat.
