@@ -7,48 +7,15 @@
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/viewer.css">
+<link rel="stylesheet" href="../ui/workshop.css">
 <style>
-/* The Ship designer (docs/ship-designer.md). The ship has the screen. Tap a part: a ring of tools round it (.pt-ring), Size and Turn on a
-   dial of dots. A sheet (.vw-dock) comes only when it is needed: the shelf of parts, the paint, the menu. The plan: a card for every part. */
-#sheet { max-width: none; padding-top: 12px; } #sheet .part { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-#marks { pointer-events: none; z-index: 1; }
-#tip { position: absolute; left: 14px; right: 14px; bottom: calc(108px + var(--in-b)); z-index: 2; text-align: center; font-size: 13px; line-height: 1.35; color: var(--ink-muted); text-shadow: 0 1px 4px #000, 0 0 8px #000; pointer-events: none; }
-#tip.bad { color: var(--mood-coral); } .vw.open #tip { bottom: 8px; }
-#head { position: absolute; top: max(10px, var(--in-t)); left: max(10px, var(--in-l)); right: max(10px, var(--in-r)); z-index: 3; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
-#head > div { flex: 1; min-width: 0; text-align: center; } #head .pt-disc { flex: none; width: 46px; height: 46px; pointer-events: auto; } #head .pt-disc:disabled { opacity: .45; }
-#sum span { display: inline-block; } .vw.plan #tip { padding: 0 86px; } #paints { grid-template-columns: minmax(0, 1fr); }
-#name { font: 400 18px/1.2 var(--font-display); padding-top: 3px; text-shadow: 0 1px 6px #000; } #sum { font-size: 12px; line-height: 1.35; color: var(--ink-muted); text-shadow: 0 1px 4px #000; }
-.vw-over { top: calc(max(10px, var(--in-t)) + 54px); }
-.pt-disc > span { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font: 500 12px/1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 8px #000; }
-.pt-disc { position: relative; } .pt-disc canvas.di { width: 50%; height: 50%; }
-#bar { position: absolute; left: 0; right: 0; bottom: calc(max(8px, var(--in-b)) + 18px); z-index: 3; display: flex; justify-content: center; align-items: center; gap: clamp(6px, 3vw, 22px); pointer-events: none; }
-#bar .pt-disc { pointer-events: auto; width: 54px; height: 54px; background: rgba(18, 26, 51, .94); } #bar .pt-disc.on, #bar .pt-disc.lead { background: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); } #bar .pt-disc.lead { width: 72px; height: 72px; }
-@media (max-width: 380px) { #bar { gap: 6px; } #bar .pt-disc { width: 50px; height: 50px; } #bar .pt-disc.lead { width: 64px; height: 64px; } }
-#ring.away { opacity: 0; pointer-events: none; } #ring.away * { pointer-events: none; }
-#ring .pt-disc.over > span { top: auto; bottom: calc(100% + 4px); }
-#ring .mid { position: absolute; transform: translate(-50%, -50%); width: 84px; text-align: center; font: 500 13px/1.25 var(--font-text); pointer-events: none; text-shadow: 0 0 4px #000, 0 0 8px #000; } #ring .mid b { display: block; font: 400 14px/1.15 var(--font-display); }
-#dial { position: absolute; left: -80px; top: -80px; width: 160px; height: 160px; touch-action: none; pointer-events: none; outline: none; overflow: visible; } #dial circle { fill: none; stroke: transparent; stroke-width: 36; pointer-events: stroke; cursor: grab; }
-#dial:focus-visible circle { stroke: rgba(64, 140, 255, .18); }
-/* pictures of things to pick: parts on the shelf, ships in the menu, the parts on the plan */
-.tiles { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; padding-bottom: 2px; } .tiles::-webkit-scrollbar, .cards::-webkit-scrollbar { display: none; }
-.tile, .card { flex: none; border: 1.5px solid transparent; border-radius: 18px; background: radial-gradient(circle at 50% 35%, var(--night-600), var(--night-800)); color: var(--ink); font: 500 14px/1.15 var(--font-text); padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.tile { width: 116px; height: 136px; } .tile canvas { width: 92px; height: 92px; margin-top: 3px; pointer-events: none; }
-:is(.tile, .card) em { font: 400 11.5px/1.2 var(--font-text); color: var(--ink-muted); margin-top: 2px; } :is(.tile, .card).on { border-color: var(--dot); box-shadow: inset 0 0 14px rgba(64, 140, 255, .35); }
-#kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-#kinds button { border: 1.5px solid transparent; border-radius: 16px; background: none; color: var(--ink-muted); font: 500 13px/1 var(--font-text); padding: 2px 0 7px; min-width: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; } #kinds canvas { width: 46px; height: 46px; } #kinds .on { color: var(--ink); background: var(--night-700); border-color: var(--dot); }
-#ghost { position: fixed; z-index: 9; width: 108px; height: 108px; margin: -54px 0 0 -54px; border-radius: 50%; background: rgba(10, 26, 63, .5); box-shadow: inset 0 0 0 2px var(--dot), var(--glow-dot); pointer-events: none; } #ghost canvas { width: 100%; height: 100%; } #ghost.far { box-shadow: inset 0 0 0 2px var(--rim-strong); }
-.cards { position: absolute; top: calc(max(10px, var(--in-t)) + 60px); bottom: calc(104px + var(--in-b)); width: 88px; z-index: 2; display: flex; flex-direction: column; justify-content: safe center; gap: 7px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; } #left { left: max(6px, var(--in-l)); } #right { right: max(6px, var(--in-r)); }
-.card { width: 88px; padding-bottom: 6px; border-color: var(--rim-strong); background: rgba(10, 14, 31, .9); font-size: 12.5px; } .card canvas { width: 50px; height: 50px; } .card em { font-size: 11px; padding: 0 3px; text-align: center; }
-.discs { display: flex; justify-content: space-around; padding: 2px 0 18px; } .discs .pt-disc { width: 50px; height: 50px; } #areas .pt-disc i { width: 32px; height: 32px; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 6px rgba(0, 0, 0, .5); } #areas .pt-disc.on { background: var(--night-600); }
+/* The Ship designer (docs/ship-designer.md): a workshop (ui/workshop.css). Here only what paints and fights. */
+#paints { grid-template-columns: minmax(0, 1fr); }
+#areas .pt-disc i { width: 32px; height: 32px; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 6px rgba(0, 0, 0, .5); } #areas .pt-disc.on { background: var(--night-600); }
 #field { width: 100%; height: 112px; display: block; touch-action: none; cursor: crosshair; }
 .mix { display: flex; align-items: center; gap: 12px; } .mix .vw-sliders { flex: 1; min-width: 0; } #teams { display: flex; gap: 4px; } #teams button { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid transparent; background: none; display: grid; place-items: center; padding: 0; cursor: pointer; } #teams i { width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; } #teams .on { border-color: currentColor; }
 #hp { display: flex; flex-direction: column; align-items: center; gap: 6px; } #hp .who { font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; }
 #hp .bar { display: flex; gap: 3px; } #hp .bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--night-600); }
-@media (orientation: landscape) and (max-height: 560px) {
-  .vw { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .vw.open { grid-template-columns: minmax(0, 1fr) clamp(270px, 38vw, 340px); }
-  .vw-dock { grid-row: 1; } .vw.ringed #bar { display: none; } .vw.ringed #tip { bottom: 8px; } #bar .pt-disc.lead { width: 60px; height: 60px; } #tip { bottom: 92px; } .cards { bottom: 8px; } .vw.plan #tip { padding: 0 90px; }
-  .tiles { flex-wrap: wrap; justify-content: center; overflow: visible; touch-action: pan-y; } .tile { width: 112px; }
-}
 </style>
 </head>
 <body>
@@ -95,7 +62,7 @@ import { createSurroundings } from '../src/engine/surroundings.js';
 import { light } from '../src/engine/lights.js';
 import { squeeze } from '../src/engine/squeeze.js';
 import { dressKeys, lit } from '../ui/viewer.js';
-import { addHalo, drawHalo, ringAngle, ringAt, ringDisc } from '../ui/ring.js';
+import { cardLine, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 import { dotIcon } from '../games/lms/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
@@ -246,19 +213,14 @@ function hold(i) { state.sel = i; state.spot = null; if (state.tab !== 'build') 
 const about = (i) => { const P = PARTS[state.ship.parts[i].part]; return `${P.title}: ${P.about[0].toLowerCase()}${P.about.slice(1)}`; };
 
 // ---- pictures of parts and ships, taken one a frame before the ship is drawn over them
-const shots = new THREE.Scene(), eye = new THREE.PerspectiveCamera(32, 1, 0.1, 100), SHOT = 184, TAKEN = new Map(), queue = [], UPRIGHT = new Set(['bridge', 'dish', 'turret']); light(shots, 'things');
-function picture(c, what) { // what: a part's id, or a ship
-  const key = typeof what === 'string' ? what : JSON.stringify(what); c.width = c.height = SHOT; const mine = c.shows = key, done = (pic) => { if (c.shows === mine) { const g = c.getContext('2d'); g.clearRect(0, 0, SHOT, SHOT); g.drawImage(pic, 0, 0); } };
-  if (TAKEN.has(key)) return done(TAKEN.get(key)); const q = queue.find((x) => x.key === key); if (q) q.to.push(done); else queue.push({ key, what, to: [done] });
-}
-function takeOne() {
-  const q = queue.shift(), g = new THREE.Group(), whole = new THREE.Box3(), add = (id, m) => { const S = made(id), o = new THREE.Mesh(S.full, SKIN.plain); if (m) { o.matrixAutoUpdate = false; o.matrix.copy(m); } g.add(o); whole.union(m ? S.low.boundingBox.clone().applyMatrix4(m) : S.low.boundingBox); }, ship = typeof q.what === 'string' ? null : q.what;
-  if (ship) for (const e of layout(ship)) add(e.part, M4(e.m)); else add(q.what); const ball = whole.getBoundingSphere(new THREE.Sphere()), out = new THREE.Group(); g.position.copy(ball.center).negate(); out.add(g); out.scale.setScalar(1 / ball.radius); if (UPRIGHT.has(q.what)) out.rotation.x = -Math.PI / 2; shots.add(out);
+const shots = new THREE.Scene(), UPRIGHT = new Set(['bridge', 'dish', 'turret']), ZERO = new THREE.Vector3(); light(shots, 'things');
+const pics = createPictures({ engine, take(what) { // what: a part's id, or a ship
+  const g = new THREE.Group(), whole = new THREE.Box3(), add = (id, m) => { const S = made(id), o = new THREE.Mesh(S.full, SKIN.plain); if (m) { o.matrixAutoUpdate = false; o.matrix.copy(m); } g.add(o); whole.union(m ? S.low.boundingBox.clone().applyMatrix4(m) : S.low.boundingBox); }, ship = typeof what === 'string' ? null : what;
+  if (ship) for (const e of layout(ship)) add(e.part, M4(e.m)); else add(what); const ball = whole.getBoundingSphere(new THREE.Sphere()), out = new THREE.Group(); g.position.copy(ball.center).negate(); out.add(g); out.scale.setScalar(1 / ball.radius); if (UPRIGHT.has(what)) out.rotation.x = -Math.PI / 2; shots.add(out);
   const was = [PAINT.uPainted.value.slice(), PAINT.uPaint.value.map((c) => c.clone())]; AREAS.forEach((a, i) => { const c = ship?.paint?.[a]; PAINT.uPainted.value[i] = c ? 1 : 0; if (c) PAINT.uPaint.value[i].setRGB(...linear(c)); });
-  eye.aspect = engine.width / engine.height; eye.updateProjectionMatrix(); eye.position.set(0.63, 0.39, 0.67).multiplyScalar((ship ? 0.86 : 0.98) / (Math.tan(16 * Math.PI / 180) * Math.min(1, eye.aspect))); eye.lookAt(0, 0, 0); eye.updateMatrixWorld(); engine.draw(shots, eye);
-  const from = engine.three.domElement, n = Math.min(from.width, from.height), c = document.createElement('canvas'); c.width = c.height = SHOT; const x = c.getContext('2d'); x.filter = 'brightness(1.35)'; x.drawImage(from, (from.width - n) / 2, (from.height - n) / 2, n, n, 0, 0, SHOT, SHOT);
-  shots.remove(out); PAINT.uPainted.value = was[0]; PAINT.uPaint.value = was[1]; TAKEN.set(q.key, c); for (const f of q.to) f(c);
-}
+  return { scene: shots, at: ZERO, r: ship ? 0.86 : 0.98, bright: 1.35, undo() { shots.remove(out); PAINT.uPainted.value = was[0]; PAINT.uPaint.value = was[1]; } };
+} });
+const picture = (c, what) => pics.picture(c, typeof what === 'string' ? what : JSON.stringify(what), what);
 
 // ---- the shelf: parts to put on
 const free = (i, on, but = null) => { const b = takenBy().get(`${i} ${on}`); return b === undefined || b === but; };
@@ -280,20 +242,14 @@ function swapFor(id) {
   if ((p.on === 'middle') !== (PARTS[id].group === 'round') && state.sel > 0) return tip(p.on === 'middle' ? 'This one goes round: swap it for a ring or plates' : 'Rings and plates go round a part, not on a spot', true);
   remember(); state.swap = false; const parts = state.ship.parts.slice(); parts[state.sel] = { ...p, part: id }; const n = parts.length, t = tidyShip({ ...state.ship, parts }); setShip(t); setTab('build'); setRing('tools'); if (t.parts.length < n) tip(`${n - t.parts.length} parts found no spot on it and are off. Undo brings them back`); else tip(about(state.sel));
 }
-const tile = (cls, name, pic, data, onclick) => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), em = document.createElement('em'); b.type = 'button'; b.className = cls; n.style.fontWeight = 500; n.textContent = name; Object.assign(b.dataset, data); b.append(c, n, em); b.onclick = onclick; if (pic) picture(c, pic); return b; };
-for (const [id, P] of Object.entries(PARTS)) $('kit').append(tile('tile', P.title, null, { kit: id }, () => { if (performance.now() - dropped > 80) put(id); }));
+const tile = (cls, name, pic, data, onclick) => { const b = makeTile(cls, name, data, onclick); if (pic) picture(b.firstChild, pic); return b; };
+for (const [id, P] of Object.entries(PARTS)) $('kit').append(tile('tile', P.title, null, { kit: id }, () => { if (!lift.just) put(id); }));
 for (const [id, name] of Object.entries(KINDS)) { const b = tile('', name, Object.keys(PARTS).find((p) => PARTS[p].kind === id), { kind: id }, () => setKind(id)); b.lastChild.remove(); $('kinds').append(b); }
 function setKind(id) { state.kind = id; for (const b of $('kinds').children) lit(b, b.dataset.kind === id); for (const b of $('kit').children) { b.hidden = PARTS[b.dataset.kit].kind !== id; if (!b.hidden) picture(b.firstChild, b.dataset.kit); } $('kit').scrollLeft = 0; }
 // a part is lifted off the shelf towards the ship; along the shelf the finger scrolls it
-let lift = null, dropped = 0; const LIFT = 46; // px the part floats over the finger
-$('kit').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-kit]'); if (b && state.ready && !lift) lift = { id: e.pointerId, part: b.dataset.kit, x: e.clientX, y: e.clientY, on: false }; });
-$('kit').addEventListener('pointermove', (e) => {
-  if (!lift || lift.id !== e.pointerId) return; const dx = e.clientX - lift.x, dy = e.clientY - lift.y, beside = $('sheet').offsetLeft > 0, up = beside ? -dx : -dy, along = Math.abs(beside ? dy : dx);
-  if (!lift.on) { if (along > 10 && along >= up) lift = null; else if (up > 10) { lift.on = true; try { $('kit').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } picture($('ghost').firstChild, lift.part); $('ghost').hidden = false; state.spot = null; } if (!lift?.on) return; }
-  const at = [e.clientX, e.clientY - LIFT], [x, y] = here({ clientX: at[0], clientY: at[1] }), s = PARTS[lift.part].group === 'round' ? null : nearestSpot(x, y, SNAP); Object.assign($('ghost').style, { left: `${at[0]}px`, top: `${at[1]}px` });
-  lift.over = x > 0 && y > 0 && x < engine.width && y < engine.height; state.spot = s && { i: s.i, on: s.on }; $('ghost').classList.toggle('far', !(s || (PARTS[lift.part].group === 'round' && lift.over))); tip(s ? null : `${PARTS[lift.part].title}: let go near a glowing dot`);
-});
-for (const end of ['pointerup', 'pointercancel']) $('kit').addEventListener(end, (e) => { if (!lift || lift.id !== e.pointerId) return; const l = lift; lift = null; $('ghost').hidden = true; if (!l.on) return; dropped = performance.now(); if (end === 'pointerup' && (state.spot || (l.over && PARTS[l.part].group === 'round'))) put(l.part); else { state.spot = null; tip('Let go near a glowing dot, or just tap the part'); } });
+const isRound = (id) => PARTS[id].group === 'round', lift = createLift({ shelf: $('kit'), sheet: $('sheet'), ghost: $('ghost'), ready: () => state.ready, pick: (b) => b.dataset.kit, begin: (id, c) => { picture(c, id); state.spot = null; },
+  move(id, px, py) { const [x, y] = here({ clientX: px, clientY: py }), s = isRound(id) ? null : nearestSpot(x, y, SNAP); state.spot = s && { i: s.i, on: s.on }; tip(s ? null : `${PARTS[id].title}: let go near a glowing dot`); return !!s || (isRound(id) && x > 0 && y > 0 && x < engine.width && y < engine.height); },
+  drop(id, good) { if (good) put(id); else { state.spot = null; tip('Let go near a glowing dot, or just tap the part'); } } });
 
 // ---- the ring: tools round the part in hand; Size and Turn on a dial of dots
 const TOOLS = {
@@ -304,41 +260,27 @@ const TOOLS = {
 };
 const WAYS = { size: [['Size', 'size', null, 'range'], ['Wide', 'stretch', 0, 'lanes'], ['High', 'stretch', 1, 'raise'], ['Long', 'stretch', 2, 'lance']], turn: [['Nod', 'turn', 0, 'moves'], ['Swing', 'turn', 1, 'turn'], ['Roll', 'turn', 2, 'roll'], ['Out', 'out', null, 'send']] };
 const waysNow = () => (WAYS[state.ring] ?? []).filter(([, key]) => key !== 'out' || state.sel), way = () => waysNow()[state.way];
-const disc = (b, word, icon, onclick, data = {}) => { b.type = 'button'; const s = document.createElement('span'); s.textContent = word; b.append(s); b.setAttribute('aria-label', word); dotIcon(b, icon); b.onclick = () => { if (state.ready) onclick(); }; Object.assign(b.dataset, data); return b; };
-const ring = $('ring'), halo = addHalo(ring), mid = document.createElement('div'), HALO = { S: 330, r: 104, n: 44, fade: [0.2, 0.5, 0.62], rings: [0.8, 1.36], spin: [0.2, -0.15], alpha: [0.25, 0.2] }; mid.className = 'mid'; ring.append(mid);
-ring.insertAdjacentHTML('beforeend', '<svg id="dial" viewBox="-80 -80 160 160" role="slider" tabindex="0"><circle r="60"/></svg>'); const dial = $('dial'); let ringIs = '';
-function setRing(to) { state.ring = to; state.way = 0; ringIs = ''; holdPart(); showRing(); if (to === 'size' || to === 'turn') tip('Slide along the dots'); else if (!to) tip(); }
-function showRing() {
-  const p = state.ship && part(), on = !!state.ring && state.tab === 'build' && !!p; ring.hidden = !on; $('page').classList.toggle('ringed', on); if (!on) { ringIs = ''; return; }
-  const list = state.ring === 'tools' ? ['swap', 'size', 'turn', ...(p.on && twin(p.on) ? ['mirror'] : []), ...(state.sel ? ['remove'] : [])].map((id) => [...TOOLS[id], { tool: id }]) : [...waysNow().map(([w, key, i, icon], k) => [w, icon, () => { state.way = k; showRing(); }, { way: key + (i ?? '') }]), ['Back', 'back', () => setRing('tools'), { tool: 'back' }]];
-  const is = `${state.ring} ${list.map((l) => l[0]).join()}`; dial.style.display = state.ring === 'tools' ? 'none' : '';
-  if (is !== ringIs) { ringIs = is; for (const b of ring.querySelectorAll('.pt-disc')) b.remove(); list.forEach(([w, icon, go, data], i) => { const b = disc(ringDisc(i, list.length), w, icon, go, data); b.classList.toggle('over', Math.sin(ringAngle(i, list.length)) < -0.9); ring.append(b); }); }
-  for (const b of ring.querySelectorAll('.pt-disc')) lit(b, b.dataset.tool === 'mirror' ? p.mirror : b.dataset.way ? b.dataset.way === way()[1] + (way()[2] ?? '') : false); showWay();
-}
+const disc = (b, word, icon, onclick, data) => makeDisc(b, word, icon, () => { if (state.ready) onclick(); }, data);
+let turned = null; // the ship before the finger came to the dial
+const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.ready,
+  list: () => (state.ring === 'tools' ? ['swap', 'size', 'turn', ...(part().on && twin(part().on) ? ['mirror'] : []), ...(state.sel ? ['remove'] : [])].map((id) => { const [word, icon, go] = TOOLS[id]; return { word, icon, go, data: { tool: id }, on: id === 'mirror' && part().mirror }; })
+    : [...waysNow().map(([word, key, i, icon], k) => ({ word, icon, go: () => { state.way = k; showRing(); }, data: { way: key + (i ?? '') }, on: k === state.way })), { word: 'Back', icon: 'back', go: () => setRing('tools'), data: { tool: 'back' } }]),
+  title: () => { const p = part(), w = way(); return w ? [w[0], say(w[1], wayNow())] : [PARTS[p.part].title, p.size && p.size !== 1 ? say('size', p.size) : '']; },
+  dial: { now: () => { const w = way(); return w && { word: w[0], f: toDial(w[1], wayNow()), zero: toDial(w[1], plain(w[1])), say: say(w[1], wayNow()) }; }, grab: () => { turned = copyOf(state.ship); }, set: (f) => setWay(ofDial(way()[1], f)), drop: () => { if (!same(turned, state.ship)) { remember(turned); keep(); } showAll(); } } });
+function setRing(to) { state.ring = to; state.way = 0; tools.again(); holdPart(); showRing(); if (to === 'size' || to === 'turn') tip('Slide along the dots'); else if (!to) tip(); }
+const showRing = () => tools.show(!!state.ring && state.tab === 'build' && !!state.ship);
 // a way's number runs over 300 degrees of the dial: where it is as always is the top (turn, size) or a mark on it (out)
-const SPAN = 300, near = (a, b) => Math.abs(a - b) < 0.016;
+const near = (a, b) => Math.abs(a - b) < 0.016;
 const plain = (key) => (key === 'size' || key === 'stretch' ? 1 : 0), wayNow = () => { const [, key, i] = way(), v = part()[key]; return i === null ? v ?? plain(key) : v?.[i] ?? plain(key); };
 function toDial(key, x) { if (plain(key)) { const [lo, hi] = LIMITS[key], l = Math.log(x); return 0.5 + 0.5 * l / (l > 0 ? Math.log(hi) : -Math.log(lo)); } const [lo, hi] = key === 'out' ? LIMITS.out : [-180, 180]; return (x - lo) / (hi - lo); }
 function ofDial(key, f) { if (near(f, toDial(key, plain(key)))) return plain(key); if (plain(key)) { const [lo, hi] = LIMITS[key], u = (f - 0.5) * 2; return Math.exp(u * (u > 0 ? Math.log(hi) : -Math.log(lo))); } const [lo, hi] = key === 'out' ? LIMITS.out : [-180, 180], x = lo + (hi - lo) * f; return key === 'turn' ? Math.round(x) : x; }
 function setWay(x) { const [, key, i] = way(); if (i === null) return change({ [key]: x }, true); const a = (part()[key] ?? Array(3).fill(plain(key))).slice(); a[i] = x; change({ [key]: a }, true); }
 const say = (key, x) => (key === 'turn' ? `${Math.round(x)}°` : `${Math.round(x * 100)}%`);
-function showWay() { const p = part(), w = way(), b = document.createElement('b'), t = w ? say(w[1], wayNow()) : p.size && p.size !== 1 ? say('size', p.size) : ''; b.textContent = w ? w[0] : PARTS[p.part].title; mid.replaceChildren(b, t); if (w) { dial.setAttribute('aria-label', w[0]); dial.setAttribute('aria-valuetext', t); dial.setAttribute('aria-valuenow', Math.round(toDial(w[1], wayNow()) * 100)); } }
-let dialed = null; const angleAt = (e) => { const r = ring.getBoundingClientRect(); return Math.atan2(e.clientX - r.left, r.top - e.clientY) * 180 / Math.PI / SPAN + 0.5; }; // 0..1 over the dial, a little outside it in the gap
-dial.addEventListener('pointerdown', (e) => { if (!state.ready || dialed) return; dialed = { id: e.pointerId, was: copyOf(state.ship), f: Math.max(0, Math.min(1, angleAt(e))) }; try { dial.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } setWay(ofDial(way()[1], dialed.f)); showWay(); });
-dial.addEventListener('pointermove', (e) => { if (dialed?.id !== e.pointerId) return; const f = Math.max(0, Math.min(1, angleAt(e))); if (Math.abs(f - dialed.f) > 0.5) return; /* over the gap: it stays at its end */ dialed.f = f; setWay(ofDial(way()[1], f)); showWay(); });
-for (const end of ['pointerup', 'pointercancel']) dial.addEventListener(end, (e) => { if (dialed?.id !== e.pointerId) return; const was = dialed.was; dialed = null; if (!same(was, state.ship)) { remember(was); keep(); } showAll(); });
-dial.addEventListener('keydown', (e) => { const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!by || !way()) return; e.preventDefault(); remember(); setWay(ofDial(way()[1], Math.max(0, Math.min(1, toDial(way()[1], wayNow()) + by * 0.02)))); keep(); showAll(); });
-function dialDots(x, S) { // on the halo, under its drifting dots
-  if (!way()) return; const [, key] = way(), f = toDial(key, wayNow()), zero = toDial(key, plain(key)), n = 41, at = (q, r = 60) => { const a = (q - 0.5) * SPAN * Math.PI / 180; return [S / 2 + Math.sin(a) * r, S / 2 - Math.cos(a) * r]; };
-  x.fillStyle = BLUE; for (let i = 0; i < n; i++) { const q = i / (n - 1), on = q >= Math.min(f, zero) - 0.004 && q <= Math.max(f, zero) + 0.004; x.globalAlpha = on ? 1 : 0.3; x.beginPath(); x.arc(...at(q), on ? 2.8 : 1.8, 0, 7); x.fill(); }
-  x.globalAlpha = 0.9; x.beginPath(); x.arc(...at(zero, 74), 1.8, 0, 7); x.fill(); x.globalAlpha = 1; x.shadowColor = BLUE; x.shadowBlur = 12; x.beginPath(); x.arc(...at(f), 10, 0, 7); x.fill(); x.shadowBlur = 0;
-}
-const box = new THREE.Vector3(); let ringAtNow = null;
+const box = new THREE.Vector3();
 const middleOf = (b) => { b.tap.geometry.boundingBox.getCenter(box).applyMatrix4(b.mesh.matrix).applyMatrix4(craft.matrixWorld); const far = box.distanceTo(cam.position), [x, y] = toScreen(box); return { x, y, far }; };
 function drawRing(now) {
-  if (ring.hidden) return; ring.classList.toggle('away', !!hand?.moved || (orbit.held && !hand)); // out of the way while the picture turns
-  if (!dialed || !ringAtNow) { craft.updateWorldMatrix(true, false); let p = null; for (const b of bits) if (b.e.i === state.sel) { const m = middleOf(b); if (!p || m.far < p.far) p = m; } const R = 104 + 28 + 6, low = innerWidth > innerHeight && innerHeight <= 560 ? 20 : 134; ringAtNow = ringAt(ring, p, { left: Math.min(R, engine.width / 2), right: Math.max(engine.width - R, engine.width / 2), top: R + 66, bottom: Math.max(R + 66, engine.height - R - low) }); }
-  drawHalo(halo, now / 1000, { ...HALO, under: dialDots });
+  if (!tools.shown) return; craft.updateWorldMatrix(true, false); let p = null; for (const b of bits) if (b.e.i === state.sel) { const m = middleOf(b); if (!p || m.far < p.far) p = m; }
+  tools.draw(now, p, { w: engine.width, h: engine.height, away: !!hand?.moved || (orbit.held && !hand) }); // out of the way while the picture turns
 }
 
 // ---- the plan: the ship from above, a card for every part, a line of dots to where it sits
@@ -355,8 +297,8 @@ function layCards() {
   cards = []; for (const side of ['left', 'right']) $(side).replaceChildren(...cols[side].map(({ i }) => { const p = state.ship.parts[i], b = tile('card', PARTS[p.part].title, p.part, { row: i }, () => hold(i)), size = Math.round((p.size ?? 1) * 100); b.lastChild.textContent = placeOf(p) + (size === 100 ? '' : ` · ${size}%`); lit(b, i === state.sel); cards.push({ i, b, side }); return b; }));
 }
 function drawPlan(dot) {
-  const o = $('stage').getBoundingClientRect(), box = $('left').getBoundingClientRect(); marks.fillStyle = css.getPropertyValue('--dot-soft').trim() || '#8fbaff'; marks.shadowBlur = 0; craft.updateWorldMatrix(true, false);
-  for (const { i, b, side } of cards) { const r = b.getBoundingClientRect(), y = (r.top + r.bottom) / 2; if (y < box.top || y > box.bottom) continue; const from = [(side === 'left' ? r.right + 4 : r.left - 4) - o.left, y - o.top], ends = bits.filter((x) => x.e.i === i).map(middleOf).sort((p, q) => (side === 'left' ? p.x - q.x : q.x - p.x)), n = Math.max(2, Math.round(Math.hypot(ends[0].x - from[0], ends[0].y - from[1]) / 8)); for (let k = 0; k <= n; k++) dot(from[0] + (ends[0].x - from[0]) * k / n, from[1] + (ends[0].y - from[1]) * k / n, k === n ? 3.5 : 1.5, i === state.sel ? 1 : 0.65); }
+  marks.fillStyle = css.getPropertyValue('--dot-soft').trim() || '#8fbaff'; marks.shadowBlur = 0; craft.updateWorldMatrix(true, false);
+  for (const { i, b, side } of cards) cardLine(dot, $('stage'), b, side, bits.filter((x) => x.e.i === i).map(middleOf), i === state.sel);
 }
 
 // ---- Paint
@@ -457,7 +399,7 @@ function show(id) { state.id = id; state.spot = null; state.swap = false; state.
 // ---- drawing
 let up = 0, clock = 0;
 function draw(now) {
-  const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt; if (queue.length) takeOne();
+  const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt; if (pics.waiting) pics.next();
   const k = state.carrying ? 0 : 1 - Math.exp(-gap * 8); /* under a finger that carries a part the picture stands still: its spots would run away */ if (!state.look) seen.k += (fit.k - seen.k) * k; seen.mid.lerp(state.look ?? fit.mid, k); craft.scale.setScalar(seen.k); craft.position.copy(seen.mid).multiplyScalar(-seen.k);
   up += ((state.flying || state.fighting ? 1 : 0) - up) * (1 - Math.exp(-dt * 4)); FIRE.uniforms.uUp.value = up; FIRE.uniforms.uTime.value = clock; DOTS.uniforms.uTime.value = clock; stars.material.uniforms.uUp.value = state.fighting ? 0 : up; stars.material.uniforms.uAt.value += dt * 26 * up; flames.visible = stars.visible = up > 0.02;
   if (!state.fighting) { const s = up * 0.9, a = Math.sin(clock * 0.8), b = Math.cos(clock * 0.8); holder.position.set(a * 1.3 * s, Math.sin(clock * 0.53) * 0.7 * s, 0); holder.rotation.set(-Math.cos(clock * 0.53) * 0.1 * s, b * 0.24 * s, -b * 0.5 * s); }

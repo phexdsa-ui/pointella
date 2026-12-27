@@ -30,7 +30,7 @@ function audit() {
   const w = W(), doc = d(), vw = w.innerWidth, vh = w.innerHeight, bad = [];
   const page = doc.scrollingElement;
   if (page.scrollWidth > vw + 1) bad.push(`the page is ${page.scrollWidth} wide on ${vw}`);
-  const all = [...doc.querySelectorAll('button, a.pt-key, a.pt-tab, a.card, a.open')].filter((el) => el.checkVisibility?.({ visibilityProperty: true }) ?? el.getClientRects().length);
+  const all = [...doc.querySelectorAll('button, a.pt-key, a.pt-disc, a.pt-tab, a.card, a.open')].filter((el) => el.checkVisibility?.({ visibilityProperty: true }) ?? el.getClientRects().length);
   const name = (el) => `"${(el.textContent.trim() || el.getAttribute('aria-label') || el.id).slice(0, 24)}"`;
   const boxes = [];
   for (const el of all) {
@@ -62,7 +62,7 @@ function audit() {
   }
   return { n: boxes.length, bad: [...new Set(bad)] };
 }
-const settle = () => new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60)));
+const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
 async function sizes(what, also = () => null) {
   for (const [w, h] of SIZES) {
     frame.style.width = `${w}px`; frame.style.height = `${h}px`;
@@ -186,9 +186,10 @@ try {
   });
 
   section('Character designer');
-  for (const tab of ['outfit', 'place', 'check']) {
+  for (const tab of ['build', 'add', 'plan', 'check', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/designer.html?who=punk-man&gear=blade,jet&tab=${tab}`, () => W().__designer?.ready && W().__designer.tab === tab));
-    await sizes(`Character designer, ${tab}`, boxesApart);
+    await sizes(`Character designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'move', 'turn', 'size']) { W().__designer.openRing('jet', ring); await wait(600); await sizes(`Character designer, the ring: ${ring}`, wordsApart); }
   }
 
   section('Ship designer');

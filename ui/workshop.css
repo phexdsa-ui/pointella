@@ -1,0 +1,39 @@
+/* A workshop: one thing with the whole screen, and no rows of keys (docs/ui-patterns.md, "A workshop"; Phex on those: "that button stufd is
+   horrible"). Tap a part: a ring of tools round it (.pt-ring, #ring), how much of something on a dial of dots. A sheet (.vw-dock #sheet) comes only
+   when it is needed: a shelf of pictures, a menu. A plan: a card for every part, a line of dots to where it sits. On top of viewer.css; what it does is
+   in workshop.js. The Ship designer and the Character designer are the two. */
+#sheet { max-width: none; padding-top: 12px; } #sheet .part { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#marks { pointer-events: none; z-index: 1; }
+#tip { position: absolute; left: 14px; right: 14px; bottom: calc(108px + var(--in-b)); z-index: 2; text-align: center; font-size: 13px; line-height: 1.35; color: var(--ink-muted); text-shadow: 0 1px 4px #000, 0 0 8px #000; pointer-events: none; }
+#tip.bad { color: var(--mood-coral); } .vw.open #tip { bottom: 8px; }
+#head { position: absolute; top: max(10px, var(--in-t)); left: max(10px, var(--in-l)); right: max(10px, var(--in-r)); z-index: 3; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+#head > div { flex: 1; min-width: 0; text-align: center; } #head .pt-disc { flex: none; width: 46px; height: 46px; pointer-events: auto; } #head .pt-disc:disabled { opacity: .45; }
+#sum span { display: inline-block; } .vw.plan #tip { padding: 0 86px; }
+#name { font: 400 18px/1.2 var(--font-display); padding-top: 3px; text-shadow: 0 1px 6px #000; } #sum { font-size: 12px; line-height: 1.35; color: var(--ink-muted); text-shadow: 0 1px 4px #000; }
+.vw-over { top: calc(max(10px, var(--in-t)) + 54px); }
+.pt-disc > span { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font: 500 12px/1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 8px #000; }
+.pt-disc { position: relative; } .pt-disc canvas.di { width: 50%; height: 50%; }
+#bar { position: absolute; left: 0; right: 0; bottom: calc(max(8px, var(--in-b)) + 18px); z-index: 3; display: flex; justify-content: center; align-items: center; gap: clamp(6px, 3vw, 22px); pointer-events: none; }
+#bar .pt-disc { pointer-events: auto; width: 54px; height: 54px; background: rgba(18, 26, 51, .94); } #bar .pt-disc.on, #bar .pt-disc.lead { background: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); } #bar .pt-disc.lead { width: 72px; height: 72px; }
+@media (max-width: 380px) { #bar { gap: 6px; } #bar .pt-disc { width: 50px; height: 50px; } #bar .pt-disc.lead { width: 64px; height: 64px; } }
+#ring.away { opacity: 0; pointer-events: none; } #ring.away * { pointer-events: none; }
+#ring .pt-disc.over > span { top: auto; bottom: calc(100% + 4px); }
+#ring .mid { position: absolute; transform: translate(-50%, -50%); width: 84px; text-align: center; font: 500 13px/1.25 var(--font-text); pointer-events: none; text-shadow: 0 0 4px #000, 0 0 8px #000; } #ring .mid b { display: block; font: 400 14px/1.15 var(--font-display); }
+#dial { position: absolute; left: -80px; top: -80px; width: 160px; height: 160px; touch-action: none; pointer-events: none; outline: none; overflow: visible; } #dial circle { fill: none; stroke: transparent; stroke-width: 36; pointer-events: stroke; cursor: grab; }
+#dial:focus-visible circle { stroke: rgba(64, 140, 255, .18); }
+/* pictures of things to pick: parts on the shelf, ships in the menu, the parts on the plan */
+.tiles { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; padding-bottom: 2px; } .tiles::-webkit-scrollbar, .cards::-webkit-scrollbar { display: none; }
+.tile, .card { flex: none; border: 1.5px solid transparent; border-radius: 18px; background: radial-gradient(circle at 50% 35%, var(--night-600), var(--night-800)); color: var(--ink); font: 500 14px/1.15 var(--font-text); padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tile { width: 116px; height: 136px; } .tile canvas { width: 92px; height: 92px; margin-top: 3px; pointer-events: none; }
+:is(.tile, .card) em { font: 400 11.5px/1.2 var(--font-text); color: var(--ink-muted); margin-top: 2px; } :is(.tile, .card).on { border-color: var(--dot); box-shadow: inset 0 0 14px rgba(64, 140, 255, .35); }
+#kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#kinds button { border: 1.5px solid transparent; border-radius: 16px; background: none; color: var(--ink-muted); font: 500 13px/1 var(--font-text); padding: 2px 0 7px; min-width: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; } #kinds canvas { width: 46px; height: 46px; } #kinds .on { color: var(--ink); background: var(--night-700); border-color: var(--dot); }
+#ghost { position: fixed; z-index: 9; width: 108px; height: 108px; margin: -54px 0 0 -54px; border-radius: 50%; background: rgba(10, 26, 63, .5); box-shadow: inset 0 0 0 2px var(--dot), var(--glow-dot); pointer-events: none; } #ghost canvas { width: 100%; height: 100%; } #ghost.far { box-shadow: inset 0 0 0 2px var(--rim-strong); }
+.cards { position: absolute; top: calc(max(10px, var(--in-t)) + 60px); bottom: calc(104px + var(--in-b)); width: 88px; z-index: 2; display: flex; flex-direction: column; justify-content: safe center; gap: 7px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; } #left { left: max(6px, var(--in-l)); } #right { right: max(6px, var(--in-r)); }
+.card { width: 88px; padding-bottom: 6px; border-color: var(--rim-strong); background: rgba(10, 14, 31, .9); font-size: 12.5px; } .card canvas { width: 50px; height: 50px; } .card em { font-size: 11px; padding: 0 3px; text-align: center; }
+.discs { display: flex; justify-content: space-around; padding: 2px 0 18px; } .discs .pt-disc { width: 50px; height: 50px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .vw { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .vw.open { grid-template-columns: minmax(0, 1fr) clamp(270px, 38vw, 340px); }
+  .vw-dock { grid-row: 1; } .vw.ringed #bar { display: none; } .vw.ringed #tip:not(.bad) { display: none; } .vw.ringed #tip { bottom: 8px; } #bar .pt-disc.lead { width: 60px; height: 60px; } #tip { bottom: 92px; } .cards { bottom: 8px; } .vw.plan #tip { padding: 0 90px; }
+  .tiles { flex-wrap: wrap; justify-content: center; overflow: visible; touch-action: pan-y; } .tile { width: 112px; }
+}
