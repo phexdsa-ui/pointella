@@ -122,13 +122,14 @@ Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `
 a shelf of pictures for what can be added, and a plan for what is there. That is **a workshop**, below.
 
 **A workshop** (`ui/workshop.css` on `viewer.css`, `ui/workshop.js`): one thing has the whole screen; the [Ship designer](ship-designer.md),
-the [Character designer](designer.md) and the [System designer](system-designer.md) are built so, and the next tool starts from them.
+the [Character designer](designer.md), the [Interior designer](interior-designer.md) and the [System designer](system-designer.md) are built so, and the next tool starts from them.
 
 | Piece | What it is | From |
 | --- | --- | --- |
 | `#head`, `#bar` | Menu or Back, the name and one line of numbers, Undo; below up to five discs with a word each, the main one larger | `disc()` |
 | Ring | Tap a part: its tools stand round it. "How much" is a dial of dots inside the ring, its top is "as it always is" | `createTools()` |
 | Shelf | Pictures by kind in a sheet that comes only when asked for; tap, or lift one off and drag it over | `tile()`, `createLift()`, `createPictures()` |
+| Colours | A field of dots to slide a finger over, and Strength | `createColours()` |
 | Plan | A card for every part with a picture and its state, a line of dots to where it sits; free places are cards too | `tile('card', …)`, `cardLine()` |
 
 A new option goes on one of these, never in a row of keys. `tests/test-viewers.html` checks each view and each ring on six sizes.

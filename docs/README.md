@@ -21,6 +21,7 @@ request keeps these true and extends them: what to update is listed in
 | [designer.md](designer.md) | The Character designer: gear dragged, turned and resized on the body, how a hand holds a thing, all moves checked for what goes through the body; its settings file. |
 | [ship-designer.md](ship-designer.md) | The Ship designer: a ship from parts that snap together, shaped, painted, flown and tried in a fight; its file, and how the finished models are made from it. |
 | [system-designer.md](system-designer.md) | The System designer: a star system of Last Man Standing shaped by hand: planets, belts, what there is to gather, lairs, places and stories; its check, its file, and how an AI helps. |
+| [interior-designer.md](interior-designer.md) | The Interior designer: a station's five rooms in solid 3D with dots on them, 23 things to furnish them, ship levels, and the check of what stands in the way. |
 | [studio.md](studio.md) | The studio's three tools (galaxy, star system, station interior) and the file they share. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the Lip tool that fixes a mouth shape by hand; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |

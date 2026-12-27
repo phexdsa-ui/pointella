@@ -62,7 +62,7 @@ import { createSurroundings } from '../src/engine/surroundings.js';
 import { light } from '../src/engine/lights.js';
 import { squeeze } from '../src/engine/squeeze.js';
 import { dressKeys, lit } from '../ui/viewer.js';
-import { cardLine, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
+import { cardLine, createColours, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 import { dotIcon } from '../games/lms/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
@@ -302,25 +302,10 @@ function drawPlan(dot) {
 }
 
 // ---- Paint
-const hsl = new THREE.Color(), H = {}, look = () => { hsl.set(state.ship?.paint?.[state.area] ?? OWN[AREAS.indexOf(state.area)]).getHSL(H, THREE.SRGBColorSpace); return state.hue ?? H; };
-const NAMES = { plates: 'Plates', belly: 'Belly', metal: 'Metal', stripes: 'Stripes', light: 'Lights' };
-function colour(k, x) { state.hue = { ...look(), [k]: x }; const { h, s, l } = state.hue; state.ship = { ...state.ship, paint: { ...state.ship.paint, [state.area]: `#${hsl.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString()}` } }; paintIt(); showAreas(); } // state.hue: a grey forgets its hue in #rrggbb
-const strength = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.001 }), much = document.createElement('b'); let mixed = null; // mixed: the ship before the finger came
-{ const l = document.createElement('label'), w = document.createElement('span'); w.textContent = 'Strength'; strength.dataset.way = 'paint-s'; strength.setAttribute('aria-label', 'Strength'); l.append(w, much, strength); $('paints').append(l); }
-const mixes = () => { mixed ??= copyOf(state.ship); }, mixEnd = () => { if (mixed && !same(mixed, state.ship)) { remember(mixed); keep(); } mixed = null; showAll(); };
-strength.oninput = () => { if (!state.ready) return; mixes(); colour('s', +strength.value); showMix(); }; strength.onchange = mixEnd;
-function showMix() { const { h, s, l } = look(); if (document.activeElement !== strength || Math.abs(+strength.value - s) > 0.002) strength.value = s; much.textContent = `${Math.round(s * 100)}%`; drawField(h, s, l); }
-// the colours as a field of dots: hue across, brightness down
-const field = $('field'), HUES = 26, SHADES = 7, DARK = 0.1, PALE = 0.9;
-function drawField(h, s, l) {
-  const w = field.clientWidth, high = field.clientHeight, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (field.width !== Math.round(w * k)) { field.width = w * k; field.height = high * k; } const g = field.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, high); const c = new THREE.Color(), cw = w / HUES, ch = high / SHADES, r = Math.min(cw, ch) * 0.4;
-  for (let i = 0; i < HUES; i++) for (let j = 0; j < SHADES; j++) { g.fillStyle = `#${c.setHSL((i + 0.5) / HUES, s < 0.15 ? 0.6 : s, PALE - (PALE - DARK) * j / (SHADES - 1), THREE.SRGBColorSpace).getHexString()}`; g.beginPath(); g.arc((i + 0.5) * cw, (j + 0.5) * ch, r, 0, 7); g.fill(); }
-  const x = Math.max(9, Math.min(w - 9, h * w)), y = Math.max(9, Math.min(high - 9, (0.5 + (PALE - l) / (PALE - DARK) * (SHADES - 1)) * ch)); g.fillStyle = `#${c.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString()}`; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 1.5, 0, 7); g.fill(); }
-}
-let mixing = null; const mix = (e) => { const r = field.getBoundingClientRect(), x = Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, ((e.clientY - r.top) / r.height * SHADES - 0.5) / (SHADES - 1))); mixes(); if (look().s < 0.15) colour('s', 0.6); colour('h', x); colour('l', PALE - (PALE - DARK) * y); showMix(); }; // on a grey a colour first gets strength
-field.addEventListener('pointerdown', (e) => { if (!state.ready) return; mixing = e.pointerId; try { field.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } mix(e); });
-field.addEventListener('pointermove', (e) => { if (mixing === e.pointerId) mix(e); }); for (const end of ['pointerup', 'pointercancel']) field.addEventListener(end, (e) => { if (mixing === e.pointerId) { mixing = null; mixEnd(); } });
-for (const a of AREAS) { const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span'); b.type = 'button'; b.className = 'pt-disc'; b.dataset.area = a; n.textContent = NAMES[a]; b.setAttribute('aria-label', NAMES[a]); b.append(i, n); b.onclick = () => { state.area = a; state.hue = null; showAreas(); showMix(); tip(); }; $('areas').append(b); }
+const NAMES = { plates: 'Plates', belly: 'Belly', metal: 'Metal', stripes: 'Stripes', light: 'Lights' }; let mixed = null; // mixed: the ship before the finger came
+const colours = createColours({ field: $('field'), sliders: $('paints'), ready: () => state.ready, get: () => state.ship?.paint?.[state.area] ?? OWN[AREAS.indexOf(state.area)], grab: () => { mixed ??= copyOf(state.ship); },
+  set: (hex) => { state.ship = { ...state.ship, paint: { ...state.ship.paint, [state.area]: hex } }; paintIt(); showAreas(); }, drop: () => { if (mixed && !same(mixed, state.ship)) { remember(mixed); keep(); } mixed = null; showAll(); } }), showMix = colours.show;
+for (const a of AREAS) { const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span'); b.type = 'button'; b.className = 'pt-disc'; b.dataset.area = a; n.textContent = NAMES[a]; b.setAttribute('aria-label', NAMES[a]); b.append(i, n); b.onclick = () => { state.area = a; colours.forget(); showAreas(); showMix(); tip(); }; $('areas').append(b); }
 function showAreas() { for (const b of $('areas').children) { lit(b, b.dataset.area === state.area); const a = b.dataset.area; b.firstChild.style.color = state.ship?.paint?.[a] ?? (a === 'light' ? SHIP_TEAMS.find((t) => t.id === state.team).color : OWN[AREAS.indexOf(a)]); } }
 for (const T of SHIP_TEAMS) { const b = document.createElement('button'), i = document.createElement('i'); b.type = 'button'; b.dataset.team = T.id; b.style.color = T.color; b.setAttribute('aria-label', `Team colour ${T.name}`); b.append(i); b.onclick = () => setTeam(T.id); $('teams').append(b); }
 function setTeam(id) { state.team = id; TEAM.value.set(SHIP_TEAMS.find((t) => t.id === id).color); for (const b of $('teams').children) lit(b, b.dataset.team === id); showAreas(); if (state.fighting) startFight(); }
@@ -378,23 +363,23 @@ function showKeys() {
 }
 function showAll() { showKeys(); showAreas(); showRing(); if (state.ship) showMix(); }
 function setTab(tab, spot = false) { // spot: one is picked and stays so
-  if (tab !== 'plan') closePlan(); state.tab = tab; if (tab !== 'test') { state.flying = state.fighting = false; stopFight(); } state.swap = false; state.hue = null; state.ring = null; if (!spot) state.spot = null;
+  if (tab !== 'plan') closePlan(); state.tab = tab; if (tab !== 'test') { state.flying = state.fighting = false; stopFight(); } state.swap = false; colours.forget(); state.ring = null; if (!spot) state.spot = null;
   const sheet = ['add', 'paint', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
   engine.fit(); if (tab === 'plan' && fit) openPlan(); if (tab === 'menu') for (const b of $('ships').children) picture(b.firstChild, tidyShip(kept()[b.dataset.ship]) ?? TEMPLATES[b.dataset.ship]);
   holdPart(); showAll(); tip();
 }
 $('menu').onclick = () => { if (!state.ready) return; if (state.tab === 'build') return setTab('menu'); const ring = (state.tab === 'add' && state.ship.parts.length > 1) || state.tab === 'plan'; setTab('build'); if (ring) setRing('tools'); };
 for (const [id, name, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy'], ['reset', 'Reset', 'reset']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; disc(b, name, icon, () => {}); $('files').append(b); }
-$('undo').onclick = () => { const u = undos.pop(); if (!u) return; state.hue = null; state.spot = null; if (u.id !== state.id) { state.id = u.id; } setShip(u.ship); if (state.fighting) startFight(); tip(); };
-$('reset').onclick = () => { if (!state.ready) return; remember(); state.hue = null; state.spot = null; setShip(copyOf(TEMPLATES[state.id]), { sel: 0 }); if (state.fighting) startFight(); tip('Back to the ship you started from. Undo brings yours back'); };
+$('undo').onclick = () => { const u = undos.pop(); if (!u) return; colours.forget(); state.spot = null; if (u.id !== state.id) { state.id = u.id; } setShip(u.ship); if (state.fighting) startFight(); tip(); };
+$('reset').onclick = () => { if (!state.ready) return; remember(); colours.forget(); state.spot = null; setShip(copyOf(TEMPLATES[state.id]), { sel: 0 }); if (state.fighting) startFight(); tip('Back to the ship you started from. Undo brings yours back'); };
 const text = () => JSON.stringify({ kind: 'pointella-ship', ...state.ship }, null, 1); // the file: what the finished models are made from
 $('save').onclick = () => { if (!state.ready) return; state.saved = text(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${state.id}-ship.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back, here or on another device`); };
 $('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); try { await navigator.clipboard.writeText(state.saved); tip('The ship is copied as text'); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let s = null; try { s = tidyShip(JSON.parse(await f.text())); } catch { /* not one of ours */ } if (!s) return tip(`${f.name} is not a ship from here`, true); remember(); state.spot = null; state.hue = null; setShip(s, { sel: 0 }); tip(`${s.title} is here`); };
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let s = null; try { s = tidyShip(JSON.parse(await f.text())); } catch { /* not one of ours */ } if (!s) return tip(`${f.name} is not a ship from here`, true); remember(); state.spot = null; colours.forget(); setShip(s, { sel: 0 }); tip(`${s.title} is here`); };
 for (const [id, T] of Object.entries(TEMPLATES)) { const b = tile('tile', T.title, null, { ship: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); b.lastChild.textContent = WEAPONS[T.weapon].name; $('ships').append(b); }
 setKind(state.kind);
-function show(id) { state.id = id; state.spot = null; state.swap = false; state.hue = null; state.ring = null; if (!SKIN.plain) return; state.ship = tidyShip(kept()[id]) ?? copyOf(TEMPLATES[id]); state.sel = 0; seen = null; whole(); build(); showAll(); if (state.fighting) startFight(); tip(); }
+function show(id) { state.id = id; state.spot = null; state.swap = false; colours.forget(); state.ring = null; if (!SKIN.plain) return; state.ship = tidyShip(kept()[id]) ?? copyOf(TEMPLATES[id]); state.sel = 0; seen = null; whole(); build(); showAll(); if (state.fighting) startFight(); tip(); }
 
 // ---- drawing
 let up = 0, clock = 0;
