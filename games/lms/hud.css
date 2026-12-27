@@ -843,7 +843,7 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-fl .sig { position: absolute; left: -13px; bottom: -4px; width: 14px; height: 14px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); }
 #fight .fp-fl[data-k=fighting] .d { border-color: var(--bad); }
 #fight .fp-fl[data-k=joining] .d { border-color: var(--dot); box-shadow: var(--glow-dot); }
-#fight .fp-fl[data-k=lost] { opacity: .45; }
+#fight .fp-fl[data-k=lost] { opacity: .45; } #fight .fp-fl[data-k=beaten] .d { border-style: dotted; border-color: var(--bad); } #fight .fp-fl[data-k=beaten] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .w { color: var(--bad); }
 /* each fleet's speed-up, left of what it does; what you can use, down the left edge (fight-page.js) */
 #fight .fp-row .tx { min-width: 64px; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 #fight .fp-sp { width: 40px; height: 40px; flex: none; display: grid; place-items: center; } #fight .fp-sp canvas.di { width: 24px; height: 24px; } #fight .fp-sp.lit { border-color: var(--dot); box-shadow: var(--glow-dot); }
@@ -868,7 +868,7 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-views { position: absolute; left: calc(max(8px, var(--in-l)) + 64px); bottom: calc(max(8px, var(--in-b)) + 104px); display: flex; gap: clamp(8px, 3vw, 16px); padding: 0; } #fight .fp-views[hidden], #fight .fp-card[hidden] { display: none; } #fight .fp-views .pt-disc { width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-views canvas.di { width: 28px; height: 28px; } #fight .fp-views .lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 #fight .fp-card { position: absolute; left: calc(max(8px, var(--in-l)) + 64px); bottom: calc(max(8px, var(--in-b)) + 104px); max-width: calc(100% - 150px); box-sizing: border-box; height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 16px 0 9px; border-radius: 24px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .78); font: 500 12px/1.2 var(--font-text); pointer-events: none; } #fight .fp-card .ti { width: 28px; height: 28px; flex: none; } #fight .fp-card span { min-width: 0; } #fight .fp-card b, #fight .fp-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #fight .fp-card b { font: 400 14px/1.25 var(--font-display); color: var(--c); } #fight .fp-card small { font-size: 12px; color: var(--ink-muted); }
 #fight:not(:has(.fp-fl)) .fp-card { max-width: calc(100% - 84px); }   /* no fleets at the right */
-#fight.viewing .fp-end { visibility: hidden; } #fight.boarded .fp-views, #fight.prized .fp-views, #fight.dials .fp-views, #fight.dials .fp-card { display: none; }
+#fight.viewing .fp-end { visibility: hidden; } #fight.boarded .fp-side, #fight.dials .fp-side, #fight.boarded .fp-views, #fight.prized .fp-views, #fight.dials .fp-views, #fight.dials .fp-card { display: none; }
 @media (max-height: 480px) { #fight .fp-view { bottom: calc(max(8px, var(--in-b)) + 20px); } }
 @media (max-height: 620px) and (min-height: 481px) { #fight .fp-views, #fight .fp-card { bottom: calc(max(8px, var(--in-b)) + 176px); } }
 @media (max-height: 620px) { #fight .fp-hide { left: calc(max(8px, var(--in-l)) + 60px); bottom: calc(max(8px, var(--in-b)) + 104px); } }   /* beside the camera's key: over it are the things you can use */

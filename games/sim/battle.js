@@ -14,7 +14,7 @@
 //   createBattle(sides, seed, hp, maths) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
 //                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; tally(i): { survivors, retreated, lost },
 //                              still in the fight, gone home with a beaten fleet, and shot down; me: your
-//                              player's id, the first of side 0; maths: which rules; pools: null, or { pools, ms }: them, and what their last tick took; cost: what a step takes (cost.js)
+//                              player's id, the first of side 0; mine(): your fleets, five at most: [{ f, ships, out: beaten, with so many ships left }]; maths: which rules; pools: null, or { pools, ms }: them, and what their last tick took; cost: what a step takes (cost.js)
 import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
 import { FLEETS, fleetOk, TEAM_FLEETS } from '../lms/fleets.js';
 import { fightsOf } from '../lms/fights.js';
@@ -103,5 +103,6 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today') {
     for (const e of g.events) if (e.type === 'beaten') { const f = g.F(e.fid); if (!out.has(f)) { out.add(f); last.set(f, e.ships); } }
   };
   const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + (last.get(f) ?? f.ships), 0), survivors = sum(own[i].filter((f) => !out.has(f))), retreated = sum(own[i].filter((f) => out.has(f))); return { survivors, retreated, lost: own[i].length * RULES.cap - survivors - retreated }; };
-  return { g, step, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, maths, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => own[i].length * RULES.cap };
+  const yours = own[0].filter((f) => f.owner === own[0][0].owner), mine = () => yours.map((f) => ({ f, ships: last.get(f) ?? f.ships, out: out.has(f) }));
+  return { g, step, mine, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, maths, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => own[i].length * RULES.cap };
 }

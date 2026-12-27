@@ -285,8 +285,10 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- No fleets at the side here (**Phex**, 2026-12-27: "in game players could rejoin, in the sim not. so thats confusing in the sim only"): the rings and the
-  card of the fleet you tap say it all.
+- **Your fleets at the side** (**Phex**, 2026-12-27: "I'm missing the ability to select my own fleet and see if it got destroyed, or focus on my
+  fleet"): the first five of your side, the ones named You in the picture, with type and ships left. A tap follows one, another stops that. A beaten one turns dotted and says Beaten,
+  with the ships that got away; a tap on it says so in words. No orders and no Docked there, since nobody comes back (**Phex**, the same day: "in game players could
+  rejoin, in the sim not. so thats confusing in the sim only"). Which five, and hiding them behind the result, are choices.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles, the maths
   (pool handled and single handled, [pooled-battles.md](pooled-battles.md)) and the build (in the app its own number).

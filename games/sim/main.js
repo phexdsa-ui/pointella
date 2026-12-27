@@ -1,7 +1,7 @@
 // The battle simulator's page (games/battle-sim.html, docs/lms/battles.md; Phex, 2026-12-25: "i need a battle simulator in the
 // aerie. duel to massbattle", "can we rander 4 factions"): set two to four sides up, then watch the fight in 3D. Links: ?in=lms (from the Aerie: Close sends
 // { sim: 'leave' }), ?team=0..3 &ships=<fleet> (yours), ?seed=, ?test (window.__sim, and the clock waits for it).
-import { FLAGS, RULES, TEAMS } from '../lms/rules.js';
+import { FLAGS, RULES, TEAMS, TYPES } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
 import { dotIcons } from '../lms/icons.js';
 import { createFps } from '../../ui/fps.js';
@@ -148,6 +148,9 @@ const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLin
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
   before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
+  // your own fleets at the side (Phex, 2026-12-27: "i'm missing the ability to select my own fleet and see if it got destroyed, or focus on
+  // my fleet"): only how they stand, since nobody comes back here ("confusing in the sim only")
+  own: () => b.mine().map((q) => { const [key, word, icon] = q.out ? ['beaten', 'Beaten', 'close'] : ['fighting', 'Fighting', 'attack'], who = `Your ${TYPES[q.f.type].name} fleet`; return { ...q, key, word, icon, title: q.out ? `${who} is beaten, ${q.ships} of ${RULES.cap} ships got away` : `${who}: ${q.ships} of ${RULES.cap} ships. Tap to follow it` }; }),
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
