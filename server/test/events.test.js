@@ -91,6 +91,8 @@ function phone(lobby, hello = {}) {
 test('through the lobby: only with a disk, the place checked, the Wing told, a mail when it starts', async () => {
   const bare = phone(createLobby({ seed: () => 5, disk: null })); bare.say({ t: 'calendar' }); assert.equal(bare.last('calendar').kept, false);
   let clock = Date.now();
+  // by its kind, not the first of the list: on a Sunday after 23:00 UTC the weekly Wing ranking comes before it
+  const wingDate = (p) => p.last('calendar').list.find((e) => e.kind === 'wing');
   const lobby = createLobby({ seed: () => 5, disk: await openDisk(':memory:'), news: [], calendar: [], now: () => clock }), [ann, bob] = [phone(lobby), phone(lobby)];
   ann.say({ t: 'galaxy', name: 'Ann', team: 0 }); bob.say({ t: 'galaxy', name: 'Bob', team: 0 });
   const make = { t: 'calendar', do: 'make', title: 'Hall night', at: clock + HOUR, place: 'c00 512:488' };
@@ -98,7 +100,7 @@ test('through the lobby: only with a disk, the place checked, the Wing told, a m
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' }); bob.say({ t: 'wing', do: 'apply', id: 1 }); ann.say({ t: 'people' });
   ann.say({ t: 'wing', do: 'accept', who: ann.last('people').met[0].id });
   ann.say({ ...make, place: '512:488' }); assert.match(ann.last('no').why, /No such place/);
-  ann.say(make); assert.equal(ann.last('calendar').done, 'make'); const own = (p) => p.last('calendar').list.find((e) => e.title === 'Hall night'); /* not the first in the list: late on a Sunday the week's own event starts before it */ assert.match(own(bob).place, /C00 · 512:488$/); assert.equal(bob.last('calendar').done, undefined);
-  bob.say({ t: 'calendar', do: 'answer', id: own(bob).id, a: 'yes' }); assert.deepEqual(own(ann).n, [2, 0, 0]);
+  ann.say(make); assert.equal(ann.last('calendar').done, 'make'); assert.match(wingDate(bob).place, /C00 · 512:488$/); assert.equal(bob.last('calendar').done, undefined);
+  bob.say({ t: 'calendar', do: 'answer', id: wingDate(bob).id, a: 'yes' }); assert.deepEqual(wingDate(ann).n, [2, 0, 0]);
   clock += HOUR; lobby.step(6); assert.equal(bob.last('mail').got.starts, 'Hall night');
 });
