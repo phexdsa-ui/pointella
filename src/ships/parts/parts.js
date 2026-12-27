@@ -14,6 +14,7 @@
 //   layout(ship)     [{ i, part, m, own, spots, flipped }]: where every part stands. m: what it does to its shape (3 x 4, by rows),
 //                    own: the same without the stretch; spots: { name: { p, d } } in the world; a mirrored part comes twice
 //   shapeOf(id, { low, fine })   the part's shape (shapes.js Mesh), made once a call
+//   tree(ship)       [{ i, deep }]: every part right after the one it sits on, for a list
 //   place(mesh, m)   a shape moved by m, as new lists { p, n, t, i }
 import { FORE, Mesh, ball, bowl, gun, guards, random, ring, shards, spike, tail } from './shapes.js';
 import { AREAS } from './paint.js';
@@ -29,39 +30,40 @@ const at = (k, turn, make) => (m, low, R) => m.put({ k, turn }, () => make(m, lo
 
 // group: 'hull' (can be the first part; put on another it keeps that one's direction and stands off by `seat`), 'round' (goes round
 // the middle of what it is put on), 'on' (grows out of a spot). spots: [place, direction (none: straight out from the middle)].
+// kind: where it is found in the page (KINDS); about: one line on it, looks only: no part changes how a ship fights.
 // jets: where fire comes out when the engines run: [x, y, z, radius], along `blow`.
 export const PARTS = {
-  ball: { title: 'Ball', group: 'hull', icon: 'planet', seat: 0.94, make: (m, low) => ball(m, low), spots: round(1) },
-  city: { title: 'Open city', group: 'hull', icon: 'galaxy', seat: 0.94, make: (m, low) => ball(m, low, { open: true }), spots: { ...round(1, true), top: [[0, 0.98, -0.1]] } },
-  bowl: { title: 'Bowl', group: 'hull', icon: 'ward', seat: 0.94, seed: 56, make: bowl, spots: { ...round(1, true), front: [[0, 0, -0.86], [0, 0, 1]], top: [[0, 1.05, -0.02]], bottom: [[0, -1.05, -0.02]], right: [[1.05, 0, -0.02]], rightUp: [[0.75, 0.75, -0.02]], rightDown: [[0.75, -0.75, -0.02]] } },
-  shards: { title: 'Burst ball', group: 'hull', icon: 'burst', seat: 1.0, seed: 67, make: shards, spots: { front: [[0, 0, 1.36]], back: [[0, 0, -1.3]], right: [[1.36, 0, 0]], top: [[0, 0.5, 0]], bottom: [[0, -0.5, 0]] } },
-  keel: { title: 'Keel', group: 'hull', icon: 'ships', seat: 1.3, seed: 71, make: keel, spots: { front: [[0, 0, 1.34]], back: [[0, 0, -1.34]], top: [[0, 0.3, 0.55], [0, 1, 0]], mid: [[0, 0.31, -0.2], [0, 1, 0]], stern: [[0, 0.27, -0.95], [0, 1, 0]], bottom: [[0, -0.3, 0], [0, -1, 0]], right: [[0.4, 0, -0.15], [1, 0, 0]], rightFront: [[0.38, 0, 0.75], [1, 0, 0]], rightBack: [[0.36, 0, -0.95], [1, 0, 0]] } },
-  hoop: { title: 'Hoop', group: 'hull', icon: 'orbit', seat: 0.98, seed: 31, make: (m, low, R) => ring(m, low, [0, 0, 0], [1, 0, 0], 0.88, 0.13, 0.12, R), spots: { front: [[0, 0, 0.99]], back: [[0, 0, -0.99]], top: [[0, 0.99, 0]], bottom: [[0, -0.99, 0]], inside: [[0, 0, 0.77], [0, 0, -1]], right: [[0.12, 0, -0.88], [1, 0, 0]] } },
+  ball: { title: 'Ball', kind: 'hull', about: 'The Orb fleet\'s own hull: round, with a spot on every side', group: 'hull', icon: 'planet', seat: 0.94, make: (m, low) => ball(m, low), spots: round(1) },
+  city: { title: 'Open city', kind: 'hull', about: 'A ball that is open in front, with a city inside', group: 'hull', icon: 'galaxy', seat: 0.94, make: (m, low) => ball(m, low, { open: true }), spots: { ...round(1, true), top: [[0, 0.98, -0.1]] } },
+  bowl: { title: 'Bowl', kind: 'hull', about: 'A half ball, open to the front', group: 'hull', icon: 'ward', seat: 0.94, seed: 56, make: bowl, spots: { ...round(1, true), front: [[0, 0, -0.86], [0, 0, 1]], top: [[0, 1.05, -0.02]], bottom: [[0, -1.05, -0.02]], right: [[1.05, 0, -0.02]], rightUp: [[0.75, 0.75, -0.02]], rightDown: [[0.75, -0.75, -0.02]] } },
+  shards: { title: 'Burst ball', kind: 'hull', about: 'A ball that has burst: its pieces hang together, few spots', group: 'hull', icon: 'burst', seat: 1.0, seed: 67, make: shards, spots: { front: [[0, 0, 1.36]], back: [[0, 0, -1.3]], right: [[1.36, 0, 0]], top: [[0, 0.5, 0]], bottom: [[0, -0.5, 0]] } },
+  keel: { title: 'Keel', kind: 'hull', about: 'A long hull with three places on its deck. Wings and bridges sit well on it', group: 'hull', icon: 'ships', seat: 1.3, seed: 71, make: keel, spots: { front: [[0, 0, 1.34]], back: [[0, 0, -1.34]], top: [[0, 0.3, 0.55], [0, 1, 0]], mid: [[0, 0.31, -0.2], [0, 1, 0]], stern: [[0, 0.27, -0.95], [0, 1, 0]], bottom: [[0, -0.3, 0], [0, -1, 0]], right: [[0.4, 0, -0.15], [1, 0, 0]], rightFront: [[0.38, 0, 0.75], [1, 0, 0]], rightBack: [[0.36, 0, -0.95], [1, 0, 0]] } },
+  hoop: { title: 'Hoop', kind: 'hull', about: 'An open hoop. An engine or a gun can sit inside', group: 'hull', icon: 'orbit', seat: 0.98, seed: 31, make: (m, low, R) => ring(m, low, [0, 0, 0], [1, 0, 0], 0.88, 0.13, 0.12, R), spots: { front: [[0, 0, 0.99]], back: [[0, 0, -0.99]], top: [[0, 0.99, 0]], bottom: [[0, -0.99, 0]], inside: [[0, 0, 0.77], [0, 0, -1]], right: [[0.12, 0, -0.88], [1, 0, 0]] } },
 
-  ring: { title: 'Ring', group: 'round', icon: 'orbit', seed: 23, make: (m, low, R) => ring(m, low, [0, 0, 0], [0, 1, 0], 1.38, 0.13, 0.09, R), spots: { front: [[0, 0, 1.5]], right: [[1.5, 0, 0]], rightFront: [[1.06, 0, 1.06]], rightBack: [[1.06, 0, -1.06]], back: [[0, 0, -1.5]] } },
-  plates: { title: 'Plates', group: 'round', icon: 'shield', seed: 45, make: guards, spots: {} },
+  ring: { title: 'Ring', kind: 'extra', about: 'Goes round a hull or a gun and carries more parts on its rim', group: 'round', icon: 'orbit', seed: 23, make: (m, low, R) => ring(m, low, [0, 0, 0], [0, 1, 0], 1.38, 0.13, 0.09, R), spots: { front: [[0, 0, 1.5]], right: [[1.5, 0, 0]], rightFront: [[1.06, 0, 1.06]], rightBack: [[1.06, 0, -1.06]], back: [[0, 0, -1.5]] } },
+  plates: { title: 'Plates', kind: 'extra', about: 'Armour plates that go round a hull or a gun', group: 'round', icon: 'shield', seed: 45, make: guards, spots: {} },
 
-  gun: { title: 'Long gun', group: 'on', icon: 'lance', seed: 12, make: at(1, FORE, gun), spots: { half: [[0, 0, 1.0], [0, 0, 1]] }, around: [0, 0, 0.98, 0.36] },
-  spike: { title: 'Spike', group: 'on', icon: 'pierce', seed: 34, make: (m, low, R) => m.put({ at: [0, 0, -0.32], k: 1 }, () => spike(m, low, R)), spots: {}, around: [0, 0, 0.7, 0.3] },
-  fork: { title: 'Fork', group: 'on', icon: 'attack', seed: 72, make: fork, spots: {} },
-  tail: { title: 'Rod engine', group: 'on', icon: 'boost', seed: 77, make: (m, low, R) => m.put({ turn: FORE, at: [0, 0, -0.88] }, () => tail(m, low, R)), jets: [[0, 0.03, 1.72, 0.08], [0.156, 0.06, 1.56, 0.07], [-0.156, 0.06, 1.6, 0.07], [0, 0.19, 1.4, 0.06], [0, -0.15, 1.5, 0.065]], blow: [0, 0, 1], spots: {} },
-  drive: { title: 'Big drive', group: 'on', icon: 'energy', seed: 73, make: drive, jets: BELLS.map(([x, y, r]) => [x, y, 0.32 + 0.3 * r / 0.27, r * 0.8]), blow: [0, 0, 1], spots: {} },
-  cone: { title: 'Cone engine', group: 'on', icon: 'boost', seed: 32, make: cone, jets: [[0, 0.016, 1.65, 0.07], [0.136, 0.04, 1.5, 0.06], [-0.136, 0.04, 1.54, 0.06]], blow: [0, 0, 1], spots: {} },
-  wing: { title: 'Wing', group: 'on', icon: 'wing', seed: 74, make: wing, spots: { tip: [[0.85, 0, 1.72], [0, 0, 1]], over: [[0.0, 0.08, 0.75], [0, 1, 0]], under: [[0.0, -0.08, 0.75], [0, -1, 0]] } },
-  pod: { title: 'Side engine', group: 'on', icon: 'energy', seed: 75, make: pod, jets: [[0.62, 0, 0.56, 0.16]], blow: [1, 0, 0], spots: { end: [[-0.05, 0, 0.8], [0, 0, 1]] } },
-  outrigger: { title: 'Side ball', group: 'on', icon: 'planet', seed: 76, make: outrigger, spots: { end: [[0, 0, 1.06], [0, 0, 1]], back: [[0.31, 0, 0.72], [1, 0, 0]], front: [[-0.33, 0, 0.72], [-1, 0, 0]] } },
-  bridge: { title: 'Bridge', group: 'on', icon: 'st-station', seed: 78, make: bridge, spots: {} },
-  turret: { title: 'Turret', group: 'on', icon: 'st-turret', seed: 79, make: turret, spots: {} },
-  dish: { title: 'Dish', group: 'on', icon: 'jam', seed: 80, make: dish, spots: {} },
+  gun: { title: 'Long gun', kind: 'gun', about: 'The long barrel for the bow. A ring fits round it', group: 'on', icon: 'lance', seed: 12, make: at(1, FORE, gun), spots: { half: [[0, 0, 1.0], [0, 0, 1]] }, around: [0, 0, 0.98, 0.36] },
+  spike: { title: 'Spike', kind: 'gun', about: 'A ram for the bow', group: 'on', icon: 'pierce', seed: 34, make: (m, low, R) => m.put({ at: [0, 0, -0.32], k: 1 }, () => spike(m, low, R)), spots: {}, around: [0, 0, 0.7, 0.3] },
+  fork: { title: 'Fork', kind: 'gun', about: 'Two prongs for the bow', group: 'on', icon: 'attack', seed: 72, make: fork, spots: {} },
+  tail: { title: 'Rod engine', kind: 'engine', about: 'Engine with five thin rods. Runs when it flies', group: 'on', icon: 'boost', seed: 77, make: (m, low, R) => m.put({ turn: FORE, at: [0, 0, -0.88] }, () => tail(m, low, R)), jets: [[0, 0.03, 1.72, 0.08], [0.156, 0.06, 1.56, 0.07], [-0.156, 0.06, 1.6, 0.07], [0, 0.19, 1.4, 0.06], [0, -0.15, 1.5, 0.065]], blow: [0, 0, 1], spots: {} },
+  drive: { title: 'Big drive', kind: 'engine', about: 'The strongest looking engine, for the stern. Runs when it flies', group: 'on', icon: 'energy', seed: 73, make: drive, jets: BELLS.map(([x, y, r]) => [x, y, 0.32 + 0.3 * r / 0.27, r * 0.8]), blow: [0, 0, 1], spots: {} },
+  cone: { title: 'Cone engine', kind: 'engine', about: 'Small engine with three jets. Runs when it flies', group: 'on', icon: 'boost', seed: 32, make: cone, jets: [[0, 0.016, 1.65, 0.07], [0.136, 0.04, 1.5, 0.06], [-0.136, 0.04, 1.54, 0.06]], blow: [0, 0, 1], spots: {} },
+  wing: { title: 'Wing', kind: 'wing', about: 'A flat wing: guns at its tip, engines above or below it', group: 'on', icon: 'wing', seed: 74, make: wing, spots: { tip: [[0.85, 0, 1.72], [0, 0, 1]], over: [[0.0, 0.08, 0.75], [0, 1, 0]], under: [[0.0, -0.08, 0.75], [0, -1, 0]] } },
+  pod: { title: 'Side engine', kind: 'engine', about: 'An engine for the side or under a wing. Runs when it flies', group: 'on', icon: 'energy', seed: 75, make: pod, jets: [[0.62, 0, 0.56, 0.16]], blow: [1, 0, 0], spots: { end: [[-0.05, 0, 0.8], [0, 0, 1]] } },
+  outrigger: { title: 'Side ball', kind: 'wing', about: 'A ball on an arm. It carries more parts', group: 'on', icon: 'planet', seed: 76, make: outrigger, spots: { end: [[0, 0, 1.06], [0, 0, 1]], back: [[0.31, 0, 0.72], [1, 0, 0]], front: [[-0.33, 0, 0.72], [-1, 0, 0]] } },
+  bridge: { title: 'Bridge', kind: 'extra', about: 'The tower the crew looks out of, for the top', group: 'on', icon: 'st-station', seed: 78, make: bridge, spots: {} },
+  turret: { title: 'Turret', kind: 'gun', about: 'A small turning gun, for nearly any place', group: 'on', icon: 'st-turret', seed: 79, make: turret, spots: {} },
+  dish: { title: 'Dish', kind: 'extra', about: 'A dish that listens, for the top or the after deck', group: 'on', icon: 'jam', seed: 80, make: dish, spots: {} },
 };
 // where a part goes when no spot was picked: the first free one of these
 export const LIKES = {
   gun: ['front', 'tip', 'end', 'top'], spike: ['front', 'end', 'top'], fork: ['front', 'end'], tail: ['back', 'inside', 'right'], drive: ['back', 'right'], cone: ['back', 'inside', 'right'], wing: ['right', 'rightDown', 'rightUp', 'rightBack', 'top', 'stern'], pod: ['rightBack', 'end', 'tip', 'under', 'right', 'rightDown'],
   outrigger: ['right', 'rightUp', 'end', 'tip', 'rightFront'], bridge: ['top', 'mid', 'over', 'nose'], turret: ['nose', 'over', 'rightFront', 'mid', 'rightUp', 'top', 'bottom'], dish: ['rightUp', 'stern', 'top', 'mid', 'over'],
 };
-export const GROUPS = ['hull', 'round', 'on'];
+export const KINDS = { hull: 'Hulls', engine: 'Engines', gun: 'Guns', wing: 'Wings', extra: 'Extras' };
 export const WEAPON_IDS = ['darts', 'lance', 'ward'];
-export const LIMITS = { parts: 24, size: [0.2, 3], stretch: [0.4, 2.5], turn: 180, out: [-1, 1.5], deep: 6 };
+export const LIMITS = { parts: 40, size: [0.2, 5], stretch: [0.4, 4], turn: 180, out: [-1, 1.5], deep: 8 };
 
 export function shapeOf(id, { low = false, fine = 1 } = {}) {
   const P = PARTS[id], m = new Mesh({ low, fine }); P.make(m, low, random(P.seed ?? 1)); m.facing(); return m;
@@ -102,6 +104,12 @@ export function without(ship, i) {
   const gone = new Set([i]), to = new Map(), parts = [];
   ship.parts.forEach((p, k) => { if (gone.has(k) || gone.has(p.to)) { gone.add(k); return; } to.set(k, parts.length); parts.push(p.to === undefined ? p : { ...p, to: to.get(p.to) }); });
   return { ...ship, parts };
+}
+
+// the ship as a tree, read from the hull out: [{ i, deep }]: every part right after the one it sits on
+export function tree(ship) {
+  const out = [], walk = (i, deep) => { out.push({ i, deep }); ship.parts.forEach((p, k) => { if (p.to === i) walk(k, deep + 1); }); };
+  walk(0, 0); return out;
 }
 
 // ---- where everything stands. A frame: [x row, y row, z row], each [a, b, c, moved]
