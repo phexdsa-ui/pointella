@@ -18,7 +18,7 @@
 <script type="module">
 import { createChecks } from './test-touch.js';
 import { CAP, createPools, finals, grown } from '../games/sim/pools.js';
-import { clean, createBattle, mixed, MIXES } from '../games/sim/battle.js';
+import { clean, createBattle, CREWS, mixed, MIXES } from '../games/sim/battle.js';
 import { FLAG_IDS, rng, TYPE_IDS, TYPES } from '../games/lms/rules.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -90,6 +90,14 @@ try {
     const a = run(ns, 'today'), b = run(ns, 'pools'); check(`${name}: the same side wins as by today's rules, with about as many ships, in about the time`, a.w === b.w && a.w !== null && near(a.live[a.w], b.live[a.w], 0.1) && near(b.s / a.s, 1, 0.3), `${(a.live[a.w] * 100).toFixed()}% and ${(b.live[a.w] * 100).toFixed()}% left, ${a.s.toFixed()} s and ${b.s.toFixed()} s`); }
   { const { b } = run([['mixed', 30], ['mixed', 24]], 'pools'), a = b.tally(0), z = b.tally(1); check('the count at the end: survivors, retreated and lost are all ships', a.survivors + a.retreated + a.lost === 600 && z.survivors === 0 && z.retreated + z.lost === 480 && z.retreated > 200, JSON.stringify([a, z])); check('…the winners are free again, the beaten at home', b.fleets[0].some((f) => f.state === 'hold') && b.fleets[1].every((f) => f.state === 'home' && !f.battle)); }
   { const w = [0, 0]; for (let s = 1; s <= 30; s++) { const r = run([['mixed', 9], ['mixed', 9]], 'pools', s); if (r.w != null) w[r.w]++; } check('two equal sides: each wins some of 30', w[0] >= 5 && w[1] >= 5, w.join()); const one = (s) => JSON.stringify(run([['mixed', 9], ['mixed', 9]], 'pools', s).b.g.fleets.map((f) => f.ships)); check('…the same seed is the same fight', one(4) === one(4) && createBattle([clean({}, { team: 0, ships: 'gravity', n: { dart: 1, lance: 0, ward: 0 } }), clean({}, { team: 2, ships: 'dice', n: { dart: 1, lance: 0, ward: 0 } })]).maths === 'today'); }
+  section('fleets by size: 40 Darts, 20 Lances, 10 Wards');   // Phex: "setting the numbers of the darts higher and reducing the hit points based on it"
+  { const one = (type, size) => finals(type, { size, hp: 10 }), a = TYPE_IDS.map((k) => one(k, 1)), z = TYPE_IDS.map((k) => one(k, CREWS.size[k])); check('a full fleet has more or fewer ships and is worth the same', z.map((f) => f.ships).join() === '40,20,10' && a.every((f, i) => near(f.hull, z[i].hull, 1e-6) && f.aim.every((v, k) => near(v, z[i].aim[k], 1e-6)))); }
+  const both = (ns, maths, seed) => ['even', 'size'].map((crew) => { const b = createBattle(ns.map(([mix, n], i) => clean({ team: C[i][0], ships: C[i][1], flag: 'mix', mix, n: mixed(n, MIXES.find((m) => m.id === mix)) }, {})), seed, 10, maths, crew), at = b.fleets.flat().map((f) => f.ships); let w = null, hit = false; for (let i = 0; i < 20000 && b.g.battles.length; i++) { b.step(0.05); hit ||= b.fleets[1].some((f) => f.type === 'ward' && f.ships < b.g.capOf('ward')); for (const e of b.g.events.splice(0)) if (e.type === 'battleEnd') w = e.team; } return { b, w, at, hit, left: b.left(0) / b.of(0), s: b.g.T, points: b.g.players.reduce((a, p) => a + p.points, 0) }; });
+  for (const maths of ['today', 'pools']) { const [a, z] = both([['mixed', 45], ['mixed', 36]], maths, 3), q = z.b.tally(1);
+    check(`by ${maths}: 40, 20 and 10 ships, the same side wins with about as much left, in about the time`, new Set(z.at).size === 3 && Math.max(...z.at) === 40 && Math.min(...z.at) === 10 && z.w === a.w && a.w !== null && near(a.left, z.left, 0.1) && near(z.s / a.s, 1, 0.15), `${(a.left * 100).toFixed()}% and ${(z.left * 100).toFixed()}%, ${a.s.toFixed()} s and ${z.s.toFixed()} s`);
+    check('…all ships counted, about as many points', q.survivors + q.retreated + q.lost === 12 * 70 && (maths === 'pools' || near(z.points / a.points, 1, 0.1)), `${JSON.stringify(q)} ${a.points.toFixed()} ${z.points.toFixed()}`); }
+  { const [, z] = both([['darts', 20], ['mixed', 30]], 'today', 2); check('today\'s rules shoot at the fullest fleet, not at the one with the most ships: ten Wards are hit too', z.hit); }
+  { const [a] = both([['mixed', 3], ['mixed', 3]], 'today', 1); check('in the game all stays: 20 of each', a.at.every((n) => n === 20) && Object.values(a.b.g.size).every((v) => v === 1)); }
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
 t.done();
 </script>

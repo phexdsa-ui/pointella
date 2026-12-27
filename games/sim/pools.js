@@ -6,11 +6,12 @@
 // what its fleets bring. A tick is pool against pool, so it costs the same with 10 fleets and with 10,000. A single fleet is only
 // worked out when it leaves or someone looks: its health is F now over F when it joined.
 //
-//   finals(type, { flag, ships, hp, bonus })   the hook's first half: everything about a fleet, its flagship and its account in a few
+//   finals(type, { flag, size, ships, hp, bonus })   the hook's first half: everything about a fleet, its flagship and its account in a few
 //                      final numbers, once: { type, ships, hull, aim: [against Darts, Lances, Wards], splash: [same], jam }
+//                      size: how many ships of the type stand for one, each that much weaker (rules.js g.size)
 //   grown(bonus)       { attack: { research: 0.1, captain: 0.05 }, hull: {...} } -> { attack, hull } as multipliers: what is of one
 //                      kind is added, the kinds are multiplied, each kind ends at CAP
-//   createPools({ sides }) ->
+//   createPools({ sides, size: { dart, lance, ward } }) ->
 //     join(id, side, numbers, leaveAt)   leaveAt: at which part of its health it goes home (0: it stays to its last ship)
 //     leave(id) -> how it stands, and it is out
 //     look(id)  -> { health: 0..1, ships, kills, points }   kills are shared out like the damage; null when it is not in it
@@ -40,9 +41,9 @@ export function grown(bonus = {}) {
   const of = (kinds = {}) => Object.values(kinds).reduce((a, v) => a * (1 + Math.min(CAP, [v].flat().reduce((x, y) => x + y, 0))), 1);
   return { attack: of(bonus.attack), hull: of(bonus.hull) };
 }
-export function finals(type, { flag = null, ships = RULES.cap, hp = 1, bonus } = {}) {
-  const g = grown(bonus), i = TYPE_IDS.indexOf(type), one = aims(type, flag).map((a) => a * ships * g.attack);
-  return { type, ships, hull: ships * TYPES[type].hp * hp * g.hull / TAKES[i] / (flag === 'guard' ? RULES.guard : 1), aim: one, splash: one.map((a) => (flag === 'burst' ? a * RULES.burst : 0)), jam: flag === 'jam' ? 1 : 0 };
+export function finals(type, { flag = null, size = 1, ships = RULES.cap * size, hp = 1, bonus } = {}) {
+  const g = grown(bonus), i = TYPE_IDS.indexOf(type), one = aims(type, flag).map((a) => a * ships / size * g.attack);
+  return { type, ships, hull: ships / size * TYPES[type].hp * hp * g.hull / TAKES[i] / (flag === 'guard' ? RULES.guard : 1), aim: one, splash: one.map((a) => (flag === 'burst' ? a * RULES.burst : 0)), jam: flag === 'jam' ? 1 : 0 };
 }
 
 const zeros = () => Array(K).fill(0);
@@ -54,7 +55,7 @@ function pop(h) {
   return top;
 }
 
-export function createPools({ sides = 2 } = {}) {
+export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 } } = {}) {
   let all = new Map(), turn = 0;
   // W: the sums over its fleets, each fleet's number as it would have been with F = ONE. aimed, splashed: ships shot down so far for
   // one unit of such a number, by the type of who was hit: what a fleet did is its number times how far they went since it joined
@@ -73,7 +74,7 @@ export function createPools({ sides = 2 } = {}) {
   function shipsOf(f) { const n = f.of.ships * Math.min(1, poolOf(f).F / f.F0); return n <= GONE ? 0 : Math.max(1, Math.floor(n + f.odd)); }
   function stand(f) {
     const p = poolOf(f), health = Math.min(1, p.F / f.F0), d = did(f, p);
-    return { health, ships: shipsOf(f), kills: d.reduce((a, n) => a + n, 0), points: d.reduce((a, n, k) => a + n * TYPES[TYPE_IDS[k]].value, 0) };
+    return { health, ships: shipsOf(f), kills: d.reduce((a, n) => a + n, 0), points: d.reduce((a, n, k) => a + n * TYPES[TYPE_IDS[k]].value / size[TYPE_IDS[k]], 0) };
   }
   function out(f) { const s = stand(f), p = poolOf(f); add(p, f.w, -1); all.delete(f.id); f.gone = true; if (!p.n) { p.F = ONE; p.rest = 0; p.line = []; } return s; }
   // F only falls. Every halving everybody who was there has gone home, so once in twelve of them setting up anew costs next to nothing

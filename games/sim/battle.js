@@ -11,10 +11,12 @@
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
 //   HP, HP_MAX                 how many times the game's hit points a ship can have here: the slider's fixed points, and its end
 //   MATHS                      by which rules it is fought: 'today' the game's own, 'pools' the test for large battles (pools.js)
-//   createBattle(sides, seed, hp, maths) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
+//   CREWS                      how many ships a fleet has, by its type: 'even' 20 of each as in the game, 'size' many Darts and few Wards
+//   shipsOf(side, crew)        all its ships
+//   createBattle(sides, seed, hp, maths, crew) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
 //                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; tally(i): { survivors, retreated, lost },
 //                              still in the fight, gone home with a beaten fleet, and shot down; me: your
-//                              player's id, the first of side 0; mine(): your fleets, five at most: [{ f, ships, out: beaten, with so many ships left }]; maths: which rules; pools: null, or { pools, ms }: them, and what their last tick took; cost: what a step takes (cost.js)
+//                              player's id, the first of side 0; mine(): your fleets, five at most: [{ f, ships, all: it came with, out: beaten, with so many ships left }]; maths: which rules; pools: null, or { pools, ms }: them, and what their last tick took; cost: what a step takes (cost.js)
 import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
 import { FLEETS, fleetOk, TEAM_FLEETS } from '../lms/fleets.js';
 import { fightsOf } from '../lms/fights.js';
@@ -34,6 +36,11 @@ export function mixed(n, { of }) {   // what does not divide goes to the first
 }
 export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
 export const MATHS = Object.freeze(['today', 'pools']);
+// Phex, 2026-12-27: "some ratio between [Wards], lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically
+// less, basically setting the numbers of the darts higher and reducing the hit points based on it". So many ships stand for one of the
+// game's: 40 Darts, 20 Lances, 10 Wards, and each is that much weaker or stronger. A full fleet is worth what it was
+export const CREWS = Object.freeze({ even: N(1, 1, 1), size: N(2, 1, 0.5) });
+export const shipsOf = (side, crew = 'even') => TYPE_IDS.reduce((a, t) => a + side.n[t] * RULES.cap * CREWS[crew][t], 0);
 export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
@@ -54,13 +61,14 @@ export function apart(sides) {
   return out;
 }
 
-export function createBattle(sides, seed = 1, hp = 1, maths = 'today') {
+export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'even') {
   // a fleet shoots at the biggest one, and among equals at the first in the game's list: with three sides everybody would start on the
   // same one and the last in the list would always win. So who comes first is drawn anew for each fight
   const roll = seeded(seed), people = sides.flatMap((s, i) => Array(Math.ceil(count(s) / PER)).fill(i)), had = sides.map(() => 0);
   for (let i = people.length - 1; i > 0; i--) { const j = Math.floor(roll() * (i + 1)); [people[i], people[j]] = [people[j], people[i]]; }
   const players = people.map((i) => { const k = ++had[i]; return { team: sides[i].team, bot: true, name: i ? sides.length > 2 ? FLEETS[sides[i].ships].name : `Rival ${k}` : k > 1 ? `Ally ${k}` : 'You' }; });
   const g = createGame({ seed, players, teamSize: RULES.teamSize });
+  Object.assign(g.size, CREWS[crew]);
   for (const p of g.players) g.testDmg[p.id] = 1 / hp;   // everybody hits that much softer: the same as more hit points
   g.rocks.length = g.bonuses.length = g.monsters.length = g.zones.length = 0;
   const own = sides.map((s, i) => {
@@ -77,7 +85,7 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today') {
         const type = kinds[k * PER + j];
         Object.assign(f, { x: p.x, y: p.y }); if (!type) { f.ships = 0; return; }
         // in ranks, all of them near enough to be in it from the first moment
-        Object.assign(f, { type, flag: s.flag === 'mix' ? FLAG_IDS[(k + j) % FLAG_IDS.length] : s.flag, ships: RULES.cap, start: RULES.cap, state: 'hold', order: null, path: null, ...spot(near + row * 128 + j * 24, across + (j % 2 ? 9 : -9)), hx: -ux, hy: -uy });
+        Object.assign(f, { type, flag: s.flag === 'mix' ? FLAG_IDS[(k + j) % FLAG_IDS.length] : s.flag, ships: g.capOf(type), start: g.capOf(type), state: 'hold', order: null, path: null, ...spot(near + row * 128 + j * 24, across + (j % 2 ? 9 : -9)), hx: -ux, hy: -uy });
         list.push(f);
       });
     });
@@ -102,7 +110,8 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today') {
     if (on) cost.add(performance.now() - t0, pools?.ms);
     for (const e of g.events) if (e.type === 'beaten') { const f = g.F(e.fid); if (!out.has(f)) { out.add(f); last.set(f, e.ships); } }
   };
-  const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + (last.get(f) ?? f.ships), 0), survivors = sum(own[i].filter((f) => !out.has(f))), retreated = sum(own[i].filter((f) => out.has(f))); return { survivors, retreated, lost: own[i].length * RULES.cap - survivors - retreated }; };
-  const yours = own[0].filter((f) => f.owner === own[0][0].owner), mine = () => yours.map((f) => ({ f, ships: last.get(f) ?? f.ships, out: out.has(f) }));
-  return { g, step, mine, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, maths, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => own[i].length * RULES.cap };
+  const whole = own.map((list) => list.reduce((a, f) => a + g.capOf(f.type), 0));
+  const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + (last.get(f) ?? f.ships), 0), survivors = sum(own[i].filter((f) => !out.has(f))), retreated = sum(own[i].filter((f) => out.has(f))); return { survivors, retreated, lost: whole[i] - survivors - retreated }; };
+  const yours = own[0].filter((f) => f.owner === own[0][0].owner), mine = () => yours.map((f) => ({ f, ships: last.get(f) ?? f.ships, all: g.capOf(f.type), out: out.has(f) }));
+  return { g, step, mine, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, maths, crew, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => whole[i] };
 }

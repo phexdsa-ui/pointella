@@ -185,7 +185,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   function card() {
     const e = $('.fp-card'), g = game(), f = open && f3?.camera.fid != null ? g.F(f3.camera.fid) : null; e.hidden = !f || !viewBox.hidden || !!over; if (e.hidden) return;
     const p = g.P(f.owner), put = (q, text) => { if (q.textContent !== text) q.textContent = text; }; dotIcon(e.firstChild, f.type); e.style.setProperty('--c', TEAMS[p.team].color);
-    put(e.querySelector('b'), `${f.owner === me() ? 'Your' : name(f.owner)} ${TYPES[f.type].name}`); put(e.querySelector('small'), `${f.ships} of ${RULES.cap} ships · ${fleetState(g, f).word}`);
+    put(e.querySelector('b'), `${f.owner === me() ? 'Your' : name(f.owner)} ${TYPES[f.type].name}`); put(e.querySelector('small'), `${f.ships} of ${g.capOf(f.type)} ships · ${fleetState(g, f).word}`);
   }
 
   // Hide (Phex: "totally hide the UI inside ... while being able to zoom, select"): all of it goes but the battle; the key itself stays
