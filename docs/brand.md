@@ -182,7 +182,7 @@ below and reuse it; how the controls are put together is in
 | Rings steered from the middle | Modes inside, choices outside, tap / hold the middle, the hint pill | `ui/center-rings.js` |
 | Speech and update bubbles | The paper bubble with a tail, "new build" bubble | `ui/speech-bubble.js`, `ui/update-bubble.css`, `games/dice-update.js` |
 | Viewer pages (ships, characters, talking frame) | Top, stage and dock that never overlap, keys and tabs with icons | `ui/viewer.css`, `ui/viewer.js`, [ui-patterns.md](ui-patterns.md) |
-| Ship designer, Character designer | A workshop: tools on a ring round a part with a dial of dots, a shelf of pictures, a plan with cards; no rows of keys | `ui/workshop.css`, `ui/workshop.js`, `ui/ring.js`, `.pt-ring`, [ui-patterns.md](ui-patterns.md), [ship-designer.md](ship-designer.md), [designer.md](designer.md) |
+| Ship designer, Character designer, System designer | A workshop: tools on a ring round a part with a dial of dots, a shelf of pictures, a plan with cards; no rows of keys | `ui/workshop.css`, `ui/workshop.js`, `ui/ring.js`, `.pt-ring`, [ui-patterns.md](ui-patterns.md), [ship-designer.md](ship-designer.md), [designer.md](designer.md) |
 | Start page | Tabs with icons, tiles, news grid, test tabs, Run states | `index.html`, `home.js`, [start-page.md](start-page.md) |
 | Mini-games | The shared game bar, stats that pop, the full-screen card, the leaderboard, the games gradient | `games/kit.js`, [mini-games.md](mini-games.md) (Pool keeps its own) |
 | Dot ground | A field of dots that reacts to what happens on it | `games/playfield.js`, [playfield.md](playfield.md) |

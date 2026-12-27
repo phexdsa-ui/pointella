@@ -64,6 +64,10 @@ against the code, and what was closed is noted under [Solved](#solved).
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
 - The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
   the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
+- The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, two fingers. The game does not read its files:
+  whether and how shaped systems reach the players is Phex's word. It can't open the systems a galaxy file adds (numbers from 508 on) yet, nor the monsters that roam in the open.
+- The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
+  (planets into each other in 227, through the main belt in 154, through a loose belt in 82). Nothing in the game goes wrong by it, it only looks so. To decide: leave it, or let the game place them with more room (a rules change).
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, the Ship designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard

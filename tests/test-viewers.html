@@ -62,7 +62,7 @@ function audit() {
   }
   return { n: boxes.length, bad: [...new Set(bad)] };
 }
-const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
+const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard ?? W().__systems, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
 async function sizes(what, also = () => null) {
   for (const [w, h] of SIZES) {
     frame.style.width = `${w}px`; frame.style.height = `${h}px`;
@@ -197,6 +197,13 @@ try {
     check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
     await sizes(`Ship designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
     if (tab === 'build') for (const ring of ['tools', 'size', 'turn']) { W().__shipyard.openRing(3, ring); await wait(600); await sizes(`Ship designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('System designer');
+  for (const tab of ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));
+    await sizes(`System designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'size', 'way']) { W().__systems.openRing('p2', ring); await wait(600); await sizes(`System designer, the ring: ${ring}`, wordsApart); }
   }
 
   section('Face tool');
