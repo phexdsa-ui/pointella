@@ -9,7 +9,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
-  Standing's app uses it from the next release on. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+  Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
@@ -24,8 +24,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   seven days. No push message when the game is shut. Confirm the choices marked there.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
-- Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone or on the OVH server (its disk starts with the next
-  release; tried here with the same Node, 22.12). The backups are on the same machine: a copy on Phex's PC would cover losing the server. Confirm
+- Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone. On the OVH server the disk is in use and a first
+  backup is made (2026-12-27); bringing one back is not tried there. The backups are on the same machine: a copy on Phex's PC would cover losing the server. Confirm
   the choices marked there: no email, name and four digits, the limits.
 - Last Man Standing's battle centres and the fight in 3D ([lms/battles.md](lms/battles.md)): not tried on a phone (how smooth is a
   big fight, how long does the first View take?). Confirm the choices marked there: what Speed join and Cancel do, Retreat added,
@@ -83,8 +83,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
 - Relic dealer's workshop ([relic.md](relic.md#the-workshop)): not tried on a phone (typing with the keyboard open, the drop in frames with a character). Its lines have no voice. Phex to confirm the choices there.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
-- Relic dealer: Ivan's extra lines per moment and the twelve newer things with their tales ([relic.md](relic.md#ivan)) are choices made while building, for Phex to confirm; the recordings of 2026-12-26 nobody has listened to.
   too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
+- Relic dealer: Ivan's extra lines per moment and the twelve newer things with their tales ([relic.md](relic.md#ivan)) are choices made while building, for Phex to confirm; the recordings of 2026-12-26 nobody has listened to.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it
   smooth, does a turning track feel good, how loud it is). Phex to say how it feels and to confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
@@ -288,6 +288,15 @@ against the code, and what was closed is noted under [Solved](#solved).
 Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
 (`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-27: Last Man Standing had no way to mute someone, no friends and no mail, and a new phone lost the player: all there, kept on the server (PRs 507, 509; released with PR 549).
+- 2026-12-27: the characters page could not be zoomed on a phone (PR 543).
+- 2026-12-26: weapons went through heads and bodies: the wrist turns out of the way, for every character and move (PR 536).
+- 2026-12-26: a beaten fleet in a 3D fight just disappeared: it explodes (PR 535).
+- 2026-12-24: a file that broke off on a bad connection stayed missing until a reload: it is asked for again (PR 494).
+- 2026-12-24: the singer's Library over other apps had no keyboard, and saved songs were lost without a word (PR 488; the phone try is still open above).
+- 2026-12-24: `test-scene` failed on GitHub by the machine's speed; it no longer depends on it (PR 481).
+- 2026-12-23: scenes and videos fly the ships' full models on a computer (PR 477).
+- 2026-12-23: every online game drifted from the server after seconds and was downloaded again and again; the pool swirl check was flaky (PR 476).
 - 2026-12-23: gear is complete and with the players: all 22 pieces, the commander in the Hangar, earning and seeing others' commanders (PRs 433, 438, 445; released with PR 464).
 - 2026-12-23: Ivan can fight and do every move: his new model has free hands (PR 462).
 - 2026-12-23: the ships test took over 8 minutes on one page; it is split up (PRs 439, 453).
