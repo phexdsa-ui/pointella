@@ -1018,10 +1018,10 @@ export function createGame(opts = {}) {
   // only by the page's Tester tab, never by the server, not saved: a game with people in it never has it.
   g.testDmg = {};
   const testDmg = (pid) => g.testDmg[pid] ?? 1;
-  // g.testHull[pid]: how many times the hit points that player's ships have. g.seat(p, at): one more player in a running game, docked at
+  // g.testHull[pid]: how many times the hit points that player's ships have. g.latecomer(p, at): one more player in a running game, docked at
   // that spot. Both only for the battle simulator (games/sim/): a game with people in it never has them.
   g.testHull = {};
-  g.seat = (p, at) => { const q = addPlayer(p, g.players.length, at); for (const f of q.fleets) fleetById.set(f.id, f); return q; };
+  g.latecomer = (p, at) => { const q = addPlayer(p, g.players.length, at); for (const f of q.fleets) fleetById.set(f.id, f); return q; };
   // g.size[type]: how many ships of it stand for one, each that much weaker, so a full fleet is worth the same (the battle simulator's
   // "By size", docs/lms/battles.md). Set only there; in a game all are 1, nothing changes and it is not saved.
   g.size = { dart: 1, lance: 1, ward: 1 };

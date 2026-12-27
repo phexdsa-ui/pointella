@@ -18,6 +18,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
+import { createGame } from '../games/lms/rules.js';
 import { CAP, createPools, finals, grown } from '../games/sim/pools.js';
 import { clean, createBattle, CREWS, mixed, MIXES } from '../games/sim/battle.js';
 import { FLAG_IDS, rng, TYPE_IDS, TYPES } from '../games/lms/rules.js';
@@ -114,6 +115,7 @@ try {
       const lives = (level) => { let won = 0; for (let s = 1; s <= 12; s++) { const q = createBattle([C[0], C[1]].map(([team, ships], i) => clean({ team, ships, flag: 'mix', mix: 'mixed', n: mixed(i ? 11 : 10, MIXES[0]) }, {})), s, 10, maths); q.leave(); for (let i = 0; i < 20000 && q.g.battles.length; i++) { if (i === 100) q.join(level); q.step(0.05); } won += q.tally(0).survivors > 0; } return won; };
       const plain = lives(0), strong = lives(CAP); check(`by ${maths}: ten fleets against eleven lose; with the full account bonus on my five of them they win`, plain <= 2 && strong >= 10, `${plain} and ${strong} of 12`);
     }
+    { const g = createGame({ seed: 3, teamSize: 4, mode: 'chill' }); g.seat(0, 'Phex'); check('the game\'s own way to sit down (g.seat) is not touched by the simulator\'s', g.P(0).name === 'Phex' && !g.P(0).away && g.players.length === 16 && Object.keys(g.testHull).length === 0, `${g.P(0).name} ${g.P(0).away} ${g.players.length}`); }
     const q = fight('today', { how: 'none' }); for (let i = 0; i < 1600; i++) q.step(0.05); q.late.how = 'many'; q.step(0.05); check('turned on in the middle of a fight they do not all come at once', q.came <= 3, `${q.came}`); }
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
 t.done();

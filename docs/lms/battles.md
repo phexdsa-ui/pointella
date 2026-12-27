@@ -260,7 +260,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   - **Account bonus**: None to 50%, on attack and hit points alike, for whoever joins from then on. There are no account bonuses in the game yet; it
     is kept as `{ attack: { level }, hull: { level } }`, the form the pools take ([pooled-battles.md](pooled-battles.md)), also for the gap simulator to come.
   - The rings, your fleets at the side (Away) and the result count everybody who came. Both rules under Maths have it. For today's rules it needs
-    `g.seat` and `g.testHull` in `rules.js`, which the game never uses.
+    `g.latecomer` and `g.testHull` in `rules.js`, which the game never uses.
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
   fights everybody, as the game's rules have it. They stand round the middle, and over the fight each has its ring. A fleet shoots at the biggest
   one, among equals at the first in the game's list; with three sides that would let the same one win every time, so the order is drawn anew

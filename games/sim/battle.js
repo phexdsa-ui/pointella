@@ -132,7 +132,7 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'e
     if (!g.battles.length) return;
     for (const q of late.due(g.T, live)) {
       const s = sides[q.side], a = Math.PI + q.side * 2 * Math.PI / sides.length;
-      const p = g.seat({ team: s.team, bot: true, name: `Late ${++came}`, types: Array.from({ length: PER }, () => pickType(s)), flags: Array.from({ length: PER }, (_, k) => (s.flag === 'mix' ? FLAG_IDS[(came + k) % FLAG_IDS.length] : s.flag)) }, { x: Math.cos(a) * g.R * 0.8, y: Math.sin(a) * g.R * 0.8 });
+      const p = g.latecomer({ team: s.team, bot: true, name: `Late ${++came}`, types: Array.from({ length: PER }, () => pickType(s)), flags: Array.from({ length: PER }, (_, k) => (s.flag === 'mix' ? FLAG_IDS[(came + k) % FLAG_IDS.length] : s.flag)) }, { x: Math.cos(a) * g.R * 0.8, y: Math.sin(a) * g.R * 0.8 });
       enter(p, q.level); g.events.push({ type: 'late', pid: p.id, side: q.side }); if (q.stays < Infinity) leaving.push({ p, at: g.T + q.stays });
     }
     for (let i = leaving.length - 1; i >= 0; i--) if (g.T >= leaving[i].at) { if (exit(leaving[i].p)) went++; leaving.splice(i, 1); }
