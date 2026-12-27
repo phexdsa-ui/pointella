@@ -1018,6 +1018,11 @@ export function createGame(opts = {}) {
   // only by the page's Tester tab, never by the server, not saved: a game with people in it never has it.
   g.testDmg = {};
   const testDmg = (pid) => g.testDmg[pid] ?? 1;
+  // g.size[type]: how many ships of it stand for one, each that much weaker, so a full fleet is worth the same (the battle simulator's
+  // "By size", docs/lms/battles.md). Set only there; in a game all are 1, nothing changes and it is not saved.
+  g.size = { dart: 1, lance: 1, ward: 1 };
+  g.capOf = (type) => RULES.cap * g.size[type];
+  const full = (u) => u.ships / g.size[u.type];
 
   // ---------- battles ----------
   function newBattle(x, y, ms = null) {
@@ -1134,7 +1139,7 @@ export function createGame(opts = {}) {
     const hits = [];
     // (the answer is the same for a whole team and type, and nobody loses ships before all have picked: looked up once each, or a
     // battle of 1,200 fleets asks 1,200 x 1,200 times a step)
-    const foesOf = new Map(), picks = new Map(), seconds = new Map(), most = (list) => list.reduce((a, c) => (c.ships > a.ships ? c : a));   // the first of the biggest
+    const foesOf = new Map(), picks = new Map(), seconds = new Map(), most = (list) => list.reduce((a, c) => (full(c) > full(a) ? c : a));   // the first of the biggest
     const foes = (owner) => { const k = P(owner).team; let q = foesOf.get(k); if (!q) foesOf.set(k, q = units.filter((u) => hostile(u.owner, owner))); return q; };
     const search = (owner, type) => {
       const all = foes(owner);
@@ -1151,7 +1156,7 @@ export function createGame(opts = {}) {
       if (!t) continue;
       const fx = effectNow(u, g.T);
       const over = g.T < u.overUntil ? 1.5 : 1;
-      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner);
+      const d = full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner);
       hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
       // Burster: a share splashes onto a second enemy fleet
       if (!t.fleets && hasFlag(u, 'burst', g.T)) {
@@ -1182,10 +1187,10 @@ export function createGame(opts = {}) {
       const def = effectNow(t, g.T).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1);
       if (h.from.fleets == null && hasFlag(h.from, 'jam', g.T)) t.jamUntil = g.T + RULES.jamS;   // Jammer: no effect for a moment
       t.dmg += h.d * def;
-      const hp = TYPES[t.type].hp;
+      const hp = TYPES[t.type].hp / g.size[t.type];
       let killed = 0;
       while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
-      if (killed) award(owner, killed, TYPES[t.type].value, b, t.x, t.y);
+      if (killed) award(owner, killed, TYPES[t.type].value / g.size[t.type], b, t.x, t.y);
       if (killed && P(owner).team !== tp.team) g.war?.lost(tp, killed);
     }
     // beaten fleets go home with what is left

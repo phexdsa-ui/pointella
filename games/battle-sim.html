@@ -56,7 +56,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 /* Options: over the setup's keys, and over the fight's */
 #options, #effects { position: fixed; z-index: 31; left: 50%; bottom: calc(max(8px, var(--in-b)) + 108px); transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px; border-radius: 28px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .97); display: grid; gap: 10px; } #options.fight, #effects { bottom: calc(max(8px, var(--in-b)) + 98px); width: min(360px, calc(100vw - 132px)); }
 #options .how, #effects .how { border-radius: 20px; } #options .mk, #effects .mk { height: 32px; } #options .mk button, #effects .mk button { height: 32px; padding-bottom: 10px; font-size: 13px; } .oh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 4px; font: 500 14px/1.1 var(--font-text); color: var(--ink-muted); } .oh b { font: 400 17px/1.1 var(--font-display); color: var(--ink); text-align: right; } #options.fight .oh b { font-size: 14px; }
-#crew, #maths { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 8px 10px; gap: 8px; } #crew .oh, #maths .oh { margin-right: auto; } #crew .pick, #maths .pick { min-width: 74px; gap: 4px; } #crew .pick .pt-disc, #maths .pick .pt-disc { width: 44px; height: 44px; } #crew .pick .ti, #maths .pick .ti { width: 26px; height: 26px; }
+#crew, #maths, #ratio { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 8px 10px; gap: 8px; } #crew .oh, #maths .oh, #ratio .oh { margin-right: auto; } #crew .pick, #maths .pick, #ratio .pick { min-width: 74px; gap: 4px; } #crew .pick .pt-disc, #maths .pick .pt-disc, #ratio .pick .pt-disc { width: 44px; height: 44px; } #crew .pick .ti, #maths .pick .ti, #ratio .pick .ti { width: 26px; height: 26px; }
 /* the extra effects of the fight: a round switch each, and how strong they are */
 #fx { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 0; padding: 4px 0 0; } #fx .pick { flex: 0 0 25%; min-width: 0; gap: 4px; font-size: 12px; } #fx .pick .pt-disc { width: 46px; height: 46px; } #fx .pick .ti { width: 27px; height: 27px; } #effects.none #fx { opacity: .45; } #fight .fp-keys { gap: clamp(4px, calc((100vw - 280px) / 5), 26px); }
 @media (min-aspect-ratio: 1/1) { #effects { width: min(470px, calc(100vw - 132px)); } #fx .pick { flex-basis: 14.28%; } #fx .pick .pt-disc { width: 44px; height: 44px; } }
@@ -77,11 +77,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .se-top { display: flex; align-items: center; gap: 4px; min-height: 36px; } .se-top b { font: 400 16px/1 var(--font-display); min-width: 108px; text-align: center; } .se-top small { margin-left: auto; margin-right: 8px; font: 500 12px/1 var(--font-text); color: var(--ink-muted); } .se-go { width: 40px; height: 36px; border: 0; background: none; color: var(--dot); font: 400 26px/1 var(--font-text); } .se-go[disabled] { opacity: .3; }
 .se-row { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; padding-bottom: 16px; } #fight .se .pt-disc { position: relative; width: 46px; height: 46px; } #fight .se .pt-disc canvas.di { width: 27px; height: 27px; } #fight .se .pt-disc[disabled] { opacity: .35; } .se .pt-disc.lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 .se-time { display: flex; align-items: center; gap: 12px; padding: 0 8px; } .se-time .sl { flex: 1; } .se-time b { min-width: 44px; text-align: right; font: 400 16px/1 var(--font-display); }
-#fight.cutting > :is(.fp-score, .fp-view, .fp-views, .fp-card, .fp-keys, .fp-items, .fp-meter) { display: none; } #fight.cutting .fp-hide { bottom: auto; left: max(8px, var(--in-l)); top: calc(max(8px, var(--in-t)) + 58px); }
+#fight.cutting > :is(.fp-score, .fp-side, .fp-view, .fp-views, .fp-card, .fp-keys, .fp-items, .fp-meter) { display: none; } #fight.cutting .fp-hide { bottom: auto; left: max(8px, var(--in-l)); top: calc(max(8px, var(--in-t)) + 58px); }
 #fight.cutting ~ #hintLine { bottom: auto; top: calc(max(8px, var(--in-t)) + 64px); max-width: calc(100vw - 130px); }
 @media (max-height: 620px) { .se { gap: 4px; padding: 4px 8px 6px; } #fight .se .pt-disc { width: 40px; height: 40px; } #fight .se .pt-disc canvas.di { width: 23px; height: 23px; } }
 @media (min-aspect-ratio: 1/1) { .se { left: auto; right: max(8px, var(--in-r)); transform: none; width: 292px; } #fight.cutting ~ #hintLine { left: calc(50% - 150px); max-width: calc(100vw - 460px); } }
 #hintLine { position: fixed; z-index: 32; left: 50%; width: max-content; max-width: calc(100vw - 60px); box-sizing: border-box; text-align: center; margin: 0; bottom: calc(max(8px, var(--in-b)) + 160px); transform: translateX(-50%); padding: 8px 14px; border-radius: 18px; background: rgba(10, 14, 31, .94); font: 500 14px/1.2 var(--font-text); pointer-events: none; } #options:not([hidden]) ~ #hintLine, #effects:not([hidden]) ~ #hintLine { bottom: auto; top: calc(max(8px, var(--in-t)) + 60px); }
+/* your fleets at the side: only a beaten one needs a word, all the others fight */
+#fight .fp-fl[data-k=fighting] .tx { display: none; } @media (max-width: 340px) { #fight .fp-card { max-width: calc(100% - 176px); } }
 #fight .fp-meter { position: absolute; left: max(8px, var(--in-l)); top: calc(max(8px, var(--in-t)) + 162px); max-width: calc(100% - 130px); } #fight .fp-meter #fps { max-width: 100%; white-space: pre-wrap !important; }
 @media (min-aspect-ratio: 1/1) { #fight .fp-meter { top: calc(max(8px, var(--in-t)) + 50px); } }
 @media (min-aspect-ratio: 1/1) and (max-width: 760px) { #fight .fp-meter { top: calc(max(8px, var(--in-t)) + 84px); } }
@@ -98,6 +100,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 @media (min-aspect-ratio: 1/1) and (max-width: 700px) { .head h1 { font-size: 18px; } .pick .pt-disc { width: 42px; height: 42px; } .pick .ti { width: 25px; height: 25px; } .pick { min-width: 42px; font-size: 11px; } .st { grid-template-columns: 46px 40px minmax(0, 1fr) 40px 46px; } }
 @media (min-aspect-ratio: 1/1) { #fight.boarded .fp-end { left: auto; right: max(12px, var(--in-r)); transform: none; width: min(430px, 50%); } }
 @media (min-aspect-ratio: 1/1) { #options:not(.fight) { bottom: max(8px, var(--in-b)); left: max(8px, var(--in-l), calc(50% - 518px)); transform: none; width: min(calc(53% - 14px), 536px); } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {   /* low: the two choices share a row */
+  #options:not(.fight) { grid-template-columns: 1fr 1fr; gap: 8px; } #options:not(.fight) :is(#life, #fine) { grid-column: 1 / -1; }
+  #options:not(.fight) :is(#ratio, #maths) { flex-wrap: wrap; justify-content: space-around; padding: 6px; gap: 4px; } #options:not(.fight) :is(#ratio, #maths) .oh { flex: 0 0 100%; margin: 0; justify-content: center; } #options:not(.fight) :is(#ratio, #maths) .pick { min-width: 0; flex: 1 1 0; }
+}
 </style>
 </head>
 <body>
@@ -129,6 +135,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 <div id="options" role="group" aria-label="Options" hidden>
   <div id="life" class="how"><div class="oh"><span>Hit points</span><b id="hpN"></b></div></div>
   <div id="crew" class="how" role="group" aria-label="Ships in a fleet"><div class="oh"><span>Ships in a fleet</span></div></div>
+  <div id="ratio" class="how" role="group" aria-label="Fleets"><div class="oh"><span>Fleets</span></div></div>
   <div id="maths" class="how" role="group" aria-label="Maths"><div class="oh"><span>Maths</span></div></div>
   <div id="fine" class="how"><div class="oh"><span>Finer ships</span><b id="fineN"></b></div></div>
 </div>

@@ -64,7 +64,7 @@ export const nextAt = (g, was) => fightsOf(g).find((q) => (was.kind === 'monster
 
 export function shotAt(g, fight, f) {
   if (fight.m) return { m: fight.m };
-  const gun = !!f.fleets, pid = gun ? f.id : f.owner, foes = fight.units.filter((u) => g.hostile(u.owner, pid)), most = (list) => list.reduce((a, c) => (c.ships > a.ships ? c : a));
+  const gun = !!f.fleets, pid = gun ? f.id : f.owner, foes = fight.units.filter((u) => g.hostile(u.owner, pid)), full = (u) => u.ships / (g.size?.[u.type] ?? 1), most = (list) => list.reduce((a, c) => (full(c) > full(a) ? c : a));
   if (!foes.length) return !gun && fight.ms && !fight.ms.defeated && g.hostile(fight.ms.id, pid) ? { p: fight.ms } : null;
   const good = gun ? [] : foes.filter((u) => TYPES[f.type].beats === u.type);
   return { f: most(good.length ? good : foes) };

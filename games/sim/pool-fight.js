@@ -15,8 +15,8 @@ export const NERVE = 0.1;
 const FEW = 8, COME_S = 5;
 
 export function poolFight(g, own, { hp = 1, roll }) {
-  const b = g.battles[0], pools = createPools({ sides: own.length }), left = new Set(own.flat()); let ms = 0;
-  own.forEach((list, side) => { for (const f of list) pools.join(f.id, side, finals(f.type, { flag: f.flag, ships: f.ships, hp }), RULES.defeatAt + (roll() * 2 - 1) * NERVE); });
+  const b = g.battles[0], pools = createPools({ sides: own.length, size: g.size }), left = new Set(own.flat()); let ms = 0;
+  own.forEach((list, side) => { for (const f of list) pools.join(f.id, side, finals(f.type, { flag: f.flag, size: g.size[f.type], ships: f.ships, hp }), RULES.defeatAt + (roll() * 2 - 1) * NERVE); });
 
   function circle(f, dt) {   // as the rules' move(): round the battle on its player's side; the 3D view places small fights by it
     const p = g.P(f.owner), a = Math.atan2(p.y - b.y, p.x - b.x) + (f.idx - 2) * 0.35 + Math.sin(b.t * 0.6 + f.idx) * 0.15, k = Math.min(1, dt * 2);

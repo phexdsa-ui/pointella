@@ -285,8 +285,16 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   first start, then it plays offline ([../resources.md](../resources.md)). It updates itself like the others
   ([../app-updates.md](../app-updates.md)). It needs no release of the game.
 - Each fight has another seed, which shifts when each flagship's effect comes, so equal sides win about equally often.
-- No fleets at the side here (**Phex**, 2026-12-27: "in game players could rejoin, in the sim not. so thats confusing in the sim only"): the rings and the
-  card of the fleet you tap say it all.
+- **Your fleets at the side** (**Phex**, 2026-12-27: "I'm missing the ability to select my own fleet and see if it got destroyed, or focus on my
+  fleet"): the first five of your side, the ones named You in the picture, with type and ships left. A tap follows one, another stops that. A beaten one turns dotted and says Beaten,
+  with the ships that got away; a tap on it says so in words. No orders and no Docked there, since nobody comes back (**Phex**, the same day: "in game players could
+  rejoin, in the sim not. so thats confusing in the sim only"). Which five, and hiding them behind the result, are choices.
+- **Fleets by size** (**Phex**, 2026-12-27, on Wards, Lances and Darts: "one [Ward] is way larger, so you got technically less, basically setting the numbers of the
+  darts higher and reducing the hit points based on it"): Options > Fleets, Even (20 of each, as in the game, to begin with) or By size: 40 Darts with 1.5 hit points
+  and half the attack, 20 Lances, 10 Wards with 16 and double. A full fleet is worth what it was. Points a ship go the same way, and today's rules then shoot at the fullest fleet,
+  not at the one with the most ships. Wards are drawn 1.5 times as long, Darts 0.66 (their number to the power of -0.6, a choice). In code: `CREWS` in `games/sim/battle.js`, `g.size` in
+  `games/lms/rules.js`, all 1 in the game, so `RULES_VERSION` is as it was. 60 battles by chance, 50 clear ones: by today's rules the same winner in 43 (another seed alone changes
+  6 of the 60), about 9 points of the ships apart, points and time as before; by the pools the same winner in all 60. An even mix has 17% more ships to draw.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles, the maths
   (pool handled and single handled, [pooled-battles.md](pooled-battles.md)) and the build (in the app its own number).
