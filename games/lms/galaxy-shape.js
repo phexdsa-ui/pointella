@@ -263,12 +263,12 @@ export function readIdeas(text) { // an answer may have words round it
 }
 const list = (table) => Object.entries(table).map(([k, v]) => `${k} (${v.name})`).join(', ');
 export function briefFor(base, shape, { region = null, title = '', story = '', wish = '' } = {}) {
-  const gal = shapeGalaxy(base, shape), S = gal.systems, C = counts(base, shape), rows = S.filter((s) => (region ? regionOf(s) === region : s.special || s.story || s.added) && s.hall == null && s.own == null);
+  const free = (s) => s.hall == null && s.own == null, gal = shapeGalaxy(base, shape), S = gal.systems, C = counts(base, shape), rows = S.filter((s) => (region ? regionOf(s) === region : s.special || s.story || s.added) && free(s));
   const line = (s) => `${s.name} | ${regionOf(s)} ${s.zone} | ${s.star}, ${s.layout}${s.special ? `, ${s.special}` : ''} | ${s.x.toFixed(3)}, ${s.y.toFixed(3)} | lanes: ${gal.near[s.id].map((i) => S[i].name).join(', ')}${s.story ? ` | story: ${s.story.replace(/\s+/g, ' ')}` : ''}`;
   return `You help a person shape the galaxy of the space strategy game Last Man Standing. You propose; the person looks at each idea on the map and takes it or leaves it. Give it a human flavour: places people remember, stories that hang together, small changes rather than many.
 
-${wish ? `What the person wants: ${wish}\n\n` : ''}The galaxy${title ? ` "${title}"` : ''}: ${C.all} systems, joined by lanes, the edge is 1 away from the middle. Four teams (${TEAMS.map((t) => t.name).join(', ')}) have an island each: the rim is its safe home side, outer its gate side. Each team's wilds lead from its island to the core. Four battle zones lie between neighbouring islands. The Heart is the middle of the core.${story ? `\nIts story so far: ${story}` : ''}
-${REGIONS.map((r) => { const o = shape.regions[r.id]; return `${r.id}: ${regionName(r.id, shape)}, ${S.filter((s) => regionOf(s) === r.id).length} systems${o?.story ? `. Story: ${o.story.replace(/\s+/g, ' ')}` : ''}`; }).join('\n')}
+${wish ? `What the person wants: ${wish}\n\n` : ''}The galaxy${title ? ` "${title}"` : ''}: ${S.filter(free).length} systems to shape, joined by lanes (${S.length - S.filter(free).length} more are the teams' halls. Leave those alone; a lane may name one), the edge is 1 away from the middle. Four teams (${TEAMS.map((t) => t.name).join(', ')}) have an island each: the rim is its safe home side, outer its gate side. Each team's wilds lead from its island to the core. Four battle zones lie between neighbouring islands. The Heart is the middle of the core.${story ? `\nIts story so far: ${story}` : ''}
+${REGIONS.map((r) => { const o = shape.regions[r.id]; return `${r.id}: ${regionName(r.id, shape)}, ${S.filter((s) => regionOf(s) === r.id && free(s)).length} systems${o?.story ? `. Story: ${o.story.replace(/\s+/g, ' ')}` : ''}`; }).join('\n')}
 
 Rules:
 - Every team has the same: as many lanes to the Heart and to a battle zone. A change to stars, places or lanes on one team's side goes on all four: "all": true. Names and stories are for one system alone.
