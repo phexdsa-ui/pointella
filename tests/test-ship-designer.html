@@ -38,7 +38,7 @@ const send = (e, type, id, x, y) => e.dispatchEvent(new (W().PointerEvent)(type,
 const dialTo = async (way, f, from = 0.5) => { await tap(one(`[data-way="${way}"]`)); const r = $('ring').getBoundingClientRect(), at = (q) => { const a = (q - 0.5) * 300 * Math.PI / 180; return [r.left + Math.sin(a) * 60, r.top - Math.cos(a) * 60]; }; send($('dial'), 'pointerdown', 5, ...at(from)); for (let k = 1; k <= 8; k++) send($('dial'), 'pointermove', 5, ...at(from + (f - from) * k / 8)); send($('dial'), 'pointerup', 5, ...at(f)); await wait(60); }; // a finger along the dial, 0..1
 const where = async (i) => { await wait(900); return s().whereIs(i); }; // once the picture has come to rest
 const strong = (way, to) => { const r = one(`[data-way="${way}"]`); r.value = to; r.dispatchEvent(new (W().Event)('input')); r.dispatchEvent(new (W().Event)('change')); };
-const openFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'ship.json', { type: 'application/json' })); $('file').files = x.files; $('file').dispatchEvent(new (W().Event)('change')); await wait(250); };
+const openFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'ship.json', { type: 'application/json' })); $('file').files = x.files; $('tip').textContent = ''; $('file').dispatchEvent(new (W().Event)('change')); await until(() => $('tip').textContent, 10000); await wait(250); };
 
 try {
   section('the parts');
