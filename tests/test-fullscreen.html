@@ -19,7 +19,7 @@
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
-const W = () => frame.contentWindow, D = () => frame.contentDocument, seen = (b) => !!b && b.getClientRects().length > 0 && !b.hidden;
+const W = () => frame.contentWindow, D = () => frame.contentDocument, seen = (b) => !!b && b.getClientRects().length > 0 && !b.hidden && b.hasAttribute('aria-pressed'); // aria-pressed: the page's script has it
 function fake(win) { // the browser's full screen, played
   const doc = win.document, root = doc.documentElement; let on = null; const asked = [];
   const turn = (to) => { on = to; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
