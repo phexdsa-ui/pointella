@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { createVerify } from '../lms/google-token.js';
-import { SIGN } from '../lms/google.js';
+import { GOOGLE_CLIENT, SIGN } from '../lms/google.js';
 import { openDisk } from '../lms/disk.js';
+import { startServer } from '../lms/main.js';
 import { createLobby } from '../lms/match.js';
 import { VERSION } from '../../games/lms/sync.js';
 
@@ -149,4 +150,26 @@ test('switched off: the page and the game hear so, the rest goes on', async () =
   const lobby = createLobby({ seed: () => 5, disk: await openDisk(':memory:') }), ann = named(lobby, 'Ann');
   assert.equal(ann.last('me').google, null); ann.say({ t: 'google', do: 'start', ticket: ticketOf() }); assert.equal(ann.last('me').google, null);
   assert.match((await page(lobby, ticketOf()).say()).why, /not switched on/);
+});
+
+test('the server hands our id to the page, and a server without a disk has no Google', async (t) => {
+  assert.match(GOOGLE_CLIENT, /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
+  const { WebSocket } = await import('ws');
+  const talk = (port) => new Promise((ok, bad) => {
+    const ticket = ticketOf(), at = `ws://127.0.0.1:${port}/lms`, o = { origin: `http://127.0.0.1:${port}` }, game = new WebSocket(at, o);
+    game.on('error', bad); game.on('open', () => game.send(JSON.stringify({ t: 'hello', v: VERSION })));
+    game.on('message', (d) => {
+      const m = JSON.parse(d); if (m.t === 'welcome') game.send(JSON.stringify({ t: 'me' }));
+      if (m.t !== 'me') return;
+      if (!m.google) { game.close(); ok(null); return; }
+      game.send(JSON.stringify({ t: 'google', do: 'start', ticket }));
+      const w = new WebSocket(at, o); w.on('error', bad);
+      w.on('open', () => setTimeout(() => w.send(JSON.stringify({ t: 'signin', ticket })), 50));
+      w.on('message', (x) => { w.close(); game.close(); ok(JSON.parse(x)); });
+    });
+  });
+  for (const [dataDir, client] of [[':memory:', GOOGLE_CLIENT], [null, undefined]]) {
+    const s = await startServer({ port: 0, dataDir, galaxy: 0, log() {} }); t.after(() => s.close());
+    assert.equal((await talk(s.port))?.client, client);
+  }
 });
