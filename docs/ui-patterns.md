@@ -114,9 +114,12 @@ middle with `ui/center-rings.js`: see [rings.md](rings.md). They are sized
 in `vw` round the face, not round a spot on a map, so they don't use
 `ring.js` (**choice**).
 
-The ring and the arc stay in the game for now: they move to `ui/` (as
-`.pt-ring` / `.pt-arc` in `brand.css`) once a second page needs a ring round
-a spot (Phex picked "Keep them in the game for now", 2026-12-18).
+Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `ring.js` adds only its places and halos): the
+[Ship designer](ship-designer.md)'s tools round a part, with a dial of dots inside the ring for "how much". The arc stays in the game until a second page needs it
+(Phex picked "Keep them in the game for now", 2026-12-18; the second page came 2026-12-27).
+
+**Many options for one thing** (Phex on rows of keys under a picture: "that button stufd is horrible"): not rows of keys, but a ring round the thing,
+a shelf of pictures for what can be added, and a plan for what is there. The Ship designer has all three.
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 

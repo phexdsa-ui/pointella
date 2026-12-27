@@ -39,6 +39,8 @@ scaled down JPEGs of the originals.
   gold fleet, second round; Phex said yes to them as one fleet ([../ships.md](../ships.md)).
 - [reef-look.jpg](ships/reef-look.jpg): the nine pictures of the sea-creature
   fleet; Phex picked the cruiser to be built first ([../ships.md](../ships.md)).
+- [ship-designer-views.jpg](ships/ship-designer-views.jpg): three views for the Ship
+  designer instead of rows of buttons; Phex picked all three together (2026-12-27).
 - [aexes-look.jpg](ships/aexes-look.jpg): the first four ships of the red war-paint
   fleet, second round; Phex: "those are good now" ([../ships.md](../ships.md)).
 - [orb-look.jpg](ships/orb-look.jpg): the look of the grey sphere fleet, a

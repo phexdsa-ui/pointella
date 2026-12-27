@@ -75,10 +75,16 @@ async function sizes(what, also = () => null) {
 // The three boxes of a viewer page share the screen: the picture never runs under the controls, and keeps its share.
 function boxesApart(w, h) {
   const r = (q) => d().querySelector(q)?.getBoundingClientRect(), s = r('.vw-stage'), out = [];
-  for (const q of ['.vw-top', '.vw-dock']) { const o = r(q); if (Math.min(s.right, o.right) - Math.max(s.left, o.left) > 1 && Math.min(s.bottom, o.bottom) - Math.max(s.top, o.top) > 1) out.push(`the picture lies under ${q}`); }
+  for (const q of ['.vw-top', '.vw-dock']) { const o = r(q); if (o && Math.min(s.right, o.right) - Math.max(s.left, o.left) > 1 && Math.min(s.bottom, o.bottom) - Math.max(s.top, o.top) > 1) out.push(`the picture lies under ${q}`); }
   if (s.width * s.height < w * h * 0.38) out.push(`the picture has only ${(100 * s.width * s.height / w / h).toFixed(0)}% of the screen`);
   const cv = [...d().querySelectorAll('.vw-stage > canvas')].find((c) => !c.hidden);
   if (cv && Math.abs(cv.width / cv.height - s.width / s.height) > 0.03) out.push(`the picture is stretched: ${cv.width} x ${cv.height}`);
+  return out.join(' · ');
+}
+// The small words under the discs lie on no other disc and on no other word.
+function wordsApart() {
+  const seen = (e) => e.checkVisibility(), words = [...d().querySelectorAll('.pt-disc > span')].filter(seen), all = [...words, ...[...d().querySelectorAll('.pt-disc')].filter(seen)], out = [];
+  for (const a of words) { const p = a.getBoundingClientRect(); if (p.left < -1 || p.right > W().innerWidth + 1 || p.bottom > W().innerHeight + 1 && !a.closest('.vw-dock')) out.push(`"${a.textContent}" runs off`); for (const b of all) { if (b === a || b.contains(a)) continue; const q = b.getBoundingClientRect(); if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`"${a.textContent}" lies on "${b.textContent}"`); } }
   return out.join(' · ');
 }
 // The row of fleets scrolls where it has little room: the open one is always whole in view, also after a turn of the phone.
@@ -186,9 +192,10 @@ try {
   }
 
   section('Ship designer');
-  for (const tab of ['build', 'shape', 'paint', 'test']) {
+  for (const tab of ['build', 'add', 'plan', 'paint', 'test', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
-    await sizes(`Ship designer, ${tab}`, boxesApart);
+    await sizes(`Ship designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'size', 'turn']) { W().__shipyard.openRing(3, ring); await wait(600); await sizes(`Ship designer, the ring: ${ring}`, wordsApart); }
   }
 
   section('Face tool');
