@@ -1,7 +1,7 @@
 // Training (docs/brawl.md, "Training"): each move is shown first, with the finger that makes it, then it is yours to copy.
 // Phex: "moves need an explanation (preview + imitate) training mode. guided or selectable".
 //   const c = createCoach({ learned: [ids], put })   put(event, i): input for fighter i of the bout, for what the rival does
-//     .start(id, guided)       show this one; guided: the next one follows once it has worked
+//     .start(id, guided, loop) show this one; guided: the next one follows once it has worked; loop: shown again and again, for the list
 //     .step(dt, me)            seconds of the fight -> what the page does now: null | 'setup' (both back to their places) | 'good'
 //                              | 'end' (guided, all of them done)
 //     .saw(e)                  what happened in the bout (rules.js tick)
@@ -52,26 +52,26 @@ export function fingerAt(path, t) {
 const AFTER = 1.5, GOOD = 1.3, WRONG = 1.1, REPLAY = 3; // s the shown move has to end; s of "Good"; s until both are back after a wrong one; wrong ones until it is shown again
 const NAMES = { jump: 'a jump', dash: 'a dash back', roll: 'a roll', step: 'a sidestep' };
 export function createCoach({ learned = [], put = () => {}, nameOf = (move) => move } = {}) {
-  const done = new Set(learned.filter(lessonOf)); let L = null, guided = false, stage = 'show', at = 0, k = 0, wrong = 0, back = 0, foe = 0, kept = 0, slid = false, out = null, fell = null;
+  const done = new Set(learned.filter(lessonOf)); let L = null, guided = false, loop = false, stage = 'show', at = 0, k = 0, wrong = 0, back = 0, foe = 0, kept = 0, slid = false, out = null, fell = null;
   const first = () => LESSONS.find((l) => !done.has(l.id)) ?? LESSONS[0];
   const go = (s) => { stage = s; at = 0; k = 0; back = 0; foe = 0; kept = 0; slid = false; if (s !== 'good') out = 'setup'; };
   const oops = (text) => { if (back) return; C.note = text; back = WRONG; if (++wrong >= REPLAY) { wrong = 0; fell = 'show'; } };
   const met = (key) => { if (L.want[k] !== key) return false; k++; C.note = ''; if (k === L.want.length) { done.add(L.id); go('good'); out = 'good'; } return true; };
   const C = {
-    note: '', get lesson() { return L; }, get stage() { return stage; }, get guided() { return guided; }, get learned() { return [...done]; }, get at() { return at; }, get done() { return k; },
+    note: '', get lesson() { return L; }, get stage() { return stage; }, get guided() { return guided; }, get loop() { return loop; }, get learned() { return [...done]; }, get at() { return at; }, get done() { return k; },
     get speed() { return stage === 'show' ? L.speed ?? 0.65 : 1; },
     get fingers() { return stage !== 'show' ? [] : L.show.map((p, i) => { const q = fingerAt(p, at); return { id: `show${i}`, down: !!q, x: q?.[0] ?? 0, y: q?.[1] ?? 0 }; }); },
-    start(id, all = false) { L = lessonOf(id) ?? first(); guided = all; wrong = 0; C.note = ''; go('show'); },
-    stop() { L = null; },
+    start(id, all = false, again = false) { L = lessonOf(id) ?? first(); guided = all; loop = again; wrong = 0; C.note = ''; go('show'); },
+    stop() { L = null; loop = false; },
     watch() { C.note = ''; go('show'); },
-    touch() { if (L && stage === 'show') { go('try'); return true; } return false; },
+    touch() { if (L && !loop && stage === 'show') { go('try'); return true; } return false; },
     skip() { const i = LESSONS.indexOf(L) + 1; if (i >= LESSONS.length) { out = 'end'; return; } C.start(LESSONS[i].id, guided); },
     step(dt, me) {
       if (!L) return null; const say = out; out = null; if (say === 'end') { L = null; return say; } if (say) return say;
       at += dt;
       if (stage === 'good') { if (at >= (L.stay ?? GOOD)) { if (guided) { const next = LESSONS.slice(LESSONS.indexOf(L) + 1).find((l) => !done.has(l.id)) ?? LESSONS.find((l) => !done.has(l.id)); if (!next) { L = null; return 'end'; } C.start(next.id, true); } else go('try'); } return null; }
       if (L.foe && !back) { const [every, e] = L.foe, turn = Math.floor(at / every); if (turn > foe && (stage === 'try' || turn === 1)) { foe = turn; put({ ...e }, 1); } }
-      if (stage === 'show') { if (at >= lengthOf(L) + (L.stay ?? AFTER)) go('try'); return null; }
+      if (stage === 'show') { if (at >= lengthOf(L) + (L.stay ?? AFTER)) go(loop ? 'show' : 'try'); return null; }
       if (back) { if ((back -= dt) <= 0) { back = 0; const s = fell ?? 'try'; fell = null; go(s); } return null; }
       // what lasts: walking there, staying down
       if (/walk|duck/.test(L.want[k])) { kept = (L.want[k] === 'walk' ? me.act === 'stand' && me.way > 0 : me.act === 'duck') ? kept + dt : 0; if (kept > 0.35) met(L.want[k]); }
