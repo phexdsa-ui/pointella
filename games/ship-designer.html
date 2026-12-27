@@ -7,94 +7,44 @@
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/viewer.css">
+<link rel="stylesheet" href="../ui/workshop.css">
 <style>
-/* The Ship designer (docs/ship-designer.md). Build: parts put on glowing spots; Parts: what is on the ship; Shape: a part larger, longer, turned;
-   Paint: the ship's colours; Test: it flies and fights. */
-#marks { pointer-events: none; z-index: 2; }
-#tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3; padding: 0 14px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); text-shadow: 0 1px 4px #000; pointer-events: none; }
-#tip.bad { color: var(--mood-coral); }
-.part { display: flex; flex-direction: column; gap: 8px; }
-#kit .pt-key canvas.di { width: 20px; height: 20px; }
-#areas .pt-key i { background: currentColor; }
-#sum { font-size: 12px; line-height: 1.3; color: var(--ink-muted); text-shadow: 0 1px 4px #000; } #sum b { font-weight: 500; color: var(--ink); }
-#kinds .pt-key { height: 34px; }
-#kit .pt-key b { font-weight: 500; font-size: 12px; color: var(--dot-soft); }
-/* what is on the ship: a row for each part, stepped in under the one it sits on */
-#list { flex: none; display: flex; flex-direction: column; gap: 2px; max-height: clamp(84px, calc(38dvh - 130px), 320px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-#list::-webkit-scrollbar { display: none; }
-#list button { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px 0 calc(8px + var(--deep) * 14px); border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: 500 14px/1 var(--font-text); text-align: left; cursor: pointer; }
-#list button.on { background: var(--night-700); border-color: var(--dot); }
-#list canvas.di { width: 20px; height: 20px; flex: none; }
-#list em { flex: 1; min-width: 0; font-style: normal; font-size: 12px; line-height: 1.3; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #list b { font-weight: 500; font-size: 12px; color: var(--dot-soft); }
-#hp { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#hp .who { font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; }
+/* The Ship designer (docs/ship-designer.md): a workshop (ui/workshop.css). Here only what paints and fights. */
+#paints { grid-template-columns: minmax(0, 1fr); }
+#areas .pt-disc i { width: 32px; height: 32px; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 6px rgba(0, 0, 0, .5); } #areas .pt-disc.on { background: var(--night-600); }
+#field { width: 100%; height: 112px; display: block; touch-action: none; cursor: crosshair; }
+.mix { display: flex; align-items: center; gap: 12px; } .mix .vw-sliders { flex: 1; min-width: 0; } #teams { display: flex; gap: 4px; } #teams button { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid transparent; background: none; display: grid; place-items: center; padding: 0; cursor: pointer; } #teams i { width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; } #teams .on { border-color: currentColor; }
+#hp { display: flex; flex-direction: column; align-items: center; gap: 6px; } #hp .who { font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; }
 #hp .bar { display: flex; gap: 3px; } #hp .bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--night-600); }
-#keys, #edits { grid-template-columns: repeat(6, minmax(0, 1fr)); } #edits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#paints { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
-#tries { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (orientation: portrait) and (max-height: 720px) { .vw-keys .pt-key { height: 46px; gap: 2px; } .vw-keys .pt-key canvas.di { width: 20px; height: 20px; } }
-@media (orientation: landscape) and (max-height: 560px) { #keys { grid-template-columns: repeat(3, minmax(0, 1fr)); } #tries { grid-template-columns: repeat(2, minmax(0, 1fr)); } #list { max-height: 160px; } }
 </style>
 </head>
 <body>
-<div class="vw">
-  <div class="vw-top"><div id="ships" class="vw-pick" role="group" aria-label="Ships to start from"></div></div>
+<div class="vw" id="page">
   <div class="vw-stage" id="stage">
     <canvas id="view"></canvas><canvas id="marks"></canvas>
-    <div class="vw-over"><div id="sum"></div><div id="hp" hidden></div></div>
+    <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
+    <div class="vw-over"><div id="hp" hidden></div></div>
     <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
     <div id="tip" aria-live="polite"></div>
+    <div class="cards" id="left" data-part="plan" role="group" aria-label="Parts on the ship, left"></div><div class="cards" id="right" data-part="plan" role="group" aria-label="Parts on the ship, right"></div>
+    <div id="ring" class="pt-ring" role="group" aria-label="Tools for the part in hand" hidden></div>
+    <div id="bar"></div>
   </div>
-  <div class="vw-dock">
-    <div id="tabs" class="pt-tabs" role="tablist" aria-label="What to do">
-      <button class="pt-tab" role="tab" data-tab="build" data-ic="parts"><span>Build</span></button>
-      <button class="pt-tab" role="tab" data-tab="parts" data-ic="count"><span>Parts</span></button>
-      <button class="pt-tab" role="tab" data-tab="shape" data-ic="range"><span>Shape</span></button>
-      <button class="pt-tab" role="tab" data-tab="paint" data-ic="paint"><span>Paint</span></button>
-      <button class="pt-tab" role="tab" data-tab="test" data-ic="attack"><span>Test</span></button>
-    </div>
-    <div class="part" data-part="build">
-      <div id="kinds" class="vw-dots" style="--n:5" role="group" aria-label="Kinds of parts"></div>
-      <div id="kit" class="vw-pick" role="group" aria-label="Parts"></div>
-    </div>
-    <div id="list" data-part="parts" role="group" aria-label="What is on the ship"></div>
-    <div id="edits" class="vw-keys" data-part="build parts">
-      <button class="pt-key" id="mirror" data-ic="split"><span>Both sides</span></button>
-      <button class="pt-key" id="near" data-ic="closeup"><span>Zoom in</span></button>
-      <button class="pt-key" id="swap" data-ic="around"><span>Swap</span></button>
-      <button class="pt-key" id="remove" data-ic="takedown"><span>Take off</span></button>
-    </div>
-    <div class="part" data-part="shape">
-      <div class="vw-dots" style="--n:2"><button class="pt-key" data-mode="size"><span>Size</span></button><button class="pt-key" data-mode="turn"><span>Turn</span></button></div>
-      <div id="shapes" class="vw-sliders"></div>
-    </div>
+  <div class="vw-dock" id="sheet" hidden>
+    <div class="part" data-part="add"><div id="kinds" role="group" aria-label="Kinds of parts"></div><div id="kit" class="tiles" role="group" aria-label="Parts"></div></div>
     <div class="part" data-part="paint">
-      <div id="areas" class="vw-dots stack" style="--n:5" role="group" aria-label="What to paint"></div>
-      <div id="paints" class="vw-sliders"></div>
-      <div id="teams" class="vw-dots" role="group" aria-label="Team colour"></div>
+      <div id="areas" class="discs" role="group" aria-label="What to paint"></div>
+      <canvas id="field" role="img" aria-label="Colours: slide a finger over them"></canvas>
+      <div class="mix"><div id="paints" class="vw-sliders"></div><div id="teams" role="group" aria-label="Team colour"></div></div>
     </div>
-    <div class="part" data-part="test">
-      <div id="tries" class="vw-keys">
-        <button class="pt-key" id="fly" data-ic="boost"><span>Fly</span></button>
-        <button class="pt-key" id="fight" data-ic="attack"><span>Fight</span></button>
-        <button class="pt-key" id="weapon" data-ic="dart"><span>Darts</span></button>
-        <button class="pt-key" id="rival" data-ic="ships"><span>Rival</span></button>
-      </div>
-    </div>
-    <div id="keys" class="vw-keys">
-      <button class="pt-key" id="undo" data-ic="undo"><span>Undo</span></button>
-      <button class="pt-key" id="reset" data-ic="reset"><span>Reset</span></button>
-      <button class="pt-key" id="centre" data-ic="whole"><span>Centre</span></button>
-      <button class="pt-key" id="copy" data-ic="copy"><span>Copy</span></button>
-      <button class="pt-key" id="open" data-ic="store"><span>Open</span></button>
-      <button class="pt-key" id="save" data-ic="save"><span>Save</span></button>
-    </div>
+    <div class="part" data-part="menu"><div id="ships" class="tiles" role="group" aria-label="Ships to start from"></div><div id="files" class="discs"></div></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
+  <div id="ghost" hidden><canvas></canvas></div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The Ship designer (docs/ship-designer.md). ?ship=<a template's id>&tab=build|parts|shape|paint|test&fly=1; tests read
+// The Ship designer (docs/ship-designer.md). ?ship=<a template's id>&tab=build|add|plan|paint|test|menu&fly=1; tests read
 // window.__shipyard. A changed ship is kept on this device under its template until Reset.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -111,13 +61,14 @@ import { createLoader } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
 import { light } from '../src/engine/lights.js';
 import { squeeze } from '../src/engine/squeeze.js';
-import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+import { dressKeys, lit } from '../ui/viewer.js';
+import { cardLine, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 import { dotIcon } from '../games/lms/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
-const LEN = 10, KEEP = 'pointella.ship-designer', TABS = ['build', 'parts', 'shape', 'paint', 'test'], REACH = 30, SNAP = 70; // LEN: a ship is shown this long; REACH, SNAP: px round a spot that take a tap, a dragged part
+const LEN = 10, KEEP = 'pointella.ship-designer', TABS = ['build', 'add', 'plan', 'paint', 'test', 'menu'], REACH = 30, SNAP = 70; // LEN: a ship is shown this long; REACH, SNAP: px round a spot that take a tap, a dragged part
 const RIVALS = Object.keys(SHIPS).filter((id) => SHIPS[id].set !== 'flagship');
-const state = window.__shipyard = { id: null, ship: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: 0, spot: null, kind: 'engine', look: null, both: true, swap: false, mode: 'size', area: 'plates', team: SHIP_TEAMS[0].id,
+const state = window.__shipyard = { id: null, ship: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: 0, spot: null, kind: 'engine', look: null, ring: null, way: 0, swap: false, area: 'plates', team: SHIP_TEAMS[0].id,
   flying: false, fighting: false, rival: 'aexes-cruiser', battle: null, saved: null, frames: 0, triangles: 0 };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 6 });
 
@@ -168,8 +119,8 @@ function build() {
   paintIt(); holdPart(); fire();
 }
 function paintIt() { AREAS.forEach((a, i) => { const c = state.ship.paint?.[a]; PAINT.uPainted.value[i] = c ? 1 : 0; if (c) PAINT.uPaint.value[i].setRGB(...linear(c)); }); }
-const editing = () => ['build', 'parts', 'shape'].includes(state.tab);
-function holdPart() { for (const b of bits) b.mesh.material = editing() && b.e.i === state.sel && state.ship.parts.length > 1 ? SKIN.held : SKIN.plain; }
+const editing = () => ['build', 'add', 'plan'].includes(state.tab);
+function holdPart() { for (const b of bits) b.mesh.material = b.e.i === state.sel && (state.ring || state.tab === 'plan') && state.ship.parts.length > 1 ? SKIN.held : SKIN.plain; }
 
 // ---- the fire of its engines: dots that stream out while it flies or fights
 const FIRE = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uTeam: TEAM, uUp: { value: 0 } },
@@ -223,8 +174,9 @@ let hand = null; const canvas = $('view'), here = (e) => { const r = canvas.getB
 $('stage').addEventListener('pointerdown', (e) => {
   if (e.target !== canvas || !state.ready || !editing()) return; if (hand) { if (hand.carry && hand.moved) e.stopPropagation(); else hand = null; return; } // a second finger: both move and zoom the picture
  
-  const [x, y] = here(e), p = part(); hand = { id: e.pointerId, x, y, moved: false, carry: state.tab === 'build' && state.sel > 0 && p.on !== 'middle' && hitPart(x, y) === state.sel };
-  if (hand.carry) { hand.was = copyOf(state.ship); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } }
+  const [x, y] = here(e), p = part(); hand = { id: e.pointerId, x, y, moved: false, carry: state.tab === 'build' && !!state.ring && state.sel > 0 && p.on !== 'middle' && hitPart(x, y) === state.sel };
+  if (state.tab === 'plan') e.stopPropagation(); // the plan is not turned
+  if (hand.carry) { hand.was = copyOf(state.ship); hand.one = !p.mirror && !!twin(p.on); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } }
 }, true);
 $('stage').addEventListener('pointermove', (e) => {
   if (!hand || hand.id !== e.pointerId) return; const [x, y] = here(e); if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) > 6) { hand.moved = true; if (hand.carry) { state.carrying = true; state.spot = null; } }
@@ -235,12 +187,12 @@ $('stage').addEventListener('pointermove', (e) => {
 for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => {
   if (!hand || hand.id !== e.pointerId) return; const h = hand; hand = null; state.carrying = false;
   if (h.moved) { if (h.carry && !same(h.was, state.ship)) { remember(h.was); keep(); showAll(); } return; }
-  if (end === 'pointercancel') return; const s = state.tab === 'build' ? nearestSpot(h.x, h.y, REACH) : null; if (s) return pickSpot(s); const i = hitPart(h.x, h.y); if (i !== null) hold(i); else if (state.spot) pickSpot(null);
+  if (end === 'pointercancel') return; const i = hitPart(h.x, h.y), s = state.ring ? null : nearestSpot(h.x, h.y, REACH); if (s) return pickSpot(s); if (i !== null) hold(i); else if (state.ring) setRing(null); else if (state.spot) pickSpot(null);
 }, true);
 function move(s, live) { // the part in hand goes to that spot, with everything on it. A part may only sit on an earlier one: it goes to the end of the list
   const order = [], top = state.sel, parts = state.ship.parts; parts.forEach((p, i) => { if (!isUnder(i, top)) order.push(i); }); parts.forEach((p, i) => { if (isUnder(i, top)) order.push(i); });
-  const list = order.map((i) => ({ ...parts[i], ...(parts[i].to === undefined ? {} : { to: order.indexOf(parts[i].to) }) })), n = list[order.indexOf(top)], both = n.mirror && twin(s.on) && ![...spots({ moving: top })].every((x) => !(x.i === s.i && x.on === twin(s.on)));
-  Object.assign(n, { to: order.indexOf(s.i), on: s.on, mirror: !!both || (state.both && !!twin(s.on) && free(s.i, twin(s.on), top)) });
+  const list = order.map((i) => ({ ...parts[i], ...(parts[i].to === undefined ? {} : { to: order.indexOf(parts[i].to) }) })), n = list[order.indexOf(top)], both = !hand?.one && !!twin(s.on) && free(s.i, twin(s.on), top); // on both sides, unless it stood on one alone
+  Object.assign(n, { to: order.indexOf(s.i), on: s.on, mirror: both });
   const t = tidyShip({ ...state.ship, parts: list }); if (t.parts.length === parts.length) setShip(t, { sel: order.indexOf(top), live }); // where it would lose something it stays
 }
 const WHOLE = { zoom: 1, nearest: 0.25 }, orbit = state.orbit = createOrbit(canvas, { yaw: 0.75, pitch: 0.3, nearest: WHOLE.nearest, farthest: 2 });
@@ -252,20 +204,25 @@ orbit.onSlide = (dx, dy) => {
   state.look = (state.look ?? seen.mid.clone()).addScaledVector(side, -dx * by).addScaledVector(above, dy * by); LOOK.setFromCenterAndSize(fit.mid, fit.size).clampPoint(state.look, state.look); orbit.nearest = 0.08; seen.mid.copy(state.look); showCentre();
 };
 function whole() { state.look = null; orbit.nearest = WHOLE.nearest; orbit.zoom = WHOLE.zoom; showCentre(); }
-const showCentre = () => lit($('centre'), !!state.look);
-function closeTo(i) { // the picture goes to that part, on the side that can be seen better
-  const ones = bits.filter((b) => b.e.i === i).map((b) => new THREE.Box3().copy(b.tap.geometry.boundingBox).applyMatrix4(b.mesh.matrix)); let best = null, n = -Infinity;
-  for (const b of ones) { const m = b.getCenter(new THREE.Vector3()), near = m.clone().sub(fit.mid).dot(cam.position); if (near > n) { n = near; best = { m, s: b.getSize(new THREE.Vector3()) }; } }
-  state.look = best.m; orbit.nearest = 0.08; orbit.zoom = Math.min(1, Math.max(best.s.x, best.s.y, best.s.z) * seen.k / LEN * 1.5); showCentre();
+const showCentre = () => { const b = $('centre'); if (b) lit(b, !!state.look); };
+function pickSpot(s) { // a free spot: the shelf opens for it
+  state.spot = s && { i: s.i, on: s.on }; if (!s) return tip(); state.swap = false; const d = s.d, from = state.tab; if (from !== 'add') setTab('add', true);
+  if (from === 'plan' && !spots().some((x) => isSpot(x) && x.seen)) { orbit.yaw = Math.atan2(d[0], d[2]) + 0.45; orbit.pitch = Math.max(-0.9, Math.min(0.9, d[1] + 0.25)); } tip();
 }
-$('centre').onclick = () => { if (!state.ready) return; whole(); tip('The whole ship. Two fingers move the picture and bring it nearer'); };
-$('near').onclick = () => { if (!state.ready) return; closeTo(state.sel); tip(`Close to ${PARTS[part().part].title}. Centre shows the whole ship again`); };
-function pickSpot(s) { state.spot = s && { i: s.i, on: s.on }; if (s) { state.swap = false; } showKeys(); tip(); }
-function hold(i) { state.sel = i; state.spot = null; holdPart(); showKeys(); fillShapes(); tip(state.tab === 'parts' ? about(i) : null); }
+function hold(i) { state.sel = i; state.spot = null; if (state.tab !== 'build') setTab('build'); setRing('tools'); tip(about(i)); }
 const about = (i) => { const P = PARTS[state.ship.parts[i].part]; return `${P.title}: ${P.about[0].toLowerCase()}${P.about.slice(1)}`; };
 
-// ---- Build
-const toKit = pickRow($('kit'));
+// ---- pictures of parts and ships, taken one a frame before the ship is drawn over them
+const shots = new THREE.Scene(), UPRIGHT = new Set(['bridge', 'dish', 'turret']), ZERO = new THREE.Vector3(); light(shots, 'things');
+const pics = createPictures({ engine, take(what) { // what: a part's id, or a ship
+  const g = new THREE.Group(), whole = new THREE.Box3(), add = (id, m) => { const S = made(id), o = new THREE.Mesh(S.full, SKIN.plain); if (m) { o.matrixAutoUpdate = false; o.matrix.copy(m); } g.add(o); whole.union(m ? S.low.boundingBox.clone().applyMatrix4(m) : S.low.boundingBox); }, ship = typeof what === 'string' ? null : what;
+  if (ship) for (const e of layout(ship)) add(e.part, M4(e.m)); else add(what); const ball = whole.getBoundingSphere(new THREE.Sphere()), out = new THREE.Group(); g.position.copy(ball.center).negate(); out.add(g); out.scale.setScalar(1 / ball.radius); if (UPRIGHT.has(what)) out.rotation.x = -Math.PI / 2; shots.add(out);
+  const was = [PAINT.uPainted.value.slice(), PAINT.uPaint.value.map((c) => c.clone())]; AREAS.forEach((a, i) => { const c = ship?.paint?.[a]; PAINT.uPainted.value[i] = c ? 1 : 0; if (c) PAINT.uPaint.value[i].setRGB(...linear(c)); });
+  return { scene: shots, at: ZERO, r: ship ? 0.86 : 0.98, bright: 1.35, undo() { shots.remove(out); PAINT.uPainted.value = was[0]; PAINT.uPaint.value = was[1]; } };
+} });
+const picture = (c, what) => pics.picture(c, typeof what === 'string' ? what : JSON.stringify(what), what);
+
+// ---- the shelf: parts to put on
 const free = (i, on, but = null) => { const b = takenBy().get(`${i} ${on}`); return b === undefined || b === but; };
 function put(id) { // the part goes on: to the spot picked, else to the place it likes on the part in hand, else on the hull
   if (!state.ready) return;
@@ -276,53 +233,96 @@ function put(id) { // the part goes on: to the spot picked, else to the place it
   else if (state.spot && free(state.spot.i, state.spot.on)) ({ i: to, on } = state.spot);
   else for (const i of [...new Set([state.sel, 0, ...state.ship.parts.keys()])]) { const can = spotsFor(state.ship.parts[i].part, id).filter((x) => free(i, x)), like = (LIKES[id] ?? ['front', 'right', 'top', 'back', 'end']).find((x) => can.includes(x)); if (like) { to = i; on = like; break; } }
   if (to === null) return tip('No free spot is left. Take a part off, or put a new hull part on', true);
-  const n = { part: id, to, on, mirror: state.both && !!twin(on) && free(to, twin(on)) }; if (state.ship.parts[to].size && to === 0) n.size = 1;
+  const n = { part: id, to, on, mirror: !!twin(on) && free(to, twin(on)) }; if (state.ship.parts[to].size && to === 0) n.size = 1;
   const t = tidyShip({ ...state.ship, parts: [...state.ship.parts, n] }); if (t.parts.length === state.ship.parts.length) return tip('That goes too deep: put it nearer to the hull', true);
   remember(); state.spot = null; setShip(t, { sel: t.parts.length - 1 }); tip(`${PARTS[id].title} is on. ${PARTS[id].about}`);
 }
 function swapFor(id) {
   const p = part(); if ((state.sel === 0) !== (PARTS[id].group === 'hull') && state.sel === 0) return tip('The first part is the hull: swap it for a ball, a bowl, a keel or a hoop', true);
   if ((p.on === 'middle') !== (PARTS[id].group === 'round') && state.sel > 0) return tip(p.on === 'middle' ? 'This one goes round: swap it for a ring or plates' : 'Rings and plates go round a part, not on a spot', true);
-  remember(); state.swap = false; const parts = state.ship.parts.slice(); parts[state.sel] = { ...p, part: id }; const n = parts.length, t = tidyShip({ ...state.ship, parts }); setShip(t); if (t.parts.length < n) tip(`${n - t.parts.length} parts found no spot on it and are off. Undo brings them back`); 
+  remember(); state.swap = false; const parts = state.ship.parts.slice(); parts[state.sel] = { ...p, part: id }; const n = parts.length, t = tidyShip({ ...state.ship, parts }); setShip(t); setTab('build'); setRing('tools'); if (t.parts.length < n) tip(`${n - t.parts.length} parts found no spot on it and are off. Undo brings them back`); else tip(about(state.sel));
 }
-for (const [id, P] of Object.entries(PARTS)) { const b = viewKey(P.title, P.icon, { data: { kit: id }, onclick: () => put(id) }); b.append(document.createElement('b')); $('kit').append(b); }
-for (const [id, name] of Object.entries(KINDS)) $('kinds').append(viewKey(name, null, { data: { kind: id }, onclick: () => setKind(id) }));
-function setKind(id) { state.kind = id; for (const b of $('kinds').children) lit(b, b.dataset.kind === id); for (const b of $('kit').children) b.hidden = PARTS[b.dataset.kit].kind !== id; $('kit').scrollLeft = 0; toKit(null); }
-$('remove').onclick = () => { if (!state.sel || !state.ready) return; const name = PARTS[part().part].title, to = part().to; remember(); setShip(without(state.ship, state.sel), { sel: Math.min(to, state.ship.parts.length - 2) }); tip(`${name} is off`); };
-$('mirror').onclick = () => {
-  const p = part(); if (!state.sel || state.spot || !twin(p.on ?? '')) { state.both = !state.both; showKeys(); return tip(state.both ? 'New parts go on both sides' : 'New parts go on one side only'); }
-  if (!p.mirror && !free(p.to, twin(p.on))) return tip('Something sits on the other side already', true); remember(); state.both = !p.mirror; change({ mirror: !p.mirror }); tip(p.mirror ? 'On one side only' : 'On both sides');
-};
-$('swap').onclick = () => { if (!state.ready) return; const on = !state.swap; if (state.tab !== 'build') setTab('build'); state.swap = on; if (on) setKind(PARTS[part().part].kind); state.spot = null; showKeys(); tip(); };
+const tile = (cls, name, pic, data, onclick) => { const b = makeTile(cls, name, data, onclick); if (pic) picture(b.firstChild, pic); return b; };
+for (const [id, P] of Object.entries(PARTS)) $('kit').append(tile('tile', P.title, null, { kit: id }, () => { if (!lift.just) put(id); }));
+for (const [id, name] of Object.entries(KINDS)) { const b = tile('', name, Object.keys(PARTS).find((p) => PARTS[p].kind === id), { kind: id }, () => setKind(id)); b.lastChild.remove(); $('kinds').append(b); }
+function setKind(id) { state.kind = id; for (const b of $('kinds').children) lit(b, b.dataset.kind === id); for (const b of $('kit').children) { b.hidden = PARTS[b.dataset.kit].kind !== id; if (!b.hidden) picture(b.firstChild, b.dataset.kit); } $('kit').scrollLeft = 0; }
+// a part is lifted off the shelf towards the ship; along the shelf the finger scrolls it
+const isRound = (id) => PARTS[id].group === 'round', lift = createLift({ shelf: $('kit'), sheet: $('sheet'), ghost: $('ghost'), ready: () => state.ready, pick: (b) => b.dataset.kit, begin: (id, c) => { picture(c, id); state.spot = null; },
+  move(id, px, py) { const [x, y] = here({ clientX: px, clientY: py }), s = isRound(id) ? null : nearestSpot(x, y, SNAP); state.spot = s && { i: s.i, on: s.on }; tip(s ? null : `${PARTS[id].title}: let go near a glowing dot`); return !!s || (isRound(id) && x > 0 && y > 0 && x < engine.width && y < engine.height); },
+  drop(id, good) { if (good) put(id); else { state.spot = null; tip('Let go near a glowing dot, or just tap the part'); } } });
 
-// ---- Shape and Paint
-const WAYS = { size: [['Size', 'size'], ['Wide', 'stretch', 0], ['High', 'stretch', 1], ['Long', 'stretch', 2]], turn: [['Nod', 'turn', 0], ['Swing', 'turn', 1], ['Roll', 'turn', 2], ['Out', 'out']] };
-let ways = [];
-function slider(into, word, key, [min, max, by], read, write, say) {
-  const l = document.createElement('label'), s = document.createElement('span'), b = document.createElement('b'), r = Object.assign(document.createElement('input'), { type: 'range', min, max, step: by }); s.textContent = word; r.dataset.way = key; r.setAttribute('aria-label', word); let was = null;
-  r.oninput = () => { if (!state.ready) return; was ??= copyOf(state.ship); write(+r.value); showValues(); };
-  r.onchange = () => { if (was && !same(was, state.ship)) { remember(was); keep(); } was = null; showAll(); };
-  l.append(s, b, r); $(into).append(l); ways.push([r, b, read, say]);
+// ---- the ring: tools round the part in hand; Size and Turn on a dial of dots
+const TOOLS = {
+  swap: ['Swap', 'around', () => { setTab('add'); state.swap = true; setKind(PARTS[part().part].kind); showKeys(); tip(); }],
+  size: ['Size', 'range', () => setRing('size')], turn: ['Turn', 'turn', () => setRing('turn')],
+  mirror: ['Both sides', 'split', () => { const p = part(); if (!p.mirror && !free(p.to, twin(p.on))) return tip('Something sits on the other side already', true); remember(); change({ mirror: !p.mirror }); tip(p.mirror ? 'On one side only' : 'On both sides'); }],
+  remove: ['Take off', 'takedown', () => { const name = PARTS[part().part].title, to = part().to; remember(); state.ring = null; setShip(without(state.ship, state.sel), { sel: Math.min(to, state.ship.parts.length - 2) }); tip(`${name} is off. Undo brings it back`); }],
+};
+const WAYS = { size: [['Size', 'size', null, 'range'], ['Wide', 'stretch', 0, 'lanes'], ['High', 'stretch', 1, 'raise'], ['Long', 'stretch', 2, 'lance']], turn: [['Nod', 'turn', 0, 'moves'], ['Swing', 'turn', 1, 'turn'], ['Roll', 'turn', 2, 'roll'], ['Out', 'out', null, 'send']] };
+const waysNow = () => (WAYS[state.ring] ?? []).filter(([, key]) => key !== 'out' || state.sel), way = () => waysNow()[state.way];
+const disc = (b, word, icon, onclick, data) => makeDisc(b, word, icon, () => { if (state.ready) onclick(); }, data);
+let turned = null; // the ship before the finger came to the dial
+const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.ready,
+  list: () => (state.ring === 'tools' ? ['swap', 'size', 'turn', ...(part().on && twin(part().on) ? ['mirror'] : []), ...(state.sel ? ['remove'] : [])].map((id) => { const [word, icon, go] = TOOLS[id]; return { word, icon, go, data: { tool: id }, on: id === 'mirror' && part().mirror }; })
+    : [...waysNow().map(([word, key, i, icon], k) => ({ word, icon, go: () => { state.way = k; showRing(); }, data: { way: key + (i ?? '') }, on: k === state.way })), { word: 'Back', icon: 'back', go: () => setRing('tools'), data: { tool: 'back' } }]),
+  title: () => { const p = part(), w = way(); return w ? [w[0], say(w[1], wayNow())] : [PARTS[p.part].title, p.size && p.size !== 1 ? say('size', p.size) : '']; },
+  dial: { now: () => { const w = way(); return w && { word: w[0], f: toDial(w[1], wayNow()), zero: toDial(w[1], plain(w[1])), say: say(w[1], wayNow()) }; }, grab: () => { turned = copyOf(state.ship); }, set: (f) => setWay(ofDial(way()[1], f)), drop: () => { if (!same(turned, state.ship)) { remember(turned); keep(); } showAll(); } } });
+function setRing(to) { state.ring = to; state.way = 0; tools.again(); holdPart(); showRing(); if (to === 'size' || to === 'turn') tip('Slide along the dots'); else if (!to) tip(); }
+const showRing = () => tools.show(!!state.ring && state.tab === 'build' && !!state.ship);
+// a way's number runs over 300 degrees of the dial: where it is as always is the top (turn, size) or a mark on it (out)
+const near = (a, b) => Math.abs(a - b) < 0.016;
+const plain = (key) => (key === 'size' || key === 'stretch' ? 1 : 0), wayNow = () => { const [, key, i] = way(), v = part()[key]; return i === null ? v ?? plain(key) : v?.[i] ?? plain(key); };
+function toDial(key, x) { if (plain(key)) { const [lo, hi] = LIMITS[key], l = Math.log(x); return 0.5 + 0.5 * l / (l > 0 ? Math.log(hi) : -Math.log(lo)); } const [lo, hi] = key === 'out' ? LIMITS.out : [-180, 180]; return (x - lo) / (hi - lo); }
+function ofDial(key, f) { if (near(f, toDial(key, plain(key)))) return plain(key); if (plain(key)) { const [lo, hi] = LIMITS[key], u = (f - 0.5) * 2; return Math.exp(u * (u > 0 ? Math.log(hi) : -Math.log(lo))); } const [lo, hi] = key === 'out' ? LIMITS.out : [-180, 180], x = lo + (hi - lo) * f; return key === 'turn' ? Math.round(x) : x; }
+function setWay(x) { const [, key, i] = way(); if (i === null) return change({ [key]: x }, true); const a = (part()[key] ?? Array(3).fill(plain(key))).slice(); a[i] = x; change({ [key]: a }, true); }
+const say = (key, x) => (key === 'turn' ? `${Math.round(x)}°` : `${Math.round(x * 100)}%`);
+const box = new THREE.Vector3();
+const middleOf = (b) => { b.tap.geometry.boundingBox.getCenter(box).applyMatrix4(b.mesh.matrix).applyMatrix4(craft.matrixWorld); const far = box.distanceTo(cam.position), [x, y] = toScreen(box); return { x, y, far }; };
+function drawRing(now) {
+  if (!tools.shown) return; craft.updateWorldMatrix(true, false); let p = null; for (const b of bits) if (b.e.i === state.sel) { const m = middleOf(b); if (!p || m.far < p.far) p = m; }
+  tools.draw(now, p, { w: engine.width, h: engine.height, away: !!hand?.moved || (orbit.held && !hand) }); // out of the way while the picture turns
 }
-const showValues = () => { for (const [r, b, read, say] of ways) { const x = read(); if (document.activeElement !== r || Math.abs(+r.value - x) > +r.step) r.value = x; b.textContent = say(x); } };
-const OUT_OF = 200; // size and stretch sliders run evenly in doublings: 1 in the middle of what they can
-function fillShapes() {
-  ways = ways.filter(([r]) => !$('shapes').contains(r)); $('shapes').replaceChildren(); for (const b of document.querySelectorAll('[data-mode]')) lit(b, b.dataset.mode === state.mode);
-  for (const [word, key, i] of WAYS[state.mode]) {
-    if (key === 'out' && !state.sel) continue; const get = () => (i === undefined ? part()[key] ?? (key === 'size' ? 1 : 0) : part()[key]?.[i] ?? (key === 'stretch' ? 1 : 0)), set = (x) => { if (i === undefined) return change({ [key]: x }, true); const a = (part()[key] ?? (key === 'stretch' ? [1, 1, 1] : [0, 0, 0])).slice(); a[i] = x; change({ [key]: a }, true); };
-    if (key === 'size' || key === 'stretch') { const [lo, hi] = LIMITS[key], up = Math.log(hi), down = -Math.log(lo); slider('shapes', word, key + (i ?? ''), [-OUT_OF, OUT_OF, 1], () => { const x = Math.log(get()); return x / (x > 0 ? up : down) * OUT_OF; }, (x) => set(Math.exp(x / OUT_OF * (x > 0 ? up : down))), () => `${Math.round(get() * 100)}%`); }
-    else slider('shapes', word, key + (i ?? ''), key === 'turn' ? [-180, 180, 1] : [...LIMITS.out, 0.01], get, set, key === 'turn' ? (x) => `${Math.round(x)}°` : (x) => `${Math.round(x * 100)}%`);
-  }
-  showValues();
+
+// ---- the plan: the ship from above, a card for every part, a line of dots to where it sits
+let before = null, cards = [], planIs = '';
+function openPlan() { before = { yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom, look: state.look?.clone() ?? null, nearest: orbit.nearest }; whole(); orbit.yaw = Math.PI; orbit.pitch = 1.5; planIs = ''; seen.k = fit.k; seen.mid.copy(fit.mid); }
+function closePlan() { if (!before) return; Object.assign(orbit, { yaw: before.yaw, pitch: before.pitch, nearest: before.nearest }); orbit.zoom = before.zoom; state.look = before.look; before = null; showCentre(); }
+function placePlan() { // so near that the ship stands between the cards
+  const wide = Math.max(120, engine.width - 2 * 94 + 44), high = (engine.height - 190) * 0.88, dot = Math.min(wide / (fit.size.x * seen.k), high / (fit.size.z * seen.k)); orbit.zoom = Math.min(engine.width, engine.height) / (LEN * 1.2) / dot;
 }
-for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { state.mode = b.dataset.mode; fillShapes(); };
+function layCards() {
+  const is = `${engine.width} ${engine.height} ${state.sel} ${JSON.stringify(state.ship.parts)}`; if (is === planIs) return; planIs = is; craft.updateWorldMatrix(true, false); const half = engine.width / 2, cols = { left: [], right: [] };
+  const all = tree(state.ship).map(({ i }) => ({ i, at: bits.filter((b) => b.e.i === i).map(middleOf) })).sort((a, b) => a.at[0].y - b.at[0].y);
+  for (const c of all) { const x = c.at[0].x - half, both = c.at.length > 1 || Math.abs(x) < 14; (both ? (cols.left.length <= cols.right.length ? cols.left : cols.right) : x < 0 ? cols.left : cols.right).push(c); }
+  cards = []; for (const side of ['left', 'right']) $(side).replaceChildren(...cols[side].map(({ i }) => { const p = state.ship.parts[i], b = tile('card', PARTS[p.part].title, p.part, { row: i }, () => hold(i)), size = Math.round((p.size ?? 1) * 100); b.lastChild.textContent = placeOf(p) + (size === 100 ? '' : ` · ${size}%`); lit(b, i === state.sel); cards.push({ i, b, side }); return b; }));
+}
+function drawPlan(dot) {
+  marks.fillStyle = css.getPropertyValue('--dot-soft').trim() || '#8fbaff'; marks.shadowBlur = 0; craft.updateWorldMatrix(true, false);
+  for (const { i, b, side } of cards) cardLine(dot, $('stage'), b, side, bits.filter((x) => x.e.i === i).map(middleOf), i === state.sel);
+}
+
+// ---- Paint
 const hsl = new THREE.Color(), H = {}, look = () => { hsl.set(state.ship?.paint?.[state.area] ?? OWN[AREAS.indexOf(state.area)]).getHSL(H, THREE.SRGBColorSpace); return state.hue ?? H; };
 const NAMES = { plates: 'Plates', belly: 'Belly', metal: 'Metal', stripes: 'Stripes', light: 'Lights' };
 function colour(k, x) { state.hue = { ...look(), [k]: x }; const { h, s, l } = state.hue; state.ship = { ...state.ship, paint: { ...state.ship.paint, [state.area]: `#${hsl.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString()}` } }; paintIt(); showAreas(); } // state.hue: a grey forgets its hue in #rrggbb
-for (const [word, k, top] of [['Colour', 'h', 0.999], ['Strength', 's', 1], ['Brightness', 'l', 1]]) slider('paints', word, `paint-${k}`, [0, top, 0.001], () => look()[k], (x) => colour(k, x), (x) => (k === 'h' ? `${Math.round(x * 360)}°` : `${Math.round(x * 100)}%`));
-for (const a of AREAS) { const b = viewKey(NAMES[a], null, { data: { area: a }, onclick: () => { state.area = a; state.hue = null; showAreas(); showValues(); tip(); } }), i = document.createElement('i'); b.prepend(i); $('areas').append(b); }
+const strength = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.001 }), much = document.createElement('b'); let mixed = null; // mixed: the ship before the finger came
+{ const l = document.createElement('label'), w = document.createElement('span'); w.textContent = 'Strength'; strength.dataset.way = 'paint-s'; strength.setAttribute('aria-label', 'Strength'); l.append(w, much, strength); $('paints').append(l); }
+const mixes = () => { mixed ??= copyOf(state.ship); }, mixEnd = () => { if (mixed && !same(mixed, state.ship)) { remember(mixed); keep(); } mixed = null; showAll(); };
+strength.oninput = () => { if (!state.ready) return; mixes(); colour('s', +strength.value); showMix(); }; strength.onchange = mixEnd;
+function showMix() { const { h, s, l } = look(); if (document.activeElement !== strength || Math.abs(+strength.value - s) > 0.002) strength.value = s; much.textContent = `${Math.round(s * 100)}%`; drawField(h, s, l); }
+// the colours as a field of dots: hue across, brightness down
+const field = $('field'), HUES = 26, SHADES = 7, DARK = 0.1, PALE = 0.9;
+function drawField(h, s, l) {
+  const w = field.clientWidth, high = field.clientHeight, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (field.width !== Math.round(w * k)) { field.width = w * k; field.height = high * k; } const g = field.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, high); const c = new THREE.Color(), cw = w / HUES, ch = high / SHADES, r = Math.min(cw, ch) * 0.4;
+  for (let i = 0; i < HUES; i++) for (let j = 0; j < SHADES; j++) { g.fillStyle = `#${c.setHSL((i + 0.5) / HUES, s < 0.15 ? 0.6 : s, PALE - (PALE - DARK) * j / (SHADES - 1), THREE.SRGBColorSpace).getHexString()}`; g.beginPath(); g.arc((i + 0.5) * cw, (j + 0.5) * ch, r, 0, 7); g.fill(); }
+  const x = Math.max(9, Math.min(w - 9, h * w)), y = Math.max(9, Math.min(high - 9, (0.5 + (PALE - l) / (PALE - DARK) * (SHADES - 1)) * ch)); g.fillStyle = `#${c.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString()}`; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 1.5, 0, 7); g.fill(); }
+}
+let mixing = null; const mix = (e) => { const r = field.getBoundingClientRect(), x = Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, ((e.clientY - r.top) / r.height * SHADES - 0.5) / (SHADES - 1))); mixes(); if (look().s < 0.15) colour('s', 0.6); colour('h', x); colour('l', PALE - (PALE - DARK) * y); showMix(); }; // on a grey a colour first gets strength
+field.addEventListener('pointerdown', (e) => { if (!state.ready) return; mixing = e.pointerId; try { field.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } mix(e); });
+field.addEventListener('pointermove', (e) => { if (mixing === e.pointerId) mix(e); }); for (const end of ['pointerup', 'pointercancel']) field.addEventListener(end, (e) => { if (mixing === e.pointerId) { mixing = null; mixEnd(); } });
+for (const a of AREAS) { const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span'); b.type = 'button'; b.className = 'pt-disc'; b.dataset.area = a; n.textContent = NAMES[a]; b.setAttribute('aria-label', NAMES[a]); b.append(i, n); b.onclick = () => { state.area = a; state.hue = null; showAreas(); showMix(); tip(); }; $('areas').append(b); }
 function showAreas() { for (const b of $('areas').children) { lit(b, b.dataset.area === state.area); const a = b.dataset.area; b.firstChild.style.color = state.ship?.paint?.[a] ?? (a === 'light' ? SHIP_TEAMS.find((t) => t.id === state.team).color : OWN[AREAS.indexOf(a)]); } }
-for (const T of SHIP_TEAMS) { const b = viewKey(T.name, null, { data: { team: T.id }, onclick: () => setTeam(T.id) }), i = document.createElement('i'); i.style.color = T.color; b.prepend(i); $('teams').append(b); }
+for (const T of SHIP_TEAMS) { const b = document.createElement('button'), i = document.createElement('i'); b.type = 'button'; b.dataset.team = T.id; b.style.color = T.color; b.setAttribute('aria-label', `Team colour ${T.name}`); b.append(i); b.onclick = () => setTeam(T.id); $('teams').append(b); }
 function setTeam(id) { state.team = id; TEAM.value.set(SHIP_TEAMS.find((t) => t.id === id).color); for (const b of $('teams').children) lit(b, b.dataset.team === id); showAreas(); if (state.fighting) startFight(); }
 
 // ---- Test: it flies through a field of dots, and fights another ship
@@ -343,82 +343,85 @@ async function startFight() {
   $('hp').replaceChildren(...[[state.ship.title, T], [S.title, U]].flatMap(([name, t]) => { const n = document.createElement('div'), b = document.createElement('div'); n.className = 'who'; n.style.color = t.color; n.textContent = name; b.className = 'bar'; b.style.color = t.color; b.append(...Array.from({ length: 20 }, () => document.createElement('i'))); return [n, b]; })); $('hp').hidden = false; tip();
 }
 function stopFight() { asked++; battle?.dispose(); battle = state.battle = null; if (foe) scene.remove(foe.root); foe = null; holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); $('hp').hidden = true; }
-$('fly').onclick = () => { whole(); state.flying = !state.flying; if (state.flying && state.fighting) { state.fighting = false; stopFight(); } showKeys(); tip(); };
-$('fight').onclick = () => { whole(); state.fighting = !state.fighting; if (state.fighting) { state.flying = false; startFight(); } else stopFight(); showKeys(); tip(); };
-$('weapon').onclick = () => { if (!state.ready) return; remember(); setShip({ ...state.ship, weapon: WEAPON_IDS[(WEAPON_IDS.indexOf(state.ship.weapon) + 1) % 3] }); if (state.fighting) startFight(); };
-$('rival').onclick = () => { state.rival = RIVALS[(RIVALS.indexOf(state.rival) + 7) % RIVALS.length]; showKeys(); if (state.fighting) startFight(); else tip(`Against ${SHIPS[state.rival].title}`); }; // steps of 7: the next one is of another fleet
+const TRY = { // the rival: steps of 7: the next one is of another fleet
+  fly: () => { whole(); state.flying = !state.flying; if (state.flying && state.fighting) { state.fighting = false; stopFight(); } showKeys(); tip(); },
+  fight: () => { whole(); state.fighting = !state.fighting; if (state.fighting) { state.flying = false; startFight(); } else stopFight(); showKeys(); tip(); },
+  weapon: () => { if (!state.ready) return; remember(); setShip({ ...state.ship, weapon: WEAPON_IDS[(WEAPON_IDS.indexOf(state.ship.weapon) + 1) % 3] }); if (state.fighting) startFight(); },
+  rival: () => { state.rival = RIVALS[(RIVALS.indexOf(state.rival) + 7) % RIVALS.length]; showKeys(); if (state.fighting) startFight(); else tip(`Against ${SHIPS[state.rival].title}`); },
+};
 
 // ---- the dock
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' }, SPOT = { front: 'the bow', nose: 'the nose', back: 'the stern', stern: 'the after deck', top: 'the top', mid: 'the middle deck', bottom: 'the bottom', inside: 'the inside', tip: 'the tip', over: 'the upper side', under: 'the lower side', end: 'the end', half: 'the barrel' };
 const WHERE = { Up: 'upper ', Down: 'lower ', Front: 'front ', Back: 'rear ' }, edge = (on) => WHERE[on.replace(/^(left|right)/, '')] ?? '';
 const word = (on) => SPOT[on] ?? `the ${edge(on)}${on.startsWith('left') ? 'left' : 'right'} side`;
 const placeOf = (p) => { const to = PARTS[state.ship.parts[p.to]?.part]?.title; return p.to === undefined ? 'the hull, all else sits on it' : p.on === 'middle' ? `round ${to}` : `${p.mirror ? `both ${edge(p.on)}sides` : word(p.on).replace('the ', '')} of ${to}`; };
-const ROWS = new Map(); let listed = '';
-function showList() { // the ship as a list, and how large it is
-  const parts = state.ship.parts, rows = tree(state.ship), is = rows.map(({ i, deep }) => `${i} ${deep} ${parts[i].part}`).join();
-  if (is !== listed) { listed = is; ROWS.clear(); $('list').replaceChildren(...rows.map(({ i, deep }) => { const b = document.createElement('button'), n = document.createElement('span'), at = document.createElement('em'), k = document.createElement('b'); b.type = 'button'; b.dataset.row = i; b.style.setProperty('--deep', Math.min(deep, 5)); n.textContent = PARTS[parts[i].part].title; b.append(n, at, k); dotIcon(b, PARTS[parts[i].part].icon); b.onclick = () => hold(i); ROWS.set(i, { b, at, k }); return b; })); }
-  for (const [i, { b, at, k }] of ROWS) { const p = parts[i], size = Math.round((p.size ?? 1) * 100); at.textContent = placeOf(p); k.textContent = `${size === 100 ? '' : `${size}%`}${p.stretch || p.turn || p.out ? ' shaped' : ''}`.trim(); lit(b, i === state.sel); }
-  const on = ROWS.get(state.sel)?.b, l = $('list'); if (on && l.clientHeight && on !== l.at) { l.at = on; const y = on.offsetTop - l.offsetTop; if (y < l.scrollTop) l.scrollTop = y; else if (y + on.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = y + on.offsetHeight - l.clientHeight; }
-  const n = document.createElement('b'), { x, y, z } = fit.size; n.textContent = `${parts.length} of ${LIMITS.parts} parts`; $('sum').replaceChildren(n, ` · ${z.toFixed(1)} long, ${x.toFixed(1)} wide, ${y.toFixed(1)} high`);
-}
 function tip(text = null, bad = false) {
-  const P = state.ship && part(), one = P && PARTS[P.part].title;
-  $('tip').textContent = text ?? (!state.ready ? '' : state.tab === 'build' ? (state.swap ? `Tap the part that takes the place of ${one}` : state.spot ? `${word(state.spot.on)[0].toUpperCase()}${word(state.spot.on).slice(1)} of ${PARTS[state.ship.parts[state.spot.i].part].title}: tap a part to put it there` : 'Tap a glowing spot, then a part. Tap a part of the ship to take it in hand')
-    : state.tab === 'parts' ? 'Everything on the ship and where it sits. Tap a part to take it in hand'
-    : state.tab === 'shape' ? `${one} is in hand. Tap another part of the ship to shape that one` : state.tab === 'paint' ? (state.area === 'light' && !state.ship.paint?.light ? 'The lights shine in the team colour until they get their own' : '') : state.fighting || state.flying ? '' : `Fly it, or let it fight ${SHIPS[state.rival].title}`);
+  const one = state.ship && PARTS[part().part].title, on = state.spot && word(state.spot.on);
+  $('tip').textContent = text ?? (!state.ready ? '' : state.tab === 'add' ? (state.swap ? `Tap the part that takes the place of ${one}` : on ? `${on[0].toUpperCase()}${on.slice(1)} of ${PARTS[state.ship.parts[state.spot.i].part].title}: tap a part to put it there` : 'Drag a part onto the ship, or tap it')
+    : state.tab === 'plan' ? 'Tap a card or a glowing dot' : state.tab === 'build' ? 'Tap a part of the ship for its tools, a glowing dot to put one there'
+    : state.tab === 'paint' ? (state.area === 'light' && !state.ship.paint?.light ? 'The lights shine in the team colour until they get their own' : '') : state.tab === 'menu' ? 'Ships to start from. What you change stays on this device' : state.fighting || state.flying ? '' : `Fly it, or let it fight ${SHIPS[state.rival].title}`);
   $('tip').classList.toggle('bad', bad);
 }
-function setWord(id, text, icon) { const b = $(id); b.querySelector('span').textContent = text; b.setAttribute('aria-label', text); if (icon) dotIcon(b, icon); }
+function showBar() { // the discs at the bottom: what to do, or on Test how to try it
+  const test = state.tab === 'test', is = test ? `test ${state.ship?.weapon}` : 'main', bar = $('bar'); bar.hidden = !test && state.tab !== 'build' && state.tab !== 'plan';
+  if (bar.dataset.is !== is) { bar.dataset.is = is; const d = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; return disc(b, word, icon, go); };
+    bar.replaceChildren(...(test ? [d('fly', 'Fly', 'boost', TRY.fly), d('fight', 'Fight', 'attack', TRY.fight), d('weapon', WEAPONS[state.ship?.weapon ?? 'darts'].name, WEAPON_ICON[state.ship?.weapon ?? 'darts'], TRY.weapon), d('rival', 'Rival', 'ships', TRY.rival)]
+      : [d('plan', 'Parts', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), d('paint', 'Paint', 'paint', () => setTab('paint')), d('add', 'Add a part', 'build', () => setTab('add'), true), d('centre', 'Centre', 'whole', () => { if (state.tab === 'plan') setTab('build'); whole(); tip('The whole ship. Two fingers move the picture and bring it nearer'); }), d('test', 'Test', 'attack', () => setTab('test'))])); }
+  if (test) { lit($('fly'), state.flying); lit($('fight'), state.fighting); $('rival').setAttribute('aria-label', `Rival: ${SHIPS[state.rival].title}`); } else { lit($('plan'), state.tab === 'plan'); showCentre(); }
+}
 function showKeys() {
-  const p = state.ship && part(); $('undo').disabled = !undos.length; $('reset').disabled = !state.ship || same(state.ship, TEMPLATES[state.id]); $('remove').disabled = !state.sel; lit($('swap'), state.swap); lit($('mirror'), p && state.sel && !state.spot && twin(p.on ?? '') ? p.mirror : state.both);
-  lit($('fly'), state.flying); lit($('fight'), state.fighting); if (state.ship) setWord('weapon', WEAPONS[state.ship.weapon].name, WEAPON_ICON[state.ship.weapon]); $('rival').setAttribute('aria-label', `Rival: ${SHIPS[state.rival].title}`);
-  for (const b of $('kit').children) { lit(b, !!p && b.dataset.kit === p.part); const n = state.ship?.parts.filter((x) => x.part === b.dataset.kit).length; b.lastChild.textContent = n || ''; b.setAttribute('aria-label', `${PARTS[b.dataset.kit].title}${n ? `, ${n} on the ship` : ''}`); }
-  if (fit) showList(); for (const b of $('ships').children) lit(b, b.dataset.ship === state.id);
+  const s = state.ship, home = state.tab === 'build'; $('undo').disabled = !undos.length; $('reset').disabled = !s || same(s, TEMPLATES[state.id]); showBar(); if (!s) return;
+  $('name').textContent = s.title; if (fit) { const { x, y, z } = fit.size; const a = document.createElement('span'), b = document.createElement('span'); a.textContent = `${s.parts.length} of ${LIMITS.parts} parts`; b.textContent = `· ${z.toFixed(1)} long, ${x.toFixed(1)} wide, ${y.toFixed(1)} high`; $('sum').replaceChildren(a, ' ', b); } $('sum').hidden = !editing();
+  $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
+  for (const b of $('kit').children) { const id = b.dataset.kit, P = PARTS[id], n = s.parts.filter((x) => x.part === id).length; b.lastChild.textContent = n ? `${n} on the ship` : P.group === 'hull' ? 'a hull' : P.group === 'round' ? 'goes round' : word(LIKES[id][0]).replace(/^the (right|upper right|front right|rear right) side$/, 'a side').replace('the ', 'on the ').replace('a side', 'on a side'); lit(b, state.swap && part().part === id); }
+  for (const b of $('ships').children) lit(b, b.dataset.ship === state.id);
 }
-function showAll() { showKeys(); showAreas(); fillShapes(); showValues(); }
-function setTab(tab) {
-  state.tab = tab; if (tab !== 'test') { state.flying = state.fighting = false; stopFight(); } state.swap = false; state.spot = null; state.hue = null;
-  for (const b of $('tabs').children) lit(b, b.dataset.tab === tab); for (const p of document.querySelectorAll('[data-part]')) p.hidden = !p.dataset.part.split(' ').includes(tab); $('mirror').hidden = tab !== 'build'; $('near').hidden = tab !== 'parts'; $('sum').hidden = !editing(); holdPart(); showKeys(); if (state.ship) { fillShapes(); showAreas(); } tip();
+function showAll() { showKeys(); showAreas(); showRing(); if (state.ship) showMix(); }
+function setTab(tab, spot = false) { // spot: one is picked and stays so
+  if (tab !== 'plan') closePlan(); state.tab = tab; if (tab !== 'test') { state.flying = state.fighting = false; stopFight(); } state.swap = false; state.hue = null; state.ring = null; if (!spot) state.spot = null;
+  const sheet = ['add', 'paint', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
+  engine.fit(); if (tab === 'plan' && fit) openPlan(); if (tab === 'menu') for (const b of $('ships').children) picture(b.firstChild, tidyShip(kept()[b.dataset.ship]) ?? TEMPLATES[b.dataset.ship]);
+  holdPart(); showAll(); tip();
 }
-for (const b of $('tabs').children) b.onclick = () => setTab(b.dataset.tab);
-$('undo').onclick = () => { const u = undos.pop(); if (!u) return; state.hue = null; state.spot = null; if (u.id !== state.id) { state.id = u.id; toShip($('ships').querySelector(`[data-ship="${u.id}"]`)); } setShip(u.ship); if (state.fighting) startFight(); tip(); };
+$('menu').onclick = () => { if (!state.ready) return; if (state.tab === 'build') return setTab('menu'); const ring = (state.tab === 'add' && state.ship.parts.length > 1) || state.tab === 'plan'; setTab('build'); if (ring) setRing('tools'); };
+for (const [id, name, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy'], ['reset', 'Reset', 'reset']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; disc(b, name, icon, () => {}); $('files').append(b); }
+$('undo').onclick = () => { const u = undos.pop(); if (!u) return; state.hue = null; state.spot = null; if (u.id !== state.id) { state.id = u.id; } setShip(u.ship); if (state.fighting) startFight(); tip(); };
 $('reset').onclick = () => { if (!state.ready) return; remember(); state.hue = null; state.spot = null; setShip(copyOf(TEMPLATES[state.id]), { sel: 0 }); if (state.fighting) startFight(); tip('Back to the ship you started from. Undo brings yours back'); };
 const text = () => JSON.stringify({ kind: 'pointella-ship', ...state.ship }, null, 1); // the file: what the finished models are made from
 $('save').onclick = () => { if (!state.ready) return; state.saved = text(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${state.id}-ship.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back, here or on another device`); };
 $('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); try { await navigator.clipboard.writeText(state.saved); tip('The ship is copied as text'); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
 $('open').onclick = () => $('file').click();
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let s = null; try { s = tidyShip(JSON.parse(await f.text())); } catch { /* not one of ours */ } if (!s) return tip(`${f.name} is not a ship from here`, true); remember(); state.spot = null; state.hue = null; setShip(s, { sel: 0 }); tip(`${s.title} is here`); };
-for (const [id, T] of Object.entries(TEMPLATES)) $('ships').append(viewKey(T.title, WEAPON_ICON[T.weapon], { data: { ship: id }, onclick: () => show(id) }));
-const toShip = pickRow($('ships')); setKind(state.kind);
-function show(id) { state.id = id; state.spot = null; state.swap = false; state.hue = null; toShip($('ships').querySelector(`[data-ship="${id}"]`)); if (!SKIN.plain) return; state.ship = tidyShip(kept()[id]) ?? copyOf(TEMPLATES[id]); state.sel = 0; seen = null; whole(); build(); showAll(); if (state.fighting) startFight(); tip(); }
+for (const [id, T] of Object.entries(TEMPLATES)) { const b = tile('tile', T.title, null, { ship: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); b.lastChild.textContent = WEAPONS[T.weapon].name; $('ships').append(b); }
+setKind(state.kind);
+function show(id) { state.id = id; state.spot = null; state.swap = false; state.hue = null; state.ring = null; if (!SKIN.plain) return; state.ship = tidyShip(kept()[id]) ?? copyOf(TEMPLATES[id]); state.sel = 0; seen = null; whole(); build(); showAll(); if (state.fighting) startFight(); tip(); }
 
 // ---- drawing
 let up = 0, clock = 0;
 function draw(now) {
-  const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt;
+  const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt; if (pics.waiting) pics.next();
   const k = state.carrying ? 0 : 1 - Math.exp(-gap * 8); /* under a finger that carries a part the picture stands still: its spots would run away */ if (!state.look) seen.k += (fit.k - seen.k) * k; seen.mid.lerp(state.look ?? fit.mid, k); craft.scale.setScalar(seen.k); craft.position.copy(seen.mid).multiplyScalar(-seen.k);
   up += ((state.flying || state.fighting ? 1 : 0) - up) * (1 - Math.exp(-dt * 4)); FIRE.uniforms.uUp.value = up; FIRE.uniforms.uTime.value = clock; DOTS.uniforms.uTime.value = clock; stars.material.uniforms.uUp.value = state.fighting ? 0 : up; stars.material.uniforms.uAt.value += dt * 26 * up; flames.visible = stars.visible = up > 0.02;
   if (!state.fighting) { const s = up * 0.9, a = Math.sin(clock * 0.8), b = Math.cos(clock * 0.8); holder.position.set(a * 1.3 * s, Math.sin(clock * 0.53) * 0.7 * s, 0); holder.rotation.set(-Math.cos(clock * 0.53) * 0.1 * s, b * 0.24 * s, -b * 0.5 * s); }
+  if (state.tab === 'plan') { placePlan(); }
   orbit.place(cam, state.fighting ? LEN + GAP * 2 : LEN, { room: state.fighting ? 1 : 1.2 }); cam.updateMatrixWorld();
   if (battle) { battle.update(dt); const bars = $('hp').querySelectorAll('.bar'); [0, 1].forEach((s) => { const n = Math.ceil(battle.hp[s] * 20); if (bars[s].dataset.n !== String(n)) { bars[s].dataset.n = n; [...bars[s].children].forEach((d, i) => { d.style.background = i < n ? 'currentColor' : ''; }); } }); }
-  engine.draw(); drawMarks(now); state.frames++;
+  engine.draw(); if (state.tab === 'plan') layCards(); drawMarks(now); drawRing(now); state.frames++;
 }
 const css = getComputedStyle(document.documentElement), BLUE = css.getPropertyValue('--dot').trim() || '#6ea8ff';
 function drawMarks(now) {
-  marks.clearRect(0, 0, engine.width, engine.height); if (!['build', 'parts'].includes(state.tab)) return;
+  marks.clearRect(0, 0, engine.width, engine.height); if (!editing() || (state.ring && !state.carrying)) return;
   const dot = (x, y, r, a) => { marks.globalAlpha = a; marks.beginPath(); marks.arc(x, y, r, 0, 7); marks.fill(); };
-  marks.fillStyle = BLUE; marks.shadowColor = BLUE;
-  if (state.tab === 'parts') { // a ring of dots round the part in hand, also where it is behind the ship
-    marks.shadowBlur = 0; craft.updateWorldMatrix(true, false); for (const b of bits) if (b.e.i === state.sel && state.sel) { b.tap.geometry.boundingBox.getCenter(v).applyMatrix4(b.mesh.matrix).applyMatrix4(craft.matrixWorld); const [x, y] = toScreen(v); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + now / 1400; dot(x + Math.cos(a) * 22, y + Math.sin(a) * 22, 2, 0.95); } } marks.globalAlpha = 1; return; }
+  if (state.tab === 'plan') drawPlan(dot); marks.fillStyle = BLUE; marks.shadowColor = BLUE;
   for (const s of spots({ moving: state.carrying ? state.sel : null })) { if (!s.seen) { marks.shadowBlur = 0; dot(s.x, s.y, 2, 0.35); continue; } marks.shadowBlur = 10; const on = isSpot(s); dot(s.x, s.y, on ? 7 : 5, 1); if (on) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + now / 900; dot(s.x + Math.cos(a) * 15, s.y + Math.sin(a) * 15, 2, 0.95); } }
   if (state.carrying && hand?.at) { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; dot(hand.at[0] + Math.cos(a) * 30, hand.at[1] + Math.sin(a) * 30, 1.8, 0.7); } } marks.globalAlpha = 1; marks.shadowBlur = 0;
 }
 // tests: where things are on the page
 const onPage = ([x, y]) => { const r = canvas.getBoundingClientRect(); return { x: r.left + x, y: r.top + y }; };
 state.spots = () => spots().map((s) => ({ ...s, ...onPage([s.x, s.y]) }));
-state.whereIs = (i) => { const r = 14; for (let y = r; y < engine.height; y += r) for (let x = r; x < engine.width; x += r) if (hitPart(x, y) === i && !(state.tab === 'build' && nearestSpot(x, y, REACH + 4))) return onPage([x, y]); return null; };
+state.whereIs = (i) => { const r = 14; for (let y = r; y < engine.height; y += r) for (let x = r; x < engine.width; x += r) if (hitPart(x, y) === i && !(editing() && nearestSpot(x, y, REACH + 4))) return onPage([x, y]); return null; };
 state.boxes = () => bits.map((b) => ({ i: b.e.i, part: b.e.part, flipped: b.e.flipped, at: new THREE.Vector3().setFromMatrixPosition(b.mesh.matrix).toArray(), scale: new THREE.Vector3().setFromMatrixScale(b.mesh.matrix).toArray() }));
-state.text = text;
+state.text = text; state.openRing = (i, to = 'tools') => { hold(i); setRing(to); };
 
 dressKeys(document); setTeam(state.team); setTab(state.tab); show(Object.hasOwn(TEMPLATES, q.get('ship')) ? q.get('ship') : 'heron');
 engine.start();
@@ -427,7 +430,7 @@ engine.start();
     await step(0.1, 'Loading the hull\'s texture…'); const m = await loadGlb(shipFiles('orb-cruiser').model); let mat = null; await squeeze(m); m.traverse((o) => { if (o.isMesh) mat ??= o.material; });
     await step(0.6, 'Building the parts…'); mat.envMap = around.get('room', () => new RoomEnvironment(), 0.02); mat.envMapIntensity = 0.45;
     SKIN.plain = dress(mat, false); SKIN.held = dress(mat.clone(), true); SKIN.tap = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    show(state.id); await step(1, 'Ready'); $('load').hidden = true; state.ready = true; showAll(); if (q.has('fly') && state.tab === 'test') $('fly').click(); else tip();
+    show(state.id); await step(1, 'Ready'); $('load').hidden = true; state.ready = true; if (state.tab !== 'build') setTab(state.tab); showAll(); if (q.has('fly') && state.tab === 'test') TRY.fly(); else tip();
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not load the ship's texture: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();
 </script>

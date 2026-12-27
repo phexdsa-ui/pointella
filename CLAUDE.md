@@ -54,7 +54,7 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
-- Viewer pages (ships, characters, talking frame, Face tool) and the start page: controls
+- Viewer pages (ships, characters, talking frame, Face tool, the two designers) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html`, a new one gets a line there.
@@ -89,6 +89,10 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
 When Phex says "Pointella style", that is brand.md plus the pieces each
 project built on it: the table "Where Pointella style lives, per project" in
 brand.md says where they are. A new project's pieces get a row there.
+A tool's options never stand in rows of buttons (Phex: "that button stufd is
+horrible"): tools go on a ring round the thing in hand, what can be added on a
+shelf of pictures, what is there on a plan. That is a workshop, `ui/workshop.js`
+(docs/ui-patterns.md, "A workshop"); a new tool page starts from it.
 How the controls are built and how to add one (the layers, the shapes:
 disc, arc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
 `.lms-arc`): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
