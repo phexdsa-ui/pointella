@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: studio file test</title>
+<!-- The file the galaxy, star system and interior tools save (src/studio/file.js, docs/studio.md). -->
+<style>body { margin: 8px; background: #000; color: #cde; } #out { font: 12px monospace; white-space: pre-wrap; }</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { FORM, TOOLS, finding, open, slug, wrap, write } from '../src/studio/file.js';
+const t = createChecks(document.getElementById('out')), { check } = t, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const one = wrap('interior', { rooms: [1] }, { title: 'My <b>Home</b>', base: { from: 'home' } });
+check('a file says what it is, its version, its id and its title', one.kind === 'pointella-interior' && one.form === FORM && one.id === 'my-home' && one.title === 'My Home' && one.base.from === 'home', JSON.stringify(one));
+for (const tool of TOOLS) { const o = open(write(wrap(tool, { a: tool }, { title: 'X' })), tool); check(`${tool}: saved and opened, the same`, !o.error && o.content.a === tool && o.file.id === 'x', o.error); }
+const o = open({ ...one, notes: 'by hand', links: ['a'] }, 'interior'), again = wrap('interior', { rooms: [2] }, { title: 'New name' }, o.file);
+check('keys a tool does not know stay, in the file saved again too', again.notes === 'by hand' && same(again.links, ['a']) && same(again.interior, { rooms: [2] }));
+check('a new title does not change the id: other files point to it', again.id === one.id && again.title === 'New name' && again.base.from === 'home');
+check('a story can be taken out', !('story' in wrap('interior', {}, { story: '' }, { ...one, story: 'old' })));
+for (const [name, x] of [['no JSON', 'hello'], ['a list', '[]'], ['nothing', 'null'], ['a ship', '{"kind":"pointella-ship","parts":[]}'], ['another tool\'s', write(wrap('galaxy', {}, {}))], ['a newer version', { ...one, form: FORM + 1 }], ['no version', { ...one, form: undefined }], ['an empty one', { ...one, interior: null }]]) { const r = open(x, 'interior'); check(`refused, with a reason: ${name}`, r.error?.length > 10 && !r.file); }
+check('a slug is short and plain', slug('  Größe & Co! ') === 'grosse-co' && slug('') === 'untitled' && slug('x'.repeat(99)).length === 48, slug('  Größe & Co! '));
+check('a finding is wrong or worth a look', finding('wrong', 'a').how === 'wrong' && finding('anything', 'b', 3).how === 'look' && finding('look', 'b', 3).at === 3);
+t.done();
+</script>
