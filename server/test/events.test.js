@@ -98,7 +98,7 @@ test('through the lobby: only with a disk, the place checked, the Wing told, a m
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' }); bob.say({ t: 'wing', do: 'apply', id: 1 }); ann.say({ t: 'people' });
   ann.say({ t: 'wing', do: 'accept', who: ann.last('people').met[0].id });
   ann.say({ ...make, place: '512:488' }); assert.match(ann.last('no').why, /No such place/);
-  ann.say(make); assert.equal(ann.last('calendar').done, 'make'); assert.match(bob.last('calendar').list[0].place, /C00 · 512:488$/); assert.equal(bob.last('calendar').done, undefined);
-  bob.say({ t: 'calendar', do: 'answer', id: bob.last('calendar').list[0].id, a: 'yes' }); assert.deepEqual(ann.last('calendar').list[0].n, [2, 0, 0]);
+  ann.say(make); assert.equal(ann.last('calendar').done, 'make'); const own = (p) => p.last('calendar').list.find((e) => e.title === 'Hall night'); /* not the first in the list: late on a Sunday the week's own event starts before it */ assert.match(own(bob).place, /C00 · 512:488$/); assert.equal(bob.last('calendar').done, undefined);
+  bob.say({ t: 'calendar', do: 'answer', id: own(bob).id, a: 'yes' }); assert.deepEqual(own(ann).n, [2, 0, 0]);
   clock += HOUR; lobby.step(6); assert.equal(bob.last('mail').got.starts, 'Hall night');
 });
