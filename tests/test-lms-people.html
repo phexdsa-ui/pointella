@@ -36,7 +36,7 @@ class FakeSocket {
 }
 let last = performance.now();
 const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
-const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && el.checkVisibility();   // not in a folded part either
 
 let frame = null, w, d, $, q, L;
 async function open(query) {
@@ -82,7 +82,8 @@ try {
   check('the start screen has the key', await until(() => vis($('netPlayer')), 5000));
   await until(() => w.localStorage.getItem(KEY), 5000);
   check('a stranger so far', w.localStorage.getItem(KEY) !== token);
-  await tap($('netPlayer')); await until(() => vis(q('.pp-in-code')), 3000);
+  await tap($('netPlayer')); await until(() => vis(q('.pp-f-have summary')), 3000);
+  check('codes are folded away until tapped', !vis(q('.pp-in-code'))); await tap(q('.pp-f-have summary')); await until(() => vis(q('.pp-in-code')), 2000);
   q('.pp-in-code').value = 'abc'; await tap(q('.pp-use'));
   check('a short code is told at once', /16 letters/.test(q('.pp-say').textContent));
   q('.pp-in-code').value = first; await tap(q('.pp-use')); await tap(q('.pp-use'));

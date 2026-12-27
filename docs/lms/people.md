@@ -27,7 +27,7 @@ code, and Google's number for the account if one is connected. Others see "Ann #
 
 ## The recovery code
 
-On the Player disc round your frame, and under your name on the start screen ("Recovery code").
+On the You page, folded under "Recovery code": the Player disc round your frame, or the key on your faction's picture on the start screen.
 
 - 16 letters and numbers without look-alikes, in four groups. The server shows it once and keeps only its hash.
 - A new code ends the one before; it asks for a second tap.

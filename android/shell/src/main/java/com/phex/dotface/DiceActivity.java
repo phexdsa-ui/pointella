@@ -88,8 +88,10 @@ public class DiceActivity extends Activity {
                 tellHole();
                 tellUpdate();
                 tellStep();
+                tellSignIn();
             }
         });
+        if (saved == null) takeLink(getIntent());
         web.addJavascriptInterface(new Bridge(), "Android");
         bridges(web);
         // a file field (<input type=file>): Android's own picker; without this the field does nothing in a WebView
@@ -234,6 +236,26 @@ public class DiceActivity extends Activity {
         web.evaluateJavascript(hole, null);
     }
 
+    private String signIn; // the number the sign-in page sent along (SignInLink), as a script for the page
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeLink(intent);
+    }
+
+    private void takeLink(Intent intent) {
+        String script = SignInLink.script(intent == null ? null : intent.getDataString());
+        if (script == null) return;
+        signIn = script;
+        tellSignIn();
+    }
+
+    private void tellSignIn() {
+        if (!loaded || signIn == null || web == null) return;
+        web.evaluateJavascript(signIn, null);
+        signIn = null;
+    }
+
     /** The page shows its update pill (games/dice.html, diceUpdate) once both are there. */
     private void tellUpdate() {
         if (!loaded || update == null || web == null) return;
@@ -267,6 +289,12 @@ public class DiceActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void openOutside(String url) {
             main.post(() -> WebAssets.openOutside(DiceActivity.this, url));
+        }
+
+        /** Can the sign-in page in the browser open this app again (SignInLink)? Only an app whose manifest takes the link. */
+        @JavascriptInterface public boolean signInLink() {
+            return new Intent(Intent.ACTION_VIEW, Uri.parse(SignInLink.TRY)).addCategory(Intent.CATEGORY_BROWSABLE)
+                    .setPackage(getPackageName()).resolveActivity(getPackageManager()) != null;
         }
 
         @JavascriptInterface public void close() { main.post(DiceActivity.this::finish); }

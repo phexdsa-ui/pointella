@@ -11,6 +11,7 @@
 //   pv.me(m)              the server's 'me': { kept, id, no, name, code } (kept false: this server keeps no players)
 //   pv.code(text)         the new recovery code: shown until the page closes, the server does not know it any more
 //   pv.google(m)          the server's 'google' (docs/lms/google.md): { waiting } or { found: { name, no }, saved }
+//   pv.signed(code)       the app was opened again from the sign-in page, with its number; pv.arrived(): connected (again)
 //   onGoogle(ticket)      opens the sign-in page in the browser; false: it could not
 //   pv.take(m)            the server's 'people': { kept, friends, asks, sent, blocked, met, hide, said, done }
 //   pv.took(m)            its 'person': { who, person }
@@ -65,25 +66,30 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     <p class="pp-off" hidden>This server keeps no players right now. Your game stays on this phone.</p>
     <div class="pp-kept" hidden>
       <div class="pp-card"><b class="pp-name"></b><span class="pp-no"></span><button class="pt-key pp-copyme" data-ic="copy" title="Copy your name and number"><span>Copy</span></button></div>
+      <p class="pp-safe"></p>
       <div class="pp-google" hidden>
-        <h3>Google</h3>
         <p class="pp-about pp-g-text"></p>
         <div class="pp-row pp-g-type" hidden><input class="pp-g-code" maxlength="7" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" placeholder="123 456" aria-label="The number from the browser"><button class="pt-btn pp-g-ok">OK</button></div>
-        <div class="pp-keys"><button class="pt-btn pp-g-go"></button><button class="pt-btn pp-g-save" hidden>Make a recovery code first</button><button class="pt-btn pp-g-stay" hidden></button></div>
+        <button class="pt-btn primary pp-g-go"></button><button class="pt-btn pp-g-save" hidden>Make a recovery code first</button><button class="pt-btn pp-g-stay" hidden></button>
       </div>
-      <h3>Recovery code</h3>
-      <p class="pp-about">Write it down. On a new phone it brings back your team, bank, Wing and looks. Whoever has the code can play as you.</p>
-      <div class="pp-codebox" hidden><b class="pp-code"></b><button class="pt-key pp-copycode" data-ic="copy" title="Copy the code"><span>Copy</span></button></div>
-      <button class="pt-btn pp-new"></button>
-      <h3>Have a code?</h3>
-      <p class="pp-about">Then this phone plays as that person. Who you are here now is left behind.</p>
-      <div class="pp-row"><input class="pp-in-code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code"><button class="pt-btn pp-use">Use it</button></div>
-      <h3>Lost a phone?</h3>
-      <p class="pp-about">Every other phone and browser that plays as you is signed out. This one stays.</p>
-      <button class="pt-btn pp-others">Sign out my other phones</button>
-      <h3>What is kept of you</h3>
-      <p class="pp-about">On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, and your answers to events. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
-      <button class="pt-btn pp-erase">Delete my data</button>
+      <details class="pp-fold pp-f-code"><summary>Recovery code<small></small></summary>
+        <p class="pp-about">Write it down. On a new phone it brings back your team, bank, Wing and looks. Whoever has the code can play as you.</p>
+        <div class="pp-codebox" hidden><b class="pp-code"></b><button class="pt-key pp-copycode" data-ic="copy" title="Copy the code"><span>Copy</span></button></div>
+        <button class="pt-btn pp-new"></button>
+      </details>
+      <details class="pp-fold pp-f-have"><summary>I have a code</summary>
+        <p class="pp-about">Then this phone plays as that person. Who you are here now is left behind.</p>
+        <div class="pp-row"><input class="pp-in-code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code"><button class="pt-btn pp-use">Use it</button></div>
+      </details>
+      <details class="pp-fold pp-f-phones"><summary>Phones and Google</summary>
+        <p class="pp-about">Lost a phone? Every other phone and browser that plays as you is signed out. This one stays.</p>
+        <button class="pt-btn pp-others">Sign out my other phones</button>
+        <button class="pt-btn pp-g-off" hidden>Disconnect Google</button>
+      </details>
+      <details class="pp-fold pp-f-kept"><summary>What is kept of you</summary>
+        <p class="pp-about">On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, and your answers to events. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <button class="pt-btn pp-erase">Delete my data</button>
+      </details>
     </div>
   </div>
   <p class="pp-say" role="status"></p></div>`;
@@ -108,32 +114,41 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   // ---------- Google (docs/lms/google.md) ----------
   const HANDED = 'lms.google', memory = () => { try { return doc.defaultView.localStorage; } catch { return null; } };
   let ticket = '', found = null;   // ticket: of the sign-in under way; found: the Google account plays as somebody else, { name, no, saved }
+  let link = '', sent = false, shown = false;   // sent: a number went to the server, the next answer says how it went; link: the number that came back with the app's link; shown: the code part was opened for a server without Google
   function paintGoogle() {
-    const G = me.google, typing = !!G && !found && (G.waiting || (!!ticket && !G.linked)), go = $('.pp-g-go');
+    const G = me.google, typing = !!G && !found && (G.waiting || !!ticket), go = $('.pp-g-go'), safe = $('.pp-safe');
+    safe.dataset.safe = G?.linked ? 'google' : me.code ? 'code' : 'no';
+    safe.textContent = G?.linked ? 'Saved with Google. Sign in with the same account on any phone or browser, and you are this player there too.'
+      : me.code ? 'Saved with your recovery code.' : `Not saved yet. Lose this phone, and ${me.name} is gone.`;
+    $('.pp-f-code small').textContent = me.code ? 'You have one' : ''; $('.pp-g-off').hidden = !G?.linked;
+    if (!G && !shown) { shown = true; $('.pp-f-code').open = true; }
     $('.pp-google').hidden = !G; if (!G) return;
-    $('.pp-g-text').textContent = found ? `This Google account already plays as ${found.name} #${found.no}. Here you are ${me.name} #${me.no}.${found.saved || me.code ? '' : ` ${me.name} is not saved anywhere: without a recovery code nobody can play as ${me.name} again.`}`
-      : typing ? 'Sign in on the page in your browser. It shows a number at the end: type it here.'
-        : G.linked ? 'Connected. Sign in with the same Google account on another phone or browser, and you are this player there too.'
-          : 'Connect your Google account once. Then you are the same player on every phone and browser, and losing a phone loses nothing. Played before? Sign in here to come back.';
-    $('.pp-g-type').hidden = !typing;
-    go.textContent = found ? `Play as ${found.name}` : typing ? 'Start again' : G.linked ? 'Disconnect Google' : 'Continue with Google';
-    $('.pp-g-save').hidden = !found || found.saved || me.code; $('.pp-g-stay').hidden = !found; $('.pp-g-stay').textContent = `Stay ${me.name}`;
+    const words = $('.pp-g-text'), stay = $('.pp-g-stay');
+    words.textContent = found?.neu ? `Nobody plays with this Google account yet. Start a new player with it? ${me.name} stays safe with the other one.`
+      : found ? `This Google account already plays as ${found.name} #${found.no}. Here you are ${me.name} #${me.no}.${found.saved || me.code ? '' : ` Without a recovery code nobody can play as ${me.name} again.`}`
+        : typing ? `${G.linked ? 'Pick your other Google account' : 'Sign in'} on the page in your browser, then come back here. Does it show a number? Type it:`
+          : 'One tap, and you are the same player on every phone. Played before? Sign in to come back.';
+    words.hidden = G.linked && !found && !typing; $('.pp-g-type').hidden = !typing;
+    go.textContent = found?.neu ? 'Start a new player' : found ? `Play as ${found.name}` : typing ? 'Start again' : G.linked ? 'Switch player' : 'Continue with Google';
+    go.classList.toggle('primary', !!found || (!typing && !G.linked));
+    $('.pp-g-save').hidden = !found || found.saved || me.code; stay.hidden = !found && !(typing && G.linked); stay.textContent = `Stay ${me.name}`;
   }
-  const typed = () => { const code = $('.pp-g-code').value.replace(/\D/g, ''); if (code.length !== 6) { say('The number has six digits'); return; } say(''); ask({ t: 'google', do: 'code', code }); };
+  const typed = () => { const code = $('.pp-g-code').value.replace(/\D/g, ''); if (code.length !== 6) { say('The number has six digits'); return; } say(''); sendNumber(code); };
+  function sendNumber(code) { sent = true; ask({ t: 'google', do: 'code', code }); }
   // in a browser the sign-in page leaves the number where only this site can read it: nobody has to type
   function handed() {
     let x = null; try { x = JSON.parse(memory()?.getItem(HANDED) ?? 'null'); } catch { /* not ours */ }
     if (!ticket || x?.ticket !== ticket) return;
-    memory().removeItem(HANDED); ask({ t: 'google', do: 'code', code: x.code });
+    memory().removeItem(HANDED); sendNumber(x.code);
   }
   doc.defaultView.addEventListener('storage', (e) => { if (e.key === HANDED) handed(); });
   $('.pp-g-go').addEventListener('click', () => {
-    if (found) { ask({ t: 'google', do: 'take' }); return; }
-    if (me.google.linked) { twice('g-off', me.code ? 'Your Google account will not open this player any more. Tap again to disconnect' : 'You have no recovery code: without Google only this phone can play as you. Tap again to disconnect', () => ask({ t: 'google', do: 'off' })); return; }
+    if (found) { ticket = ''; ask({ t: 'google', do: 'take' }); return; }
     const t = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
     if (ask({ t: 'google', do: 'start', ticket: t }) === false) return;
     ticket = t; me.google.waiting = false; $('.pp-g-code').value = ''; say(onGoogle(t) === false ? 'The browser did not open: allow new windows for this page' : ''); paintGoogle();
   });
+  $('.pp-g-off').addEventListener('click', () => twice('g-off', me.code ? 'Your Google account will not open this player any more. Tap again to disconnect' : 'You have no recovery code: without Google only this phone can play as you. Tap again to disconnect', () => ask({ t: 'google', do: 'off' })));
   $('.pp-g-ok').addEventListener('click', typed);
   $('.pp-g-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') typed(); });
   $('.pp-g-save').addEventListener('click', () => ask({ t: 'code' }));
@@ -283,11 +298,17 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     get asks() { return state.asks.length; },
     me(m) {
       const joined = !!m.google?.linked && !!me?.google && !me.google.linked;
-      me = m; kept = !!m.kept; if (m.google?.linked) { found = null; ticket = ''; } paint();
-      if (joined && !el.hidden) { sure = ''; say('Google is connected'); }
+      const same = sent && !joined && !!m.google?.linked && !m.google.waiting;   // switching, with the account this player has
+      me = m; kept = !!m.kept; if (joined || same) { found = null; ticket = ''; } sent = false; paint();
+      if (same && !el.hidden) say(`That is ${m.name}'s own Google account: pick another one to switch`);
+      if (joined && !el.hidden) { sure = ''; say(`Done: ${m.name} is safe`); }
+      if (link && m.google) { const code = link; link = ''; if (m.google.waiting) sendNumber(code); }
     },
+    // back from the browser with the number (the app's link): sent as soon as the server knows us again
+    signed(code) { link = String(code); if (el.hidden) api.open('you'); else { show('you'); ask({ t: 'me' }); } },
+    arrived() { if (link) ask({ t: 'me' }); },
     google(m) {
-      if (m.found) found = { ...m.found, saved: m.saved }; else if (me?.google) { me.google.waiting = true; handed(); }
+      if (m.found !== undefined) { sent = false; found = { ...(m.found ?? { neu: true }), saved: m.saved }; } else if (me?.google) { me.google.waiting = true; handed(); }
       say(''); if (me?.kept) paintGoogle();
     },
     take(m) {
@@ -302,7 +323,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     },
     took(m) { if (one?.who !== m.who) return; one.p = m.person; one.gone = !m.person; drawOne(); },
     person(who, name = '') { if (el.hidden) api.open('friends'); one = { who, name, p: null }; $('.pp-one').replaceChildren(); drawOne(); show('one'); ask({ t: 'people', do: 'look', who }); },
-    code(text) { $('.pp-code').textContent = text; $('.pp-codebox').hidden = false; me = { ...me, code: true }; paint(); say(''); },
+    code(text) { $('.pp-code').textContent = text; $('.pp-codebox').hidden = false; $('.pp-f-code').open = true; me = { ...me, code: true }; paint(); say(''); },
     open(t = 'mail') {
       el.hidden = false; show(t); paint(); lists(); mails(); ask({ t: 'me' }); ask({ t: 'people' }); ask({ t: 'mail' }); ask({ t: 'calendar' });
       clearInterval(timer); clearInterval(clock); clock = setInterval(dates.tick, 1000); timer = setInterval(() => { if (tab === 'friends' || one) ask({ t: 'people' }); }, EVERY_MS);

@@ -94,7 +94,7 @@ test('one Google account a player, one player an account; disconnected, it is fr
   ann.say({ t: 'google', do: 'code', code: await signIn(lobby, ann, '111') });
   bob.say({ t: 'google', do: 'code', code: await signIn(lobby, bob, '222') });
   ann.say({ t: 'google', do: 'code', code: await signIn(lobby, ann, '333') });
-  assert.match(ann.last('no').why, /disconnect it first/);
+  assert.deepEqual(ann.last('google'), { t: 'google', found: null, saved: true }, 'Ann keeps hers: a second account is another player');
   bob.say({ t: 'google', do: 'code', code: await signIn(lobby, bob, '111') });
   assert.deepEqual([bob.last('google').found.name, bob.last('google').saved], ['Ann', true], 'never moved over to Bob, who is saved by his own');
   ann.say({ t: 'google', do: 'off' }); assert.equal(ann.last('me').google.linked, false);
@@ -172,4 +172,27 @@ test('the server hands our id to the page, and a server without a disk has no Go
     const s = await startServer({ port: 0, dataDir, galaxy: 0, log() {} }); t.after(() => s.close());
     assert.equal((await talk(s.port))?.client, client);
   }
+});
+
+test('the welcome says who you are to the server, for the start screen', async () => {
+  const lobby = createLobby({ seed: () => 5, disk: await openDisk(':memory:'), google: { client: CLIENT, verify } }), a = phone(lobby);
+  assert.deepEqual([a.last('welcome').who, a.last('welcome').google], [null, true], 'a visitor is not written down');
+  a.say({ t: 'me' }); const me = a.last('me'); a.close();
+  assert.deepEqual(phone(lobby, { token: a.token }).last('welcome').who, { name: me.name, no: me.no, code: false, google: false });
+});
+
+test('switching players: to the other account\'s player and back, or a new one with an account nobody plays with', async () => {
+  const { lobby } = await world(), a = named(lobby, 'Ann'), ann = a.token, no = a.last('me').no;
+  a.say({ t: 'google', do: 'code', code: await signIn(lobby, a, '111') });
+  a.say({ t: 'google', do: 'code', code: await signIn(lobby, a, '222') });
+  assert.equal(a.token, ann, 'nothing before the second tap');
+  a.say({ t: 'google', do: 'take' }); const second = a.token; a.close();
+  assert.notEqual(second, ann); assert.match(second, /^[0-9a-f]{32}$/);
+  const b = phone(lobby, { token: second }); b.say({ t: 'me' });
+  assert.deepEqual([b.last('me').google.linked, b.last('me').no === no], [true, false], 'a new player, connected from the start');
+  b.say({ t: 'google', do: 'code', code: await signIn(lobby, b, '222') });
+  assert.equal(b.last('me').google.waiting, false, 'its own account: nothing to do');
+  b.say({ t: 'google', do: 'code', code: await signIn(lobby, b, '111') });
+  assert.deepEqual(b.last('google').found, { name: 'Ann', no }); assert.equal(b.last('google').saved, true);
+  b.say({ t: 'google', do: 'take' }); assert.equal(b.token, ann, 'and back');
 });
