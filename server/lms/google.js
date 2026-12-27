@@ -9,7 +9,9 @@
 //     start { ticket }            the game made a ticket and opens games/lms-signin.html#<ticket> in the browser
 //     code { code }               the number that page shows: connects this player, or { found, saved } when the Google
 //                                 account already plays as somebody else
-//     take                        then: { token }, this phone plays as that person
+//                                 account already plays as somebody else, or { found: null } when this player has another account
+//                                 and nobody plays with this one (switching players)
+//     take                        then: { token }, this phone plays as that person, or as a new one with that account
 //     off                         disconnect
 //   signs.page(m, say)            the sign-in page asks: { ticket }, then { ticket, credential }
 //
@@ -35,6 +37,8 @@ export function createSignIn({ people, client, verify, tell = () => {}, now = ()
   function settle(token, t) {
     const owner = people.byGoogle(t.sub);
     if (owner && owner !== token) { const p = people.of(token), c = people.card(owner); t.right = true; return { found: { name: c.name, no: c.no }, saved: !!(p?.code || p?.google) }; }
+    const has = people.of(token)?.google;
+    if (!owner && has && has !== t.sub) { t.right = t.neu = true; return { found: null, saved: true }; }
     const r = people.bind(token, t.sub);
     drop(mine.get(token));
     return r.ok ? {} : { why: r.why };
@@ -56,7 +60,8 @@ export function createSignIn({ people, client, verify, tell = () => {}, now = ()
       const id = mine.get(token), t = live(id);
       if (!t?.code) return { why: OVER };
       if (m.do === 'take') {
-        const owner = t.right && people.byGoogle(t.sub);
+        let owner = t.right && people.byGoogle(t.sub);
+        if (!owner && t.neu) { owner = hex(16); people.bind(owner, t.sub); }   // a new player, with this account from the start
         if (!owner) return { why: OVER };
         drop(id); return { token: owner };
       }

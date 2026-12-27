@@ -22,6 +22,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Back from the Google sign-in page in the browser (SignInLink.java, docs/lms/google.md) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pointella-lms" android:host="signin" />
+            </intent-filter>
         </activity>
 
         <!-- Android's answer to an update's install (SelfUpdate): ask, or say why it failed. -->

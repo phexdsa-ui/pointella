@@ -925,6 +925,18 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people .pt-key { min-width: 44px; min-height: 44px; }
 #people .pp-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
 #people .pp-kept, #people .pp-google { display: flex; flex-direction: column; gap: 10px; }
+#people .pp-google .pt-btn { width: 100%; }
+#people .pp-safe { display: flex; align-items: baseline; gap: 10px; color: var(--ink); }
+#people .pp-safe::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mood-mint); box-shadow: 0 0 10px var(--mood-mint); }
+#people .pp-safe[data-safe="no"]::before { background: var(--mood-amber); box-shadow: 0 0 10px var(--mood-amber); }
+#people .pp-fold { flex: none; border-radius: var(--radius-md); background: var(--night-700); }
+#people .pp-fold summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; font: 500 16px/1.2 var(--font-text); cursor: pointer; list-style: none; }
+#people .pp-fold summary::-webkit-details-marker { display: none; }
+#people .pp-fold summary::after { content: ''; margin-left: auto; width: 14px; height: 14px; flex: none; background: radial-gradient(circle, var(--dot-soft) 1.6px, transparent 2px) 0 0 / 5px 5px; clip-path: polygon(0 20%, 100% 20%, 50% 90%); transition: transform .15s; }
+#people .pp-fold[open] summary::after { transform: rotate(180deg); }
+#people .pp-fold summary small { font-size: 13px; color: var(--mood-mint); }
+#people .pp-fold > :not(summary) { margin: 0 16px 14px; }
+#people .pp-fold > .pt-btn { width: calc(100% - 32px); }
 #people h3 { margin: 10px 0 0; font: 400 14px/1.1 var(--font-display); color: var(--dot-soft); }
 #people p { margin: 0; }
 #people .pp-about, #people .pp-no { color: var(--ink-muted); }

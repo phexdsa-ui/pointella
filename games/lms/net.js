@@ -59,6 +59,7 @@
 //   net.google(m)       signing in with Google (docs/lms/google.md): { do: 'start', ticket } | { do: 'code', code } | { do: 'take' } |
 //                       { do: 'off' }; onGoogle({ waiting }) the browser's page has a number to type, onGoogle({ found: { name, no },
 //                       saved }) that account plays as somebody else. 'take' ends in onRecovered, as a code does
+//   onWho(who, google)  at every connection: who = { name, no, code, google } as the server knows you, null: not yet; google: it has the sign-in
 //   net.others()        a new key for this phone, every other one is signed out; then onRecovered(name, true)
 //   net.people(m)       friends and the blacklist (docs/lms/friends.md): {} asks for the page, else { do, who, ... };
 //                       onPeople(state), onPerson({ who, person }); net.whos: Map(pid -> public id) of the people in your match
@@ -87,7 +88,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -153,7 +154,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     mailed: (m) => onMailed(m.to),
     erased() { net.close(); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
     recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name, !!m.others); },
-    welcome(m) { try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
+    welcome(m) { onWho(m.who ?? null, m.google === true); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
     copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
     want(m) {
