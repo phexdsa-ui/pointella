@@ -270,9 +270,10 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   side stands in stacks of five over each other, the camera starts further away, and from 1,200 ships on far flagships are light too. How fast
   it is, is up to the phone (**Phex**: "> 30 fps are more than sufficiant"): 38 fps with 4 x 100 fleets; 4 x 300 was at 6 fps before the
   rules got faster ([performance.md](performance.md), "Huge battles").
-- **Hit points** 1x to 30x, 10x at first (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"; 30x is a
+- **Hit points** 1x to 30x, 3x at first (**Phex**: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"; 30x is a
   choice): with 10x a duel lasted about 45 s, a skirmish 80 s, a battle 2 minutes. Since fleets fight to the last ship (2026-12-27,
-  [rules.md](rules.md)) equal sides take 3 to 12 minutes at 10x and a tenth of that at 1x; whether 10x stays the first setting is Phex's choice. Everybody hits that much softer (`g.testDmg`), so the
+  [rules.md](rules.md)) equal sides take 3 to 18 minutes at 10x, so it starts at 3x now (a choice, it was 10x): mostly one to
+  three minutes, up to six with ten fleets a side. Whoever has moved the slider keeps their own. Everybody hits that much softer (`g.testDmg`), so the
   rules are untouched and Darts still beat Lances and so on; the luck of when an effect falls counts less in a longer fight. The game
   itself keeps its own hit points. Kept on the device. From the game your side starts with your colour and ships.
 - **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "all factions means i.e. Orb +
