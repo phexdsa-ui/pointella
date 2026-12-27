@@ -37,4 +37,6 @@ So `MAX_SEATS` is 400 there (Render: 200).
 - **What the server keeps** ([lms/people.md](lms/people.md)): `/home/lms/data`, made by the first deploy that needs it,
   readable by `lms` only: `lms.db` and `backup/`, one a day, seven stay. No deploy touches it. To go back to a backup:
   stop the service, copy the backup over `lms.db` (and remove `lms.db-wal` and `lms.db-shm`), start it again.
+- `/health` says `"disk":true` when it keeps them; `false`: the disk did not open, the game runs on without. The Live run's log ends
+  with that answer and the server's own `[disk]` lines.
 - Every deploy also puts `server/lms.service` in place, so a change to how the server starts comes with a release.
