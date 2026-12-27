@@ -71,6 +71,7 @@ export const SHAPES = {
   more: I('Move round', 'Open the list', '▾ other systems', [['soft', (d) => d.l([[16, 36], [50, 70], [84, 36]], 11)], ['dot', (d) => d.c(50, 70, 8)]]),
   info: I('Move round', 'About it', 'ⓘ the sideboard', [['sky', (d) => d.o(50, 50, 38, 7)], ['ink', (d) => { d.r(44, 42, 12, 32); }], ['amber', (d) => d.c(50, 28, 7)]]),
   search: I('Move round', 'Find', 'find a system', [['soft', (d) => d.o(42, 42, 26, 8)], ['amber', (d) => d.l([[62, 62], [86, 86]], 12)], ['ink', (d) => d.c(34, 34, 6)]]),
+  lock: I('Move round', 'Locked', 'the camera of a fight stays yours', [['steel', (d) => d.a(50, 40, 20, -Math.PI, 0, 9)], ['amber', (d) => d.rr(20, 42, 60, 46, 10)], ['ink', (d) => { d.c(50, 60, 7); d.l([[50, 62], [50, 74]], 7); }]]),
   above: I('Move round', 'Flat', 'a fight straight from above', [['steel', (d) => d.l([[14, 14], [86, 14], [86, 86], [14, 86], [14, 14]], 7)], ['sky', (d) => { d.c(36, 38, 8); d.c(34, 64, 8); }], ['rose', (d) => { d.c(66, 34, 8); d.c(68, 60, 8); }]]),
   share: I('Move round', 'Share the link', '🔗', [['mint', (d) => { d.o(30, 64, 16, 8); d.o(70, 36, 16, 8); }], ['sky', (d) => d.l([[38, 56], [62, 44]], 8)]], { was: '🔗 emoji' }),
   // ---- fleet commands ----
@@ -274,6 +275,10 @@ export const SHAPES = {
   slow: I('Pages', 'Slow', 'at half the speed', [['soft', (d) => d.a(50, 62, 36, Math.PI, TAU, 9)], ['amber', (d) => { d.l([[50, 62], [28, 46]], 8); d.c(50, 62, 9); }]]),
   around: I('Pages', 'Around here', 'only this sound and what is next to it', [['amber', (d) => d.rr(38, 24, 24, 52, 8)], ['sky', (d) => { d.l([[24, 18], [10, 18], [10, 82], [24, 82]], 8); d.l([[76, 18], [90, 18], [90, 82], [76, 82]], 8); }]]),
   split: I('Pages', 'Split', 'one block becomes two', [['sky', (d) => d.rr(6, 28, 34, 44, 8)], ['amber', (d) => d.rr(60, 28, 34, 44, 8)], ['ink', (d) => { d.c(50, 16, 5); d.c(50, 39, 5); d.c(50, 61, 5); d.c(50, 84, 5); }]]),
+  pause: I('Pages', 'Pause', 'the battle stands still', [['amber', (d) => d.rr(24, 18, 18, 64, 7)], ['sky', (d) => d.rr(58, 18, 18, 64, 7)]]),
+  from: I('Pages', 'Start', 'a shot starts here', [['mint', (d) => d.rr(14, 14, 13, 72, 6)], ['sky', (d) => { d.l([[42, 50], [84, 50]], 10); d.l([[66, 30], [86, 50], [66, 70]], 10); }]]),
+  till: I('Pages', 'End', 'a shot ends here', [['coral', (d) => d.rr(73, 14, 13, 72, 6)], ['sky', (d) => { d.l([[14, 50], [56, 50]], 10); d.l([[38, 30], [58, 50], [38, 70]], 10); }]]),
+  plus: I('Pages', 'New', 'an empty one', [['mint', (d) => { d.l([[50, 18], [50, 82]], 12); d.l([[18, 50], [82, 50]], 12); }], ['ink', (d) => d.c(50, 50, 7)]]),
   takeout: I('Pages', 'Remove', 'a block goes', [['steel', (d) => { d.rr(4, 34, 22, 32, 6); d.rr(74, 34, 22, 32, 6); }], ['coral', (d) => { d.l([[38, 38], [62, 62]], 9); d.l([[62, 38], [38, 62]], 9); }]]),
   mouth: I('Pages', 'Mouth', 'the mouth (the Face tool)', [['rose', (d) => d.e(50, 52, 42, 26, 0)], ['ink', (d) => d.r(26, 38, 48, 10)], ['coral', (d) => d.e(50, 64, 18, 8, 0)]]),
   reset: I('Pages', 'Reset', 'back to how it was', [['peri', (d) => d.a(50, 52, 32, -1.1, 3.9, 9)], ['amber', (d) => d.arrow(64, 20, 0.5, 18)], ['ink', (d) => d.c(50, 52, 8)]]),

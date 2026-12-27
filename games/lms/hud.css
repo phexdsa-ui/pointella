@@ -804,8 +804,8 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #bfring .mid { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; cursor: pointer; }
 #bfring .mid canvas.di { width: 28px; height: 28px; }
 #bfring .sum { position: absolute; left: 0; top: 20px; transform: translateX(-50%); display: flex; gap: 7px; white-space: nowrap; font: 400 13px/1 var(--font-display); text-shadow: 0 0 4px #05070f, 0 0 4px #05070f; pointer-events: none; }
-#bfring .sum b, #fight .fp-sides b { font-weight: 400; display: inline-flex; align-items: center; gap: 4px; }
-#bfring .sum .ti, #fight .fp-sides .ti { width: 16px; height: 16px; }
+#bfring .sum b { font-weight: 400; display: inline-flex; align-items: center; gap: 4px; }
+#bfring .sum .ti { width: 16px; height: 16px; }
 #fight { position: fixed; inset: 0; z-index: 20; background: var(--night-900); color: var(--ink); overflow: hidden; }
 #fight[hidden], #fight [hidden] { display: none !important; }
 #fight .fp-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
@@ -814,9 +814,14 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-name { flex: 1; min-width: 0; font: 400 17px/1.1 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 6px #000; }
 #fight .fp-close, #fight .fp-full { width: 44px; height: 44px; flex: none; }
 #fight .fp-close canvas.di, #fight .fp-full canvas.di { width: 24px; height: 24px; }
-#fight .fp-score { position: absolute; left: 50%; top: calc(max(8px, var(--in-t)) + 50px); transform: translateX(-50%); width: min(340px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-#fight .fp-bar { display: block; width: 100%; height: 5px; border-radius: 3px; }
-#fight .fp-sides { display: flex; gap: 16px; font: 400 14px/1 var(--font-display); text-shadow: 0 1px 6px #000; }
+#fight .fp-score { position: absolute; left: 50%; top: calc(max(8px, var(--in-t)) + 50px); transform: translateX(-50%); width: min(380px, calc(100% - 16px)); pointer-events: none; }
+/* the rings at the top (fight-rings.js): bright who fights, dim who has left, dark the lost */
+#fight .fp-rings { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); width: 100%; }
+#fight .fp-ring { --c: var(--dot); display: grid; justify-items: center; gap: 9px; text-shadow: 0 0 4px #000, 0 1px 3px #000; } #fight .fp-ring.gone { opacity: .5; }
+#fight .fp-ring .d { position: relative; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(closest-side, rgba(10, 14, 31, .92) 83%, transparent 84.5%), conic-gradient(var(--c) 0 var(--p), color-mix(in srgb, var(--c) 38%, var(--night-800)) var(--p) var(--q), rgba(120, 132, 170, .25) var(--q)); }
+#fight .fp-ring img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: contain; border-radius: 50%; filter: brightness(1.7); } #fight .fp-ring .m { position: absolute; inset: 22%; } #fight .fp-ring .m canvas { width: 100%; height: 100%; } #fight .fp-ring [hidden] { display: none; }
+#fight .fp-ring b { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 2px 7px 3px; border-radius: 10px; border: 1.5px solid var(--c); background: var(--night-800); color: var(--c); font: 400 14px/1 var(--font-display); }
+#fight .fp-ring .ty { display: flex; justify-content: center; gap: 4px; } #fight .fp-ring .ty span { display: grid; justify-items: center; gap: 2px; min-width: 21px; } #fight .fp-ring .ty .ti { width: 18px; height: 18px; } #fight .fp-ring .ty small { font: 400 12px/1 var(--font-display); } #fight .fp-ring .ty .none { opacity: .35; }
 #fight .pt-disc { position: relative; background: rgba(18, 24, 48, .82); pointer-events: auto; }
 #fight .pt-disc[disabled] { opacity: .4; }
 #fight .fp-keys { position: absolute; left: 0; right: 0; bottom: calc(max(8px, var(--in-b)) + 18px); display: flex; justify-content: center; gap: 26px; pointer-events: none; }
@@ -855,10 +860,17 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-names span.aim { padding: 2px 8px; border-radius: 12px; background: rgba(18, 24, 48, .6); box-shadow: 0 0 0 1.5px var(--bad); }   /* and whom it shoots at */
 #fight .fp-fl.on .d { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 /* straight from above, like the map: at the left, over the keys; not over the result or the simulator's sliders */
-#fight .fp-flat, #fight .fp-hide { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 104px); width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-hide { bottom: calc(max(8px, var(--in-b)) + 176px); } #fight .fp-flat canvas.di, #fight .fp-hide canvas.di { width: 28px; height: 28px; }
-#fight .fp-flat.lit, #fight .fp-full.lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #fight.boarded .fp-flat, #fight.prized .fp-flat, #fight.dials .fp-flat, #fight .fp-end:not([hidden], [data-quiet]) ~ .fp-hide, #fight.dials .fp-hide { display: none; }
-@media (max-height: 480px) { #fight .fp-flat { bottom: calc(max(8px, var(--in-b)) + 20px); } }
-@media (max-height: 620px) { #fight .fp-hide { left: calc(max(8px, var(--in-l)) + 60px); bottom: calc(max(8px, var(--in-b)) + 104px); } }   /* beside Flat: over it are the things you can use */
+#fight .fp-view, #fight .fp-hide { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 104px); width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-hide { bottom: calc(max(8px, var(--in-b)) + 176px); } #fight .fp-view canvas.di, #fight .fp-hide canvas.di { width: 28px; height: 28px; }
+#fight .fp-full.lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); } #fight.boarded .fp-view, #fight.prized .fp-view, #fight.dials .fp-view, #fight .fp-end:not([hidden], [data-quiet]) ~ .fp-hide, #fight.dials .fp-hide { display: none; }
+#fight .fp-view small { position: absolute; right: -3px; top: -5px; min-width: 18px; box-sizing: border-box; padding: 3px 4px; border-radius: 9px; background: var(--dot); color: var(--on-dot); text-align: center; font: 400 11px/1 var(--font-display); } #fight .fp-view small:empty { display: none; }
+/* its choice, in a row beside it; the card of the fleet you follow has the same place */
+#fight .fp-views { position: absolute; left: calc(max(8px, var(--in-l)) + 64px); bottom: calc(max(8px, var(--in-b)) + 104px); display: flex; gap: clamp(8px, 3vw, 16px); padding: 0; } #fight .fp-views[hidden], #fight .fp-card[hidden] { display: none; } #fight .fp-views .pt-disc { width: 48px; height: 48px; display: grid; place-items: center; } #fight .fp-views canvas.di { width: 28px; height: 28px; } #fight .fp-views .lit { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
+#fight .fp-card { position: absolute; left: calc(max(8px, var(--in-l)) + 64px); bottom: calc(max(8px, var(--in-b)) + 104px); max-width: calc(100% - 150px); box-sizing: border-box; height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 16px 0 9px; border-radius: 24px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .78); font: 500 12px/1.2 var(--font-text); pointer-events: none; } #fight .fp-card .ti { width: 28px; height: 28px; flex: none; } #fight .fp-card span { min-width: 0; } #fight .fp-card b, #fight .fp-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #fight .fp-card b { font: 400 14px/1.25 var(--font-display); color: var(--c); } #fight .fp-card small { font-size: 12px; color: var(--ink-muted); }
+#fight:not(:has(.fp-fl)) .fp-card { max-width: calc(100% - 84px); }   /* no fleets at the right */
+#fight.viewing .fp-end { visibility: hidden; } #fight.boarded .fp-views, #fight.prized .fp-views, #fight.dials .fp-views, #fight.dials .fp-card { display: none; }
+@media (max-height: 480px) { #fight .fp-view { bottom: calc(max(8px, var(--in-b)) + 20px); } }
+@media (max-height: 620px) and (min-height: 481px) { #fight .fp-views, #fight .fp-card { bottom: calc(max(8px, var(--in-b)) + 176px); } }
+@media (max-height: 620px) { #fight .fp-hide { left: calc(max(8px, var(--in-l)) + 60px); bottom: calc(max(8px, var(--in-b)) + 104px); } }   /* beside the camera's key: over it are the things you can use */
 @media (max-height: 480px) { #fight .fp-hide { bottom: calc(max(8px, var(--in-b)) + 20px); } }
 /* Hide: only the battle, and a faint eye where the key was */
 #fight.bare > :not(.fp-3d, .fp-hide) { visibility: hidden; } #fight.bare > :not(.fp-3d, .fp-hide) * { visibility: hidden; pointer-events: none; }
@@ -867,12 +879,13 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-wait { top: 48%; color: var(--ink-muted); }
 #fight .fp-end { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 180px); bottom: calc(max(8px, var(--in-b)) + 92px); font-size: 24px; }
 /* your fleets are gone, the enemy is not: under the score, clear of the fleets and the keys */
-#fight .fp-end[data-quiet] { bottom: auto; top: calc(max(8px, var(--in-t)) + 94px); font-size: 19px; max-width: calc(100% - 24px); }
-@media (max-height: 480px) { #fight .fp-end[data-quiet] { top: calc(max(8px, var(--in-t)) + 48px); } }
+#fight .fp-end[data-quiet] { bottom: auto; top: calc(max(8px, var(--in-t)) + 166px); font-size: 19px; max-width: calc(100% - 24px); }
+@media (max-height: 680px) and (min-height: 481px) { #fight:has(.fp-end[data-quiet]:not([hidden])) .fp-ring .ty { display: none; } #fight .fp-end[data-quiet] { top: calc(max(8px, var(--in-t)) + 116px); font-size: 17px; } #fight .fp-end[data-quiet] small { margin-top: 3px; } }   /* the fleets at the right begin right under it */
+@media (max-height: 480px) { #fight .fp-end[data-quiet] { top: calc(max(8px, var(--in-t)) + 98px); max-width: calc(100% - 380px); } }
 /* a monster beaten: its treasure is the prize, so it has the screen */
 #fight .fp-prize { display: block; margin: 0 auto 6px; width: min(300px, 80vw); height: min(210px, 34vh); -webkit-mask: radial-gradient(closest-side, #000 70%, transparent); mask: radial-gradient(closest-side, #000 70%, transparent); }
 #fight.prized .fp-end { bottom: auto; top: 46%; transform: translate(-50%, -50%); max-width: calc(100% - 32px); font-size: 28px; } #fight.prized .fp-side, #fight.prized .fp-names { display: none; }
-@media (max-height: 480px) { #fight .fp-score { top: calc(max(8px, var(--in-t)) + 8px); width: min(300px, 36%); } #fight .fp-name { flex: none; max-width: 24%; } #fight .fp-full, #fight .fp-full[hidden] + .fp-close { margin-left: auto; } }
+@media (max-height: 480px) { #fight .fp-ring .d { width: 44px; height: 44px; } #fight .fp-ring { gap: 8px; } #fight .fp-rings { max-width: 380px; margin: 0 auto; } #fight .fp-ring .ty { gap: 2px; } #fight .fp-score { top: max(4px, var(--in-t)); width: 44%; } #fight .fp-name { flex: none; max-width: calc(27% - 52px); font-size: 14px; white-space: normal; } #fight .fp-full, #fight .fp-full[hidden] + .fp-close { margin-left: auto; } }
 body[data-fight] #hud { z-index: 21; }
 body[data-fight] #hud, body[data-fight] #avatar, body[data-fight] #cams, body[data-fight] #asks, body[data-fight] #chatBar, body[data-fight] #tracks, body[data-fight] #edge { visibility: hidden; }
 body[data-fight] #hud #hint, body[data-fight] #hud #hint * { visibility: visible; }

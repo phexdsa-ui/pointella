@@ -14,10 +14,10 @@ val copyWeb by tasks.registering(Sync::class) {
                 "ui/brand.css", "ui/brand.js", "ui/fps.js", "ui/fresh.js", "media/fonts/*.ttf", "media/sounds/*.mp3")
         // the game's rules, the 3D view of a fight and what they load; tests/check-lists.mjs says when one is missing
         include("games/lms/ancients.js", "games/lms/battle-fx.js", "games/lms/build.js", "games/lms/economy.js", "games/lms/fight-3d.js", "games/lms/fight-camera.js", "games/lms/fight-extra.js", "games/lms/fight-sound.js", "games/lms/fight-fx.js", "games/lms/fight-groups.js",
-                "games/lms/fight-page.js", "games/lms/fights.js", "games/lms/fleet-state.js", "games/lms/fleets.js", "games/lms/fullscreen.js", "games/lms/galaxy.js",
+                "games/lms/fight-page.js", "games/lms/fight-rings.js", "games/lms/fights.js", "games/lms/fleet-state.js", "games/lms/fleets.js", "games/lms/fullscreen.js", "games/lms/galaxy.js",
                 "games/lms/gauges.js", "games/lms/hud.css", "games/lms/hud.js", "games/lms/icons.js", "games/lms/looks.js", "games/lms/mercs.js",
                 "games/lms/monsters.js", "games/lms/pirates.js", "games/lms/places.js", "games/lms/rift.js", "games/lms/ring.js",
-                "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
+                "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/shots.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
                 "games/lms/walls.js", "games/lms/war.js", "games/lms/zones.js", "src/beasts/beasts.js", "src/engine/*.js",
                 "src/res/keep.js", "src/res/steady.js", "src/ships/light-mesh.js")
         // the update bubble, shared with the other apps

@@ -33,6 +33,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Huge battles in 3D ([lms/battles.md](lms/battles.md#huge-battles)): the fps of 4 x 300 fleets since tiny ships are simpler is not measured on a phone yet.
 - Full screen and Hide in the 3D fights ([lms/battles.md](lms/battles.md#full-screen-and-hide)): not tried on a phone yet, above all whether the faint eye is easy to find over a bright battle.
 - The 3D fight's shots that go to the action, full effects near the camera and the Darts' dashes ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone, above all the fps of 4 x 300 fleets at Max and whether the dashes are too fast or not fast enough.
+- The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
@@ -48,7 +49,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The Christmas gear ([gear.md](gear.md)) is not tried on a phone. To confirm: the five pieces, that everyone has them from the start, and that they
   stay all year.
 - `tests/test-battle-sim.html` with three copies running at once: "All factions for both" counts only the kinds of ships in the picture and can miss one (23 of 24), and the charge-ups before beams can be too few. Alone it passes; not looked into further.
-- `tests/test-lms-battles.html` fails now and then in the 3D fight's follow camera: "for as long as you like, always in the picture" (the followed fleet was outside it in 3 of 40 looks) or "a fleet it shows is there with its target" (51 of 67).
+- `tests/test-lms-battles.html` fails now and then in the 3D fight's follow camera: "for as long as you like, always in the picture" (the followed fleet was outside it in 3 of 40 looks).
   The fight there runs on unseeded chance; 8 of 9 runs passed on a computer (2026-12-26). Not looked into: the camera may really lose a fleet at times.
 - Compressed pictures on the graphics card ([engine.md](engine.md)): how they look close up and how long the packing takes on a real phone; all of it was only seen on a software graphics card (Phone check, "Compressed pictures").
 - The Character designer ([designer.md](designer.md)) is not tried on a phone: dragging a piece with the finger, how long Check all takes there. No piece has been set with it yet: the worst
