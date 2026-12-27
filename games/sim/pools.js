@@ -14,6 +14,7 @@
 //     join(id, side, numbers, leaveAt)   leaveAt: at which part of its health it goes home (0: it stays to its last ship)
 //     leave(id) -> how it stands, and it is out
 //     look(id)  -> { health: 0..1, ships, kills, points }   kills are shared out like the damage; null when it is not in it
+//     ships(id) -> only how many ships it has: for the screen, which asks for every fleet at every step
 //     tick(dt)  -> the ids that went home in it: [{ id, side, ...look }]
 //     fleets(side), size, pools (for tests), save(), load(plain)
 //
@@ -54,7 +55,7 @@ function pop(h) {
 }
 
 export function createPools({ sides = 2 } = {}) {
-  let all = new Map();
+  let all = new Map(), turn = 0;
   // W: the sums over its fleets, each fleet's number as it would have been with F = ONE. aimed, splashed: ships shot down so far for
   // one unit of such a number, by the type of who was hit: what a fleet did is its number times how far they went since it joined
   const pools = Array.from({ length: sides * K }, (_, i) => ({ side: Math.floor(i / K), k: i % K, F: ONE, n: 0, rest: 0, W: { full: 0, hull: 0, ships: 0, jam: 0, aim: zeros(), splash: zeros() }, aimed: zeros(), splashed: zeros(), line: [] }));
@@ -67,9 +68,12 @@ export function createPools({ sides = 2 } = {}) {
     f.a0 = [...p.aimed]; f.s0 = [...p.splashed]; f.at = Math.floor(f.F0 * Math.max(f.leaveAt, GONE / of.ships)); add(p, f.w, 1); push(p.line, f);
   }
   const did = (f, p) => f.did.map((n, k) => n + f.w.aim[k] * (p.aimed[k] - f.a0[k]) + f.w.splash[k] * (p.splashed[k] - f.s0[k]));
+  // whole ships. All of a pool are as healthy as each other, and rounded alike they would all lose a ship in the same moment, a hundred at
+  // once. So each rounds at its own point (odd: 0 to 1, evenly over those who joined one after the other): together they fall one by one
+  function shipsOf(f) { const n = f.of.ships * Math.min(1, poolOf(f).F / f.F0); return n <= GONE ? 0 : Math.max(1, Math.floor(n + f.odd)); }
   function stand(f) {
     const p = poolOf(f), health = Math.min(1, p.F / f.F0), d = did(f, p);
-    return { health, ships: f.of.ships * health <= GONE ? 0 : Math.ceil(f.of.ships * health - 1e-6), kills: d.reduce((a, n) => a + n, 0), points: d.reduce((a, n, k) => a + n * TYPES[TYPE_IDS[k]].value, 0) };
+    return { health, ships: shipsOf(f), kills: d.reduce((a, n) => a + n, 0), points: d.reduce((a, n, k) => a + n * TYPES[TYPE_IDS[k]].value, 0) };
   }
   function out(f) { const s = stand(f), p = poolOf(f); add(p, f.w, -1); all.delete(f.id); f.gone = true; if (!p.n) { p.F = ONE; p.rest = 0; p.line = []; } return s; }
   // F only falls. Every halving everybody who was there has gone home, so once in twelve of them setting up anew costs next to nothing
@@ -113,10 +117,11 @@ export function createPools({ sides = 2 } = {}) {
   return {
     pools, tick, get size() { return all.size; },
     fleets: (side) => pools.reduce((a, p) => a + (p.side === side ? p.n : 0), 0),
-    join(id, side, of, leaveAt = RULES.defeatAt) { if (all.has(id) || !(of.ships > 0)) return false; const f = { id, side, k: TYPE_IDS.indexOf(of.type), of, leaveAt, did: zeros() }, p = poolOf(f); f.F0 = p.F; all.set(id, f); enter(f, p); return true; },
+    join(id, side, of, leaveAt = RULES.defeatAt) { if (all.has(id) || !(of.ships > 0)) return false; const f = { id, side, k: TYPE_IDS.indexOf(of.type), of, leaveAt, odd: (Math.imul(++turn, 0x9e3779b1) >>> 0) / 2 ** 32, did: zeros() }, p = poolOf(f); f.F0 = p.F; all.set(id, f); enter(f, p); return true; },
+    ships(id) { const f = all.get(id); return f ? shipsOf(f) : 0; },
     leave(id) { const f = all.get(id); return f ? out(f) : null; },
     look(id) { const f = all.get(id); return f ? stand(f) : null; },
-    save: () => JSON.parse(JSON.stringify({ pools: pools.map(({ F, n, rest, W, aimed, splashed }) => ({ F, n, rest, W, aimed, splashed })), fleets: [...all.values()] })),
-    load(v) { const s = JSON.parse(JSON.stringify(v)); all = new Map(s.fleets.map((f) => [f.id, f])); s.pools.forEach((p, i) => Object.assign(pools[i], p, { line: [] })); for (const f of all.values()) push(poolOf(f).line, f); },
+    save: () => JSON.parse(JSON.stringify({ turn, pools: pools.map(({ F, n, rest, W, aimed, splashed }) => ({ F, n, rest, W, aimed, splashed })), fleets: [...all.values()] })),
+    load(v) { const s = JSON.parse(JSON.stringify(v)); turn = s.turn; all = new Map(s.fleets.map((f) => [f.id, f])); s.pools.forEach((p, i) => Object.assign(pools[i], p, { line: [] })); for (const f of all.values()) push(poolOf(f).line, f); },
   };
 }

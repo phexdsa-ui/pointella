@@ -27,5 +27,5 @@ console.log(`${sum.clear} clear ones: the same winner in ${sum.same}, ships left
 for (const n of [40, 400, 1200, 4000, 12000]) {
   const make = (maths) => createBattle(of(C.map(() => ({ flag: 'mix', n: mixed(n / 4, MIXES[0]) }))), 5, 1000, maths), a = make('today'), p = make('pools');
   const us = (f, k) => { for (let i = 0; i < 20; i++) f(); const t = performance.now(); for (let i = 0; i < k; i++) f(); return Math.round((performance.now() - t) / k * 1000).toLocaleString('en'); };
-  console.log(`${n} fleets: today ${us(() => a.g.step(0.05), 200)} µs a step, pools ${us(() => p.pools.tick(0.05), 5000)} µs, pools with every fleet worked out for the screen ${us(() => p.step(0.05), 200)} µs`);
+  console.log(`${n} fleets: today ${us(() => a.g.step(0.05), 200)} µs a step, pools ${us(() => p.pools.pools.tick(0.05), 5000)} µs, pools with every fleet worked out for the screen ${us(() => p.step(0.05), 200)} µs`);
 }

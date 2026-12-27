@@ -10,6 +10,7 @@ today's rules, and `RULES_VERSION` is as it was.
 | --- | --- |
 | The maths, nothing else | `games/sim/pools.js` |
 | A simulator's battle by it, for the 3D view | `games/sim/pool-fight.js` |
+| What a step costs, for the fps details | `games/sim/cost.js` |
 | Tests | `tests/test-lms-pools.html`, the switch in `tests/test-battle-sim.html` |
 | Against today's rules, many battles by chance | `node tests/pool-compare.mjs [battles] [seed]` |
 
@@ -34,16 +35,22 @@ multiplied, each kind ends at +50%. +20% attack and +20% hull are worth 20% more
 
 | Fleets | Today, a step | Pools, a step | Pools, every fleet worked out for the screen |
 | --- | --- | --- | --- |
-| 40 | 0.02 ms | 0.01 ms | 0.02 ms |
-| 400 | 0.25 ms | 0.02 ms | 0.19 ms |
-| 1,200 | 0.8 ms | 0.02 ms | 0.7 ms |
-| 4,000 | 2.8 ms | 0.02 ms | 1.2 ms |
-| 12,000 | 9.9 ms | 0.01 ms | 4.0 ms |
+| 40 | 0.07 ms | 0.01 ms | 0.02 ms |
+| 400 | 0.3 ms | 0.01 ms | 0.06 ms |
+| 1,200 | 0.7 ms | 0.01 ms | 0.14 ms |
+| 4,000 | 2.4 ms | 0.01 ms | 0.4 ms |
+| 12,000 | 8.9 ms | 0.01 ms | 1.0 ms |
 
-So the gain is the server's: it needs no single fleet. The simulator shows all of them, and there it is small.
+A server needs no single fleet, so it has the whole gain. The simulator shows all of them. It asks each only for its ships (`ships`; at first it worked
+out kills and points too, at every step), and in a big fight it moves none on the map, since the 3D view places the groups by itself.
 
-180 battles by chance, two to four sides of 10 to 120 fleets: where today's rules have a clear winner (135) the pools have the same one in 122, with the
-ships left about 10 points apart and the time about 12%. In all 180 the winner is the same in 135; today's rules with another seed agree with
+**On the phone** a tap on the fps number shows the maths (**Phex**, 2026-12-27: "math is a detail of the FPS tab?", "split it between pool handled and
+single handled"), `games/sim/cost.js`: ms a step, the mean of the last 5 s. Pools: the tick, pool against pool. Single: all that goes fleet by fleet.
+With Today that is everything; with Pools it is who goes home and each fleet's ships for the screen. Motherships and monsters would count as single too,
+but the simulator has none.
+
+180 battles by chance, two to four sides of 10 to 120 fleets: where today's rules have a clear winner (135) the pools have the same one in 121, with the
+ships left about 10 points apart and the time about 13%. In all 180 the winner is the same in 133; today's rules with another seed agree with
 themselves in 145. Close fights can go the other way, and equal sides can fight up to twice as long.
 
 ## Where it differs
@@ -51,7 +58,9 @@ themselves in 145. Close fights can go the other way, and equal sides can fight 
 - **Who is shot at.** Today all of a side and type shoot at the enemy's biggest fleet, so an enemy's fleets come level. In a pool they are level
   anyway; between pools, the one with the healthier fleets draws most of the fire (its mean health to the 16th).
 - **No luck.** When an effect comes is averaged out, so equal sides would go home in the same tick. The simulator lets each fleet go home a little
-  before or after half its ships (45 to 55%), by the fight's seed.
+  before or after half its ships (40 to 60%), by the fight's seed.
+- **Whole ships.** All of a pool are equally healthy; rounded alike, a hundred fleets would lose a ship in the same moment, and the counters and
+  explosions would jump. Each fleet rounds at its own point, so they fall one by one and still add up.
 - **Jammers** keep the effect of half an enemy fleet each off. Today it is a few fleets, however many Jammers there are.
 - **No "my fleet attacks yours"** inside a pool.
 

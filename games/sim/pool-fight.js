@@ -1,17 +1,21 @@
 // A battle of the simulator fought by the pooled maths (pools.js) in place of the game's rules (docs/lms/pooled-battles.md). The game
 // only holds the fleets for the 3D view: what a step comes to is written into them, and the events are the ones the rules send.
 //
-//   poolFight(g, own, { hp, roll }) -> { pools, step(dt), ms }     ms: what a tick of the pools alone took, in the mean; own: [side 0's fleets, ...]; hp: times the game's hit points;
+//   poolFight(g, own, { hp, roll }) -> { pools, step(dt), ms }     ms: what the last step's tick of the pools alone took; own: [side 0's fleets, ...]; hp: times the game's hit points;
 //                                                             roll: 0..1 by the fight's seed
 import { createPools, finals } from './pools.js';
 import { RULES } from '../lms/rules.js';
 
 // The pools know no luck, and two equal sides would go home in the same tick. So each fleet's nerve breaks a little before or after
-// half its ships (choice; today it is at half)
-export const NERVE = 0.05;
+// half its ships, at 40 to 60% (choice; today it is at half): with less a whole type was gone within two seconds
+export const NERVE = 0.1;
+
+// Up to this many fleets fly where the game has them; more fly in groups of the 3D view's own (fight-groups.js) and need no place after
+// the first seconds, in which they come in
+const FEW = 8, COME_S = 5;
 
 export function poolFight(g, own, { hp = 1, roll }) {
-  const b = g.battles[0], pools = createPools({ sides: own.length }), left = new Set(own.flat()); let took = 0, ticks = 0;
+  const b = g.battles[0], pools = createPools({ sides: own.length }), left = new Set(own.flat()); let ms = 0;
   own.forEach((list, side) => { for (const f of list) pools.join(f.id, side, finals(f.type, { flag: f.flag, ships: f.ships, hp }), RULES.defeatAt + (roll() * 2 - 1) * NERVE); });
 
   function circle(f, dt) {   // as the rules' move(): round the battle on its player's side; the 3D view places small fights by it
@@ -22,16 +26,16 @@ export function poolFight(g, own, { hp = 1, roll }) {
   function step(dt) {
     g.T += dt; if (!g.battles.length) return;
     b.t += dt;
-    const t0 = performance.now(), home = pools.tick(dt); took += performance.now() - t0; ticks++;
+    const t0 = performance.now(), home = pools.tick(dt); ms = performance.now() - t0;
     for (const h of home) {
       const f = g.F(h.id), at = { fx: f.x, fy: f.y }, p = g.P(f.owner); left.delete(f);
       Object.assign(f, { ships: h.ships, battle: null, state: 'home', order: null, path: null, dmg: 0, x: p.x, y: p.y }); p.kills += h.kills;
       g.events.push({ type: 'beaten', fid: f.id, pid: p.id, team: p.team, ...at, x: f.x, y: f.y, ships: h.ships });
     }
-    for (const f of left) { f.ships = pools.look(f.id).ships; f.fx += dt; circle(f, dt); }   // only because all of them are on the screen
+    const move = left.size <= FEW || b.t < COME_S; for (const f of left) { f.ships = pools.ships(f.id); f.fx += dt; if (move) circle(f, dt); }   // only because all of them are on the screen
     const there = own.map((_, i) => i).filter((i) => pools.fleets(i)); if (there.length > 1) return;
     g.battles.length = 0; for (const f of left) Object.assign(f, { battle: null, state: 'hold', fx: 0 });
     g.events.push({ type: 'battleEnd', bid: b.id, x: b.x, y: b.y, team: there.length ? g.P(own[there[0]][0].owner).team : null });
   }
-  return { pools, step, get ms() { return ticks ? took / ticks : 0; } };
+  return { pools, step, get ms() { return ms; } };
 }

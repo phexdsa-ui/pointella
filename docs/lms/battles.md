@@ -220,7 +220,9 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
 - **The rings at the top** ([mock](../mocks/lms/fight-rings.jpg), **Phex** picked B2, 2026-12-27; "replacing that one would be interesting. and it would work
   ingame and in sim", "more info like wards/lances/darts left"; `games/lms/fight-rings.js`). One for each side, yours first, with a ship of its
   faction in it. The ring: bright the ships that fight, dim those that went home with their fleet, empty the lost ones. The number on it:
-  fleets still fighting; under it how many of them are Darts, Lances and Wards, a type that is gone faded. A monster has its health as its
+  ships still fighting; under it how many of them are Darts, Lances and Wards (1.8k from a thousand on), a type that is gone faded. It was fleets at
+  first (**Phex**, 2026-12-27, with 4 x 300: "the counters seem to update strange"): fleets leave at half their ships and all come level, so the
+  numbers stood at 300 while the rings went down, then fell all at once. Its title still says how many fleets. A monster has its health as its
   ring, a besieged side its station's hull (choices). A side with no fleet left fades.
 
 Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone.
@@ -286,7 +288,8 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - No fleets at the side here (**Phex**, 2026-12-27: "in game players could rejoin, in the sim not. so thats confusing in the sim only"): the rings and the
   card of the fleet you tap say it all.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
-  Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles and the build (in the app its own number).
+  Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles, the maths
+  (pool handled and single handled, [pooled-battles.md](pooled-battles.md)) and the build (in the app its own number).
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
   and as a bar: survivors (still in the fight at the end), retreated (went home with a beaten fleet), losses; the winner first, under it how
   long it took (`games/sim/result.js`). It never lies on the ships (**Phex**, 2026-12-26: "landscape win screen is colliding with the ships"): on its
