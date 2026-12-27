@@ -118,7 +118,7 @@ try {
   await menu('reset'); await wait(100);
   check('Reset: the saved face, nothing kept on the device', same(tidyTune(s().tune), tidyTune(file)) && !localStorage.getItem('pointella.faceTool.mechanic') && $('reset').disabled);
   await tap($('undo')); await wait(100); check('Undo takes even that back', same(tidyTune(s().tune), got)); await menu('reset');
-  const openFile = async (x) => { const l = new (frame.contentWindow.DataTransfer)(); l.items.add(new (frame.contentWindow.File)([x], 'one.json')); $('file').files = l.files; $('file').dispatchEvent(new (frame.contentWindow.Event)('change')); await wait(300); };
+  const openFile = async (x) => { const l = new (frame.contentWindow.DataTransfer)(); l.items.add(new (frame.contentWindow.File)([x], 'one.json')); $('file').files = l.files; $('tip').textContent = ''; $('file').dispatchEvent(new (frame.contentWindow.Event)('change')); await until(() => $('tip').textContent, 10000); await wait(300); };
   await openFile(copied); check('Open: the face from the file', same(tidyTune(s().tune), got) && !$('tip').classList.contains('bad'), $('tip').textContent); await tap($('undo')); await wait(80); check('Undo: as before the file', same(tidyTune(s().tune), tidyTune(file)));
   await openFile(text); check('Open: a file from before the studio\'s too', same(tidyTune(s().tune), got)); await openFile('{}'); check('something else is refused', $('tip').classList.contains('bad') && same(tidyTune(s().tune), got)); await menu('reset');
 
