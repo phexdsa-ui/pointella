@@ -32,7 +32,7 @@
 <div class="vw">
   <div class="vw-top">
     <div id="cast" class="vw-pick"></div>
-    <p id="credit" class="vw-credit">Made from Phex's pictures with Tripo · drag to turn</p>
+    <p id="credit" class="vw-credit">Made from Phex's pictures with Tripo · drag or pinch</p>
   </div>
   <div class="vw-stage" id="stage">
     <canvas id="gl"></canvas>
@@ -91,6 +91,7 @@ import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { createStage } from '../src/engine/stage.js';
+import { createOrbit } from '../src/engine/orbit.js';
 import { light } from '../src/engine/lights.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
@@ -175,10 +176,10 @@ async function show(who) {
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
   }
   c.actor = createActor(c); // at rest still
-  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35, whole: true } }); headroom(c);
+  c.view = createView({ nose: [0, c.mid, 0], camera: { whole: true } }); c.whole = { dist: c.h * 2.35, y: c.mid + 0.4 }; headroom(c); // whole: the camera with all of it in the picture
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
-  cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
+  cur = c; Object.assign(orbit, { yaw: 0.35, pitch: 0.08, zoom: 1 }); off.fill(0); aim(); Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
@@ -201,7 +202,7 @@ function greet(who) {
   if (state.who === who && !state.loading) sayLine(who); else show(who);
 }
 function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
-function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${state.move in MORE ? 'move from Rodin' : 'drag to turn'}`; }
+function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${state.move in MORE ? 'move from Rodin' : 'drag or pinch'}`; }
 let wanted = 0; // the newest move asked for: one that loads must not come after another was tapped
 function setMove(m, keepTour = false) {
   if (!keepTour && state.tour) setTour(false);
@@ -231,7 +232,7 @@ function wearIt(next) {
   c.outfit.set(o).then(() => { headroom(c); if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
 }
 // a hat or a crown stands over the head: the camera goes back by that much and looks a little higher
-function headroom(c) { const now = c.outfit?.over ?? 0, was = c.room ?? 0; c.room = now; c.view.dist *= (c.h + now) / (c.h + was); c.view.target[1] += (now - was) / 2; }
+function headroom(c) { const now = c.outfit?.over ?? 0, was = c.room ?? 0; c.room = now; c.whole.dist *= (c.h + now) / (c.h + was); c.whole.y += (now - was) / 2; }
 function litOutfit() {
   const o = state.outfit; if (!o) return;
   for (const b of $('gear').children) { lit(b, o.gear.includes(b.dataset.gear)); b.hidden = GEAR[b.dataset.gear].slot !== state.slot; }
@@ -273,18 +274,28 @@ const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
 $('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };
 showSound();
 
-let drag = null; // drag turns him, the wheel zooms
-for (const cv of [canvas, texCanvas]) {
-cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
-cv.addEventListener('pointermove', (e) => { if (!drag || !cur) return; cur.view.yaw -= (e.clientX - drag.x) * 0.01; cur.view.pitch = Math.max(-0.4, Math.min(0.6, cur.view.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
-cv.addEventListener('pointerup', () => { drag = null; });
-cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 0.6, Math.min(cur.h * 4, cur.view.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+// One finger turns the character, two zoom (the wheel too) onto what is between them, and move the picture while zoomed in.
+const orbit = createOrbit([canvas, texCanvas], { nearest: 0.2, farthest: 1.7, low: -0.4, high: 0.6 });
+const off = state.off = [0, 0]; // where the picture was moved to: sideways and up, from the middle
+const unit = () => cur.whole.dist * orbit.zoom / cur.view.focal * canvas.height / (cur.model ? texCanvas : canvas).clientHeight; // a px of the page, in the world
+orbit.onSlide = (dx, dy) => { if (cur) { off[0] -= dx * unit(); off[1] += dy * unit(); } };
+orbit.onZoom = (k, x, y) => { // what is under the fingers stays there
+  if (!cur) return;
+  const b = (cur.model ? texCanvas : canvas).getBoundingClientRect(), was = unit() / k * (1 - k);
+  off[0] += (x - b.left - b.width / 2) * was; off[1] -= (y - b.top - b.height / 2) * was;
+};
+function aim() { // the camera, from the fingers; zoomed out the character is back in the middle
+  const v = cur.view, W = cur.whole, near = Math.max(0, 1 - orbit.zoom), side = cur.h / 2 * near, [low, high] = [cur.mid - cur.h / 2, cur.mid + cur.h / 2 + (cur.room ?? 0)].map((y) => (y - W.y) * Math.min(1, near * 1.5));
+  off[0] = Math.max(-side, Math.min(side, off[0])); off[1] = Math.max(low, Math.min(high, off[1]));
+  v.yaw = orbit.yaw; v.pitch = orbit.pitch; v.dist = W.dist * orbit.zoom;
+  v.target[0] = off[0] * Math.cos(v.yaw); v.target[1] = W.y + off[1]; v.target[2] = -off[0] * Math.sin(v.yaw);
 }
 
 function frame(_, gap) {
   if (state.tour && cur && !state.loading && performance.now() - state.shownAt > state.hold * 1000) nextInTour();
   if (!cur) return;
   if (!state.loading) stage3.judge(gap);
+  aim();
   const t = (performance.now() - t0) / 1000, d = cur.dots; // the outfit of a character in dots changes them
   const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
   let params = null;

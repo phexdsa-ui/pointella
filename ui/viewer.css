@@ -13,6 +13,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .vw-dock { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; max-width: 660px; margin: 0 auto;
   padding: 10px 10px max(10px, var(--in-b)); background: linear-gradient(var(--night-800), var(--night-900)); border: 1px solid var(--rim); border-bottom: 0; border-radius: 18px 18px 0 0; }
 .vw-top > .pt-tabs { width: 100%; max-width: 660px; margin: 0 auto; }
+/* the first row and the full screen key at its end (viewer.js puts it there) */
+.vw-first { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vw-first > :first-child { flex: 1 1 0; min-width: 0; }
+.vw-first > .pt-tabs { max-width: 660px; margin: 0 auto; }
+.vw .pt-key.vw-full { flex: none; width: 40px; height: 40px; min-width: 0; padding: 0; }
 .vw .pt-tab { padding: 0 6px; min-width: 0; }
 
 /* where a tab has little room, its icon over its word (as .pt-tabs.stack in brand.css), a long word gets the wider tab */

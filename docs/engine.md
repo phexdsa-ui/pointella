@@ -58,8 +58,9 @@ A phone may take a page's graphics memory away, mostly while another app is in f
 
 `const orbit = createOrbit(canvas)`, then every frame `orbit.spin(dt)` (it turns by itself, not under a finger) and `orbit.place(view.cam, size)`:
 the camera goes round the middle, far enough that a thing `size` long is whole in the picture, upright or on its side. How near and far the zoom
-goes is the page's (`nearest`, `farthest`). The ships, monsters and buildings pages use it, so two fingers zoom on all three now; the character
-and ship designers build on it too.
+goes is the page's (`nearest`, `farthest`). The ships, monsters and buildings pages use it, so two fingers zoom on all three; the character
+and ship designers build on it too. `low` and `high` limit the tilt, `onZoom` tells where the fingers are: the characters page (Phex 2026-12-27: "that view
+has no zoom function") keeps what is between them in its place, so a pinch on the face goes to the face.
 
 ## Light
 

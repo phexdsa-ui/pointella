@@ -58,6 +58,8 @@ tests in the same pull request. No tests, no merge.
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html`, a new one gets a line there.
+- Every page has a full screen key ([docs/ui-patterns.md](docs/ui-patterns.md), "Full screen"; Phex: "a standard feature for all views"):
+  a viewer page gets it by itself, others use `games/lms/fullscreen.js`; `tests/check-lists.mjs` fails without.
 - Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
   [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
   map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;

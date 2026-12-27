@@ -314,6 +314,9 @@ try {
     const win = await until(() => frame.contentWindow?.g && frame.contentWindow, 8000);
     safeCapture(win);
     const doc = frame.contentDocument;
+    // Full screen: on the card always, in the bar only where the stats leave room for it.
+    const can = doc.fullscreenEnabled !== false && !!doc.documentElement.requestFullscreen;
+    check(`${w} px: the card before the game has a full screen key`, !can || doc.querySelector('.dfg-full')?.getBoundingClientRect().width >= 44);
     await tap(doc.querySelector('.dfg-play'), { win });
     win.g.kick(0, -100);
     await until(() => win.g.state.flying === false && win.g.state.shielded, 4000);

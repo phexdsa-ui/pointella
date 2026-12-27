@@ -7,6 +7,7 @@
 <!-- The games hub: every mini-game as a page of its own (games/<name>.html,
      which open overlay.html?game=<name>), with each one's best score from
      its leaderboard (localStorage dotface:board:<board>). The list is games/list.js. -->
+<link rel="stylesheet" href="../ui/brand.css">
 <style>
   @font-face { font-family: 'Bungee'; src: url('../media/fonts/Bungee-Regular.ttf') format('truetype'); font-display: swap; }
   @font-face { font-family: 'Fredoka'; src: url('../media/fonts/Fredoka.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
@@ -44,6 +45,8 @@
 <script type="module">
   import { GAME_LIST, PAGE_GAMES } from './list.js';
   import { createPlayfield } from './playfield.js';
+  import { fullCorner } from './lms/fullscreen.js';
+  fullCorner();
   // The ground is a field of dots: a touch rings it, a finger parts it, and
   // it sleeps (no frames) when still. Only for looks: taps go to the cards.
   const cv = document.getElementById('field'), g = cv.getContext('2d'), field = createPlayfield({ level: 'calm' });

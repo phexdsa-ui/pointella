@@ -49,6 +49,8 @@ export function parseError(source, module = true) {
   return at ? `${msg} (line ${at})` : msg;
 }
 
+// A page's own key, a viewer page's (viewer.js puts it in .vw-top), or a mini-game's (its page only opens overlay.html, the bar is games/kit.js).
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html) || /overlay\.html\?game=/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.
@@ -393,6 +395,13 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
     bad.slice(0, 12).join('\n') + (bad.length > 12 ? `\n... and ${bad.length - 12} more` : ''));
 }
 
+// ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
+{
+  const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
+  const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
+  check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in games/lms/fullscreen.js)', !bad.length, bad.join(', '));
+}
+
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
@@ -424,6 +433,7 @@ if (process.argv.includes('--self-test')) {
   check('self-test: a voice file with no shapes, or shapes from another recording, is caught', shapesMissing({ ivan: { a: ogg, b: ogg, c: ogg }, nova: { d: ogg } }, { ivan: { a: [fileKey(other), 'A5'], b: [fileKey(ogg), ''] }, nova: null }).join() ===
     'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
   check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
+  check('self-test: a page without a full screen key is caught', !hasFullKey('<canvas></canvas>') && hasFullKey('<button data-ic="full">') && !hasFullKey("<script>import '../ui/viewer.js'</script>"));
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 
