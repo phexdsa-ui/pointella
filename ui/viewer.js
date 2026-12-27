@@ -71,8 +71,11 @@ export function onStage(el, size) {
   run();
 }
 
-// Full screen, on every viewer page in the same place: the first row gives it room, so it lies on nothing.
-{ const top = document.querySelector('.vw-top');
+// Full screen, on every viewer page in the same place: the first row gives it room, so it lies on nothing. A workshop (ui/workshop.css) has no
+// such row: there it is one more disc at the end of its head.
+{ const head = document.querySelector('.vw-stage > #head');
+  if (head) { const b = document.createElement('button'); b.type = 'button'; b.id = 'fullscreen'; b.className = 'pt-disc'; b.setAttribute('aria-label', 'Fullscreen'); dotIcon(b, 'full'); head.append(b); fullKey(b, 'on'); }
+  const top = document.querySelector('.vw-top');
   if (top?.firstElementChild && !document.querySelector('[data-ic="full"]')) {
     const b = viewKey('Fullscreen', 'full', { id: 'fullscreen' }), first = top.firstElementChild;
     b.classList.add('vw-full'); b.querySelector('span').remove();

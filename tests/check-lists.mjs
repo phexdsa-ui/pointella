@@ -50,7 +50,7 @@ export function parseError(source, module = true) {
 }
 
 // A page's own key, a viewer page's (viewer.js puts it in .vw-top), or a mini-game's (its page only opens overlay.html, the bar is games/kit.js).
-const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"/.test(html) || /overlay\.html\?game=/.test(html);
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html) || /overlay\.html\?game=/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.
