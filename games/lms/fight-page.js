@@ -221,7 +221,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // way there turns back, one in the fight is looked at
   function sideTap(id) {
     const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
-    if (keys) { const q = own().find((o) => o.f === f); if (q?.out) { hint(q.title, 2200); return; } }
+    if (keys) { const q = own().find((o) => o.f === f); if (q?.out || q?.away) { hint(q.title, 2200); return; } }
     if (fight.units.includes(f)) { if (f3) { f3.look(f3.camera.fid === id ? null : id); paintView(); side(); } return; }   // once more: no longer
     const back = headed(fight, f); if (!back && !freeFor(g, fight, [f]).length) { hint(`This fleet is ${fleetState(g, f).word.toLowerCase()}`, 1800); return; }
     const r = g.send(me(), [id], back ? { kind: 'home' } : targetOf(fight)); hint(r.ok ? `Fleet ${f.idx + 1} ${back ? 'turns back' : 'joins the fight'}` : r.why, 1800); sent();

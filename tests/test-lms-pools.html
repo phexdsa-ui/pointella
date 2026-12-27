@@ -12,11 +12,13 @@
     - what an account brings: added in a kind, multiplied across kinds, with a cap
     - a tick costs as much with 10,000 fleets as with 100
     - in the simulator: clear fights end as by today's rules, and counters hold
+    - who joins a running fight or leaves it, by both rules: all ships stay counted, bonuses count, and it still ends
   The switch in the simulator's Options: test-battle-sim.html.
 -->
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
+import { createGame } from '../games/lms/rules.js';
 import { CAP, createPools, finals, grown } from '../games/sim/pools.js';
 import { clean, createBattle, CREWS, mixed, MIXES } from '../games/sim/battle.js';
 import { FLAG_IDS, rng, TYPE_IDS, TYPES } from '../games/lms/rules.js';
@@ -98,6 +100,23 @@ try {
     check('…all ships counted, about as many points', q.survivors + q.retreated + q.lost === 12 * 70 && (maths === 'pools' || near(z.points / a.points, 1, 0.1)), `${JSON.stringify(q)} ${a.points.toFixed()} ${z.points.toFixed()}`); }
   { const [, z] = both([['darts', 20], ['mixed', 30]], 'today', 2); check('today\'s rules shoot at the fullest fleet, not at the one with the most ships: ten Wards are hit too', z.hit); }
   { const [a] = both([['mixed', 3], ['mixed', 3]], 'today', 1); check('in the game all stays: 20 of each', a.at.every((n) => n === 20) && Object.values(a.b.g.size).every((v) => v === 1)); }
+  section('joining a running fight');   // Phex: "having a simulation for a real player joining?"
+  { const fight = (maths, late, seed = 3, n = 30, hp = 10) => createBattle(C.slice(0, 3).map(([team, ships]) => clean({ team, ships, flag: 'mix', mix: 'mixed', n: mixed(n, MIXES[0]) }, {})), seed, hp, maths, 'even', late);
+    const adds = (b) => b.sides.every((_, i) => { const q = b.tally(i); return q.lost >= 0 && q.survivors + q.retreated + q.lost === b.of(i); });
+    const play = (b, at = {}) => { let i = 0, ok = true; for (; i < 20000 && b.g.battles.length; i++) { at[i]?.(b); b.step(0.05); b.g.events.length = 0; if (i % 7 === 0) ok &&= adds(b); } return { s: i * 0.05, ok: ok && adds(b), over: !b.g.battles.length }; };
+    for (const maths of ['today', 'pools']) {
+      const b = fight(maths), mine = () => b.mine(), was = b.of(0); let gone, back, twice, none, fresh, full;
+      const r = play(b, { 100: () => { gone = b.leave(); none = b.leave(); }, 200: () => { fresh = mine().every((q) => q.away && !q.out && q.ships < q.all && q.f.battle == null); back = b.join(0.2); twice = b.join(0.2); full = mine().every((q) => !q.away && q.ships === q.all) && b.of(0) === was + 100; } });
+      check(`by ${maths}: my five fleets leave after three seconds, a tenth of the ships fewer, and come again in full`, gone === 5 && none === 0 && fresh && back === 5 && twice === 0 && full, JSON.stringify({ gone, none, fresh, back, twice, full })); check('…all ships stay counted, and it ends', r.ok && r.over && b.join() === 0, JSON.stringify(r));
+      const [some, many] = ['some', 'many'].map((how) => { const q = fight(maths, { how, level: 0.1 }); return { ...play(q), came: q.came, went: q.went }; });
+      check(`by ${maths}: players come late, more of them with Many, and some leave early`, some.came >= 3 && some.came <= 6 && many.came > some.came && many.came <= 18 && many.went > 0 && many.went < many.came, JSON.stringify([some, many])); check('…all ships stay counted, and it still ends', some.ok && many.ok && some.over && many.over);
+      const sum = () => { const q = fight(maths, { how: 'many', level: 0.3 }); play(q); return JSON.stringify(q.sides.map((_, i) => q.tally(i))); }; check('…the same seed: the same players, the same end', sum() === sum());
+      // an account's bonus: the same fight, my five fleets come once more, with nothing or with all an account may bring
+      const lives = (level) => { let won = 0; for (let s = 1; s <= 12; s++) { const q = createBattle([C[0], C[1]].map(([team, ships], i) => clean({ team, ships, flag: 'mix', mix: 'mixed', n: mixed(i ? 11 : 10, MIXES[0]) }, {})), s, 10, maths); q.leave(); for (let i = 0; i < 20000 && q.g.battles.length; i++) { if (i === 100) q.join(level); q.step(0.05); } won += q.tally(0).survivors > 0; } return won; };
+      const plain = lives(0), strong = lives(CAP); check(`by ${maths}: ten fleets against eleven lose; with the full account bonus on my five of them they win`, plain <= 2 && strong >= 10, `${plain} and ${strong} of 12`);
+    }
+    { const g = createGame({ seed: 3, teamSize: 4, mode: 'chill' }); g.seat(0, 'Phex'); check('the game\'s own way to sit down (g.seat) is not touched by the simulator\'s', g.P(0).name === 'Phex' && !g.P(0).away && g.players.length === 16 && Object.keys(g.testHull).length === 0, `${g.P(0).name} ${g.P(0).away} ${g.players.length}`); }
+    const q = fight('today', { how: 'none' }); for (let i = 0; i < 1600; i++) q.step(0.05); q.late.how = 'many'; q.step(0.05); check('turned on in the middle of a fight they do not all come at once', q.came <= 3, `${q.came}`); }
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
 t.done();
 </script>

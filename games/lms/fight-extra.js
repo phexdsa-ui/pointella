@@ -133,7 +133,8 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
   // ---------- the sides jump in ----------
   let opened = -1, late = 0;
   function behind(s, id, last) {
-    if (s.here || opened < 0) return 0; const k = amount('jump'), t = time.value - opened, u = (t - (last ? 1.15 : 0.1 + (id * 0.618) % 1 * 0.8)) / JUMP_S;   // a mothership comes last
+    if (s.here || opened < 0) return 0; const k = amount('jump'); if (s.leap === true) s.leap = time.value; const t = time.value - (s.leap || opened),   // s.leap: it jumps into the running fight
+      u = (t - (last ? 1.15 : 0.1 + (id * 0.618) % 1 * 0.8)) / JUMP_S;   // a mothership comes last
     if (!s.at0) { s.at0 = true; if (!k || t > 0.5) { s.here = true; return 0; } }
     if (u >= 1) {
       s.here = true; const cos = Math.cos(s.a), sin = Math.sin(s.a), size = last ? 9 : 5; dot(s.pos, ZERO, WHITE, 0.25, size * (0.5 + k), 0, 1.1); dot(s.pos, ZERO, s.c, 0.5, size * 1.8 * (0.5 + k), 0, 0.8); a3.set(cos, 0, sin);

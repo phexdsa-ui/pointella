@@ -1018,6 +1018,10 @@ export function createGame(opts = {}) {
   // only by the page's Tester tab, never by the server, not saved: a game with people in it never has it.
   g.testDmg = {};
   const testDmg = (pid) => g.testDmg[pid] ?? 1;
+  // g.testHull[pid]: how many times the hit points that player's ships have. g.latecomer(p, at): one more player in a running game, docked at
+  // that spot. Both only for the battle simulator (games/sim/): a game with people in it never has them.
+  g.testHull = {};
+  g.latecomer = (p, at) => { const q = addPlayer(p, g.players.length, at); for (const f of q.fleets) fleetById.set(f.id, f); return q; };
   // g.size[type]: how many ships of it stand for one, each that much weaker, so a full fleet is worth the same (the battle simulator's
   // "By size", docs/lms/battles.md). Set only there; in a game all are 1, nothing changes and it is not saved.
   g.size = { dart: 1, lance: 1, ward: 1 };
@@ -1187,7 +1191,7 @@ export function createGame(opts = {}) {
       const def = effectNow(t, g.T).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1);
       if (h.from.fleets == null && hasFlag(h.from, 'jam', g.T)) t.jamUntil = g.T + RULES.jamS;   // Jammer: no effect for a moment
       t.dmg += h.d * def;
-      const hp = TYPES[t.type].hp / g.size[t.type];
+      const hp = TYPES[t.type].hp / g.size[t.type] * (g.testHull[t.owner] ?? 1);
       let killed = 0;
       while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
       if (killed) award(owner, killed, TYPES[t.type].value / g.size[t.type], b, t.x, t.y);

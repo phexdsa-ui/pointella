@@ -843,7 +843,7 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-fl .sig { position: absolute; left: -13px; bottom: -4px; width: 14px; height: 14px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); }
 #fight .fp-fl[data-k=fighting] .d { border-color: var(--bad); }
 #fight .fp-fl[data-k=joining] .d { border-color: var(--dot); box-shadow: var(--glow-dot); }
-#fight .fp-fl[data-k=lost] { opacity: .45; } #fight .fp-fl[data-k=beaten] .d { border-style: dotted; border-color: var(--bad); } #fight .fp-fl[data-k=beaten] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .w { color: var(--bad); }
+#fight .fp-fl[data-k=lost] { opacity: .45; } #fight .fp-fl[data-k=away] .d { border-style: dotted; } #fight .fp-fl[data-k=away] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .d { border-style: dotted; border-color: var(--bad); } #fight .fp-fl[data-k=beaten] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .w { color: var(--bad); }
 /* each fleet's speed-up, left of what it does; what you can use, down the left edge (fight-page.js) */
 #fight .fp-row .tx { min-width: 64px; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 #fight .fp-sp { width: 40px; height: 40px; flex: none; display: grid; place-items: center; } #fight .fp-sp canvas.di { width: 24px; height: 24px; } #fight .fp-sp.lit { border-color: var(--dot); box-shadow: var(--glow-dot); }

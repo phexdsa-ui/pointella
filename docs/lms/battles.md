@@ -158,6 +158,7 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
   when it takes a fleet in focus or enters there cinematic and watches something else"). The camera stands behind the fleet on the line through
   both, a little aside, when you follow one and in every shot of a fleet or a group (there: the fleet that leads it). A followed fleet's target
   has its name in a red ring (choice). The rules change targets often: the camera stays with one until it is gone.
+  When the target goes round the fleet faster than the camera turns, the camera looks less far ahead, so the fleet you follow never slips out at the side.
 - **Calm shots** (**Phex**, 2026-12-27: "the camera angles are often strange", "how long it focus needs a bit time"). A shot is 9 to 10 s long,
   counted from when the camera has arrived, and keeps the target it began with to its end: with each new one the picture swung round. When fleet and target
   pass each other the camera steps back while it turns slowly. Before a shot starts it looks from which side, and how high, the fewest other fleets
@@ -250,6 +251,17 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
     ([pooled-battles.md](pooled-battles.md)). The result says so, and the details behind the frame rate what a step of them takes. **Random**: other rivals, as many fleets as set.
   - Its look: a soft light in the side's colour behind the ship that fades out to the edges, quiet borders, the slider's card blue with a
     filling ("focus on the fleet. fill till to the edges. but less intense and decreasing to the edges", "blue was fine. just needed a filling").
+- **Joining late** (**Phex**, 2026-12-27: "Would it make sense having a simulation for a real player joining?", then "Battle Simulator first"): the
+  fight's key **Join** opens a menu (`games/sim/late.js`, `battle.js`). What it does in detail are choices, for Phex to confirm:
+  - **You**: Leave takes your five fleets out, after three seconds and with a tenth of the ships lost, as Retreat in the game. Join brings those of
+    yours that are not in it back in full, as often as you like while the fight runs. They jump in from behind your side.
+  - **Others join late**: None (to begin with), Some (about one player for every three a side has, at least one) or Many (as many again). Each has
+    five fleets of what its side flies. They come one side after the other over the first three quarters of the time such a fight takes, four in ten
+    leave again early, and nobody joins a side that is out. When and who is drawn by the fight's seed. Their number has an end, so a fight has one too.
+  - **Account bonus**: None to 50%, on attack and hit points alike, for whoever joins from then on. There are no account bonuses in the game yet; it
+    is kept as `{ attack: { level }, hull: { level } }`, the form the pools take ([pooled-battles.md](pooled-battles.md)), also for the gap simulator to come.
+  - The rings, your fleets at the side (Away) and the result count everybody who came. Both rules under Maths have it. For today's rules it needs
+    `g.latecomer` and `g.testHull` in `rules.js`, which the game never uses.
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
   fights everybody, as the game's rules have it. They stand round the middle, and over the fight each has its ring. A fleet shoots at the biggest
   one, among equals at the first in the game's list; with three sides that would let the same one win every time, so the order is drawn anew
