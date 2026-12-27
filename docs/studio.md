@@ -28,3 +28,4 @@ What is written here about the file is a **choice** the three tools share.
 - Each tool has a `tidy…` (what can't be is left out) and a `check…` that returns a list of findings, `finding(how, what, at)`: `wrong` or
   `look`, a sentence, and where. The page shows them, and a Node script prints the same ones for an AI or a test.
 - The [Ship designer](ship-designer.md) (`pointella-ship`) and the [Character designer](designer.md) (`pointella-character`) save the same kind of file.
+- The [Interior designer](interior-designer.md) is the first of the three.
