@@ -18,10 +18,9 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { createGame } from '../games/lms/rules.js';
 import { CAP, createPools, finals, grown } from '../games/sim/pools.js';
 import { clean, createBattle, CREWS, mixed, MIXES } from '../games/sim/battle.js';
-import { FLAG_IDS, rng, TYPE_IDS, TYPES } from '../games/lms/rules.js';
+import { createGame, FLAG_IDS, rng, RULES, TYPE_IDS, TYPES } from '../games/lms/rules.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const near = (a, b, e) => Math.abs(a - b) <= e, sums = (P) => JSON.stringify(P.pools.map((p) => [p.n, p.W]));
@@ -49,7 +48,7 @@ function oneByOne() {
 try {
   section('against fleet by fleet');
   { const rand = rng(11), P = createPools({ sides: 3 }), O = oneByOne(); let id = 0, worst = 0, worstK = 0, gone = 0, late = 0, same = true;
-    const add = () => { const of = some(rand), side = Math.floor(rand() * 3); P.join(++id, side, of); O.join(id, side, of); };
+    const add = () => { const of = some(rand), side = Math.floor(rand() * 3); P.join(++id, side, of, 0.5); O.join(id, side, of); };
     for (let i = 0; i < 90; i++) add();
     for (let i = 0; i < 6000; i++) {
       if (rand() < 0.06) { add(); late++; } if (rand() < 0.01 && O.all.size) { const k = [...O.all.keys()][Math.floor(rand() * O.all.size)]; P.leave(k); O.all.delete(k); }
@@ -72,7 +71,7 @@ try {
   section('ships shot down');
   { const rand = rng(8), P = createPools({ sides: 4 }), had = new Map(); for (let i = 0; i < 200; i++) { const of = some(rand); had.set(i, of.ships); P.join(i, i % 4, of); } let lost = 0, kills = 0; const count = (id, q) => { lost += had.get(id) * (1 - q.health); kills += q.kills; };
     for (let i = 0; i < 4000; i++) for (const h of P.tick(0.05)) count(h.id, h); for (const f of P.save().fleets) count(f.id, P.look(f.id)); check('all together they shot down as many as were lost', lost > 500 && near(lost, kills, lost * 0.001), `${lost.toFixed(2)} lost, ${kills.toFixed(2)} shot down`); }
-  { const make = () => { const rand = rng(4), P = createPools({ sides: 2 }); for (let i = 0; i < 60; i++) P.join(i, i % 2, some(rand)); for (let i = 0; i < 400; i++) P.tick(0.05); return P; }, A = make(), B = createPools({ sides: 2 }); B.load(JSON.parse(JSON.stringify(A.save()))); const a = [], b = []; for (let i = 0; i < 3000; i++) { a.push(...A.tick(0.05)); b.push(...B.tick(0.05)); } check('saved and loaded it goes on exactly the same', a.length > 10 && JSON.stringify(a) === JSON.stringify(b), `${a.length} went home`); }
+  { const make = () => { const rand = rng(4), P = createPools({ sides: 2 }); for (let i = 0; i < 60; i++) P.join(i, i % 2, some(rand), 0.5); for (let i = 0; i < 400; i++) P.tick(0.05); return P; }, A = make(), B = createPools({ sides: 2 }); B.load(JSON.parse(JSON.stringify(A.save()))); const a = [], b = []; for (let i = 0; i < 3000; i++) { a.push(...A.tick(0.05)); b.push(...B.tick(0.05)); } check('saved and loaded it goes on exactly the same', a.length > 10 && JSON.stringify(a) === JSON.stringify(b), `${a.length} went home`); }
 
   { // Phex: "the counters seem to update strange": a hundred fleets of a pool all lost a ship in the same moment
     const P = createPools(), ids = [...Array(100).keys()]; for (const i of ids) { P.join(i, 0, finals('dart', { hp: 10 })); P.join(`e${i}`, 1, finals('ward', { hp: 10 })); } const all = () => ids.reduce((a, i) => a + P.ships(i), 0), hull = () => ids.reduce((a, i) => a + P.look(i).health * 20, 0); let was = all(), most = 0, off = 0, n = 0; const start = was;
@@ -90,7 +89,7 @@ try {
   const C = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']], run = (ns, maths, seed = 1) => { const b = createBattle(ns.map(([mix, n, flag = 'mix'], i) => clean({ team: C[i][0], ships: C[i][1], flag, mix, n: mixed(n, MIXES.find((m) => m.id === mix)) }, {})), seed, 10, maths); let w = null; for (let i = 0; i < 20000 && b.g.battles.length; i++) { b.step(0.05); for (const e of b.g.events.splice(0)) if (e.type === 'battleEnd') w = C.findIndex((c) => c[0] === e.team); } return { b, w, live: ns.map((_, i) => b.tally(i).survivors / b.of(i)), s: b.g.T }; };
   for (const [name, ns] of [['30 against 24', [['mixed', 30], ['mixed', 24]]], ['100 against 80', [['mixed', 100], ['mixed', 80]]], ['Lances against Wards', [['lances', 60], ['wards', 60]]], ['Wards against Darts', [['wards', 60], ['darts', 60]]], ['mixed against Darts', [['mixed', 60], ['darts', 60]]], ['Darts against Lances, all Bulwarks', [['darts', 60, 'guard'], ['lances', 60, 'guard']]]]) {
     const a = run(ns, 'today'), b = run(ns, 'pools'); check(`${name}: the same side wins as by today's rules, with about as many ships, in about the time`, a.w === b.w && a.w !== null && near(a.live[a.w], b.live[a.w], 0.1) && near(b.s / a.s, 1, 0.3), `${(a.live[a.w] * 100).toFixed()}% and ${(b.live[a.w] * 100).toFixed()}% left, ${a.s.toFixed()} s and ${b.s.toFixed()} s`); }
-  { const { b } = run([['mixed', 30], ['mixed', 24]], 'pools'), a = b.tally(0), z = b.tally(1); check('the count at the end: survivors, retreated and lost are all ships', a.survivors + a.retreated + a.lost === 600 && z.survivors === 0 && z.retreated + z.lost === 480 && z.retreated > 200, JSON.stringify([a, z])); check('…the winners are free again, the beaten at home', b.fleets[0].some((f) => f.state === 'hold') && b.fleets[1].every((f) => f.state === 'home' && !f.battle)); }
+  { const { b } = run([['mixed', 30], ['mixed', 24]], 'pools'), a = b.tally(0), z = b.tally(1); check('the count at the end: survivors, retreated and lost are all ships', a.survivors + a.retreated + a.lost === 600 && z.survivors === 0 && z.retreated === 0 && z.lost === 480, JSON.stringify([a, z])); check('…the winners are free again, the beaten at home', b.fleets[0].some((f) => f.state === 'hold') && b.fleets[1].every((f) => f.state === 'home' && !f.battle)); }
   { const w = [0, 0]; for (let s = 1; s <= 30; s++) { const r = run([['mixed', 9], ['mixed', 9]], 'pools', s); if (r.w != null) w[r.w]++; } check('two equal sides: each wins some of 30', w[0] >= 5 && w[1] >= 5, w.join()); const one = (s) => JSON.stringify(run([['mixed', 9], ['mixed', 9]], 'pools', s).b.g.fleets.map((f) => f.ships)); check('…the same seed is the same fight', one(4) === one(4) && createBattle([clean({}, { team: 0, ships: 'gravity', n: { dart: 1, lance: 0, ward: 0 } }), clean({}, { team: 2, ships: 'dice', n: { dart: 1, lance: 0, ward: 0 } })]).maths === 'today'); }
   section('fleets by size: 40 Darts, 20 Lances, 10 Wards');   // Phex: "setting the numbers of the darts higher and reducing the hit points based on it"
   { const one = (type, size) => finals(type, { size, hp: 10 }), a = TYPE_IDS.map((k) => one(k, 1)), z = TYPE_IDS.map((k) => one(k, CREWS.size[k])); check('a full fleet has more or fewer ships and is worth the same', z.map((f) => f.ships).join() === '40,20,10' && a.every((f, i) => near(f.hull, z[i].hull, 1e-6) && f.aim.every((v, k) => near(v, z[i].aim[k], 1e-6)))); }
@@ -98,12 +97,23 @@ try {
   for (const maths of ['today', 'pools']) { const [a, z] = both([['mixed', 45], ['mixed', 36]], maths, 3), q = z.b.tally(1);
     check(`by ${maths}: 40, 20 and 10 ships, the same side wins with about as much left, in about the time`, new Set(z.at).size === 3 && Math.max(...z.at) === 40 && Math.min(...z.at) === 10 && z.w === a.w && a.w !== null && near(a.left, z.left, 0.1) && near(z.s / a.s, 1, 0.15), `${(a.left * 100).toFixed()}% and ${(z.left * 100).toFixed()}%, ${a.s.toFixed()} s and ${z.s.toFixed()} s`);
     check('…all ships counted, about as many points', q.survivors + q.retreated + q.lost === 12 * 70 && (maths === 'pools' || near(z.points / a.points, 1, 0.1)), `${JSON.stringify(q)} ${a.points.toFixed()} ${z.points.toFixed()}`); }
-  { const [, z] = both([['darts', 20], ['mixed', 30]], 'today', 2); check('today\'s rules shoot at the fullest fleet, not at the one with the most ships: ten Wards are hit too', z.hit); }
+  { const b = createBattle([{ team: 0, ships: 'gravity', flag: 'shift', n: { dart: 12, lance: 0, ward: 0 } }, { team: 2, ships: 'dice', flag: 'shift', n: { dart: 6, lance: 0, ward: 6 } }], 2, 10, 'today', 'size'), of = (k) => b.fleets[1].filter((f) => f.type === k); for (let i = 0; i < 1200; i++) b.step(0.05);
+    check('today\'s rules shoot at the fullest fleet, not at the one with the most ships: ten Wards are hit too', of('ward').some((f) => f.ships < 10) && of('dart').some((f) => f.ships < 40), `${of('ward').map((f) => f.ships)} ${of('dart').map((f) => f.ships)}`); }
   { const [a] = both([['mixed', 3], ['mixed', 3]], 'today', 1); check('in the game all stays: 20 of each', a.at.every((n) => n === 20) && Object.values(a.b.g.size).every((v) => v === 1)); }
+  section('to the last ship');   // Phex: "the home at half is anyway a misunderstanding from early days ... deactivate it (set to 0)"
+  check('the rule is still there, turned off', RULES.defeatAt === 0);
+  for (const maths of ['today', 'pools']) {
+    const b = createBattle(C.slice(0, 2).map(([team, ships], i) => clean({ team, ships, flag: 'mix', mix: 'mixed', n: mixed(i ? 30 : 36, MIXES[0]) }, {})), 4, 10, maths), gone = [], types = []; for (let i = 0; i < 60000 && b.g.battles.length; i++) { b.step(0.05); gone.push(...b.g.events.splice(0).filter((e) => e.type === 'beaten')); if (i === 1200) types.push(...b.fleets.map((l) => new Set(l.filter((f) => f.battle != null).map((f) => f.type)).size)); }
+    check(`by ${maths}: nobody goes home with ships left, and after a minute all three types still fight on both sides`, gone.length >= 30 && gone.every((e) => e.ships === 0) && types.join() === '3,3' && b.tally(1).lost === 600, `${gone.length} gone, types ${types}, ${JSON.stringify(b.tally(1))}`); }
+  { const b = createBattle(C.slice(0, 2).map(([team, ships], i) => clean({ team, ships, flag: 'mix', mix: 'mixed', n: mixed(i ? 3 : 9, MIXES[0]) }, {})), 4, 1, 'today'), p = b.g.P(b.fleets[1][0].owner), had = p.reserve; for (let i = 0; i < 60000 && b.g.battles.length; i++) b.g.step(0.05); const after = p.fleets.reduce((a, f) => a + f.ships, 0); for (let i = 0; i < 1200; i++) b.g.step(0.05);
+    check('in the game a fleet that is gone fills up at its mothership, from the reserve', p.fleets.every((f) => f.state === 'home') && p.fleets.reduce((a, f) => a + f.ships, 0) > after && p.reserve < had, `${after} -> ${p.fleets.map((f) => f.ships)}, reserve ${had} -> ${p.reserve}`); }
+  { const g = createGame({ seed: 3, teamSize: 2, mode: 'chill' }); g.seat(0, 'Phex'); const p = g.P(0), f = p.fleets[0], m = g.monsters.find((x) => x.alive); f.state = 'monster'; f.mon = m.id; f.start = f.ships; f.x = m.x + 60; f.y = m.y; m.hp = 1e9; const seen = []; let i = 0, low = 20; for (; i < 60000 && f.state !== 'home'; i++) { g.step(0.05); low = Math.min(low, f.ships); seen.push(...g.events.splice(0).filter((e) => e.fid === f.id && ['monsterBeat', 'whole'].includes(e.type)).map((e) => e.type)); }
+    check('against a monster too, and it comes back whole at home', low === 0 && seen.join() === 'monsterBeat,whole' && f.state === 'home' && f.ships === 20, `lowest ${low}, ${seen}, ${f.state} ${f.ships}, ${(i * 0.05).toFixed()} s`); }
+
   section('joining a running fight');   // Phex: "having a simulation for a real player joining?"
   { const fight = (maths, late, seed = 3, n = 30, hp = 10) => createBattle(C.slice(0, 3).map(([team, ships]) => clean({ team, ships, flag: 'mix', mix: 'mixed', n: mixed(n, MIXES[0]) }, {})), seed, hp, maths, 'even', late);
     const adds = (b) => b.sides.every((_, i) => { const q = b.tally(i); return q.lost >= 0 && q.survivors + q.retreated + q.lost === b.of(i); });
-    const play = (b, at = {}) => { let i = 0, ok = true; for (; i < 20000 && b.g.battles.length; i++) { at[i]?.(b); b.step(0.05); b.g.events.length = 0; if (i % 7 === 0) ok &&= adds(b); } return { s: i * 0.05, ok: ok && adds(b), over: !b.g.battles.length }; };
+    const play = (b, at = {}) => { let i = 0, ok = true; for (; i < 60000 && b.g.battles.length; i++) { at[i]?.(b); b.step(0.05); b.g.events.length = 0; if (i % 7 === 0) ok &&= adds(b); } return { s: i * 0.05, ok: ok && adds(b), over: !b.g.battles.length }; };
     for (const maths of ['today', 'pools']) {
       const b = fight(maths), mine = () => b.mine(), was = b.of(0); let gone, back, twice, none, fresh, full;
       const r = play(b, { 100: () => { gone = b.leave(); none = b.leave(); }, 200: () => { fresh = mine().every((q) => q.away && !q.out && q.ships < q.all && q.f.battle == null); back = b.join(0.2); twice = b.join(0.2); full = mine().every((q) => !q.away && q.ships === q.all) && b.of(0) === was + 100; } });
