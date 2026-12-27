@@ -53,6 +53,11 @@ but the simulator has none.
 ships left about 10 points apart and the time about 13%. In all 180 the winner is the same in 133; today's rules with another seed agree with
 themselves in 145. Close fights can go the other way, and equal sides can fight up to twice as long.
 
+## Coming and going
+
+The simulator's key Join ([battles.md](battles.md#the-battle-simulator), "Joining late") uses the two hooks in a running fight: who comes in is
+turned into its final numbers once, with what the account brings, and who retreats is settled and taken out. Nobody else in the pool is touched.
+
 ## Where it differs
 
 - **Who is shot at.** Today all of a side and type shoot at the enemy's biggest fleet, so an enemy's fleets come level. In a pool they are level
@@ -68,5 +73,5 @@ All of these, and the cap, are choices, for Phex to confirm.
 
 ## Not in it
 
-Motherships, monsters, Fortify and the other items, retreat by order in the simulator (`leave` is there and tested), focus orders, several fronts in one battle,
+Motherships, monsters, Fortify and the other items, focus orders, several fronts in one battle,
 anything online.

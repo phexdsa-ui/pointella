@@ -13,16 +13,20 @@
 //   MATHS                      by which rules it is fought: 'today' the game's own, 'pools' the test for large battles (pools.js)
 //   CREWS                      how many ships a fleet has, by its type: 'even' 20 of each as in the game, 'size' many Darts and few Wards
 //   shipsOf(side, crew)        all its ships
-//   createBattle(sides, seed, hp, maths, crew) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
+//   createBattle(sides, seed, hp, maths, crew, late) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
 //                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; tally(i): { survivors, retreated, lost },
 //                              still in the fight, gone home with a beaten fleet, and shot down; me: your
-//                              player's id, the first of side 0; mine(): your fleets, five at most: [{ f, ships, all: it came with, out: beaten, with so many ships left }]; maths: which rules; pools: null, or { pools, ms }: them, and what their last tick took; cost: what a step takes (cost.js)
+//                              player's id, the first of side 0; mine(): your fleets, five at most: [{ f, ships, all: it came with, out: beaten, away: it left; ships: with so many left }]; maths: which rules; pools: null, or { pools, ms }: them, and what their last tick took; cost: what a step takes (cost.js)
 import { createGame, FLAG_IDS, RULES, TYPE_IDS } from '../lms/rules.js';
 import { FLEETS, fleetOk, TEAM_FLEETS } from '../lms/fleets.js';
 import { fightsOf } from '../lms/fights.js';
 import { createCost } from './cost.js';
+import { bonusOf, createLate } from './late.js';
+import { grown } from './pools.js';
 import { poolFight } from './pool-fight.js';
 
+//                              late: { how, level } who joins the running fight (late.js), also battle.late, to be set in the fight; join(level): your fleets
+//                              that are not in it come in full, with that account; leave(): they retreat; both -> how many; came, went: players so far
 export const MAX_SIDES = 4, PER = 5;   // four: the game has four colours, all each other's enemies (Phex, 2026-12-25: "can we rander 4 factions")
 export const MAX_N = 3000;   // no limit asked for (Phex, 2026-12-26: "simply dont limit it"); this is where a side's setting up takes seconds
 const N = (dart, lance, ward) => Object.freeze({ dart, lance, ward });
@@ -61,7 +65,7 @@ export function apart(sides) {
   return out;
 }
 
-export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'even') {
+export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'even', lateSet = {}) {
   // a fleet shoots at the biggest one, and among equals at the first in the game's list: with three sides everybody would start on the
   // same one and the last in the list would always win. So who comes first is drawn anew for each fight
   const roll = seeded(seed), people = sides.flatMap((s, i) => Array(Math.ceil(count(s) / PER)).fill(i)), had = sides.map(() => 0);
@@ -105,13 +109,44 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'e
   for (const f of own.flat()) { f.fx = roll() * 4; }
   // a beaten fleet docks and fills up again: what it came out with is what counts
   const cost = createCost(), pools = maths === 'pools' ? poolFight(g, own, { hp, roll }) : null;
+  // ---------- who comes in later ----------
+  const sideOf = (pid) => sides.findIndex((s) => s.team === g.P(pid).team), inIt = (f) => f.battle != null && g.battles.some((q) => q.id === f.battle);
+  const span = 7 * hp, late = createLate({ roll, span, sides: own.map((l) => Math.ceil(l.length / PER)), ...lateSet }), leaving = [];
+  const live = (i) => own[i].some(inIt), before = sides.map(() => 0);   // before: ships of fleets that got away and came again
+  let came = 0, went = 0;
+  function enter(p, level, t = g.battles[0]) {
+    const i = sideOf(p.id), bonus = bonusOf(level), up = grown(bonus), go = p.fleets.filter((f) => !inIt(f)); if (!t || !go.length) return 0;
+    // what an account brings is fixed as its player comes in: with some of the fleets still in it, all of them have it by today's rules
+    g.testDmg[p.id] = up.attack / hp; g.testHull[p.id] = up.hull;
+    const a = Math.PI + i * 2 * Math.PI / sides.length;
+    go.forEach((f, k) => {
+      if (last.has(f)) before[i] += last.get(f); last.delete(f); out.delete(f); if (!own[i].includes(f)) own[i].push(f);
+      const n = g.capOf(f.type), far = 260, off = (k - (go.length - 1) / 2) * 34; whole[i] += n;
+      Object.assign(f, { ships: n, start: n, battle: t.id, state: 'battle', beaten: null, order: null, path: null, retreat: 0, dmg: 0, jamUntil: 0, fx: roll() * 4, leap: true, x: t.x + Math.cos(a) * far - Math.sin(a) * off, y: t.y + Math.sin(a) * far + Math.cos(a) * off, hx: -Math.cos(a), hy: -Math.sin(a) });
+      pools?.join(f, i, bonus);
+    });
+    return go.length;
+  }
+  function exit(p) { const go = p.fleets.filter((f) => inIt(f) && f.retreat <= 0); for (const f of go) f.retreat = RULES.retreatS; return go.length; }
+  function lateOnes() {
+    if (!g.battles.length) return;
+    for (const q of late.due(g.T, live)) {
+      const s = sides[q.side], a = Math.PI + q.side * 2 * Math.PI / sides.length;
+      const p = g.seat({ team: s.team, bot: true, name: `Late ${++came}`, types: Array.from({ length: PER }, () => pickType(s)), flags: Array.from({ length: PER }, (_, k) => (s.flag === 'mix' ? FLAG_IDS[(came + k) % FLAG_IDS.length] : s.flag)) }, { x: Math.cos(a) * g.R * 0.8, y: Math.sin(a) * g.R * 0.8 });
+      enter(p, q.level); g.events.push({ type: 'late', pid: p.id, side: q.side }); if (q.stays < Infinity) leaving.push({ p, at: g.T + q.stays });
+    }
+    for (let i = leaving.length - 1; i >= 0; i--) if (g.T >= leaving[i].at) { if (exit(leaving[i].p)) went++; leaving.splice(i, 1); }
+  }
+  // of the types its side is made of, in the same shares
+  const pickType = (s) => { let r = roll() * count(s); for (const t of TYPE_IDS) if ((r -= s.n[t]) < 0) return t; return TYPE_IDS.find((t) => s.n[t]); };
   const step = (dt) => {
+    lateOnes();
     const t0 = performance.now(), on = g.battles.length > 0; if (pools) pools.step(dt); else g.step(dt);
     if (on) cost.add(performance.now() - t0, pools?.ms);
-    for (const e of g.events) if (e.type === 'beaten') { const f = g.F(e.fid); if (!out.has(f)) { out.add(f); last.set(f, e.ships); } }
+    for (const e of g.events) if (e.type === 'beaten' || e.type === 'retreat') { const f = g.F(e.fid); if (!last.has(f)) { if (e.type === 'beaten') out.add(f); last.set(f, e.ships ?? f.ships); } }
   };
   const whole = own.map((list) => list.reduce((a, f) => a + g.capOf(f.type), 0));
-  const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + (last.get(f) ?? f.ships), 0), survivors = sum(own[i].filter((f) => !out.has(f))), retreated = sum(own[i].filter((f) => out.has(f))); return { survivors, retreated, lost: whole[i] - survivors - retreated }; };
-  const yours = own[0].filter((f) => f.owner === own[0][0].owner), mine = () => yours.map((f) => ({ f, ships: last.get(f) ?? f.ships, all: g.capOf(f.type), out: out.has(f) }));
-  return { g, step, mine, key: fight?.key ?? null, me: own[0][0].owner, sides, fleets: own, maths, crew, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => whole[i] };
+  const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + (last.get(f) ?? f.ships), 0), survivors = sum(own[i].filter((f) => !last.has(f))), retreated = before[i] + sum(own[i].filter((f) => last.has(f))); return { survivors, retreated, lost: whole[i] - survivors - retreated }; };
+  const me = own[0][0].owner, mine = () => g.P(me).fleets.filter((f) => own[0].includes(f)).map((f) => ({ f, ships: last.get(f) ?? f.ships, all: g.capOf(f.type), out: out.has(f), away: last.has(f) && !out.has(f) }));
+  return { g, step, mine, key: fight?.key ?? null, me, late, join: (level = 0) => enter(g.P(me), level), leave: () => exit(g.P(me)), get came() { return came; }, get went() { return went; }, sides, fleets: own, maths, crew, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => whole[i] };
 }

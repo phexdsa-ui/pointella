@@ -450,7 +450,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   function drawFleet(f, fight, dt, lod) {
     const inIt = inFight.has(f), c = extra.jammed(colOf(f), f.jamUntil ?? 0, g.T), pick = wingOf(f), n = Math.min(f.ships, g.capOf(f.type)), col = TEAMS[g.P(f.owner).team].color;
     let s = seen.get(f.id);
-    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
+    if (!s) seen.set(f.id, s = { pos: spot(f.x, f.y, heightOf(f, fight)), y: heightOf(f, fight), base: spot(f.x, f.y, heightOf(f, fight)), was0: spot(f.x, f.y, heightOf(f, fight)), way: V(), e: 0, fresh: T - opened < 0.5 || !!f.leap, leap: !!f.leap, pass: null, hi: [], bank: 0, big: 1, a: Math.atan2(f.hy, f.hx), at: [], v: [], ships: f.ships, t: Math.random(), was: false, flag: V(), lost: 0, tail: [], trail: 0, spin: [], push: [], burn: 0 });
     s.heat = (s.heat ?? 0) * Math.exp(-dt * 0.35);   // how much it loses just now: the camera likes it (fight-camera.js)
     s.fled = f.retreat > 0;   // on its way out by order
     if (inIt !== s.was) { s.was = inIt; if (inIt) s.y = heightOf(f, fight); }

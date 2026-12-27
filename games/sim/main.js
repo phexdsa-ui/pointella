@@ -6,6 +6,8 @@ import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
 import { dotIcons } from '../lms/icons.js';
 import { createFps } from '../../ui/fps.js';
 import { costText } from './cost.js';
+import { LATE } from './late.js';
+import { CAP } from './pools.js';
 import { VERSION } from '../../version.js';
 import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
@@ -107,10 +109,33 @@ function paintEffects() {
   save(FX_KEEP, JSON.stringify(fxSet)); const v = Math.round(fxSet.amount * 100); fxS.set(v); for (const p of $('fx').children) lit(p, !fxSet.off.includes(p.dataset.fx));
   $('effects').classList.toggle('none', !v); $('fxN').textContent = FX_AT.find(([at]) => at === v)?.[1] ?? `${v}%`;
 }
-function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
-function effectsMenu(open) { if (open) options(false); $('effects').hidden = !open; paintEffects(); dials(); }
+// Join: who comes into the running fight (late.js; Phex, 2026-12-27: "a simulation for a real player joining?"): you with your five fleets,
+// and simulated players late. Choices: nobody else to begin with; the one slider is what an account brings, attack and hit points alike
+const LATE_KEEP = 'lms.sim.late', lateSet = { how: 'none', level: 0 };
+try { const v = JSON.parse(had(LATE_KEEP)); if (v?.how in LATE) lateSet.how = v.how; if (v?.level >= 0 && v.level <= CAP) lateSet.level = v.level; } catch { /* as they come */ }
+const lateTo = (v) => { Object.assign(lateSet, v); save(LATE_KEEP, JSON.stringify(lateSet)); if (b) Object.assign(b.late, lateSet); paintJoin(); };
+const bonusS = createSlider({ label: 'Account bonus', marks: [0, 25, 50].map((v) => ({ v, word: v ? `${v}%` : 'None' })), at: (v) => v / (CAP * 100), of: (p) => Math.round(p * CAP * 100), onInput: (v) => lateTo({ level: v / 100 }) });
+$('account').append(bonusS.el, bonusS.words);
+choice('you', 'joining', 'Join', () => { const n = b.join(lateSet.level); hint(n ? `You join with ${n === 1 ? '1 fleet' : `${n} fleets`}` : 'All your fleets are in the fight'); paintJoin(); }, 'Your fleets that are not in the fight come in full').dataset.you = 'join';
+choice('you', 'retreat', 'Leave', () => { const n = b.leave(); hint(n ? `Your fleets leave in ${RULES.retreatS} seconds, a tenth of the ships stays behind` : 'None of your fleets is left to go'); paintJoin(); }, 'Your fleets leave the fight, a tenth of the ships stays behind').dataset.you = 'leave';
+for (const [id, icon, word, title] of [['none', 'close', 'None', 'Nobody else comes'], ['some', 'group', 'Some', 'About one more player for every three a side has; four in ten leave early'], ['many', 'people', 'Many', 'As many players again as a side has; four in ten leave early']]) choice('others', icon, word, () => lateTo({ how: id }), title).dataset.late = id;
+function paintJoin() {
+  for (const p of $('others').querySelectorAll('.pick')) lit(p, p.dataset.late === lateSet.how);
+  const v = Math.round(lateSet.level * 100); bonusS.set(v); $('bonusN').textContent = v ? `+${v}%` : 'None'; if (!b) return;
+  const mine = b.mine(), n = mine.filter((q) => !q.out && !q.away).length; $('youN').textContent = `${n} of ${b.g.P(b.me).fleets.length} in it`;
+  $('lateN').textContent = b.came ? `${b.came} came${b.went ? `, ${b.went} left` : ''}` : '';
+}
+function joinMenu(open) { if (open) { options(false); effectsMenu(false); } $('joining').hidden = !open; document.querySelector('.fp-late')?.classList.toggle('lit', open); paintJoin(); dials(); }
+addEventListener('pointerdown', (e) => { if (!$('joining').hidden && !e.target.closest('#joining, .fp-late')) joinMenu(false); }, true);
+let told = 0;
+function watchLate(events) {   // who comes is said, but not one after the other
+  const e = events.find((q) => q.type === 'late'), now = performance.now(); if (e && now - told > 5000) { told = now; hint(`A player joins ${!e.side ? 'your side' : nameOf(b.sides[e.side])} with five fleets`); }
+  if ($('joining').hidden) return; if (b.g.battles.length) paintJoin(); else joinMenu(false);
+}
+function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || !$('joining').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
+function effectsMenu(open) { if (open) { options(false); joinMenu(false); } $('effects').hidden = !open; paintEffects(); dials(); }
 addEventListener('pointerdown', (e) => { if (!$('effects').hidden && !e.target.closest('#effects, .fp-effects')) effectsMenu(false); }, true);   // a tap elsewhere shuts it
-function options(open, fight = false) { if (open) effectsMenu(false); $('options').hidden = !open; $('life').hidden = fight; $('maths').hidden = $('ratio').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
+function options(open, fight = false) { if (open) { effectsMenu(false); joinMenu(false); } $('options').hidden = !open; $('life').hidden = fight; $('maths').hidden = $('ratio').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
 function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
 function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, allWhole(b.dataset.crew === 'all')); for (const b of $('maths').querySelectorAll('.pick')) lit(b, b.dataset.maths === maths); for (const b of $('ratio').querySelectorAll('.pick')) lit(b, b.dataset.ratio === ratio); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
 $('optKey').addEventListener('click', () => options($('options').hidden));
@@ -152,7 +177,7 @@ const fp = createFightPage({
   before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
   // your own fleets at the side (Phex, 2026-12-27: "i'm missing the ability to select my own fleet and see if it got destroyed, or focus on
   // my fleet"): only how they stand, since nobody comes back here ("confusing in the sim only")
-  own: () => b.mine().map((q) => { const [key, word, icon] = q.out ? ['beaten', 'Beaten', 'close'] : ['fighting', 'Fighting', 'attack'], who = `Your ${TYPES[q.f.type].name} fleet`; return { ...q, key, word, icon, title: q.out ? `${who} is beaten, ${q.ships} of ${q.all} ships got away` : `${who}: ${q.ships} of ${q.all} ships. Tap to follow it` }; }),
+  own: () => b.mine().map((q) => { const [key, word, icon] = q.out ? ['beaten', 'Beaten', 'close'] : q.away ? ['away', 'Away', 'retreat'] : ['fighting', 'Fighting', 'attack'], who = `Your ${TYPES[q.f.type].name} fleet`; return { ...q, key, word, icon, title: q.out ? `${who} is beaten, ${q.ships} of ${q.all} ships got away` : q.away ? `${who} left with ${q.ships} ships. Join brings it back` : `${who}: ${q.ships} of ${q.all} ships. Tap to follow it` }; }),
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
@@ -160,13 +185,14 @@ const fp = createFightPage({
   },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
+    { id: 'late', icon: 'joining', label: 'Join', title: 'Join or leave the running fight, and who else comes late', when: 'fight', run: () => joinMenu($('joining').hidden) },
     { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
     { id: 'details', icon: 'modifier', label: 'Details', title: 'What a fleet is made of, and how many ships are finer ones, downloaded once', run: () => options($('options').hidden, true) },
     { id: 'effects', icon: 'glow', label: 'Effects', title: 'Which extra effects there are, and how strong', run: () => effectsMenu($('effects').hidden) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
-  views: [{ id: 'shots', icon: 'photo', label: 'Samples', title: 'Make camera samples: the shots Cinematic shows', run: () => { options(false); effectsMenu(false); shots.open(); } }],   // Phex: "i guess we need an editor to make camera samples"
-  onLeave: () => { shots.close(); options(false); effectsMenu(false); $('setup').hidden = false; },
+  views: [{ id: 'shots', icon: 'photo', label: 'Samples', title: 'Make camera samples: the shots Cinematic shows', run: () => { options(false); effectsMenu(false); joinMenu(false); shots.open(); } }],   // Phex: "i guess we need an editor to make camera samples"
+  onLeave: () => { shots.close(); options(false); effectsMenu(false); joinMenu(false); $('setup').hidden = false; },
 });
 const shots = createShotEditor({ fp, hint });
 fullKey($('full'));   // Phex: "lacking a full screen"; the fight has its own key for it
@@ -184,7 +210,7 @@ async function ships(say = false) {
 async function start() {
   $('fightKey').disabled = true;
   const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths, ratio); bank = 0; options(false); effectsMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths, ratio, { ...lateSet }); bank = 0; options(false); effectsMenu(false); joinMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
@@ -193,7 +219,7 @@ function tick(now) {
   const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
   if (ready && !shots.still && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else fp.frame(dt, b.g.events.splice(0), gap); shots.tick();
+  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { const events = b.g.events.splice(0); fp.frame(dt, events, gap); watchLate(events); } shots.tick();
   if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);

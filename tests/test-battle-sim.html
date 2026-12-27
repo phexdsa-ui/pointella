@@ -21,6 +21,7 @@
     - Darts dash and close up, Wards are slow; near the camera effects are full also in a big battle; the shots go where the enemy is near
     - Full screen, from the setup and in the fight; Hide leaves only the battle and a faint eye, and fingers still steer
     - Effects: its key opens a menu, a switch for each of the seven and one slider None, Medium, Max; each can be seen to run and to stop
+    - Join: its key opens a menu, you leave and come again, others come late, with an account's bonus
     - nothing overlaps at six sizes
 -->
 <style>
@@ -83,7 +84,7 @@ try {
     check('the slider: from 1 to 300, evenly for twice as many, and its points catch the ball', seen2[0] === 1 && seen2[1] === 10 && seen2[2] > 15 && seen2[2] < 20 && seen2[3] === 300, seen2.join()); z.set(1200); check('…past its end it stays at the end', z.input.value === '1000'); }
 
   section('setting up');
-  for (const k of ['lms.sim', 'lms.sim.hp', 'lms.sim.finer', 'lms.sim.maths', 'lms.sim.ratio']) localStorage.removeItem(k); await openSim();
+  for (const k of ['lms.sim', 'lms.sim.hp', 'lms.sim.finer', 'lms.sim.maths', 'lms.sim.ratio', 'lms.sim.late']) localStorage.removeItem(k); await openSim();
   const card = (i) => $(`.slot[data-side="${i}"]`), move = (box, p) => { const e = $(`${box} input`); e.value = p; e.dispatchEvent(new win.Event('input', { bubbles: true })); }, word = (box, v) => tap($(`${box} .mk [data-v="${v}"]`), { win }), by = (box, d) => tap($(`${box} .by${d}`), { win }), num = (i) => Number(card(i).querySelector('.k').textContent), big = (box) => $(`${box} .st b`).textContent, ns = () => S.sides.map(count).join();
   const add = () => tap($('.add'), { win }), out = (i) => tap(card(i).querySelector('.out'), { win }), openSide = (i) => tap(card(i).querySelector('.open'), { win }), leaveSide = () => tap($('#back'), { win }), teams = () => new Set(S.sides.map((s) => s.team)).size;
   check('two sides to begin with, three mixed fleets each, and two free slots', ns() === '3,3' && S.sides.every((s) => s.mix === 'mixed') && doc.querySelectorAll('.add').length === 2 && big('#all') === '3' && !$('.out'));
@@ -130,7 +131,7 @@ try {
   section('the fight');
   await word('#all', 3); await tap($('#optKey'), { win }); await word('#fine', 0); check('no finer ones', S.fine === 0 && $('#fineN').textContent === 'None'); S.hold = true; await tap($('#fightKey'), { win }); await until(() => S.fp.f3?.state.k >= 1, 60000);
   const f3 = S.fp.f3; f3.camera.auto = false; f3.zoom(1); check('Fight goes into the 3D view', S.fp.isOpen && !seen($('#setup')) && f3.state.ships > 60 && f3.state.boxes === 0, JSON.stringify(f3.state));
-  check('Setup, Slow, Details, Effects and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Slow,Details,Effects,Again');
+  check('Setup, Join, Slow, Details, Effects and Again as round keys, no orders', [...doc.querySelectorAll('.fp-keys .pt-disc')].map((k) => k.textContent).join() === 'Setup,Join,Slow,Details,Effects,Again');
   // Details (Phex, 2026-12-26: "can i simply get an control to adjust the details")
   const dial = $('#options'), slide = (v) => move('#fine', v * 10), near = (k) => { f3.view.want *= k; f3.view.dist = f3.view.want; };
   check('none: light ships, and nothing finer asked for', f3.state.high === 0 && !seen(dial) && !win.performance.getEntriesByType('resource').some((e) => e.name.includes('game-high')));
@@ -263,7 +264,21 @@ slide(33); await until(() => f3.state.high > 0 && f3.state.high === f3.state.hig
     if (q) { const was = f3.camera.fid; await tap(e, { win }); check('…a tap says how it went, the camera stays', f3.camera.fid === was && /is beaten, \d+ of (40|20|10) ships got away/.test($('#hintLine').textContent), $('#hintLine').textContent); } }
     for (let i = 0; i < 900; i++) { S.b.step(0.05); if (i % 30 === 0) S.fp.frame(0.05, S.b.g.events.splice(0), 0); } await until(() => f3.state.ships < n * 0.85, 8000); check('…ships fall and blow up in the picture', f3.state.ships < n * 0.85 && f3.state.booms > booms, `${n} -> ${f3.state.ships}, ${f3.state.booms - booms} explosions`); S.hold = false; }
   for (let i = 0; i < 12000 && S.b.g.battles.length; i++) { S.b.step(0.05); if (S.b.g.battles.length) S.b.g.events.length = 0; } await until(() => S.fp.over, 8000); await wait(600); check('…and it ends with the same board', S.fp.over && doc.querySelectorAll('.rs-n').length === S.sides.length && / by pools$/.test($('.rs-f').textContent), $('.rs-f').textContent);
-  await sizes('the end of a fight by the pools', END); await tap($('.fp-setup'), { win });
+  await sizes('the end of a fight by the pools', END); check('…no Join when it is over', !seen($('.fp-late')));
+  { // Phex: "having a simulation for a real player joining?"
+    await tap($('.fp-setup'), { win }); await tap($('#optKey'), { win }); await word('#life', 10); await tap($('.head h1'), { win }); await tap($('#fightKey'), { win }); await until(() => !S.fp.over && S.fp.f3?.state.k >= 1 && S.b.g.T > 0.2, 60000); S.hold = true; const menu = $('#joining'), key = $('.fp-late'), on = () => $('#others .on')?.dataset.late, run = async (n) => { for (let i = 0; i < n; i++) S.b.step(0.05); await until(() => !S.b.g.events.length, 8000); await wait(200); }, rows = () => [...doc.querySelectorAll('#fight .fp-fl')].map((e) => e.dataset.k).join();
+    await tap(key, { win }); check('Join opens its menu: you are in it, nobody else comes, no bonus', seen(menu) && key.classList.contains('lit') && $('#youN').textContent === '5 of 5 in it' && on() === 'none' && $('#bonusN').textContent === 'None', menu.textContent);
+    await sizes('the join menu', '#joining, #joining .pick, #joining .oh > *, #joining .sl, #joining .mk button, #fight .fp-name, #fight .fp-full, #fight .fp-close, #fight .fp-keys .pt-disc, #fight .fp-keys .lms-lbl');
+    await tap($('[data-you=join]'), { win }); check('Join with all in it: it says so', /All your fleets are in/.test($('#hintLine').textContent));
+    await tap($('[data-you=leave]'), { win }); await run(70); check('Leave: my fleets go after three seconds, the side says Away', S.b.mine().every((q) => q.away) && $('#youN').textContent === '0 of 5 in it' && rows() === Array(5).fill('away').join(), `${$('#youN').textContent} ${rows()}`);
+    await word('#account', 25); check('the account bonus, kept', $('#bonusN').textContent === '+25%' && JSON.parse(localStorage.getItem('lms.sim.late')).level === 0.25);
+    const ring = () => Number($('.fp-ring > .d b').textContent.replace(/,/g, '')), was = ring(), f3 = S.fp.f3, before = S.b.of(0); await tap($('[data-you=join]'), { win }); S.b.step(0.05); const jumped = !f3.extra.amount('jump') || await until(() => f3.extra.state.jumping > 0, 8000); await until(() => ring() > was, 8000); await wait(200);
+    check('Join: they come in full with that bonus, the ring counts them, and they jump in', $('#youN').textContent === '5 of 5 in it' && S.b.of(0) > before && ring() > was && S.b.g.testHull[S.b.me] === 1.25 && Math.abs(S.b.g.testDmg[S.b.me] * S.hp - 1.25) < 1e-9 && rows() === Array(5).fill('fighting').join() && jumped, `${was} -> ${ring()}, ${$('#youN').textContent}, ${rows()}, bonus ${S.b.g.testDmg[S.b.me]} ${S.b.g.testHull[S.b.me]}, jump ${jumped} ${f3.extra.amount('jump')}`);
+    const ships = f3.state.ships; await tap($('[data-late=many]'), { win }); check('Many come late: chosen, kept', on() === 'many' && JSON.parse(localStorage.getItem('lms.sim.late')).how === 'many'); await run(500); check('…they come, the menu counts them, the picture has them, a line says whose side', S.b.came > 2 && new RegExp(`^${S.b.came} came`).test($('#lateN').textContent) && /joins .+ with five fleets/.test($('#hintLine').textContent) && f3.state.ships > ships * 0.8, `${$('#lateN').textContent}; ${$('#hintLine').textContent}; ${ships} -> ${f3.state.ships}`);
+    await tap($('.fp-effects'), { win }); check('one menu at a time', !seen(menu) && seen($('#effects'))); await tap(key, { win }); check('…and back', seen(menu) && !seen($('#effects'))); await tap($('#fight .fp-3d'), { win }); check('a tap elsewhere shuts it', !seen(menu));
+    await tap(key, { win }); await tap($('[data-late=none]'), { win }); await word('#account', 0); for (let i = 0; i < 20000 && S.b.g.battles.length; i++) { S.b.step(0.05); if (S.b.g.battles.length) S.b.g.events.length = 0; } S.hold = false; await until(() => S.fp.over, 8000); await wait(300);
+    const sum = [...doc.querySelectorAll('.rs-v')].reduce((a, e) => a + Number(e.textContent.replace(/,/g, '')), 0), all = S.sides.reduce((a, _, i) => a + S.b.of(i), 0); check('at the end the menu shuts, and the result counts all who came', !seen(menu) && sum === all && all > before * S.sides.length, `${sum} of ${all}`); }
+  await tap($('.fp-setup'), { win });
   check('the page threw no errors', win.__pageErrors?.length === 0, win.__pageErrors?.join(' | '));
 
   section('the app');
