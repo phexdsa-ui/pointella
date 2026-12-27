@@ -17,11 +17,11 @@ The star system tool is the [System designer](system-designer.md).
 
 | Key | |
 | --- | --- |
-| `kind` | `pointella-galaxy`, `pointella-system`, `pointella-interior`, `pointella-ship`, `pointella-character` or `pointella-scene` |
+| `kind` | `pointella-galaxy`, `pointella-system`, `pointella-interior`, `pointella-ship`, `pointella-character`, `pointella-face` or `pointella-scene` |
 | `form` | The version of this format. A tool refuses a newer one |
 | `id` | A slug that never changes, also when the title does. Files point to each other by it (a system in a galaxy: `"inside": "<id>"`) |
 | `title`, `story` | What people read. The story is free text |
-| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }`, a ship `{ template }`, a character `{ who }`, a scene `{ seed }` |
+| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }`, a ship `{ template }`, a character and a face `{ who }`, a scene `{ seed }` |
 | the tool's name | The content: the whole thing, or only the changes against what is generated, as each tool says in its own doc |
 | `by` | On a change, if known: `person` or `ai` |
 
@@ -30,4 +30,5 @@ The star system tool is the [System designer](system-designer.md).
   `look`, a sentence, and where. The page shows them, and a Node script prints the same ones for an AI or a test.
 - The [Ship designer](ship-designer.md) (`pointella-ship`) and the [Character designer](designer.md) (`pointella-character`) save the same kind of file, and so does the
   [scene editor](story-scene.md) (`pointella-scene`).
+- The [Face tool](characters.md#the-face-tool) too (`pointella-face`); `node tools/face-put.mjs <file>` puts a face in.
 - The [Interior designer](interior-designer.md) is the first of the three.
