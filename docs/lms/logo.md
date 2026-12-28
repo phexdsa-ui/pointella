@@ -33,7 +33,7 @@ same pictures. Canvas 2D, no shaders: it works on every phone the game works on.
 - The logo stands where the coloured words were: two lines upright, one line on screens under 740 px high and on its side.
 - **A tap plays the film over the whole page**; at the end the logo flies to its place. A tap on the logo while it plays
   ends it. Touches go through it, so Play works at once; it stops when a game starts.
-- **By itself it plays once a visit**, after the loading screen (**choice**; [start-screen.md](start-screen.md), "Loading
+- **By itself it plays once a visit**, when the opening film does not come ([opening-film.md](../opening-film.md)), after the loading screen (**choice**; [start-screen.md](start-screen.md), "Loading
   first"), and not when someone went on without waiting: it would stutter. Not with reduced motion, not in the promo
   player, not on test pages. `?logo` plays it every time.
 - While it plays the map, the minimap and the stage behind it stand still. A phone that still draws it slower than 26 ms a
