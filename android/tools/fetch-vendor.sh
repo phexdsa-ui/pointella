@@ -18,11 +18,15 @@ mkdir -p "$t/build" "$t/examples/jsm"
 cp vendor/tmp/three/package/build/three.module.js "$t/build/"
 # three.module.js may import its core from a file next to it (newer builds)
 for f in three.core.js; do [ -f "vendor/tmp/three/package/build/$f" ] && cp "vendor/tmp/three/package/build/$f" "$t/build/"; done
-for d in geometries math environments objects; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
+for d in geometries math environments objects lines; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
 # the glTF loader for Last Man Standing's opening (games/lms/opening-3d.js: the cast's and the ships' models)
 mkdir -p "$t/examples/jsm/loaders" "$t/examples/jsm/utils" "$t/examples/jsm/libs"
 cp vendor/tmp/three/package/examples/jsm/loaders/GLTFLoader.js "$t/examples/jsm/loaders/"
 cp vendor/tmp/three/package/examples/jsm/utils/BufferGeometryUtils.js "$t/examples/jsm/utils/"
+# the film look (src/engine/film.js: Last Man Standing's films, games/film.html)
+mkdir -p "$t/examples/jsm/postprocessing" "$t/examples/jsm/shaders"
+for f in EffectComposer OutputPass RenderPass UnrealBloomPass Pass ShaderPass MaskPass; do cp "vendor/tmp/three/package/examples/jsm/postprocessing/$f.js" "$t/examples/jsm/postprocessing/"; done
+for f in CopyShader OutputShader LuminosityHighPassShader; do cp "vendor/tmp/three/package/examples/jsm/shaders/$f.js" "$t/examples/jsm/shaders/"; done
 cp vendor/tmp/three/package/examples/jsm/libs/meshopt_decoder.module.js "$t/examples/jsm/libs/"
 c="$out/cannon-es@0.20.0/dist"
 mkdir -p "$c"

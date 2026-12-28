@@ -11,13 +11,15 @@
 //
 //   native   a hash of everything that makes the app's Android part. A set fits only an APK with the same one:
 //            when Java, a manifest or a build file changed, the app takes the new APK instead.
-//   stay     files over 1 MB: not in the bundle, taken from the APK, which must have the same bytes
+//   stay     files over 1 MB, and an app's many voices (`stay` in game-apps.mjs): not in the bundle, taken from the APK, which must
+//            have the same bytes
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { GAME_APPS } from './game-apps.mjs';
+import { globRe } from './split-res.mjs';
 
 export const STAY = 1e6;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -33,13 +35,13 @@ export function nativeId(android, app) {
   return sha(files.map((f) => `${f} ${sha(readFileSync(join(android, f)))}\n`).join(''));
 }
 
-export function webSet({ app, web, out, build, tag, native }) {
+export function webSet({ app, web, out, build, tag, native, keep = (GAME_APPS[app]?.stay ?? []).map(globRe) }) {
   const all = (function files(dir = '') { return readdirSync(join(web, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}${e.name}/`) : [`${dir}${e.name}`])); })()
     .filter((f) => f !== 'web-list.json').sort();
   const files = [], parts = [], stay = {};
   for (const path of all) {
     const b = readFileSync(join(web, path)), f = { path, sha: sha(b), size: b.length };
-    if (b.length > STAY) { f.stay = true; stay[path] = f.sha; } else parts.push(b);
+    if (b.length > STAY || keep.some((r) => r.test(path))) { f.stay = true; stay[path] = f.sha; } else parts.push(b);
     files.push(f);
   }
   const bundle = gzipSync(Buffer.concat(parts), { level: 9 });

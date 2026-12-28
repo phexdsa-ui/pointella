@@ -11,7 +11,7 @@ request keeps these true and extends them: what to update is listed in
 | [engine.md](engine.md) | Our own engine (`src/engine/`): the 3D view every page can start on, speed control, the picture back after lost graphics memory, which pages are on it, what comes next. |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
 | [assets-app.md](assets-app.md) | Pointella Assets, the Android app that keeps the big files once for all our apps: how the others find it, hand over and fall back, what it deletes. |
-| [game-apps.md](game-apps.md) | Brawl, Gate Racer and Relic dealer as Android apps of their own: what is in them, how the build finds their files, how to add one. |
+| [game-apps.md](game-apps.md) | Brawl, Gate Racer, Relic dealer and the eight tools (designers, Scene editor, Face tool, Lip tool) as Android apps of their own: what is in them, how the build finds their files, how to add one. |
 | [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |
@@ -25,6 +25,7 @@ request keeps these true and extends them: what to update is listed in
 | [galaxy-designer.md](galaxy-designer.md) | The Galaxy designer: the whole galaxy looked at in four styles (dots, realistic, neon, and a tactical map in sectors), adjusted and extended by hand, what lies in the void, ideas from Claude taken one at a time, what its check knows, its file. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the Lip tool that fixes a mouth shape by hand; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
+| [opening-film.md](opening-film.md) | The films played live: Last Man Standing's opening from the whales to the whales, the short before the first fight against players, the pirates' short for later: their story, how they tell, shot lists, sound, how the game calls them. |
 | [intro.md](intro.md) | The pirates' story "Nothing personal" as an intro played live, with headlines and explanations: its script, the sets (station hall, space), the fight crew against pirates, how to add a chapter. |
 | [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (wide screen, two framed people bottom left and right, their talk in a chat log between them, ships flying behind, fighting one of the game's monsters, or two team fleets turning on a core boss, the vault, also as a timed story with a retreat), the pirates' live shot (one picture of a film, drawn live), and the scene editor: writing the talk, picking people, moods and ships, the file, lines from an AI. |
 | [promo.md](promo.md) | The promo played live (`games/promo.html`): a trailer made of the real pages, the shot list, the player, the page clock that holds a shot until its cut. |
@@ -42,6 +43,7 @@ request keeps these true and extends them: what to update is listed in
 | [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
+| [lms/news.md](lms/news.md) | Last Man Standing: the Pre-Alpha notice, the News tab, whose words they are and how to add news. |
 | [lms/logo.md](lms/logo.md) | Last Man Standing: the logo in the four team colours, its film, how it plays on the start screen and how to record it. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { keepFetch } from '../res/keep.js';
+import { inOne } from '../engine/slice.js';
 
 let seed = 5;
 export const reseed = (s) => { seed = s; };
@@ -57,13 +58,15 @@ const texel = (img, u, v) => {
 // Highlight lines like the dot face's: even rows of light dots along the mesh's
 // sharp edges (faces meeting at more than `angle`) and open borders.
 // line(p, n) -> colour or null. Returns { pos, dir, col, kind } to append.
-export function edgeLines(scene, { angle = 0.6, spacing = 0.03, line, keep = () => true, scale = 1, border = true, minLen = 0, smooth = 0 }) {
+export const edgeLines = (scene, how) => inOne(edging(scene, how));
+export function* edging(scene, { // the same in pieces (src/engine/slice.js)
+  angle = 0.6, spacing = 0.03, line, keep = () => true, scale = 1, border = true, minLen = 0, smooth = 0 }) {
   scene.updateMatrixWorld(true);
   const out = { pos: [], dir: [], col: [], kind: [] };
   const cosA = Math.cos(angle);
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  scene.traverse((o) => {
-    if (!o.isMesh) return;
+  const meshes = []; scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
     const geo = o.geometry, pos = geo.attributes.position;
     const idx = geo.index ? geo.index.array : null;
     const count = idx ? idx.length : pos.count;
@@ -73,6 +76,7 @@ export function edgeLines(scene, { angle = 0.6, spacing = 0.03, line, keep = () 
     const weld = (w) => { const k = `${Math.round(w.x * 2000)},${Math.round(w.y * 2000)},${Math.round(w.z * 2000)}`; let i = ids.get(k); if (i === undefined) { i = pts.length; ids.set(k, i); pts.push(w.clone()); } return i; };
     const edges = new Map();
     for (let t = 0; t < count; t += 3) {
+      if (!(t % 384)) yield;
       const tri = idx ? [idx[t], idx[t + 1], idx[t + 2]] : [t, t + 1, t + 2];
       tri.forEach((i, k) => P(i, v[k]));
       if (!keep(v[0]) && !keep(v[1]) && !keep(v[2])) continue;
@@ -89,8 +93,9 @@ export function edgeLines(scene, { angle = 0.6, spacing = 0.03, line, keep = () 
       }
     }
     // sharp edges, joined into lines: a line shorter than minLen is noise
-    const sharpE = [];
+    const sharpE = []; let nth = 0;
     for (const e of edges.values()) {
+      if (!(nth++ & 1023)) yield;
       let sharp = false; const nrm = e.n[0].clone();
       if (e.n.length === 1) sharp = border;
       else { for (let i = 1; i < e.n.length; i++) { nrm.add(e.n[i]); if (e.n[0].dot(e.n[i]) < cosA) sharp = true; } }
@@ -105,7 +110,7 @@ export function edgeLines(scene, { angle = 0.6, spacing = 0.03, line, keep = () 
     for (const e of sharpE) { if (total.get(root(e.a)) < minLen) continue; (nb.get(e.a) ?? nb.set(e.a, []).get(e.a)).push(e.b); (nb.get(e.b) ?? nb.set(e.b, []).get(e.b)).push(e.a); }
     let sm = new Map([...nb.keys()].map((i) => [i, pts[i].clone()]));
     for (let it = 0; it < smooth; it++) {
-      const nx = new Map();
+      yield; const nx = new Map();
       for (const [i, ns] of nb) {
         if (ns.length !== 2) { nx.set(i, sm.get(i)); continue; }
         const m = sm.get(ns[0]).clone().add(sm.get(ns[1])).multiplyScalar(0.5);
@@ -113,7 +118,8 @@ export function edgeLines(scene, { angle = 0.6, spacing = 0.03, line, keep = () 
       }
       sm = nx;
     }
-    for (const e of sharpE) {
+    nth = 0; for (const e of sharpE) {
+      if (!(nth++ & 255)) yield;
       if (total.get(root(e.a)) < minLen) continue;
       const A = sm.get(e.a), B = sm.get(e.b), nrm = e.nrm;
       const steps = Math.max(1, Math.round(A.distanceTo(B) / spacing)), off = rnd();
@@ -127,7 +133,8 @@ export function edgeLines(scene, { angle = 0.6, spacing = 0.03, line, keep = () 
         out.pos.push(p[0] + nrm.x * 0.01, p[1] + nrm.y * 0.01, p[2] + nrm.z * 0.01); out.dir.push(nrm.x, nrm.y, nrm.z); out.col.push(...(c.c ?? c)); out.kind.push(k, 0);
       }
     }
-  });
+  }
+
   return out;
 }
 

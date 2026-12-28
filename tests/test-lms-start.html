@@ -47,7 +47,7 @@ async function open(query) {
 try {
   section('the games and your faction');
   await open('&keep&mode=chill');
-  check('the games are the first tabs, Chill before the others', [...d.querySelectorAll('#tabs .pt-tab')].filter((b) => !b.hidden).map((b) => b.dataset.mode ?? b.dataset.tab).join() === 'chill,battle,rift,how' && L.g.mode === 'chill');
+  check('the games are the first tabs, Chill before the others', [...d.querySelectorAll('#tabs .pt-tab')].filter((b) => !b.hidden).map((b) => b.dataset.mode ?? b.dataset.tab).join() === 'chill,battle,rift,how,news' && L.g.mode === 'chill');
   check('twelve factions, three a colour, one lit', d.querySelectorAll('.fac').length === 12 && TEAM_FLEETS.every((l, k) => l.every((id) => shown(fac(k, id)))) && d.querySelectorAll('.fac.on').length === 1, lit());
   check('…each with its picture', await until(() => [...d.querySelectorAll('.fac img')].every((i) => i.complete && i.naturalWidth > 0), 10000));
   await press(fac(3, 'dusk'));
@@ -120,12 +120,12 @@ try {
   await open('&mode=chill&server=ws://game.test/lms'); w.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} };
   for (const [W, H] of [[412, 860], [360, 640], [320, 568], [915, 412], [740, 360], [1280, 720]]) {
     fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(150);
-    for (const id of ['chill', 'battle', 'rift', 'how']) {
-      if (id === 'how') await tap(d.querySelector('#tabs [data-tab="how"]'), { win: w }); else await mode(id);
+    for (const id of ['chill', 'battle', 'rift', 'how', 'news']) {
+      if (id === 'how' || id === 'news') await tap(d.querySelector(`#tabs [data-tab="${id}"]`), { win: w }); else await mode(id);
       const tab = d.querySelector('#start .tab:not([hidden])'); tab.scrollTop = 0; await wait(60);
       const scroll = tab.getBoundingClientRect(), bad = [];
       if (tab.scrollWidth > tab.clientWidth + 1) bad.push(`wide ${tab.scrollWidth}>${tab.clientWidth}`);
-      const all = [...d.querySelectorAll('#start button, #start input')].filter(shown).map((e) => ({ e, r: e.getBoundingClientRect(), n: e.id || e.dataset.mode || e.dataset.fleet || e.dataset.group || e.dataset.n || e.className }));
+      const all = [...d.querySelectorAll('#start button, #start input, #start a')].filter(shown).map((e) => ({ e, r: e.getBoundingClientRect(), n: e.id || e.dataset.mode || e.dataset.fleet || e.dataset.group || e.dataset.n || e.className }));
       for (const a of all) {
         if (a.r.left < -0.5 || a.r.right > W + 0.5) bad.push(`${a.n} off`);
         if (!tab.contains(a.e) && (a.r.top < 0 || a.r.bottom > H + 0.5)) bad.push(`${a.n} below the screen`);

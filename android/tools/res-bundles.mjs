@@ -16,6 +16,8 @@ export const BUNDLES = {
   lms: [
     // the Hangar's commander: only what is looked at (those the opening does not have, and the gear)
     { id: 'commander', title: '', each: true, files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png', ...['delinda', 'polar-bear', 'green-man', 'doge'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
+    // our films (docs/opening-film.md): who and what only they show, when one is watched
+    { id: 'films', title: '', each: true, files: ['media/films/*.mp3', 'src/builds/models/station/*.glb', 'src/chars/cast/models/*/*-small.glb', ...['grimm', 'echo', 'viktor', 'rivet'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
     // the fleets a player can pick besides each team's usual one (games/lms/fleets.js): only the ships that are drawn
@@ -29,6 +31,6 @@ export const BUNDLES = {
     { id: 'ships', title: '', files: ['src/ships/game/*'] },
     { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the Details slider, only the factions in the fight
   ],
-  // the mini-games' own apps (android/games): brawl, race, relic
+  // the mini-games' and tools' own apps (android/games)
   ...Object.fromEntries(Object.entries(GAME_APPS).map(([id, A]) => [id, A.bundles])),
 };

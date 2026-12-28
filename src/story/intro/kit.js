@@ -43,7 +43,8 @@ export function createSparks(scene, count = 900) {
       void main() { float a = uT - a_life.x, u = a / a_life.y; vX = position.x; vCol = a_colour * step(0.0, a) * step(u, 1.0) * (1.0 - u * u);
         vec4 p = viewMatrix * vec4(at(a), 1.0), q = viewMatrix * vec4(at(a - 0.035), 1.0); vec2 d = p.xy - q.xy; float l = length(d); d = l > 1e-4 ? d / l : vec2(0.0, 1.0);
         vec4 v = mix(q, p, position.y); v.xy += vec2(-d.y, d.x) * position.x * max(a_life.z, -v.z * 0.0011) + d * (position.y - 0.5) * a_life.z * 2.0; gl_Position = u < 0.0 || u > 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * v; }`,
-    fragmentShader: 'varying vec3 vCol; varying float vX; void main() { gl_FragColor = vec4(vCol * (1.0 - vX * vX), 1.0); }' }));
+    // max: a thin streak's edge can lie a little outside -1 to 1, and must not take light away
+    fragmentShader: 'varying vec3 vCol; varying float vX; void main() { gl_FragColor = vec4(vCol * max(0.0, 1.0 - vX * vX), 1.0); }' }));
   m.frustumCulled = false; scene.add(m); let used = 0, rnd = seeded(11);
   return {
     mesh: m, clear() { used = 0; rnd = seeded(11); /* the same sparks each time */ g.instanceCount = 0; }, show(t) { uT.value = t; },

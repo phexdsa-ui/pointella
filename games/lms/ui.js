@@ -53,12 +53,15 @@ import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned,
 import { FLEETS, FLEET_ABOUT, TEAM_FLEETS, fleetOk, fleetPicture, loadPicks, savePicks } from './fleets.js';
 import { fleetThere, loadFleet, loadShipArt, shipArt } from './ship-art.js';
 import { bootScreen } from './boot.js';
+import { createNews } from './news-tab.js';
+import { NEWS } from './calendar.js';
 import { createCommanderCard } from './commander-card.js';
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, ownsGear, OWN } from './treasure.js';
 import { hallSite, nearHall } from './hall-site.js';
 import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
+import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
 import { createWatchView } from './watch-view.js';
 import { fleetState } from './fleet-state.js';
@@ -1340,6 +1343,10 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
+const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
+const storyAsks = !TEST || q.has('story');
+const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
+function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
@@ -1777,7 +1784,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
-  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
+  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
@@ -1849,7 +1856,7 @@ $('menuLeave').addEventListener('click', () => {
 });
 
 // the start screen's tabs: the games (their faction, fleets and matches: 'setup'), 'who' is in, 'how' the picked game is
-// played, 'tester'. The old names still work.
+// played, 'news', 'tester'. The old names still work.
 let tabNow = 'setup';
 function showTab(id) {
   id = { online: 'who', play: 'how', help: 'how', guide: 'how' }[id] ?? id;
@@ -1861,6 +1868,7 @@ function showTab(id) {
   $('setupFoot').hidden = menuOpen;
   $('opReplay').hidden = !(menuOpen && g?.mode === 'chill');
   if (id === 'tester') testerTab.show();
+  if (id === 'news') news.show();
 }
 function tabsNow() {
   const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); };
@@ -1869,6 +1877,9 @@ function tabsNow() {
   document.querySelector('#tabs [data-tab="who"]').hidden = !net;
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+// news, and the Pre-Alpha notice (news-tab.js, docs/lms/news.md)
+const news = createNews({ tab: document.querySelector('#start .tab[data-tab="news"]'), notice: $('notice'), mark: document.querySelector('#tabs [data-tab="news"]'), news: NEWS,
+  read: () => kept('lms.news'), keep: (v) => keep('lms.news', v), open: () => showTab('news') });
 // how to play, a book for each game (how.js): the running one's, or the picked tab's
 let guide = null, howMode = '';
 function howFor(gm) { if (!guide || gm === howMode) return; howMode = gm; guide.set(HOW[gm]); openHow(false); }
@@ -2238,8 +2249,8 @@ $('go').addEventListener('click', () => {
   if (net) { net.go(); return; }
   if (g.mode === 'chill') { takeSide('chill', g.P(ME).team); netName(); enterGalaxy({ tap: true, side: g.P(ME).team }); return; }
   if (isOffline()) { $('start').hidden = true; g.begin(); running = true; startTip(); return; }
-  autoMatch = teamSize; autoMode = g.mode;
-  if (lobby) { conn.quick(netName(), autoMatch, autoMode); autoMatch = 0; } else { openNet(); showLobby(true); }
+  const find = () => { autoMatch = teamSize; autoMode = g.mode; if (lobby) { conn.quick(netName(), autoMatch, autoMode); autoMatch = 0; } else { openNet(); showLobby(true); } };
+  if (storyAsks) storyDoor.first('battle', find); else find();
 });
 $('again').addEventListener('click', () => {
   enterFull();
@@ -2426,13 +2437,32 @@ logoStill.then(() => boot?.done).then((how) => {
   const alone = q.has('logo') || (!TEST && !q.has('clock') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   let seen = null; try { seen = sessionStorage.getItem('lms.logo'); } catch { /* no storage: play it */ }
   if (!alone || $('start').hidden || (seen && !q.has('logo')) || how === 'skipped' || how === 'late') return;   // still loading: it would stutter
+  if (!q.has('logo') && openingComes()) return;   // the opening film comes now, and ends with the name
   try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
-  logoFilm();
+  return logoFilm();
 }).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
+// the notice comes up once everything is loaded and the film is over, only over the start screen: who goes straight into a game by a link
+// sees it the next time. Test pages only with ?notice, the promo's player never
+if (q.has('news')) showTab('news');   // ?news: a link straight to it
+const noticed = (async () => {
+  if ((TEST && !q.has('notice')) || window.__clock) return;
+  await logoStill.catch(() => {}); await boot?.done;
+  do await new Promise((r) => setTimeout(r, 200)); while (logoPlaying());
+  if (!$('start').hidden && !menuOpen && !running && tabNow !== 'news' && !autoGalaxy && !autoMatch) news.ask();
+})();
+// the opening film: by itself at every start until it is switched off (Phex), on the plain start screen (a friend's link goes straight to the friend),
+// after the notice; its switch and the film again under How to play. It asks first who saves data, wants less motion or did not wait for the loading
+noticed.then(() => logoStill).then(() => boot?.done).then((how) => new Promise((r) => setTimeout(() => r(how), TEST ? 0 : 400))).then(async (how) => {
+  while (logoPlaying() || !$('notice').hidden) await new Promise((r) => setTimeout(r, 250));
+  if (openingComes()) storyDoor.start({ ask: how === 'skipped' || how === 'late' || !!navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches, after: showAlways });
+}).catch(() => {});
+$('storyReplay').addEventListener('click', () => { enterFull(); storyDoor.open('opening', showAlways); });
+$('storyAlways').addEventListener('click', () => { storyDoor.setAlways(!storyDoor.always); showAlways(); });
+showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

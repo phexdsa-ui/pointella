@@ -19,6 +19,7 @@
 <script type="module">
 import { createChecks, until, wait, frameErrors } from './test-touch.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const RATE = 38; // letters a second (TYPE in games/scene.html)
 const s = () => frame.contentWindow.__scene, d = () => frame.contentDocument, v = () => s().stage, note = () => d().querySelectorAll('[data-engine="lost"]').length;
 const open = async (query) => { if (s()) s().stale = true; frame.src = `../games/scene.html?seed=3&ships=3&full=0&voice=0&fs=0&left=mechanic&right=captain&${query}`; return until(() => s() && !s().stale && (s().error || (s().ready && s().frames > 3)), 150000).then((ok) => ok && !s().error); };
 const small = (cv) => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 40; g.drawImage(cv, 0, 0, 40, 40); return g.getImageData(0, 0, 40, 40).data; };
@@ -36,8 +37,8 @@ try {
   const n0 = s().line; await until(() => s().line > n0 && s().typing, 60000); // as a line begins
   await take([v(), view('left'), view('right')].map((x) => x.three.getContext())); const f = s().frames, line = s().line, shown = s().shown; await wait(2500);
   check('taken from all three: the scene stands still, and says so once', s().frames === f && s().line === line && s().shown === shown && note() === 1, `${s().frames - f} ${note()}`);
-  { exts.forEach((e) => e.restoreContext()); const first = await until(() => s().frames > f, 10000), at = [s().line, s().shown]; // the first frame, before the next ones take their time
-    check('given back: it goes on from where it was', first && at[0] === line && at[1] <= shown + 30, `${line} ${at[0]} ${shown} ${at[1]}`); check('... and the note is gone', await until(() => s().frames > f + 3, 10000) && !note()); }
+  { const t0 = performance.now(); exts.forEach((e) => e.restoreContext()); const first = await until(() => s().frames > f, 10000), at = [s().line, s().shown], went = (performance.now() - t0) / 1000; // the first frame, before the next ones take their time
+    check('given back: it goes on from where it was', first && at[0] === line && at[1] <= shown + 10 + RATE * went, `${line} ${at[0]} ${shown} ${at[1]}, ${went.toFixed(1)} s`); check('... and the note is gone', await until(() => s().frames > f + 3, 10000) && !note()); }
   for (const side of ['left', 'right']) { const now = await after(view(side), cv(side)); check(`${side}: the character as before`, seen(now) > 200 && alike(was[side], now, 0.06), `${seen(was[side])} ${seen(now)} ${(sum(now) / sum(was[side])).toFixed(3)}`); }
   await take([view('left').three.getContext()]); { const g = s().frames; check('only one person\'s taken: the scene goes on', await until(() => s().frames > g + 3, 10000) && !note()); } exts[0].restoreContext(); await until(() => !view('left').lost, 3000);
   { const now = await after(view('left'), cv('left')); check('... and they are back', alike(was.left, now, 0.06)); }

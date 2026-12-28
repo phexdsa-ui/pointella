@@ -7,6 +7,8 @@ corridor, in solid 3D with the dots on them. It changes no rule of a game, and t
 design stays but I think we need a real 3D model for interior design. about same shapes with dot effects". So the rooms, their places, colours
 and the way you fly between them are the mock-up's; walls, floors and furniture are solid now. What is not in quotes is a **choice** made while building.
 
+Its state for testers is an entry in `server/discord/tools.js` ([discord-server.md](discord-server.md), "The test section"): change it with the tool.
+
 It is the first of the three [studio](studio.md) tools and saves in their file. It is a workshop ([ui-patterns.md](ui-patterns.md)): no rows of buttons.
 
 ## The look
@@ -77,7 +79,8 @@ down too. Jade is not there yet (he is dots, with no small model), and the space
 - **Nobody walks through anybody**: a walk is planned whole, with its times, against everyone else's, and only taken if nobody is met on it.
 - A thing put where someone stands: they step aside.
 - Walking goes by the metres walked, so the feet do not slide. On a seat the hips lie on the cushion (`src/station/people.js`).
-- They come one after the other once the rooms are there, about 13 MB the first time. `?crew=0` in the address leaves them out.
+- They come one after the other once the rooms are there, about 13 MB the first time, each put together in pieces of 6 ms a frame so the
+  picture keeps moving ([engine.md](engine.md), "Loading while it runs"). `?crew=0` in the address leaves them out.
 
 ## How it is made
 

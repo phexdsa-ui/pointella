@@ -9,7 +9,7 @@ the OVH server beside the game ([lms-vps.md](lms-vps.md)), needs no library and 
 ## What it does
 
 - **Sets the server up** as `server/discord/layout.js` says: groups, channels, who may read and write where, roles, the
-  server's picture (`server/discord/icon.png`) and safety settings, AutoMod rules, the fixed posts (Welcome, Rules, Pick your roles).
+  server's picture (`server/discord/icon.png`) and safety settings, AutoMod rules, the fixed posts (Welcome, the Pre-Alpha text, Rules, Pick your roles).
 - **Keeps it that way.** Every hour and after every deploy it compares and puts back what differs. So a channel's name or topic
   is changed in the file, not in Discord. What the file does not name it leaves alone, and it never deletes anything. The order of
   the channels is set once; move them by hand as you like.
@@ -37,6 +37,20 @@ player's name or tag can stand there without being in this public repo.
 
 If Discord refuses a forum because the server's Community features are off, `#bot-log` says so, the bot tries again every hour, and the
 forum appears once Phex switched them on (Server settings, Enable Community).
+
+## The test section
+
+Phex, on the Interior designer: "on discord test section the tool needs a channel to chat and one to post the actual state and link". So the group
+**Test section** has two channels a tool: `#interior-designer` to talk, and `#interior-designer-state` with one post by the bot: what works,
+what is open, the link. Everyone sees them (a choice).
+
+A tool is one entry in `server/discord/tools.js`; another tool gets its pair with another entry. **A pull request that changes what a tool can
+do changes its entry too**, with the date; the bot then rewrites the post and rings nobody.
+
+**Google login** (Phex: "make on discord the 2 channel login section and post all those screenshots there") is such a pair too:
+`#google-login` to talk, `#google-login-state` with how it works in seven pictures, from Phex's phone. An entry's `pictures` are files in
+`server/discord/posts/`, squares of 1200 so that Discord cuts nothing off. **Email addresses, account names and sign-in numbers are covered
+before a picture goes into this repo**: it is public, and so is its history.
 
 ## Changing something, posting something
 

@@ -26,7 +26,7 @@ was one long list of featured cards, then News, Visuals and Tests.
   Ships, Faces that talk, Story scene, Staged fight, Characters in dots, the promo played
   live). Characters and Ships have a **Play all** key that starts their tour
   (`tour` in `home.js`; Phex: "link the playall ones there"), on the projects
-  site too.
+  site too. A tool with an app of its own ([game-apps.md](game-apps.md#the-tools)) has a **Get the app** key there (`apks`).
 - **News**: a grid of cards with a picture, newest first and biggest. The
   first `NEWS_SHOWN` are cards, the rest a list behind "Older news". Add an
   entry to `home.js` when shipping something visible: `title` (a few words),

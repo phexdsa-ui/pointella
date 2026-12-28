@@ -18,7 +18,7 @@ while the logo's film played, with the map drawn behind it.
 
 `#boot` stands in `lms.html` itself, so it shows before any code is there; `boot.js` runs it: the name, a row of dots lit
 as things load, and how many are there. It waits for all ships, the fleet you picked, the factions' pictures and the
-film's own pictures, then until the page behind it runs smoothly (or 2.5 s). Then the film, then the start screen.
+film's own pictures, then until the page behind it runs smoothly (or 2.5 s). Then the opening film (or, switched off, the name's film), then the start screen.
 
 Choices made while building, for Phex to confirm: after 5 seconds a key goes on without the rest, after 30 it goes on by
 itself; both without the film. It shows on every opening; when the browser still has the files it is short. Not in the
@@ -26,7 +26,7 @@ promo player, and on test pages only with `?boot`.
 
 ## The tabs
 
-**Chill, Battle, Breach, How to play.** The game opens on Chill. A game's tab holds everything for it: your
+**Chill, Battle, Breach, How to play, News** ([news.md](news.md)). The game opens on Chill. A game's tab holds everything for it: your
 faction, your five fleets, and for the matches their size, rooms and open matches. The tester tab joins with the
 tester code. The menu keeps its place on every tab ([rules.md](rules.md), "Start screen").
 
@@ -80,6 +80,11 @@ and on each island.
 On the server: `galaxy { name, team }` asks for a team; a phone seen before gets `arm { team }` ahead of the lobby;
 the lobby's `teams` counts the people on each island. `VERSION`'s second number is 26. Moving is `turn` in
 `server/lms/galaxy.js`.
+
+## The opening film
+
+It plays by itself at every start, in the place of the title's film, with Skip and a switch that turns it off; the switch is also under How to play
+([opening-film.md](../opening-film.md), "At every start"). A friend's match link goes straight to the match. Test pages play it with `?story`.
 
 ## How to play
 

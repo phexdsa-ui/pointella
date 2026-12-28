@@ -7,15 +7,22 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's Pre-Alpha notice and News ([lms/news.md](lms/news.md)): not tried on a phone. For Phex: the final words, and an invite link to our
+  Discord server for "Ideas and testing" (it leads to the project's page on GitHub until then).
 - Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
   Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
 - The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): smooth on Phex's phone (60 pictures a second, 2026-12-28). Confirm how Grimm says his line.
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
   Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+- The films ([opening-film.md](opening-film.md)): not tried on a phone: does the opening run smoothly in the battle, is the sound right (nobody but Phex can hear it), does the opening start with sound in the app at every start? The pirates' film is not called by the game yet:
+  pirates to meet are not there. Open for the film look: soft foreground, motion blur, a wet floor. Confirm the choices marked there.
 - The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
+- The tools' apps ([game-apps.md](game-apps.md#the-tools)): not tried on a phone: Save into the downloads and Open again, Copy and Paste, the back key from a
+  system to the galaxy, how smoothly they run. Confirm the choices: which eight, names, icons, people and ships one at a time. The Battle app still has no Save
+  to a file. The release `res` holds about 740 of the 1,000 files GitHub allows with them.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
@@ -26,9 +33,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
   address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): live since 2026-12-27. Not tried on a phone: the account page of 2026-12-28,
-  one tap between players, "Back to the game" from the browser.
-  The privacy page has no contact address of its own yet.
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): the privacy page has no contact address of its own yet. On Phex's phone it
+  works (2026-12-28: sign in, "Back to the game", a second Google account, the players' list).
+- `tests/test-scene-view.html`, "given back: it goes on from where it was", can fail on a slow GitHub machine (twice on 2026-12-28, then passed): it looks at
+  the letters only every 50 ms, so several slow frames can go by first. The scene itself is fine.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone. On the OVH server the disk is in use and a first
@@ -76,7 +84,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
 - The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
   (planets into each other in 227, through the main belt in 154, through a loose belt in 82). Nothing in the game goes wrong by it, it only looks so. To decide: leave it, or let the game place them with more room (a rules change).
-- The Interior designer ([interior-designer.md](interior-designer.md)) runs on Phex's phone and does not flicker (2026-12-28), but it stutters a little at the start: most likely the ten of the crew coming in one after the other, not measured. Not tried there: the ring near a thing, dragging over the floor. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
+- The Interior designer ([interior-designer.md](interior-designer.md)) runs on Phex's phone and does not flicker (2026-12-28). The stutter at the start Phex saw there is gone (Phex, 2026-12-28: "smooth"). Not tried there: the ring near a thing, dragging over the floor. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, the Ship designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - Last Man Standing's rings of dots round your fleets and mothership ([lms/hud.md](lms/hud.md)): not tried on a phone.
@@ -160,7 +168,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Not tried on a phone yet
 
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
-  loading from there on a phone; the released game does it after its next release.
+  and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
+- Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Idea, not built: a page whose files did not change keeps its pass.
 - The Moves key on the rigged characters page ([characters.md](characters.md#more-moves)): smoothness, and the row of names under the thumb.
 - Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that

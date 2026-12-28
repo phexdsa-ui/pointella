@@ -316,6 +316,10 @@ export const LINE_MOODS = {
   // the intro (src/story/intro/cut.js)
   'Core is stable. Quiet night.': 'neutral',
   'Knock knock.': 'joy',
+  'Mayday! Explorers to station. A kraken has our cruiser!': 'fear',
+  'There are more of them! We cannot get through!': 'fear',
+  'The explorers need help. Support wing, go!': 'neutral',
+  'Raiders on the deck! Hold them!': 'anger',
   'I told you. Nothing personal.': 'neutral',
   'Got it. Time to go.': 'joy',
   'They have the core. All wings, go!': 'anger',

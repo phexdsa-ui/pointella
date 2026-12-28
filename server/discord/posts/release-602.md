@@ -1,7 +1,7 @@
 # Last Man Standing: the galaxy in sectors, and a victory worth watching
 picture: release-602-galaxy.jpg | The galaxy map: thirteen regions with glowing borders
 picture: release-602-mvp.jpg | The winner's best flagship, with its MVP badge
-picture: release-602-account.jpg | Switch between your players with one tap
+picture: release-602-account.jpg | Sign in, start a second player, switch with one tap
 clip: release-602-victory.mp4 | The winners fly home out of the sun
 button: Play | https://phexdsa-ui.github.io/pointella/lms/
 button: Everything that is new | https://github.com/phexdsa-ui/pointella/blob/live/docs/release-notes.md#2026-12-28-pr-602

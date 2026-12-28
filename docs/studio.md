@@ -5,7 +5,7 @@ apart and are to be joined later in one Pointella studio. The idea behind them (
 cross-check, adjust and extend. First for a PC or a tablet, still usable on a phone.
 
 What is written here about the file is a **choice** the three tools share.
-The star system tool is the [System designer](system-designer.md).
+The star system tool is the [System designer](system-designer.md). Each tool is an Android app of its own too: [game-apps.md](game-apps.md#the-tools).
 
 ## The file
 

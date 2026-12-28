@@ -11,6 +11,14 @@ const KIND = { picture: /\.(jpe?g|png|webp|gif)$/, clip: /\.mp4$/ };
 // The releases players have: the pull request numbers in the release notes of live.
 export const released = (notes) => new Set([...notes.matchAll(/^## \d{4}-\d\d-\d\d, PR (\d+)/gm)].map((m) => m[1]));
 
+// A picture or clip of a post, as Discord gets it: { name, about, path, clip, sha }.
+export function fileFor(dir, name, about) {
+  const path = join(dir, name);
+  let size; try { size = statSync(path).size; } catch { throw new Error(`there is no ${name}`); }
+  if (size > MOST_BYTES) throw new Error(`${name} is over 20 MB`);
+  return { name, about, path, clip: KIND.clip.test(name), sha: createHash('sha256').update(readFileSync(path)).digest('hex') };
+}
+
 /**
  * One post file:
  *   # Title
@@ -32,10 +40,7 @@ export function readPost(dir, name) {
     const [, what, value, more] = line.match(/^(\w+): ([^|]+?)(?: \| (.+))?$/) || [];
     if (what === 'button' && /^https:\/\/\S+$/.test(more)) links.push([value, more]);
     else if (KIND[what]?.test(value) && /^[\w.-]+$/.test(value) && more) {
-      const path = join(dir, value);
-      let size; try { size = statSync(path).size; } catch { bad(`there is no ${value}`); }
-      if (size > MOST_BYTES) bad(`${value} is over 20 MB`);
-      files.push({ name: value, about: more, path, clip: what === 'clip', sha: createHash('sha256').update(readFileSync(path)).digest('hex') });
+      try { files.push(fileFor(dir, value, more)); } catch (e) { bad(e.message); }
     } else bad(`do not understand "${line}"`);
   }
   if (files.length > 10 || links.length > 5) bad('too many files or buttons');

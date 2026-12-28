@@ -1,6 +1,7 @@
 // The crew of a station: our own characters, walking about and sitting in the captains' chairs (docs/interior-designer.md, "The crew").
 //
 //   const C = createPeople({ root, around, still })      root: the station's group; around: what polished things mirror
+//     warm(objects): what is new gets its shaders ready before it is shown (view.js)
 //     await C.load(step)            fetches them one after the other (small models, src/chars/cast/rigged.js SMALL); each is there once it is ready
 //     C.set(interior, level)        the captains take the chairs that are open, the lowest level first; the others walk (walks.js)
 //     C.update(dt, shown)           every frame; shown: { hall, bridge, ... } 0..1, how much of each room is there
@@ -24,7 +25,9 @@ const STANDS = { desk: ['calm', 'scratch', 'breathe'], machine: ['calm', 'lookou
 const SIZE = 0.016; // of a highlight's dot, metres
 export const CAPTAINS = 5; // the first five have the chairs; more chairs, and those who walk sit down too
 
-export function createPeople({ root, around = null, still = false, seed = 7 }) {
+const GENTLE = 6; // ms a frame for putting one of them together, while the station is on the screen (Phex, 2026-12-28: "it just stutters at start a bit")
+
+export function createPeople({ root, around = null, still = false, seed = 7, warm = async () => {} }) {
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, list = [], v = new THREE.Vector3();
   let interior = null, level = LEVELS, clock = 0, focal = 400, walks = null, walkers = [], asked = null, tick = 0;
   function thin(points, least = 2600, k = 0.3) { // of the highlights made for close by, what is wanted from across a room: fewer and softer
@@ -58,11 +61,11 @@ export function createPeople({ root, around = null, still = false, seed = 7 }) {
     P.group.position.set(x, up * k - P.ground, z); P.group.rotation.y = yaw;
   }
   const C = {
-    list, ready: false, error: null, get walks() { return walks; }, get clock() { return clock; },
+    list, ready: false, pieces: {}, /* how long the pieces of work were, ms (tests) */ error: null, get walks() { return walks; }, get clock() { return clock; },
     load(onStep = () => {}) {
       asked ??= (async () => {
         await loadMore();
-        for (const [n, id] of SMALL.entries()) { onStep(n / SMALL.length); const home = new THREE.Group(), c = await buildTextured(home, id, { small: true }); c.home = home; add(id, c); deal(); await new Promise((r) => setTimeout(r, 30)); }
+        for (const [n, id] of SMALL.entries()) { onStep(n / SMALL.length); const home = new THREE.Group(), c = await buildTextured(home, id, { small: true, gentle: GENTLE, pieces: C.pieces }); c.home = home; add(id, c); await warm([c.model, c.highlights]); deal(); await new Promise((r) => setTimeout(r, 30)); }
         C.ready = true; onStep(1);
       })().catch((e) => { asked = null; C.error = String(e?.message ?? e); });
       return asked;

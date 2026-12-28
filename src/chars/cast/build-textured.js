@@ -11,6 +11,7 @@
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
 //     small  true: its small model where it has one (rigged.js SMALL): many people at once, seen from some way off
+//     gentle ms: it is put together in pieces of about so many ms a frame, so the picture that is up keeps moving (slice.js); pieces: { longest, all } is filled in
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
 //   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
@@ -18,8 +19,9 @@
 //     update(): after poseBones, hands the highlights the skeleton as it stands
 //     dotsNow(): where the highlights are now, world places, worked out on the CPU (tests, never per frame)
 import * as THREE from 'three';
-import { loadGlb, edgeLines } from '../sample.js';
-import { bindToSkin, restOf, skinDots, tidySkin } from '../skin.js';
+import { loadGlb, edging } from '../sample.js';
+import { createSlices, inOne } from '../../engine/slice.js';
+import { binding, restOf, skinDots, tidying } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
@@ -36,7 +38,7 @@ const fit = (g, onto) => {
 
 // Turn g (placed model `inner`) a quarter at a time round y and fit its box onto `onto`;
 // keep the turn whose vertices lie nearest the rigged mesh's.
-function turnOnto(g, inner, onto, mesh) {
+function* turnOnto(g, inner, onto, mesh) {
   const rp = mesh.geometry.attributes.position, v = new THREE.Vector3(), pts = [];
   onto.updateMatrixWorld(true);
   for (let i = 0; i < rp.count; i += Math.max(1, Math.floor(rp.count / 3000))) pts.push(v.fromBufferAttribute(rp, i).applyMatrix4(mesh.matrixWorld).clone());
@@ -47,6 +49,7 @@ function turnOnto(g, inner, onto, mesh) {
     inner.rotation.y = base + k * Math.PI / 2; g.scale.copy(scale0); g.position.copy(pos0); g.updateMatrixWorld(true); fit(g, onto);
     let sum = 0, n = 0;
     for (let i = 0; i < sp.count; i += Math.max(1, Math.floor(sp.count / 600))) {
+      if (!(n & 15)) yield;
       v.fromBufferAttribute(sp, i).applyMatrix4(src.matrixWorld);
       let m = Infinity; for (const p of pts) { const d = p.distanceToSquared(v); if (d < m) m = d; }
       sum += Math.sqrt(m); n++;
@@ -84,16 +87,16 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false } = {}) {
-  const R = RIGGED[who], f = filesOf(who);
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, gentle = 0, pieces = null } = {}) {
+  const R = RIGGED[who], f = filesOf(who), work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
-  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = tidySkin(mesh);
-  const G = place(tex); turnOnto(G, tex, RG, mesh);
+  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh));
+  const G = place(tex); await work(turnOnto(G, tex, RG, mesh));
   // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
   // model x10, centred on its box (as the generator exports it). The textured model is the high one
   // textured (exported with another origin): carry the nose over from that box onto the textured
@@ -113,11 +116,12 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   // the textured model's vertices in world space, tied to the nearest rigged vertex
   const sg = src.geometry, P = sg.attributes.position, N = sg.attributes.normal, UV = sg.attributes.uv, n = P.count;
   const wp = new Float32Array(n * 3), wn = new Float32Array(n * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(src.matrixWorld);
-  for (let i = 0; i < n; i++) {
+  await work((function* () { for (let i = 0; i < n; i++) {
+    if (!(i & 511)) yield;
     v.fromBufferAttribute(P, i).applyMatrix4(src.matrixWorld); wp.set([v.x, v.y, v.z], i * 3);
     if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); wn.set([v.x, v.y, v.z], i * 3);
-  }
-  const tb = bindToSkin(mesh, wp, wn);
+  } })());
+  const tb = await work(binding(mesh, wp, wn));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tb.rest, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(tb.restDir, 3));
@@ -146,8 +150,8 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   }
 
   await step(0.8, 'Drawing the highlight lines…');
-  const E = edgeLines(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : [0.42, 0.75, 1]) });
-  const bound = bindToSkin(mesh, E.pos, E.dir), count = bound.count;
+  const E = await work(edging(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : [0.42, 0.75, 1]) }));
+  const bound = await work(binding(mesh, E.pos, E.dir)), count = bound.count;
   const hg = new THREE.BufferGeometry();
   hg.setAttribute('position', new THREE.BufferAttribute(bound.rest, 3)); hg.setAttribute('skinIndex', new THREE.BufferAttribute(bound.index, 4)); hg.setAttribute('skinWeight', new THREE.BufferAttribute(bound.weight, 4)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
