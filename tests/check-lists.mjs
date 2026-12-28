@@ -293,6 +293,12 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   check('self-test: such a comment is caught', xmlDashes('<a/><!-- see --in-t -->') && !xmlDashes('<!-- a - b --><a/><!-- c -->'));
 }
 
+// ---- the Pointella app moved to phexdsa-ui/pointella-floater: nothing here publishes an older one over it (docs/app-updates.md) ----
+{
+  const ci = readFileSync(join(ROOT, '.github/workflows/android-overlay.yml'), 'utf8');
+  check('the release "app" holds the app from pointella-floater, no build from here', ci.includes('android/tools/moved-app.sh') && !/TAG=app\b|release create (app|packs)\b|FILES="pointella\.apk/.test(ci));
+}
+
 // ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
 // (they made the app 359 MB, and nothing in it opened them: 2026-12-22)
 {
