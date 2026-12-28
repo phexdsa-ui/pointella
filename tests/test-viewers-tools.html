@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: nothing overlaps in the tools</title>
+<!--
+  The tools' half of test-viewers.html (what is measured is written there): every view and every ring of the
+  designers, the Face tool and the Lip tool at six sizes, no control on another, all on screen, words whole.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; }
+  #stage { position: fixed; top: 0; right: 0; border: 0; opacity: .5; pointer-events: none; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="module">
+import { createChecks, wait, frameErrors, keepStorage } from './test-touch.js';
+import { createLayout } from './viewer-layout.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const restore = keepStorage(), frame = document.getElementById('stage');
+const { W, sizes, boxesApart, wordsApart, open } = createLayout(frame, check);
+
+try {
+  section('Character designer');
+  for (const tab of ['build', 'add', 'plan', 'check', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/designer.html?who=punk-man&gear=blade,jet&tab=${tab}`, () => W().__designer?.ready && W().__designer.tab === tab));
+    await sizes(`Character designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'move', 'turn', 'size']) { W().__designer.openRing('jet', ring); await wait(600); await sizes(`Character designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('Galaxy designer');
+  for (const tab of ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/galaxy-designer.html?px=1&tab=${tab}`, () => W().__galaxy?.ready && W().__galaxy.tab === tab));
+    await sizes(`Galaxy designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'map') { W().__galaxy.hold(100); await wait(600); await sizes('Galaxy designer, the ring of a system', wordsApart); W().__galaxy.holdRegion('island2'); await wait(900); await sizes('Galaxy designer, the ring of a region', wordsApart); W().document.querySelector('[data-tool=turn]').click(); await wait(600); await sizes('Galaxy designer, the dial', wordsApart); }
+  }
+
+  section('Ship designer');
+  for (const tab of ['build', 'add', 'plan', 'paint', 'test', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
+    await sizes(`Ship designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'size', 'turn']) { W().__shipyard.openRing(3, ring); await wait(600); await sizes(`Ship designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('Interior designer');
+  for (const [room, tabs] of [['bridge', ['build', 'add', 'plan', 'paint', 'level', 'menu']], ['ship', ['build', 'paint', 'check']]]) for (const tab of tabs) {
+    check(`it loads on ${tab}, ${room}`, await open(`games/interior-designer.html?from=lived&room=${room}&tab=${tab}`, () => W().__interior?.ready && W().__interior.tab === tab));
+    await sizes(`Interior designer, ${room}, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build' && room === 'bridge') for (const ring of ['tools', 'turn', 'level']) { W().__interior.openRing(3, ring); await wait(600); await sizes(`Interior designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('System designer');
+  for (const tab of ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));
+    await sizes(`System designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'size', 'way']) { W().__systems.openRing('p2', ring); await wait(600); await sizes(`System designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('Face tool');
+  for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
+    check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));
+    await sizes(`Face tool, ${tab}`, boxesApart);
+  }
+
+  section('Lip tool');
+  check('it loads', await open('games/lips.html?voice=0&who=mechanic', () => W().__lips?.key));
+  await sizes('Lip tool', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.message); }
+frame.remove();
+restore();
+t.done();
+</script>

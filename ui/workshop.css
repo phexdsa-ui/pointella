@@ -32,6 +32,7 @@
 .cards { position: absolute; top: calc(max(10px, var(--in-t)) + 60px); bottom: calc(104px + var(--in-b)); width: 88px; z-index: 2; display: flex; flex-direction: column; justify-content: safe center; gap: 7px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; } #left { left: max(6px, var(--in-l)); } #right { right: max(6px, var(--in-r)); }
 .card { width: 88px; padding-bottom: 6px; border-color: var(--rim-strong); background: rgba(10, 14, 31, .9); font-size: 12.5px; } .card canvas { width: 50px; height: 50px; } .card em { font-size: 11px; padding: 0 3px; text-align: center; }
 .discs { display: flex; justify-content: space-around; padding: 2px 0 18px; } .discs .pt-disc { width: 50px; height: 50px; }
+@media (orientation: landscape) and (max-height: 560px) { .discs { flex-wrap: wrap; row-gap: 26px; } .discs .pt-disc { margin: 0 6px; } } /* the sheet at the side is narrow: a second row before the words touch */
 @media (orientation: landscape) and (max-height: 560px) {
   .vw { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .vw.open { grid-template-columns: minmax(0, 1fr) clamp(270px, 38vw, 340px); }
   .vw-dock { grid-row: 1; } .vw.ringed #bar { display: none; } .vw.ringed #tip:not(.bad) { display: none; } .vw.ringed #tip { bottom: 8px; } #bar .pt-disc.lead { width: 60px; height: 60px; } #tip { bottom: 92px; } .cards { bottom: 8px; } .vw.plan #tip { padding: 0 90px; }

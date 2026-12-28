@@ -21,6 +21,8 @@ import { createChecks, tap, drag, fire, until, wait, frameErrors, keepStorage } 
 import { LIKES, LIMITS, PARTS, KINDS, assemble, layout, place, shapeOf, spotsFor, tidyShip, tree, without } from '../src/ships/parts/parts.js';
 import { AREAS, areaAt, linear, srgb, tint } from '../src/ships/parts/paint.js';
 import { TEMPLATES } from '../src/ships/parts/templates.js';
+import { checkShip } from '../src/ships/parts/check.js';
+import { readShip, shipFile } from '../src/ships/parts/file.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__shipyard, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e = 1e-6) => Math.abs(a - b) <= e, KEEP = 'pointella.ship-designer';
@@ -36,7 +38,7 @@ const send = (e, type, id, x, y) => e.dispatchEvent(new (W().PointerEvent)(type,
 const dialTo = async (way, f, from = 0.5) => { await tap(one(`[data-way="${way}"]`)); const r = $('ring').getBoundingClientRect(), at = (q) => { const a = (q - 0.5) * 300 * Math.PI / 180; return [r.left + Math.sin(a) * 60, r.top - Math.cos(a) * 60]; }; send($('dial'), 'pointerdown', 5, ...at(from)); for (let k = 1; k <= 8; k++) send($('dial'), 'pointermove', 5, ...at(from + (f - from) * k / 8)); send($('dial'), 'pointerup', 5, ...at(f)); await wait(60); }; // a finger along the dial, 0..1
 const where = async (i) => { await wait(900); return s().whereIs(i); }; // once the picture has come to rest
 const strong = (way, to) => { const r = one(`[data-way="${way}"]`); r.value = to; r.dispatchEvent(new (W().Event)('input')); r.dispatchEvent(new (W().Event)('change')); };
-const openFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'ship.json', { type: 'application/json' })); $('file').files = x.files; $('file').dispatchEvent(new (W().Event)('change')); await wait(250); };
+const openFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'ship.json', { type: 'application/json' })); $('file').files = x.files; $('tip').textContent = ''; $('file').dispatchEvent(new (W().Event)('change')); await until(() => $('tip').textContent, 10000); await wait(250); };
 
 try {
   section('the parts');
@@ -122,10 +124,27 @@ try {
 
   section('the file');
   const mine = tidyShip(s().ship), now = () => tidyShip(s().ship); W().navigator.clipboard.writeText = async (x) => { s().copied = x; };
-  await file('copy'); check('Copy gives the ship as text', same(tidyShip(JSON.parse(s().copied)), mine));
-  W().HTMLAnchorElement.prototype.click = function () { s().file = this.download; }; await file('save'); check('Save gives a file', s().file === 'kite-ship.json' && s().saved === s().copied);
+  await file('copy'); check('Copy gives the ship as text', same(readShip(s().copied).ship, mine));
+  { const f = JSON.parse(s().copied); check('it is a studio file: what it is, its version, its id and what it grew from', f.kind === 'pointella-ship' && f.form === 1 && f.id === 'kite' && f.title === mine.title && f.base.template === 'kite' && same(f.ship.parts, mine.parts) && !f.parts, s().copied.slice(0, 200)); }
+  W().HTMLAnchorElement.prototype.click = function () { s().down = this.download; }; await file('save'); check('Save gives a file', s().down === 'kite-ship.json' && s().saved === s().copied);
   await openFile('{"parts": 3}'); check('Open: another file is refused, the ship stays', $('tip').classList.contains('bad') && same(now(), mine)); await pickShip('dart'); await openFile(s().copied); check('Open brings the ship back', same(now(), mine));
   check('a page opened anew still has it', await open('ship=kite') && same(now(), mine));
+  { const old = JSON.stringify({ kind: 'pointella-ship', ...TEMPLATES.dart }); await openFile(old); check('a ship saved before the studio file opens too', same(now(), tidyShip(TEMPLATES.dart)) && !$('tip').classList.contains('bad'), $('tip').textContent); }
+  { await openFile(JSON.stringify({ ...shipFile(mine, { template: 'kite' }), id: 'my-kite', story: 'Fast', notes: ['by hand'] })); await home(); await tap($('menu')); const n = $('title'); n.value = 'Red <Kite>'; n.dispatchEvent(new (W().Event)('change')); await wait(50);
+    const f = JSON.parse(s().text()); check('a new name: on the page and in the file, the id, the story and other tools\' keys stay', $('name').textContent === 'Red Kite' && f.title === 'Red Kite' && f.id === 'my-kite' && f.story === 'Fast' && same(f.notes, ['by hand']), JSON.stringify(f).slice(0, 200));
+    check('a page opened anew: still that file', await open('ship=kite') && JSON.parse(s().text()).id === 'my-kite' && $('name').textContent === 'Red Kite'); await tap($('menu')); await tap($('reset')); check('Reset: a ship of its own again', JSON.parse(s().text()).id === 'kite'); await tap($('undo')); check('Undo brings the file back too', JSON.parse(s().text()).id === 'my-kite'); }
+  for (const [name, x] of [['a system', '{"kind":"pointella-system","form":1,"system":{}}'], ['a newer one', '{"kind":"pointella-ship","form":99,"ship":{"parts":[{"part":"ball"}]}}'], ['no hull', '{"kind":"pointella-ship","form":1,"ship":{"parts":[{"part":"gun"}]}}']]) check(`refused with a reason: ${name}`, readShip(x).error?.length > 10 && !readShip(x).ship);
+
+  section('the check');
+  check('every ship to start from is clean', Object.values(TEMPLATES).every((T) => !checkShip(T).length), Object.values(TEMPLATES).flatMap((T) => checkShip(T)).map((f) => f.what).join('; '));
+  const TURRET = { part: 'turret', to: 0, on: 'top' }, KEEL = { part: 'keel' }, look = (...p) => checkShip(tidyShip({ parts: p }));
+  check('a small part sunk into the hull: it can\'t be seen', look(KEEL, { ...TURRET, size: 0.2, out: -0.5 })[0]?.what === `${PARTS.turret.title} can't be seen, it is inside ${PARTS.keel.title}` && !look(KEEL, TURRET).length);
+  { const f = look(KEEL, { part: 'bowl', to: 0, on: 'front' }, { part: 'outrigger', to: 1, on: 'back' }); check('a part that runs into one it does not sit on', f.length === 1 && f[0].how === 'look' && f[0].at.part === 2 && f[0].at.in === 0 && f[0].at.share > 0.3 && f[0].at.share < 0.92, JSON.stringify(f)); }
+  { const f = look({ part: 'ball' }, { part: 'ball', to: 0, on: 'top', size: 3, out: -1 }); check('two that stick in each other are told once', f.length <= 1, JSON.stringify(f)); }
+  await openFile(JSON.stringify(tidyShip({ title: 'Sunk', parts: [KEEL, { ...TURRET, size: 0.2, out: -0.5 }] }))); check('the page says it when such a ship is opened', await until(() => $('tip').textContent.includes('can\'t be seen'), 10000), $('tip').textContent); /* a slow computer takes a while over the file */
+  await go('plan'); await wait(300); { const card = one('[data-row="1"]'); check('its card on the plan is marked, the others are not', card.classList.contains('look') && card.textContent.includes('can\'t be seen') && !one('[data-row="0"]').classList.contains('look') && $('tip').textContent.includes(PARTS.turret.title), card.textContent); }
+  s().openRing(1, 'size'); await wait(300); await dialTo('size', 0.9); await wait(100); check('made bigger: nothing to look at any more', s().found.length === 0, JSON.stringify([s().found, parts()[1]]));
+  await openFile(JSON.stringify(mine)); await home();
 
   section('Test');
   await go('test'); await tap($('fly')); { const a = s().stage.scene.children.find((o) => o.isGroup), p = a.position.clone(); check('Fly: engines run and it moves', s().jets > 0 && await until(() => a.position.distanceTo(p) > 0.05, 5000)); }

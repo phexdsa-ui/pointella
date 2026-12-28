@@ -79,4 +79,4 @@ so it stays the same when the game's generator changes.
 - The way into the game. A galaxy's file does not yet say by itself which system file belongs to a system (`inside`).
 - Pictures of a place, its people and longer tales.
 
-Test: `tests/test-system-designer.html`; the layout: `tests/test-viewers.html`; what it costs: `tests/test-speed.html`.
+Test: `tests/test-system-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

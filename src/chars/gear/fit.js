@@ -6,36 +6,16 @@
 //        turn   degrees about the same axes, about the point it hangs by (for a thing in the hand: the fist)
 //        size   a factor
 //        A pair (shoulder pads) is set by its left one, the right one is the mirror of it.
+//   (from fits-file.js, which needs no 3D library)
 //   tidyFit(n), tidyFits(all)     only what counts, rounded and within LIMITS; null when nothing is left
 //   fitsText(all)                 the file fits.js
 //   baseOf(part), placePart(part, base, n)   a made part's own place, and the part moved from there
 //   turnOf(n, mirrored), setTurn(n, q, mirrored)   its turn as a quaternion, and back
 import * as THREE from 'three';
-import { GEAR, canWear } from './gear.js';
+import { num, three } from './fits-file.js';
+export { LIMITS, tidyFit, tidyFits, fitsText } from './fits-file.js';
 
-export const LIMITS = Object.freeze({ move: 4, size: Object.freeze([0.4, 2.2]) });
-const D = Math.PI / 180, num = (x) => (Number.isFinite(x) ? x : 0), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), round = (x, k) => Math.round(x * k) / k || 0;
-const three = (a) => [0, 1, 2].map((i) => num(a?.[i]));
-
-export function tidyFit(n) {
-  const move = three(n?.move).map((x) => round(clamp(x, -LIMITS.move, LIMITS.move), 1000)), turn = three(n?.turn).map((x) => round(((x + 180) % 360 + 360) % 360 - 180, 10)), size = round(clamp(num(n?.size) || 1, ...LIMITS.size), 1000), out = {};
-  if (move.some(Boolean)) out.move = move; if (turn.some(Boolean)) out.turn = turn; if (size !== 1) out.size = size;
-  return Object.keys(out).length ? out : null;
-}
-export function tidyFits(all) {
-  const out = {};
-  for (const who of Object.keys(all ?? {}).sort()) for (const id of Object.keys(GEAR)) { const n = canWear(who, id) && tidyFit(all[who]?.[id]); if (n) (out[who] ??= {})[id] = n; }
-  return out;
-}
-export function fitsText(all) {
-  const say = (n) => `{ ${Object.entries(n).map(([k, v]) => `${k}: ${Array.isArray(v) ? `[${v.join(', ')}]` : v}`).join(', ')} }`;
-  return `// Where a character's gear sits, set by hand: written by the Character designer (games/designer.html, docs/designer.md).
-// What each part means: src/chars/gear/fit.js. Not listed: it sits where pieces.js puts it.
-export const FITS = {
-${Object.entries(tidyFits(all)).map(([who, P]) => `  '${who}': {\n${Object.entries(P).map(([id, n]) => `    ${id}: ${say(n)},\n`).join('')}  },\n`).join('')}};
-`;
-}
-
+const D = Math.PI / 180;
 const e = new THREE.Euler(), v = new THREE.Vector3(), q = new THREE.Quaternion();
 export const turnOf = (n, mirrored = false) => { const [x, y, z] = three(n?.turn), s = mirrored ? -1 : 1; return new THREE.Quaternion().setFromEuler(e.set(x * D, s * y * D, s * z * D, 'XYZ')); };
 export function setTurn(n, to, mirrored = false) { e.setFromQuaternion(to, 'XYZ'); const s = mirrored ? -1 : 1; n.turn = [e.x / D, s * e.y / D, s * e.z / D]; return n; }
