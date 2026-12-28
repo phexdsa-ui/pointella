@@ -25,7 +25,7 @@ import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
-import { takeOut, takeOutOfGame } from './off-site.mjs';
+import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
 import { FLEETS } from '../games/lms/fleets.js';
 import { FLAG_IDS } from '../games/lms/rules.js';
@@ -353,6 +353,11 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
     const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening); put('lms/games/lms/ship-art.js', readFileSync(join(ROOT, 'games/lms/ship-art.js'), 'utf8'));
     const out = takeOutOfGame(game).map((g) => g[0]).sort().join();
     check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/game-high,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
+    put('m/a.glb', 'A'); put('m/new.glb', 'N'); put('res.json', JSON.stringify({ v: 1, files: { 'm/a.glb': 'ha', 'm/far.glb': 'hf', 'm/new.glb': 'hn' } }));
+    put('old/m/a.glb', 'A'); put('old/res.json', '{"v":1,"files":{"m/a.glb":"ha"}}'); put('old/src/res/keep.js', 'an older release');
+    const have = new Set(['ha', 'hf']), away = takeOutAssets(site, have).map((g) => g[0]).join(), older = takeOutAssets(join(site, 'old'), have);
+    check('what the assets site has is left out and named in the list, a file it has not yet stays', away === 'm/a.glb' && !is('m/a.glb') && is('m/new.glb') && JSON.parse(readFileSync(join(site, 'res.json'), 'utf8')).assets.join() === 'ha,hf');
+    check('... a release that does not know that site keeps all', !older.length && is('old/m/a.glb'));
   } finally { rmSync(site, { recursive: true, force: true }); }
 }
 

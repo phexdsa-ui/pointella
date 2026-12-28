@@ -59,6 +59,19 @@ all models and music with their hashes, for the site and for `/lms/`), and
 a new kind of big file with `keepFetch(url)` instead of `fetch(url)`. In the
 apps, on a local copy and when anything is missing it is `steadyFetch` alone (below).
 
+### The assets site
+
+Phex (2026-12-28): "wouldnt pointella-files fit to pointella-assets". Most models and all music are not in the site itself but on the site
+of the repo [pointella-assets](https://github.com/phexdsa-ui/pointella-assets), each once under its hash. The site and the released game in
+`/lms/` had the same 284 MB twice before. Both sites have the same address up to the folder, so the browser needs no permission.
+
+- That repo's workflow reads the files from `main` and `live` here, every hour, and publishes them. Nothing to do for a new model.
+- The Pages workflow here asks for its list (`tests/off-site.mjs`), leaves out what is there and names it in `res.json` (`assets`).
+  A model it does not have yet stays in the site until a later build.
+- `keepFetch` gets such a file from there; when that fails, from the repo's main branch.
+- **So a big file is loaded with `keepFetch` only**: its own address on the published site answers 404.
+- A release older than this keeps its own files in `/lms/`. *Choices made while building.*
+
 ### A connection that drops
 
 Phex, on 5G (2026-12-24, Bärchen's small picture in Brawl): "it did load now. but means the loading is flawed". Nothing asked twice for a
