@@ -1,0 +1,350 @@
+// The Discord bot (docs/discord-server.md) against a pretend Discord: it sets up a
+// new server, waits for a yes on one with people, repairs, posts, hands out roles.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { WebSocketServer } from 'ws';
+import { pages, startBot } from '../discord/bot.js';
+import { LAYOUT } from '../discord/layout.js';
+import { filePost, releasePost } from '../discord/news.js';
+import { bits, botNeeds } from '../discord/perms.js';
+import { createRest } from '../discord/rest.js';
+
+const ROOT = new URL('../../', import.meta.url);
+const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
+const TOKEN = 'fake-token';
+const OWNER = '100', ME = '200', GUILD = '300';
+const until = async (what, fn, ms = 8000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) { const v = await fn(); if (v) return v; }
+  assert.fail(`never came: ${what}`);
+};
+
+// A pretend Discord with one server on it, as Discord makes a new one.
+async function fakeDiscord({ members = 2, owner = OWNER } = {}) {
+  let next = 1000;
+  const id = () => String(++next);
+  const d = {
+    calls: [], answers: [], limitOnce: '', fail: null, identified: 0, resumed: 0, member: new Set(),
+    guild: { id: GUILD, name: 'Ours', owner_id: owner, member_count: members, verification_level: 0, explicit_content_filter: 0, default_message_notifications: 0, system_channel_id: null },
+    roles: [{ id: GUILD, name: '@everyone', permissions: String(bits(['VIEW_CHANNEL', 'SEND_MESSAGES', 'MENTION_EVERYONE'])), position: 0 },
+      { id: '201', name: 'Pointella', permissions: String(botNeeds(LAYOUT)), managed: true, position: 1 }],
+    channels: [], rules: [], messages: {}, commands: [],
+  };
+  const text = id();
+  d.channels.push({ id: text, type: 4, name: 'Text Channels', permission_overwrites: [] }, { id: '401', type: 0, name: 'general', parent_id: text, topic: null, rate_limit_per_user: 0, permission_overwrites: [] },
+    { id: '402', type: 2, name: 'General', user_limit: 0, permission_overwrites: [] });
+  const make = (list, more = {}) => (b) => { const it = { id: id(), ...more, ...b }; list.push(it); return it; };
+  const change = (list) => (b, i) => { const it = list.find((x) => x.id === i); return it ? Object.assign(it, b) : 404; };
+  const routes = [
+    ['GET', /^\/oauth2\/applications\/@me$/, () => ({ id: '900', owner: { id: OWNER } })],
+    ['GET', /^\/users\/@me$/, () => ({ id: ME })],
+    ['GET', /^\/gateway\/bot$/, () => ({ url: d.ws })],
+    ['PUT', /^\/applications\/900\/guilds\/\d+\/commands$/, (b) => (d.commands = b)],
+    ['GET', /^\/guilds\/\d+$/, () => d.guild],
+    ['PATCH', /^\/guilds\/\d+$/, (b) => Object.assign(d.guild, b)],
+    ['GET', /^\/guilds\/\d+\/channels$/, () => d.channels],
+    ['POST', /^\/guilds\/\d+\/channels$/, (b) => make(d.channels, { permission_overwrites: [] })(b)],
+    ['PATCH', /^\/channels\/(\d+)$/, (b, i) => change(d.channels)(b, i)],
+    ['GET', /^\/guilds\/\d+\/roles$/, () => d.roles],
+    ['POST', /^\/guilds\/\d+\/roles$/, (b) => make(d.roles)(b)],
+    ['PATCH', /^\/guilds\/\d+\/roles\/(\d+)$/, (b, i) => change(d.roles)(b, i)],
+    ['GET', /^\/guilds\/\d+\/auto-moderation\/rules$/, () => d.rules],
+    // Discord fills in what was left out
+    ['POST', /^\/guilds\/\d+\/auto-moderation\/rules$/, (b) => make(d.rules)({ exempt_channels: [], ...b, actions: b.actions.map((a) => ({ metadata: {}, ...a })) })],
+    ['PATCH', /^\/guilds\/\d+\/auto-moderation\/rules\/(\d+)$/, (b, i) => change(d.rules)(b, i)],
+    ['GET', /^\/channels\/(\d+)\/messages\?limit=100$/, (_, i) => [...(d.messages[i] || [])].reverse()],
+    ['POST', /^\/channels\/(\d+)\/messages$/, (b, i) => { const m = { id: id(), author: { id: ME }, ...b }; (d.messages[i] ||= []).push(m); return m; }],
+    ['PATCH', /^\/channels\/(\d+)\/messages\/(\d+)$/, (b, i, m) => change(d.messages[i] || [])(b, m)],
+    ['PUT', /^\/guilds\/\d+\/members\/\d+\/roles\/(\d+)$/, (_, r) => { d.member.add(r); return null; }],
+    ['DELETE', /^\/guilds\/\d+\/members\/\d+\/roles\/(\d+)$/, (_, r) => { d.member.delete(r); return null; }],
+    ['POST', /^\/interactions\/(\d+)\/tok\/callback$/, (b) => { d.answers.push(b); return null; }],
+    ['PATCH', /^\/webhooks\/900\/tok\/messages\/@original$/, (b) => { d.answers.push(b); return {}; }],
+  ];
+  const http = createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    const path = req.url.replace(/^\/api/, '');
+    d.calls.push(`${req.method} ${path}`);
+    const say = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body == null ? undefined : JSON.stringify(body)); };
+    if (req.headers.authorization !== `Bot ${TOKEN}`) return say(401, { message: '401: Unauthorized' });
+    if (d.limitOnce && path.includes(d.limitOnce)) { d.limitOnce = ''; return say(429, { retry_after: 0.01 }); }
+    const body = raw ? JSON.parse(raw) : undefined;
+    if (d.fail?.(req.method, path, body)) return say(403, { message: 'Missing Permissions' });
+    for (const [m, re, fn] of routes) {
+      const hit = m === req.method && path.match(re);
+      if (!hit) continue;
+      const out = fn(body, ...hit.slice(1));
+      return out === 404 ? say(404, { message: 'Unknown' }) : out === null ? say(204) : say(200, out);
+    }
+    say(404, { message: `the pretend Discord has no ${req.method} ${path}` });
+  });
+  const wss = new WebSocketServer({ server: http });
+  wss.on('connection', (ws) => {
+    d.line = ws;
+    ws.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 40000 } }));
+    ws.on('message', (raw) => {
+      const m = JSON.parse(raw);
+      if (m.op === 6) { d.resumed++; return ws.send(JSON.stringify({ op: 0, s: 9, t: 'RESUMED', d: {} })); }
+      if (m.op !== 2) return;
+      d.identified++;
+      if (m.d.token !== TOKEN) return ws.close(4004);
+      ws.send(JSON.stringify({ op: 0, s: 1, t: 'READY', d: { session_id: 's', resume_gateway_url: d.ws } }));
+      ws.send(JSON.stringify({ op: 0, s: 2, t: 'GUILD_CREATE', d: d.guild }));
+    });
+  });
+  await new Promise((r) => http.listen(0, '127.0.0.1', r));
+  d.ws = `ws://127.0.0.1:${http.address().port}`;
+  d.api = `http://127.0.0.1:${http.address().port}/api`;
+  d.stop = () => { for (const c of wss.clients) c.terminate(); http.close(); http.closeAllConnections(); };
+  d.tap = (data, user = OWNER) => d.line.send(JSON.stringify({ op: 0, s: 5, t: 'INTERACTION_CREATE', d: { id: '1', token: 'tok', guild_id: GUILD, data, member: { user: { id: user }, roles: [...d.member] } } }));
+  d.channel = (name) => d.channels.find((c) => c.name === name);
+  d.posts = (name) => d.messages[d.channel(name)?.id] || [];
+  d.writes = () => d.calls.filter((c) => !c.startsWith('GET') && !c.includes('/commands'));
+  return d;
+}
+
+const NEWS = [{ key: 'release-1', title: 'Release one', text: '• Friends' }];
+async function withBot(options, work) {
+  const d = await fakeDiscord(options);
+  const dir = mkdtempSync(join(tmpdir(), 'discord-'));
+  const status = () => { try { return JSON.parse(readFileSync(join(dir, 'status.json'), 'utf8')); } catch { return {}; } };
+  const bots = [];
+  const start = async (more = {}) => { const b = await startBot({ token: TOKEN, dir, layout: LAYOUT, news: NEWS, api: d.api, backoff: 20, log: () => {}, ...more }); bots.push(b); return b; };
+  try { await work({ d, dir, start, status }); } finally { bots.forEach((b) => b.stop()); d.stop(); rmSync(dir, { recursive: true }); }
+}
+const ready = (status) => until('the server is set up', () => status().state === 'looking after the server');
+
+test('the layout is whole: keys are used once, everything it names exists, Discord takes the sizes', () => {
+  const keys = [...LAYOUT.roles, ...LAYOUT.channels, ...LAYOUT.automod, ...LAYOUT.posts].map((x) => x.key);
+  assert.equal(new Set(keys).size, keys.length);
+  const channels = new Map(LAYOUT.channels.map((c) => [c.key, c]));
+  for (const c of LAYOUT.channels) {
+    if (c.type === 'text') assert.match(c.name, /^[a-z0-9-]{1,100}$/);
+    if (c.in) assert.ok(channels.get(c.in)?.type === 'category' && LAYOUT.channels.indexOf(channels.get(c.in)) < LAYOUT.channels.indexOf(c), `${c.key} comes after its group`);
+    assert.ok([undefined, 'open', 'read', 'staff'].includes(c.access));
+    if (channels.get(c.in)?.access === 'staff') assert.equal(c.access, 'staff', `${c.name} is hidden like its group`);
+  }
+  for (const k of [LAYOUT.greet, LAYOUT.log, LAYOUT.news, 'alerts']) assert.equal(channels.get(k)?.type, 'text');
+  for (const p of LAYOUT.posts) {
+    assert.ok(channels.get(p.in) && p.text.length <= 4000);
+    for (const [, k] of p.text.matchAll(/<#([^>]+)>/g)) assert.ok(channels.has(k), `<#${k}>`);
+  }
+  for (const a of LAYOUT.automod) assert.ok(!a.say || a.say.length <= 150);
+  assert.ok(LAYOUT.roles.filter((r) => r.self).every((r) => !r.can && r.emoji), 'nobody gets rights with a button');
+  assert.equal(botNeeds(LAYOUT) & 8n, 0n, 'the bot does not ask for Administrator');
+});
+
+test('a new server is set up at once, and a second look changes nothing', () => withBot({}, async ({ d, start, status, dir }) => {
+  d.limitOnce = '/roles'; // told to wait: waits and goes on
+  const bot = await start();
+  await ready(status);
+  assert.equal(status().failed, 0);
+  assert.ok(!JSON.stringify(status()).includes('Ours'), 'the public log names no server');
+  assert.match(status().invite, /client_id=900&scope=bot\+applications\.commands&permissions=\d+$/);
+
+  for (const c of LAYOUT.channels) assert.equal(d.channels.filter((x) => x.name === c.name).length, 1, c.name);
+  assert.equal(d.channel('general').id, '401', 'the channel that was there is used');
+  assert.equal(d.channel('Lounge').id, '402');
+  assert.equal(d.channel('general').parent_id, d.channel('Hangout').id);
+  assert.equal(d.channel('rules').parent_id, d.channel('Start here').id);
+  assert.equal(d.guild.system_channel_id, '401');
+  assert.equal(BigInt(d.roles[0].permissions) & bits(['MENTION_EVERYONE']), 0n);
+
+  const lock = (name, who) => d.channel(name).permission_overwrites.find((o) => o.id === who);
+  assert.equal(lock('rules', GUILD).deny, String(bits(['SEND_MESSAGES', 'SEND_MESSAGES_IN_THREADS', 'CREATE_PUBLIC_THREADS', 'CREATE_PRIVATE_THREADS'])));
+  assert.equal(lock('staff-chat', GUILD).deny, String(bits(['VIEW_CHANNEL'])));
+  assert.equal(lock('staff-chat', d.roles.find((r) => r.name === 'Moderator').id).allow, String(bits(['VIEW_CHANNEL'])));
+  assert.ok(lock('bot-log', ME) && lock('rules', ME), 'the bot does not lock itself out');
+
+  assert.deepEqual(d.rules.map((r) => r.trigger_type).sort(), [1, 3, 4, 5]);
+  assert.ok(d.rules.every((r) => r.enabled && r.actions.some((a) => a.metadata?.channel_id === d.channel('alerts').id)));
+  assert.ok(d.posts('welcome')[0].embeds[0].description.includes(`<#${d.channel('rules').id}>`));
+  assert.equal(d.posts('pick-your-roles')[0].components[0].components.length, 3);
+  assert.equal(d.posts('news').length, 1);
+  assert.equal(d.posts('news')[0].content, undefined, 'the first news ring nobody');
+  await until('bot-log', () => d.posts('bot-log').length);
+
+  const before = d.writes().length;
+  await bot.look(GUILD);
+  assert.deepEqual(d.writes().slice(before), []);
+  assert.equal(statSync(join(dir, 'state.json')).mode & 0o77, 0);
+}));
+
+test('what was changed or deleted by hand comes back, what is not in the layout stays', () => withBot({}, async ({ d, start, status }) => {
+  const bot = await start();
+  await ready(status);
+  d.channels.push({ id: '777', type: 0, name: 'phex-only', topic: 'mine', permission_overwrites: [] });
+  d.channel('ideas').name = 'idea-box';
+  d.channel('rules').permission_overwrites = [{ id: '5', type: 0, allow: '1024', deny: '0' }];
+  d.channels.splice(d.channels.indexOf(d.channel('bugs')), 1);
+  d.messages[d.channel('rules').id] = [];
+  await bot.look(GUILD);
+  assert.ok(d.channel('ideas') && !d.channel('idea-box') && d.channel('bugs'));
+  assert.deepEqual(d.channel('rules').permission_overwrites.map((o) => o.id), ['5', GUILD, ME], 'someone else\'s lock stays');
+  assert.equal(d.posts('rules').length, 1);
+  assert.ok(d.posts('welcome')[0].embeds[0].description.includes(`<#${d.channel('bugs').id}>`), 'links follow the new channel');
+  assert.equal(d.channel('phex-only').topic, 'mine');
+  assert.ok(!d.calls.some((c) => c.startsWith('DELETE')));
+}));
+
+test('a server with people on it is changed only after its owner saw the plan', () => withBot({ members: 40 }, async ({ d, start, status }) => {
+  await start();
+  await until('it waits', () => status().state === 'waiting for /setup');
+  assert.deepEqual(d.writes(), []);
+  assert.equal(d.commands[0].name, 'setup');
+
+  d.tap({ name: 'setup' }, '555');
+  await until('no', () => d.answers.length === 1);
+  assert.match(d.answers[0].data.content, /Only the owner/);
+  d.tap({ custom_id: 'apply:whatever' }, '555');
+  await until('no again', () => d.answers.length === 2);
+  assert.equal(d.channels.length, 3);
+
+  d.tap({ name: 'setup' });
+  const plan = await until('the plan', () => d.answers.find((a) => a.components?.length));
+  assert.match(plan.content, /Nothing gets deleted[\s\S]*Make the role Moderator/);
+  assert.equal(d.channels.length, 3, 'looking changes nothing');
+
+  const button = plan.components[0].components[0].custom_id;
+  d.guild.verification_level = 2; // the server changes between the look and the tap
+  d.answers.length = 0;
+  d.tap({ custom_id: button });
+  const again = await until('the new plan', () => d.answers.find((a) => a.components?.length));
+  assert.match(again.content, /The plan changed/);
+  assert.equal(d.channels.length, 3);
+
+  d.tap({ custom_id: again.components[0].components[0].custom_id });
+  await until('done', () => d.answers.find((a) => /^Done: \d+\. Failed: 0/.test(a.content)));
+  assert.ok(d.channel('rules'));
+}));
+
+test('someone else\'s server is left alone', () => withBot({ owner: '666' }, async ({ d, start }) => {
+  await start();
+  await until('it is on', () => d.identified);
+  d.tap({ name: 'setup' }, '666');
+  await new Promise((r) => setTimeout(r, 150));
+  assert.deepEqual(d.calls.filter((c) => !c.startsWith('GET')), []);
+}));
+
+test('a tap gives a role and takes it again, only one people may take', () => withBot({}, async ({ d, start, status }) => {
+  await start();
+  await ready(status);
+  const role = d.roles.find((r) => r.name === 'News').id;
+  d.tap({ custom_id: 'role:news' }, '555');
+  await until('given', () => d.member.has(role) && d.answers.length === 2);
+  d.tap({ custom_id: 'role:news' }, '555');
+  await until('taken', () => !d.member.has(role) && d.answers.length === 4);
+  d.tap({ custom_id: 'role:mod' }, '555');
+  await until('refused', () => d.answers.length === 5);
+  assert.equal(d.member.size, 0);
+}));
+
+test('news: once each, ringing the News role, edited in place, gone when deleted by hand', () => withBot({}, async ({ d, start, status, dir }) => {
+  const one = await start();
+  await ready(status);
+  one.stop();
+  const two = { key: 'post-two', title: 'Two', text: 'Hello <#lms>' };
+  let bot = await start({ news: [...NEWS, two] });
+  await until('the second', () => d.posts('news').length === 2);
+  const m = d.posts('news')[1];
+  assert.equal(m.content, `<@&${d.roles.find((r) => r.name === 'News').id}>`);
+  assert.deepEqual(m.allowed_mentions, { roles: [d.roles.find((r) => r.name === 'News').id] });
+  await bot.look(GUILD);
+  bot.stop();
+
+  bot = await start({ news: [...NEWS, { ...two, text: 'Hello all' }] });
+  await until('edited', () => d.posts('news')[1].embeds[0].description === 'Hello all');
+  assert.equal(d.posts('news').length, 2);
+  d.posts('news').pop();
+  await bot.look(GUILD); await bot.look(GUILD);
+  assert.equal(d.posts('news').length, 1);
+  bot.stop();
+
+  // what it remembers is lost: it finds its things by name and posts nothing twice
+  rmSync(join(dir, 'state.json'));
+  const channels = d.channels.length, roles = d.roles.length;
+  bot = await start();
+  await bot.look(GUILD);
+  await ready(status);
+  assert.deepEqual([d.channels.length, d.roles.length, d.posts('news').length, d.posts('welcome').length], [channels, roles, 1, 1]);
+}));
+
+test('one thing that fails does not stop the rest, and is told once', () => withBot({}, async ({ d, start, status }) => {
+  d.fail = (method, path, body) => method === 'POST' && body?.name === 'Moderator';
+  const bot = await start();
+  await ready(status);
+  assert.ok(status().failed > 0);
+  assert.ok(d.channel('rules') && d.posts('welcome').length);
+  const told = () => d.posts('bot-log').filter((m) => m.content.includes('⚠️')).length;
+  await bot.look(GUILD);
+  const n = await until('told', told);
+  await bot.look(GUILD); await bot.look(GUILD);
+  assert.equal(told(), n);
+  d.fail = null;
+  await bot.look(GUILD);
+  assert.equal(status().failed, 0);
+  assert.ok(d.channel('staff-chat'));
+}));
+
+test('a cut line is taken up again; a wrong token ends it', () => withBot({}, async ({ d, start, status }) => {
+  await start();
+  await ready(status);
+  d.line.close(1001);
+  await until('resumed', () => d.resumed === 1);
+  assert.equal(d.identified, 1);
+  d.line.send(JSON.stringify({ op: 7 }));
+  await until('resumed again', () => d.resumed === 2);
+  const why = new Promise((r) => { start({ onFatal: r }).then(() => until('its line', () => d.identified === 2)).then(() => d.line.close(4004)); });
+  assert.equal(await why, 'the token is wrong');
+}));
+
+test('a call that may have arrived is not sent twice', async () => {
+  let hits = 0;
+  const http = createServer((req, res) => { hits++; res.writeHead(502); res.end(); });
+  await new Promise((r) => http.listen(0, '127.0.0.1', r));
+  const rest = createRest({ token: 't', api: `http://127.0.0.1:${http.address().port}`, wait: async () => {} });
+  await assert.rejects(rest.post('/x', {}), /502/);
+  assert.equal(hits, 1);
+  await assert.rejects(rest.get('/x'), /502/);
+  assert.equal(hits, 5);
+  http.close(); http.closeAllConnections();
+});
+
+test('the newest release and the post files become posts', () => {
+  const p = releasePost('# Notes\n\n## 2026-12-27, PR 549\n\nIntro.\n\n**Game**\n\n- **Friends.** Add\n  someone.\n- **What the\n  hand holds**, for all.\n\n## 2026-12-25, PR 504\n\n- **Old.** x\n');
+  assert.equal(p.key, 'release-549');
+  assert.equal(p.title, 'Last Man Standing: what is new, 27 December 2026');
+  assert.equal(p.text, '• Friends\n• What the hand holds');
+  assert.equal(releasePost('# nothing'), null);
+  const real = releasePost(read('docs/release-notes.md'));
+  assert.ok(real && real.text.length > 20 && real.text.length < 4000, 'our own release notes can be read');
+  assert.deepEqual(filePost('2027-01-01-hi.md', '# Hi\n\nText\n'), { key: 'post-2027-01-01-hi', title: 'Hi', text: 'Text' });
+  assert.throws(() => filePost('a.md', 'no title'), /a\.md/);
+  assert.deepEqual(pages(['a'.repeat(1500), 'b'.repeat(1500)]).map((x) => x.length), [1500, 1500]);
+});
+
+test('the deploy: the script parses, the server is the game\'s, the service keeps to its own folder and really starts', async () => {
+  execFileSync('bash', ['-n', new URL('server/discord-deploy.sh', ROOT).pathname]);
+  const host = (f) => read(f).match(/echo '([\d.]+ ssh-ed25519 \S+)'/)[1];
+  assert.equal(host('.github/workflows/discord.yml'), host('.github/workflows/live.yml'));
+  assert.ok(read('server/discord-deploy.sh').includes(`:-${host('.github/workflows/live.yml').split(' ')[0]}}`));
+
+  // the service's own command line, with its folders in a temporary place
+  const home = mkdtempSync(join(tmpdir(), 'discord-home-'));
+  const d = await fakeDiscord();
+  cpSync(new URL('server/discord', ROOT).pathname, join(home, 'discord/app'), { recursive: true });
+  mkdirSync(join(home, 'discord/data'));
+  writeFileSync(join(home, 'discord/app/release-notes.md'), read('docs/release-notes.md'));
+  const args = read('server/discord/discord.service').match(/^ExecStart=\/opt\/node\/bin\/node (.+)$/m)[1].replaceAll('%h', home).split(' ');
+  const run = (token) => spawn(process.execPath, args, { cwd: join(home, 'discord/app'), env: { ...process.env, DISCORD_TOKEN: token, DISCORD_API: d.api, DATA_DIR: join(home, 'discord/data') }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = run(TOKEN);
+  let err = ''; p.stderr.on('data', (c) => (err += c));
+  try {
+    await until(`the bot is on ${err}`, () => { try { return /looking after/.test(readFileSync(join(home, 'discord/data/status.json'), 'utf8')); } catch { return false; } });
+    assert.match(d.posts('news')[0].embeds[0].title, /Last Man Standing/);
+    assert.equal(await new Promise((r) => run('wrong').on('exit', r)), 78, 'a wrong token: stays off');
+  } finally { p.kill(); d.stop(); rmSync(home, { recursive: true, force: true }); }
+});

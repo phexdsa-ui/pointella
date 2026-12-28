@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Our Discord server ([discord-server.md](discord-server.md)): the bot is built and tested against a pretend Discord only. It needs Phex's
+  bot token and the server itself. Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
 - The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): not tried on a phone: how many pictures a second, does it stay smooth?
   Confirm the choices: the light, the line and how Grimm says it, one lamp that flickers.
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
