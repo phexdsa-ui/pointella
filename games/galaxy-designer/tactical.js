@@ -7,7 +7,7 @@
 //     war.whole   war.area           their maps (galaxy-sectors.js)
 //     war.plots                      how many dots the fine borders between the systems' own grounds have, on the map that is shown
 //     war.light(i)                   the sector in hand glows: a place in the list of the map that is shown, or -1
-//     war.draw(t, gap, now, wide, px)   before every picture; from one map to the other it fades by itself. wide: css pixels for one unit of the galaxy, px: pixels for one of those
+//     war.draw(t, gap, now, px)      before every picture; from one map to the other it fades by itself. px: pixels for a css pixel
 //     war.dispose()
 //
 // A map is one small picture with a dot for each piece of it. The graphics card looks up which sector a point is in and how far its border
@@ -44,7 +44,7 @@ export function createTactical() {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uCells: { value: cells }, uInk: { value: ink }, uGrid: { value: new THREE.Vector2(1, 1) }, uMid: { value: new THREE.Vector2() }, uStep: { value: 1 }, uReach: { value: 1 }, uHigh: { value: 0.1 }, uShow: { value: 0 }, uTime: { value: 0 }, uHot: { value: -1 }, uCalm: { value: 1 } } }));
     m.frustumCulled = false; m.renderOrder = order; m.visible = false; root.add(m); return m;
   };
-  // the fine borders between the systems: dots, as large on every screen; from too high up they would be a mist and are not there
+  // the fine borders between the systems: dots, as large on every screen; from high up they run together into fine lines
   const fine = (order) => { const p = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uShow: { value: 0 }, uSize: { value: 2 } },
     vertexShader: 'attribute vec3 aInk; varying vec3 vI; uniform float uSize; void main() { vI = aInk; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = uSize; }', fragmentShader: 'varying vec3 vI; uniform float uShow; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vI, uShow * (1.0 - smoothstep(0.3, 0.5, d))); }' })); p.frustumCulled = false; p.renderOrder = order; p.visible = false; root.add(p); return p; };
   const big = board(-1.6), small = board(-1.5), bigFine = fine(-1.45), smallFine = fine(-1.4);
@@ -59,9 +59,9 @@ export function createTactical() {
     show(gal, shape, area = null) { war.whole = wholeMap(gal, shape); lay(big, war.whole); dot(bigFine, war.whole, gal, 0.0055); war.near = area; if (area) { war.area = areaMap(gal, shape, area); lay(small, war.area); dot(smallFine, war.area, gal, war.area.step * 0.17); } else war.area = null; },
     light(i) { big.material.uniforms.uHot.value = war.near ? -1 : i; small.material.uniforms.uHot.value = war.near ? i : -1; },
     get plots() { return (war.near ? smallFine : bigFine).geometry.getAttribute('position')?.count ?? 0; },
-    draw(t, gap = 16, now = false, wide = 1000, px = 1) {
+    draw(t, gap = 16, now = false, px = 1) {
       const k = now ? 1 : 1 - Math.exp(-Math.min(100, gap) / 1000 * 6); for (const [m, to] of [[big, war.near ? 0 : 1], [small, war.near ? 1 : 0]]) { const U = m.material.uniforms; U.uShow.value += (to - U.uShow.value) * k; if (Math.abs(to - U.uShow.value) < 0.004) U.uShow.value = to; U.uTime.value = t; m.visible = U.uShow.value > 0.004; }
-      for (const [p, m, k] of [[bigFine, big, Math.min(1, Math.max(0, (wide - 260) / 260)) * 0.55], [smallFine, small, 0.8]]) { const U = p.material.uniforms; U.uShow.value = m.material.uniforms.uShow.value * k; U.uSize.value = Math.max(2, 1.9 * px); p.visible = U.uShow.value > 0.02; } },
+      for (const [p, m, k] of [[bigFine, big, 0.55], [smallFine, small, 0.8]]) { const U = p.material.uniforms; U.uShow.value = m.material.uniforms.uShow.value * k; U.uSize.value = Math.max(2, 1.9 * px); p.visible = U.uShow.value > 0.02; } },
     dispose() { g.dispose(); for (const p of [bigFine, smallFine]) { p.geometry.dispose(); p.material.dispose(); } for (const m of [big, small]) { m.material.uniforms.uCells.value.dispose(); m.material.uniforms.uInk.value.dispose(); m.material.dispose(); } },
   };
   return war;
