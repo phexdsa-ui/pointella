@@ -65,6 +65,11 @@ export const FEATURED = [
     file: 'games/ship-designer.html', card: 'thumbs/ship-designer.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Galaxy designer',
+    about: 'Shape the galaxy of Last Man Standing: move systems, grow new arms, lay lanes, write their stories.',
+    file: 'games/galaxy-designer.html', card: 'thumbs/galaxy-designer.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Interior designer',
     about: 'Furnish a station: five rooms in 3D, 23 things to place, turn and paint, and what opens at each level.',
     file: 'games/interior-designer.html', card: 'thumbs/interior-designer.jpg',
@@ -234,6 +239,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-27', title: 'Galaxy designer', pic: 'thumbs/galaxy-designer.jpg', text: 'The whole galaxy in your hands: move systems, grow new arms, lay lanes, give places a name and a story, and see at once what would break the game.', page: 'games/galaxy-designer.html' },
   { date: '2026-12-27', title: 'Interior designer', pic: 'thumbs/interior-designer.jpg', text: 'Your station from inside, now in solid 3D: put chairs, consoles, ships and machines where you like them, paint the rooms, and see what each level adds.', page: 'games/interior-designer.html' },
   { date: '2026-12-26', title: 'Ship designer', pic: 'thumbs/ship-designer.jpg', text: 'Build a ship from 20 parts, wings, engines, guns and more: shape it, paint it, fly it and let it fight.', page: 'games/ship-designer.html' },
   { date: '2026-12-26', title: 'Character designer', pic: 'thumbs/designer.jpg', text: 'Drag, turn and resize what a character wears, and let it play all its moves to see where something goes through the body.', page: 'games/designer.html' },
