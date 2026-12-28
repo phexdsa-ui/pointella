@@ -81,7 +81,7 @@ function frame(now, gap) {
   if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
   if (state.t >= intro.secs - 0.02) finish();
 }
-function finish() { state.playing = false; state.ended = true; stage.stop(); voice.stop(); music.play(null); $('name').textContent = 'To be continued'; $('msg').textContent = 'The pirates have the core. What comes through the rift wants both of them.'; $('steps').hidden = true; $('play').textContent = 'Play again'; $('play').hidden = false; $('card').hidden = false; $('keys').classList.remove('on'); }
+function finish() { state.playing = false; state.ended = true; stage.stop(); voice.stop(); music.play(null); $('name').textContent = 'Nothing personal'; $('msg').textContent = 'The pirates have the core. The story starts here.'; $('steps').hidden = true; $('play').textContent = 'Play again'; $('play').hidden = false; $('card').hidden = false; $('keys').classList.remove('on'); }
 const showKeys = () => { $('keys').classList.add('on'); keysAt = performance.now() + 3200; };
 function pause(on) { if (state.ended || !state.ready || !$('card').hidden) return; state.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { voice.stop(); said = null; music.play(null); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { stage.start(); showKeys(); } }
 function begin() { $('card').hidden = true; state.ended = false; state.t = intro.chapters.find((c) => c.id === q.get('from'))?.from ?? 0; state.line = null; state.playing = true; from = performance.now(); count = 0; stage.start(); }

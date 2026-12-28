@@ -53,13 +53,16 @@ try {
     const seen = hits.filter((h) => h.n === 2).map((h) => { film.show(first('fight') + h.t, {}); return Math.min(...['L_Hand', 'R_Hand', 'L_Foot', 'R_Foot'].flatMap((b) => ['warrior', 'grimm'].map((id) => { const o = P.spot(id, b); return Math.hypot(...o.map((x, i) => x - h.p[i])); }))); }); check('a fist or foot is where Ivan and Grimm are hit', seen.every((d) => d < 2.2), seen.map((d) => d.toFixed(1)).join());
     check('the last blow is slow', (() => { const w = F.told.warp, L = F.told.back(F.told[2].last); return w(L + 0.3) - w(L) < 0.15 && w(3) - w(2) > 0.95; })()); }
 
+  section('the open end');
+  { const film = S().shot, last = first('chase'), ship = () => film.sets.space.root.children.filter((o) => o.u && o.visible && o.u.uTeam.value.x > 1).length; film.show(last + 14, {}); const before = ship(); film.show(last + 17, {}); check('the pirates are away with the core', before >= 2 && ship() === 0, `${before}, then ${ship()}`); film.show(last + 14, {}); check('... and there again before it', ship() === before); }
+
   section('played');
   await tap(el('play'), { win: W() }); check('Play: it runs', await until(() => S().playing && S().frames > 3 && el('card').hidden, 20000));
   check('the headline comes', await until(() => +el('head').style.opacity > 0.9 && el('title').textContent === 'Your station', 60000), el('title').textContent);
   await tap(el('view'), { win: W() }); check('a tap shows the keys', el('keys').classList.contains('on')); await tap(el('pause'), { win: W() }); { const was = S().t; await wait(400); check('Pause holds it', !S().playing && S().t === was); }
   await tap(el('skip'), { win: W() }); await tap(el('skip'), { win: W() }); check('Next, twice: Grimm', S().chapter === 'grimm', S().chapter); await tap(el('pause'), { win: W() });
   check('he says his line, with his name', await until(() => /^Grimm\s*Nothing personal/.test(el('say').textContent), 60000), el('say').textContent); check('and opens his mouth', await until(() => S().faces.grimm?.jawOpen > 0.1, 20000));
-  S().t = S().shot.secs - 0.3; check('it ends', await until(() => S().ended && !el('card').hidden && !el('play').hidden, 20000), el('name').textContent); await tap(el('play'), { win: W() }); check('and plays again from the start', await until(() => S().playing && S().chapter === 'quiet', 10000)); S().stage.stop(); S().playing = false;
+  S().t = S().shot.secs - 0.3; check('it ends', await until(() => S().ended && !el('card').hidden && !el('play').hidden, 20000), el('name').textContent); check('open: no "to be continued"', !/continued/i.test(el('card').textContent)); await tap(el('play'), { win: W() }); check('and plays again from the start', await until(() => S().playing && S().chapter === 'quiet', 10000)); S().stage.stop(); S().playing = false;
 
   section('an upright phone');
   frame.style.height = '760px'; await until(() => S().stage.height > 500, 5000); await wait(300);

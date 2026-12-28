@@ -85,18 +85,21 @@ export async function createSpace({ stage, scene, lights, sparks, flashes, step 
   const dust = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 7), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.26, 0.42), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 150), dustAt = Array.from({ length: 150 }, () => [(rnd() - 0.5) * 90, (rnd() - 0.5) * 60, rnd() * 200]); dust.frustumCulled = false; root.add(dust); chaseOnly.push(dust);
   const bolts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 4.2), new THREE.MeshBasicMaterial(), 80), white = new THREE.Color(); bolts.frustumCulled = false; for (let i = 0; i < 80; i++) bolts.setColorAt(i, white); root.add(bolts); chaseOnly.push(bolts);
   const GONE = [{ who: prey[1][0], t: 6.1, size: 1 }, { who: ours[1][0], t: 4.2, size: 0.8 }, { who: prey[2][0], t: 12.2, size: 1.2 }], shots = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), a = new THREE.Vector3(), b = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+  const JUMP = 14.6, jumps = prey.filter(([o]) => !GONE.some((g) => g.who === o)); // the pirates who are left jump away with the core, one after the other
   const goneAt = (o) => GONE.find((g) => g.who === o)?.t ?? 1e3;
-  for (let i = 0; i < 74; i++) { const mine = rnd() < 0.68, from = mine ? ours[Math.floor(rnd() * ours.length)][0] : prey[Math.floor(rnd() * prey.length)][0], to = mine ? prey[Math.floor(rnd() * prey.length)][0] : ours[Math.floor(rnd() * ours.length)][0], t = 0.6 + i * 0.19; if (t < goneAt(from) && t < goneAt(to) - 0.4) shots.push({ t, from, to, mine, miss: [(rnd() - 0.5) * 7, (rnd() - 0.5) * 6, 0] }); }
+  for (let i = 0; i < 74; i++) { const mine = rnd() < 0.68, from = mine ? ours[Math.floor(rnd() * ours.length)][0] : prey[Math.floor(rnd() * prey.length)][0], to = mine ? prey[Math.floor(rnd() * prey.length)][0] : ours[Math.floor(rnd() * ours.length)][0], t = 0.6 + i * 0.19; if (t < JUMP - 0.6 && t < goneAt(from) && t < goneAt(to) - 0.4) shots.push({ t, from, to, mine, miss: [(rnd() - 0.5) * 7, (rnd() - 0.5) * 6, 0] }); }
   for (const g of GONE) for (let i = 0; i < 3; i++) shots.push({ t: g.t - 0.5 + i * 0.09, from: prey.some((x) => x[0] === g.who) ? ours[i][0] : prey[0][0], to: g.who, mine: prey.some((x) => x[0] === g.who), miss: [0, 0, 0], kill: true });
   const place = (o, [x, y, z], t, i) => { const w = 2.4 * Math.sin(t * 0.9 + i * 2.1), u = 1.6 * Math.sin(t * 1.15 + i * 1.3), vx = 2.16 * Math.cos(t * 0.9 + i * 2.1), vy = 1.84 * Math.cos(t * 1.15 + i * 1.3); o.position.set(x + w, y + u, z + Math.sin(t * 0.5 + i) * 2.5 - 0.9 * (t - 7) * (prey.some((p) => p[0] === o) ? 1 : 0.7)); face(o, [vx, vy, -26], -vx * 0.22); };
   const line = (t) => { prey.forEach(([o, p], i) => place(o, p, t, i)); ours.forEach(([o, p], i) => place(o, p, t, i + 5)); };
   const chase = {
-    hits: GONE.map((g) => ({ t: g.t, kind: 'land', power: 1.4 * g.size })),
+    hits: [...GONE.map((g) => ({ t: g.t, kind: 'land', power: 1.4 * g.size })), ...jumps.map((_, i) => ({ t: JUMP + i * 0.35, kind: 'land', power: 1 }))],
     enter() { sparks.clear(); sky.material.uniforms.tSky.value = baked.chase.texture; for (const o of quietOnly) o.visible = false; for (const o of chaseOnly) o.visible = true;
       for (const g of GONE) { line(g.t); const p = g.who.position.toArray(), mine = ours.some((x) => x[0] === g.who); g.p = p; sparks.burst({ t: g.t, p, n: 150, speed: 26 * g.size, life: 1.9, fall: 0, size: 0.09, toward: [0, 0, 0.5] }); sparks.burst({ t: g.t + 0.05, p, n: 60, speed: 11, life: 1.5, fall: 0, size: 0.17, colour: mine ? [2, 4, 9] : [9, 3, 0.6] }); } },
     at(t) {
       uTime.value = t; line(t); const list = flashes.next = [];
       for (const [o] of [...prey, ...ours]) { const g = goneAt(o); o.visible = t < g; o.u.uHurt.value = t < g && t > g - 0.25 ? 1 : 0; }
+      jumps.forEach(([o], i) => { const s = t - JUMP - i * 0.35, k = Math.max(0, Math.min(1, s / 0.3)); o.scale.set(1 + 9 * k, 1 - 0.7 * k, 1 - 0.7 * k); if (s > 0) { o.position.z -= 900 * k * k; o.position.y += 40 * k * k; o.visible = k < 1; }
+        if (s > 0.1 && s < 1.6) list.unshift({ p: [o.position.x, o.position.y, o.position.z], size: 34 * Math.exp(-(s - 0.1) * 1.5), k: Math.exp(-(s - 0.1) * 3), colour: [2.2, 3.4, 6], hard: 1 }); });
       big.position.set(-26 + t * 0.6, -13, 62 - t * 3.4); face(big, [0.03, 0.01, -1], 0.06 * Math.sin(t * 0.6));
       rockAt.forEach(([x, y, z, s, spin, way], i) => { q.setFromAxisAngle(a.set(way, 0.7, 0.4).normalize(), spin + t * way * 1.6); rocks.setMatrixAt(i, m4.compose(b.set(x, y, ((z + t * 95) % 520) - 420), q, a.setScalar(s))); }); rocks.instanceMatrix.needsUpdate = true;
       dustAt.forEach(([x, y, z], i) => dust.setMatrixAt(i, m4.makeTranslation(x, y, ((z + t * 150) % 200) - 120))); dust.instanceMatrix.needsUpdate = true;
@@ -108,7 +111,7 @@ export async function createSpace({ stage, scene, lights, sparks, flashes, step 
       const jolt = GONE.reduce((k, g) => (t > g.t ? k + Math.exp(-(t - g.t) * 4) : k), 0), h = hold(t * 1.6, 5 + jolt * 14); // three looks: behind our wings, beside the pirates, behind again and past the wreck
       if (t < 5.4) return { eye: [mix(-6, 3, t / 5.4) + h[0], mix(7, 3.5, t / 5.4) + h[1], mix(44, 34, t / 5.4)], look: [mix(0, 4, t / 5.4), 1, -40], fov: 44, focus: 900, film: FILM, faces: {} };
       if (t < 10.4) { const k = (t - 5.4) / 5; return { eye: [mix(-30, -16, k) + h[0], mix(1, 6, k) + h[1], mix(-68, -76, k)], look: [mix(4, 6, k), 1, -34], fov: 42, focus: 900, film: FILM, faces: {} }; }
-      const k = (t - 10.4) / 4.6; return { eye: [mix(15, 9, k) + h[0], mix(-7, -1, k) + h[1], mix(24, 2, ease(k))], look: [6, 1, -50], fov: mix(50, 42, k), focus: 900, film: FILM, faces: {} };
+      const k = Math.min(1, (t - 10.4) / 4.2); return { eye: [mix(15, 9, k) + h[0], mix(-7, -1, k) + h[1], mix(24, 2, ease(k))], look: [6, 1, -50], fov: mix(50, 42, k), focus: 900, film: FILM, faces: {} };
     },
   };
   return { root, chapters: { quiet, chase }, show(on) { root.visible = on; }, flash: (cam) => flashes.show(flashes.next ?? [], cam), again() { for (const b of Object.values(baked)) b.again(); } };

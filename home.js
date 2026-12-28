@@ -31,7 +31,7 @@ export const FEATURED = [
   // ---- resources ----
   {
     section: 'resources', kind: 'page', title: 'Nothing personal',
-    about: 'The pirates\' story as a live film, act one: they break into the station, the crew fights them, the star core is gone.',
+    about: 'The intro of the pirates\' story as a live film: they break into the station, the crew fights them, the star core is gone.',
     file: 'games/intro.html', card: 'thumbs/intro.jpg',
   },
   {
@@ -254,7 +254,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
-  { date: '2026-12-28', title: 'Nothing personal, act one', pic: 'thumbs/intro.jpg', text: 'The pirates\' story as an intro, played live: your station, the break-in, crew against pirates hand to hand, and the chase after the star core. Turn the sound on.', page: 'games/intro.html' },
+  { date: '2026-12-28', title: 'Nothing personal, the intro', pic: 'thumbs/intro.jpg', text: 'How the pirates\' story begins, played live: your station, the break-in, crew against pirates hand to hand, and the star core is gone. Turn the sound on.', page: 'games/intro.html' },
   { date: '2026-12-28', title: 'The pirates, live', pic: 'thumbs/pirates.jpg', text: 'A shot from the pirates\' storyboard drawn live: Grimm close up, Echo and Viktor soft behind him, lamps, haze and film light. Tap Talk to hear him, Blender to compare.', page: 'games/pirates.html' },
   { date: '2026-12-28', title: 'Names in light', pic: 'thumbs/interior-designer.jpg', text: 'On the whole station each room has its name in dots on the deck and a holo sign beside it. They keep out of the way as you turn the ship.', page: 'games/interior-designer.html' },
   { date: '2026-12-28', title: 'The tactical map', pic: 'thumbs/galaxy-tactical.jpg', text: 'The Galaxy designer shows the galaxy in glowing sectors now: tap an island to go in, and jump between them on a small map.', page: 'games/galaxy-designer.html?style=tact' },

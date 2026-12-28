@@ -3,8 +3,8 @@
 `games/intro.html` plays "Nothing personal" live in our engine. Phex, 2026-12-28, after the live shot ran smoothly on the phone: "i am actually at the point where i
 want the whole video as intro scene directed. But a bit more guided with headlines. and explanations. and the fight crew vs pirates".
 
-Act one is built (79 s, six chapters). Acts two and three are written in the script and their voices are recorded, but there are no sets for them yet: the film ends with
-"To be continued".
+82 s, six chapters. It ends open: the pirates jump away with the core. Phex, 2026-12-28: "i actually dont want an end. pirates having taken it is fine. that would be the
+begin of a story". The rest of the storyboard (the invasion, the deal, the last fight) stays in the script as ideas for that story, with its voices; it is not played.
 
 | Chapter | What happens | Headline |
 |---|---|---|
@@ -13,7 +13,7 @@ Act one is built (79 s, six chapters). Acts two and three are written in the scr
 | grimm | their captain, close: "Nothing personal. We just want your core." | Grimm |
 | fight | Nyx against Echo, Spike against Viktor, Ivan against Grimm | Crew against pirates |
 | core | Rivet carries the star core out, the lamps go out behind the camera | The star core |
-| chase | our wings after them through a field of rocks | After them |
+| chase | our wings after them through a field of rocks; they jump away | After them |
 
 Choices made while building, for Phex to confirm: every word but Grimm's first line, who fights whom, that the crew loses, the lengths, and that the reading of "intro"
 is a page of its own (it does not start before the game).

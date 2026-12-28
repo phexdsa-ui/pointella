@@ -7,8 +7,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
-- The pirates' intro ([intro.md](intro.md)): act one is played, acts two and three are only written (`src/story/intro/cut.js`, `set: null`; their voices are recorded).
-  Not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
+- The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): smooth on Phex's phone (60 pictures a second, 2026-12-28). Confirm how Grimm says his line.
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
