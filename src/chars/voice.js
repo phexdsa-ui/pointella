@@ -13,6 +13,7 @@
 //       mouth(): the mouth's shape for the sound said now (visemes.js mouthAt), from voices/<id>/mouth.json; null when
 //       there is none, or it was made from another recording (then the loudness moves the mouth, as before)
 //       createVoice({ shapes: false }): never asks for them (a page whose faces only open and shut)
+//   readVoice(id, text, base)   a line to be read, not played: its length, loudness and mouth at any second
 //   VOICE_WAIT                  ms the words wait for a line's voice to load. Later than that they type without it, and a
 //                               voice that comes then is dropped: words never start twice (Phex)
 //     .on, .stop(), .unlock() (call it on a touch: a browser only lets sound start from one)
@@ -77,6 +78,15 @@ export function spokenOf(env) {
   return out;
 }
 const at = (arr, t, fps) => arr[Math.max(0, Math.min(arr.length - 1, Math.floor(t * fps)))] ?? 0;
+
+// A line to be read rather than played (a film whose sound is one file, games/film.html): { dur, level(t), said(t), mouth(t) }, t its seconds
+export async function readVoice(id, text, base = '../') {
+  const get = async (url, how) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r[how](); };
+  const [b, shapes] = await Promise.all([get(voiceUrl(id, text, base), 'arrayBuffer'), get(`${base}src/chars/voices/${id}/mouth.json`, 'json')]);
+  const made = fileKey(b), m = shapes[lineKey(text)], track = m && m[0] === made ? readShapes(m[1]) : null, sound = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(b);
+  const env = envelopeOf(sound.getChannelData(0), sound.sampleRate), spoken = spokenOf(env);
+  return { dur: sound.duration, level: (t) => at(env, t, FPS), said: (t) => at(spoken, t, FPS), mouth: (t) => (track ? mouthAt(track, t + LEAD) : null) };
+}
 
 export function createVoice({ base = '../', on = true, shapes = true } = {}) {
   let ctx = null, now = null;

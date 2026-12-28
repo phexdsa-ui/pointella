@@ -15,10 +15,10 @@ import { SIZES } from '../fight.js';
 export const CAST = [['grimm', { jaw: true }], ['warrior', { jaw: true }], ['echo', { small: true }], ['viktor', { small: true }], ['rivet', { small: true }], ['punk-man', { small: true }], ['punk-woman', { small: true }]];
 const TALL = { ...SIZES, grimm: 1.12, viktor: 1, echo: 0.94, rivet: 0.95 }, DEAD = ['grimm', 'echo', 'viktor', 'rivet'];
 
-export async function createPeople(scene, { step = async () => {}, around }) {
+export async function createPeople(scene, { step = async () => {}, around, cast = CAST }) {
   await loadMore(); const who = {}, v = new THREE.Vector3(), m = new THREE.Matrix4();
-  for (const [i, [id, how]] of CAST.entries()) {
-    const home = new THREE.Group(), c = await buildTextured(home, id, { ...how, step: (at, text) => step((i + at) / CAST.length, text) }); c.highlights.removeFromParent();
+  for (const [i, [id, how]] of cast.entries()) {
+    const home = new THREE.Group(), c = await buildTextured(home, id, { ...how, step: (at, text) => step((i + at) / cast.length, text) }); c.highlights.removeFromParent();
     const one = who[id] = { c, home, actor: createActor(c), size: TALL[id] ?? 1, eyes: null }; scene.add(home); home.visible = false;
     home.traverse((o) => { if (!o.isMesh || !o.visible) return; o.receiveShadow = !how.small; o.castShadow = false; o.material.envMap = around; o.material.envMapIntensity = 0.7; o.material.side = THREE.FrontSide; if (how.small) o.material.emissiveIntensity = 0; else o.material.emissiveIntensity = id === 'grimm' ? 7 : 1; });
     if (how.small && DEAD.includes(id)) { // the small models have no picture of their glowing eyes: two sparks, tied to the head
