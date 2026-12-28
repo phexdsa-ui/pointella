@@ -29,29 +29,32 @@ let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return se
 const COLOURS = ['#1b2338', '#8a9cc0', '#408cff', '#8fbaff', '#0b0f1c', '#e0b25a'];
 function skin(shared, { plates = 0, envMap = null } = {}) {
   const u = { uCols: { value: COLOURS.map((c) => new THREE.Color(c)) }, uShow: { value: 1 }, uHeld: { value: 0 }, uWrong: { value: 0 }, uPlates: { value: plates }, uPx: shared.uPx, uTime: shared.uTime, uMirror: shared.uMirror, uMirrorM: shared.uMirrorM };
-  const m = new THREE.MeshStandardMaterial({ envMap, envMapIntensity: 1.1 }); m.userData.u = u;
+  const m = new THREE.MeshStandardMaterial({ envMap, envMapIntensity: 1.1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = `attribute float aZone; attribute vec2 aIn; varying float vZone, vIn; varying vec3 vAt, vOn; varying vec4 vMir; uniform mat4 uMirrorM;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vZone = aZone; vAt = position; vOn = normal; vMir = uMirrorM * modelMatrix * vec4(position, 1.0); vIn = aIn == vec2(0.0) ? 1.0 : dot(normalize((modelMatrix * vec4(aIn.x, 0.0, aIn.y, 0.0)).xz), normalize(cameraPosition.xz - (modelMatrix * vec4(position, 1.0)).xz)) * 5.0;');
     sh.fragmentShader = `uniform vec3 uCols[6]; uniform float uShow, uHeld, uWrong, uPlates, uPx, uTime; uniform sampler2D uMirror; varying float vZone, vIn; varying vec3 vAt, vOn; varying vec4 vMir;
-      float grid(vec2 p, float step, float r) { vec2 q = p / step; float w = max(fwidth(q.x), fwidth(q.y)); vec2 f = fract(q) - 0.5; float far = smoothstep(0.35, 0.9, w); return mix(1.0 - smoothstep(r - w, r + w, length(f)), 3.14159 * r * r, far); }
+      float grid(vec2 p, float step, float r) { vec2 q = p / step; float w = max(fwidth(q.x), fwidth(q.y)); vec2 f = fract(q) - 0.5; float far = smoothstep(0.2, 0.55, w); return mix(1.0 - smoothstep(r - w, r + w, length(f)), 3.14159 * r * r, far); }
+      // the deck's dots: from far away every second one goes, softly, so what is left is never finer than the picture's pixels
+      float deck(vec2 p, float step) { float k = max(0.0, log2(max(max(fwidth(p.x), fwidth(p.y)) / step, 1e-5) * 9.0)), a = floor(k), s = step * exp2(a), w = max(fwidth(p.x), fwidth(p.y)); vec2 f = fract(p / s) - 0.5, g = fract(p / (2.0 * s)) - 0.5; float r = max(0.05, 0.9 * w / s), q = max(0.05, 0.45 * w / s); return mix(1.0 - smoothstep(r - w / s, r + w / s, length(f)), 1.0 - smoothstep(q - 0.5 * w / s, q + 0.5 * w / s, length(g)), k - a) * (a > 0.0 ? 0.6 : 1.0); }
       float onSkin(vec3 p, vec3 n, float step, float r) { vec3 a = abs(n); return a.y > a.x && a.y > a.z ? grid(p.xz, step, r) : a.x > a.z ? grid(p.zy, step, r) : grid(p.xy, step, r); }
       \n${sh.fragmentShader}`
       .replace('#include <color_fragment>', `int zone = int(vZone + 0.5);
-        float show = uShow * clamp(vIn, 0.0, 1.0); /* a wall between the eye and the room lets go */ if (show < 0.995) { vec2 c = mod(gl_FragCoord.xy, 5.0 * uPx) - 2.5 * uPx; if (show <= 0.0 || length(c) > show * 3.7 * uPx) discard; }
+        float show = uShow * clamp(vIn, 0.0, 1.0); /* a wall between the eye and the room lets go */ if (zone == 3) { if (show < 0.02) discard; } /* thin lights grow dim instead: in dots they would sparkle */ else if (show < 0.995) { vec2 c = mod(gl_FragCoord.xy, 5.0 * uPx) - 2.5 * uPx; if (show <= 0.0 || length(c) > show * 3.7 * uPx) discard; }
         bool ground = uPlates > 0.0 && zone == 0 && vOn.y > 0.9; float seam = 0.0;
         vec3 body = zone == 0 ? uCols[0] * 0.4 + 0.009 : zone == 1 ? uCols[1] * 0.6 + 0.03 : zone == 2 ? mix(vec3(0.012, 0.015, 0.024), uCols[2], uPlates > 0.0 ? 0.3 : 0.05) : zone == 5 ? uCols[5] : zone == 6 ? mix(vec3(0.02, 0.022, 0.028), uCols[2], 0.05) : vec3(0.004);
         diffuseColor.rgb = body;
-        if (uPlates > 0.0 && zone == 0) { vec2 q = vAt.xz / uPlates, f = abs(fract(q) - 0.5); seam = smoothstep(0.482, 0.492, max(f.x, f.y)); }`)
+        if (uPlates > 0.0 && zone == 0) { vec2 q = vAt.xz / uPlates, f = abs(fract(q) - 0.5); vec2 w = fwidth(q); vec2 on = smoothstep(vec2(0.487) - max(w, 0.005), vec2(0.487) + max(w, 0.005), f) * min(vec2(1.0), 0.026 / max(w, 0.026)); seam = max(on.x, on.y); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = zone == 0 ? (uPlates > 0.0 ? 0.16 : 0.34) + 0.4 * seam : zone == 1 ? 0.3 : zone == 2 ? 0.2 : zone == 5 ? 0.3 : zone == 6 ? 0.52 : zone == 4 ? 0.08 : 0.7;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = zone == 0 && uPlates == 0.0 ? 0.6 : zone == 1 ? 0.95 : zone == 5 ? 0.9 : 0.1;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(2.5)); // a glint on an edge no bigger than a pixel must not outshine the rest\n#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (ground) { reflectedLight.indirectSpecular *= 0.12; reflectedLight.directSpecular *= 0.02; }')
       .replace('#include <emissivemap_fragment>', `float face = abs(dot(normalize(vNormal), normalize(vViewPosition)));
-        if (zone == 3) totalEmissiveRadiance += mix(uCols[3], vec3(0.75, 0.88, 1.0), 0.45) * (1.05 + 0.12 * sin(uTime * 1.7 + vAt.x + vAt.z));
+        if (zone == 3) totalEmissiveRadiance += show * mix(uCols[3], vec3(0.75, 0.88, 1.0), 0.45) * (1.05 + 0.12 * sin(uTime * 1.7 + vAt.x + vAt.z));
         if (zone == 2) totalEmissiveRadiance += uCols[2] * (0.42 * onSkin(vAt, vOn, 0.075, 0.2) * (0.35 + 0.65 * smoothstep(0.0, 2.6, vAt.y)) + 0.004);
         if (zone == 6) totalEmissiveRadiance += uCols[2] * 0.3 * onSkin(vAt, vOn, 0.052, 0.17);
         if (zone == 1 && uPlates == 0.0) totalEmissiveRadiance += uCols[3] * 0.05 * onSkin(vAt, vOn, 0.07, 0.2);
-        if (ground) { vec2 at = vMir.xy / vMir.w; vec3 back = texture2D(uMirror, at).rgb; float fres = 0.32 + 0.6 * pow(1.0 - face, 3.0); if (vAt.y > -0.05) totalEmissiveRadiance += back * fres * (1.0 - 0.6 * seam); totalEmissiveRadiance += uCols[3] * (0.4 * grid(vAt.xz, 0.3, 0.05) + 0.01 * seam); }
+        if (ground) { vec2 at = vMir.xy / vMir.w; vec3 back = texture2D(uMirror, at).rgb; float fres = 0.32 + 0.6 * pow(1.0 - face, 3.0); if (vAt.y > -0.05) totalEmissiveRadiance += back * fres * (1.0 - 0.6 * seam); totalEmissiveRadiance += uCols[3] * (0.4 * deck(vAt.xz, 0.3) + 0.01 * seam); }
         float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2); totalEmissiveRadiance += uHeld * (vec3(0.01, 0.04, 0.1) + vec3(0.1, 0.35, 0.8) * rim) + uWrong * (vec3(0.12, 0.02, 0.02) + vec3(0.9, 0.22, 0.16) * rim);`);
   };
   m.customProgramCacheKey = () => 'station'; return m;
@@ -64,7 +67,7 @@ function dotSkin(shared, { size = 0.09, twinkle = 0.2, own = null, wall = 0 } = 
     vertexShader: `uniform vec3 uCol; uniform float uWall, uShow, uSize, uTwinkle, uScale, uTime, uScan, uMin; attribute vec4 aCol; varying vec3 vCol;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0), mv = viewMatrix * w; gl_Position = projectionMatrix * mv; float s = aCol.a, d = (w.y - uScan) / 0.35, band = exp(-d * d) * 0.55;
         float px = uSize * mix(0.7, 1.3, s) * (1.0 + band * 0.5) * uScale / -mv.z, small = min(px / (1.6 * uMin), 1.0); gl_PointSize = clamp(px, 1.6 * uMin, 18.0 * uMin);
-        vCol = mix(uCol * aCol.rgb, vec3(1.0), band * 0.5) * (1.0 - uTwinkle * (0.5 + 0.5 * sin(uTime * (2.0 + 5.0 * s) + s * 40.0))) * small * small * uShow * (1.0 + band) * (1.0 - uWall * 0.95 * smoothstep(-0.15, 0.3, dot(normalize(mat3(modelMatrix) * position), normalize(cameraPosition - modelMatrix[3].xyz)))); }`,
+        vCol = mix(uCol * aCol.rgb, vec3(1.0), band * 0.5) * (1.0 - uTwinkle * small * (0.5 + 0.5 * sin(uTime * (2.0 + 5.0 * s) + s * 40.0))) * small * small * uShow * (1.0 + band) * (1.0 - uWall * 0.95 * smoothstep(-0.15, 0.3, dot(normalize(mat3(modelMatrix) * position), normalize(cameraPosition - modelMatrix[3].xyz)))); }`,
     fragmentShader: 'varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; vec3 c = vCol * (1.0 - d * d); gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }',
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 }

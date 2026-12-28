@@ -28,6 +28,7 @@ const send = (e, type, id, x, y) => e.dispatchEvent(new (W().PointerEvent)(type,
 const dialTo = async (f, from = 0.5) => { const r = $('ring').getBoundingClientRect(), at = (q) => { const a = (q - 0.5) * 300 * Math.PI / 180; return [r.left + Math.sin(a) * 60, r.top - Math.cos(a) * 60]; }; send($('dial'), 'pointerdown', 5, ...at(from)); for (let k = 1; k <= 8; k++) send($('dial'), 'pointermove', 5, ...at(from + (f - from) * k / 8)); send($('dial'), 'pointerup', 5, ...at(f)); await wait(60); };
 const kit = async (id) => { if (s().tab !== 'add') await go('add'); await tap(one(`[data-kind="${PARTS[id].kind}"]`)); await tap(one(`[data-kit="${id}"]`)); await wait(60); };
 const giveFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'a.json', { type: 'application/json' })); $('file').files = x.files; $('file').dispatchEvent(new (W().Event)('change')); await wait(250); await until(() => !$('file').files.length, 4000); await wait(250); };
+const FLICKER = 0.018; // of all the light there is; with the faults of 2026-12-28 it was 0.023, now 0.014
 const START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
 
 try {
@@ -94,6 +95,15 @@ try {
   section('the file');
   { const f = openText(s().text(), 'interior'); check('Save keeps what others wrote in the file, and its id', !f.error && f.file.notes === 'keep me' && f.file.id === 'bad' && same(tidyInterior(f.content), s().it)); await giveFile('{"kind":"pointella-galaxy","form":1,"galaxy":{}}'); check('another tool\'s file is refused with a reason', /galaxy tool/.test($('tip').textContent) && $('tip').classList.contains('bad')); const was = s().it; check('opened anew: still there', await open('from=home') && same(s().it, was) && $('name').textContent === 'Bad one');
     await home(); await tap($('menu')); await wait(80); await tap($('reset')); check('Reset: as it was, nothing kept', same(s().it, START.home) && localStorage.getItem(KEEP) === null); await tap($('undo')); check('Undo brings mine back', same(s().it, was)); await tap(one('[data-start="lived"]')); check('another one to start from', s().id === 'lived' && same(s().it, START.lived)); }
+
+  section('a picture that does not flicker');
+  { // the ship turns by a hair a frame: light in each small block should change evenly. What jumps up and down between frames is flicker
+    await open('from=home&crew=0'); await settled(); await wait(1500); const { stage, orbit } = s(), cam = stage.cam, was = Object.getOwnPropertyDescriptor(orbit, 'yaw'); let yaw = orbit.yaw; Object.defineProperty(orbit, 'yaw', { configurable: true, enumerable: true, get: () => yaw, set() {} });
+    const c = $('view'), k = document.createElement('canvas'), B = 6, bw = Math.floor(c.width / B), bh = Math.floor(c.height / B), g = k.getContext('2d', { willReadFrequently: true }), L = []; k.width = c.width; k.height = c.height;
+    await new Promise((ok) => { let n = 0; const next = () => { if (n++ > 2) { g.drawImage(c, 0, 0); const px = g.getImageData(0, 0, k.width, k.height).data, m = new Float32Array(bw * bh); for (let y = 0; y < bh * B; y++) for (let x = 0; x < bw * B; x++) { const j = (y * k.width + x) * 4; m[(y / B | 0) * bw + (x / B | 0)] += (px[j] * 3 + px[j + 1] * 6 + px[j + 2]) / 10 / B / B; } L.push(m); } yaw += 0.001; if (L.length < 12) W().requestAnimationFrame(next); else ok(); }; W().requestAnimationFrame(next); });
+    if (was) Object.defineProperty(orbit, 'yaw', was); let sum = 0, light = 0; for (let i = 1; i < 11; i++) for (let j = 0; j < bw * bh; j++) { sum += Math.abs(2 * L[i][j] - L[i - 1][j] - L[i + 1][j]) / 2; light += L[i][j]; }
+    check('the whole ship turning: its light changes evenly', light > 0 && sum / light < FLICKER, (sum / light).toFixed(4));
+    const far = cam.position.length(), step = far * far / cam.near / 2 ** 24; check('things a hair apart keep their order, seen from out there', step < 0.004, `${step.toFixed(4)} at ${far.toFixed(0)}`); s().go('bridge'); await settled(); check('and in a room nothing near is cut off', cam.near < 1, `${cam.near}`); }
 
   section('a lost picture');
   { const g = s().stage.three.getContext(), x = g.getExtension('WEBGL_lose_context'); if (x) { x.loseContext(); await until(() => s().stage.lost, 3000); x.restoreContext(); check('the graphics memory taken and given back: it goes on', await until(() => !s().stage.lost, 5000) && await (async () => { const n = s().frames; return until(() => s().frames > n + 2, 8000); })()); } }
