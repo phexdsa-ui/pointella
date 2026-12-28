@@ -66,6 +66,7 @@ import { createSurroundings } from '../src/engine/surroundings.js';
 import { createGlow } from '../src/engine/glow.js';
 import { createMirror } from '../src/engine/mirror.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 import { cardLine, createColours, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x)), IDS = Object.keys(ROOMS);
@@ -299,6 +300,7 @@ engine.start();
     await step(1, 'Ready'); station.update(0, 0); await glow.warm([scene]); state.ready = true; setTab(tab); tip(); draw(performance.now()); $('load').hidden = true; /* the first picture takes longest: it is drawn before the loading row goes */ if (q.get('crew') !== '0') station.people.load(); // crew=0: nobody aboard (tests of the layout)
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the station: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>

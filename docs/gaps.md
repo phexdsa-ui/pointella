@@ -16,6 +16,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
+- The tools' apps ([game-apps.md](game-apps.md#the-tools)): not tried on a phone: Save into the downloads and Open again, Copy and Paste, the back key from a
+  system to the galaxy, how smoothly they run. Confirm the choices: which eight, names, icons, people and ships one at a time. The Battle app still has no Save
+  to a file. The release `res` holds about 740 of the 1,000 files GitHub allows with them.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in

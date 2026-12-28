@@ -1,7 +1,9 @@
-# Draws the app icons of the mini-games (android/games/src/<game>/res/mipmap-*):
+# Draws the app icons of the mini-games and the tools (android/games/src/<game>/res/mipmap-*):
 #   python3 android/tools/game-icons.py android/games/src
 # All in dots on the night ground, like Pointella's own: Brawl a fist that hits, Racer a dart flying through its gates,
-# Relic Dealer an old amphora with a crack that glows. And Pointella Assets (android/store): a stack of three rounds.
+# Relic Dealer an old amphora with a crack that glows. The tools stand in a ring of dots with a bright grip on it, like the dial
+# a thing in hand has in a workshop (ui/workshop.js): a ship, a dressed figure, a galaxy, a star system, a captain's chair,
+# two people talking, a face with its points, lips. And Pointella Assets (android/store): a stack of three rounds.
 import math, os, sys
 from PIL import Image, ImageDraw
 root = sys.argv[1]
@@ -119,8 +121,122 @@ def store(p):                                # one store for all: three rounds s
                 t = 2 * math.pi * i / n
                 p.dot(rx * q / 3 * math.cos(t), cy + ry * q / 3 * math.sin(t), 0.0155, mix(col, WHITE, 0.5 - q * 0.13))
 
+# ---- the tools: the dial of a workshop round what each one shapes ----
+AMBER = GOLD
+def dial(p, col=BLUE):              # a ring of dots, lit up to its grip
+    n = 40
+    for i in range(n):
+        t = -math.pi * 0.5 + 2 * math.pi * i / n
+        p.dot(0.43 * math.cos(t), 0.43 * math.sin(t), 0.0095, mix(col, NIGHT, 0.1 if i <= n * 0.3 else 0.55))
+    t = -math.pi * 0.5 + 2 * math.pi * 0.3
+    p.dot(0.43 * math.cos(t), 0.43 * math.sin(t), 0.034, mix(col, WHITE, 0.55))
+
+def oval(cx, cy, rx, ry):
+    return lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
+
+def ship(p):
+    dial(p)
+    def hull(x, y):                          # from above, nose up: a slim body, swept wings, two engines
+        a = abs(x)
+        if -0.31 <= y <= 0.2 and a <= 0.022 + 0.055 * min(1, (y + 0.31) / 0.2):
+            if -0.14 < y < -0.04 and a < 0.03: return AMBER
+            return mix(WHITE, BLUE, min(0.75, a * 7 + 0.1))
+        if 0.08 <= a <= 0.29 and -0.06 + a * 0.75 <= y <= 0.13 + a * 0.28: return mix(SKY, BLUE, min(1, a * 3.4))
+        if 0.05 < a < 0.12 and 0.21 <= y < 0.29: return MINT
+        return None
+    p.fill(hull, 0.0335, 0.0145)
+
+def character(p):
+    dial(p, col=LILAC)
+    head = oval(0, -0.215, 0.082, 0.095)
+    def body(x, y):                          # broad shoulders, a waist, two legs
+        a = abs(x)
+        return -0.1 <= y <= 0.09 and a <= 0.145 - max(0, y + 0.04) * 0.45 or 0.09 < y <= 0.32 and 0.018 < a <= 0.1 or 0.145 < a < 0.2 and -0.06 < y < 0.13
+    pads = lambda x, y: ((abs(x) - 0.175) / 0.08) ** 2 + ((y + 0.085) / 0.062) ** 2 <= 1
+    def who(x, y):
+        if head(x, y): return (190, 255, 235) if -0.245 < y < -0.19 else mix(SKY, BLUE, 0.35 + (y + 0.31) * 1.6)   # the visor
+        if pads(x, y): return AMBER
+        if body(x, y): return MINT if math.hypot(x, y + 0.02) < 0.04 else mix(BLUE, NIGHT, max(0, y * 1.5))
+        return None
+    p.fill(who, 0.034, 0.0148)
+
+def galaxy(p):
+    dial(p, col=LILAC)
+    for i in range(3):                       # its middle
+        p.ring(0, 0, i * 0.036, i * 0.036, max(1, i * 6), 0.017, mix(AMBER, WHITE, 0.6 - i * 0.2))
+    for arm in range(2):                     # two arms that open wide
+        for i in range(30):
+            q, t = 0.095 + i * 0.0077, arm * math.pi + i * 0.135
+            for j in (-1, 0, 1):
+                r = q + j * 0.034
+                p.dot(r * math.cos(t + j * 0.05), r * math.sin(t + j * 0.05), (0.0145 if j == 0 else 0.0095) * (1 - i / 75), mix(mix(WHITE, SKY, min(1, i / 9)), LILAC if arm else BLUE, i / 30 * (0.7 if j == 0 else 1)))
+
+def system(p):
+    dial(p)
+    for q in (0.17, 0.255, 0.335):           # the orbits, seen a little from above
+        p.ring(0, 0, q, q * 0.55, round(q * 120), 0.0062, BLUE, 190)
+    for i in range(4):                       # the sun
+        p.ring(0, 0, i * 0.03, i * 0.03, max(1, round(i * 6)), 0.0148, mix(WHITE, AMBER, i / 3))
+    for q, t, r, col in ((0.17, 2.5, 0.032, SKY), (0.255, 0.45, 0.047, MINT), (0.335, 3.75, 0.056, ROSE)):   # the planets
+        x, y = q * math.cos(t), q * 0.55 * math.sin(t)
+        c, z = p.S / 2, p.k; p.d.ellipse([c + (x - r - 0.012) * z, c + (y - r - 0.012) * z, c + (x + r + 0.012) * z, c + (y + r + 0.012) * z], fill=NIGHT + (255,))
+        k = 1 if r < 0.04 else 2
+        for i in range(k + 1): p.ring(x, y, i * r * 0.8 / k, i * r * 0.8 / k, max(1, i * 6), r * 0.42 / k, mix(col, WHITE, 0.55 - i * 0.3))
+
+def interior(p):
+    dial(p)
+    def chair(x, y):                         # the captain's chair, from the front: a high back with wings, thick arms, a foot
+        a = abs(x)
+        if -0.3 <= y < 0.04 and a <= (0.09 if y < -0.22 else 0.165 if y < -0.1 else 0.13):
+            return MINT if 0.03 < a < 0.065 and -0.19 < y < 0.0 else mix(SKY, BLUE, 0.2 + a * 4)
+        if 0.04 <= y < 0.13 and a <= 0.17: return mix(WHITE, SKY, 0.4 + a * 2)
+        if 0.17 < a <= 0.26 and -0.03 <= y < 0.13: return AMBER if y < 0.0 else mix(BLUE, NIGHT, 0.1)
+        if 0.13 <= y < 0.17 and a <= 0.21: return mix(BLUE, NIGHT, 0.3)
+        if 0.17 <= y < 0.25 and a <= 0.045: return mix(BLUE, NIGHT, 0.2)
+        if 0.25 <= y < 0.31 and a <= 0.14: return mix(SKY, BLUE, 0.6)
+        return None
+    p.fill(chair, 0.0335, 0.0145)
+
+def scene(p):
+    dial(p, col=ROSE)
+    def talk(x, y):                          # two bubbles, each with its tail, and words in them
+        for s, cy, col in ((-1, -0.115, SKY), (1, 0.105, ROSE)):
+            X, Y = x - s * 0.055, y - cy
+            if (abs(X) / 0.215) ** 4 + (abs(Y) / 0.098) ** 4 <= 1:
+                return col if abs(Y) > 0.03 or abs(X) > 0.14 else WHITE
+            tx = s * 0.17
+            if 0.09 <= Y < 0.165 and abs(x - tx - s * (Y - 0.09) * 0.4) <= 0.05 - (Y - 0.09) * 0.6: return col
+        return None
+    p.fill(talk, 0.033, 0.0143)
+
+def face(p):
+    dial(p, col=MINT)
+    for i in range(34):                      # the outline
+        t = 2 * math.pi * i / 34; y = 0.285 * math.sin(t)
+        p.dot((0.225 - max(0, y) * 0.22) * math.cos(t), y, 0.0145, mix(SKY, BLUE, i % 2 * 0.4))
+    for s in (-1, 1):
+        p.ring(s * 0.095, -0.05, 0.05, 0.028, 10, 0.0115, WHITE); p.dot(s * 0.095, -0.05, 0.018, MINT)
+        for i in range(4): p.dot(s * (0.05 + i * 0.03), -0.125 - (0.014 if i in (1, 2) else 0), 0.0115, BLUE)
+    for i in range(9):                       # the mouth
+        x = (i - 4) * 0.026; p.dot(x, 0.135 - (x / 0.104) ** 2 * 0.028, 0.0135, ROSE)
+    for x, y in ((-0.145, -0.05), (0.145, -0.05), (-0.115, 0.105), (0.115, 0.105), (0, 0.285)):   # the points to drag
+        p.dot(x, y, 0.03, NIGHT); p.dot(x, y, 0.023, AMBER)
+
+def lips(p):
+    dial(p, col=ROSE)
+    def upper(x): return -0.115 * (1 - (abs(x) / 0.285) ** 1.7) - 0.028 * math.exp(-((abs(x) - 0.075) / 0.05) ** 2) + 0.018 * math.exp(-(x / 0.03) ** 2)
+    def mouth(x, y):
+        a = abs(x)
+        if a > 0.285: return None
+        top, low, gap = upper(x), 0.17 * (1 - (a / 0.285) ** 2.2), 0.05 * (1 - (a / 0.23) ** 2) if a < 0.23 else 0
+        if y < top or y > low: return None
+        if abs(y - 0.005) < gap: return WHITE if y < -0.004 else (70, 24, 60)
+        return mix(ROSE, WHITE, 0.45 if 0.07 < y < 0.11 and a < 0.12 else 0.0) if y > 0 else mix(ROSE, LILAC, 0.35)
+    p.fill(mouth, 0.0315, 0.0138)
+
 dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
-for game, draw in (('brawl', brawl), ('race', race), ('relic', relic), ('../../store/src/main', store)):
+for game, draw in (('brawl', brawl), ('race', race), ('relic', relic), ('ship', ship), ('character', character), ('galaxy', galaxy), ('system', system),
+        ('interior', interior), ('scene', scene), ('face', face), ('lips', lips), ('../../store/src/main', store)):
     for name, m in dens.items():
         at = os.path.join(root, game, 'res', 'mipmap-' + name); os.makedirs(at, exist_ok=True)
         for file, size, disc in (('ic_launcher.png', 48, True), ('ic_launcher_foreground.png', 108, False)):

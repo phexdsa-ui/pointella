@@ -74,6 +74,7 @@ import { mapPicture, stylePicture, systemPicture, voidPicture } from './galaxy-d
 import { open as openFile, slug, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile } from '../ui/workshop.js';
 import { dotIcon } from './lms/icons.js';
 import { BRAND } from '../ui/brand.js';
@@ -382,6 +383,7 @@ state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.where
 
 dressKeys(document); show(+q.get('seed') >= 1 ? Math.floor(+q.get('seed')) : 1); engine.start(); whole(true); state.ready = true;
 setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'map'); if (G.REGIONS.some((r) => r.id === q.get('region'))) holdRegion(q.get('region')); else if (state.gal.systems[q.get('system')]) { hold(+q.get('system')); flyTo([state.sel], 4); } showAll(); tip();
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>
