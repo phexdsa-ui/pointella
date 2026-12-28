@@ -13,7 +13,7 @@ the galaxy, give it a human flavor"; linting belongs in it; a PC or a tablet fir
 
 ## What is there
 
-The galaxy has the whole screen, in 3D, in one of three styles (below). One finger moves it, two zoom, turn and tilt it (on a computer the
+The galaxy has the whole screen, in 3D, in one of four styles (below). One finger moves it, two zoom, turn and tilt it (on a computer the
 wheel, and the right mouse button). Come close and every system shows its planets, belts and clouds as the game builds them.
 
 | View | What you do |
@@ -24,26 +24,45 @@ wheel, and the right mouse button). Come close and every system shows its planet
 | Add | Stars, insides, special places and what goes in the **void**, as pictures. Lift one off and let go: on free ground it is a new system with a lane to the nearest, on a system it changes that one. A thing for the void lies where it is let go, and is no system |
 | All four | On (as it starts): what you change goes on all four sides, turned, so every team has the same. Names and stories always belong to one place |
 | Check | What would break the game (coral) and what someone should look at (amber). Tap one and the map goes there |
-| Menu | The three styles, eight galaxies to start from (the players have Galaxy 1), Save, Open, Copy, the galaxy's own story, Ideas, Reset |
+| Menu | The four styles, eight galaxies to start from (the players have Galaxy 1), Save, Open, Copy, the galaxy's own story, Ideas, Reset |
 
 A mint dot marks a changed system, a mint ring a new one, mint lanes are new. What you change stays on the device; Undo takes a step.
 
-## Three styles
+## Four styles
 
 Phex, 2026-12-28: "i also would like to have some different styles with real nice "realistic" rendered systems". They are in the menu, and
-`?style=dots`, `real` or `neon` opens one. The device keeps the choice; it is a way to look, so it is not in the galaxy's file (**choice**).
+`?style=dots`, `real`, `neon` or `tact` opens one. The device keeps the choice; it is a way to look, so it is not in the galaxy's file (**choice**).
 
 | Style | |
 | --- | --- |
 | **Dots** | The game's map, as it starts |
 | **Realistic** | A sky of gas and thousands of stars, clouds with light in them, and up close suns with a surface that moves, planets with land, sea, ice, storms or lava, lit by their own sun, rings with shadows, moons, rocks, black holes with a disc |
 | **Neon** | Took Painted's place. Phex, 2026-12-28: "think on a Tron style realistic mix instead of painted", with the look of the station's new inside ([interior-designer.md](interior-designer.md)): the realistic worlds in black glass, a skin of dots, lines of light along their coasts and bands, rings and ways as strips of light with a spark running along, gas in dots, over a dark floor that mirrors it all. The name is a **choice** |
+| **Tactical** | The galaxy in sectors, for looking at who lies where (below) |
 
 - The suns and planets are where the game puts them (`systemPlan`), so a system looks the same in every style. Only the 44 nearest are drawn that way.
 - They are balls worked out in the shader on flat squares, in one draw call. No models and no picture files are loaded.
 - The floor of Neon sinks as you go up, so the mirrored picture stays close. The mirroring is every star, sun and planet drawn once more below it, dimmed.
 - The sky is painted once into a cube and then costs a single picture (12 MB on the graphics card); it is painted anew when the graphics memory was lost.
 - In all styles the stars stay readable in the whole view, which is tested: this is a tool first.
+
+## Tactical
+
+Phex, 2026-12-28, with a picture of a round map cut into glowing sectors: "i also need a tactical map style. something like this but in our style. full
+galaxy and island view. factored in the galaxy map like we do now in the interior".
+
+- **The whole galaxy**: a slab of black glass with dots for each of the 13 regions, its border a line of light in the team's colour. A battle zone has the
+  stripes of both teams beside it, the core is amber. On it stand its letter (as in a [system's number](lms/coordinates.md)), how many systems it has, and a
+  dot for each special place. The stars and lanes stay, dimmed.
+- **One region** (Phex's island view): tap it and the map goes in, the rest steps back. It is cut into sectors of its own, A to G on an island (three inside, four round them), five in the core and
+  a battle zone, three in the wilds. A tap on a sector says what is in it; a tap on a system brings its tools, as in every style.
+- **The small map** at the top right works like the deck plan of the [Interior designer](interior-designer.md): tap a region to go there, the one you are in to come
+  back out. **Whole** and zooming far out do that too. It goes away while a ring is open.
+- The sectors follow from where the systems are, so a system that is moved, added or taken away moves the borders. They are no part of the file and no rule of the game.
+- **Choices**: the letters, how many sectors, that the void's things and gas are left out here, and that no numbers of who holds what are shown: the tool has no running game to take them from.
+
+How it is cut (`games/lms/galaxy-sectors.js`): like a dartboard, rings and spokes round the middle, each piece to the nearest system's region, so borders are arcs and rays with
+steps. The pieces are one small picture; the shader (`games/galaxy-designer/tactical.js`) finds the nearest border for each point, sharp from any height, in one draw call a board.
 
 ## The void and the background
 
@@ -87,5 +106,5 @@ A [studio file](studio.md), kind `pointella-galaxy`, `base: { seed, layout }`. U
 - `shapeGalaxy(base, shape)` gives a galaxy of the same form as `buildGalaxy`: sector numbers, walls and system plans take it as it is (tested).
 - A file from an older `LAYOUT` is refused: the numbers mean other systems there.
 
-Code: `games/lms/galaxy-shape.js` and `galaxy-void.js` (no DOM), `games/galaxy-designer/scene.js` (stars, lanes, marks), `deep.js` (the styles: sky, void, suns and planets), `pictures.js` (shelf and cards).
-Tests: `tests/test-galaxy-designer.html`, `tests/test-galaxy-styles.html` (styles and the void); the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.
+Code: `games/lms/galaxy-shape.js` and `galaxy-void.js` (no DOM), `games/galaxy-designer/scene.js` (stars, lanes, marks), `deep.js` (the styles: sky, void, suns and planets), `tactical.js` with `games/lms/galaxy-sectors.js` (the tactical map), `pictures.js` (shelf and cards).
+Tests: `tests/test-galaxy-designer.html`, `tests/test-galaxy-styles.html` (styles, sectors and the void); the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

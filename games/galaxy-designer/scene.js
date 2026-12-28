@@ -10,6 +10,8 @@
 //     sky.size(px)               the engine's height in real pixels, in its onSize
 //     sky.style(real, near, close, floor)   real: the finer look the deep space styles need (deep.js), 2: Neon, over a glass floor that high; near: systems that stand there with their
 //                                planets, whose star gives way to them; close: how far they have come, 0..1
+//     sky.calm(k)                a tactical map lies over it: no dust, and stars and lanes only k as bright; 0: as ever
+//     sky.only(ids, k)           all other systems and their lanes step back by k (0 to 1)
 //     sky.stats                  { dots, lanes, systems }
 import * as THREE from 'three';
 import { BRAND } from '../../ui/brand.js';
@@ -25,13 +27,13 @@ const KIND = { yellow: 0, red: 1, blue: 2, twin: 3, pulsar: 4, hole: 5 }, BIG = 
 const LOOK = { mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], peri: C['mood-peri'], coral: C['mood-coral'], lilac: C['mood-lilac'], rose: C['mood-rose'], ink: '#dff4ff' };
 const rgb = (hex, k = 1) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255 * k, (n >> 8 & 255) / 255 * k, (n & 255) / 255 * k]; }; // as they are on the screen: the shaders write them so
 
-const PLACE = `uniform sampler2D uPlaces; vec2 placeOf(float i) { int n = int(i + 0.5); return texelFetch(uPlaces, ivec2(n % ${W}, n / ${W}), 0).xy; }`;
+const PLACE = `uniform sampler2D uPlaces; vec2 placeOf(float i) { int n = int(i + 0.5); return texelFetch(uPlaces, ivec2(n % ${W}, n / ${W}), 0).xy; } float awayOf(float i) { int n = int(i + 0.5); return texelFetch(uPlaces, ivec2(n % ${W}, n / ${W}), 0).w; }`; // where a system is; 1: it steps back
 const FALL = 'float fall(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); } '; // smoothstep with its ends the other way round is not defined
 const ROUND = FALL + 'varying vec4 vC; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; float a = vC.a * fall(0.0, 1.0, d); gl_FragColor = vec4(vC.rgb * a, a); }';
 const dotSize = (size, least) => `gl_PointSize = max(${least}, ${size} * uScale / -mv.z);`;
 
 export function createSky(engine, base) {
-  const root = new THREE.Group(), flat = { uScale: { value: 500 }, uTime: { value: 0 }, uPlaces: { value: null }, uClose: { value: 0 }, uReal: { value: 0 }, uNear: { value: 0 } };
+  const root = new THREE.Group(), flat = { uScale: { value: 500 }, uTime: { value: 0 }, uPlaces: { value: null }, uClose: { value: 0 }, uReal: { value: 0 }, uNear: { value: 0 }, uCalm: { value: 1 }, uOnly: { value: 0 } };
   const seat = new THREE.DataTexture(new Float32Array(W * H * 4), W, H, THREE.RGBAFormat, THREE.FloatType); flat.uPlaces.value = seat;
   const reg = { uMid: { value: REGIONS.map(() => new THREE.Vector4()) }, uTurn: { value: REGIONS.map(() => new THREE.Vector2(1, 0)) }, uLit: { value: REGIONS.map(() => 0) } };
   const cloth = (vertexShader, fragmentShader = ROUND, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...flat, ...more }, vertexShader, fragmentShader, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
@@ -67,14 +69,14 @@ export function createSky(engine, base) {
     fill(dust, { position: [3, pos], aCol: [3, col], aLook: [4, look] }); }
 
   // ---- lanes: rows of dots between two systems
-  const lanes = points(cloth(`${PLACE} uniform float uScale, uTime, uReal; attribute vec4 aLane; varying vec4 vC;
+  const lanes = points(cloth(`${PLACE} uniform float uScale, uTime, uReal, uCalm; uniform float uOnly; attribute vec4 aLane; varying vec4 vC;
     void main() { vec2 p = mix(placeOf(aLane.x), placeOf(aLane.y), aLane.z); vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, 0.0, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv;
       vec3 c = aLane.w > 1.5 ? vec3(${rgb(C.dot)}) : aLane.w > 0.5 ? vec3(${rgb(C['mood-mint'])}) : vec3(${rgb(C['dot-soft'])}); float run = aLane.w > 1.5 ? 0.6 + 0.4 * sin(aLane.z * 20.0 - uTime * 5.0) : uReal > 1.5 ? 1.1 + 2.2 * pow(fract(aLane.z - uTime * 0.12 + aLane.x * 0.37), 9.0) : 1.0; // in Neon a light runs along
-      vC = vec4(c, (aLane.w > 0.5 ? 1.0 : (uReal > 1.5 ? 0.75 : uReal > 0.5 ? 0.45 : 0.8)) * run); ${dotSize('(aLane.w > 1.5 ? 0.05 : 0.026)', '(aLane.w > 1.5 ? 3.4 : 2.1)')} if (uReal > 0.5) gl_PointSize = min(gl_PointSize, aLane.w > 0.5 ? 6.0 : 3.6); }`), 1);
+      vC = vec4(c, (aLane.w > 0.5 ? 1.0 : (uReal > 1.5 ? 0.75 * uCalm : uReal > 0.5 ? 0.45 : 0.8)) * run * (1.0 - uOnly * mix(awayOf(aLane.x), awayOf(aLane.y), aLane.z))); ${dotSize('(aLane.w > 1.5 ? 0.05 : 0.026)', '(aLane.w > 1.5 ? 3.4 : 2.1)')} if (uReal > 0.5) gl_PointSize = min(gl_PointSize, aLane.w > 0.5 ? 6.0 : 3.6); }`), 1);
 
   // ---- the stars, and in Neon their light in the glass floor (uDrop: how far under them it lies)
-  const starry = cloth(`${PLACE} uniform float uScale, uReal, uDrop; attribute vec4 aStar; attribute vec3 aCol; varying vec3 vCol; varying vec4 vS;
-    void main() { vec2 p = placeOf(aStar.x); vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, uDrop, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv; vCol = aCol; ${dotSize('aStar.z * 0.62', 'aStar.z * 22.0')} vS = vec4(aStar.y, aStar.w, smoothstep(24.0, 90.0, gl_PointSize), 1.0 - texelFetch(uPlaces, ivec2(int(aStar.x + 0.5) % ${W}, int(aStar.x + 0.5) / ${W}), 0).z); if (uReal > 0.5) gl_PointSize = min(gl_PointSize, uScale * 0.075); if (uDrop < 0.0) vS.w *= 0.16; if (vS.w < 0.01) gl_Position = vec4(9.0, 9.0, 9.0, 1.0); }`,
+  const starry = cloth(`${PLACE} uniform float uScale, uReal, uDrop, uCalm; uniform float uOnly; attribute vec4 aStar; attribute vec3 aCol; varying vec3 vCol; varying vec4 vS;
+    void main() { vec2 p = placeOf(aStar.x); vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, uDrop, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv; vCol = aCol; ${dotSize('aStar.z * 0.62', 'aStar.z * 22.0')} vS = vec4(aStar.y, aStar.w, smoothstep(24.0, 90.0, gl_PointSize), 1.0 - texelFetch(uPlaces, ivec2(int(aStar.x + 0.5) % ${W}, int(aStar.x + 0.5) / ${W}), 0).z); if (uReal > 0.5) gl_PointSize = min(gl_PointSize, uScale * 0.075); if (uDrop < 0.0) vS.w *= 0.16; vS.w *= uCalm * (1.0 - uOnly * awayOf(aStar.x)); if (vS.w < 0.01) gl_Position = vec4(9.0, 9.0, 9.0, 1.0); }`,
   `${FALL} uniform float uTime, uReal; varying vec3 vCol; varying vec4 vS;
     float ball(vec2 q, float r) { return fall(r * 0.75, r, length(q)); }
     void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float l = length(q), k = vS.x, t = uTime + vS.y * 7.0; if (l > 1.0) discard;
@@ -89,8 +91,8 @@ export function createSky(engine, base) {
       gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }`, { uDrop: { value: 0 } }), stars = points(starry, 3), image = points(cloth(starry.vertexShader, starry.fragmentShader, { uDrop: { value: -1 } }), -2); image.visible = false;
 
   // ---- what goes round a system: rings that say what it is (always there), planets, belts and orbits (only close)
-  const round = `${PLACE} uniform float uScale, uTime, uClose, uReal, uNear; attribute vec4 aWay; attribute vec4 aHow; attribute vec3 aCol; varying vec4 vC;
-    void main() { float a = aWay.z + uTime * aWay.w; vec2 p = placeOf(aWay.x) + vec2(cos(a), sin(a)) * aWay.y; vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, aHow.z * ${UNIT}.0, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv;
+  const round = `${PLACE} uniform float uOnly; uniform float uScale, uTime, uClose, uReal, uNear; attribute vec4 aWay; attribute vec4 aHow; attribute vec3 aCol; varying vec4 vC;
+    void main() { float a = aWay.z + uTime * aWay.w; vec2 p = placeOf(aWay.x) + vec2(cos(a), sin(a)) * aWay.y; vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, aHow.z * ${UNIT}.0, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv; if (uOnly * awayOf(aWay.x) > 0.5) gl_Position = vec4(9.0, 9.0, 9.0, 1.0);
       vC = vec4(aCol, aHow.y * NEAR); ${dotSize('aHow.x', '1.7')} }`;
   const marks = points(cloth(round.replace('NEAR', '(uReal > 0.5 ? 0.75 : 1.0) * (1.0 - 0.85 * uNear)')), 2), insides = points(cloth(round.replace('NEAR', 'uClose')), 2);
   function go(gal) {
@@ -118,7 +120,7 @@ export function createSky(engine, base) {
     fill(stars, { position: [3, new Float32Array(st.length / 4 * 3)], aStar: [4, st], aCol: [3, col] }); image.geometry = stars.geometry;
   }
 
-  let gal = null, shape = null, stood = '', looks = '', ways = '', lit = { region: null, lanes: new Set() };
+  let gal = null, shape = null, stood = '', kept = null, keptIn = null, looks = '', ways = '', lit = { region: null, lanes: new Set() };
   function layLanes() {
     const gen = new Set(base.lanes.map(([a, b]) => `${a} ${b}`)), v = [];
     for (const [a, b] of gal.lanes) { const s = gal.systems[a], t = gal.systems[b], how = lit.lanes.has(`${a} ${b}`) ? 2 : gen.has(`${a} ${b}`) ? 0 : 1, n = Math.max(3, Math.min(60, Math.round(Math.hypot(s.x - t.x, s.y - t.y) / 0.0075))); for (let q = 1; q < n; q++) v.push(a, b, q / n, how); }
@@ -135,6 +137,8 @@ export function createSky(engine, base) {
     light(what) { lit = { region: what.region ?? null, lanes: what.lanes ?? new Set() }; REGIONS.forEach((r, i) => { reg.uLit.value[i] = r.id === lit.region ? 1 : 0; }); layLanes(); },
     style(real, near = [], close = 0, floor = -1) { flat.uReal.value = real; image.visible = real === 2; image.material.uniforms.uDrop.value = 2 * floor; flat.uNear.value = real ? close : 0; const is = `${near.join()} ${close.toFixed(2)}`; if (is === stood) return; stood = is; const d = seat.image.data; for (let i = 2; i < d.length; i += 4) d[i] = 0; for (const id of near) d[id * 4 + 2] = close; seat.needsUpdate = true; },
     draw(t, dist, still) { flat.uTime.value = still ? 3 : t; const c = Math.max(0, Math.min(1, (9 - dist) / 4)); flat.uClose.value = c; insides.visible = c > 0.01 && !flat.uReal.value; },
+    only(ids, k) { flat.uOnly.value = k; if (!ids || !gal || (ids === kept && gal === keptIn)) return; kept = ids; keptIn = gal; const d = seat.image.data, stay = new Set(ids); for (const o of gal.systems) d[o.id * 4 + 3] = stay.has(o.id) ? 0 : 1; seat.needsUpdate = true; },
+    calm(k) { dust.visible = !k; flat.uCalm.value = k || 1; if (k) image.visible = false; },
     size(px) { flat.uScale.value = px / (2 * Math.tan(engine.cam.fov * Math.PI / 360)) ; },
     get stats() { return { dots: [dust, lanes, stars, marks, insides].reduce((n, p) => n + (p.geometry.attributes.position?.count ?? 0), 0), lanes: gal?.lanes.length ?? 0, systems: gal?.systems.length ?? 0 }; },
   };
