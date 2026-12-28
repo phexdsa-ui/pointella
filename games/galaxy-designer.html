@@ -183,6 +183,7 @@ const lift = createLift({ shelf: $('kit'), sheet: $('sheet'), ghost: $('ghost'),
 const TOOLS = {
   look: ['Look', 'paint', () => { setTab('add', true); state.swap = true; setKind(state.kind); tip(); }], lanes: ['Lanes', 'lanes', () => setMode('link')], grow: ['Grow', 'plus', () => setMode('grow')], story: ['Story', 'chat', () => setTab('story', true)],
   side: ['Side', 'split', () => { const s = state.gal.systems[state.sel], zone = s.zone === 'rim' ? 'outer' : 'rim'; edit(G.change(state.base, state.shape, state.sel, { zone }, state.all), `${s.name} is on the ${zone === 'rim' ? 'home side: safe, no pirates' : 'gate side, past the ion veil'}${sides(state.sel)}`); }],
+  inside: ['Inside', 'orbit', () => { location.href = `system-designer.html?galaxy=${state.seed}&system=${state.sel}&from=galaxy`; }],
   remove: ['Take away', 'takedown', () => { const id = state.sel, name = nameOf(id); remember(); const n = state.shape.added.length; state.sel = -1; state.ring = null; setShape(G.removeSystem(state.base, state.shape, id, state.all)); tip(`${name} is gone${n - state.shape.added.length > 1 ? ' on all four sides' : ''}. Undo brings it back`); }],
   plain: ['As it was', 'reset', () => { const id = state.sel; edit(G.plain(state.base, state.shape, id, state.all), `${state.base.systems[id].name} is as it was made${sides(id)}`); }],
   turn: ['Turn', 'turn', () => setRing('turn')], size: ['Size', 'range', () => setRing('size')], ideas: ['Ideas', 'info', () => setTab('ideas', true)],
@@ -190,7 +191,7 @@ const TOOLS = {
 };
 const toolsFor = () => { if (state.region) return ['turn', 'size', 'story', 'ideas', ...(['move', 'turn', 'size'].some((k) => state.shape.regions[state.region]?.[k] !== undefined) ? ['straight'] : [])];
   const id = state.sel, s = state.gal.systems[id], fresh = id >= state.base.systems.length, own = s.home != null || s.aerie != null || s.hall != null || s.own != null, cut = [...state.shape.lanes.add, ...state.shape.lanes.cut].some((l) => l.includes(id) && l.every((i) => i < state.base.systems.length));
-  return [...(id ? ['look'] : []), 'lanes', 'grow', ...(!fresh && !own && (s.zone === 'rim' || s.zone === 'outer') ? ['side'] : []), 'story', ...(fresh ? ['remove'] : G.changed(state.shape, id, state.base) || cut ? ['plain'] : [])]; };
+  return [...(id ? ['look'] : []), 'lanes', 'grow', ...(!fresh && !own && (s.zone === 'rim' || s.zone === 'outer') ? ['side'] : []), 'story', 'inside', ...(fresh ? ['remove'] : G.changed(state.shape, id, state.base) || cut ? ['plain'] : [])]; };
 let turned = null; const way = () => (state.region && ['turn', 'size'].includes(state.ring) ? state.ring : null), wayNow = () => state.shape.regions[state.region]?.[state.ring] ?? (state.ring === 'size' ? 1 : 0), [LO, HI] = G.LIMITS.size;
 const toDial = (w, x) => (w === 'turn' ? 0.5 - x / Math.PI / 2 : x < 1 ? 0.5 * (x - LO) / (1 - LO) : 0.5 + 0.5 * (x - 1) / (HI - 1)), ofDial = (w, f) => { if (Math.abs(f - 0.5) < 0.016) return w === 'turn' ? 0 : 1; return w === 'turn' ? (0.5 - f) * Math.PI * 2 : f < 0.5 ? LO + f * 2 * (1 - LO) : 1 + (f - 0.5) * 2 * (HI - 1); };
 const say = (w, x) => (w === 'turn' ? `${Math.round(-x * 180 / Math.PI)}°` : `${Math.round(x * 100)}%`);

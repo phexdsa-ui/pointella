@@ -8,7 +8,7 @@ It is one of the three tools of the coming studio ([studio.md](studio.md)). **Ph
 the idea, on a call: AI makes, people cross-check, adjust and extend, and give it a human flavour. For a PC or a tablet first, still
 usable on a phone. What is not in quotes is a **choice** made while building.
 
-`?system=<number>` opens one (0 to 507), `?galaxy=<seed>` another galaxy; without them it is a team's home system in the players' galaxy.
+`?system=<number>` opens one (0 to 507, or an added one of a galaxy file), `?galaxy=<seed>` another galaxy; without them it is a team's home system in the players' galaxy.
 
 ## What is there
 
@@ -27,6 +27,17 @@ It is a workshop ([ui-patterns.md](ui-patterns.md)): the system has the whole sc
 - The sentence above the discs says what the thing in hand is, or, in coral, what is wrong with it while you drag.
 - A changed system stays on the device. Reset makes it the game's again, Undo takes a step (80 of them, also over other systems).
 - With a keyboard: arrows move what is in hand, Delete removes it, Esc lets go, Ctrl+Z undoes.
+
+## Out of a shaped galaxy
+
+**Phex** (2026-12-28): "i hope the tools can also load the files". So a system can come out of a galaxy that was shaped in the
+[Galaxy designer](galaxy-designer.md), with the names, stars, stories and added systems it has there:
+
+- **Open** takes a galaxy's file as well as a system's. Its systems are then in the Menu, the added ones first; one tile there closes the galaxy again.
+- In the Galaxy designer, **Inside** on a system's ring opens that system here (`?from=galaxy`: it reads the galaxy as it is kept on this device).
+
+The galaxy stays until it is closed, also after a reload. An added system is known by its own seed, as its number can move when another one is taken
+away: it is kept under it, and its file has `base.systemSeed`. Such a file opens only together with its galaxy, and says so.
 
 ## The check
 
@@ -65,7 +76,7 @@ so it stays the same when the game's generator changes.
 
 ## Not in it yet
 
-- The way into the game; systems a galaxy file adds (numbers from 508 on).
+- The way into the game. A galaxy's file does not yet say by itself which system file belongs to a system (`inside`).
 - Pictures of a place, its people and longer tales.
 
 Test: `tests/test-system-designer.html`; the layout: `tests/test-viewers.html`; what it costs: `tests/test-speed.html`.

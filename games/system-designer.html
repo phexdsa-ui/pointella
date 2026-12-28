@@ -49,11 +49,13 @@
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The System designer (docs/system-designer.md). ?galaxy=<seed>&system=<number>&tab=build|add|plan|check|story|ask|menu&run=1; tests read
+// The System designer (docs/system-designer.md). ?galaxy=<seed>&system=<number>&tab=build|add|plan|check|story|ask|menu&run=1;
+// from=galaxy: out of the galaxy as it stands in the Galaxy designer on this device; tests read
 // window.__systems. A changed system is kept on this device until Reset. Nothing here changes the game.
 import * as THREE from 'three';
 import { LAIRS, LIMITS, LOOKS, R, THINGS, changed, changesOf, briefFor, checkSystem, fixed, freeId, markedBy, nameOf, partOf, placesAt, planetOf, readAnswer, roomFor, sunOf, systemFrom, tidySystem, without } from './lms/system-design.js';
 import { STARS, buildGalaxy } from './lms/galaxy.js';
+import { shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
 import { TEAMS } from './lms/rules.js';
 import { drawPlanet, drawSun, sunColour } from './lms/stars.js';
 import { drawMonster } from './lms/monsters.js';
@@ -67,11 +69,20 @@ import { dressKeys, lit } from '../ui/viewer.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TAU = Math.PI * 2, css = getComputedStyle(document.documentElement), colour = (n) => css.getPropertyValue(`--${n}`).trim();
-const KEEP = 'pointella.system-designer', TABS = ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu'], SHEETS = ['add', 'check', 'story', 'ask', 'menu'], SIZE = 10, U = SIZE / R; // SIZE: the world's radius in the picture
+const KEEP = 'pointella.system-designer', KEEPGAL = `${KEEP}.galaxy`, DESIGNER = 'pointella.galaxy-designer', // DESIGNER: where the Galaxy designer keeps its files, by seed
+  TABS = ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu'], SHEETS = ['add', 'check', 'story', 'ask', 'menu'], SIZE = 10, U = SIZE / R; // SIZE: the world's radius in the picture
 const WORDS = { rim: 'Home side', outer: 'Gate side', inner: 'Battle zone', wild: 'Wilds', core: 'Core' }, SPEEDS = [[0, 'Still', 'pause'], [60, '60 times', 'time'], [600, '600 times', 'boost']];
-const state = window.__systems = { seed: Number(q.get('galaxy')) || 1, id: null, design: null, base: null, story: '', extra: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: null, ring: null, way: 0, kind: 'worlds', swap: false, T: 0, speed: q.has('run') ? 1 : 0, found: [], frames: 0, spot: null, saved: null };
+const state = window.__systems = { seed: Number(q.get('galaxy')) || 1, id: null, design: null, base: null, story: '', told: '', galaxy: null, extra: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: null, ring: null, way: 0, kind: 'worlds', swap: false, T: 0, speed: q.has('run') ? 1 : 0, found: [], frames: 0, spot: null, saved: null };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 4 });
 let gal = null; const sys = () => gal.systems[state.id];
+// the galaxy the systems are taken from: the game's own, or one out of a file of the Galaxy designer (docs/galaxy-designer.md)
+function setGalaxy(seed, file = null, keepIt = true) {
+  const base = buildGalaxy(seed), shape = file && tidyShape(file.galaxy, base); if (file && !shape) return false;
+  gal = state.gal = shape ? shapeGalaxy(base, shape) : base; state.seed = seed; state.galaxy = shape ? file : null; undos.length = 0;
+  if (keepIt) try { if (shape) localStorage.setItem(KEEPGAL, JSON.stringify(file)); else localStorage.removeItem(KEEPGAL); } catch { /* no storage: it is here until the page closes */ } return true;
+}
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, galaxyIn = (x) => { const r = x && openFile(x, 'galaxy'); return r && !r.error ? r.file : null; }, seedOf = (file) => Number(file?.base?.seed) || 1;
+const bySeed = (seed) => gal.systems.find((s) => s.added && s.seed === seed)?.id ?? -1; // an added system's number can move when another one goes, its seed stays
 
 // ---- the picture
 const engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), cam: new THREE.PerspectiveCamera(32, 1, 0.1, 400), pixels: q.get('px'), onFrame: (now, gap) => { if (state.ready) engine.judge(gap); draw(now, gap); },
@@ -108,10 +119,10 @@ function hit(x, y, bodies = false) { // what is under a finger: things first, th
 }
 
 // ---- changes, kept on the device as the file they would be saved as
-const undos = [], kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } }, key = (id = state.id) => `${state.seed}:${id}`;
-const now = () => ({ id: state.id, design: state.design, story: state.story }), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), touched = () => !same(state.design, state.base) || !!state.story;
+const undos = [], kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } }, key = (id = state.id) => `${state.seed}:${gal.systems[id].added ? `+${gal.systems[id].seed}` : id}`;
+const now = () => ({ id: state.id, design: state.design, story: state.story }), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), touched = () => !same(state.design, state.base) || state.story !== state.told;
 const remember = (was = now()) => { undos.push(was); if (undos.length > 80) undos.shift(); };
-const fileNow = () => wrap('system', state.design, { id: state.extra?.id ?? slug(`${sys().name} ${state.seed} ${state.id}`), title: sys().name, story: state.story, base: { galaxy: state.extra?.base?.galaxy ?? null, seed: state.seed, layout: gal.layout, system: state.id } }, state.extra ?? undefined);
+const fileNow = () => wrap('system', state.design, { id: state.extra?.id ?? slug(`${sys().name} ${state.seed} ${sys().added ? `n${sys().seed}` : state.id}`), title: sys().name, story: state.story, base: { galaxy: state.galaxy?.id ?? state.extra?.base?.galaxy ?? null, seed: state.seed, layout: gal.layout, system: state.id, ...(sys().added && { systemSeed: sys().seed }) } }, state.extra ?? undefined);
 function keep() { try { const all = kept(); if (touched()) all[key()] = fileNow(); else delete all[key()]; if (Object.keys(all).length) localStorage.setItem(KEEP, JSON.stringify(all)); else localStorage.removeItem(KEEP); } catch { /* no storage: the page still works */ } }
 function setDesign(d, { live = false, sel = state.sel } = {}) { // live: a finger still moves it
   const t = tidySystem(d); if (!t) return false; state.design = t; state.sel = sel && partOf(t, sel) ? sel : null; if (!state.sel) state.ring = null; state.found = checkSystem(t, { ...sys(), story: state.story });
@@ -278,18 +289,28 @@ function drawMap() {
 }
 $('map').addEventListener('click', (e) => { if (!flat || !state.ready) return; const r = $('map').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, p = flat.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a)); if (Math.hypot(p.x - x, p.y - y) < 26) go(p.id); });
 function showSystems() {
-  const text = $('find').value.trim().toLowerCase(), mine = Object.keys(kept()).filter((k) => k.startsWith(`${state.seed}:`)).map((k) => Number(k.split(':')[1])).filter((i) => gal.systems[i]), list = text ? gal.systems.filter((s) => s.name.toLowerCase().includes(text) || String(s.id) === text).slice(0, 12).map((s) => s.id) : [...new Set([state.id, ...mine, ...gal.homes, 0])].slice(0, 16);
-  $('systems').replaceChildren(...list.map((i) => { const s = gal.systems[i], b = makeTile('tile', s.name, { system: i }, () => go(i)); picture(b.firstChild, `star ${s.star}`); b.lastChild.textContent = mine.includes(i) ? 'shaped by you' : `${WORDS[s.zone]} · ${i}`; lit(b, i === state.id); return b; })); if (!list.length) tip('No system has that name or number'); else if (state.tab === 'menu') tip();
+  const text = $('find').value.trim().toLowerCase(), mine = Object.keys(kept()).filter((k) => k.startsWith(`${state.seed}:`)).map((k) => k.split(':')[1]).map((k) => (k[0] === '+' ? bySeed(Number(k)) : Number(k))).filter((i) => gal.systems[i]), list = text ? gal.systems.filter((s) => s.name.toLowerCase().includes(text) || String(s.id) === text).slice(0, 12).map((s) => s.id) : [...new Set([state.id, ...mine, ...gal.systems.filter((s) => s.added || s.inside).map((s) => s.id), ...gal.homes, 0])].slice(0, 24);
+  $('systems').replaceChildren(...list.map((i) => { const s = gal.systems[i], b = makeTile('tile', s.name, { system: i }, () => go(i)); picture(b.firstChild, `star ${s.star}`); b.lastChild.textContent = mine.includes(i) ? 'shaped by you' : s.added ? 'new in this galaxy' : `${WORDS[s.zone]} · ${i}`; lit(b, i === state.id); return b; })); if (state.galaxy && !text) { const b = makeTile('tile', state.galaxy.title, { galaxy: '' }, () => { const id = state.id; setGalaxy(state.seed); show(gal.systems[id] ? id : gal.homes[0]); showSystems(); drawMap(); tip('The game\'s own galaxy again. What you shaped is kept'); }); picture(b.firstChild, 'icon galaxy'); b.lastChild.textContent = 'close this galaxy'; lit(b, true); $('systems').prepend(b); }
+  if (!list.length) tip('No system has that name or number'); else if (state.tab === 'menu') tip();
 }
 $('find').oninput = showSystems; $('find').onkeydown = (e) => { if (e.key === 'Enter') $('systems').firstChild?.click(); };
 function go(id) { if (!state.ready) return; $('find').value = ''; show(id); setTab('build'); }
 for (const [id, name, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy'], ['reset', 'Reset', 'reset'], ['ask', 'Ask AI', 'chat']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; makeDisc(b, name, icon, () => {}); $('files').append(b); }
 $('ask').onclick = () => setTab('ask'); $('copy').onclick = () => { if (state.ready) copy(write(fileNow()), 'The system is copied as text'); };
 $('save').onclick = () => { if (!state.ready) return; const f = fileNow(), a = document.createElement('a'); state.saved = write(f); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${f.id}.system.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back, here or on another device`); };
-$('reset').onclick = () => { if (!state.ready) return; remember(); state.story = ''; state.sel = null; setDesign(state.base); showSystems(); drawMap(); tip('As the game makes it. Undo brings yours back'); };
+$('reset').onclick = () => { if (!state.ready) return; remember(); state.story = state.told; state.sel = null; setDesign(state.base); showSystems(); drawMap(); tip('As the game makes it. Undo brings yours back'); };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const r = openFile(await f.text(), 'system'); if (r.error) return tip(`${f.name}: ${r.error}`, true); load(r.file, r.content, f.name); };
-function load(file, content, name = 'The file') { const d = tidySystem(content), b = file.base ?? {}; if (!d) return tip(`${name} holds no star system`, true); const seed = Number(b.seed) || 1, id = Number(b.system); if (seed !== state.seed) { state.seed = seed; gal = buildGalaxy(seed); } if (!gal.systems[id]) return tip(`${name} belongs to system ${b.system}, which this galaxy does not have`, true); show(id); remember(); state.extra = file; state.story = typeof file.story === 'string' ? file.story : ''; setDesign(d); setTab('build'); tip(`${file.title || sys().name} is here`); }
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const text = await f.text(), g = galaxyIn(text); if (g) return loadGalaxy(g, f.name); const r = openFile(text, 'system'); if (r.error) return tip(`${f.name}: ${r.error}`, true); load(r.file, r.content, f.name); };
+function loadGalaxy(file, name) { // another galaxy: pick one of its systems
+  const was = state.seed === seedOf(file) ? state.id : -1, own = sys(); if (!setGalaxy(seedOf(file), file)) return tip(`${name} holds no galaxy`, true);
+  const id = own.added ? bySeed(own.seed) : was; show(gal.systems[id] ? id : gal.homes[0]); setTab('menu'); tip(`${file.title} is here, with ${gal.systems.length} systems. Tap one to open it`);
+}
+function load(file, content, name = 'The file') {
+  const d = tidySystem(content), b = file.base ?? {}, seed = seedOf(file); if (!d) return tip(`${name} holds no star system`, true);
+  const id = b.systemSeed ? (seed === state.seed ? bySeed(b.systemSeed) : -1) : b.system == null ? -1 : Number(b.system); if (b.systemSeed && id < 0) return tip(`${name} belongs to a system people added to the galaxy${b.galaxy ? ` ${b.galaxy}` : ''}. Open that galaxy's file first`, true);
+  if (seed !== state.seed ? !buildGalaxy(seed).systems[id] : !gal.systems[id]) return tip(`${name} belongs to system ${b.system}, which this galaxy does not have`, true); if (seed !== state.seed) setGalaxy(seed);
+  show(id); remember(); state.extra = file; state.story = typeof file.story === 'string' ? file.story : ''; setDesign(d); setTab('build'); tip(`${file.title || sys().name} is here`);
+}
 
 // ---- the page
 function tip(text = null, bad = false) {
@@ -317,7 +338,8 @@ addEventListener('keydown', (e) => { // a computer's keys; not while someone wri
   remember(); change(out ? (w.type === 'moon' ? { d: w.o.d + out * 10 } : { orb: w.o.orb + out * 0.005 }) : { at: w.o.at + round * 0.005 }); say(state.sel); });
 new ResizeObserver(() => { if (state.tab === 'menu') drawMap(); }).observe($('map'));
 function show(id) { // a system: as it was left here, else as the game makes it
-  state.id = id; state.sel = null; state.ring = null; state.swap = false; state.T = 0; state.base = systemFrom(gal, id); const k = kept()[key(id)], r = k && openFile(k, 'system'), d = r && !r.error ? tidySystem(r.content) : null; state.extra = d ? r.file : null; state.story = d && typeof r.file.story === 'string' ? r.file.story : ''; whole(); setDesign(d ?? state.base); history.replaceState?.(null, '', Object.assign(new URL(location.href), { search: (() => { const n = new URLSearchParams(location.search); n.set('galaxy', state.seed); n.set('system', id); return n; })() })); tip();
+  state.id = id; state.sel = null; state.ring = null; state.swap = false; state.T = 0; state.base = systemFrom(gal, id); state.told = (sys().story ?? '').replace(/[<>]/g, '').trim(); // what the galaxy's file tells of it
+  const k = kept()[key(id)], r = k && openFile(k, 'system'), d = r && !r.error ? tidySystem(r.content) : null; state.extra = d ? r.file : null; state.story = d ? r.file.story ?? '' : state.told; whole(); setDesign(d ?? state.base); history.replaceState?.(null, '', Object.assign(new URL(location.href), { search: (() => { const n = new URLSearchParams(location.search); n.set('galaxy', state.seed); n.set('system', id); n.delete('from'); return n; })() })); tip();
 }
 
 // ---- drawing
@@ -341,7 +363,7 @@ dressKeys($('head'));
 engine.start();
 (async function begin() {
   try {
-    await step(0.2, 'Drawing the galaxy…'); gal = state.gal = buildGalaxy(state.seed); await step(0.6, 'Building the system…'); const id = q.get('system') === null ? gal.homes[0] : Number(q.get('system')); show(gal.systems[id] ? id : gal.homes[0]);
+    await step(0.2, 'Drawing the galaxy…'); const from = q.get('from') === 'galaxy', file = galaxyIn(from ? read(DESIGNER)?.[state.seed] : read(KEEPGAL)), fits = file && (seedOf(file) === state.seed || !q.has('galaxy')); if (!fits || !setGalaxy(seedOf(file), file)) setGalaxy(state.seed, null, from); await step(0.6, 'Building the system…'); const id = q.get('system') === null ? gal.homes[0] : Number(q.get('system')); show(gal.systems[id] ? id : gal.homes[0]);
     await step(1, 'Ready'); $('load').hidden = true; state.ready = true; setTab(state.tab); if (!gal.systems[id]) tip(`This galaxy has no system ${q.get('system')}`, true);
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the system: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();

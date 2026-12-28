@@ -20,6 +20,8 @@
 import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
 import { LIMITS, R, SEATS, THINGS, briefFor, changesOf, checkSystem, fixed, markedBy, placesAt, readAnswer, systemFrom, tidySystem, without } from '../games/lms/system-design.js';
 import { buildGalaxy } from '../games/lms/galaxy.js';
+import { addSystem, change as changeGalaxy, emptyShape, freeSpot, shapeGalaxy } from '../games/lms/galaxy-shape.js';
+import { wrap } from '../src/studio/file.js';
 import { createGame } from '../games/lms/rules.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), KEEP = 'pointella.system-designer';
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__systems, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
@@ -103,6 +105,25 @@ try {
   { await home(); await tap($('menu')); const name = gal.systems[250].name; await type('find', name); check('find one by name', one('#systems .tile')?.dataset.system === '250'); await tap(one('#systems .tile')); check('tap it: it opens', s().id === 250 && $('name').textContent === name && s().tab === 'build' && $('undo').disabled === false && W().location.search.includes('system=250'));
     check('the one before is kept', !!JSON.parse(localStorage.getItem(KEEP))[`1:${HOME}`]); await tap($('menu')); await wait(200); const c = $('map'), r = c.getBoundingClientRect(), k = Math.min(r.width, r.height) / 2.12, x = r.width > r.height * 1.3 ? Math.min(1.6, r.width / r.height) : 1, S = gal.systems[gal.aeries[2]]; c.dispatchEvent(new (W().MouseEvent)('click', { bubbles: true, clientX: r.left + r.width / 2 + S.x * k * x, clientY: r.top + r.height / 2 + S.y * k })); await wait(80); check('tap the galaxy: the system there opens', Math.hypot(gal.systems[s().id].x - S.x, gal.systems[s().id].y - S.y) < 0.05, `${s().id} for ${S.id}`); }
   check('opened again, the shaped system is as it was left', await open(`system=${HOME}`) && planet('p1')?.name === 'One' && $('undo').disabled); await tap($('menu')); await tap($('reset')); check('Reset: as the game makes it', same(D(), s().base) && !kept()); check('a system that is not there: the home, and a word', await open('system=9999') && s().id === HOME && $('tip').classList.contains('bad'));
+
+  section('a galaxy shaped by hand');
+  localStorage.removeItem(KEEP); localStorage.removeItem(`${KEEP}.galaxy`); const DES = 'pointella.galaxy-designer', h = gal.systems[HOME];
+  const more = (shape, name) => addSystem(gal, shape, freeSpot(gal, [h.x + 0.05, h.y - 0.05]), { to: HOME, star: 'red', name }, false).shape, shape = changeGalaxy(gal, more(more(emptyShape(), 'Ember'), 'Cinder'), HOME, { name: 'Lantern Rest', star: 'hole', story: 'Somebody waits here.' }, false), N = gal.systems.length, cinder = shape.added[1].seed;
+  const galaxy = (x, title = 'Moss Galaxy') => wrap('galaxy', x, { id: 'moss', title, base: { seed: 1, layout: gal.layout } });
+  { const S = shapeGalaxy(gal, shape).systems[N + 1], x = systemFrom(shapeGalaxy(gal, shape), N + 1); check('an added system has an inside like any other', S.name === 'Cinder' && x.star.kind === 'red' && x.planets.length > 0 && x.things.length > 3 && same(tidySystem(copyOf(x)), x)); }
+  check('without that galaxy its number is none', await open(`system=${N + 1}`) && s().id === HOME && $('tip').classList.contains('bad'));
+  await openFile(JSON.stringify(galaxy(shape))); check('Open takes a galaxy\'s file too: its systems are there to pick', s().tab === 'menu' && s().gal.systems.length === N + 2 && $('tip').textContent.includes('Moss Galaxy') && $('name').textContent === 'Lantern Rest' && !!one(`#systems [data-system="${N + 1}"]`), $('tip').textContent);
+  check('a system it changed has its new star and story', D().star.kind === 'hole' && s().story === 'Somebody waits here.' && !kept() && $('reset').disabled);
+  await tap(one(`#systems [data-system="${N + 1}"]`)); check('tap an added one: it opens', s().id === N + 1 && $('name').textContent === 'Cinder' && s().tab === 'build'); await take(D().planets[0].id); await tool('ringed'); const ringed = D().planets[0].ringed, KEY = `1:+${cinder}`, mine = () => JSON.parse(localStorage.getItem(KEEP) ?? '{}')[KEY];
+  check('changed, it is kept by its seed, with the galaxy it belongs to', mine()?.base.systemSeed === cinder && mine().base.galaxy === 'moss' && mine().base.system === N + 1, JSON.stringify(mine()?.base)); const file = JSON.stringify(mine());
+  check('the page opened again: the same galaxy and system', await open(`galaxy=1&system=${N + 1}`) && $('name').textContent === 'Cinder' && D().planets[0].ringed === ringed && !$('reset').disabled);
+  { const less = copyOf(shape); less.added = [{ ...less.added[1], id: N }]; less.lanes.add = less.lanes.add.filter((l) => !l.includes(N)).map((l) => l.map((i) => (i === N + 1 ? N : i))); await openFile(JSON.stringify(galaxy(less))); check('its number moved in the galaxy: it is still the same one', s().id === N && $('name').textContent === 'Cinder' && D().planets[0].ringed === ringed); }
+  await tap(one('#systems [data-galaxy]')); check('close the galaxy: the game\'s own is back', s().gal.systems.length === N && $('name').textContent === h.name && !localStorage.getItem(`${KEEP}.galaxy`) && !one('#systems [data-galaxy]') && !!mine());
+  await openFile(file); check('a file of an added system says which galaxy it needs', $('tip').classList.contains('bad') && $('tip').textContent.includes('moss')); await openFile(JSON.stringify(galaxy('x'))); check('a broken galaxy changes nothing', $('tip').classList.contains('bad') && s().gal.systems.length === N);
+  localStorage.setItem(DES, JSON.stringify({ 1: galaxy(shape) })); frame.src = 'about:blank'; await wait(50); frame.src = '../games/galaxy-designer.html?px=1&seed=1'; await until(() => W().__galaxy?.ready, 60000); await wait(300); W().__galaxy.hold(N + 1); await wait(150);
+  check('in the Galaxy designer an added system has the key Inside', !!one('[data-tool="inside"]')); await tap(one('[data-tool="inside"]')); await until(() => s()?.ready || s()?.error, 60000); await wait(300);
+  check('it opens here, out of that galaxy', s()?.id === N + 1 && $('name').textContent === 'Cinder' && s().galaxy.id === 'moss' && !W().location.search.includes('from='), W().location.search);
+  localStorage.removeItem(DES); check('out of a galaxy nobody changed: the game\'s own', await open(`galaxy=1&system=${HOME}&from=galaxy`) && s().gal.systems.length === N && !s().galaxy && $('name').textContent === h.name);
   { const e = frameErrors(frame); check('no errors on the page', !e.length, e.join(' | ')); }
 } catch (e) { check('the test ran to its end', false, String(e?.stack ?? e)); }
 restore(); frame.src = 'about:blank'; t.done();
