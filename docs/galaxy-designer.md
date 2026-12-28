@@ -37,7 +37,7 @@ Phex, 2026-12-28: "i also would like to have some different styles with real nic
 | --- | --- |
 | **Dots** | The game's map, as it starts |
 | **Realistic** | A sky of gas and thousands of stars, clouds with light in them, and up close suns with a surface that moves, planets with land, sea, ice, storms or lava, lit by their own sun, rings with shadows, moons, rocks, black holes with a disc |
-| **Painted** | The same worlds in flat steps of colour with a dark edge, over a painted sky |
+| **Painted** | The same worlds in flat tones of colour with rough edges, as a brush leaves them, over a painted sky |
 
 - The suns and planets are where the game puts them (`systemPlan`), so a system looks the same in every style. Only the 44 nearest are drawn that way.
 - They are balls worked out in the shader on flat squares, in one draw call. No models and no picture files are loaded.
