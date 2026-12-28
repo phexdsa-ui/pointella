@@ -9,7 +9,7 @@ Code: `games/lms/news-tab.js`, used by `ui.js`; the styles are in `lms.html` (`.
 
 They are Phex's own promises to players, so they stand in one place, `ALPHA` in `news-tab.js`: `short` for the notice,
 `parts` for the whole text. The English was smoothed and cut into six headed parts; nothing was added. **Only Phex changes
-what they say.** The mail (below), `home.js` and the Discord post repeat parts of them: change those too.
+what they say.** The mail (below), `home.js`, `#welcome` and the Discord news post repeat parts of them: change those too.
 
 ## Where it shows
 
@@ -18,6 +18,7 @@ what they say.** The mail (below), `home.js` and the Discord post repeat parts o
 | Over the start screen, once | The notice: Pre-Alpha, all is changing, ideas and testers wanted. **Got it**, or **Read it all** (opens News) |
 | **News**, a tab of the start screen and of the menu over a running game | The whole text, then the news of `calendar.js` |
 | The version line | "Pre-Alpha" before the version |
+| `#welcome` on our Discord server, under Welcome | The whole text, a fixed post (`p-alpha` in `server/discord/layout.js`). Phex: "can this also be hosted on discord as welcome message?" |
 | Mail, while you play online | A short form to everybody (`NEWS`, id `pre-alpha`; [mail.md](mail.md)) |
 
 Choices made while building, for Phex to confirm:

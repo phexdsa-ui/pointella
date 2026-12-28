@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { pages, startBot } from '../discord/bot.js';
+import { ALPHA } from '../../games/lms/news-tab.js';
 import { LAYOUT } from '../discord/layout.js';
 import { allPosts, readPost } from '../discord/news.js';
 import { bits, botNeeds } from '../discord/perms.js';
@@ -136,6 +137,8 @@ test('the layout is whole: keys are used once, everything it names exists, Disco
     if (group) assert.equal(c.access, group, `${c.name} is hidden like its group`);
   }
   for (const k of [LAYOUT.greet, LAYOUT.log, LAYOUT.news, 'alerts']) assert.equal(channels.get(k)?.type, 'text');
+  const alpha = LAYOUT.posts.find((p) => p.key === 'p-alpha');
+  assert.ok(alpha.in === 'welcome' && alpha.title === ALPHA.title && ALPHA.parts.every(([h, t]) => alpha.text.includes(`**${h}**\n${t}\n`)), 'the Pre-Alpha text is the game\'s, word for word');
   for (const p of LAYOUT.posts) {
     assert.ok(channels.get(p.in) && p.text.length <= 4000);
     for (const [, k] of p.text.matchAll(/<#([^>]+)>/g)) assert.ok(channels.has(k), `<#${k}>`);
