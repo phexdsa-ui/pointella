@@ -85,7 +85,7 @@ function change(n, live) { const list = items().slice(); list[state.sel] = { ...
 function look() { state.finds = checkInterior(state.it); if (station) station.wrong = new Set(state.finds.filter((f) => f.how === 'wrong').map((f) => `${f.at.room} ${f.at.i}`)); }
 
 // ---- where the eye is: each room from the corridor's side, the whole ship from above
-const BASE = { room: 8.4, ship: 27 }, orbit = state.orbit = createOrbit(canvas, { yaw: 0, pitch: 0.45, nearest: 0.3, farthest: 1.8, low: 0.08, high: 1.5 }), at = new THREE.Vector3(), to = new THREE.Vector3(), slid = new THREE.Vector3(); let size = BASE.ship, idle = 0, fly = null;
+const BASE = { room: 8.4, ship: 30 }, orbit = state.orbit = createOrbit(canvas, { yaw: 0, pitch: 0.45, nearest: 0.3, farthest: 1.8, low: 0.08, high: 1.5 }), at = new THREE.Vector3(), to = new THREE.Vector3(), slid = new THREE.Vector3(); let size = BASE.ship, idle = 0, fly = null;
 const viewOf = (room) => (room ? { yaw: Math.PI * 1.5 - ROOMS[room].ang + 0.55, pitch: 0.5, size: ROOMS[room].reach * (ROOMS[room].line.length < 20 ? 1.24 : 1.04) } : { yaw: orbit.yaw, pitch: 0.82, size: BASE.ship });
 const aim = () => (state.room ? to.set(ROOMS[state.room].x, state.tab === 'plan' ? 0 : state.tab === 'build' ? 0.2 : 1, ROOMS[state.room].z) : to.set(0, 0, 0)).add(slid);
 const side = new THREE.Vector3(), above = new THREE.Vector3();
@@ -231,9 +231,9 @@ import { dotIcon } from '../games/lms/icons.js'; const makeIcon = (b, icon) => {
 
 // ---- the deck plan: the ship as a small map
 const deck = $('deck').firstChild, BLUE = css.getPropertyValue('--dot').trim() || '#408cff', SOFT = css.getPropertyValue('--dot-soft').trim() || '#8fbaff';
-function drawDeck(t) { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 30, dot = (x, z, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + z * s, r, 0, 7); g.fill(); }; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
+function drawDeck(t) { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 33, dot = (x, z, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + z * s, r, 0, 7); g.fill(); }; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; dot(Math.cos(a) * 9, Math.sin(a) * 9, 0.8, SOFT, 0.5); } for (const id of IDS) { const R = ROOMS[id], on = id === state.room; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + (on && !still ? t * 0.8 : 0); dot(R.x + Math.cos(a) * R.reach, R.z + Math.sin(a) * R.reach, on ? 1.7 : 1.1, on ? SOFT : BLUE, on ? 1 : 0.65); } } for (const [x, , z] of station.people.dots()) dot(x, z, 1.2, '#eaf0ff', 0.95); g.globalAlpha = 1; }
-$('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 30, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) return goTo(IDS[(IDS.indexOf(state.room) + 1) % 5]); if (Math.hypot(x, z) < 9) return goTo(null); goTo(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
+$('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 33, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) return goTo(IDS[(IDS.indexOf(state.room) + 1) % 5]); if (Math.hypot(x, z) < 9) return goTo(null); goTo(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
 
 // ---- drawing
 let clock = 0; const ease = (u) => u * u * (3 - 2 * u);

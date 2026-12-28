@@ -13,7 +13,7 @@
 import { finding } from '../studio/file.js';
 import { PARTS } from './parts.js';
 
-export const LEVELS = 14, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 19, DOOR = 1.1;
+export const LEVELS = 14, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 21.5, DOOR = 1.1;
 const round = (r, n = 40) => Array.from({ length: n }, (_, k) => { const a = (k + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }), square = (h, c = 1.3) => [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]];
 export const ROOMS = {
   bridge: { title: 'Bridge', about: 'Captains\' chairs round a table that shows the galaxy', reach: 7.2, line: round(7.2), high: 4.4, paint: { floor: '#28324a', walls: '#33405e', trim: '#8fa3c8', light: '#9ad0ff' } },
