@@ -254,6 +254,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-28', title: 'A station that grows', pic: 'thumbs/interior-levels.jpg', text: 'Slide through 15 levels in the Interior designer: from a bare grey hull to gold, with rooms that open one by one and a shield that builds itself cell by cell.', page: 'games/interior-designer.html' },
   { date: '2026-12-28', title: 'Nothing personal, the intro', pic: 'thumbs/intro.jpg', text: 'How the pirates\' story begins, played live: your station, the break-in, crew against pirates hand to hand, and the star core is gone. Turn the sound on.', page: 'games/intro.html' },
   { date: '2026-12-28', title: 'The pirates, live', pic: 'thumbs/pirates.jpg', text: 'A shot from the pirates\' storyboard drawn live: Grimm close up, Echo and Viktor soft behind him, lamps, haze and film light. Tap Talk to hear him, Blender to compare.', page: 'games/pirates.html' },
   { date: '2026-12-28', title: 'Names in light', pic: 'thumbs/interior-designer.jpg', text: 'On the whole station each room has its name in dots on the deck and a holo sign beside it. They keep out of the way as you turn the ship.', page: 'games/interior-designer.html' },
