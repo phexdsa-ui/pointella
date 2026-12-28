@@ -15,25 +15,33 @@ const SKIES = { // what the sky is painted with: two clouds of colour over the d
   quiet: 'vec4 paint(vec3 w) { float a = fbm(w * 2.2 + 3.0), b = fbm(w * 3.1 + a * 1.6 + 9.0), k = smoothstep(0.42, 0.85, b); vec3 c = vec3(0.0016, 0.0022, 0.006) + vec3(0.02, 0.05, 0.16) * k * k + vec3(0.10, 0.03, 0.15) * pow(smoothstep(0.45, 0.9, a), 2.0) * k; return vec4(c, 1.0); }',
   chase: 'vec4 paint(vec3 w) { float a = fbm(w * 1.9 + 21.0), b = fbm(w * 2.6 + a * 2.2 + 5.0), d = fbm(w * 5.0 + b * 2.0), k = smoothstep(0.36, 0.8, b); vec3 c = vec3(0.003, 0.003, 0.010) + vec3(0.05, 0.07, 0.34) * k * k + vec3(0.42, 0.05, 0.10) * pow(smoothstep(0.46, 0.8, a), 2.0) * (0.4 + d) + vec3(0.5, 0.22, 0.34) * pow(k * smoothstep(0.42, 0.75, d), 3.0); return vec4(c, 1.0); }',
 };
-const PLANET = `vec4 paint(vec3 w) { float a = fbm(w * 2.4 + 4.0), b = fbm(w * 6.0 + a * 2.0), land = smoothstep(0.5, 0.515, a + (b - 0.5) * 0.25 + (fbm(w * 22.0) - 0.5) * 0.09), cloud = smoothstep(0.5, 0.78, fbm(w * vec3(3.4, 6.5, 3.4) + b * 1.3 + 40.0));
+export const PLANET = `vec4 paint(vec3 w) { float a = fbm(w * 2.4 + 4.0), b = fbm(w * 6.0 + a * 2.0), land = smoothstep(0.5, 0.515, a + (b - 0.5) * 0.25 + (fbm(w * 22.0) - 0.5) * 0.09), cloud = smoothstep(0.5, 0.78, fbm(w * vec3(3.4, 6.5, 3.4) + b * 1.3 + 40.0));
   float fine = fbm(w * 40.0) * 0.6 + fbm(w * 14.0 + a) * 0.6;
   vec3 c = mix(vec3(0.008, 0.045, 0.14), mix(vec3(0.035, 0.09, 0.05), vec3(0.2, 0.15, 0.085), smoothstep(0.35, 0.65, b + (fine - 0.6) * 0.9)) * (0.45 + 0.9 * fine), land); return vec4(sqrt(mix(c, vec3(0.55, 0.62, 0.7), cloud * 0.85)), // the root of it: a byte a colour is enough then
     land * (1.0 - cloud) * smoothstep(0.56, 0.7, fbm(w * 26.0))); }`;
-const sun = new THREE.Vector3(-0.75, 0.42, 0.5).normalize();
+export const sun = new THREE.Vector3(-0.75, 0.42, 0.5).normalize();
+
+// the sky's ball (its picture: .material.uniforms.tSky) with 2,600 stars
+export function heavens(root, rnd) {
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { tSky: { value: null } }, vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D tSky; varying vec3 vWay; void main() { vec3 w = normalize(vWay); gl_FragColor = vec4(textureLod(tSky, vec2(atan(w.x, w.z) / 6.2831853 + 0.5, asin(clamp(w.y, -1.0, 1.0)) / 3.1415927 + 0.5), 0.0).rgb, 1.0); }' })); sky.frustumCulled = false; sky.renderOrder = -2; root.add(sky);
+  { const p = [], c = [], s = []; for (let i = 0; i < 2600; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u), k = rnd() ** 7 * 3.2 + 0.12, warm = rnd(); p.push(Math.cos(a) * r * 1400, u * 1400, Math.sin(a) * r * 1400); c.push(k * (0.75 + warm * 0.35), k * 0.85, k * (1.15 - warm * 0.4)); s.push(1.1 + rnd() ** 6 * 3); } const stars = dots(p, c, s, { least: 1.6 }); stars.renderOrder = -1; root.add(stars); }
+  return sky;
+}
+// a planet 420 in radius from a baked picture, with a thin shell of air
+export function world(map) {
+  const planet = new THREE.Group(), R = 420, ground = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 96), new THREE.ShaderMaterial({ uniforms: { tMap: { value: map }, uSun: { value: sun } }, vertexShader: 'varying vec2 vUv; varying vec3 vN, vAt; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: 'uniform sampler2D tMap; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN, vAt; void main() { vec3 n = normalize(vN), e = normalize(cameraPosition - vAt); vec4 m = texture2D(tMap, vUv); float d = dot(n, uSun), day = smoothstep(-0.12, 0.35, d), rim = pow(1.0 - max(0.0, dot(n, e)), 3.0); vec3 c = m.rgb * m.rgb * day * 1.5 + vec3(1.0, 0.6, 0.25) * m.a * (1.0 - smoothstep(-0.2, 0.08, d)) * 0.5 + vec3(0.12, 0.38, 1.0) * rim * (0.05 + day) * 1.3 + vec3(0.9, 0.3, 0.1) * rim * exp(-d * d * 60.0) * 0.5; gl_FragColor = vec4(c, 1.0); }' }));
+  const air = new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 96, 64), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uSun: { value: sun } }, vertexShader: 'varying vec3 vN, vAt; void main() { vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: 'uniform vec3 uSun; varying vec3 vN, vAt; void main() { vec3 n = normalize(vN), e = normalize(cameraPosition - vAt); float k = pow(smoothstep(0.0, 0.3, -dot(n, e)), 2.5); gl_FragColor = vec4(vec3(0.12, 0.4, 1.0) * k * smoothstep(-0.25, 0.5, dot(n, uSun)) * 1.4, 1.0); }' })); planet.add(ground, air);
+  return planet;
+}
 
 export async function createSpace({ stage, scene, lights, sparks, flashes, step = async () => {} }) {
   const { three } = stage, root = new THREE.Group(), rnd = seeded(29); scene.add(root);
   await step(0.05, 'Painting the sky…');
   const baked = { quiet: bake(three, 1024, 512, SKIES.quiet), chase: bake(three, 1024, 512, SKIES.chase), planet: bake(three, 4096, 2048, PLANET, THREE.UnsignedByteType) };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { tSky: { value: null } }, vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tSky; varying vec3 vWay; void main() { vec3 w = normalize(vWay); gl_FragColor = vec4(textureLod(tSky, vec2(atan(w.x, w.z) / 6.2831853 + 0.5, asin(clamp(w.y, -1.0, 1.0)) / 3.1415927 + 0.5), 0.0).rgb, 1.0); }' })); sky.frustumCulled = false; sky.renderOrder = -2; root.add(sky);
-  { const p = [], c = [], s = []; for (let i = 0; i < 2600; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u), k = rnd() ** 7 * 3.2 + 0.12, warm = rnd(); p.push(Math.cos(a) * r * 1400, u * 1400, Math.sin(a) * r * 1400); c.push(k * (0.75 + warm * 0.35), k * 0.85, k * (1.15 - warm * 0.4)); s.push(1.1 + rnd() ** 6 * 3); } const stars = dots(p, c, s, { least: 1.6 }); stars.renderOrder = -1; root.add(stars); }
-
-  // ---- the planet, with a thin shell of air
-  const planet = new THREE.Group(), R = 420, ground = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 96), new THREE.ShaderMaterial({ uniforms: { tMap: { value: baked.planet.texture }, uSun: { value: sun } }, vertexShader: 'varying vec2 vUv; varying vec3 vN, vAt; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: 'uniform sampler2D tMap; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN, vAt; void main() { vec3 n = normalize(vN), e = normalize(cameraPosition - vAt); vec4 m = texture2D(tMap, vUv); float d = dot(n, uSun), day = smoothstep(-0.12, 0.35, d), rim = pow(1.0 - max(0.0, dot(n, e)), 3.0); vec3 c = m.rgb * m.rgb * day * 1.5 + vec3(1.0, 0.6, 0.25) * m.a * (1.0 - smoothstep(-0.2, 0.08, d)) * 0.5 + vec3(0.12, 0.38, 1.0) * rim * (0.05 + day) * 1.3 + vec3(0.9, 0.3, 0.1) * rim * exp(-d * d * 60.0) * 0.5; gl_FragColor = vec4(c, 1.0); }' }));
-  const air = new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 96, 64), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uSun: { value: sun } }, vertexShader: 'varying vec3 vN, vAt; void main() { vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: 'uniform vec3 uSun; varying vec3 vN, vAt; void main() { vec3 n = normalize(vN), e = normalize(cameraPosition - vAt); float k = pow(smoothstep(0.0, 0.3, -dot(n, e)), 2.5); gl_FragColor = vec4(vec3(0.12, 0.4, 1.0) * k * smoothstep(-0.25, 0.5, dot(n, uSun)) * 1.4, 1.0); }' })); planet.add(ground, air); planet.position.set(60, -455, -190); planet.rotation.set(0.3, 0, 0.25); root.add(planet);
+  const sky = heavens(root, rnd), planet = world(baked.planet.texture); planet.position.set(60, -455, -190); planet.rotation.set(0.3, 0, 0.25); root.add(planet);
 
   // ---- ships and whales
   const uTime = { value: 0 }, pieces = {}, ids = ['dart', 'heavy-cruiser', 'raider', 'relic-cruiser', 'relic-dart', 'whale', 'whale-calf'];
