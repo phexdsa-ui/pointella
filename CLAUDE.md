@@ -54,7 +54,7 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
-- Viewer pages (ships, characters, talking frame, Face tool, the two designers) and the start page: controls
+- Viewer pages (ships, characters, talking frame, Face tool, the designers) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html`, a new one gets a line there.
