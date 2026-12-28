@@ -200,6 +200,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Known failing or flaky checks
 
+- Run on the published site, `test-battle-sim`, `test-dice-app` and `test-lms` each fail their check that the build
+  publishes the app: they read `.github/workflows/android-overlay.yml`, which the site does not have (404). Right on
+  GitHub and headless (found 2026-12-28).
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - Pool: the face is wider than the pockets, so the cushions stop it before a corner pocket; it only drops now and then
