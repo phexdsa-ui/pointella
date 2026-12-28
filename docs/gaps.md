@@ -196,7 +196,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
-- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Neon styles: how smooth they are on a phone's graphics chip, whole and close.
+- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Neon styles: how smooth they are on a phone's graphics chip, whole and close; nor its Tactical style and its small map.
 
 ## Known failing or flaky checks
 
@@ -230,6 +230,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Smaller leftovers
 
 - The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
+- The realistic suns and planets (`games/galaxy-designer/deep.js`) are in the Galaxy designer only: the System designer and the game's own map keep their dots.
+- The tactical map (`games/galaxy-designer/tactical.js`) is in the Galaxy designer only. It shows where things are, not who holds them: for that the game's own galaxy map would have to draw it.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.
 - More moves ([characters.md](characters.md#more-moves)): sitting has no chair; the 21 gun moves wait until a character can hold a gun; no scene or fight uses the new moves yet.

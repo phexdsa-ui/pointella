@@ -3,7 +3,7 @@
 //
 //   const deep = createDeep(engine, base)     base: a galaxy of buildGalaxy; its seed says what sky it has
 //     deep.root                 everything but the sky; deep.sky lies round the camera
-//     deep.style(id)            'dots' | 'real' | 'neon' (STYLES)
+//     deep.style(id)            'dots' | 'real' | 'neon' | 'tact' (STYLES); the last is Neon without gas and without what lies in the void: tactical.js lies over it
 //     deep.show(gal, shape, things)     the galaxy as it stands, and what lies in its void (thingsOf, lms/galaxy-void.js)
 //     deep.draw(t, cam, mid, dist, still)     before every picture; mid: the galaxy's point in the middle of it
 //     deep.near                 ids of the systems that stand there with their planets now
@@ -20,7 +20,7 @@ import { planOf } from '../lms/system-plan.js';
 import { LIGHTS, NOISE, worldLight } from '../../src/engine/worlds.js';
 import { UNIT } from './scene.js';
 
-export const STYLES = Object.freeze({ dots: { name: 'Dots' }, real: { name: 'Realistic' }, neon: { name: 'Neon' } });
+export const STYLES = Object.freeze({ dots: { name: 'Dots' }, real: { name: 'Realistic' }, neon: { name: 'Neon' }, tact: { name: 'Tactical' } });
 const TAU = Math.PI * 2, ROOM = 0.03 * UNIT, NEAR = 44, BODIES = 640; // ROOM: a system's edge in the picture; NEAR: systems at most that stand there with their planets
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 const hue = (h, s = 0.7, l = 0.55) => { const f = (n) => { const k = (n + h * 12) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
@@ -49,7 +49,7 @@ export function createDeep(engine, base) {
     for (const [k, [w, list]] of Object.entries(attrs)) { const a = new THREE.InstancedBufferAttribute(list instanceof Float32Array ? list : new Float32Array(list), w); if (most > n) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } mesh.visible = n > 0 || most > n;
   }
   const strew = (p, attrs) => { p.geometry.dispose(); const g = p.geometry = new THREE.BufferGeometry(); for (const [k, [w, list]] of Object.entries(attrs)) g.setAttribute(k, new THREE.Float32BufferAttribute(list, w)); };
-  let style = 'dots', gal = null, shape = null, things = [], near = [], stale = true, seen = '';
+  let style = 'dots', bare = false, gal = null, shape = null, things = [], near = [], stale = true, seen = '';
 
   // ---- the sky: worked out once into the six sides of a box, then only looked up
   const r0 = dice(base.seed * 7919 + 3), PAIRS = [[0.6, 0.86], [0.55, 0.04], [0.72, 0.5], [0.95, 0.62], [0.48, 0.78], [0.08, 0.64], [0.66, 0.9], [0.52, 0.12]], pair = PAIRS[(base.seed - 1) % PAIRS.length];
@@ -152,10 +152,10 @@ export function createDeep(engine, base) {
   function layRocks(K) { strew(rocks, { position: [3, new Float32Array((K.rock.length + stones.rock.length) / 4 * 3)], aRock: [4, K.rock.concat(stones.rock)], aMid: [4, K.mid.concat(stones.mid)], aHue: [4, K.hue.concat(stones.hue)] }); }
   function layVoid() {
     const G = pile(), S = { pos: [], sp: [], col: [] }, D = { pos: [], bead: [], col: [] }, dots = style === 'dots'; lone = []; for (const k of Object.keys(stones)) stones[k] = [];
-    if (!dots) for (const [u, v, size, i] of haze) puff(G, u * UNIT, -0.6, v * UNIT, size * UNIT, i, i * 3.3, 0, i % 2 ? tone.uA.value : tone.uB.value, tone.uB.value, 0.17);
-    if (!dots) for (const l of local) { const [mx, my] = regionMid(l.id), [nx, ny] = regionMid(l.id, shape), o = shape.regions[l.id] ?? {}, k = o.size ?? 1, c = Math.cos(o.turn ?? 0) * k, s = Math.sin(o.turn ?? 0) * k, u = l.x - mx, v = l.y - my; puff(G, (nx + u * c - v * s) * UNIT, -0.05, (ny + u * s + v * c) * UNIT, l.size * k * UNIT, l.s * 2.1, l.s, l.kind, l.a, l.b, l.k); }
+    if (!dots && !bare) for (const [u, v, size, i] of haze) puff(G, u * UNIT, -0.6, v * UNIT, size * UNIT, i, i * 3.3, 0, i % 2 ? tone.uA.value : tone.uB.value, tone.uB.value, 0.17);
+    if (!dots && !bare) for (const l of local) { const [mx, my] = regionMid(l.id), [nx, ny] = regionMid(l.id, shape), o = shape.regions[l.id] ?? {}, k = o.size ?? 1, c = Math.cos(o.turn ?? 0) * k, s = Math.sin(o.turn ?? 0) * k, u = l.x - mx, v = l.y - my; puff(G, (nx + u * c - v * s) * UNIT, -0.05, (ny + u * s + v * c) * UNIT, l.size * k * UNIT, l.s * 2.1, l.s, l.kind, l.a, l.b, l.k); }
     if (dots) { const r = dice(base.seed * 3 + 1); for (const [u, v, size, i] of haze) for (let n = 0; n < 300; n++) { const c = i % 2 ? tone.uA.value : tone.uB.value; D.pos.push((u + r.bell() * size * 0.75) * UNIT, -0.9 - r() * 1.6, (v + r.bell() * size * 0.75) * UNIT); D.bead.push(0.04 + r() * 0.07, 0.25 + r() * 0.5, r() * TAU, 0); D.col.push(...c.map((x) => 0.1 + 0.9 * x)); } }
-    for (const o of things) {
+    for (const o of bare ? [] : things) {
       const r = dice(o.seed), X = o.at[0] * UNIT, Z = o.at[1] * UNIT, R = o.size * UNIT, ct = Math.cos(o.turn), st = Math.sin(o.turn), A = hue(o.tint, 0.72, 0.56), A2 = hue((o.tint + 0.13 + 0.12 * (o.seed % 3)) % 1, 0.75, 0.6), H = -0.35 * R, at = (u, v, h = 0) => [X + (u * ct - v * st) * R, H * 0.6 + h * R, Z + (u * st + v * ct) * R];
       const star = (u, v, h, size, k, col) => { S.pos.push(...at(u, v, h)); S.sp.push(0, size, k, r()); S.col.push(...col); }, bead = (u, v, h, col, size = 0.05, a = 0.6) => { D.pos.push(...at(u, v, h)); D.bead.push(size, a, r() * TAU, 0); D.col.push(...col); }, wisp = (u, v, h, size, kind, k, a = A, b = A2, turn = r() * TAU) => { const p = at(u, v, h); puff(G, ...p, size * R, turn, r() * 90, kind, a, b, k); }, stone = (u, v, h, size, kind, col) => { const p = at(u, v, h); stones.rock.push(0, r() * TAU, 0, size); stones.mid.push(...p, 0); stones.hue.push(...col, kind); }, world = (size, kind, ring, reachTo) => lone.push({ x: X, y: H * 0.6, z: Z, size: size * R, kind, col: kind === 12 ? hue(o.tint, 0.95, 0.66) : hue(o.tint, 0.5, 0.6), seed: 1 + o.seed % 7, ring, lean: 0.35, reachTo });
       if (o.kind === 'cloud') {
@@ -193,10 +193,10 @@ export function createDeep(engine, base) {
   }
   const deep = {
     root, sky, get near() { return fade.value > 0 ? near : []; }, get close() { return fade.value; }, get floor() { return U.uFloor.value; }, get bodies() { return bodies.geometry.instanceCount; },
-    style(id) { style = STYLES[id] ? id : 'dots'; floor.visible = style === 'neon'; const dots = style === 'dots'; U.uNeon.value = style === 'neon' ? 1 : 0; dotted.uDots.value = dots ? 1 : 0; dome.visible = !dots; mist.visible = dots; stale = true; seen = ''; near = []; if (gal) layVoid(); },
+    style(id) { bare = id === 'tact'; style = bare ? 'neon' : STYLES[id] ? id : 'dots'; floor.visible = style === 'neon'; const dots = style === 'dots'; U.uNeon.value = style === 'neon' ? 1 : 0; dotted.uDots.value = dots ? 1 : 0; dome.visible = !dots; mist.visible = dots; stale = true; seen = ''; near = []; if (gal) layVoid(); },
     show(g, s, list) { gal = g; const same = list === things && s.regions === shape?.regions; shape = s; if (!same || !gas.geometry.attributes.aAt) { things = list; layVoid(); } stale = true; seen = ''; },
     draw(t, cam, [x, y], dist, still) {
-      const time = still ? 3 : t, step = Math.log2(Math.max(0.2, dist) * 0.0085), whole = Math.ceil(step); U.uTime.value = time; U.uCell.value = 2 ** whole; U.uMix.value = Math.min(1, Math.max(0, (whole - step) * 1.5 - 0.25)); U.uFloor.value = -Math.max(0.09, dist * 0.05); floor.material.uniforms.uHere.value.set(x * UNIT, Math.max(6, dist * 2.4), y * UNIT); sky.position.copy(cam.position); bake(); const k = style === 'dots' ? 0 : Math.max(0, Math.min(1, (9 - dist) / 3)); fade.value = k; flats.visible = air.visible = k > 0;
+      const time = still ? 3 : t, step = Math.log2(Math.max(0.2, dist) * 0.0085), whole = Math.ceil(step); U.uTime.value = time; U.uCell.value = 2 ** whole; U.uMix.value = Math.min(1, Math.max(0, (whole - step) * 1.5 - 0.25)); U.uFloor.value = -Math.max(0.09, dist * 0.05); floor.material.uniforms.uHere.value.set(x * UNIT, Math.max(6, dist * 2.4), y * UNIT); sky.position.copy(cam.position); bake(); const k = style === 'dots' ? 0 : Math.max(0, Math.min(1, bare ? 3 - dist : (9 - dist) / 3)); fade.value = k; flats.visible = air.visible = k > 0;
       if (k > 0 && gal) { const reachTo = Math.max(0.08, dist * 0.075), all = []; for (const s of gal.systems) { const d = Math.hypot(s.x - x, s.y - y); if (d < reachTo) all.push([d, s.id]); } all.sort((a, b) => a[0] - b[0]); const ids = all.slice(0, NEAR).map((o) => o[1]).sort((a, b) => a - b), is = ids.join(); if (is !== seen || stale) { seen = is; stale = false; near = ids; furnish(); } }
       else if (stale || near.length) { stale = false; near = []; seen = ''; round = []; deal(flats, 0, {}); deal(air, 0, {}); layRocks({ rock: [], mid: [], hue: [] }); }
       stand(time, cam, k);
