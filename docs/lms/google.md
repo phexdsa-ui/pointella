@@ -73,7 +73,7 @@ Phex on the first version: "guess it works but feels kinda unfinished". Since th
 - **Start screen**: a key on the faction's picture says "Sign in". Once the player is safe (Google or a recovery code) it
   has the name and a mint dot. The server says who you are with its `welcome`.
 - **You page** (Phex on the version before: "needs to be cleaner and better visible" and "i still cant see the switch account
-  it was there at start but not after"): a card with who you are and whether you are safe (mint, or amber for "Only on this
+  it was there at start but not after"; of two mock-ups Phex picked A): a card with who you are and whether you are safe (mint, or amber for "Only on this
   phone"), and "Switch player" with the players of this phone and another Google account. Codes, other phones and what is kept are
   a page further. On a phone on its side the card stands beside the list, and the tabs share the top row with the ✕.
 - **Waiting for the browser** and **Switch to ...?** are pages of their own, with one question each. The number has six boxes
