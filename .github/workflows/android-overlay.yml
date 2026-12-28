@@ -1,14 +1,13 @@
 # Builds the Android apps (android/: app = Pointella, dice = the dice app,
 # shell = what they share) and puts the APKs where a phone can download them:
-#   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
+#   main     -> release "app": the last update of Pointella, which moved to phexdsa-ui/pointella-floater (moved-app.sh)
 #               and releases "dice" (pointella-dice.apk) and "dice-tower"
-#               (pointella-tower.apk, the dice flavours), and release "packs"
-#               (one zip per pack of packs/ + packs.json, Settings › Packs),
+#               (pointella-tower.apk, the dice flavours)
 #               and release "battle-sim" (pointella-battle.apk, the battle simulator)
 #               and one release a mini-game (android/games): "brawl", "gate-racer", "relic-dealer"
 #               and release "assets" (pointella-assets.apk, the big files once for all our apps: android/store)
 #   live     -> release "lms" only (pointella-lms.apk, Last Man Standing)
-#   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
+#   branches -> pre-release "preview-<branch>" with the APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
 #               the name), so two branches building at once never overwrite
 #               each other
@@ -171,7 +170,7 @@ jobs:
       - name: Put the big files into the release "res"
         env:
           GH_TOKEN: ${{ github.token }}
-        run: android/tools/upload-res.sh android/app/build/res-out android/lms/build/res-out android/sim/build/res-out android/games/build/res-out
+        run: android/tools/upload-res.sh android/lms/build/res-out android/sim/build/res-out android/games/build/res-out
 
       - name: Publish for download
         env:
@@ -179,8 +178,7 @@ jobs:
         run: |
           VC=$((10000 + GITHUB_RUN_NUMBER))
           if [ "${POINTELLA_AHEAD:-0}" -gt 0 ]; then VC=$((VC + POINTELLA_AHEAD + 1)); fi # the set's
-          WEB_APP=""; WEB_LMS=""; WEB_SIM=""
-          if [ -f android/app/build/web-out/web-app.json.sig ]; then WEB_APP=$(ls android/app/build/web-out/web-app.*); fi
+          WEB_LMS=""; WEB_SIM=""
           if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi
           if [ -f android/sim/build/web-out/web-sim.json.sig ]; then WEB_SIM=$(ls android/sim/build/web-out/web-sim.*); fi
           WEB_STORE=""; if [ -f android/store/build/web-out/web-store.json.sig ]; then WEB_STORE=$(ls android/store/build/web-out/web-store.*); fi
@@ -193,13 +191,9 @@ jobs:
             exit 0
           fi
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
-            TAG=app; TITLE="Pointella"; PRE=""; FILES="pointella.apk $WEB_APP"
-            if [ -f packs-out/packs.json.sig ]; then # an app takes only a signed catalog
-            gh release delete packs --cleanup-tag --yes || true
-            gh release create packs packs-out/* --latest=false \
-              --target "$GITHUB_SHA" --title "Pointella packs" \
-              --notes "Built from ${GITHUB_SHA::7}. Add-ons for Pointella: get them in the floater, Settings › Packs. packs.json lists them with each zip's size and SHA-256, which the app checks."
-            fi
+            # Pointella itself is built in phexdsa-ui/pointella-floater: its last update from here (docs/app-updates.md).
+            # The release "packs" stays as it is, for apps not updated yet.
+            android/tools/moved-app.sh
             gh release delete dice --cleanup-tag --yes || true
             gh release create dice pointella-dice.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Dice" \
@@ -226,9 +220,9 @@ jobs:
             game race gate-racer pointella-racer.apk "Pointella Racer" "Gate Racer, the race through gates and rifts. The first start downloads the ships once (79 MB),"
             game relic relic-dealer pointella-relic.apk "Relic Dealer" "Ivan sells junk as ancient treasure. The first start downloads the characters once (58 MB),"
           else
-            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-brawl.apk pointella-racer.apk pointella-relic.apk pointella-assets.apk $WEB_APP $WEB_LMS $WEB_SIM $WEB_STORE $(web_game brawl) $(web_game race) $(web_game relic)"
+            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-brawl.apk pointella-racer.apk pointella-relic.apk pointella-assets.apk $WEB_LMS $WEB_SIM $WEB_STORE $(web_game brawl) $(web_game race) $(web_game relic)"
+            gh release delete "$TAG" --cleanup-tag --yes || true
+            gh release create "$TAG" $FILES $PRE --latest=false \
+              --target "$GITHUB_SHA" --title "$TITLE" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (Settings › Update in the app reads this). On the phone: download the app you want to try, open it and allow installing from this source."
           fi
-          gh release delete "$TAG" --cleanup-tag --yes || true
-          gh release create "$TAG" $FILES $PRE --latest=false \
-            --target "$GITHUB_SHA" --title "$TITLE" \
-            --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (Settings › Update in the app reads this). On the phone: download pointella.apk, open it and allow installing from this source. Then open Pointella, tap Start and allow \"display over other apps\"."
