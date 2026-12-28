@@ -63,8 +63,8 @@ try {
     const [url, ready, first] = OPEN[id], limit = PAGES.find((p) => p.id === id);
     section(id);
     frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../games/${url}&px=1`;
-    const from = performance.now(), there = await until(() => W().__stages?.size && ready(W()), 150000);
-    if (!check(`${id}: it is there`, there, `after ${Math.round((performance.now() - from) / 1000)} s, ${W().__stages?.size ?? 'no'} stages, ${frameErrors(frame).join(' | ') || 'no errors'}`)) continue;
+    const t0 = performance.now(), there = await until(() => W().__stages?.size && ready(W()), 300000); // counted, not timed: a busy test machine may take minutes
+    if (!check(`${id} is there`, there, `waited ${((performance.now() - t0) / 1000).toFixed(0)} s`)) continue;
     await first?.(W()); await wait(first ? 0 : 1500);
     const rows = [], took = [];
     for (let i = 0; i < FRAMES; i++) { await new Promise((r) => W().requestAnimationFrame(r)); const c = [...W().__stages].map((s) => s.cost); rows.push(Object.fromEntries(Object.keys(c[0]).map((k) => [k, c.reduce((n, x) => n + x[k], 0)]))); if (i % 6 === 0) took.push(work()); }

@@ -66,7 +66,7 @@ try {
   const rest = NEWS.filter((x) => x.id !== 'pre-alpha'), cards = [...page().querySelectorAll('.nw-card:not(.nw-alpha)')];
   check('the news stand by it, with their dates; the Pre-Alpha mail is not there twice', cards.length === rest.length && cards.every((c, i) => c.textContent.includes(rest[i].text) && c.querySelector('time').dateTime), cards.length);
   const a = page().querySelector('a');
-  check('ideas go out of the game in a window of their own', a.target === '_blank' && /^https:/.test(a.href) && a.rel.includes('noopener'), a.href);
+  check('ideas go to our Discord server, out of the game in a window of their own', a.target === '_blank' && /^https:\/\/discord\.gg\/\w+$/.test(a.href) && a.rel.includes('noopener'), a.href);
   await open('&setup&keep&news&notice'); await wait(1200);
   check('?news: a link straight to it, without the notice', shown(page()) && !shown($('notice')));
   check('the version line says Pre-Alpha', /Pre-Alpha/.test(w.getComputedStyle($('verMark'), '::before').content));

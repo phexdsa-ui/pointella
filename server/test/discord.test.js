@@ -226,8 +226,8 @@ test('the test section: each tool has a channel to talk and one with its state a
     assert.deepEqual(post.attachments.map((a) => a.description), t.pictures.map(([, about]) => about));
     assert.deepEqual(post.files.map((f) => [f.name, f.type]), t.pictures.map(([name]) => [name, 'image/jpeg']), 'the pictures go along');
   }
-  // nothing is sent again while nothing changed
-  await bot.look(GUILD); // looks go one after the other: the first one says it is ready before its note in the log is sent
+  // nothing is sent again while nothing changed (what it did goes into #bot-log a moment after it says it is ready)
+  await until('bot-log', () => d.posts('bot-log').length);
   const sent = d.writes().length;
   await bot.look(GUILD);
   assert.equal(d.writes().length, sent);
