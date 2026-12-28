@@ -8,6 +8,7 @@
 // Pages are short: a picture that moves, one or two sentences, then steps to do.
 
 import { TYPES, RULES, MONSTERS, TEAMS } from './rules.js';
+import { MAX_LEVEL, XP } from './levels.js';
 import { STRUCT, BUILD, LEVEL, NETWORK } from './build.js';
 import { ECO } from './economy.js';
 import { PIRATE } from './pirates.js';
@@ -108,6 +109,10 @@ const chill = [
     { id: 'five', name: 'Your first ten minutes', draw: mining('ore', 'amber', 'ward'), about: 'Do these in order and you have a base that feeds itself.',
       steps: [['ore', 'Send all fleets to a rock in the belt that shows :ore:. They fill up and fly home by themselves.'], ['ice', 'Do the same at a moon or the ice planet for :ice:.'], ['st-solar', `Build a solar array: ${cost(S.solar.cost)}. It makes energy for good.`],
         ['st-drill', `Build a drill on a deposit: ${cost(S.drill.cost)}. It digs while you do something else.`], ['st-station', `Build a station once the team bank has ${cost(S.station.cost)}: room for more of everything.`], ['monster', 'Then go and hunt a monster together.']] },
+  ]),
+  chapter('ship', 'Your ship\'s level', 'inside', [
+    { id: 'level', name: 'It grows with what you do', draw: discs(['inside', 'upgrade']), about: `${MAX_LEVEL} levels, about a week of playing. The number sits on your frame's corner, its dots show how near the next one is. You never lose a level.`,
+      steps: [['ore', 'Bring home ore, ice and gas: about a point for ten. Rare ones bring more.'], ['build', 'Build and raise: a fifth of what it cost.'], ['monster', `A monster beaten: ${XP.monster} points for everyone who fought it. A pirate: ${XP.pirate}.`], ['galaxy', `A system your team did not know: ${XP.found}.`], ['inside', 'Tap your frame, then :inside:. Rooms, chairs and docked ships open with your level, and you furnish them.']] },
   ]),
   chapter('fleets', 'Your fleets', 'send', [send(false), ring, counters, losses('chill')]),
   chapter('gather', 'Gather', 'ore', [

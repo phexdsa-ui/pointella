@@ -38,6 +38,7 @@ import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
+import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { createWar, prizeBoost } from './war.js';
@@ -87,7 +88,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 36;
+export const RULES_VERSION = 37;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -273,7 +274,13 @@ export function createGame(opts = {}) {
     play, players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
   let nextId = 1;
-  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
+  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); if (chill) for (const [pid, n] of xpOf(e)) gain(pid, n); };
+  // your ship's level (levels.js): points for what you do in Chill, kept with your seat
+  function gain(pid, n) {
+    const p = g.players[pid]; if (!p || p.away || p.merc || !(n > 0)) return;
+    const was = levelAt(p.xp); p.xp = Math.min(XP_MAX, p.xp + n);
+    const lv = levelAt(p.xp); if (lv > was) ev({ type: 'level', pid, team: p.team, lv, x: p.x, y: p.y });
+  }
 
   // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
   const kinds = Object.keys(BONUS_KINDS);
@@ -390,7 +397,7 @@ export function createGame(opts = {}) {
   g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
-      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0,
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -516,7 +523,7 @@ export function createGame(opts = {}) {
     if (!chill || !p) return no('not a chill seat');
     p.away = false; p.merc = null; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
@@ -546,6 +553,11 @@ export function createGame(opts = {}) {
     if (!g.war || !Array.isArray(counts) || counts.length !== 4) return no('not in a galaxy');
     g.mineBoost = counts.map((n) => prizeBoost(n));
     return yes({});
+  };
+  // the server, when a person found a system for their team (not a phone's command): points for their level
+  g.earn = (pid, what) => {
+    if (!chill || !P(pid) || what !== 'found') return no('?');
+    gain(pid, XP.found); return yes({});
   };
   g.unseat = (pid) => {
     const p = P(pid);

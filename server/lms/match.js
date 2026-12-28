@@ -502,7 +502,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   function discover(m, token) {
     const p = m.g.P(m.seats.get(token)?.pid);
     if (!p || !gx.find(p.team, m.sys, p.name)) return;
-    gx.wings.points(token, 'found');
+    gx.wings.points(token, 'found'); m.g.earn(p.id, 'found');   // your ship's level (games/lms/levels.js)
     const text = JSON.stringify({ t: 'found', sys: m.sys, team: p.team, by: p.name });
     for (const x of systems()) x.send(text);
   }

@@ -17,11 +17,12 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
-import { TESTER_CODE, TESTER_KEY } from '../games/lms/tester.js';
+import { SHIP_KEY } from '../games/lms/ship-level.js';
+import { NEED } from '../games/lms/levels.js';
 import { insideUrl } from '../games/lms/inside-door.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), MINE = 'lms.inside', TOOL = 'pointella.interior-designer';
-for (const k of [MINE, `${MINE}.from`, TOOL, TESTER_KEY]) localStorage.removeItem(k);
+for (const k of [MINE, `${MINE}.from`, TOOL, SHIP_KEY]) localStorage.removeItem(k);
 let frame = null, L, $, R, r$;
 async function inside() { // once the disc was tapped: the rooms are there
   await until(() => L.insideDoor.frame?.contentWindow?.__interior?.ready, 60000);
@@ -31,16 +32,14 @@ async function inside() { // once the disc was tapped: the rooms are there
 const fromFrame = async () => { if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); } await tap($('#meInside')); };
 
 try {
-  check('the address says it is the game\'s, and which room', /interior-designer\.html\?in=lms$/.test(insideUrl()) && /in=lms&room=bridge$/.test(insideUrl('bridge')), insideUrl('bridge'));
+  check('the address says it is the game\'s, and which room', /interior-designer\.html\?in=lms&level=1&/.test(insideUrl()) && /in=lms&level=4&xp=600&next=900&room=bridge$/.test(insideUrl('bridge', { level: 4, xp: 600, next: 900 })), insideUrl('bridge'));
 
   section('from your frame');
   frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4&gl=0'; document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.g?.T > 0.2, 40000); const win = frame.contentWindow; L = win.__lms; $ = (s) => frame.contentDocument.querySelector(s); safeCapture(win);
   $('#start').hidden = true; await tap($('#cam-me')); await wait(200);
-  check('players do not see it before ship levels are there', $('#meInside').hidden && $('#avBadge').hidden);
-  await tap($('#meTester')); await wait(100); $('#meName').value = TESTER_CODE; $('#meName').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(300);
-  check('a tester does', !$('#meInside').hidden && !$('#avBadge').hidden); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); }
-  for (const [w, h] of [[360, 640], [640, 360]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); } const a = L.hudAudit(frame.contentDocument), bad = [...a.overlap, ...a.off, ...a.small]; check(`${w} by ${h}: your discs with it, no overlap, all on the screen`, !bad.length, bad.join(', ')); }
+  await until(() => $('#avLevel b')?.textContent, 3000); check('your ship\'s level stands on your frame: a new one is level 1', !$('#avLevel').hidden && $('#avLevel b').textContent === '1', $('#avLevel').textContent);
+  for (const [w, h] of [[360, 640], [640, 360]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); } await until(() => $('#meInside').getBoundingClientRect().width >= 43, 3000); const a = L.hudAudit(frame.contentDocument), bad = [...a.overlap, ...a.off, ...a.small]; check(`${w} by ${h}: your discs with it, no overlap, all on the screen`, !bad.length, bad.join(', ')); }
   frame.style.width = ''; frame.style.height = ''; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); }
   await until(() => $('#meInside').getBoundingClientRect().width >= 43, 3000); // it grows in
   const disc = $('#meInside').getBoundingClientRect();
@@ -48,8 +47,18 @@ try {
   check('nothing of the rooms is loaded before the tap', !L.insideDoor.isOpen && !$('#inside'));
   await tap($('#meInside')); check('a tap opens the rooms over the whole game, the discs fold', L.insideDoor.isOpen && $('#meRing').hidden && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
   const T = L.g.T; await inside();
-  check('it is your mothership, all five rooms open', /your mothership/i.test(r$('#name').textContent) && R.__interior.level === 15 && R.document.querySelectorAll('#tags button').length === 5, r$('#name').textContent);
+  check('it is your mothership, at your level', /your mothership/i.test(r$('#name').textContent) && R.__interior.level === 1 && R.document.querySelectorAll('#tags button').length === 5, r$('#name').textContent);
   await until(() => L.g.T > T + 0.3, 8000); check('the game goes on behind it', L.g.T > T + 0.3, `${T} to ${L.g.T}`);
+
+  section('rooms open with your level');
+  await tap(r$('#tags [data-room="refinery"]')); await wait(300); check('level 1: the refinery stays shut and says when it opens', R.__interior.room === null && /opens at level 4/.test(r$('#tip').textContent), r$('#tip').textContent);
+  await tap(r$('#levels-key')); await wait(300); check('Levels says how far the next one is', /60 points to level 2/.test(r$('#opens').textContent), r$('#opens').textContent);
+  r$('#level').value = 11; r$('#level').dispatchEvent(new R.Event('input')); await wait(200); check('…and looks ahead', R.__interior.level === 11 && /You are at level 1/.test(r$('#opens').textContent), r$('#opens').textContent);
+  await tap(r$('#menu')); await wait(300); check('…back to your own level after', R.__interior.level === 1 && R.__interior.tab === 'build');
+  L.g.P(L.ME).xp = NEED[4] - 1; L.g.earn(L.ME, 'found'); await until(() => R.__interior.level === 4, 5000);
+  check('it rises while you are in here: the refinery opens at once', R.__interior.level === 4 && /level 4/.test(r$('#tip').textContent), r$('#tip').textContent);
+  check('the word in the game names the room', /Ship level 4: the Refinery opens/.test($('#hintText').textContent) && $('#avLevel b').textContent === '4', $('#hintText').textContent);
+  await tap(r$('#tags [data-room="refinery"]')); await until(() => R.__interior.room === 'refinery' && R.__interior.resting(), 15000); check('a tap goes in', R.__interior.room === 'refinery'); R.__interior.go(null); await until(() => R.__interior.resting(), 15000);
 
   section('small screens');
   for (const [w, h] of [[360, 640], [412, 780], [640, 360]]) {
@@ -75,6 +84,7 @@ try {
   await fromFrame(); await inside(); check('what you put in is still there', R.__interior.it.rooms.bridge.items.length === before + 1);
   await tap(r$('#menu')); await wait(300); await tap(r$('[data-start="lived"]')); await until(() => R.__interior.id === 'lived', 5000); await tap(r$('#leave')); await until(() => !L.insideDoor.isOpen, 3000);
   await fromFrame(); await inside(); check('another interior to start from: you still live in it next time', R.__interior.id === 'lived');
+  check('the phone keeps your level of a game without a server', JSON.parse(localStorage.getItem(SHIP_KEY)).own >= NEED[4]);
   L.insideDoor.close(); L.insideDoor.open('hangar'); await inside(); check('the game can open one room', R.__interior.room === 'hangar'); L.insideDoor.close();
   check('no errors', !win.__errors?.length, JSON.stringify(win.__errors ?? []));
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
