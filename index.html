@@ -223,7 +223,7 @@
 
   <section id="visuals">
     <h2><i class="ti" data-ic="face" aria-hidden="true"></i>The face</h2>
-    <p class="sub">The app that floats over your phone, the singer, and pages to play with the face.</p>
+    <p class="sub">The app that floats over your phone and the singer. They live in a <a href="https://phexdsa-ui.github.io/pointella-floater/">project of their own</a>, with more pages to play with the face.</p>
     <div id="faceCards" class="features"></div>
     <div id="cards" class="tiles"></div>
   </section>
@@ -433,14 +433,14 @@ function feature(f) {
     pic.style.backgroundImage = `url("${f.card}")`;
     open.append(pic);
     if (f.kind === 'apk') {
-      open.href = `${REPO}/releases/download/${f.releases[0]}/${f.asset}`;
+      open.href = `${f.repo ?? REPO}/releases/download/${f.releases[0]}/${f.asset}`;
       go.append(linkKey('Get the app', 'phone', open.href));
-      const all = linkKey('All builds', null, `${REPO}/releases`); all.target = '_blank'; go.append(all);
+      const all = linkKey('All builds', null, `${f.repo ?? REPO}/releases`); all.target = '_blank'; go.append(all);
       if (f.note) go.append(el('small', '', f.note));
       kind = 'Android app';
     } else {
-      pageLink(open, f.file);
-      go.append(linkKey(f.go ?? 'Open', null, f.file, { main: true, file: f.file }));
+      if (f.url) open.href = f.url; else pageLink(open, f.file); // url: a page of another project
+      go.append(linkKey(f.go ?? 'Open', null, f.url ?? f.file, { main: true, file: f.file }));
       for (const app of f.apks ?? []) go.append(linkKey(app.label, 'phone', apkUrl(app)));
       kind ??= 'In your browser';
     }
@@ -467,7 +467,7 @@ for (const f of FEATURED) {
 // Links the APK card to the first of its releases that exists, and says so
 // when that is a preview build. Offline, the card keeps the first link.
 async function findRelease(f, card) {
-  const api = REPO.replace('https://github.com/', 'https://api.github.com/repos/');
+  const api = (f.repo ?? REPO).replace('https://github.com/', 'https://api.github.com/repos/');
   for (const [i, tag] of f.releases.entries()) {
     let res;
     try { res = await fetch(`${api}/releases/tags/${tag}`); } catch { return; }

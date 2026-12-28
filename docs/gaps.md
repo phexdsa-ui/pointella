@@ -76,12 +76,9 @@ against the code, and what was closed is noted under [Solved](#solved).
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
 - The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
   (planets into each other in 227, through the main belt in 154, through a loose belt in 82). Nothing in the game goes wrong by it, it only looks so. To decide: leave it, or let the game place them with more room (a rules change).
-- The Interior designer ([interior-designer.md](interior-designer.md)) is not tried on a phone: the ring near a thing, dragging over the floor, how fast the furnished ship runs, now with a mirror floor, glow and a crew of ten (384 000 triangles in the whole ship, about one large character), and whether the names in the deck are big enough to read there. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)); the game shows none of it yet (1, 3, 6, 9, 14, from the refined mock-up), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
+- The Interior designer ([interior-designer.md](interior-designer.md)) runs on Phex's phone and does not flicker (2026-12-28), but it stutters a little at the start: most likely the ten of the crew coming in one after the other, not measured. Not tried there: the ring near a thing, dragging over the floor. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, the Ship designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
-- The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
-  on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
-  music permission. Before Android 10 a saved song stays in the app's own folder, where music apps don't see it.
 - Last Man Standing's rings of dots round your fleets and mothership ([lms/hud.md](lms/hud.md)): not tried on a phone.
 - Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
@@ -192,14 +189,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Last Man Standing online: a match with several real people, and typing in
   the chat with the phone's keyboard open.
-- Last Man Standing APK (the games page lists the game, the floater's Games ring does not yet).
-- Center rings (tap / hold the middle) on the floater and the singer.
-- Singer: flick throw, tap outside to shrink, ✕ closing the window, Android
-  15 full-screen switch, split-voice speed, live AI filter speed. If centred
-  taps on the big singer's ring still open Mood, suspect a native touch
-  offset in `SingerOverlay`.
+- Last Man Standing APK (the games page lists it).
 - Dice table: grouped 🎲 ring, crit and fumble sounds, animal tower heads.
-- Dot sculpt editing; the playfield on the mini-games.
 - Dice table: 8 dice sets with the size bar stepping down under them, scrolling the sets on a short screen, and the switched-on ↔ (blue disc) in Pointella Tower.
 - Pointella Tower in landscape (view turned a quarter, head on the left, dice thrown right; sets as a row along the top): checked headless only; how it feels on the phone, and the choices in [dice-table.md](dice-table.md#the-tower-head) (head size, place held back) wait on Phex.
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
@@ -212,10 +203,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Run on the published site, `test-battle-sim`, `test-dice-app` and `test-lms` each fail their check that the build
   publishes the app: they read `.github/workflows/android-overlay.yml`, which the site does not have (404). Right on
   GitHub and headless (found 2026-12-28).
-- Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
-  (names, icons, how far each goes, the look held on top); not yet seen on a phone.
-- Pool: the face is wider than the pockets, so the cushions stop it before a corner pocket; it only drops now and then
-  (worked out from the sizes in `games/pool.js`, 2026-12-23). Fine as it is, or should it drop like a cue ball? Phex's choice.
 - GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
   upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
@@ -223,8 +210,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
-- `test-dice-dots` (ran into a missing part) and `test-singer-ring` ("a dark see-through disc in the middle") failed
-  once each in the release run of 2026-12-22 and passed alone.
+- `test-dice-dots` (ran into a missing part) failed once in the release run of 2026-12-22 and passed alone.
 - `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
@@ -233,11 +219,13 @@ against the code, and what was closed is noted under [Solved](#solved).
   area, so dice in a corner of a nearly full table can stay stuck. A step that doesn't come apart could be refused.
 - `test-dice-ring` takes up to its whole 10 minutes on GitHub: it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
-  `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
-  `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
+  `test-playfield`, `test-dice-dots` and `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
 
 ## Smaller leftovers
 
+- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
+  `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
+- `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
 - The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
 - The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
@@ -245,13 +233,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 - More moves ([characters.md](characters.md#more-moves)): sitting has no chair; the 21 gun moves wait until a character can hold a gun; no scene or fight uses the new moves yet.
 - Nova ([characters.md](characters.md#models-made-with-rodin)): solid lash strips, small pits on her right cheek, and `media/` in her folder still shows her first model.
 - Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone
-  (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update, the voice filter in
-  Listen, Me.
+  (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update.
 - Pages and scripts as a set ([resources.md](resources.md)): an update without an install works on Phex's
   phone (2026-12-22, 953 to 954). Not yet seen on a phone: the way back when a set does not start.
 - The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
-- Mini-games: when a game ends, `overlay.html` clears `game` before
-  `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
 - Living dice at rest (plain numbers after landing, PR for Phex's tower
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),

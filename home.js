@@ -234,8 +234,8 @@ export const FEATURED = [
     section: 'face', kind: 'apk',
     title: 'Floating face for Android',
     about: 'The dot face floats over your other apps. Tap, flick and hold it for the menu.',
-    // GitHub release with the build from main (tag "app"; branch builds are
-    // "preview-<branch>"). The card links the first that exists.
+    // Built and published by its own project, pointella-floater.
+    repo: 'https://github.com/phexdsa-ui/pointella-floater',
     releases: ['app'],
     asset: 'pointella.apk',
     card: 'thumbs/facetrack.jpg',
@@ -246,7 +246,7 @@ export const FEATURED = [
     tag: 'Singer',
     title: 'Sing along',
     about: 'Your face drives the head, the song drives the mouth. Throw it around too.',
-    file: 'tests/test-sing.html',
+    url: 'https://phexdsa-ui.github.io/pointella-floater/tests/test-sing.html',
     card: 'thumbs/sing.jpg',
   },
 ];
@@ -254,6 +254,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-28', title: 'A station that grows', pic: 'thumbs/interior-levels.jpg', text: 'Slide through 15 levels in the Interior designer: from a bare grey hull to gold, with rooms that open one by one and a shield that builds itself cell by cell.', page: 'games/interior-designer.html' },
   { date: '2026-12-28', title: 'Nothing personal, the intro', pic: 'thumbs/intro.jpg', text: 'How the pirates\' story begins, played live: your station, the break-in, crew against pirates hand to hand, and the star core is gone. Turn the sound on.', page: 'games/intro.html' },
   { date: '2026-12-28', title: 'The pirates, live', pic: 'thumbs/pirates.jpg', text: 'A shot from the pirates\' storyboard drawn live: Grimm close up, Echo and Viktor soft behind him, lamps, haze and film light. Tap Talk to hear him, Blender to compare.', page: 'games/pirates.html' },
   { date: '2026-12-28', title: 'Names in light', pic: 'thumbs/interior-designer.jpg', text: 'On the whole station each room has its name in dots on the deck and a holo sign beside it. They keep out of the way as you turn the ship.', page: 'games/interior-designer.html' },
@@ -348,7 +349,6 @@ export const NEWS = [
   { date: '2026-12-18', text: 'Characters in dots: a sci-fi heroine as a 3D model of glowing dots that blinks, looks round, talks and takes moods.', page: 'games/characters.html' },
   { date: '2026-12-18', text: 'Pointella Tower\'s icon gets a fine grid of dots and a glowing rim.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-18', text: 'Dice table: on a wide table the sets sit in a row along the top, and the tower\'s dice lie beside the head.', page: 'games/dice.html?game=tw1' },
-  { date: '2026-12-17', text: 'Rugged and Fierce: a striking man and woman face, with a look held on top.', page: 'tests/test-faces.html' },
   { date: '2026-12-17', text: 'Pointella Tower turns its view in landscape: the head on the left, the dice thrown to the right.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Pointella Tower gets its own icon: an ember dragon with antlers, a D6 and a D20 out of its mouth. The tower table and its card show it too.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Living dice keep their numbers readable: once a die lies still its numbers are plain again (Magnet fluid, Swarm, Ghost, Watching eyes were hard to read).', page: 'games/dice.html?game=tw1' },
@@ -364,18 +364,9 @@ export const NEWS = [
   { date: '2026-12-09', text: 'Game mode: the floater\'s menu focuses on one game, with its own accounts, Discord channel and texts to say in the game\'s chat.' },
   { date: '2026-12-09', text: 'Discord in the floater: mute or leave voice, see and answer new messages, and post a call to arms to your server without leaving the game.' },
   { date: '2026-12-09', text: 'Mini games in the browser: a games hub with every game on its own page, and its best score.', page: 'games/index.html' },
-  { date: '2026-12-08', text: 'More faces: pick Neutral, Male, Female, Elder or your own face in the floater\'s You ring and the singer\'s You sheet.', page: 'tests/test-faces.html' },
   { date: '2026-12-08', text: 'A demo video on the start page: the singer and the floating face on a phone.' },
   { date: '2026-12-08', text: 'Listen along: the floating face sings with what other apps play, like Spotify. Pick a light filter, an AI filter or both to take the voice out of the song.' },
   { date: '2026-12-08', text: 'New start page: a menu on top, featured cards, news, visuals and tests. Pages open fullscreen inside it.' },
   { date: '2026-12-08', text: 'Floating face app for Android: the face over your other apps, with a ring menu, your own face and singing.', pr: 32 },
-  { date: '2026-12-08', text: 'Throw the face: longer, easier throws, and an upset face follows your finger.', page: 'tests/test-impact.html', pr: 33 },
-  { date: '2026-12-08', text: 'Throw the face: parts wobble, dent and spark, and the face shows how it feels.', page: 'tests/test-impact.html', pr: 28 },
-  { date: '2026-12-07', text: 'Sing along: a dark view with your own picture or video behind the face.', page: 'tests/test-sing.html', pr: 23 },
-  { date: '2026-12-07', text: 'Sing along: the new icon menu with hot switches, sheets and sliders.', page: 'tests/test-sing.html', pr: 21 },
-  { date: '2026-12-07', text: 'Person face: the dots take a person\'s colours and shape from one camera picture.', page: 'tests/test-person.html', pr: 18 },
   { date: '2026-12-07', text: 'A fullscreen button and a background picture or video on every live page.', pr: 17 },
-  { date: '2026-12-07', text: 'Sample song with a pre-split voice track, so the mouth follows the singer, not the band.', page: 'tests/test-lipsync.html', pr: 14 },
-  { date: '2026-12-07', text: 'Camera view: small, mask over your real face, or face only.', page: 'tests/test-sing.html', pr: 9 },
-  { date: '2026-12-07', text: 'Lip sync to music, and the webcam driving the face with MediaPipe.', page: 'tests/test-facetrack.html', pr: 1 },
 ];

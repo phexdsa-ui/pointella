@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pointella</title>
+<!-- GitHub shows this for an address that is not here. The floating head, the singer and their mini-games moved to a project of their
+     own on 2026-12-28 (docs/start-page.md): an old address goes to the same page there. -->
+<style>
+  html, body { margin: 0; background: #05070d; color: #eaf0ff; font: 17px/1.5 system-ui, sans-serif; }
+  p { max-width: 420px; margin: 20vh auto 0; padding: 0 20px; }
+  a { color: #7fb2ff; }
+</style>
+<p id="say">This page is not here. <a href="/pointella/">To the start page</a></p>
+<script>
+  // What moved, as it was called here.
+  var MOVED = /^\/pointella\/((?:overlay|ghost)\.html|ig\/event\.html|games\/(?:catch|copy|herd|memory|sculpt|pool|sing)\.html|tests\/test-(?:sing|faces|facetrack|person|impact|lipsync|expression|presets)\.html)$/;
+  window.movedTo = function (path, rest) { var m = MOVED.exec(path); return m ? 'https://phexdsa-ui.github.io/pointella-floater/' + m[1] + rest : null; };
+  var to = window.movedTo(location.pathname, location.search + location.hash);
+  if (to) location.replace(to);
+</script>
+</html>

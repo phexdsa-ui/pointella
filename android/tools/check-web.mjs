@@ -1,17 +1,17 @@
-// Checks the web files copied into the app (copyWeb in app/build.gradle.kts):
+// Checks the web files copied into the app (copyWeb in each app's build.gradle.kts):
 // every file the app's pages load, and everything those import, must be there.
 // A file the copy rules leave out makes a page fail on the phone only (Phex
 // 2026-12-13: packs/list.js was left out, the floater showed a red box).
 //
 //   node android/tools/check-web.mjs <web dir> [page.html ...]
 //
-// Pages default to the ones the app opens. Follows <script src>, module
+// Pages default to the dice apps'. Follows <script src>, module
 // imports (static, and import('...') with a plain string), relative only.
 // Exit code 1 and a list when something is missing.
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, relative, join } from 'node:path';
 
-export const APP_PAGES = ['overlay.html', 'ghost.html', 'tests/test-sing.html', 'ig/event.html', 'games/dice.html'];
+export const APP_PAGES = ['games/dice.html'];
 
 const COMMENT = /\/\*[\s\S]*?\*\/|(^|[^:'"\\])\/\/.*$/gm;
 const IMPORT = /(?:^|[\s;}])(?:import|export)\s*(?:[^'";=()]*?\sfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;

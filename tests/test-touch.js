@@ -1,12 +1,11 @@
 // Shared helpers for the test pages that play the floater and its games with
-// simulated touches (test-floater.html, test-games.html). Not a test page.
+// simulated touches (test-start.html, test-dice.html). Not a test page.
 //
 //   const t = createChecks(out)       check(label, ok), section(name), done()
 //   await wait(ms), await until(fn, ms)
 //   tap(el, { win, hold })            pointerdown, then pointerup, in the middle of el
 //   drag(el, from, to, { win })       pointerdown at from, a few moves, pointerup at to
 //   safeCapture(win)                  setPointerCapture with a made-up pointer must not throw
-//   await openOverlay({ query, app }) the floater page in a frame; app: a fake Android bridge
 //   frameErrors(frame)                errors the framed page showed or caught
 //   keepStorage()                     puts localStorage back as it was: call the result at the end
 //   seeded(n)                         a repeatable Math.random
@@ -114,32 +113,6 @@ export function seeded(seed = 1) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// The floater page (overlay.html) in a frame of a phone's size.
-//   query: its address settings ('?idle=0&dots=4000'); only without app
-//   app:   an object standing in for the Android app's window.Android. The
-//          page reads it as it starts, so it is put in before the page's own
-//          scripts (the page is loaded as srcdoc, with its folder as base).
-export async function openOverlay({ query = '', app = null, width = 360, height = 640, parent = document.body } = {}) {
-  const frame = document.createElement('iframe');
-  Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, border: '1px solid #345', display: 'block', margin: '8px 0' });
-  frame.allow = 'autoplay';
-  const root = new URL('../', import.meta.url).href;
-  if (app) {
-    const html = await (await fetch(`${root}overlay.html`, { cache: 'no-store' })).text();
-    window.fakeApp = app;
-    const head = `<base href="${root}"><script>window.Android = parent.fakeApp; window.caught = [];
-      addEventListener('error', (e) => caught.push(String(e.message || e.error)));
-      addEventListener('unhandledrejection', (e) => caught.push(String(e.reason?.message ?? e.reason)));</script>`;
-    frame.srcdoc = html.replace(/^(<!doctype html>)?/i, (m) => `${m}${head}`);
-  } else {
-    frame.src = `${root}overlay.html${query}`;
-  }
-  parent.append(frame);
-  await until(() => frame.contentWindow?.dotface && frame.contentDocument.readyState === 'complete', 15000);
-  await wait(400);
-  return frame;
 }
 
 // What went wrong in a framed page: test-errors.js's red box, and what the
