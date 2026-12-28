@@ -21,7 +21,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { createKeeper, keepFetch, REPO } from '../src/res/keep.js';
+import { ASSETS, createKeeper, keepFetch, REPO } from '../src/res/keep.js';
 import { steady, steadyFetch } from '../src/res/steady.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -76,6 +76,19 @@ try {
     const one = () => createKeeper({ root: ROOT, build: '7', fetch: far, caches: s3, digest });
     const a = await text(await one().fetch(`${REPO}m/far.glb`)), b = await text(await one().fetch(`${REPO}m/far.glb`));
     check('they come from the repo once, then from the store', a === 'F' && b === 'F' && asked.filter((u) => u === `${REPO}m/far.glb`).length === 1, asked.join(' ')); }
+
+  section('files on the assets site');
+  { const asked = [], down = new Set(), web = async (u) => { u = String(u); asked.push(u); if (u.includes('res.json')) return new Response(JSON.stringify({ files: { 'm/a.glb': 'sha-A', 'm/copy.glb': 'sha-A', 'm/b.glb': 'sha-B', 'm/new.glb': 'sha-N' }, assets: ['sha-A', 'sha-B'] }));
+      const f = { [`${ASSETS}sha-A`]: 'A', [`${ASSETS}sha-B`]: 'B', [`${REPO}m/b.glb`]: 'B', [`${ROOT}m/new.glb`]: 'N' }[u]; return f && !down.has(u) ? new Response(f) : new Response('', { status: 404 }); };
+    const stores = fakeStores(), k = createKeeper({ root: ROOT, build: '7', fetch: web, caches: stores, digest }), models = () => asked.filter((u) => !u.includes('res.json'));
+    check('one comes from there, by its hash', await text(await k.fetch(`${ROOT}m/a.glb`)) === 'A' && models().join() === `${ASSETS}sha-A`, models().join(' '));
+    check('... the same file under another name is not downloaded again', await text(await k.fetch(`${ROOT}m/copy.glb`)) === 'A' && models().length === 1);
+    check('one that is not there yet comes from the site', await text(await k.fetch(`${ROOT}m/new.glb`)) === 'N' && models().at(-1) === `${ROOT}m/new.glb`);
+    down.add(`${ASSETS}sha-B`); check('the assets site fails: from the repo', await text(await k.fetch(`${ROOT}m/b.glb`)) === 'B' && models().at(-1) === `${REPO}m/b.glb`, models().join(' '));
+    const bare = createKeeper({ root: ROOT, build: '7', fetch: web, caches: null, digest }), n = models().length;
+    check('a browser without a store gets them too', !bare.on && await text(await bare.fetch(`${ROOT}m/a.glb`)) === 'A' && models().length === n + 1);
+    const shut = createKeeper({ root: ROOT, build: '7', fetch: web, caches: { open: async () => { throw new Error('SecurityError'); } }, digest });
+    check('... and one that refuses its store', await text(await shut.fetch(`${ROOT}m/a.glb`)) === 'A'); }
 
   section('a plain fetch otherwise');
   site = fakeSite({ 'm/a.glb': 'A' }); k = keeper(site, fakeStores({ full: true }));

@@ -5,10 +5,13 @@
 //
 //   node tests/off-site.mjs <site folder> [<folder in it with a site of its own> ...]
 //
+// Then the big files that the site of pointella-assets has (its list.json, read from the web, or --assets <file>): out of each
+// site too, and named in its res.json, which src/res/keep.js goes by. One that is not there yet stays. No answer: all stay.
+//
 // Each site goes by its own ships.js. A site of its own is the released game (/lms/): it keeps only the models of the ships
 // its opening flies (SHIPS_3D in games/lms/opening-3d.js), the only ones the game loads; its light ones for the map are in
 // src/*/game/, the finer ships of its 3D fight come from the repo too. When those cannot be read, it keeps all it has.
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -43,6 +46,17 @@ const models = (root, kind, keep = []) => { // the .glb files of src/<kind>/mode
   return gone;
 };
 
+export const LIST = 'https://phexdsa-ui.github.io/pointella-assets/list.json';
+// have: the hashes on the assets site
+export function takeOutAssets(root, have) {
+  const gone = [], list = join(root, 'res.json'), keep = join(root, 'src/res/keep.js');
+  if (!existsSync(list) || !existsSync(keep) || !readFileSync(keep, 'utf8').includes('ASSETS + sha')) return gone; // an older release: it loads only from its own site
+  const res = JSON.parse(readFileSync(list, 'utf8')); res.assets = [...new Set(Object.values(res.files))].filter((h) => have.has(h));
+  for (const [p, h] of Object.entries(res.files)) if (have.has(h) && existsSync(join(root, p))) { gone.push([p, sizeOf(join(root, p))]); rmSync(join(root, p)); }
+  writeFileSync(list, JSON.stringify(res));
+  return gone;
+}
+
 export function takeOutOfGame(root) {
   const gone = finer(root), file = join(root, 'games/lms/opening-3d.js');
   const line = existsSync(file) ? readFileSync(file, 'utf8').match(/^export const SHIPS_3D = .*?\}/m)?.[0] ?? '' : '';
@@ -53,10 +67,15 @@ export function takeOutOfGame(root) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [site, ...own] = process.argv.slice(2);
-  if (!site) { console.error('usage: node tests/off-site.mjs <site folder> [<own site in it> ...]'); process.exit(2); }
+  const args = process.argv.slice(2), k = args.indexOf('--assets'), from = k >= 0 ? args.splice(k, 2)[1] : null, [site, ...own] = args;
+  if (!site) { console.error('usage: node tests/off-site.mjs <site folder> [<own site in it> ...] [--assets <list.json>]'); process.exit(2); }
+  let have = new Set();
+  try {
+    if (from) have = new Set(JSON.parse(readFileSync(from, 'utf8')).files);
+    else { const r = await fetch(LIST, { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(r.status); have = new Set((await r.json()).files); }
+  } catch (e) { console.log(`::warning::the assets site's list did not come (${e.message}): every big file stays in this site`); }
   for (const root of [site, ...own.map((o) => join(site, o))]) {
-    const gone = root === site ? await takeOut(root) : takeOutOfGame(root);
+    const gone = root === site ? await takeOut(root) : takeOutOfGame(root); gone.push(...takeOutAssets(root, have));
     console.log(`${root}: ${gone.length} left out, ${(gone.reduce((s, g) => s + g[1], 0) / 1e6).toFixed(0)} MB`);
   }
   const mb = sizeOf(site) / 1e6;
