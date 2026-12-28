@@ -108,7 +108,7 @@ jobs:
       - name: Sign the sets
         env:
           WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
-        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json android/games/build/web-out/{brawl/web-brawl,race/web-race,relic/web-relic}.json android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json packs-out/packs.json
+        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json android/games/build/web-out/{brawl/web-brawl,race/web-race,relic/web-relic}.json android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json
 
       - name: Name the APKs
         run: |
