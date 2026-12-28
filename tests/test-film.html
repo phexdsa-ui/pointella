@@ -7,6 +7,7 @@
   Our films played live (games/film.html, docs/opening-film.md). The shot lists: whales first and last, on the beat, calm scenes long; sound as long
   as the picture, a voice for every line. Each film: nothing loaded before the tap, every scene drawn, who must be seen, the same picture for the
   same second; Watch, pause, skip, the end. Over the game (games/lms/story-door.js): asked once, what comes after it runs, the frame goes away.
+  The opening at every start of the game: by itself, once a visit, Skip, a tap for the sound, the switch that turns it off.
   The app's file list has everything a film loads. Needs three.js from jsdelivr.
 -->
 <style>
@@ -22,8 +23,8 @@
 import { drag, createChecks, tap, until, wait, frameErrors, safeCapture, keepStorage } from './test-touch.js';
 import { FILMS, BEAT } from '../src/story/shots.js';
 import { hasVoice, VOICES } from '../src/chars/voice.js';
-import { createStoryDoor, storyKey } from '../games/lms/story-door.js';
-const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage();
+import { createStoryDoor, storyKey, ALWAYS_KEY } from '../games/lms/story-door.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage(), visited = sessionStorage.getItem('lms.film.visit');
 const W = () => frame.contentWindow, D = () => frame.contentDocument, S = () => W().__cut, el = (id) => D().getElementById(id);
 const grab = () => { const c = el('view'), k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, k.width, k.height).data; };
 const at = (sec) => { S().paint(sec, 0); S().intro.film.set({ grain: 0 }); S().intro.draw(); return grab(); };
@@ -89,14 +90,27 @@ try {
     check('Not now: the frame is gone, the match goes on', await until(() => !door.isOpen && after === 1, 3000) && !document.getElementById('story')); check('never asked again, the match starts at once', !door.first('battle', () => after++) && after === 2 && !door.isOpen);
     door.open('pirates', () => after++); check('the pirates can be called any time', door.isOpen && /film=pirates/.test(door.frame.src)); door.close(); check('closed from outside, what follows still runs', after === 3);
 
+    section('at every start');
+    { let clock = 1e12; const was = {}, visit = { getItem: (k) => was[k] ?? null, setItem: (k, v) => { was[k] = v; } }, d = createStoryDoor({ visit, now: () => clock }); localStorage.removeItem(ALWAYS_KEY); localStorage.setItem(storyKey('opening'), '1');
+      check('who was offered it before sees it too', d.always && d.comes() && d.start() && /film=opening&start=play/.test(d.frame.src)); d.close(); check('once a visit', !d.comes() && !d.start() && !d.isOpen); clock += 31 * 60e3; check('the next visit has it again', d.comes()); d.setAlways(false); check('switched off it stays away', !d.comes() && !d.start() && !d.isOpen); d.setAlways(true); check('and on again', d.comes()); }
+
     section('in the game');
-    for (const k of Object.keys(FILMS)) localStorage.removeItem(storyKey(k)); frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; frame.src = '../games/lms.html?test&setup&story'; const G = () => W().__lms;
-    check('the start screen offers the opening', await until(() => G()?.storyDoor?.isOpen && /film=opening/.test(G().storyDoor.frame.src), 60000)); const in_ = () => G().storyDoor.frame.contentDocument; await until(() => in_()?.getElementById('later')?.onclick, 20000); await tap(in_().getElementById('later'), { win: G().storyDoor.frame.contentWindow }); check('Not now leads to the start screen', await until(() => !G().storyDoor.isOpen, 3000) && !el('start').hidden);
-    el('storyReplay').click(); check('How to play has it again', G().storyDoor.isOpen && /film=opening/.test(G().storyDoor.frame.src)); G().storyDoor.close();
-    localStorage.removeItem(storyKey('opening')); localStorage.removeItem('lms.news'); frame.src = '../games/lms.html?test&setup&story&notice&again'; await until(() => /again/.test(W().location.search) && G() && el('notice') && !el('notice').hidden, 60000); await wait(900);
-    check('a new player reads the notice first', !el('notice').hidden && !G().storyDoor.isOpen); await tap([...el('notice').querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)), { win: W() }); check('then the film is offered', await until(() => G().storyDoor.isOpen, 5000)); G().storyDoor.close();
+    const visitNew = () => sessionStorage.removeItem('lms.film.visit'), G = () => W().__lms, F = () => G().storyDoor.frame, in_ = () => F()?.contentDocument, key = (id) => in_().getElementById(id), game = async (url) => { frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../games/lms.html?test&setup&story${url}`; await until(() => G()?.storyDoor && el('start'), 60000); };
+    localStorage.removeItem(ALWAYS_KEY); localStorage.setItem(storyKey('opening'), '1'); visitNew(); frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; await game('');
+    check('the opening comes by itself, for who knows the game too', await until(() => G().storyDoor.isOpen && /start=play/.test(F().src) && key('later')?.onclick, 60000)); const C = () => F().contentWindow.__cut;
+    { const P = F().contentWindow.HTMLMediaElement.prototype, real = P.play; let plays = 0, deaf = true; P.play = () => { plays++; return deaf ? Promise.reject(new DOMException('no touch yet', 'NotAllowedError')) : Promise.resolve(); };
+      check('it loads at once, with Skip and the switch', C().loading && key('later').textContent === 'Skip' && !key('later').hidden && [...in_().querySelectorAll('#card .always')].every((b) => !b.hidden && b.ariaChecked === 'true'));
+      check('it plays without a tap', await until(() => C().playing || C().error, 200000) && !C().error && key('card').hidden, C().error); check('Skip stands there from the start', key('keys').classList.contains('on'));
+      check('no sound without a touch: it plays on and says so', await until(() => C().quiet && C().t > 0.6 && key('tip').classList.contains('on'), 20000) && /Tap for sound/.test(key('tip').textContent) && plays === 1, key('tip').textContent); deaf = false; await tap(key('wide'), { win: F().contentWindow }); check('a tap brings it', await until(() => !C().quiet, 3000) && plays === 2 && C().playing); P.play = real; }
+    { const boxes = [...key('keys').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()), w = F().contentWindow.innerWidth; check('the keys are on the screen and apart', boxes.length === 4 && boxes.every((b, i) => b.width > 30 && b.left >= 0 && b.right <= w && boxes.every((c, k) => k <= i || b.right <= c.left + 0.5 || b.bottom <= c.top + 0.5 || c.right <= b.left + 0.5)), boxes.map((b) => `${b.left.toFixed(0)}-${b.right.toFixed(0)}`).join(' ')); }
+    await tap(key('keys').querySelector('.always'), { win: F().contentWindow }); check('the switch turns it off, the film plays on', localStorage.getItem(ALWAYS_KEY) === '0' && C().playing); await tap(key('skip'), { win: F().contentWindow }); check('Skip leads to the start screen', await until(() => !G().storyDoor.isOpen, 3000) && !el('start').hidden); check('How to play shows it off', el('storyAlways').ariaChecked === 'false');
+    visitNew(); await game('&off'); await wait(1500); check('switched off, the next start is without it', !G().storyDoor.isOpen && !el('start').hidden); el('storyAlways').click(); check('How to play turns it on again', el('storyAlways').ariaChecked === 'true' && localStorage.getItem(ALWAYS_KEY) === '1');
+    el('storyReplay').click(); check('How to play has the film', G().storyDoor.isOpen && /film=opening/.test(F().src) && !/start=/.test(F().src)); G().storyDoor.close();
+    visitNew(); localStorage.removeItem('lms.news'); await game('&notice'); await until(() => el('notice') && !el('notice').hidden, 60000); await wait(900);
+    check('a new player reads the notice first', !el('notice').hidden && !G().storyDoor.isOpen); await tap([...el('notice').querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)), { win: W() }); check('then the film comes', await until(() => G().storyDoor.isOpen, 5000)); G().storyDoor.close();
+    visitNew(); await game('&match=25'); await wait(1500); check('a link straight into a match goes there without it', !G().storyDoor.isOpen);
   }
 } catch (e) { check('the checks ran to the end', false, e.stack); }
-finally { frame.src = 'about:blank'; await wait(100); back(); }
+finally { frame.src = 'about:blank'; await wait(100); back(); if (visited === null) sessionStorage.removeItem('lms.film.visit'); else sessionStorage.setItem('lms.film.visit', visited); }
 t.done();
 </script>
