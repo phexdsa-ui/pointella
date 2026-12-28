@@ -307,7 +307,7 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
 For places with many people at once (first the station's crew, [interior-designer.md](interior-designer.md)): `models/<id>/<id>-small.glb`,
 12000 triangles instead of 340000 and under 1 MB instead of 5. Who has one is the list `SMALL` in `rigged.js`; `buildTextured(scene, who,
 { small: true })` takes it, on the same skeleton with the same moves. Made by
-`node src/chars/cast/bake-small.mjs --modules <node_modules> [id]`: run it again when a textured model changes. The large models' pictures lie in
+`node src/chars/cast/bake-small.mjs --modules <node_modules> [id]`: run it again when a textured model changes. Echo and Viktor have one too (`SMALL_TOO`: they are not of the crew), for the pirates' live shot. The large models' pictures lie in
 thousands of scraps that fewer triangles would smear, so the small one gets a picture of its own, coloured from the large one's surface.
 
 ### Gear and colours

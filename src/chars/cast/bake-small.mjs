@@ -1,5 +1,5 @@
 // Small models of the rigged characters, for places with many people at once (docs/characters.md, "Small models"):
-//   node src/chars/cast/bake-small.mjs --modules <node_modules> [id ...]        no id: everyone in SMALL (rigged.js)
+//   node src/chars/cast/bake-small.mjs --modules <node_modules> [id ...]        no id: everyone in SMALL and SMALL_TOO (rigged.js)
 // Takes models/<id>/<id>-tex.glb and writes models/<id>/<id>-small.glb: the same shape and place with about 12000 triangles and a
 // picture of 1024 pixels, a tenth of the download. The large models' pictures lie in thousands of scraps, which fewer triangles would
 // smear, so the small one gets a picture of its own, coloured from the large one's surface. No bones in it: buildTextured ties it to the skeleton like the large one.
@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { RIGGED, SMALL } from './rigged.js';
+import { RIGGED, SMALL, SMALL_TOO } from './rigged.js';
 
 const FACES = 12000, PIXELS = 1024;
 const args = process.argv.slice(2), m = args.indexOf('--modules'), NM = m < 0 ? null : args.splice(m, 2)[1];
@@ -20,7 +20,7 @@ await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-for (const id of args.length ? args : SMALL) {
+for (const id of args.length ? args : [...SMALL, ...SMALL_TOO]) {
   const dir = join(fileURLToPath(new URL('./models/', import.meta.url)), id), d = await io.read(join(dir, RIGGED[id].texture)), out = join(dir, `${id}-small.glb`);
   await d.transform(dequantize()); const prims = d.getRoot().listMeshes().flatMap((x) => x.listPrimitives()), p = prims[0]; if (prims.length !== 1) throw new Error(`${id}: ${prims.length} meshes, made for one`);
   const P = new Float32Array(p.getAttribute('POSITION').getArray()), N = new Float32Array(p.getAttribute('NORMAL').getArray()), U = new Float32Array(p.getAttribute('TEXCOORD_0').getArray()), I = new Uint32Array(p.getIndices().getArray()), mat = p.getMaterial(), pic = mat.getBaseColorTexture();

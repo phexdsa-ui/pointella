@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live shot · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* The live shot (docs/story-scene.md, "A shot like the film's"): one picture of the pirates' storyboard, drawn live. */
+#blend { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#blend.on { opacity: 1; }
+.say { position: absolute; left: 0; right: 0; bottom: 5%; z-index: 2; text-align: center; padding: 0 20px; font-size: 17px; line-height: 1.35; text-shadow: 0 1px 6px #000, 0 0 2px #000; pointer-events: none; min-height: 1.4em; }
+body.bare .vw-dock { display: none; }
+#fps { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-stage" id="stage">
+    <canvas id="view"></canvas><img id="blend" alt="The same picture made in Blender">
+    <div class="say" id="say"></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock">
+    <p class="vw-credit" id="fps">Live</p>
+    <div class="vw-keys">
+      <button class="pt-key" id="talk" data-ic="chat" aria-pressed="false"><span>Talk</span></button>
+      <button class="pt-key on" id="look" data-ic="glow" aria-pressed="true"><span>Film look</span></button>
+      <button class="pt-key" id="compare" data-ic="textured" aria-pressed="false"><span>Blender</span></button>
+      <button class="pt-key" id="full" data-ic="full"><span>Full</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// ?film=0 without the film look; ?px=<n> pixels fixed; ?t=<seconds> stands still there (pictures, tests). Tests read window.__shot.
+import { createPirates } from '../src/story/pirates.js';
+import { PIRATE_LINES } from '../src/story/pirate-lines.js';
+import { createTalker, moodOf } from '../src/chars/talk.js';
+import { createVoice } from '../src/chars/voice.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
+import { dressKeys, lit } from '../ui/viewer.js';
+import { fullKey } from '../games/lms/fullscreen.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), LINE = PIRATE_LINES.grimm[0], TYPE = 15; // letters a second without a voice
+const state = window.__shot = { ready: false, error: null, frames: 0, talking: false, fps: 0, params: null, compare: false };
+const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 }), talker = createTalker({ seed: 3 }), voice = state.voice = createVoice();
+let shot = null, line = null, since = 0, count = 0, from = 0;
+const stage = state.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, // the film draws into a picture of its own, that one has smooth edges
+  onSize: (w, h) => { if (shot) { shot.place(w, h); shot.film.draw(); } }, // a new size empties the canvas: drawn again at once, no black frame
+  onFrame: frame, onBack: () => shot?.again() });
+
+function frame(now, gap) {
+  if (!shot) return;
+  stage.judge(gap); // before the drawing: fewer pixels empty the canvas
+  const dt = Math.min(0.1, gap / 1000); since += dt;
+  let level = null, mouth = null, at = 0;
+  if (state.talking) {
+    at = line ? line.said() * LINE.length : since * TYPE; if (line) { level = line.level(); mouth = line.mouth(); }
+    if (line ? line.done() : at > LINE.length + TYPE * 0.6) hush(); else $('say').textContent = LINE.slice(0, Math.ceil(at));
+  }
+  state.params = talker.update(dt, { talking: state.talking && at < LINE.length, text: LINE, at, level, mouth, mood: state.talking ? moodOf(LINE) : 'anger', tune: RIGGED.grimm.tune });
+  shot.update(dt, state.params, state.talking); shot.film.draw(); state.frames++;
+  count++; if (now - from > 1000) { state.fps = Math.round(count * 1000 / (now - from)); from = now; count = 0; $('fps').textContent = `Live · ${state.fps} pictures a second · ${$('view').width} × ${$('view').height}`; }
+}
+function hush() { voice.stop(); line = null; state.talking = false; lit($('talk'), false); setTimeout(() => { if (!state.talking) $('say').textContent = ''; }, 1400); }
+$('talk').onclick = async () => {
+  if (state.talking) { hush(); $('say').textContent = ''; return; }
+  setCompare(false); lit($('talk'), true); voice.unlock();
+  const got = await Promise.race([voice.play('grimm', LINE), new Promise((r) => setTimeout(() => r(null), 4000))]);
+  if (!got) voice.stop(); line = got; since = 0; state.talking = true;
+};
+$('look').onclick = () => { if (!shot) return; setCompare(false); shot.film.on = !shot.film.on; lit($('look'), shot.film.on); };
+function setCompare(on) { state.compare = on; if (on && !$('blend').src) $('blend').src = '../docs/mocks/story/grimm-blender.jpg'; $('blend').classList.toggle('on', on); lit($('compare'), on); }
+$('compare').onclick = () => setCompare(!state.compare);
+{ // a finger leans the camera to the side; let go, it comes back
+  let a = null; const c = $('view');
+  c.addEventListener('pointerdown', (e) => { a = [e.clientX, e.clientY]; try { c.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } });
+  c.addEventListener('pointermove', (e) => { if (a && shot) shot.turn = [Math.max(-1, Math.min(1, (a[0] - e.clientX) / 160)), Math.max(-1, Math.min(1, (e.clientY - a[1]) / 160))]; });
+  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { a = null; if (shot) shot.turn = [0, 0]; });
+}
+dressKeys(document); fullKey($('full'), 'on');
+stage.fit();
+try {
+  const made = await createPirates(stage, { step }); made.place(stage.width, stage.height); if (q.get('film') === '0') { made.film.on = false; lit($('look'), false); }
+  if (q.has('t')) { made.update(+q.get('t')); made.still = true; }
+  shot = state.shot = made; state.ready = true; $('load').hidden = true; from = performance.now(); if (!q.has('t')) stage.start(); else { made.update(0, talker.update(0.016, { mood: 'anger', tune: RIGGED.grimm.tune })); made.film.draw(); }
+} catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not load the shot: ${state.error}`; $('msg').classList.add('bad'); throw e; }
+</script>
+</body>
+</html>

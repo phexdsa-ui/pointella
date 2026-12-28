@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): not tried on a phone: how many pictures a second, does it stay smooth?
+  Confirm the choices: the light, the line and how Grimm says it, one lamp that flickers.
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
   Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.

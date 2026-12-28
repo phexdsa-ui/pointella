@@ -55,11 +55,13 @@ export const RIGGED = {
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
 // (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
+// SMALL_TOO: a small model as well, but not of the crew: the two who stand behind Grimm in the live shot (src/story/pirates.js).
 export const SMALL = ['captain', 'mechanic', 'raider', 'femme-fatale', 'warrior', 'delinda', 'punk-man', 'punk-woman', 'polar-bear', 'doge'];
+export const SMALL_TOO = ['echo', 'viktor'];
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
 export const filesOf = (id, base = '../') => {
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
-  return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
+  return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };

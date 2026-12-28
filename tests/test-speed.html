@@ -49,6 +49,7 @@ const OPEN = {
   talk: ['talk.html?who=mechanic&view=textured&talk=1&voice=0', (w) => w.__talk.ready && w.__talk.textured],
   fight: ['fight.html?', (w) => !w.__fight.loading && w.__fight.frames > 3],
   scene: ['scene.html?seed=3&ships=3&full=0&voice=0&fs=0&left=mechanic&right=captain', (w) => w.__scene.ready && w.__scene.frames > 3 && w.__scene.people.left?.frames > 3 && w.__scene.people.right?.frames > 3],
+  pirates: ['pirates.html?', (w) => w.__shot.ready && w.__shot.frames > 3],
   dice: ['dice.html?', (w) => w.__diceReady && w.__dice, async (w) => { w.__dice.play('s1'); await wait(500); tap(w.document.getElementById('roll'), { win: w }); await until(() => w.__dice.state().rolling, 5000); }],
 };
 const done = keepStorage(); for (const k of ['dicetable:v2', 'dicetable:best']) localStorage.removeItem(k); localStorage.setItem('dicetable:mute', '1');

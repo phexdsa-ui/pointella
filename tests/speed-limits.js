@@ -28,5 +28,6 @@ export const PAGES = [
   { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
   { id: 'scene', calls: 7, triangles: 688, points: 59.4, sent: 0, memory: 175, code: 1.8 },
+  { id: 'pirates', calls: 24, triangles: 705, points: 0.1, sent: 12.4, memory: 107, code: 1.5 }, // Grimm twice, once for his own shadow; what the film look draws into
   { id: 'dice', calls: 74, triangles: 12, points: 0, sent: 44.8, memory: 32, code: 2.7 },
 ];
