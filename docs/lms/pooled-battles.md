@@ -50,13 +50,39 @@ With Today that is everything; with Pools it is who goes home and each fleet's s
 but the simulator has none.
 
 180 battles by chance, two to four sides of 10 to 120 fleets, all fighting to the last ship: where today's rules have a clear winner (112) the pools
-have the same one in 105, with the ships left about 8 points apart and the time about 16%. In all 180 the winner is the same in 137; today's rules with
-another seed agree with themselves in 146. Close fights can go the other way.
+have the same one in 86, with the ships left about 22 points apart and the time about 36%. In all 180 the winner is the same in 108; today's rules with
+another seed agree with themselves in 146. With today's targeting in the pools it was 105, 8 points, 16% and 137: the difference is the rule in the
+next section, wanted, not the pools' maths. Close fights can go the other way.
 
 **Home at half made it worse** (**Phex**, 2026-12-27, with a picture of 4 x 300 where only Wards were left: "not sure if that is right"). All fleets of a type
 left almost together, in the pools the Lances just before the Darts, and then Wards shot at Wards for two more minutes: 187 s against today's 79. With the
 rule turned off (**Phex**: "deactivate it (set to 0)", [rules.md](rules.md)) all three types fight on for about two minutes in both, and the pools follow
 today's rules to the end: 540 s against 490 at 10x hit points.
+
+## Who is shot at: by the hit points left
+
+**Phex** (2026-12-28), with a picture of 4 x 300, no Darts left and about 800 other ships on every side: "darts still die early". Today a type puts all its
+fire on the type it beats, however few of those are left, so the Wards of three sides shot at the last Darts, which also have the fewest hit points.
+Not the ship numbers: with 20 or 40 Darts a fleet (each worth half) they were gone after the same 35 s.
+
+**Phex's rule**, in the pools since then: "each one targets related to hitpoints left split among all types", "if there are 4k hitpoints [Darts], 4k hitpoints
+lances and 2k hitpoints wards they get hit 40% 40% 20%". Every pool splits its fire over all enemy pools by the hit points they have left (`life`:
+without shields and armour, those only make the fire hurt less). The counters stay: who is hit by the type that beats it is hurt more.
+
+4 x 300 at 3x hit points (even sides, two seeds):
+
+| | Darts at half / gone | Lances | Wards | Over |
+| --- | --- | --- | --- | --- |
+| Today's targeting | 13 s / 34 s | 12 s / at the end | 23 s / 87 s | 161 s |
+| By hit points left | 22 s / the last minute | 18 s / the last minute | 21 s / at the end | 338 and 361 s |
+
+What it changes besides:
+
+- **The end is longer** when all sides are even: at 73 s a tenth of the ships is left, the rest melts away slowly. Uneven fights (30 against 24) take 30 s instead of 23.
+- **Lances alone beat a mixed side** of as many fleets now (about 20% left); by today's rules they lose. They have the highest attack, and a mix no longer
+  sends all its Darts' fire at them. One type against another is as before: Darts beat Lances, Lances Wards, Wards Darts.
+
+By today's rules, and so in the game, the Darts are gone after 39 s of 125: changing that is a rules change, for Phex to decide.
 
 ## Coming and going
 
@@ -65,8 +91,7 @@ turned into its final numbers once, with what the account brings, and who retrea
 
 ## Where it differs
 
-- **Who is shot at.** Today all of a side and type shoot at the enemy's biggest fleet, so an enemy's fleets come level. In a pool they are level
-  anyway; between pools, the one with the healthier fleets draws most of the fire (its mean health to the 16th).
+- **Who is shot at.** Today all of a side and type shoot at the biggest enemy fleet of the type they beat. In the pools the fire is split by hit points left.
 - **No luck.** When an effect comes is averaged out, so equal sides would be gone in the same tick. Which fleet loses its last ship first is by the
   fight's seed. Should fleets go home early again (`RULES.defeatAt`), each does it up to 10 points of its health before or after that.
 - **Whole ships.** All of a pool are equally healthy; rounded alike, a hundred fleets would lose a ship in the same moment, and the counters and

@@ -42,7 +42,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Joining late in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone; how many come, when, and how many leave early are choices for Phex.
 - The gap simulator (**Phex**, 2026-12-27: "Gap Simulator on the list"): how many less developed players it takes to beat a highly developed one. Not started; it can use the account bonuses of "Joining late".
 - Your fleets at the side in the battle simulator ([lms/battles.md](lms/battles.md)): not tried on a phone.
-- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: who draws the fire, what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
+- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: whether the game splits its fire by the hit points left too (Phex's rule, in the pools only so far; even fights end slowly, Lances alone beat a mix), what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
