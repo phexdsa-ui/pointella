@@ -53,7 +53,7 @@
 // from=galaxy: out of the galaxy as it stands in the Galaxy designer on this device; tests read
 // window.__systems. A changed system is kept on this device until Reset. Nothing here changes the game.
 import * as THREE from 'three';
-import { LAIRS, LIMITS, LOOKS, R, THINGS, changed, changesOf, briefFor, checkSystem, fixed, freeId, markedBy, nameOf, partOf, placesAt, planetOf, readAnswer, roomFor, sunOf, systemFrom, tidySystem, without } from './lms/system-design.js';
+import { BELTS, BELT_FORM, COMETS, COMET_FORM, LAIRS, LIMITS, LOOKS, R, THINGS, beltOf, beltSpan, changed, changesOf, briefFor, checkSystem, cometOf, cometTo, fixed, freeId, markedBy, nameOf, partOf, placesAt, planetOf, readAnswer, roomFor, sunOf, systemFrom, tidySystem, without } from './lms/system-design.js';
 import { STARS, buildGalaxy } from './lms/galaxy.js';
 import { shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
 import { TEAMS } from './lms/rules.js';
@@ -63,7 +63,7 @@ import { dotIcon, drawIcon } from './lms/icons.js';
 import { createSpace } from './lms/system-space.js';
 import { open as openFile, slug, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
-import { createOrbit } from '../src/engine/orbit.js';
+import { createMapView } from '../src/engine/map-view.js';
 import { createLoader } from '../src/engine/loader.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
@@ -88,13 +88,10 @@ const bySeed = (seed) => gal.systems.find((s) => s.added && s.seed === seed)?.id
 const engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), cam: new THREE.PerspectiveCamera(32, 1, 0.1, 400), pixels: q.get('px'), onFrame: (now, gap) => { if (state.ready) engine.judge(gap); draw(now, gap); },
   onSize: (w, h, px) => { space.scale(h * px); const k = Math.min(2, devicePixelRatio || 1); Object.assign($('marks'), { width: w * k, height: h * k }); marks.setTransform(k, 0, 0, k, 0, 0); } }), { cam } = engine;
 const marks = $('marks').getContext('2d'), world = new THREE.Group(), space = createSpace(world, { unit: U }); engine.scene.add(world);
-const orbit = state.orbit = createOrbit($('view'), { yaw: 0.35, pitch: 0.8, nearest: 0.05, farthest: 1.6, low: 0.12, high: 1.52 });
-const look = new THREE.Vector3(), seen = new THREE.Vector3(), v = new THREE.Vector3(), ray = new THREE.Raycaster(), PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), side = new THREE.Vector3(), above = new THREE.Vector3();
-orbit.onSlide = (dx, dy) => { const by = 2 * cam.position.length() * Math.tan(cam.fov * Math.PI / 360) / engine.height; cam.matrixWorld.extractBasis(side, above, v); above.y = 0; above.normalize(); look.addScaledVector(side, -dx * by).addScaledVector(above, dy * by / Math.max(0.3, Math.sin(orbit.pitch))); look.y = 0; if (look.length() > SIZE) look.setLength(SIZE); seen.copy(look); };
-orbit.onZoom = (k, x, y) => { if (!state.ready) return; const r = $('view').getBoundingClientRect(), p = toWorld(x - r.left, y - r.top); if (!p || Math.hypot(p.x, p.y) > R * 1.5) return; v.set(p.x * U, 0, p.y * U); look.sub(v).multiplyScalar(k).add(v); look.y = 0; if (orbit.zoom >= 1) look.set(0, 0, 0); if (look.length() > SIZE) look.setLength(SIZE); seen.copy(look); }; // what is under the finger or the mouse stays there
-function whole() { look.set(0, 0, 0); orbit.zoom = 1; orbit.pitch = 0.8; }
+const orbit = state.orbit = createMapView($('view'), { yaw: 0.35, pitch: 0.8, nearest: 0.03, farthest: 1.6, low: 0.12, high: 1.52, reach: SIZE }), { seen } = orbit, v = new THREE.Vector3(); // Phex: "same map navigation as in battlesim (maps like)"
+const whole = () => orbit.whole({ pitch: 0.8 });
 const toScreen = (p, y = 0) => { v.set(p.x * U - seen.x, y - seen.y, p.y * U - seen.z).project(cam); return { x: (v.x + 1) / 2 * engine.width, y: (1 - v.y) / 2 * engine.height, front: v.z < 1 }; };
-const toWorld = (x, y) => { ray.setFromCamera(new THREE.Vector2(x / engine.width * 2 - 1, 1 - y / engine.height * 2), cam); PLANE.constant = seen.y; const p = ray.ray.intersectPlane(PLANE, v); return p && { x: (p.x + seen.x) / U, y: (p.z + seen.z) / U }; };
+const toWorld = (x, y) => { const p = orbit.ground(x, y); return p && { x: p.x / U, y: p.z / U }; };
 const perUnit = () => engine.height / (2 * Math.tan(cam.fov * Math.PI / 360) * cam.position.length()) * U; // px a world unit takes in the middle of the picture
 const wayOf = (p) => ({ orb: Math.hypot(p.x, p.y) / R, turn: Math.atan2(p.y, p.x) / TAU }), start = (turn, lap) => { const a = turn - (lap ? state.T / (lap * 60) : 0); return a - Math.floor(a); };
 
@@ -105,7 +102,7 @@ function lay() {
   const put = (id, type, p, r) => { const s = toScreen(p); at[id] = { ...s, r }; out.push({ id, type, front: s.front, x: s.x, y: s.y, r }); };
   put('sun', 'sun', places.sun, places.sun.r * per);
   for (const p of d.planets) { const k = space.grow(p.r, per), c = places[p.id]; put(p.id, 'planet', c, p.r * k * per); for (const m of p.moons) { const o = places[m.id]; put(m.id, 'moon', { x: c.x + (o.x - c.x) * k, y: c.y + (o.y - c.y) * k }, Math.max(1.5, m.r * k * per)); } }
-  put('comet', 'comet', places.comet, 4);
+  put('comet', 'comet', places.comet, Math.max(4, places.comet.r * space.grow(places.comet.r, per) * per * 1.6));
   for (const t of d.things) if (at[t.on]) on.set(t.on, [...(on.get(t.on) ?? []), t]); else put(t.id, 'thing', places[t.id], ICON / 2);
   for (const [id, l] of on) l.forEach((t, i) => { const b = at[id], a = -Math.PI / 2 + (i - (l.length - 1) / 2) * Math.min(22 / (b.r + 13), TAU / l.length), far = b.r + 13; out.push({ id: t.id, type: 'thing', front: b.front, x: b.x + Math.cos(a) * far, y: b.y + Math.sin(a) * far, r: ICON / 2, from: id }); });
   spots = out;
@@ -115,7 +112,7 @@ state.where = (id) => { const s = spotOf(id), r = $('view').getBoundingClientRec
 function hit(x, y, bodies = false) { // what is under a finger: things first, they are small
   let best = null; for (const s of spots) { if (!s.front) continue; if (bodies && s.type !== 'planet' && s.type !== 'moon' && s.type !== 'comet') continue; const far = Math.hypot(s.x - x, s.y - y) - (s.type === 'thing' ? 0 : s.r), reach = bodies ? 30 : s.type === 'thing' ? 17 : 14; if (far < reach && (!best || far - (s.type === 'thing' ? 3 : 0) < best.far)) best = { id: s.id, far: far - (s.type === 'thing' ? 3 : 0) }; }
   if (best || bodies) return best?.id ?? null; const p = toWorld(x, y); if (!p) return null; const w = Math.atan2(p.y, p.x);
-  for (const b of state.design.belts) { const s = toScreen({ x: Math.cos(w) * b.orb * R, y: Math.sin(w) * b.orb * R }); if (Math.hypot(s.x - x, s.y - y) < Math.max(14, 200 * perUnit())) return b.id; } return null;
+  const far = Math.hypot(p.x, p.y); for (const [i, b] of state.design.belts.entries()) { const s = toScreen({ x: Math.cos(w) * b.orb * R, y: Math.sin(w) * b.orb * R }), [lo, hi] = beltSpan(b, i); if (Math.hypot(s.x - x, s.y - y) < 14 || (far > lo && far < hi)) return b.id; } return null;
 }
 
 // ---- changes, kept on the device as the file they would be saved as
@@ -135,8 +132,8 @@ const trouble = (id) => state.found.find((f) => f.at === id && !/AI/.test(f.what
 let hand = null; const here = (e) => { const r = $('view').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, editing = () => ['build', 'add', 'plan'].includes(state.tab);
 $('stage').addEventListener('pointerdown', (e) => {
   if (e.target !== $('view') || !state.ready || !editing()) return; if (hand) { if (hand.carry && hand.moved) e.stopPropagation(); else hand = null; return; } // a second finger: both move and zoom the picture
-  const [x, y] = here(e), id = hit(x, y), w = part(); hand = { id: e.pointerId, x, y, what: id, moved: false, carry: !!state.sel && id === state.sel && !!w && !['sun', 'comet'].includes(w.type) }; if (state.tab === 'plan' && !hand.carry) e.stopPropagation();
-  if (hand.carry) { hand.was = now(); try { $('view').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } }
+  const [x, y] = here(e), id = hit(x, y), w = part(); hand = { id: e.pointerId, x, y, what: id, moved: false, carry: !!state.sel && id === state.sel && !!w && w.type !== 'sun' }; if (state.tab === 'plan' && !hand.carry) e.stopPropagation();
+  if (hand.carry) { hand.was = now(); hand.edge = w.type === 'belt' && edgeAt(w, x, y); try { $('view').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } }
 }, true);
 $('stage').addEventListener('pointermove', (e) => {
   if (hand?.id !== e.pointerId) return; const [x, y] = here(e); if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) > 6) hand.moved = true; if (!hand.carry) return; e.stopPropagation(); if (hand.moved) carry(x, y);
@@ -148,22 +145,24 @@ for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(en
 }, true);
 function carry(x, y) {
   const w = part(), p = toWorld(x, y); if (!p) return; const { orb, turn } = wayOf(p);
-  if (w.type === 'planet') change({ orb, at: start(turn, w.o.lap) }, true); else if (w.type === 'belt') change({ orb }, true);
+  if (w.type === 'planet') change({ orb, at: start(turn, w.o.lap) }, true); else if (w.type === 'comet') change(cometTo(w.o, p, state.T), true); else if (w.type === 'belt') change(hand?.edge ? { wide: Math.abs(orb - w.o.orb) * 2 * R / (beltSpan({ orb: 0 }, w.main ? 0 : 1)[1] * 2) } : { orb }, true);
   else if (w.type === 'moon') { const c = places[w.p.id], k = space.grow(w.p.r, perUnit()), m = { x: (p.x - c.x) / k, y: (p.y - c.y) / k }; change({ d: Math.hypot(m.x, m.y), at: start(Math.atan2(m.y, m.x) / TAU, w.o.lap) }, true); }
   else setDesign({ ...state.design, things: state.design.things.map((t) => (t === w.o ? { id: t.id, what: t.what, ...(t.story && { story: t.story }), by: 'person', ...seat(x, y, p) } : t)) }, { live: true });
   const bad = trouble(state.sel); tip(bad?.what ?? whereIs(state.sel), !!bad);
 }
+// a belt in hand is grabbed at its edge: that makes it wider or narrower. Only near enough that the edge is a finger away from its middle
+function edgeAt(w, x, y) { const p = toWorld(x, y); if (!p) return false; const [lo, hi] = beltSpan(w.o, w.main ? 0 : 1), half = (hi - lo) / 2; return half * perUnit() > 24 && Math.abs(Math.hypot(p.x, p.y) - w.o.orb * R) > half * 0.6; }
 function seat(x, y, p) { // where a thing let go here sits: on a body, in the main belt's corridor, or out in the open
   const on = hit(x, y, true); if (on) { state.spot = { id: on }; return { on }; } const { orb, turn } = wayOf(p), b = state.design.belts[0]; state.spot = { p };
   return Math.abs(orb - b.orb) < 0.03 ? { on: 'belt', at: start(turn, 120) } : { on: 'open', orb, at: start(turn, 0) };
 }
-function hold(id) { state.sel = id; if (state.tab !== 'build') setTab('build'); setRing(id === 'comet' ? null : 'tools'); space.hold(id); bring(id); say(id); }
-function bring(id) { lay(); const s = spotOf(id), p = places[spots.find((x) => x.id === id)?.from ?? id]; if (!s || !p || (s.front && s.x > 20 && s.y > 60 && s.x < engine.width - 20 && s.y < engine.height - 110)) return; look.set(p.x * U, 0, p.y * U); } // what is out of the picture comes into it
-function say(id) { if (!id) return tip(); const w = partOf(state.design, id), bad = trouble(id); tip(bad?.what ?? w?.o?.story ?? (w?.type === 'thing' ? `${THINGS[w.o.what].title}: ${THINGS[w.o.what].about}. ${whereIs(id)}` : whereIs(id)), !!bad); }
+function hold(id) { state.sel = id; if (state.tab !== 'build') setTab('build'); setRing('tools'); space.hold(id); bring(id); say(id); }
+function bring(id) { lay(); const s = spotOf(id), p = places[spots.find((x) => x.id === id)?.from ?? id]; if (!s || !p || (s.front && s.x > 20 && s.y > 60 && s.x < engine.width - 20 && s.y < engine.height - 110)) return; orbit.go(p.x * U, p.y * U); } // what is out of the picture comes into it
+function say(id) { if (!id) return tip(); const w = partOf(state.design, id), bad = trouble(id); tip(bad?.what ?? w?.o?.story ?? state.design.stories[id] ?? (w?.type === 'thing' ? `${THINGS[w.o.what].title}: ${THINGS[w.o.what].about}. ${whereIs(id)}` : whereIs(id)), !!bad); }
 const TIMES = (min) => (Math.abs(min) >= 90 ? `${(Math.abs(min) / 60).toFixed(1)} h` : `${Math.abs(min).toFixed(Math.abs(min) < 10 ? 1 : 0)} min`), share = (x) => `${Math.round(x * 100)}%`;
 function whereIs(id) {
-  const w = partOf(state.design, id), o = w?.o; if (!w) return ''; if (w.type === 'sun') return `${STARS[state.design.star.kind].name}: everything goes round it`; if (w.type === 'comet') return 'The comet goes its own way: a long loop, 40 minutes a round';
-  if (w.type === 'planet') return `${LOOKS[o.look]}, ${share(o.orb)} of the way out, a round takes ${TIMES(o.lap)}`; if (w.type === 'moon') return `${nameOf(state.design, id)}, a round takes ${TIMES(o.lap)}`; if (w.type === 'belt') return w.main ? 'Two bands of rocks with gaps, and a way between them' : 'A ring of loose rocks';
+  const w = partOf(state.design, id), o = w?.o; if (!w) return ''; if (w.type === 'sun') return `${STARS[state.design.star.kind].name}: everything goes round it`; if (w.type === 'comet') { const c = cometOf(o); return `${COMETS[c.kind]} on a way of its own: out to ${share(c.a * (1 + c.e))}, in to ${share(c.a * (1 - c.e))}, a round takes ${TIMES(c.lap)}`; }
+  if (w.type === 'planet') return `${LOOKS[o.look]}, ${share(o.orb)} of the way out, a round takes ${TIMES(o.lap)}`; if (w.type === 'moon') return `${nameOf(state.design, id)}, a round takes ${TIMES(o.lap)}`; if (w.type === 'belt') return w.main ? `${BELTS[beltOf(o, true).kind]}: two bands with gaps, and a way between them` : `${BELTS[beltOf(o).kind]}: a loose ring, ${share(o.orb)} of the way out`;
   return o.on === 'belt' ? 'In the main belt, it turns with the rocks' : o.on === 'open' ? 'Out in the open, it stays where it is' : `At ${nameOf(state.design, o.on)}`;
 }
 
@@ -172,19 +171,39 @@ const soft = (g, S) => { const f = g.createRadialGradient(S / 2, S / 2, S * 0.3,
 function picture(c, what, S = 184) {
   c.width = c.height = S; const g = c.getContext('2d'), m = S / 2, [kind, id] = what.split(' ');
   if (kind === 'star') drawSun(g, m, m, S * (id === 'twin' ? 0.2 : id === 'hole' ? 0.15 : 0.24), 3, id), soft(g, S); else if (kind === 'world') drawPlanet(g, m, m, S * (id.endsWith('+') ? 0.24 : 0.34), 2, id.replace('+', ''), -0.7, -0.6, { ringed: id.endsWith('+') });
-  else if (kind === 'moon') drawPlanet(g, m, m, S * 0.17, 2, id, -0.7, -0.6); else if (LAIRS.includes(id)) drawMonster(g, id, m, m, S * 0.15, 2.2, m, S); else drawIcon(g, id === 'belt' ? 'belt' : THINGS[id]?.icon ?? id, m, m, S * 0.62, 1);
+  else if (kind === 'moon') drawPlanet(g, m, m, S * 0.17, 2, id, -0.7, -0.6); else if (LAIRS.includes(id)) drawMonster(g, id, m, m, S * 0.15, 2.2, m, S); else if (kind === 'belt') beltPicture(g, S, id); else if (kind === 'comet') cometPicture(g, S, id); else drawIcon(g, id === 'belt' ? 'belt' : THINGS[id]?.icon ?? id, m, m, S * 0.62, 1);
 }
-const pictureOf = (id) => { const w = partOf(state.design, id); return w.type === 'sun' ? `star ${state.design.star.kind}` : w.type === 'planet' ? `world ${w.o.look}${w.o.ringed ? '+' : ''}` : w.type === 'moon' ? `moon ${w.o.look}` : w.type === 'belt' ? 'icon belt' : w.type === 'comet' ? 'icon orbit' : `thing ${w.o.what}`; };
+// a piece of a belt, and a comet, in the colours the picture gives them
+const css3 = (c, a = 1) => `rgba(${c.map((x) => Math.round(x * 255)).join()},${a})`, chance = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function lump(g, x, y, r, L, i) { // one rock: its shape, lit from the upper left, with dots on it
+  const long = L.n === 3, hull = L.n === 5, n = long ? 4 : hull ? 4 : 8, a0 = chance(i) * TAU, at = (k) => { const a = a0 + k / n * TAU, q = long ? (k % 2 ? 0.5 : 1.45) : hull ? (k % 2 ? 1.25 : 0.8) : 0.78 + chance(i * 7 + k) * 0.42; return [x + Math.cos(a) * r * q, y + Math.sin(a) * r * q]; };
+  g.beginPath(); for (let k = 0; k < n; k++) g.lineTo(...at(k)); g.closePath(); const f = g.createRadialGradient(x - r * 0.5, y - r * 0.6, r * 0.1, x, y, r * 1.35); f.addColorStop(0, css3(L.n === 4 ? L.a.map((c) => c * 1.7) : L.b)); f.addColorStop(0.45, css3(L.a)); f.addColorStop(1, css3(L.a.map((c) => c * 0.22))); g.fillStyle = f; g.fill();
+  g.save(); g.clip(); g.fillStyle = css3(L.b, L.n === 4 ? 0.95 : 0.4); if (r > 5) for (let k = 0; k < r * 1.6; k++) { g.beginPath(); g.arc(x + (chance(i + k * 3) * 2 - 1) * r, y + (chance(i + k * 5) * 2 - 1) * r, r * 0.07, 0, 7); g.fill(); } g.restore();
+}
+function beltPicture(g, S, id) {
+  const L = space.beltLook(id), cx = S * 0.5, cy = S * 1.12, far = S * 0.72, spot = (i, wide) => { const a = -Math.PI / 2 + (chance(i * 3) - 0.5) * 1.75, d = far + (chance(i * 5) + chance(i * 9) - 1) * S * wide; return [cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.92]; }; g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) { const [x, y] = spot(i, 0.12), r = S * 0.17, f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, css3(L.haze, 0.09 * Math.min(1.6, L.more[1]))); f.addColorStop(1, css3(L.haze, 0)); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 190 * L.more[1]; i++) { const [x, y] = spot(i + 40, 0.24); g.fillStyle = css3(i % 5 ? L.haze : L.b, 0.35 + chance(i) * 0.5); g.beginPath(); g.arc(x, y, S * 0.004 + chance(i * 2) * S * 0.007, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 46 * L.more[0]; i++) { const [x, y] = spot(i + 300, 0.2); lump(g, x, y, S * (i < 30 * L.more[0] ? 0.012 + chance(i) * 0.014 : 0.035 + chance(i * 4) * 0.045), L, i + 11); }
+}
+function cometPicture(g, S, id) {
+  const L = space.cometLook(id), solid = L.tail[0] < 0.1, x0 = S * (solid ? 0.45 : 0.3), y0 = S * (solid ? 0.55 : 0.68); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 520; i++) { const gas = i % 2, t = chance(i * 3), much = L.tail[gas ? 0 : 1]; if (chance(i * 13) > much) continue; const a = (gas ? -0.86 : -0.62 + t * 0.34), w = (chance(i * 7) - 0.5) * S * (0.07 + t * (gas ? 0.08 : 0.24)), l = t * S * 0.78; g.fillStyle = css3(gas ? L.gas : L.dust, (1 - t) * 0.75); g.beginPath(); g.arc(x0 + Math.cos(a) * l - Math.sin(a) * w, y0 + Math.sin(a) * l + Math.cos(a) * w, S * (0.006 + chance(i) * 0.01), 0, 7); g.fill(); }
+  if (!solid) { const f = g.createRadialGradient(x0, y0, 0, x0, y0, S * 0.24); f.addColorStop(0, css3(L.gas, 0.8)); f.addColorStop(1, css3(L.gas, 0)); g.fillStyle = f; g.fillRect(0, 0, S, S); } g.globalCompositeOperation = 'source-over';
+  if (id === 'twin') for (const [x, y, r] of [[0, 0, 0.09], [0.13, 0.07, 0.055], [-0.06, 0.13, 0.045]]) lump(g, x0 + x * S, y0 + y * S, r * S, L, 5 + x * 90); else lump(g, x0, y0, S * (solid ? 0.27 : 0.11), L, 5);
+}
+const pictureOf = (id) => { const w = partOf(state.design, id); return w.type === 'sun' ? `star ${state.design.star.kind}` : w.type === 'planet' ? `world ${w.o.look}${w.o.ringed ? '+' : ''}` : w.type === 'moon' ? `moon ${w.o.look}` : w.type === 'belt' ? `belt ${w.o.kind ?? 'stone'}` : w.type === 'comet' ? `comet ${w.o.kind ?? 'ice'}` : `thing ${w.o.what}`; };
 
 // ---- the shelf
-const KINDS = { worlds: ['Worlds', 'world mint'], space: ['Space', 'icon belt'], res: ['Mines', 'thing ore'], lair: ['Lairs', 'thing kraken'], place: ['Places', 'thing ruin'] };
-const KIT = { ...Object.fromEntries(Object.entries(LOOKS).map(([id, title]) => [`world ${id}`, { kind: 'worlds', title }])), 'moon ink': { kind: 'space', title: 'Moon', note: 'round a planet' }, 'icon belt': { kind: 'space', title: 'Loose belt', note: 'a ring of rocks' }, 'icon nebula': { kind: 'space', title: 'Nebula', note: 'a cloud over it' },
+const KINDS = { worlds: ['Worlds', 'world mint'], space: ['Space', 'belt stone'], res: ['Mines', 'thing ore'], lair: ['Lairs', 'thing kraken'], place: ['Places', 'thing ruin'] };
+const KIT = { ...Object.fromEntries(Object.entries(LOOKS).map(([id, title]) => [`world ${id}`, { kind: 'worlds', title }])), 'moon ink': { kind: 'space', title: 'Moon', note: 'round a planet' },
+  ...Object.fromEntries(Object.entries(BELTS).map(([id, name]) => [`belt ${id}`, { kind: 'belt', title: `${name} belt` }])), 'icon nebula': { kind: 'space', title: 'Nebula', note: 'a cloud over it' }, ...Object.fromEntries(Object.entries(COMETS).map(([id, title]) => [`comet ${id}`, { kind: 'comet', title }])),
   ...Object.fromEntries(Object.entries(THINGS).map(([id, t]) => [`thing ${id}`, { kind: t.kind === 'find' ? 'place' : t.kind, title: t.title }])), ...Object.fromEntries(Object.entries(STARS).map(([id, s]) => [`star ${id}`, { kind: 'star', title: s.name }])) };
 const LIKES = { planet: 'at a planet', moon: 'at a moon', ringed: 'at a ring', belt: 'in the belt', sun: 'near the star', open: 'in the open', comet: 'on the comet' };
 const add = (d, l, o) => ({ ...d, [l]: [...d[l], { ...o, by: 'person' }] });
 function put(id, at = null) { // at: where it was let go: { x, y } on the screen
   if (!state.ready) return; const [kind, what] = id.split(' '), d = state.design, p = at && toWorld(at.x, at.y), w = part();
-  if (state.swap && w) { remember(); state.swap = false; if (kind === 'star') change({ kind: what }); else if (kind === 'thing') change({ what }); else change({ look: what }); setTab('build'); setRing('tools'); return say(state.sel); }
+  if (state.swap && w) { remember(); state.swap = false; if (['star', 'belt', 'comet'].includes(kind)) change({ kind: what }); else if (kind === 'thing') change({ what }); else change({ look: what }); setTab('build'); setRing('tools'); return say(state.sel); }
   if (kind === 'icon' && what === 'nebula') { remember(); setDesign({ ...d, nebula: !d.nebula }); return tip(d.nebula ? 'The nebula is gone' : 'A nebula lies over the system'); }
   let n = null, nid = null;
   if (kind === 'world') {
@@ -193,8 +212,8 @@ function put(id, at = null) { // at: where it was let go: { x, y } on the screen
   } else if (kind === 'moon') {
     const on = at ? planetOf(d, hit(at.x, at.y, true)) : planetOf(d, state.sel) ?? [...d.planets].sort((a, b) => a.moons.length - b.moons.length || b.r - a.r)[0]; if (!on) return tip('A moon needs a planet', true); if (on.moons.length >= LIMITS.moons) return tip(`${on.name} has ${LIMITS.moons} moons already`, true);
     nid = freeId(d, `${on.id}m`); n = changed(d, on.id, { moons: [...on.moons, { id: nid, look: 'ink', r: 50, d: Math.min(LIMITS.d[1], Math.max(on.r * (on.ringed ? 1.9 : 1) + 130, ...on.moons.map((m) => m.d + m.r + 110))), at: on.moons.length * 0.38, lap: 3 + on.moons.length * 2.5, by: 'person' }] });
-  } else if (kind === 'icon') {
-    if (d.belts.length >= LIMITS.belts) return tip(`A system has at most ${LIMITS.belts} belts`, true); nid = freeId(d, 'b'); n = add(d, 'belts', { id: nid, orb: p ? wayOf(p).orb : roomFor(d, { id: '', r: 150, orb: 0.8, moons: [] }) ?? 0.93 });
+  } else if (kind === 'belt') {
+    if (d.belts.length >= LIMITS.belts) return tip(`A system has at most ${LIMITS.belts} belts`, true); nid = freeId(d, 'b'); n = add(d, 'belts', { id: nid, kind: what, orb: p ? wayOf(p).orb : roomFor(d, { id: '', r: 150, orb: 0.8, moons: [] }) ?? 0.93 });
   } else {
     if (d.things.length >= LIMITS.things) return tip(`A system has at most ${LIMITS.things} things`, true); nid = freeId(d, 't'); n = add(d, 'things', { id: nid, what, ...(p ? seat(at.x, at.y, p) : liked(d, what)) }); state.spot = null;
   }
@@ -211,10 +230,10 @@ function liked(d, what) { // where such a thing belongs, away from others of its
 }
 for (const [id, K] of Object.entries(KIT)) { const b = makeTile('tile', K.title, { kit: id }, () => { if (!lift.just) put(id); }); picture(b.firstChild, id); $('kit').append(b); }
 for (const [id, [name, pic]] of Object.entries(KINDS)) { const b = makeTile('', name, { kind: id }, () => { state.swap = false; setKind(id); }); b.lastChild.remove(); picture(b.firstChild, pic); $('kinds').append(b); }
-function setKind(id) { state.kind = id; for (const b of $('kinds').children) lit(b, b.dataset.kind === id); $('kinds').classList.toggle('only', state.swap); for (const b of $('kit').children) b.hidden = KIT[b.dataset.kit].kind !== id; $('kit').scrollLeft = 0; showKit(); }
+function setKind(id) { state.kind = id; for (const b of $('kinds').children) lit(b, b.dataset.kind === id); $('kinds').classList.toggle('only', state.swap); for (const b of $('kit').children) { const k = KIT[b.dataset.kit].kind; b.hidden = k !== id && !(id === 'space' && k === 'belt'); } $('kit').scrollLeft = 0; showKit(); }
 function showKit() {
-  const d = state.design; if (!d) return; for (const b of $('kit').children) { const [kind, what] = b.dataset.kit.split(' '), n = kind === 'world' ? d.planets.filter((p) => p.look === what).length : kind === 'moon' ? d.planets.reduce((s, p) => s + p.moons.length, 0) : kind === 'thing' ? d.things.filter((t) => t.what === what).length : 0;
-    b.lastChild.textContent = kind === 'star' ? '' : what === 'nebula' ? (d.nebula ? 'here' : 'not here') : n ? `${n} here` : KIT[b.dataset.kit].note ?? (kind === 'thing' ? LIKES[THINGS[what].likes] : 'none yet'); lit(b, what === 'nebula' ? d.nebula : state.swap && (pictureOf(state.sel).replace('+', '') === b.dataset.kit)); }
+  const d = state.design; if (!d) return; for (const b of $('kit').children) { const [kind, what] = b.dataset.kit.split(' '), n = kind === 'world' ? d.planets.filter((p) => p.look === what).length : kind === 'belt' ? d.belts.filter((b) => (b.kind ?? 'stone') === what).length : kind === 'moon' ? d.planets.reduce((s, p) => s + p.moons.length, 0) : kind === 'thing' ? d.things.filter((t) => t.what === what).length : 0;
+    b.lastChild.textContent = kind === 'star' || kind === 'comet' ? '' : what === 'nebula' ? (d.nebula ? 'here' : 'not here') : n ? `${n} here` : KIT[b.dataset.kit].note ?? (kind === 'thing' ? LIKES[THINGS[what].likes] : 'none yet'); lit(b, what === 'nebula' ? d.nebula : state.swap && (pictureOf(state.sel).replace('+', '') === b.dataset.kit)); }
 }
 const lift = createLift({ shelf: $('kit'), sheet: $('sheet'), ghost: $('ghost'), ready: () => state.ready && !state.swap, pick: (b) => b.dataset.kit, begin: (id, c) => picture(c, id),
   move(id, px, py) { const [x, y] = here({ clientX: px, clientY: py }), p = x > 0 && y > 0 && x < engine.width && y < engine.height && toWorld(x, y), good = !!p && Math.hypot(p.x, p.y) < R * 0.99; lift.at = { x, y }; state.spot = null; if (good && id.startsWith('thing')) { const s = seat(x, y, p); tip(s.on === 'open' ? `${KIT[id].title}: out in the open` : `${KIT[id].title}: ${s.on === 'belt' ? 'in the main belt' : `at ${nameOf(state.design, s.on)}`}`); } else if (good) state.spot = { p, way: !id.startsWith('moon') && id !== 'icon nebula' }; return good; },
@@ -226,25 +245,31 @@ const roundDial = { to: (o) => o.at, of: (f) => ({ at: Math.min(f, 0.99999) }), 
 const WAYS = { sun: { size: [['Size', 'range', { ...logDial('size', LIMITS.starSize), say: (o) => share(o.size) }]] },
   planet: { size: [['Size', 'range', { ...logDial('r', LIMITS.r), say: (o) => String(Math.round(o.r)) }]], way: [['Out', 'send', { ...lineDial('orb', LIMITS.orb), say: (o) => share(o.orb) }], ['Round', 'orbit', roundDial], ['Time', 'time', { ...logDial('lap', LIMITS.lap), say: (o) => TIMES(o.lap) }]] },
   moon: { size: [['Size', 'range', { ...logDial('r', LIMITS.moonR), say: (o) => String(Math.round(o.r)) }]], way: [['Out', 'send', { ...logDial('d', LIMITS.d), say: (o) => String(Math.round(o.d)) }], ['Round', 'orbit', roundDial], ['Time', 'time', { ...logDial('lap', LIMITS.moonLap), say: (o) => TIMES(o.lap) }]] },
-  belt: { way: [['Out', 'send', { ...lineDial('orb', LIMITS.orb), say: (o) => share(o.orb) }]] }, thing: { way: [['Out', 'send', { ...lineDial('orb', [0.02, 0.98]), say: (o) => share(o.orb) }], ['Round', 'orbit', roundDial]] } };
-const waysNow = () => { const w = part(), l = (w && WAYS[w.type]?.[state.ring]) ?? []; return w?.type === 'thing' && w.o.on === 'belt' ? l.slice(1) : l; }, way = () => waysNow()[state.way], held = () => part().o ?? state.design.star;
-const swapTo = (kind) => () => { setTab('add'); state.swap = true; setKind(kind); tip(kind === 'star' ? 'Tap the star it should be' : `Tap what takes the place of ${nameOf(state.design, state.sel)}`); };
+  belt: { way: [['Out', 'send', { ...lineDial('orb', LIMITS.orb), say: (o) => share(o.orb) }]],
+    shape: [['Width', 'range', { ...logDial('wide', BELT_FORM.wide), say: (o) => share(o.wide) }], ['Height', 'raise', { ...lineDial('high', BELT_FORM.high), say: (o) => share(o.high) }], ['Gaps', 'split', { to: (o) => o.gaps / 8, of: (f) => ({ gaps: Math.round(f * 8) }), say: (o) => String(o.gaps) }], ['Gap', 'reach', { ...logDial('gap', BELT_FORM.gap), say: (o) => share(o.gap) }], ['Lean', 'fall', { ...lineDial('lean', BELT_FORM.lean), say: (o) => `${o.lean.toFixed(1)}°` }], ['Toward', 'orbit', { to: (o) => o.to, of: (f) => ({ to: Math.min(f, 0.99999) }), say: (o) => `${Math.round(o.to * 360)}°` }]],
+    rocks: [['Amount', 'count', { ...logDial('full', BELT_FORM.full), say: (o) => share(o.full) }], ['Size', 'range', { ...logDial('size', BELT_FORM.size), say: (o) => share(o.size) }], ['Bunches', 'group', { ...lineDial('clump', BELT_FORM.clump), say: (o) => share(o.clump) }]] },
+  comet: { size: [['Size', 'range', { ...logDial('size', COMET_FORM.size), say: (o) => share(o.size) }], ['Tail', 'boost', { ...lineDial('tail', COMET_FORM.tail), say: (o) => share(o.tail) }]],
+    way: [['Out', 'send', { ...lineDial('a', COMET_FORM.a), say: (o) => share(o.a * (1 + o.e)) }], ['Egg', 'zone', { ...lineDial('e', COMET_FORM.e), say: (o) => share(o.e) }], ['Turn', 'turn', { to: (o) => o.turn, of: (f) => ({ turn: Math.min(f, 0.99999) }), say: (o) => `${Math.round(o.turn * 360)}°` }], ['Round', 'orbit', roundDial], ['Time', 'time', { ...logDial('lap', COMET_FORM.lap), say: (o) => TIMES(o.lap) }]] },
+  thing: { way: [['Out', 'send', { ...lineDial('orb', [0.02, 0.98]), say: (o) => share(o.orb) }], ['Round', 'orbit', roundDial]] } };
+const waysNow = () => { const w = part(), l = (w && WAYS[w.type]?.[state.ring]) ?? []; return w?.type === 'thing' && w.o.on === 'belt' ? l.slice(1) : w?.main && state.ring === 'shape' ? l.slice(0, 4) : l; }, way = () => waysNow()[state.way]; // the main belt lies flat
+const formOf = (w, star) => (w.type === 'belt' ? beltOf(w.o, w.main) : w.type === 'comet' ? cometOf(w.o) : w.o ?? star), held = () => formOf(part(), state.design.star);
+const swapTo = (kind) => () => { setTab('add'); state.swap = true; setKind(kind); tip(kind === 'star' ? 'Tap the star it should be' : kind === 'belt' ? 'Tap what it should be made of' : kind === 'comet' ? 'Tap what it should be' : `Tap what takes the place of ${nameOf(state.design, state.sel)}`); };
 const TOOL = {
   size: ['Size', 'range', () => setRing('size')], way: ['Way', 'orbit', () => setRing('way')], story: ['Story', 'mail', () => setTab('story')],
-  star: ['Kind', 'around', swapTo('star')], look: ['Look', 'paint', () => (part().type === 'planet' ? swapTo('worlds')() : (remember(), change({ look: Object.keys(LOOKS)[(Object.keys(LOOKS).indexOf(part().o.look) + 1) % 8] })))],
+  star: ['Kind', 'around', swapTo('star')], made: ['Kind', 'around', () => swapTo(part().type)()], shape: ['Shape', 'reach', () => setRing('shape')], rocks: ['Rocks', 'belt', () => setRing('rocks')], look: ['Look', 'paint', () => (part().type === 'planet' ? swapTo('worlds')() : (remember(), change({ look: Object.keys(LOOKS)[(Object.keys(LOOKS).indexOf(part().o.look) + 1) % 8] })))],
   ringed: ['Ring', 'planet', () => { remember(); change({ ringed: !part().o.ringed }); say(state.sel); }], moon: ['Moon', 'plus', () => { put('moon ink'); setRing('tools'); }], swap: ['Swap', 'around', () => swapTo(KIT[`thing ${part().o.what}`].kind)()],
   fine: ['Fine', 'ok', () => { remember(); change({}); tip(`${nameOf(state.design, state.sel)} stays as the AI made it`); }],
   remove: ['Remove', 'takeout', () => { const name = nameOf(state.design, state.sel), was = now(), n = without(state.design, state.sel); remember(was); state.ring = null; state.sel = null; setDesign(n); tip(`${name} is gone${was.design.things.length - n.things.length > 1 ? ', with what sat there' : ''}. Undo brings it back`); }],
-  back2: ['Other way', 'around', () => { remember(); change({ lap: -part().o.lap }); say(state.sel); }], back: ['Back', 'back', () => setRing('tools')],
+  back2: ['Other way', 'around', () => { remember(); change({ lap: -held().lap }); say(state.sel); }], back: ['Back', 'back', () => setRing('tools')],
 };
-const toolsNow = () => { const w = part(); if (!w) return []; const l = { sun: ['star', 'size', 'story'], planet: ['size', 'way', 'look', 'ringed', 'moon', 'story', 'remove'], moon: ['size', 'way', 'look', 'story', 'remove'], belt: ['way', 'story', ...(w.main ? [] : ['remove'])], thing: ['swap', ...(['open', 'belt'].includes(w.o?.on) ? ['way'] : []), 'story', 'remove'], comet: [] }[w.type]; return w.o?.by === 'ai' ? ['fine', ...l.filter((x) => x !== 'moon')] : l; };
+const toolsNow = () => { const w = part(); if (!w) return []; const l = { sun: ['star', 'size', 'story'], planet: ['size', 'way', 'look', 'ringed', 'moon', 'story', 'remove'], moon: ['size', 'way', 'look', 'story', 'remove'], belt: ['made', 'way', 'shape', 'rocks', 'story', ...(w.main ? [] : ['remove'])], thing: ['swap', ...(['open', 'belt'].includes(w.o?.on) ? ['way'] : []), 'story', 'remove'], comet: ['made', 'size', 'way', 'story'] }[w.type]; return w.o?.by === 'ai' ? ['fine', ...l.filter((x) => x !== 'moon')] : l; };
 const tool = (id) => ({ word: TOOL[id][0], icon: TOOL[id][1], go: TOOL[id][2], data: { tool: id }, on: id === 'ringed' && part().o.ringed });
-let turned = null; const zeroOf = (w) => { const b = partOf(state.base, state.sel), o = b?.type === 'sun' ? state.base.star : b?.o; const f = o && w[2].to(o); return Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0.5; };
+let turned = null; const zeroOf = (w) => { const b = partOf(state.base, state.sel), o = b ? formOf(b, state.base.star) : part().type === 'belt' && beltOf({ orb: 0.5 }); const f = o && w[2].to(o); return Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0.5; };
 const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.ready,
-  list: () => (state.ring === 'tools' ? toolsNow().map(tool) : [...waysNow().map(([word, icon], k) => ({ word, icon, go: () => { state.way = k; showRing(); }, data: { way: word.toLowerCase() }, on: k === state.way })), ...(state.ring === 'way' && ['planet', 'moon'].includes(part()?.type) ? [tool('back2')] : []), tool('back')]),
+  list: () => (state.ring === 'tools' ? toolsNow().map(tool) : [...waysNow().map(([word, icon], k) => ({ word, icon, go: () => { state.way = k; showRing(); }, data: { way: word.toLowerCase() }, on: k === state.way })), ...(state.ring === 'way' && ['planet', 'moon', 'comet'].includes(part()?.type) ? [tool('back2')] : []), tool('back')]),
   title: () => { const w = way(); return w ? [w[0], w[2].say(held())] : [nameOf(state.design, state.sel), part()?.o?.by === 'ai' ? 'from the AI' : '']; },
   dial: { now: () => { const w = way(); return w && { word: w[0], f: Math.max(0, Math.min(1, w[2].to(held()))), zero: zeroOf(w), say: w[2].say(held()) }; }, grab: () => { turned = now(); }, set: (f) => { const w = way(), z = zeroOf(w); change(w[2].of(Math.abs(f - z) < 0.012 ? z : f, held()), true); const bad = trouble(state.sel); tip(bad?.what ?? whereIs(state.sel), !!bad); }, drop: () => { if (!same(turned.design, state.design)) { remember(turned); keep(); } showAll(); } } });
-function setRing(to) { state.ring = to; state.way = 0; tools.again(); space.hold(state.sel); showRing(); if (to === 'size' || to === 'way') tip('Slide along the dots, or drag it in the picture'); else if (!to) tip(); }
+function setRing(to) { state.ring = to; state.way = 0; tools.again(); space.hold(state.sel); showRing(); if (to && to !== 'tools') tip(to === 'shape' ? 'Slide along the dots. Close up you can pull its edge too' : 'Slide along the dots, or drag it in the picture'); else if (!to) tip(); }
 const showRing = () => tools.show(!!state.ring && !!part() && state.tab === 'build');
 state.openRing = (id, ring = 'tools') => { hold(id); if (ring !== 'tools') setRing(ring); };
 function ringSpot() { const s = spotOf(state.sel); if (s) return s; const b = part(); if (b?.type !== 'belt') return null; const all = [0.2, 0.7, 1.2, 1.7, 2.2, 2.7].map((a) => toScreen({ x: b.o.orb * R * Math.cos(a), y: b.o.orb * R * Math.sin(a) })); return all.reduce((a, p) => (Math.hypot(p.x - engine.width / 2, p.y - engine.height / 2) < Math.hypot(a.x - engine.width / 2, a.y - engine.height / 2) ? p : a)); }
@@ -252,11 +277,11 @@ function ringSpot() { const s = spotOf(state.sel); if (s) return s; const b = pa
 // ---- the plan: from above, a card for the star, each planet, each belt and all that sits by itself, and for what an AI changed
 let cards = [], planIs = '', before = null;
 function layCards() {
-  const d = state.design, is = `${engine.width} ${engine.height} ${JSON.stringify(d)}`; if (is === planIs) return; planIs = is; const half = engine.width / 2, cols = { left: [], right: [] }, list = ['sun', ...d.planets.map((p) => p.id), ...d.belts.map((b) => b.id), ...d.planets.flatMap((p) => p.moons.filter((m) => m.by === 'ai').map((m) => m.id)), ...d.things.filter((t) => t.by === 'ai' || t.on === 'open' || t.on === 'belt').map((t) => t.id)];
+  const d = state.design, is = `${engine.width} ${engine.height} ${JSON.stringify(d)}`; if (is === planIs) return; planIs = is; const half = engine.width / 2, cols = { left: [], right: [] }, list = ['sun', ...d.planets.map((p) => p.id), ...d.belts.map((b) => b.id), 'comet', ...d.planets.flatMap((p) => p.moons.filter((m) => m.by === 'ai').map((m) => m.id)), ...d.things.filter((t) => t.by === 'ai' || t.on === 'open' || t.on === 'belt').map((t) => t.id)];
   for (const id of list) { const s = spotOf(id), x = s ? s.x - half : 0; (Math.abs(x) < 14 ? (cols.left.length <= cols.right.length ? cols.left : cols.right) : x < 0 ? cols.left : cols.right).push({ id, y: s?.y ?? 0 }); }
   cards = []; for (const side of ['left', 'right']) $(side).replaceChildren(...cols[side].sort((a, b) => a.y - b.y).map(({ id }) => { const w = partOf(d, id), b = makeTile('card', nameOf(d, id), { row: id }, () => hold(id)); picture(b.firstChild, pictureOf(id), 100); b.lastChild.textContent = noteOf(w, id); b.classList.toggle('ai', w.o?.by === 'ai'); lit(b, id === state.sel); if (state.found.some((f) => f.at === id && f.how === 'wrong')) { const n = document.createElement('i'); n.className = 'n'; n.textContent = '!'; b.append(n); } cards.push({ id, b, side }); return b; }));
 }
-function noteOf(w, id) { if (w.o?.by === 'ai') return 'from the AI'; if (w.type === 'planet') { const on = new Set([id, ...w.o.moons.map((m) => m.id)]), l = state.design.things.filter((t) => on.has(t.on)).map((t) => THINGS[t.what].title), m = w.o.moons.length; return [m && `${m} moon${m > 1 ? 's' : ''}`, ...new Set(l)].filter(Boolean).join(' · ') || 'nothing on it'; } return w.type === 'thing' ? (w.o.on === 'belt' ? 'in the belt' : 'in the open') : w.type === 'belt' ? share(w.o.orb) + ' out' : ''; }
+function noteOf(w, id) { if (w.o?.by === 'ai') return 'from the AI'; if (w.type === 'planet') { const on = new Set([id, ...w.o.moons.map((m) => m.id)]), l = state.design.things.filter((t) => on.has(t.on)).map((t) => THINGS[t.what].title), m = w.o.moons.length; return [m && `${m} moon${m > 1 ? 's' : ''}`, ...new Set(l)].filter(Boolean).join(' · ') || 'nothing on it'; } return w.type === 'thing' ? (w.o.on === 'belt' ? 'in the belt' : 'in the open') : w.type === 'belt' ? share(w.o.orb) + ' out' : w.type === 'comet' ? 'a way of its own' : ''; }
 
 // ---- the check
 function showFound() {
@@ -266,10 +291,10 @@ function showFound() {
 }
 
 // ---- its story, and the name of a planet
-let told = null; const story = () => { const w = part(); return w?.o ? w.o.story ?? '' : state.sel ? state.design.stories[state.sel] ?? '' : state.story; };
+let told = null; const story = () => { const w = part(); return w?.o && w.type !== 'comet' ? w.o.story ?? '' : state.sel ? state.design.stories[state.sel] ?? '' : state.story; };
 function showStory() { const w = part(); $('title').hidden = w?.type !== 'planet'; if (w?.type === 'planet' && document.activeElement !== $('title')) $('title').value = w.o.name; $('whose').textContent = w ? `The story of ${nameOf(state.design, state.sel)}` : `The story of ${sys().name}`; if (document.activeElement !== $('story') || $('story').value !== story()) if ($('story').value.replace(/[<>]/g, '') !== story()) $('story').value = story(); }
 const telling = (fn) => () => { if (!state.ready) return; told ??= now(); fn(); keep(); showKeys(); }, toldEnd = () => { if (told && !(same(told.design, state.design) && told.story === state.story)) remember(told); told = null; showAll(); };
-$('story').oninput = telling(() => { const text = $('story').value, w = part(); if (w?.o) change({ story: text }, true); else if (state.sel) setDesign({ ...state.design, stories: { ...state.design.stories, [state.sel]: text } }, { live: true }); else { state.story = text.replace(/[<>]/g, ''); state.found = checkSystem(state.design, { ...sys(), story: state.story }); } });
+$('story').oninput = telling(() => { const text = $('story').value, w = part(); if (w?.o && w.type !== 'comet') change({ story: text }, true); else if (state.sel) setDesign({ ...state.design, stories: { ...state.design.stories, [state.sel]: text } }, { live: true }); else { state.story = text.replace(/[<>]/g, ''); state.found = checkSystem(state.design, { ...sys(), story: state.story }); } });
 $('title').oninput = telling(() => { if ($('title').value.trim()) change({ name: $('title').value }, true); }); for (const id of ['story', 'title']) $(id).onchange = $(id).onblur = toldEnd;
 
 // ---- an AI's help, by hand: a text out, its answer in. Nothing is sent from here
@@ -317,7 +342,7 @@ function tip(text = null, bad = false) {
   $('tip').textContent = text ?? (!state.ready ? '' : { add: 'Drag it into the system, or tap it', plan: 'Tap a card or something in the picture', build: 'Tap a planet, the star or a sign for its tools', check: 'Tap a line to go there', story: 'Kept as you type', ask: 'Nothing is sent from this page', menu: 'What you change stays on this device. The game does not change' }[state.tab]); $('tip').classList.toggle('bad', bad);
 }
 { const d = (id, word, icon, fn, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; return makeDisc(b, word, icon, () => { if (state.ready) fn(); }); };
-  $('bar').replaceChildren(d('plan', 'All', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), d('check', 'Check', 'ok', () => setTab('check')), d('add', 'Add', 'build', () => setTab('add'), true), d('whole', 'Whole', 'whole', () => { if (state.tab === 'plan') setTab('build'); whole(); tip('Two fingers move the picture and bring it nearer'); }), d('time', 'Still', 'pause', () => { state.speed = (state.speed + 1) % SPEEDS.length; showKeys(); tip(state.speed ? `Time runs ${SPEEDS[state.speed][0]} times as fast as in the game` : 'Everything stands still'); })); const n = document.createElement('b'); n.className = 'n'; $('check').append(n); }
+  $('bar').replaceChildren(d('plan', 'All', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), d('check', 'Check', 'ok', () => setTab('check')), d('add', 'Add', 'build', () => setTab('add'), true), d('whole', 'Whole', 'whole', () => { if (state.tab === 'plan') setTab('build'); whole(); tip('One finger moves it, two zoom, turn and tilt it. Two taps fly there'); }), d('time', 'Still', 'pause', () => { state.speed = (state.speed + 1) % SPEEDS.length; showKeys(); tip(state.speed ? `Time runs ${SPEEDS[state.speed][0]} times as fast as in the game` : 'Everything stands still'); })); const n = document.createElement('b'); n.className = 'n'; $('check').append(n); }
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function showKeys() {
   const d = state.design; if (!d) return; $('undo').disabled = !undos.length; $('reset').disabled = !touched(); $('bar').hidden = SHEETS.includes(state.tab); lit($('plan'), state.tab === 'plan'); const n = state.found.filter((f) => f.how === 'wrong').length; $('check').lastChild.textContent = n; $('check').lastChild.hidden = !n; $('check').setAttribute('aria-label', n ? `Check: ${n} wrong` : 'Check');
@@ -326,16 +351,16 @@ function showKeys() {
 }
 function showAll() { showKeys(); showRing(); showKit(); if (state.tab === 'check') showFound(); if (state.tab === 'story') showStory(); }
 function setTab(tab) {
-  if (told) toldEnd(); if (state.tab === 'plan' && tab !== 'plan' && before) { orbit.pitch = before.pitch; orbit.yaw = before.yaw; before = null; } if (tab === 'plan' && !before) { before = { pitch: orbit.pitch, yaw: orbit.yaw }; whole(); orbit.pitch = 1.5; orbit.yaw = 0; planIs = ''; }
+  if (told) toldEnd(); if (state.tab === 'plan' && tab !== 'plan' && before) { orbit.whole(before); before = null; } if (tab === 'plan' && !before) { before = { pitch: orbit.pitch, yaw: orbit.yaw }; orbit.whole({ pitch: 1.5, yaw: 0 }); planIs = ''; }
   state.tab = tab; state.swap = false; state.ring = null; const sheet = SHEETS.includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
   engine.fit(); if (tab === 'add') setKind(state.kind === 'star' ? 'worlds' : state.kind); if (tab === 'menu') { showSystems(); requestAnimationFrame(drawMap); } if (tab === 'story') $('story').value = story(); showAll(); tip();
 }
-$('menu').onclick = () => { if (!state.ready) return; if (state.tab === 'build') return setTab('menu'); const from = state.tab; setTab('build'); if (state.sel && from !== 'menu') { setRing(part()?.type === 'comet' ? null : 'tools'); say(state.sel); } };
+$('menu').onclick = () => { if (!state.ready) return; if (state.tab === 'build') return setTab('menu'); const from = state.tab; setTab('build'); if (state.sel && from !== 'menu') { setRing('tools'); say(state.sel); } };
 $('undo').onclick = () => { if (told) toldEnd(); const u = undos.pop(); if (!u) return; if (u.id !== state.id) show(u.id); state.story = u.story; setDesign(u.design); if (state.tab === 'menu') { showSystems(); drawMap(); } tip(); };
 addEventListener('keydown', (e) => { // a computer's keys; not while someone writes
   if (!state.ready || e.target.closest?.('input, textarea, [role=slider]')) return; const w = part(), k = e.key; if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); return $('undo').click(); } if (k === 'Escape') { if (state.tab !== 'build') return $('menu').click(); state.sel = null; return setRing(null); } if (!w?.o || state.tab !== 'build') return;
-  if (k === 'Delete' || k === 'Backspace') { if (!w.main) TOOL.remove[2](); return; } const out = { ArrowUp: 1, ArrowDown: -1 }[k], round = { ArrowRight: 1, ArrowLeft: -1 }[k]; if (!out && !round) return; e.preventDefault(); if ((out && w.type === 'thing' && w.o.on !== 'open') || (round && w.o.at === undefined)) return;
-  remember(); change(out ? (w.type === 'moon' ? { d: w.o.d + out * 10 } : { orb: w.o.orb + out * 0.005 }) : { at: w.o.at + round * 0.005 }); say(state.sel); });
+  if (k === 'Delete' || k === 'Backspace') { if (!w.main && w.type !== 'comet') TOOL.remove[2](); return; } const out = { ArrowUp: 1, ArrowDown: -1 }[k], round = { ArrowRight: 1, ArrowLeft: -1 }[k]; if (!out && !round) return; e.preventDefault(); if ((out && w.type === 'thing' && w.o.on !== 'open') || (round && w.o.at === undefined)) return;
+  remember(); change(out ? (w.type === 'moon' ? { d: w.o.d + out * 10 } : w.type === 'comet' ? { a: held().a + out * 0.005 } : { orb: w.o.orb + out * 0.005 }) : { at: w.o.at + round * 0.005 }); say(state.sel); });
 new ResizeObserver(() => { if (state.tab === 'menu') drawMap(); }).observe($('map'));
 function show(id) { // a system: as it was left here, else as the game makes it
   state.id = id; state.sel = null; state.ring = null; state.swap = false; state.T = 0; state.base = systemFrom(gal, id); state.told = (sys().story ?? '').replace(/[<>]/g, '').trim(); // what the galaxy's file tells of it
@@ -345,8 +370,8 @@ function show(id) { // a system: as it was left here, else as the game makes it
 // ---- drawing
 let clock = 0;
 function draw(t, gap) {
-  if (!state.ready) { engine.three.clear(); return; } const dt = Math.min(0.1, gap / 1000); clock += dt; if (!hand?.carry && !tools.held) state.T += dt * SPEEDS[state.speed][0]; seen.lerp(look, 1 - Math.exp(-gap / 1000 * 8)); world.position.copy(seen).negate();
-  const wide = state.tab === 'plan' ? Math.max(0.35, (engine.width - 196) / engine.width) : 1; orbit.place(cam, SIZE * 2, { room: (engine.width > engine.height ? 0.86 : 1) / (engine.width < engine.height ? wide : 1) + (state.tab === 'plan' ? 0.15 : 0) }); cam.updateMatrixWorld(); space.move({ T: state.T, clock, cam, per: perUnit() / U }); engine.draw(); lay(); if (state.tab === 'plan') layCards(); drawMarks(t); if (tools.shown) tools.draw(t, ringSpot(), { w: engine.width, h: engine.height, away: !!hand?.moved || (orbit.held && !hand) }); state.frames++;
+  if (!state.ready) { engine.three.clear(); return; } const dt = Math.min(0.1, gap / 1000); clock += dt; if (!hand?.carry && !tools.held) state.T += dt * SPEEDS[state.speed][0]; 
+  const wide = state.tab === 'plan' ? Math.max(0.35, (engine.width - 196) / engine.width) : 1; orbit.place(cam, SIZE * 2, { room: (engine.width > engine.height ? 0.86 : 1) / (engine.width < engine.height ? wide : 1) + (state.tab === 'plan' ? 0.15 : 0), dt }); world.position.copy(seen).negate(); space.move({ T: state.T, clock, cam, per: perUnit() / U }); engine.draw(); lay(); if (state.tab === 'plan') layCards(); drawMarks(t); if (tools.shown) tools.draw(t, ringSpot(), { w: engine.width, h: engine.height, away: !!hand?.moved || (orbit.held && !hand) }); state.frames++;
 }
 const INK = colour('ink'), BLUE = colour('dot'), SOFT = colour('dot-soft'), BAD = colour('mood-coral'), AI = colour('mood-lilac');
 function drawMarks(t) {
@@ -356,6 +381,7 @@ function drawMarks(t) {
   const wrong = new Set(state.found.filter((f) => f.how === 'wrong').map((f) => f.at)), boxes = spots.filter((s) => s.type === 'thing').map((s) => [s.x - 11, s.y - 11, s.x + 11, s.y + 11]); marks.textAlign = 'center'; marks.textBaseline = 'top'; marks.font = '500 12.5px Fredoka, system-ui';
   for (const s of spots) { if (!s.front) continue; if (s.type === 'thing') { if (s.id === state.sel) round(s.x, s.y, 16, BLUE); continue; } if (s.id === state.sel) round(s.x, s.y, s.r + 8, BLUE, Math.max(14, Math.min(60, Math.round(s.r)))); else if (wrong.has(s.id)) round(s.x, s.y, s.r + 6, BAD); else if (partOf(state.design, s.id)?.o?.by === 'ai') round(s.x, s.y, s.r + 6, AI);
     if (s.type !== 'planet' || tools.shown || state.tab === 'plan') continue; const name = nameOf(state.design, s.id), w = marks.measureText(name).width / 2 + 3, y = s.y + s.r + 8, box = [s.x - w, y, s.x + w, y + 14]; if (boxes.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) continue; boxes.push(box); marks.globalAlpha = 0.9; marks.shadowColor = '#000'; marks.shadowBlur = 5; marks.fillStyle = INK; marks.fillText(name, s.x, y); marks.shadowBlur = 0; }
+  { const w = part(); if (w?.type === 'belt' && state.tab === 'build') { marks.fillStyle = BLUE; for (const d of beltSpan(w.o, w.main ? 0 : 1)) for (let i = 0; i < 150; i++) { const a = i / 150 * TAU, p = toScreen({ x: Math.cos(a) * d, y: Math.sin(a) * d }, w.o.lean ? d * U * Math.sin(w.o.lean * Math.PI / 180) * Math.cos(a - (w.o.to ?? 0) * TAU) : 0); if (p.front) dot(p.x, p.y, 1.5, 0.75); } } } // its two edges
   if (state.spot) { const s = state.spot.id ? spotOf(state.spot.id) : toScreen(state.spot.p); if (s) round(s.x, s.y, (s.r ?? 0) + 14, BLUE); if (state.spot.way) { const r = Math.hypot(state.spot.p.x, state.spot.p.y); marks.fillStyle = BLUE; for (let i = 0; i < 90; i++) { const p = toScreen({ x: Math.cos(i / 90 * TAU) * r, y: Math.sin(i / 90 * TAU) * r }); dot(p.x, p.y, 1.6, 0.8); } } }
   marks.globalAlpha = 1;
 }
