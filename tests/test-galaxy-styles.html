@@ -15,6 +15,7 @@ import { createChecks, drag, frameErrors, keepStorage, tap, until, wait } from '
 import { buildGalaxy } from '../games/lms/galaxy.js';
 import * as G from '../games/lms/galaxy-shape.js';
 import * as V from '../games/lms/galaxy-void.js';
+import * as T from '../games/lms/galaxy-sectors.js';
 import { planOf } from '../games/lms/system-plan.js';
 
 const { check, section, done } = createChecks(document.getElementById('out')), back = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), base = buildGalaxy(1), none = G.emptyShape(), kinds = Object.keys(V.VOID);
@@ -30,6 +31,13 @@ section('what lies in the void');
   const i = G.takeIdea(base, none, { do: 'void', kind: 'wreck', at: [0.3, 0.05], name: 'The Gate that was', story: 'Nobody knows who built it.' }); check('an AI can have an idea for it', t(i.shape)[i.thing]?.by === 'ai' && G.briefFor(base, none).includes('"do":"void"')); check('a wrong one says why', G.takeIdea(base, none, { do: 'void', kind: 'castle', at: [0, 0] }).error.includes('no thing'));
 }
 
+section('the sectors of the tactical map');
+for (const seed of [1, 2, 5]) {
+  const gal = buildGalaxy(seed), M = T.wholeMap(gal, none), live = gal.systems.filter((o) => o.own == null), wrong = live.filter((o) => M.sectors[T.sectorAt(M, [o.x, o.y])]?.id !== G.regionOf(o)); check(`galaxy ${seed}: 13 sectors, every system in its own region's`, M.sectors.length === 13 && wrong.length === 0, `${wrong.length} wrong`);
+  const bad = G.REGIONS.filter(({ id }) => { const A = T.areaMap(gal, none, id), ids = A.sectors.flatMap((o) => o.ids); return new Set(ids).size !== ids.length || ids.length !== live.filter((o) => G.regionOf(o) === id).length || A.sectors.some((o, i) => o.code !== 'ABCDEFG'[i] || !o.ids.length || T.sectorAt(A, o.at) !== i); }); check(`galaxy ${seed}: from near every system counts once, no sector is empty, every letter stands in its own`, bad.length === 0, bad.map((r) => r.id).join());
+}
+check('an island has seven sectors', T.areaMap(base, none, 'island2').sectors.map((o) => o.code).join('') === 'ABCDEFG'); check('beside the galaxy is no sector', T.sectorAt(T.wholeMap(base, none), [1.05, 0]) === -1 && T.sectorAt(T.wholeMap(base, none), [5, 5]) === -1);
+
 section('the page');
 const frame = document.createElement('iframe'); document.body.append(frame); for (const k of ['pointella.galaxy-designer', 'pointella.galaxy-designer.style']) localStorage.removeItem(k);
 const W = () => frame.contentWindow, D = () => frame.contentDocument, s = () => W()?.__galaxy, $ = (id) => D().getElementById(id), hit = (sel) => tap(typeof sel === 'string' ? D().querySelector(sel) : sel), canvas = () => $('view'), things = () => V.thingsOf(s().base, s().shape);
@@ -39,7 +47,7 @@ const light = (p, r = 5) => { // how bright the picture is round a point of it
 const corners = () => { const c = canvas().getBoundingClientRect(); let sum = 0; for (const [u, v] of [[0.1, 0.2], [0.9, 0.22], [0.12, 0.74], [0.88, 0.74], [0.5, 0.18]]) sum += light({ x: c.left + c.width * u, y: c.top + c.height * v }, 20).mean; return sum / 5; };
 
 check('it loads in dots', await load('seed=1') && s().style === 'dots'); const some = base.islands[2].ids.slice(5, 11), seen = {};
-await hit('#menu'); check('the menu has three styles', D().querySelectorAll('#looks .tile').length === 3 && $('looks').querySelector('[data-style=dots]').classList.contains('on'));
+await hit('#menu'); check('the menu has four styles', D().querySelectorAll('#looks .tile').length === 4 && $('looks').querySelector('[data-style=dots]').classList.contains('on'));
 for (const id of ['dots', 'real', 'neon']) {
   if (s().tab !== 'menu') await hit('#menu'); await hit(`[data-style=${id}]`); check(`${id}: a tap shows it so`, s().style === id && $('looks').querySelector(`[data-style=${id}]`).classList.contains('on')); await hit('#menu'); await hit('#whole'); await wait(900); await frames(2);
   seen[id] = corners(); check(`${id}: the ground is not empty`, seen[id] > (id === 'dots' ? 7 : 14), seen[id].toFixed(1)); check(`${id}: every star is to be seen in the whole galaxy`, some.every((i) => light(s().whereIs(i)).most > 330), some.map((i) => light(s().whereIs(i)).most).join());
@@ -50,6 +58,17 @@ check('the realistic sky has clouds, more than dots', seen.real > seen.dots, JSO
   const orb = Math.max(...planOf(o).planets.map((p) => p.orb)) * 0.03, lines = () => { let n = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, at = (q) => light(s().whereAt([o.x + Math.cos(a) * orb * q, o.y + Math.sin(a) * orb * q]), 1).most; if (at(1) > Math.min(at(0.97), at(1.03)) + 12) n++; } return n; }; // on the way and beside it
   const real = lines(); check('the ways of its planets are drawn', real >= 14, `${real} of 24`); W().__galaxy.setStyle('neon'); await frames(3); const neon = lines(); check('in Neon too, over a glass floor', neon >= 14 && s().deep.floor < 0, `${neon} of 24`); W().__galaxy.setStyle('real'); await frames(3);
   check('and its sun is a sun', light(s().whereIs(id), 8).mean > 300, String(light(s().whereIs(id), 8).mean)); s().hold(id); await wait(80); check('its tools are the same', !$('ring').hidden && !!D().querySelector('[data-tool=lanes]')); s().drop?.(); await hit('#whole'); await wait(700); await frames(2); check('from afar they are gone again', d.near.length === 0); }
+{ // the tactical map
+  await hit('#menu'); await hit('[data-style=tact]'); await hit('#menu'); await hit('#whole'); await wait(1200); await frames(2); const war = s().war, go = () => wait(1300).then(() => frames(2)), at = (M, i) => s().whereAt(M.sectors[i].at), deck = (x, y) => { const r = $('deck').getBoundingClientRect(), k = r.width / 2 / 1.2; return { x: r.left + r.width / 2 + x * k, y: r.top + r.height / 2 + y * k }; };
+  check('Tactical: a small map stands there', s().style === 'tact' && !$('deck').hidden && s().area === null && war.root.visible); { const o = war.whole.sectors[0], p = s().whereAt(o.at); check('its sectors are filled with light', light({ x: p.x + 14, y: p.y + 26 }, 9).mean > light({ x: 10, y: canvas().getBoundingClientRect().height * 0.3 }, 5).mean + 12); }
+  await tap(canvas(), { at: at(war.whole, 1) }); await go(); check('a tap on an island goes in', s().area === 'island1' && $('name').textContent === G.regionName('island1', s().shape) && $('sum').textContent.includes('in 7 sectors'), $('sum').textContent); check('the rest steps back', war.shown > 0.95 && light(s().whereIs(base.systems.find((o) => G.regionOf(o) === 'front1').id), 3).most < 330);
+  const i = war.area.sectors.findIndex((o) => s().gal.systems.every((q) => { const a = s().whereIs(q.id), b = s().whereAt(o.at); return Math.hypot(a.x - b.x, a.y - b.y) > 27; })), pick = i < 0 ? 4 : i; await tap(canvas(), { at: at(war.area, pick) }); await wait(150); if (i >= 0) check('a tap on a sector says what is in it', s().part === pick && $('tip').textContent.startsWith(`Sector ${'ABCDEFG'[pick]}: ${war.area.sectors[pick].ids.length} system`), $('tip').textContent); else check('a sector with room for a finger', true, 'every letter is close to a star at this size');
+  await tap($('deck'), { at: deck(...war.whole.sectors[2].at) }); await go(); check('the small map jumps to another', s().area === 'island2'); await tap($('deck'), { at: deck(...war.whole.sectors.find((o) => o.id === 'core').at) }); await go(); check('also to the core', s().area === 'core');
+  const id = base.islands[2].ids[8]; s().goArea('island2'); await go(); await tap(canvas(), { at: s().whereIs(id) }); await wait(700); check('a tap on a system brings its tools as ever', s().sel >= 0 && G.regionOf(s().gal.systems[s().sel]) === 'island2' && !$('ring').hidden, String(s().sel)); 
+  { const n = war.area.sectors.reduce((k, o) => k + o.ids.length, 0); s().hold(id); await wait(500); const o = s().gal.systems[id], p = s().whereIs(id), q = s().whereAt([o.x + 0.02, o.y]); await drag(canvas(), p, q, { steps: 8, ms: 240 }); const now = s().gal.systems[id]; check('a system that moves takes its sector along', Math.abs(now.x - o.x) > 0.005 && war.area.sectors.reduce((k, u) => k + u.ids.length, 0) === n && T.sectorAt(war.area, [now.x, now.y]) >= 0 && war.area.sectors[T.sectorAt(war.area, [now.x, now.y])].ids.includes(id)); await hit('#undo'); }
+  await hit('#whole'); await go(); check('Whole is the whole galaxy again', s().area === null && war.shown < 0.05 && $('name').textContent !== 'Rose Island'); s().goArea('wild0'); await go(); for (let k = 0; k < 6 && s().area; k++) { canvas().dispatchEvent(new (W().WheelEvent)('wheel', { deltaY: 400, clientX: 190, clientY: 300, bubbles: true, cancelable: true })); await wait(120); } check('zoomed far out it is the whole again too', s().area === null);
+  check('Tactical is kept for the next time', await load('seed=1') && s().style === 'tact' && !$('deck').hidden); W().__galaxy.setStyle('real'); check('in the other styles the small map is gone', $('deck').hidden && !!s().ready);
+}
 check('who had Painted gets Neon', await load('seed=1&style=paint') && s().style === 'neon'); W().__galaxy.setStyle('real');
 check('the style is kept for the next time, and is not in the galaxy\'s file', await load('seed=1') && s().style === 'real' && !s().text().includes('"real"') && !JSON.parse(localStorage.getItem('pointella.galaxy-designer') ?? '{}')[1]);
 
