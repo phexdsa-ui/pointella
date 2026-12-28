@@ -12,6 +12,7 @@ nothing of Google; a server without a disk (Render, the dev server) shows nothin
 | Is it really Google's answer? | `server/lms/google-token.js` |
 | One account a player | `bind`, `unbind`, `byGoogle` in `server/lms/people.js` |
 | The messages | `google`, `others` and `signin` in `server/lms/match.js`; `net.google`, `net.others` in `games/lms/net.js` |
+| Players of this phone, with their keys | `games/lms/players.js`; `net.players`, `net.play`, `net.forget` in `games/lms/net.js` |
 | In the game | the You tab of `games/lms/people-view.js`; `games/lms/sign-in.js` opens the browser |
 | The page in the browser | `games/lms-signin.html` |
 | Back into the app | `SignInLink.java` and `DiceActivity.java` in `android/shell`, the link in `android/lms`'s manifest; `lmsSignIn` in `games/lms/ui.js` |
@@ -29,6 +30,9 @@ nothing of Google; a server without a disk (Render, the dev server) shows nothin
   When the guest there has neither a code nor Google, it says so and offers a code first. Players are never merged.
 - **Switch player** (Phex: "how do i get from one account to rhe other?"): with Google connected, sign in with another Google
   account and the phone plays as that account's player; if it has none, it can start a new one (**choice**). Both stay safe with their own.
+- **One tap back** (**choice**): the phone keeps the players used on it, up to eight, each with its key, and switches between
+  them without the browser. A guest is on the list too. A key that opens nothing any more (signed out from another phone,
+  deleted) goes off the list and the phone stays with the player it had. "Players on this phone" forgets one, on a second tap.
 - **Another Google account for the same player**: disconnect, then connect the other one. Disconnecting takes two taps.
 - **Sign out my other phones**: this phone gets a new key, every other phone's opens nothing any more. A recovery code
   and Google go on working. It works without Google too.
@@ -57,16 +61,24 @@ The page talks to the players' server only; `?server=` takes `.test` names, whic
 its hash and takes 60 tries a minute from all phones together, ten a connection: with a million players a hit takes
 billions of years. The six digits work only for the player whose ticket it is.
 
-Whoever holds a phone that plays as you can also disconnect Google there. "Sign out my other phones" ends that.
+Whoever holds a phone that has played as you can still play as you there, and disconnect Google. "Sign out my other phones"
+ends that; on a borrowed phone, forget the player afterwards.
 
 ## How it looks
+
+![The mock-up of the account page](../mocks/lms/google-account.jpg)
 
 Phex on the first version: "guess it works but feels kinda unfinished". Since then (all **choices**):
 
 - **Start screen**: a key on the faction's picture says "Sign in". Once the player is safe (Google or a recovery code) it
   has the name and a mint dot. The server says who you are with its `welcome`.
-- **You page**: first one line, with a dot, whether this player is safe; then Google; codes, other phones and what is kept
-  are folded away under it.
+- **You page** (Phex on the version before: "needs to be cleaner and better visible" and "i still cant see the switch account
+  it was there at start but not after"): a card with who you are and whether you are safe (mint, or amber for "Only on this
+  phone"), and "Switch player" with the players of this phone and another Google account. Codes, other phones and what is kept are
+  a page further. On a phone on its side the card stands beside the list, and the tabs share the top row with the ✕.
+- **Waiting for the browser** and **Switch to ...?** are pages of their own, with one question each. The number has six boxes
+  and goes off by itself at the sixth digit. "Stay" or the ✕ ends the waiting: the key to switch is there again. A number the
+  browser still has is typed with "I have the number from the browser".
 - **The page in the browser**: the game's logo, the player's name, Google's button; then a tick and the way back.
 
 The link into the app is no way in for others: any page can open it, but only six digits get through, and the server takes
