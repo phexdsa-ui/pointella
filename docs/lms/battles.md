@@ -251,6 +251,14 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
     ([pooled-battles.md](pooled-battles.md)). The result says so, and the details behind the frame rate what a step of them takes. **Random**: other rivals, as many fleets as set.
   - Its look: a soft light in the side's colour behind the ship that fades out to the edges, quiet borders, the slider's card blue with a
     filling ("focus on the fleet. fill till to the edges. but less intense and decreasing to the edges", "blue was fine. just needed a filling").
+- **Setups** (**Phex**, 2026-12-27, on fitting the older tools to the studio's ideas: "yes"; how it does so are choices): the key **Setups** keeps this
+  setup on the device (Keep, up to 20; a tap takes one, x forgets it), and saves, opens and copies it as a studio file
+  ([../studio.md](../studio.md), kind `pointella-battle`, `games/sim/sim-file.js`): sides, hit points, maths, ships in a fleet, who joins late. Finer ships and
+  effects are the device's and not in it. The apps have no Save and Open (no downloads there), only Keep and Copy.
+- **Many fights** (same): the key **Many** fights the setup 20, 100 or up to 1,000 times without pictures (`games/sim/many.js`), each with another seed, and
+  shows for each side how often it won, how far that can be off (19 times out of 20), and how many of its ships are left. It says "even" only from
+  50 fights on, and "not even" when a side's share lies outside what luck allows. A hundred skirmishes take a few seconds; a tap elsewhere or Stop
+  ends it. Without a page: `node tools/battle-many.mjs <file> [fights]`.
 - **Joining late** (**Phex**, 2026-12-27: "Would it make sense having a simulation for a real player joining?", then "Battle Simulator first"): the
   fight's key **Join** opens a menu (`games/sim/late.js`, `battle.js`). What it does in detail are choices, for Phex to confirm:
   - **You**: Leave takes your five fleets out, after three seconds and with a tenth of the ships lost, as Retreat in the game. Join brings those of
