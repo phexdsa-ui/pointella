@@ -237,7 +237,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Smaller leftovers
 
 - The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
-- The tactical map (`games/galaxy-designer/tactical.js`) is in the Galaxy designer only. It shows where things are, not who holds them: for that the game's own galaxy map would have to draw it.
+- The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the Grid key. It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.
 - More moves ([characters.md](characters.md#more-moves)): sitting has no chair; the 21 gun moves wait until a character can hold a gun; no scene or fight uses the new moves yet.

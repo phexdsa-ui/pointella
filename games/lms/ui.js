@@ -39,7 +39,7 @@ import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './r
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
-import { createGalaxyView } from './galaxy-view.js';
+import { createGalaxyView, LAYERS } from './galaxy-view.js';
 import { createFps, gpuName } from '../../ui/fps.js';
 import { createBuiltView } from './built-view.js';
 import { createPlanetCard, bodyAt } from './planet-card.js';
@@ -2312,7 +2312,7 @@ function makeGalaxy() {
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
   $('cams').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
-    ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump']];
+    ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump'], ['gk-grid', 'grid', '', 'Grid']];
   for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
   const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
@@ -2326,6 +2326,10 @@ function makeGalaxy() {
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
   $('gk-whole').addEventListener('click', () => galView.whole());
+  // the tactical map's layers (Phex: "in game this is the default galaxy map but the grid also can be switched off"): each tap one less, then all again
+  const GRID = { grid: ['Grid', 'The map: sectors and every system\'s border. Tap: sectors only'], sectors: ['Sectors', 'The map: sectors only. Tap: the stars alone'], stars: ['Stars', 'The map: the stars alone. Tap: sectors and every system\'s border'] };
+  const gridTo = (l) => { galView.setLayer(l); const k = $('gk-grid'), [word, title] = GRID[galView.layer]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', galView.layer !== 'stars'); };
+  gridTo(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { gridTo(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.layer); });
   $('gk-route').addEventListener('click', () => galView.showRoute());
   $('gk-visit').addEventListener('click', () => galVisit(galaxy.systems[galView.picked]));
   galVisit = (s) => { if (!s) return;
