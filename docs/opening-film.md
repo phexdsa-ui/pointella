@@ -5,7 +5,7 @@ people and their way of telling.
 
 | Film | Length | When it plays | First load |
 | --- | --- | --- | --- |
-| `opening` | 2:53 | Last Man Standing's start screen offers it at the first visit; again from How to play, "Watch the opening film" | 55 MB |
+| `opening` | 3:07 | Last Man Standing's start screen offers it at the first visit; again from How to play, "Watch the opening film" | 55 MB |
 | `battle` | 0:51 | before the first match against other players (Battle or Rift Breach, online) | 4 MB |
 | `pirates` | 1:18 | nowhere yet: kept to be called when somebody first meets pirates | 34 MB |
 
@@ -16,9 +16,11 @@ short intro for first time PvP".
 
 ## The story of the opening
 
-Whales pass a quiet station; the fleets are out, a guard walks the corridor. The enemy fleet jumps in and Marek holds the line. While everybody looks
-outside, the pirates cut through the wall: breach alert. Crew and pirates fight inside while fleets and monsters fight outside. The core is taken, the
-mothership goes. The crew gets up between failing lamps and sparks. Outside one small ship is left among the wrecks, until the whales come back
+Whales pass a quiet station; the fleets are out, a guard walks the corridor. The enemy fleet jumps in and Marek holds the line. In the middle of it a
+call for help: a kraken has the explorers' cruiser. Marek sends the support wing; it comes too late, the kraken rips the cruiser in two. Raiders land on
+the deck. While everybody looks outside, the pirates cut through the wall: breach alert. Crew and pirates fight inside while fleets and monsters fight outside. The core is taken, the
+mothership goes; the explorers never got through. The crew gets up between failing lamps and sparks. Outside the enemy fleet turns away and jumps,
+from 217 ships to none. One small ship is left among the wrecks, until the whales come back
 through them and it flies with them. Then the game's name.
 
 ## How our films tell
@@ -27,9 +29,14 @@ through them and it flies with them. Then the game's name.
   pauses: an early cut had them and was too close to another trailer (Phex: "you copied the style a bit too much. give it some breach alert").
 - **Calm scenes are calm**: one thing in the picture, ten beats and more. Shots get shorter towards the middle, down to one beat, and long again.
 - **After a raid, not a horror film** (Phex: "lights flickering and failing. sparks"): the lamps fail, cables spit, smoke hangs, the crew stands up.
+- **Everything has a reason** (Phex on the first cut: the kraken "needs a reason to be shown ... a distress call for support, explorers being delayed by
+  monsters"; "please no unmotivated moving characters who look like they are on a sunday walk"): who is in a picture wants something there. What far away
+  people say comes over the radio, with their name before it. Lines only the films have are in `src/story/film-lines.js`.
+- **The mothership as a hologram** (Phex: "can we use the mothership design as holo signs"): its real hull in dots, twelve sections; red ones are lost,
+  white dots are the intruders, the light in the middle is the core (`signs.plan`).
 - **Numbers, not words, for the battle**: how many ships are left on each side, 301 against 423 down to 1 against 217.
 
-Choices made while building, for Phex to confirm: the story between the scenes, the one ship we stay with, that the crew loses, Marek's line, the
+Choices made while building, for Phex to confirm: the story between the scenes, the one ship we stay with, that the crew loses, the lines (the call, Marek's answer, Bärchen's shout), the
 lengths, that the opening asks before it loads, that Rift Breach counts as a first fight against players too.
 
 ## How it is made

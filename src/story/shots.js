@@ -7,10 +7,11 @@
 //              a function of what the scenes know (F: the blows of the fight, when the mothership goes), so that a blow lands on a beat
 //     cam      (k, v, P) => { eye, look, fov, focus, film }: another camera; k runs from 0 to 1 over the shot, v is the scene's own, P its people (or fleet)
 //     status   what the station's own small display says (signs.js)   alert  [words, second it goes off]: across the picture   screen  the display fills the picture
-//     count    [our ships, theirs, ours at the end, theirs at the end]   big: the numbers are what the shot is about
-//     lines    [second into the shot, who, what]      open, close  seconds it takes to come out of the dark, to go into it      black  nothing at all      logo  the game's      title  [name, line under it]
+//     count    [our ships, theirs, ours at the end, theirs at the end]   big: the numbers are what the shot is about   run  [from, to] seconds: they change only then
+//     lines    [second into the shot, who, what, 'radio': a voice from far away]      open, close  seconds it takes to come out of the dark, to go into it      black  nothing at all      logo  the game's      title  [name, line under it]
 //   cutOf(film, SHOTS, F)  -> { shots (with .from, .secs), secs, show(t, faces) -> { shot, at } }
 import { mix, ease } from './intro/kit.js';
+import { BOARDERS, MAYDAY, MORE, SUPPORT } from './film-lines.js';
 
 export const BEAT = 2 / 3;
 const by = (P, id, dx, dy, dz, fov, up = 0) => { const h = P.spot(id, 'Head'); return { eye: [h[0] + dx, h[1] + dy, h[2] + dz], look: [h[0], h[1] - 0.25 + up, h[2]], fov, focus: Math.hypot(dx, dy, dz) + 1.4 }; }; // close to a face
@@ -21,6 +22,7 @@ const STATION = (k, v) => ({ film: { ...v.film, light: 0.5, dark: 0.75 }, eye: [
 
 const QUIET = { say: 'All quiet', tone: 'MINT', core: 1 }, NOISE = { say: 'Noise at section 7', tone: 'AMBER', noise: true }, BREACH = { say: 'Hull breach, section 7', tone: 'RED', spread: 3, way: 0 }, INSIDE = { say: 'Intruders: 4', tone: 'RED', spread: 6, way: 0.3 }, DEEPER = { ...INSIDE, spread: 9, way: 0.6 }, LOST = { say: 'Core lost', tone: 'RED', spread: 12, core: 0, power: 0.6 }, RESERVE = { say: 'Running on reserve', tone: 'AMBER', spread: 5, core: 0, power: 0.7 };
 const B = (id, at, rate = 1) => ({ set: 'battle', id, at, rate }), near = (A, dx, dy, dz, lx, ly, lz) => { const p = A.hero.at; return { eye: [p[0] + dx, p[1] + dy, p[2] + dz], look: [p[0] + lx, p[1] + ly, p[2] + lz] }; }; // near: beside our ship
+const CALL = { say: 'Distress call: explorers', tone: 'AMBER', core: 1 };
 const DECK = { say: 'Boarders on the deck', tone: 'RED', noise: true, spread: 1 };
 export const SHOTS = [
   // the calm: a whale and her calf, the station, a quiet planet, our ship among its own
@@ -37,9 +39,13 @@ export const SHOTS = [
   { beats: 3, ...B('clash', 0.4), count: [301, 423, 268, 401], cam: (k) => ({ eye: [mix(-6, 2, k), -6, 52], look: [2, 2, -30], fov: 54 }) },
   { beats: 4, ...B('clash', 1.6), count: [268, 401, 221, 377] },
   { beats: 3, ...B('clash', 4), count: [221, 377, 198, 362], cam: (k) => ({ eye: [mix(18, 10, k), 12, 14], look: [-10, 0, -60], fov: 42 }) },
-  { beats: 6, ...B('kraken', 0.3), count: [198, 362, 183, 351] },
+  // a call for help: explorers on their way to the station are held up by monsters (Phex: "a distress call for support, explorers being delayed by monsters")
+  { beats: 7, ...B('kraken', 0, 0.76), status: CALL, lines: [[0.5, 'raider', MAYDAY, 'radio']] },
+  { beats: 5, ...B('bridge', 5), status: CALL, lines: [[0.4, 'captain', SUPPORT]], cam: (k, v, P) => ({ eye: [mix(-3.4, -2.6, k), 9, mix(6.4, 5.4, k)], look: [-0.9, 8.4, -3], fov: 34, focus: 9 }) },
+  { beats: 8, ...B('kraken', (F) => F.RIP - 3 * BEAT), status: CALL },
   // and what it hides: the pirates
-  { beats: 8, ...B('deck', (F) => Math.max(0, F.PAW - 4 * BEAT)), status: DECK },
+  { beats: 8, ...B('land', 0), status: DECK, lines: [[2, 'polar-bear', BOARDERS]] },
+  { beats: 6, ...B('deck', (F) => Math.max(0, F.PAW - 4 * BEAT)), status: DECK },
   { beats: 5, ...H('knock', 0.4, 0.85), status: NOISE, cam: (k) => ({ eye: [mix(-8, -7, k), 2.6, mix(-33, -36, k)], look: [2, 8, -58], fov: 40, focus: 40 }) },
   { beats: 4, ...H('knock', 3.25), alert: ['Breach alert', 0.72], cam: (k, v) => ({ eye: [2.5 + (v.eye[0] % 0.2), 1.3 + Math.max(0, v.film.light - 0.85), -27], look: [0, 7.4, -58], fov: 47 }) },
   { beats: 4, screen: 'Breach alert', status: { spread: 8, way: 0, grow: true } },
@@ -55,7 +61,7 @@ export const SHOTS = [
   { beats: 3, ...H('fight', hit(0, 2)), status: INSIDE },
   { beats: 3, ...B('clash', 5.2), count: [183, 351, 151, 335], cam: (k, v, A) => ({ ...near(A, 11, 0.8, 3.5, -4, 0.5, -1), fov: 40 }) },
   { beats: 3, ...H('fight', hit(1, 3)), status: INSIDE },
-  { beats: 5, ...B('swarm', 0.4), count: [151, 335, 117, 316] },
+  { beats: 7, ...B('swarm', 0), status: CALL, lines: [[0.4, 'raider', MORE, 'radio']] },
   { beats: 2, ...H('fight', hit(2, 1)), status: DEEPER },
   { beats: 2, screen: 'Core unguarded', status: { spread: 9, way: 0.72, on: 0.25 } },
   { beats: 1, ...B('clash', 6.6), count: [117, 316, 104, 306], cam: () => ({ eye: [-40, -14, 6], look: [20, 6, -60], fov: 40 }) },
@@ -74,7 +80,7 @@ export const SHOTS = [
   { beats: 8, ...B('clash', (F) => F.BIG - 0.7, 0.55), count: [29, 260, 2, 231], cam: (k, v, A) => { const p = A.hero.at; return { eye: [p[0] + 16, p[1] + 1.5, p[2] + 11], look: [p[0] - 14, p[1] + 1, p[2] - 14], fov: 44, focus: 900 }; } },
   // afterwards
   { beats: 14, ...H('raid', 0), status: RESERVE, open: 0.8 },
-  { beats: 12, ...B('leave', 0), count: [1, 217, 1, 0], big: true },
+  { beats: 10, ...B('leave', 0), count: [1, 217, 1, 0], run: (F) => F.GO, big: true },
   { beats: 25, ...B('song', 0), open: 1.4, close: 1.2 },
   { beats: 10, black: true, logo: true },
 ];
@@ -148,7 +154,7 @@ export const FILMS = {
 };
 
 export function cutOf(intro, list, F) {
-  let from = 0; const shots = list.map((s) => { const secs = s.beats * BEAT, one = { ...s, from, secs, at: typeof s.at === 'function' ? s.at(F) : s.at }; from += secs; return one; });
+  let from = 0; const shots = list.map((s) => { const secs = s.beats * BEAT, one = { ...s, from, secs, at: typeof s.at === 'function' ? s.at(F) : s.at, run: s.run?.(F) }; from += secs; return one; });
   return { shots, secs: from, hits: F.hits ?? [],
     show(t, faces) {
       t = Math.max(0, Math.min(from - 1e-4, t)); const s = shots.findLast((x) => t >= x.from), at = t - s.from; if (!s.black && !s.screen) { intro.clock = t; intro.view(s, s.at + at * s.rate, faces, s.cam ? (v, P) => s.cam(ease(at / s.secs) * 0.5 + at / s.secs * 0.5, v, P) : null); }

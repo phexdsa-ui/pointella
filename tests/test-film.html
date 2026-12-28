@@ -43,7 +43,7 @@ try {
     const a = new Audio(`../media/films/${name}.mp3`); a.preload = 'metadata'; await until(() => a.duration > 0 || a.error, 15000); check(`${name}: its sound is as long as the picture`, Math.abs(a.duration - secs) < 1.5, `${a.duration} s, ${secs.toFixed(1)} s`);
   }
 
-  const SEEN = { opening: [['bridge', 0.6, ['captain']], ['deck', 0.15, ['polar-bear', 'echo']]], pirates: [], battle: [] }, asked = new Set();
+  const SEEN = { opening: [['bridge', 0.6, ['captain']], ['deck', 0.15, ['polar-bear', 'echo']], ['land', 0.8, ['polar-bear', 'echo', 'viktor']]], pirates: [], battle: [] }, asked = new Set();
   for (const name of Object.keys(FILMS).filter((n) => !only || n === only)) {
     section(name);
     await load(`film=${name}&mute=1`); const F = FILMS[name]; check('it waits for a tap and says what it costs', !S().loading && /MB/.test(el('size').textContent) && el('later').hidden, el('size').textContent);
@@ -55,6 +55,11 @@ try {
 
     const { cut } = S(), dark = []; for (const s of cut.shots) if (!s.black && !s.screen) { const p = at(s.from + s.secs * 0.6); if (top(p) < 60 || mean(p) > 170) dark.push(`${s.id} at ${s.from.toFixed(1)}: ${mean(p).toFixed(1)}`); } check('every shot is drawn, not black, not white', !dark.length, dark.join(', '));
     for (const [id, k, who] of SEEN[name]) { const s = cut.shots.find((x) => x.id === id); S().paint(s.from + s.secs * k, 0.016); const cam = S().stage.cam, spots = who.map((w) => { const v = cam.position.clone().set(...S().intro.people.spot(w, 'Head')).project(cam); return [v.x, v.y, v.z]; }); check(`${id}: ${who.join(' and ')} in the picture`, spots.every(([x, y, z]) => Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1), spots.map((p) => p.map((n) => n.toFixed(2)).join()).join(' ')); }
+    if (name === 'opening') { // what the scenes are about (Phex's notes on the first cut)
+      const A = S().intro.armada, by = (id, n) => cut.shots.filter((s) => s.id === id)[n], K = A.sets.battle.chapters.kraken, halves = () => { const o = K.group.children.filter((g) => g.children.some((m) => m.material.uniforms?.uCut?.value.x)); return o[0].position.distanceTo(o[1].position); };
+      const call = by('kraken', 0), rip = by('kraken', 1); S().paint(call.from + 1, 0.016); const before = halves(); check('the call for help comes with the kraken', /Mayday/.test(el('say').textContent) && /Rook/.test(el('say').textContent), el('say').textContent); S().paint(rip.from + rip.secs - 0.1, 0.016); check('the kraken rips the cruiser in two', halves() > before + 8, `${before.toFixed(1)}, then ${halves().toFixed(1)}`);
+      const go = by('leave', 0), theirs = () => A.all.filter((s) => s.side === 'theirs' && s.on && !s.burnt).length; S().paint(go.from + 0.5, 0.016); const all = theirs(); S().paint(go.from + (go.run[0] + go.run[1]) / 2, 0.016); const mid = theirs(); S().paint(go.from + go.run[1] + 0.1, 0.016); check('the enemy fleet jumps away, as many as the number says, until nobody is left', all === 217 && Math.abs(mid - 108) < 12 && theirs() === 0, `${all}, ${mid}, ${theirs()}`); check('it is empty some seconds before the end', go.secs - go.run[1] > 1.5);
+    }
     { const k = cut.secs * 0.55, a = at(k); at(cut.secs * 0.2); at(cut.secs * 0.9); const b = at(k); check('the same second, the same picture', apart(a, b) < 1, apart(a, b).toFixed(2)); }
     await tap(el('pause'), { win: W() }); check('it goes on', S().playing); S().t = cut.secs - 0.2; check('it ends on its card', await until(() => S().ended && !el('card').hidden && /again/.test(el('play').textContent), 20000));
     await tap(el('play'), { win: W() }); await until(() => S().playing, 3000); await tap(el('wide'), { win: W() }); await tap(el('skip'), { win: W() }); check('Watch again, then Skip', !S().playing && S().ended && !el('card').hidden);

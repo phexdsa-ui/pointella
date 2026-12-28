@@ -16,7 +16,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 #keys { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #keys.on, #card:not([hidden]) ~ #keys { opacity: 1; pointer-events: auto; } #card:not([hidden]) ~ #keys :is(#pause, #skip) { display: none; }
 #card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; background: radial-gradient(circle at 50% 45%, #10182c, #000 75%); }
-#card[hidden], #card [hidden] { display: none; }
+#card[hidden], #keys[hidden], #card [hidden] { display: none; }
 #card h2 { margin: 0; font: 400 clamp(26px, 7vmin, 60px)/1.1 'Bungee', sans-serif; color: #fff; }
 #card p { margin: 0; max-width: 32em; font: 500 17px/1.4 'Fredoka', sans-serif; color: #c9d6f2; } #card .bad { color: #ff9a8a; } #size { font-size: 15px !important; color: #8fa3cc !important; }
 #ask { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
@@ -32,7 +32,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 // ?film=opening|pirates|battle   ?in=lms: over the game (games/lms/story-door.js): it asks before it loads anything, and leaves by itself at the end
 // ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?play=1 without a tap
 import { FILMS } from '../src/story/shots.js';
-import { readVoice } from '../src/chars/voice.js';
+import { readVoice, VOICES } from '../src/chars/voice.js';
 import { keepFetch } from '../src/res/keep.js';
 import { createStage } from '../src/engine/stage.js';
 import { fullKey, enterFull } from './lms/fullscreen.js';
@@ -47,18 +47,18 @@ const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), op
 
 // second t of the film, drawn: the scene, the station's display and alarms, the numbers, the words said
 S.paint = (t, dt, voices = S.voices) => {
-  const { shot: s, at } = cut.show(t, faces), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[1]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
+  const { shot: s, at } = cut.show(t, faces), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[2]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
   for (const [id, one] of Object.entries(T)) faces[id] = { ...one.update(dt || 0.016, { mood: id === 'captain' ? 'neutral' : 'anger', ...(L?.[1] === id && v ? { talking: !over, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) } : {}) }) };
   const none = s.black || s.screen, W = sign.width, H = sign.height, st = s.status; if (!none) story.draw(); $('view').style.visibility = none ? 'hidden' : '';
   $('dark').style.opacity = s.black && !s.logo ? 1 : Math.max(s.open ? 1 - at / s.open : 0, s.close ? 1 - left / s.close : 0, 0); g.clearRect(0, 0, W, H);
-  if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { x: W / 2, y: H * 0.38, r: H * (0.29 + 0.012 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.84, h: 0.105, k: k01(at / 0.2) }); }
-  else if (st) signs.status(g, { x: H * 0.045, y: H * 0.045, h: H * 0.13, t, text: st.say, colour: signs[st.tone], state: st });
+  if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { x: W / 2, y: H * 0.43, r: H * (0.5 + 0.012 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.84, h: 0.105, k: k01(at / 0.2) }); }
+  else if (st) signs.status(g, { x: H * 0.045, y: H * 0.045, h: H * 0.15, t, text: st.say, colour: signs[st.tone], state: st });
   if (s.alert && at > s.alert[1]) signs.alert(g, { W, H, t, text: s.alert[0], y: 0.5, k: k01((at - s.alert[1]) / 0.22) });
-  if (s.count) { const c = s.count, m = k01(at / s.secs), n = (a, b) => String(Math.round(a + (b - a) * m)), big = s.big ? 0.13 : 0.062, put = (text, x, colour, glow) => signs.words(g, text, { x, y: H * (s.big ? 0.8 : 0.9), h: H * big, t, k: s.big ? k01(at / 0.8) : 1, colour, glow });
+  if (s.count) { const c = s.count, m = s.run ? k01((at - s.run[0]) / (s.run[1] - s.run[0])) : k01(at / s.secs), n = (a, b) => String(Math.round(a + (b - a) * m)), big = s.big ? 0.13 : 0.062, put = (text, x, colour, glow) => signs.words(g, text, { x, y: H * (s.big ? 0.8 : 0.9), h: H * big, t, k: s.big ? k01(at / 0.8) : 1, colour, glow });
     if (c[0] !== null) { const a = n(c[0], c[2]); put(a, W * 0.05 + signs.width(a, H * big) / 2, '#a9ccff', '#408cff'); } if (c[1] !== null) { const b = n(c[1], c[3]); put(b, W * 0.95 - signs.width(b, H * big) / 2, '#ff9a86', '#ff4a3c'); } }
   if (s.title) { const k = k01((at - 0.67) / 2); g.globalAlpha = 0.5 * k; g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; signs.words(g, s.title[0], { x: W / 2, y: H * 0.7, h: H * 0.13, most: W * 0.82, t, k, glow: '#408cff' }); if (at > 3) signs.words(g, s.title[1], { x: W / 2, y: H * 0.83, h: H * 0.036, t, k: k01((at - 3) / 1), colour: '#8fbaff' }); }
   if (s.logo) { const w = W * 0.72; logo.draw(g, { x: (W - w) / 2, y: (H - w * logo.ratio) / 2, w, t: at + 0.6, W, H, dpr: 1 }); }
-  $('say').textContent = L && age < (v?.dur ?? 2) + 0.4 ? L[2] : '';
+  $('say').textContent = L && age < (v?.dur ?? 2) + 0.4 ? (L[3] ? `Explorers, ${VOICES[L[1]].name}: ${L[2]}` : L[2]) : '';
 };
 
 // ---- loading: nothing before the tap
@@ -71,10 +71,10 @@ async function load() {
     stage.fit(); story = S.intro = await createStory(stage, { film: name, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut;
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.people) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
-    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns(), ...lines.map(async ([, id, text]) => { S.voices[id] = await readVoice(id, text); }), mute ? null : listen()]);
+    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ ship: FILM.shots.some((s) => s.status) }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);
     await step(0.88, 'Lights, camera…'); for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i) { S.paint(s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } // each scene once, so that no cut stalls
     S.paint(0, 0.016); S.ready = true; if (!S.left && !q.has('still')) begin();
-    if (q.has('still')) $('card').hidden = true;
+    if (q.has('still')) { $('card').hidden = true; $('keys').hidden = true; }
   } catch (e) { S.error = String(e?.message ?? e); $('about').textContent = `Could not load: ${S.error}`; $('about').classList.add('bad'); $('steps').hidden = true; throw e; }
 }
 // the film's sound is one file, and the film follows it: voices, blows and music stay together on a slow phone too. Without it the film plays on, silent
