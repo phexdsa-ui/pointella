@@ -22,7 +22,7 @@ export const PAGES = [
   { id: 'galaxy', calls: 11, triangles: 0, points: 61, sent: 0, memory: 2, code: 0.4 }, // the sky, the mist, distant galaxies and what lies in the void are six calls more
   { id: 'galaxy-real', calls: 13, triangles: 2, points: 41.9, sent: 24, memory: 15, code: 0.8 }, // close, in Realistic: the baked sky (12 MB), and where the planets are, sent as they go round
   { id: 'galaxy-neon', calls: 16, triangles: 3, points: 43, sent: 24, memory: 15, code: 0.8 }, // the same in Neon: the floor, and the stars, suns and planets once more in it
-  { id: 'interior', calls: 182, triangles: 384, points: 61.9, sent: 57.1, memory: 79, code: 4.7 }, // with its crew of ten (test-station-crew.html)
+  { id: 'interior', calls: 212, triangles: 384, points: 62.9, sent: 57.1, memory: 79, code: 4.7 }, // with its crew of ten (test-station-crew.html)
   { id: 'systems', calls: 7, triangles: 100, points: 10, sent: 0, memory: 30, code: 1 },
   { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
