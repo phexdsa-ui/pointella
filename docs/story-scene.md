@@ -219,6 +219,27 @@ tablet they stand side by side, on a phone one above the other.
 
 Not in it yet: a scene kept in the repo and played by its name, its new lines recorded then; the battle's own clock; more than two people.
 
+## A shot like the film's
+
+`games/pirates.html` (`src/story/pirates.js`), a first try. Phex, 2026-12-28, with a picture of the pirates' storyboard made in Blender: "i dont want the whole story
+yet. but how close can we get with rendering scenes like this in real?" Read as: live, in the browser and on the phone. The goal is
+[mocks/story/grimm-blender.jpg](mocks/story/grimm-blender.jpg); the key **Blender** lays it over the live picture.
+
+- **Who**: Grimm whole (340000 triangles, his face moves), Echo and Viktor as small models ([characters.md](characters.md), "Small models"), since they are out of
+  focus. They stand on the shared idle, no two in step.
+- **Light**: a warm one from the front right with shadows, a red one from the left that swells like an alarm, a little blue, orange from behind, and a small painted room
+  for the metal to mirror. His eyes shine by the painted picture they came with.
+- **The corridor** is boxes. One shader works out the light of all six lamps on them, so more lamps cost next to nothing. One lamp is loose. Haze drifts, dust floats.
+- **The film look** is the engine's ([engine.md](engine.md), "The film look"). The key takes it off, to see what it does.
+- **Talk**: "Nothing personal. We just want your core.", in his own voice (`src/story/pirate-lines.js`; the storyboard's words, a draft).
+- **The camera** is held by hand and goes slowly in and out; a finger leans it to the side. On an upright phone it stands further back and the two look over his shoulders.
+- The line under the picture says how many pictures a second the phone draws. `?t=<seconds>` stands still there, `?film=0`, `?px=<n>`.
+
+What the Blender picture still has over it: light that bounces from thing to thing, light that goes a little way into the skin, softer shadows, and the exact poses.
+A scene with people walking and touching things needs its moves made first; that is the work, not the drawing.
+
+Checked by `tests/test-pirates.html`.
+
 ## Tests
 
 `tests/test-scene-editor.html`: the editor and `src/story/script.js`; its layout: `tests/test-viewers.html`.

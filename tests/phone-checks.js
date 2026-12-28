@@ -32,6 +32,7 @@ export const CHECKS = [
   onEngine('talk', 'Talking faces', 'games/talk.html?talk=1'),
   onEngine('fight', 'Staged fight', 'games/fight.html'),
   onEngine('scene', 'Story scene', 'games/scene.html'),
+  onEngine('pirates', 'Live shot', 'games/pirates.html'),
   onEngine('dice', 'Dice table', 'games/dice.html'),
   onEngine('commander', 'Commander in the Hangar', 'games/lms.html?hangar=commander'),
   onEngine('relic', 'Relic dealer', 'games/relic.html'),

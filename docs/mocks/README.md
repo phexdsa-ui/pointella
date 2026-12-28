@@ -176,6 +176,11 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [room-names.jpg](station/room-names.jpg): the rooms' names on the whole ship: A holo signs, B written in the deck, C signs only; then signs round the lift with curved or straight names. Taken: curved names, each room's holo sign beside it
   ([../interior-designer.md](../interior-designer.md), "The look"). A with the dots of C. Built.
 
+## Story
+
+- [grimm-blender.jpg](story/grimm-blender.jpg): a picture of the storyboard "Nothing personal", made in Blender: Grimm close up, Echo and Viktor behind him.
+  The goal of the live shot ([../story-scene.md](../story-scene.md), "A shot like the film's"), which lays it over its own picture to compare.
+
 ## Systems
 
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,

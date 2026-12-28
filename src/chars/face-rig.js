@@ -327,7 +327,8 @@ if (aGap > 0.5) { vec4 back = projectionMatrix * vec4(mvPosition.xy, mvPosition.
     // the paint is read inside each triangle only (centroid): a smoothed edge pixel reads past it else, and the border of a piece of the paint shows as a hairline
     for (const [k, part] of [['vertexShader', 'uv_pars_vertex'], ['fragmentShader', 'uv_pars_fragment']]) sh[k] = sh[k].replace(`#include <${part}>`, ShaderChunk[part].replace('varying vec2 vMapUv', 'centroid varying vec2 vMapUv'));
     // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade; the lips' edges run softly into it (SOFT)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen, uSoft; varying float vDrop, vInside, vGap; varying vec2 vLip;')
+    // seen(): the mouth's own colours are as the eye sees them; drawn into a picture of light (glow.js, film.js) they must be light, else they shine
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen, uSoft; varying float vDrop, vInside, vGap; varying vec2 vLip;\nvec3 seen(vec3 c) { return linearToOutputTexel(vec4(0.5)).r > 0.6 ? c : pow(c, vec3(2.2)); }')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP // a shut mouth keeps most of its painted line
 float lipNear = uSoft * mix(0.35, 1.0, smoothstep(0.0, ${f([SOFT.open * size])}, uOpen)) * (1.0 - smoothstep(1.0, 1.15, abs(vLip.x))) * (1.0 - smoothstep(${f([SOFT.from])}, ${f([SOFT.to])}, abs(vLip.y)));
@@ -336,9 +337,9 @@ if (vGap < 0.5 && lipNear > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffus
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 if (vGap > 0.5) { float down = vDrop; // how far under the upper lip
   float tooth = (1.0 - smoothstep(${f([FACE.teethH * size * 0.8])}, ${f([FACE.teethH * size])}, down)) * smoothstep(0.12, 0.45, vInside);
-  gl_FragColor.rgb = mix(vec3(${f(FACE.dark)}), vec3(${f(FACE.teeth)}) * (0.35 + 0.65 * smoothstep(0.0, ${f([FACE.teethH * size * 0.6])}, down)) * (0.45 + 0.55 * vInside), tooth); }
+  gl_FragColor.rgb = mix(seen(vec3(${f(FACE.dark)})), seen(vec3(${f(FACE.teeth)})) * (0.35 + 0.65 * smoothstep(0.0, ${f([FACE.teethH * size * 0.6])}, down)) * (0.45 + 0.55 * vInside), tooth); }
 else { float edge = uSoft * smoothstep(0.0, ${f([SOFT.open * size])}, uOpen) * (1.0 - smoothstep(0.9, 1.05, abs(vLip.x))) * (1.0 - smoothstep(0.0, ${f([SOFT.edge])}, abs(vLip.y)));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${f(FACE.dark)}), edge * ${f([SOFT.dark])}); }`);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, seen(vec3(${f(FACE.dark)})), edge * ${f([SOFT.dark])}); }`);
   };
   material.customProgramCacheKey = () => `face-rig-${mesh.uuid}`;
   material.needsUpdate = true;

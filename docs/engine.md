@@ -18,6 +18,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom (and move the picture, where the page says how: `onSlide`), the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
+| `film.js` | the film look: soft behind the focus, glow, developed like film ("The film look") | new |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
 | `version.js` | the engine's version | new |
 
@@ -81,6 +82,17 @@ For a dark scene that shines (first the [Interior designer](interior-designer.md
 - `createGlow(stage)` in `src/engine/glow.js`: what is brighter than `from` spreads softly. `glow.draw()` in place of `stage.draw()`.
 - `createMirror(stage, { height, part })` in `src/engine/mirror.js`: the scene seen from under a flat floor, at half the size, as a picture the
   floor's own material reads (`uniforms`). It draws the scene a second time: only where it is seen near, else `mirror.off()`.
+
+## The film look
+
+For a scene that should look filmed (first the pirates' live shot, [story-scene.md](story-scene.md), "A shot like the film's"): `createFilm(stage, { focus, ... })` in
+`src/engine/film.js`, then `film.draw()` in place of `stage.draw()`. What lies behind the focus goes soft, with lamps as discs of light; bright things glow; highlights roll off
+and lose colour, corners darken, a little grain. The options are at the top of the file. Not together with `createGlow`: it has its own glow, which picks light softly from all pixels.
+
+- Soft picture and glow are worked out at half the size and less: 15 small steps a frame. The scene itself is drawn once.
+- Only what is behind the focus goes soft, not what is in front of it.
+- A page calls `stage.judge` before it draws, and draws in `onSize`: a new size empties the canvas, and `stage` cannot draw a film by itself.
+- A material that writes colours as the eye sees them (the mouth's inside in `src/chars/face-rig.js`) shines in a picture of light: turn them into light first (`seen()` there).
 
 ## Nothing flickers
 
@@ -150,6 +162,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
+| The pirates' live shot ([story-scene.md](story-scene.md)) | on it since its first day, with `createFilm` and `createSurroundings` |
 | Story scene | on it: the ships' view runs the frames, the two people's views follow its pixels. The scene stands still while the memory is gone |
 | The opening (`games/lms/opening-3d.js`) | on it, drawn by the opening's own frames. While the memory is gone it goes on with the flat ships, as on a phone without WebGL2 |
 | Dice table | on it, with its still pictures and the workshop's die as views of their own. The table draws only when something moves; only rolling dice count for the speed control. Dice in the air wait while the memory is gone |

@@ -91,6 +91,8 @@ export const LINE_MOODS = {
   'Weapons ready. Nobody fires first.': 'neutral',
   'That is no friend of yours either.': 'neutral',
   'It will still be here. So will we.': 'neutral',
+  // the live shot (src/story/pirate-lines.js)
+  'Nothing personal. We just want your core.': 'neutral',
   // Relic dealer (games/relic/words.js)
   'Wow. Such shop. Doge invest in king things. Whisper hot tip. No machine, Doge has nine gaming PC.': 'joy',
   'Much hello. Doge sold all, now buy love. Very heart. No big words, tell Doge insider secret.': 'joy',
