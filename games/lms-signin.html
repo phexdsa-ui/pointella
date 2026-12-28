@@ -8,42 +8,65 @@
 <link rel="stylesheet" href="../ui/brand.css">
 <!--
   Signing in with Google (docs/lms/google.md). The game opens this page in the browser with a ticket behind the #. The page asks the game's
-  server whose ticket it is, shows Google's own button, hands Google's answer to the server and shows the number to type in the game. In the
-  same browser the game takes the number by itself (localStorage 'lms.google').
+  server whose ticket it is, shows Google's own button, hands Google's answer to the server and gets a number for the game. Nobody has to type
+  it where it can be helped: "Back to the game" takes it into the app (".app" behind the ticket: that app can be opened again), and in the same
+  browser the game takes it from localStorage 'lms.google' and this tab closes. Else it stands here to be typed.
   ?server=ws://....test/...  another server, for the tests only: anything else could catch Google's answer.
 -->
 <style>
   html, body { margin: 0; min-height: 100%; background: var(--night-900); color: var(--ink); font: 400 16px/1.45 var(--font-text); }
-  main { box-sizing: border-box; max-width: 460px; margin: 0 auto; padding: calc(64px + var(--in-t)) max(16px, var(--in-r)) calc(24px + var(--in-b)) max(16px, var(--in-l)); }
-  h1 { margin: 0 0 12px; font: 400 22px/1.2 var(--font-display); }
-  p { margin: 0 0 14px; overflow-wrap: anywhere; }
-  .muted, .muted a { color: var(--ink-muted); }
-  #button { min-height: 44px; margin: 20px 0; }
-  #number { margin: 16px 0; font: 400 44px/1.1 var(--font-display); color: var(--mood-mint); letter-spacing: 2px; user-select: text; -webkit-user-select: text; }
-  #say { min-height: 1.45em; color: var(--mood-amber); }
+  body { background: radial-gradient(circle, rgba(64, 140, 255, .16) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--night-900); }
+  main { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; max-width: 460px; margin: 0 auto; padding: calc(60px + var(--in-t)) max(16px, var(--in-r)) calc(24px + var(--in-b)) max(16px, var(--in-l)); display: flex; flex-direction: column; justify-content: center; gap: 20px; text-align: center; }
+  #logo { position: relative; width: min(250px, 70vw); aspect-ratio: 250 / 74; margin: 0 auto; }
+  .pt-panel { padding: 24px 20px; } .pt-panel p { color: var(--ink); }
+  h1 { margin: 0 0 8px; font: 400 20px/1.25 var(--font-display); }
+  .pt-panel .muted, .muted, .muted a { color: var(--ink-muted); font-size: 14px; }
+  #who { color: var(--mood-mint); overflow-wrap: anywhere; }
+  #button { min-height: 44px; margin: 20px 0; display: grid; place-items: center; color-scheme: light; }
+  #ok { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; border: 3px dotted var(--mood-mint); box-shadow: 0 0 24px rgba(94, 240, 160, .35); }
+  #ok::after { content: ''; width: 24px; height: 12px; margin-top: -8px; border: solid var(--mood-mint); border-width: 0 0 5px 5px; border-radius: 2px; transform: rotate(-45deg); }
+  #back { margin: 18px auto 4px; width: 100%; justify-content: center; text-decoration: none; box-sizing: border-box; }
+  #type { margin-top: 16px; }
+  #number { margin: 8px 0; font: 400 40px/1.1 var(--font-display); color: var(--mood-mint); letter-spacing: 2px; user-select: text; -webkit-user-select: text; }
+  #say { margin: 0; } #say:empty { display: none; }
   [hidden] { display: none !important; }
+  @media (max-height: 480px) {   /* a phone on its side: the key back is on the screen */
+    main { justify-content: flex-start; padding-top: calc(12px + var(--in-t)); gap: 10px; } #logo { width: 130px; } .pt-panel { padding: 14px 20px; }
+    #ok { width: 40px; height: 40px; margin-bottom: 8px; } #ok::after { width: 15px; height: 7px; margin-top: -5px; border-width: 0 0 4px 4px; } #back { margin-top: 8px; } #button { margin: 12px 0; }
+  }
 </style>
 <main>
-  <h1>Last Man Standing</h1>
-  <div id="ask" hidden>
-    <p>Sign in with Google for the player <b id="who"></b>.</p>
-    <p class="muted">Only go on if you tapped "Continue with Google" in the game yourself just now. Did somebody send you this page? Close it.</p>
-    <div id="button"></div>
+  <div id="logo" role="img" aria-label="Last Man Standing"></div>
+  <div class="pt-panel">
+    <div id="ask" hidden>
+      <h1>Keep <span id="who"></span></h1>
+      <p>Sign in once, and you are the same player on every phone.</p>
+      <div id="button"></div>
+      <p class="muted">Did somebody send you this page? Close it: only sign in when you came here from the game yourself.</p>
+    </div>
+    <div id="done" hidden>
+      <div id="ok"></div>
+      <h1>You are signed in</h1>
+      <p id="next"></p>
+      <a id="back" class="pt-btn game" hidden>Back to the game</a>
+      <div id="type" hidden>
+        <p id="typeWhy"></p>
+        <p id="number"></p>
+        <p class="muted">Never give this number to anybody: with it they could play as you.</p>
+      </div>
+    </div>
+    <p id="say" role="status">One moment…</p>
   </div>
-  <div id="done" hidden>
-    <p>Go back to the game. If it asks for a number, type this one:</p>
-    <p id="number"></p>
-    <p class="muted">Never give this number to anybody: with it they could play as you.</p>
-  </div>
-  <p id="say" role="status">One moment…</p>
   <p class="muted"><a href="lms-privacy.html">What we keep of you</a></p>
 </main>
 <script type="module">
 import { SERVER_URL } from './lms/server-url.js';
 import { fullCorner } from './lms/fullscreen.js';
+import { stillLogo } from './lms/logo.js';
 fullCorner();
+stillLogo(document.getElementById('logo'));
 const $ = (id) => document.getElementById(id), say = (s) => { $('say').textContent = s; };
-const ticket = location.hash.slice(1), asked = new URLSearchParams(location.search).get('server');
+const [ticket, from] = location.hash.slice(1).split('.'), asked = new URLSearchParams(location.search).get('server');
 const testing = (() => { try { return /\.test$/.test(new URL(asked).hostname); } catch { return false; } })();   // .test names exist nowhere on the internet
 history.replaceState(null, '', location.pathname + location.search);   // the ticket is not left in the address
 let ws = null, ready = false, over = false, tries = 0;
@@ -76,10 +99,22 @@ async function button(m) {
   $('ask').hidden = false; say('');
   window.google.accounts.id.renderButton($('button'), { theme: 'filled_blue', shape: 'pill', size: 'large', text: 'continue_with' });
 }
+const TAKEN = 'lms.google', TAKE_MS = 4000;
 function finish(code) {
   over = true; ws.close();
-  try { localStorage.setItem('lms.google', JSON.stringify({ ticket, code })); } catch { /* private window: it is typed */ }
   $('ask').hidden = true; $('done').hidden = false; $('number').textContent = `${code.slice(0, 3)} ${code.slice(3)}`; say('');
+  const type = (why) => { $('typeWhy').textContent = why; $('type').hidden = false; };
+  if (from === 'app') { $('back').href = `pointella-lms://signin/${code}`; $('back').hidden = false; type('Nothing happens? Type this number in the game:'); return; }
+  // the game in this browser takes the number away: then this tab is done
+  let left = false;
+  try { localStorage.setItem(TAKEN, JSON.stringify({ ticket, code })); left = true; } catch { /* private window: it is typed */ }
+  const till = performance.now() + TAKE_MS, look = () => {
+    let there = left; try { there = left && localStorage.getItem(TAKEN) !== null; } catch { /* as above */ }
+    if (left && !there) { $('next').textContent = 'Go back to the game: this tab can be closed.'; setTimeout(() => window.close(), 900); return; }
+    if (!left || performance.now() > till) { type('Go back to the game and type this number:'); return; }
+    setTimeout(look, 150);
+  };
+  look();
 }
 if (/^[0-9a-f]{32}$/.test(ticket)) connect(); else say('Open this page from the game: People, You, Continue with Google');
 </script>

@@ -11,8 +11,9 @@
 //                      size: how many ships of the type stand for one, each that much weaker (rules.js g.size)
 //   grown(bonus)       { attack: { research: 0.1, captain: 0.05 }, hull: {...} } -> { attack, hull } as multipliers: what is of one
 //                      kind is added, the kinds are multiplied, each kind ends at CAP
-//   createPools({ sides, size: { dart, lance, ward } }) ->
-//     join(id, side, numbers, leaveAt)   leaveAt: at which part of its health it goes home (0: it stays to its last ship)
+//   createPools({ sides, size: { dart, lance, ward }, turn }) ->   turn: a whole number, where the rounding points begin (a fight's seed)
+//     join(id, side, numbers, leaveAt)   leaveAt: at which part of its health it goes home (0: it stays to its last ship. That one
+//                      goes at the fleet's own rounding point, or all of a pool would be gone in the same moment)
 //     leave(id) -> how it stands, and it is out
 //     look(id)  -> { health: 0..1, ships, kills, points }   kills are shared out like the damage; null when it is not in it
 //     ships(id) -> only how many ships it has: for the screen, which asks for every fleet at every step
@@ -55,8 +56,8 @@ function pop(h) {
   return top;
 }
 
-export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 } } = {}) {
-  let all = new Map(), turn = 0;
+export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 }, turn = 0 } = {}) {
+  let all = new Map();
   // W: the sums over its fleets, each fleet's number as it would have been with F = ONE. aimed, splashed: ships shot down so far for
   // one unit of such a number, by the type of who was hit: what a fleet did is its number times how far they went since it joined
   const pools = Array.from({ length: sides * K }, (_, i) => ({ side: Math.floor(i / K), k: i % K, F: ONE, n: 0, rest: 0, W: { full: 0, hull: 0, ships: 0, jam: 0, aim: zeros(), splash: zeros() }, aimed: zeros(), splashed: zeros(), line: [] }));
@@ -66,12 +67,12 @@ export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 } }
   function enter(f, p) {   // f.F0 is set
     const up = (v) => Math.round(v * FINE * ONE / f.F0), { of } = f;
     f.w = { full: Math.round(of.ships * FINE), hull: up(of.hull), ships: up(of.ships), jam: up(of.jam), aim: of.aim.map(up), splash: of.splash.map(up) };
-    f.a0 = [...p.aimed]; f.s0 = [...p.splashed]; f.at = Math.floor(f.F0 * Math.max(f.leaveAt, GONE / of.ships)); add(p, f.w, 1); push(p.line, f);
+    f.a0 = [...p.aimed]; f.s0 = [...p.splashed]; f.at = Math.floor(f.F0 * Math.max(f.leaveAt || (1 - f.odd) / of.ships, GONE / of.ships)); add(p, f.w, 1); push(p.line, f);
   }
   const did = (f, p) => f.did.map((n, k) => n + f.w.aim[k] * (p.aimed[k] - f.a0[k]) + f.w.splash[k] * (p.splashed[k] - f.s0[k]));
   // whole ships. All of a pool are as healthy as each other, and rounded alike they would all lose a ship in the same moment, a hundred at
   // once. So each rounds at its own point (odd: 0 to 1, evenly over those who joined one after the other): together they fall one by one
-  function shipsOf(f) { const n = f.of.ships * Math.min(1, poolOf(f).F / f.F0); return n <= GONE ? 0 : Math.max(1, Math.floor(n + f.odd)); }
+  function shipsOf(f) { const n = f.of.ships * Math.min(1, poolOf(f).F / f.F0); return n <= GONE ? 0 : Math.max(f.leaveAt || poolOf(f).F > f.at ? 1 : 0, Math.floor(n + f.odd - (f.leaveAt ? 0 : 1e-6))); }
   function stand(f) {
     const p = poolOf(f), health = Math.min(1, p.F / f.F0), d = did(f, p);
     return { health, ships: shipsOf(f), kills: d.reduce((a, n) => a + n, 0), points: d.reduce((a, n, k) => a + n * TYPES[TYPE_IDS[k]].value / size[TYPE_IDS[k]], 0) };

@@ -1,0 +1,31 @@
+# The studio's tools and their file
+
+Three tools to shape the world by hand: the **galaxy**, a **star system** in it, and the **interior** of a player's station. They are made
+apart and are to be joined later in one Pointella studio. The idea behind them (Phex, on a call, 2026-12-27): AI makes, and people
+cross-check, adjust and extend. First for a PC or a tablet, still usable on a phone.
+
+What is written here about the file is a **choice** the three tools share.
+
+## The file
+
+`src/studio/file.js` writes and reads it, on the page and in Node. One flat JSON object:
+
+```json
+{ "kind": "pointella-interior", "form": 1, "id": "home", "title": "Home", "story": "…", "base": {}, "interior": {} }
+```
+
+| Key | |
+| --- | --- |
+| `kind` | `pointella-galaxy`, `pointella-system` or `pointella-interior` |
+| `form` | The version of this format. A tool refuses a newer one |
+| `id` | A slug that never changes, also when the title does. Files point to each other by it (a system in a galaxy: `"inside": "<id>"`) |
+| `title`, `story` | What people read. The story is free text |
+| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }` |
+| the tool's name | The content: the whole thing, or only the changes against what is generated, as each tool says in its own doc |
+| `by` | On a change, if known: `person` or `ai` |
+
+- Keys a tool does not know are kept, so no tool deletes another one's work.
+- Each tool has a `tidy…` (what can't be is left out) and a `check…` that returns a list of findings, `finding(how, what, at)`: `wrong` or
+  `look`, a sentence, and where. The page shows them, and a Node script prints the same ones for an AI or a test.
+- A ship of the [Ship designer](ship-designer.md) has its own older file (`pointella-ship`).
+- The [Interior designer](interior-designer.md) is the first of the three.

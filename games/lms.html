@@ -117,6 +117,10 @@
   #stage { position: relative; }
   #hero { box-sizing: border-box; width: 100%; height: clamp(150px, 27vh, 250px); border-radius: 18px; background: var(--night-900); display: block; border: 1px solid var(--rim); }
   #facText { position: absolute; left: 14px; right: 14px; bottom: 10px; display: grid; gap: 2px; text-align: left; pointer-events: none; text-shadow: 0 0 6px var(--night-900), 0 0 2px var(--night-900); }
+  /* who you are, on the picture's corner (docs/lms/google.md): Sign in, or your name with a mint dot once your player is safe */
+  #netPlayer { position: absolute; right: 8px; top: 8px; min-height: 44px; max-width: 62%; background: rgba(10, 14, 31, .82); }
+  #netPlayer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #netPlayer.safe > span::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 8px; border-radius: 50%; background: var(--mood-mint); box-shadow: 0 0 8px var(--mood-mint); }
   #facName { font: 400 20px/1.1 var(--font-display); color: var(--team); }
   #facAbout { font-size: 13px; line-height: 1.25; color: var(--ink); }
   #factions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
@@ -129,7 +133,7 @@
   #factions .fac.on { border-color: var(--team); color: var(--ink); box-shadow: 0 0 10px color-mix(in srgb, var(--team) 45%, transparent); }
   body[data-ships="0"] #factions .fac img, body[data-ships="0"] .hg-ships { display: none !important; } /* no 3D ships on this phone: dots fly instead */
   @media (orientation: landscape) and (max-height: 520px) {   /* a phone on its side: all twelve fit under the stage */
-    #hero { height: 24vh; } #facText { bottom: 7px; } #facName { font-size: 16px; } #facAbout { font-size: 12px; }
+    #hero { height: 24vh; } #facText { bottom: 7px; right: 160px; } #netPlayer { max-width: 144px; } #facName { font-size: 16px; } #facAbout { font-size: 12px; }
     #factions { gap: 4px 10px; margin-top: 6px; } #factions .fac img { aspect-ratio: auto; height: 32px; object-fit: contain; }
     #setup { margin-top: 0; }
   }
@@ -171,7 +175,6 @@
   #teamAbout { font-size: 12px !important; color: var(--ink-muted); text-align: center !important; margin: 2px 0 6px !important; }
   #matchBox[hidden], #tabs [hidden], #lobby[hidden], #room[hidden] { display: none; }
   .netRow { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin: 0 0 8px; text-align: left; font-size: 14px; }
-  #netPlayer { margin: 0 0 8px; justify-self: center; }
   .netRow.two { grid-template-columns: 1fr 84px auto; margin-top: 8px; }
   #lobby .netRow .pt-btn { justify-content: center; white-space: nowrap; padding: 0 12px; }   /* a 320 px phone: the row fits with room to spare */
   .netRow input { min-width: 0; height: 40px; padding: 0 14px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
@@ -294,7 +297,7 @@
     <section class="tab on" data-tab="setup" role="tabpanel">
       <div class="cols">
         <div class="col">
-          <div id="stage"><canvas id="hero"></canvas><div id="facText"><b id="facName"></b><span id="facAbout"></span></div></div>
+          <div id="stage"><canvas id="hero"></canvas><div id="facText"><b id="facName"></b><span id="facAbout"></span></div><button class="pt-key" id="netPlayer" type="button" data-ic="me" title="You: sign in, keep your player" hidden><span></span></button></div>
           <div id="factions" role="radiogroup" aria-label="Your faction"></div>
           <p class="small" id="facMove" hidden></p>
         </div>
@@ -306,7 +309,6 @@
           <div id="setup" aria-label="Your five fleets"></div>
           <p id="setupAbout"></p>
           <label class="netRow" id="nameRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
-          <button class="pt-key" id="netPlayer" type="button" data-ic="me" title="You: your number, a recovery code for a new phone"><span>Recovery code</span></button>
           <div id="lobby">
             <div class="netRow two"><button class="pt-btn" id="netMake">New room</button><input id="netCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="pt-btn" id="netJoin">Join</button></div>
             <p class="small">A room is for friends: only people who type its code can join.</p>
