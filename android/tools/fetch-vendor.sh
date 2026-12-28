@@ -18,7 +18,7 @@ mkdir -p "$t/build" "$t/examples/jsm"
 cp vendor/tmp/three/package/build/three.module.js "$t/build/"
 # three.module.js may import its core from a file next to it (newer builds)
 for f in three.core.js; do [ -f "vendor/tmp/three/package/build/$f" ] && cp "vendor/tmp/three/package/build/$f" "$t/build/"; done
-for d in geometries math environments objects; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
+for d in geometries math environments objects lines; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
 # the glTF loader for Last Man Standing's opening (games/lms/opening-3d.js: the cast's and the ships' models)
 mkdir -p "$t/examples/jsm/loaders" "$t/examples/jsm/utils" "$t/examples/jsm/libs"
 cp vendor/tmp/three/package/examples/jsm/loaders/GLTFLoader.js "$t/examples/jsm/loaders/"

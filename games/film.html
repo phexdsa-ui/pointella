@@ -13,6 +13,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 #view, #sign { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #dark { position: absolute; inset: 0; background: #000; }
 #say { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font: 500 max(14px, 1.9cqw) 'Fredoka', sans-serif; color: #fff; text-shadow: 0 1px 6px #000, 0 0 3px #000; }
+#tip { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 9px 18px; border-radius: 99px; background: rgba(10, 14, 31, .72); font: 500 max(14px, 1.7cqw) 'Fredoka', sans-serif; color: #eaf0ff; white-space: nowrap; opacity: 0; transition: opacity .6s; pointer-events: none; } #tip.on { opacity: 1; }
+#tip i { width: 9px; height: 9px; border-radius: 50%; background: #7cc0ff; box-shadow: 0 0 10px #7cc0ff; animation: slide 1.8s ease-in-out infinite alternate; } @keyframes slide { from { transform: translateX(-6px); } to { transform: translateX(8px); } }
 #keys { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #keys.on, #card:not([hidden]) ~ #keys { opacity: 1; pointer-events: auto; } #card:not([hidden]) ~ #keys :is(#pause, #skip) { display: none; }
 #card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; background: radial-gradient(circle at 50% 45%, #10182c, #000 75%); }
@@ -24,7 +26,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 </style>
 </head>
 <body>
-<div id="wide"><canvas id="view"></canvas><canvas id="sign"></canvas><div id="dark"></div><div id="say"></div></div>
+<div id="wide"><canvas id="view"></canvas><canvas id="sign"></canvas><div id="dark"></div><div id="say"></div><div id="tip"><i></i>Drag to look around</div></div>
 <div id="card"><h2 id="name"></h2><p id="about"></p><p id="size"></p><div id="steps" hidden></div><div id="ask"><button class="pt-btn game" id="play" type="button">Watch</button><button class="pt-btn" id="later" type="button">Not now</button></div></div>
 <div id="keys"><button class="pt-disc sm" id="pause" type="button" aria-label="Pause">❚❚</button><button class="pt-disc sm" id="full" type="button" aria-label="Fullscreen">⛶</button><button class="pt-disc sm" id="skip" type="button" aria-label="Skip the film">▶▏</button></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -35,23 +37,26 @@ import { FILMS } from '../src/story/shots.js';
 import { readVoice, VOICES } from '../src/chars/voice.js';
 import { keepFetch } from '../src/res/keep.js';
 import { createStage } from '../src/engine/stage.js';
+import { createLook } from '../src/story/look.js';
 import { fullKey, enterFull } from './lms/fullscreen.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), k01 = (x) => Math.max(0, Math.min(1, x)), STEPS = 12;
 const name = Object.hasOwn(FILMS, q.get('film') ?? '') ? q.get('film') : 'opening', FILM = FILMS[name], inside = q.get('in') === 'lms', mute = q.get('mute') === '1', sign = $('sign'), g = sign.getContext('2d');
 const S = window.__cut = { name, ready: false, loading: false, playing: false, ended: false, error: null, t: 0, frames: 0, voices: {} }, faces = {};
 let story = null, cut = null, logo = null, signs = null, T = {}, sound = null, keysAt = 0;
+// a drag looks around, on pause too; a word about it once the first scene stands
+const look = S.look = createLook($('wide'), { onUse: () => { $('tip').classList.remove('on'); }, onMove: () => { if (S.ready && !S.playing && !S.ended) S.paint(S.t, 0); } });
 const again = () => { if (S.ready && !S.playing) S.paint(S.t, 0); };
 const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, onFrame: frame, onBack: () => { story?.intro?.again?.(); again(); },
   onSize: () => { const d = Math.min(2, devicePixelRatio); sign.width = Math.round(sign.clientWidth * d); sign.height = Math.round(sign.clientHeight * d); again(); } });
 
 // second t of the film, drawn: the scene, the station's display and alarms, the numbers, the words said
 S.paint = (t, dt, voices = S.voices) => {
-  const { shot: s, at } = cut.show(t, faces), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[2]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
+  const { shot: s, at } = cut.show(t, faces, look.lens), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[2]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
   for (const [id, one] of Object.entries(T)) faces[id] = { ...one.update(dt || 0.016, { mood: id === 'captain' ? 'neutral' : 'anger', ...(L?.[1] === id && v ? { talking: !over, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) } : {}) }) };
   const none = s.black || s.screen, W = sign.width, H = sign.height, st = s.status; if (!none) story.draw(); $('view').style.visibility = none ? 'hidden' : '';
   $('dark').style.opacity = s.black && !s.logo ? 1 : Math.max(s.open ? 1 - at / s.open : 0, s.close ? 1 - left / s.close : 0, 0); g.clearRect(0, 0, W, H);
-  if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { x: W / 2, y: H * 0.43, r: H * (0.5 + 0.012 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.84, h: 0.105, k: k01(at / 0.2) }); }
+  if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { turn: look.yaw * 0.8, x: W / 2, y: H * 0.42, r: H * (0.56 + 0.01 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.89, h: 0.085, k: k01(at / 0.2) }); }
   else if (st) signs.status(g, { x: H * 0.045, y: H * 0.045, h: H * 0.15, t, text: st.say, colour: signs[st.tone], state: st });
   if (s.alert && at > s.alert[1]) signs.alert(g, { W, H, t, text: s.alert[0], y: 0.5, k: k01((at - s.alert[1]) / 0.22) });
   if (s.count) { const c = s.count, m = s.run ? k01((at - s.run[0]) / (s.run[1] - s.run[0])) : k01(at / s.secs), n = (a, b) => String(Math.round(a + (b - a) * m)), big = s.big ? 0.13 : 0.062, put = (text, x, colour, glow) => signs.words(g, text, { x, y: H * (s.big ? 0.8 : 0.9), h: H * big, t, k: s.big ? k01(at / 0.8) : 1, colour, glow });
@@ -71,7 +76,7 @@ async function load() {
     stage.fit(); story = S.intro = await createStory(stage, { film: name, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut;
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.people) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
-    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ ship: FILM.shots.some((s) => s.status) }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);
+    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);
     await step(0.88, 'Lights, camera…'); for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i) { S.paint(s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } // each scene once, so that no cut stalls
     S.paint(0, 0.016); S.ready = true; if (!S.left && !q.has('still')) begin();
     if (q.has('still')) { $('card').hidden = true; $('keys').hidden = true; }
@@ -86,23 +91,23 @@ async function listen() {
 function frame(now, gap) {
   if (!S.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), heard = sound && !sound.paused && sound.currentTime > 0 ? sound.currentTime : null;
   let t = S.t + dt; if (heard !== null) { const off = heard - t; t = Math.abs(off) > 0.2 ? heard : t + off * 0.08; } // the sound's clock ticks in small jumps: follow it softly
-  S.t = Math.max(S.t, Math.min(cut.secs, t)); S.paint(S.t, dt); S.frames++;
+  S.t = Math.max(S.t, Math.min(cut.secs, t)); look.update(dt); $('tip').classList.toggle('on', !look.used && S.t > 4 && S.t < 10); S.paint(S.t, dt); S.frames++;
   if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
   if (S.t >= cut.secs - 0.03) leave();
 }
 const showKeys = () => { $('keys').classList.add('on'); keysAt = performance.now() + 3200; };
 function hear() { if (sound) { sound.currentTime = S.t; sound.play().catch(() => {}); } }
-function begin() { $('card').hidden = true; S.ended = false; S.playing = true; S.t = 0; hear(); stage.start(); }
+function begin() { $('card').hidden = true; look.reset(); S.ended = false; S.playing = true; S.t = 0; hear(); stage.start(); }
 function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { sound?.pause(); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { hear(); stage.start(); showKeys(); } }
 // the end, or skipped: over the game the frame goes away, on its own page the card comes back
 function leave() {
-  S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); $('keys').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
+  S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); $('keys').classList.remove('on'); $('tip').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
   $('steps').hidden = true; $('about').textContent = FILM.about; $('play').textContent = S.ready ? 'Watch again' : 'Watch'; $('play').hidden = false; $('later').hidden = true; $('card').hidden = false;
 }
 $('play').onclick = () => { S.left = false; enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); if (S.ready) begin(); else load(); };
 $('later').onclick = leave; $('skip').onclick = (e) => { e.stopPropagation(); leave(); }; $('pause').onclick = (e) => { e.stopPropagation(); pause(S.playing); };
-$('wide').onclick = () => { if (S.playing) showKeys(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); if (e.key === ' ' && S.ready) { e.preventDefault(); pause(S.playing); } });
+$('wide').onclick = () => { if (S.playing && !look.dragged) showKeys(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); if (e.key === ' ' && S.ready) { e.preventDefault(); pause(S.playing); } const w = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key]; if (w && S.ready && !S.ended) { e.preventDefault(); look.turn(...w); } });
 fullKey($('full'), 'on');
 
 for (let i = 0; i < STEPS; i++) $('steps').append(document.createElement('i'));

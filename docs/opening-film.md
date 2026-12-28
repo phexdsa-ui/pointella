@@ -5,7 +5,7 @@ people and their way of telling.
 
 | Film | Length | When it plays | First load |
 | --- | --- | --- | --- |
-| `opening` | 3:07 | Last Man Standing's start screen offers it at the first visit; again from How to play, "Watch the opening film" | 55 MB |
+| `opening` | 3:08 | Last Man Standing's start screen offers it at the first visit; again from How to play, "Watch the opening film" | 55 MB |
 | `battle` | 0:51 | before the first match against other players (Battle or Rift Breach, online) | 4 MB |
 | `pirates` | 1:18 | nowhere yet: kept to be called when somebody first meets pirates | 34 MB |
 
@@ -16,10 +16,10 @@ short intro for first time PvP".
 
 ## The story of the opening
 
-Whales pass a quiet station; the fleets are out, a guard walks the corridor. The enemy fleet jumps in and Marek holds the line. In the middle of it a
-call for help: a kraken has the explorers' cruiser. Marek sends the support wing; it comes too late, the kraken rips the cruiser in two. Raiders land on
-the deck. While everybody looks outside, the pirates cut through the wall: breach alert. Crew and pirates fight inside while fleets and monsters fight outside. The core is taken, the
-mothership goes; the explorers never got through. The crew gets up between failing lamps and sparks. Outside the enemy fleet turns away and jumps,
+Whales pass a quiet station; the fleets are out, a guard walks the corridor. The enemy fleet jumps in and Marek holds the line. The station
+calls its explorers home (Marek). They answer (Rook, over the radio) and turn round, but a kraken rips their cruiser in two, and later more monsters hold
+them up: no help comes. Raiders land on the deck. While everybody looks outside, the pirates cut through the wall: breach alert. Crew and pirates fight inside while fleets and monsters fight outside. The core is taken, the
+mothership goes. The crew gets up between failing lamps and sparks. Outside the enemy fleet turns away and jumps,
 from 217 ships to none. One small ship is left among the wrecks, until the whales come back
 through them and it flies with them. Then the game's name.
 
@@ -31,13 +31,24 @@ through them and it flies with them. Then the game's name.
 - **After a raid, not a horror film** (Phex: "lights flickering and failing. sparks"): the lamps fail, cables spit, smoke hangs, the crew stands up.
 - **Everything has a reason** (Phex on the first cut: the kraken "needs a reason to be shown ... a distress call for support, explorers being delayed by
   monsters"; "please no unmotivated moving characters who look like they are on a sunday walk"): who is in a picture wants something there. What far away
-  people say comes over the radio, with their name before it. Lines only the films have are in `src/story/film-lines.js`.
-- **The mothership as a hologram** (Phex: "can we use the mothership design as holo signs"): its real hull in dots, twelve sections; red ones are lost,
-  white dots are the intruders, the light in the middle is the core (`signs.plan`).
+  people say comes over the radio, with their name before it. The call goes from the station to the explorers, not the other way round (Phex on the second cut:
+  "i think you misstook what i meant with the explorers", and yes to the story above). Lines only the films have are in `src/story/film-lines.js`.
+- **The mothership as a hologram** (Phex: "can we use the mothership design as holo signs"; then, with a picture of the [Interior designer's](interior-designer.md)
+  whole ship under its shield: "this mothership view from the interior designer. you can color it blue/red but seriously nicer"): that very model, `src/station/`,
+  with its rooms, their names and the honeycomb shield, coloured anew in `src/story/holo.js`. Red is lost, the shield is torn where they came in (the hangar),
+  white dots are the raiders on their way to the lift, where the core is. Full in the picture it is drawn live; the small one in the corner is a picture made once a state.
 - **Numbers, not words, for the battle**: how many ships are left on each side, 301 against 423 down to 1 against 217.
 
-Choices made while building, for Phex to confirm: the story between the scenes, the one ship we stay with, that the crew loses, the lines (the call, Marek's answer, Bärchen's shout), the
+Choices made while building, for Phex to confirm: the story between the scenes, the one ship we stay with, that the crew loses, the lines (Marek's call, Rook's answers, Bärchen's shout), the
 lengths, that the opening asks before it loads, that Rift Breach counts as a first fight against players too.
+
+## Look around
+
+Phex (2026-12-28): "so people see it's in game ... can we let them take control over the camera a bit?" While a film plays, a drag turns the shot's camera,
+two fingers (or the wheel) bring it closer, the arrow keys work too. The film goes on; 1.4 seconds after the last finger the camera glides back to where the
+director had it. On pause it stays as long as the finger wants. How far: a good way round in space, less in the halls, on the deck and the bridge, so nobody
+looks through a wall or the floor. The big hologram turns too. "Drag to look around" stands in the first calm scene, for six seconds, until somebody does.
+A tap still shows the keys. `src/story/look.js`; the lengths and limits are choices.
 
 ## How it is made
 
