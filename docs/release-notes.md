@@ -15,6 +15,8 @@ Since the release earlier the same evening (PR 602). Same rules and same message
   help, a kraken, raiders on the deck, pirates in the halls, and one small ship that is left. It plays by itself when you
   open the game, for everybody. Skip ends it, "Play at every start" switches it off. Both are on the film, the switch and
   the film are also under How to play. The first time it loads about 55 MB (PRs 604, 612).
+- Fixed later the same evening, in a small release of its own: Ivan no longer jumps into another pose at the end of the
+  after-raid scene, and phones show the whole hologram of the station, not half of it (PR 617).
 - **Look around in the film**: drag to turn the camera, two fingers to come closer. Let go and it glides back (PR 604).
 - **A short film before your first match against other players**, 50 seconds, only if you want it (PR 604).
 - **A Pre-Alpha notice and a News tab**: where the game stands, what we want it to become, and what is new (PR 603).
