@@ -15,11 +15,11 @@
 <pre id="out">running…</pre>
 <iframe id="stage" title="page under test"></iframe>
 <script type="module">
-import { createChecks, wait, frameErrors, keepStorage } from './test-touch.js';
+import { createChecks, tap, wait, frameErrors, keepStorage } from './test-touch.js';
 import { createLayout } from './viewer-layout.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const restore = keepStorage(), frame = document.getElementById('stage');
-const { W, sizes, boxesApart, wordsApart, open } = createLayout(frame, check);
+const { W, d, sizes, boxesApart, wordsApart, open } = createLayout(frame, check);
 
 try {
   section('Character designer');
@@ -67,6 +67,8 @@ try {
   for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
     check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));
     await sizes(`Face tool, ${tab}`, boxesApart);
+    if (tab === 'eyes') { await tap(d().querySelector('#to-try')); await sizes('Face tool, shapes to try', boxesApart); await tap(d().querySelector('#menu')); await tap(d().querySelector('#menu')); await sizes('Face tool, the menu', boxesApart); }
+    if (tab === 'mouth') { W().__face.openRing('fine'); await wait(200); await sizes('Face tool, a ring', boxesApart); }
   }
 
   section('Lip tool');

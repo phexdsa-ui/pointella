@@ -1,4 +1,4 @@
-// The file every studio tool saves (docs/studio.md): the galaxy, a star system, a station's interior, a ship, a character, a scene. No DOM, so Node reads it too.
+// The file every studio tool saves (docs/studio.md): the galaxy, a star system, a station's interior, a ship, a character and its face, a scene. No DOM, so Node reads it too.
 //
 //   { kind: 'pointella-interior', form: 1, id: 'home', title: 'Home', story: '…', base: {…}, interior: {…} }
 //     kind    what it is; form: the version of this format; id: a slug that never changes, other files point to it
@@ -11,7 +11,7 @@
 //   slug('My ship')          'my-ship'
 //   finding(how, what, at)   what a tool's check() returns a list of: how 'wrong' (can't be used so) or 'look' (someone should look),
 //                            what: a sentence, at: where, as the tool can show it
-export const FORM = 1, TOOLS = ['galaxy', 'system', 'interior', 'ship', 'character', 'scene'];
+export const FORM = 1, TOOLS = ['galaxy', 'system', 'interior', 'ship', 'character', 'scene', 'face'];
 
 const line = (x, most) => (typeof x === 'string' ? x.replace(/<[^>]*>|[<>]/g, '').trim().slice(0, most) : '');
 export const slug = (x) => String(x ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'untitled';
