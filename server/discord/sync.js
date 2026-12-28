@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BOT_HERE, WRITE, bits } from './perms.js';
 
-const TYPE = { text: 0, voice: 2, category: 4 };
+const TYPE = { text: 0, voice: 2, category: 4, forum: 15 };
 const TRIGGER = { keywords: 1, spam: 3, preset: 4, mentions: 5 };
 const short = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -43,6 +43,8 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
     if (now.length) step(`Change ${what}: ${now.join(', ').replaceAll('_', ' ')}`, () => rest.patch(one, differs()));
   };
 
+  const nameFor = (x, have) => (x.renamed && have ? have.name : x.name);
+
   // roles
   const everyone = roles.find((r) => r.id === guildId);
   const never = bits(layout.everyoneNever);
@@ -52,7 +54,7 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
   }
   for (const r of layout.roles) {
     const have = find(roles, r.key, [r.name], (x) => !x.managed && x.id !== guildId);
-    settle(`the role ${r.name}`, r.key, have, () => ({ name: r.name, permissions: String(bits(r.can || [])), color: r.color || 0, hoist: !!r.hoist, mentionable: false }), `${G}/roles`);
+    settle(`the role ${r.name}`, r.key, have, () => ({ name: nameFor(r, have), permissions: String(bits(r.can || [])), color: r.color || 0, hoist: !!r.hoist, mentionable: false }), `${G}/roles`);
   }
 
   // channels
@@ -60,7 +62,8 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
     const own = [];
     const bot = { id: me, type: 1, allow: String(bits(BOT_HERE)), deny: '0' };
     if (c.access === 'read') own.push({ id: guildId, type: 0, allow: '0', deny: String(bits(WRITE)) }, bot);
-    if (c.access === 'staff') own.push({ id: guildId, type: 0, allow: '0', deny: String(bits(['VIEW_CHANNEL'])) }, { id: id('mod'), type: 0, allow: String(bits(['VIEW_CHANNEL'])), deny: '0' }, bot);
+    const who = c.access === 'staff' ? 'mod' : ['open', 'read', undefined].includes(c.access) ? null : c.access; // the one role that sees it
+    if (who) own.push({ id: guildId, type: 0, allow: '0', deny: String(bits(['VIEW_CHANNEL'])) }, { id: id(who), type: 0, allow: String(bits(['VIEW_CHANNEL'])), deny: '0' }, bot);
     const now = have?.permission_overwrites || [];
     if (own.every((o) => now.some((n) => n.id === o.id && String(n.allow) === o.allow && String(n.deny) === o.deny))) return now;
     return [...now.filter((n) => !own.some((o) => o.id === n.id)).map(({ id: i, type, allow, deny }) => ({ id: i, type, allow, deny })), ...own];
@@ -71,10 +74,10 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
     const have = find(channels, c.key, [c.name, ...(c.was || [])], (x) => x.type === type || (type === 0 && x.type === 5));
     const label = c.type === 'category' ? `the group ${c.name}` : c.type === 'voice' ? `the voice channel ${c.name}` : `#${c.name}`;
     settle(label, c.key, have, () => ({
-      name: c.name, type,
+      name: nameFor(c, have), type,
       ...(have ? {} : { position }), // the order is set once; moving things by hand is fine
       ...(c.in ? { parent_id: id(c.in) } : {}),
-      ...(type === 0 ? { topic: c.topic || '', rate_limit_per_user: c.slow || 0 } : {}),
+      ...(type === 0 || type === 15 ? { topic: c.topic || '', rate_limit_per_user: c.slow || 0 } : {}),
       ...(type === 2 ? { user_limit: c.limit || 0 } : {}),
       permission_overwrites: overwrites(c, have),
     }), `${G}/channels`, `/channels/${have?.id}`);

@@ -3,6 +3,7 @@
 // merge, and the server follows. What is not in here the bot never touches.
 //
 // `key` is how the bot remembers a thing: change a name freely, never a key.
+// `renamed`: its name is only the first one; one given by hand on the server stays.
 // `was`: names a new Discord server starts with, taken over instead of made twice.
 
 const PLAY = 'https://phexdsa-ui.github.io/pointella/lms/';
@@ -25,12 +26,14 @@ export const LAYOUT = {
   roles: [
     { key: 'mod', name: 'Moderator', color: 0x5cc8ff, hoist: true, can: ['KICK_MEMBERS', 'BAN_MEMBERS', 'MODERATE_MEMBERS',
       'MANAGE_MESSAGES', 'PIN_MESSAGES', 'MANAGE_THREADS', 'MUTE_MEMBERS', 'MOVE_MEMBERS', 'VIEW_AUDIT_LOG'] },
+    { key: 'friend', name: 'Friends', color: 0xffc857, hoist: true, renamed: true }, // given by Phex, by hand; opens the friends' group
     { key: 'news', name: 'News', self: true, emoji: '📣' },
     { key: 'team', name: 'Looking for a team', self: true, emoji: '🚀' },
     { key: 'tester', name: 'Tester', self: true, emoji: '🧪' },
   ],
 
-  // access: 'open' everyone writes, 'read' everyone reads, 'staff' only moderators see it
+  // access: 'open' everyone writes, 'read' everyone reads, 'staff' only moderators see it,
+  // else the key of a role: only who has that role sees it, and writes there
   channels: [
     { key: 'c-start', name: 'Start here', type: 'category' },
     { key: 'welcome', name: 'welcome', type: 'text', in: 'c-start', access: 'read', topic: 'What this place is.' },
@@ -50,6 +53,10 @@ export const LAYOUT = {
     { key: 'c-talk', name: 'Hangout', type: 'category', was: ['Text Channels', 'Textkanäle'] },
     { key: 'general', name: 'general', type: 'text', in: 'c-talk', was: ['allgemein'], topic: 'Everything else.' },
     { key: 'pictures', name: 'pictures-and-clips', type: 'text', in: 'c-talk', topic: 'Your best fights and finds.' },
+
+    { key: 'c-friends', name: 'Phex and friends', type: 'category', access: 'friend', renamed: true },
+    { key: 'friends', name: 'friends-chat', type: 'text', in: 'c-friends', access: 'friend', topic: 'Just us.' },
+    { key: 'friends-ideas', name: 'friends-ideas', type: 'forum', in: 'c-friends', access: 'friend', topic: 'One post an idea. Talk about it inside the post.' },
 
     { key: 'c-voice', name: 'Voice', type: 'category', was: ['Voice Channels', 'Sprachkanäle'] },
     { key: 'lounge', name: 'Lounge', type: 'voice', in: 'c-voice', was: ['General', 'Allgemein'] },

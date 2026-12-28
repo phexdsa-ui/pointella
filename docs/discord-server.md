@@ -26,6 +26,18 @@ server that does not belong to the bot's owner it does nothing.
 
 All names, texts, limits and rules in the layout are choices made while building, for Phex to confirm.
 
+## Phex and friends
+
+Phex: "a Phex and friends section and a role for those. general chat and i guess for ideas a thread based one". A group only people with
+the role **Friends** see: `#friends-chat`, and `#friends-ideas`, a forum where each idea is a post with its own talk. Phex gives the role
+by hand (hold a name, Roles). Moderators do not see the group unless they are Friends too (a choice made while building).
+
+The names of the group and the role are only first names (`renamed` in the layout): rename them on the server and they stay. So a
+player's name or tag can stand there without being in this public repo.
+
+If Discord refuses a forum because the server's Community features are off, `#bot-log` says so, the bot tries again every hour, and the
+forum appears once Phex switched them on (Server settings, Enable Community).
+
 ## Changing something, posting something
 
 - A channel, role, rule or fixed text: edit `server/discord/layout.js` and merge. `key` never changes, names may.

@@ -129,10 +129,11 @@ test('the layout is whole: keys are used once, everything it names exists, Disco
   assert.equal(new Set(keys).size, keys.length);
   const channels = new Map(LAYOUT.channels.map((c) => [c.key, c]));
   for (const c of LAYOUT.channels) {
-    if (c.type === 'text') assert.match(c.name, /^[a-z0-9-]{1,100}$/);
+    if (c.type === 'text' || c.type === 'forum') assert.match(c.name, /^[a-z0-9-]{1,100}$/);
     if (c.in) assert.ok(channels.get(c.in)?.type === 'category' && LAYOUT.channels.indexOf(channels.get(c.in)) < LAYOUT.channels.indexOf(c), `${c.key} comes after its group`);
-    assert.ok([undefined, 'open', 'read', 'staff'].includes(c.access));
-    if (channels.get(c.in)?.access === 'staff') assert.equal(c.access, 'staff', `${c.name} is hidden like its group`);
+    assert.ok([undefined, 'open', 'read', 'staff', ...LAYOUT.roles.map((r) => r.key)].includes(c.access));
+    const group = channels.get(c.in)?.access;
+    if (group) assert.equal(c.access, group, `${c.name} is hidden like its group`);
   }
   for (const k of [LAYOUT.greet, LAYOUT.log, LAYOUT.news, 'alerts']) assert.equal(channels.get(k)?.type, 'text');
   for (const p of LAYOUT.posts) {
@@ -199,6 +200,40 @@ test('what was changed or deleted by hand comes back, what is not in the layout 
   assert.equal(d.channel('phex-only').topic, 'mine');
   assert.equal(d.guild.icon, 'by hand', 'a picture set by hand stays');
   assert.ok(!d.calls.some((c) => c.startsWith('DELETE')));
+}));
+
+test('the friends\' group: only the Friends role sees it, ideas are a forum, names given by hand stay', () => withBot({}, async ({ d, start, status }) => {
+  // as on a server without Community, should Discord refuse a forum there: the rest is made, the forum follows
+  let refuse = true;
+  d.fail = (m, path, b) => refuse && m === 'POST' && b?.type === 15;
+  const bot = await start();
+  await until('set up but for the forum', () => status().failed === 1);
+  assert.ok(d.channel('friends-chat') && !d.channel('friends-ideas'));
+  refuse = false;
+  await bot.look(GUILD);
+  assert.equal(status().failed, 0);
+
+  const role = d.roles.find((r) => r.name === 'Friends'), group = d.channel('Phex and friends');
+  assert.equal(role.permissions, '0', 'opens the group, gives no rights');
+  assert.ok(!LAYOUT.roles.find((r) => r.key === 'friend').self, 'nobody takes it with a button');
+  assert.equal(d.channel('friends-ideas').type, 15);
+  for (const c of [group, d.channel('friends-chat'), d.channel('friends-ideas')]) {
+    const see = (who) => c.permission_overwrites.find((o) => o.id === who);
+    if (c !== group) assert.equal(c.parent_id, group.id);
+    assert.equal(see(GUILD).deny, String(bits(['VIEW_CHANNEL'])), c.name);
+    assert.equal(see(role.id).allow, String(bits(['VIEW_CHANNEL'])));
+    assert.ok(see(ME));
+    assert.equal(c.permission_overwrites.length, 3, 'and nobody else');
+  }
+
+  group.name = 'By hand';
+  role.name = 'Old crew';
+  d.channel('friends-chat').name = 'elsewhere';
+  const before = d.channels.length;
+  await bot.look(GUILD);
+  assert.deepEqual([group.name, role.name], ['By hand', 'Old crew']);
+  assert.ok(d.channel('friends-chat'), 'other names are put back');
+  assert.equal(d.channels.length, before);
 }));
 
 test('a server with people on it is changed only after its owner saw the plan', () => withBot({ members: 40 }, async ({ d, start, status }) => {
