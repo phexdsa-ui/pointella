@@ -4,6 +4,10 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
+// Every post leads to our videos: one with no film of its own gets the channel.
+export const CHANNEL = 'https://www.youtube.com/channel/UCFHsCZSxYjP7vvJbd9Q7y2g';
+const FILM = /^https:\/\/(www\.youtube\.com|youtu\.be)\//;
+
 export const MOST_TEXT = 600;            // short (choice)
 const MOST_BYTES = 20 * 1024 * 1024;     // Discord's limit for one file
 const KIND = { picture: /\.(jpe?g|png|webp|gif)$/, clip: /\.mp4$/ };
@@ -24,7 +28,7 @@ export function fileFor(dir, name, about) {
  *   # Title
  *   picture: <file> | <what it shows>      up to ten pictures and clips
  *   clip: <file.mp4> | <what it shows>
- *   button: <label> | <https address>      up to five
+ *   button: <label> | <https address>      up to five, one of them the film on YouTube; without one the channel is added
  *   (empty line)
  *   Short text.
  */
@@ -43,6 +47,7 @@ export function readPost(dir, name) {
       try { files.push(fileFor(dir, value, more)); } catch (e) { bad(e.message); }
     } else bad(`do not understand "${line}"`);
   }
+  if (!links.some(([, url]) => FILM.test(url))) links.push(['Our videos on YouTube', CHANNEL]);
   if (files.length > 10 || links.length > 5) bad('too many files or buttons');
   const key = name.replace(/\.md$/, '');
   if (/^release-/.test(key) && (!files.some((f) => f.clip) || !files.some((f) => !f.clip))) bad('a release has pictures and a clip');
