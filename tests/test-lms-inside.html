@@ -17,10 +17,11 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { TESTER_CODE, TESTER_KEY } from '../games/lms/tester.js';
 import { insideUrl } from '../games/lms/inside-door.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), MINE = 'lms.inside', TOOL = 'pointella.interior-designer';
-for (const k of [MINE, `${MINE}.from`, TOOL]) localStorage.removeItem(k);
+for (const k of [MINE, `${MINE}.from`, TOOL, TESTER_KEY]) localStorage.removeItem(k);
 let frame = null, L, $, R, r$;
 async function inside() { // once the disc was tapped: the rooms are there
   await until(() => L.insideDoor.frame?.contentWindow?.__interior?.ready, 60000);
@@ -36,8 +37,14 @@ try {
   frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4&gl=0'; document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.g?.T > 0.2, 40000); const win = frame.contentWindow; L = win.__lms; $ = (s) => frame.contentDocument.querySelector(s); safeCapture(win);
   $('#start').hidden = true; await tap($('#cam-me')); await wait(200);
+  check('players do not see it before ship levels are there', $('#meInside').hidden && $('#avBadge').hidden);
+  await tap($('#meTester')); await wait(100); $('#meName').value = TESTER_CODE; $('#meName').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(300);
+  check('a tester does', !$('#meInside').hidden && !$('#avBadge').hidden); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); }
+  for (const [w, h] of [[360, 640], [640, 360]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); } const a = L.hudAudit(frame.contentDocument), bad = [...a.overlap, ...a.off, ...a.small]; check(`${w} by ${h}: your discs with it, no overlap, all on the screen`, !bad.length, bad.join(', ')); }
+  frame.style.width = ''; frame.style.height = ''; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); }
+  await until(() => $('#meInside').getBoundingClientRect().width >= 43, 3000); // it grows in
   const disc = $('#meInside').getBoundingClientRect();
-  check('a disc of its own under your frame, with its word', !$('#meInside').hidden && disc.width >= 40 && disc.right <= win.innerWidth && disc.bottom <= win.innerHeight && /Inside/.test($('#meInside').textContent));
+  check('a disc of its own under your frame, with its word', !$('#meInside').hidden && disc.width >= 40 && disc.right <= win.innerWidth && disc.bottom <= win.innerHeight && /Inside/.test($('#meInside').textContent), JSON.stringify(disc));
   check('nothing of the rooms is loaded before the tap', !L.insideDoor.isOpen && !$('#inside'));
   await tap($('#meInside')); check('a tap opens the rooms over the whole game, the discs fold', L.insideDoor.isOpen && $('#meRing').hidden && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
   const T = L.g.T; await inside();

@@ -11,7 +11,7 @@ export const TOOLS = [
   { key: 'interior', name: 'interior-designer', title: 'Interior designer', link: `${GAMES}interior-designer.html`, asOf: '2026-12-28',
     what: 'Furnish the inside of a space station.',
     works: ['Five rooms to fly into', '23 things to place, turn, size and paint', '15 levels: rooms open one by one, and a shield closes at the top', 'A crew of ten that walks about'],
-    open: ['In the newest Last Man Standing, not in the released game yet: your own rooms, with Inside under your own frame.', 'All rooms are open there: levels you earn by playing are not built.'] },
+    open: ['In the newest Last Man Standing, not in the released game yet: your own rooms, with Inside under your own frame, for testers.', 'Everybody gets them with ship levels earned by playing. That is being worked on now.'] },
 ];
 
 export const toolChannels = (group) => TOOLS.flatMap((t) => [

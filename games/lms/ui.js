@@ -2116,7 +2116,8 @@ function openProfile() {
 function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then more columns
   const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), cams = $('cams').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
   const top = Math.max(av.height + 40, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
-  const floor = bar.height ? bar.top - 8 : innerHeight - 8, n = [...ring.children].filter((b) => !b.hidden).length;
+  const card = document.querySelector('.gal-board')?.getBoundingClientRect(), under = card?.height && card.left < av.right && card.top > av.bottom ? card.top : Infinity;   // the galaxy's system card, across a small screen
+  const floor = Math.min(bar.height ? bar.top : innerHeight, under) - 8, n = [...ring.children].filter((b) => !b.hidden).length;
   const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
   ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
 }
@@ -2395,7 +2396,7 @@ const testerTab = createTesterTab({ $, hint,
   setSpeed: (v) => { speed = net ? 1 : v; }, onChange: () => showTester() });
 function showTester() {
   const on = isTester();
-  $('avBadge').hidden = !on; $('meTester').classList.toggle('on', on);
+  $('avBadge').hidden = !on; $('meInside').hidden = !on; /* until ship levels open its rooms (docs/lms/inside.md) */ $('meTester').classList.toggle('on', on);
   $('meTester').title = on ? 'Tester: report a bug, game speed' : 'Testers: type the tester code';
   testerTab.show();
   if (!on && document.querySelector('#tabs [data-tab="tester"].on')) showTab(menuOpen ? (net ? 'who' : 'how') : 'setup');
