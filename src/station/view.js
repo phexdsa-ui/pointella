@@ -17,7 +17,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { PARTS } from './parts.js';
 import { createPeople } from './people.js';
-import { AREAS, HALL, HUB, RIM, RING, ROOMS, layer, open, pipesOf } from './rooms.js';
+import { LEVELS, AREAS, HALL, HUB, RIM, RING, ROOMS, layer, open, pipesOf } from './rooms.js';
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { box, cyl, join, lathe, sheet, strip, torus, TAU, ZONES } from './solids.js';
 
@@ -168,7 +168,7 @@ export function createStation({ scene, around = null, still = false, mirror = nu
   const people = createPeople({ root, around, still }); // the crew: people.load() brings them
 
   // ---- what the interior says
-  let now = null, level = 14, ghosts = true, focus = null, held = null, wrong = new Set(); const paint = (id) => ({ ...(ROOMS[id] ?? HALL).paint, ...(id === 'hall' ? now?.hall : now?.rooms[id])?.paint });
+  let now = null, level = LEVELS, ghosts = true, focus = null, held = null, wrong = new Set(); const paint = (id) => ({ ...(ROOMS[id] ?? HALL).paint, ...(id === 'hall' ? now?.hall : now?.rooms[id])?.paint });
   function colours(id) { const p = paint(id), P = id === 'hall' ? parts.hall : parts.rooms[id], c = P.skin.userData.u.uCols.value; c[0].set(p.floor); c[1].set(p.trim); c[2].set(p.walls); c[3].set(p.light); P.dot.uniforms.uCol.value.set(p.light).lerp(new THREE.Color('#8fbaff'), 0.35); P.win?.uniforms.uCol.value.set(p.light); if (id === 'hall') c[0].copy(new THREE.Color(p.walls)).lerp(new THREE.Color(p.floor), 0.6).multiplyScalar(0.45); }
   function pose(T, it) { const lift = PARTS[it.part].lift ?? 0; T.group.position.set(it.at[0], lift, it.at[1]); T.group.rotation.y = (it.turn ?? 0) * Math.PI / 180; T.group.scale.setScalar(it.size ?? 1); }
   const v = new THREE.Vector3(), w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);

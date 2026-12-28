@@ -47,7 +47,7 @@ overlapping", then "curved. but the signs next to the room. the hallway got peop
 | The shelf (Add a thing) | 23 things in five kinds: Seats, Desks, Dock, Machines, Extras. Tap one, it finds a free place; or drag it into the room |
 | The plan (Things) | The room from above with a card for each thing |
 | Paint | Floor, walls, trim and lights of a room; of the corridor and hull when the whole ship is shown |
-| Levels | The station as it is at ship level 1 to 14, and what is new there. In the tool, what opens later stands there in lines and dots only |
+| Levels | The station as it is at ship level 1 to 15 (the plan's levels), on a level track, and what is new there. In the tool, what opens later stands there in lines and dots only |
 | Check | What stands in something else, in a door or through a wall (wrong), and what nobody can walk to, a tank with no smelter, a ring round nothing, no captain at the start (to look at). Tap one to go there |
 | Menu | Three interiors to start from: Home, Lived in, Empty. Save, Open, Copy, Reset |
 

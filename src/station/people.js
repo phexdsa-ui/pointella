@@ -11,7 +11,7 @@ import { RIGGED, SMALL } from '../chars/cast/rigged.js';
 import { buildTextured } from '../chars/cast/build-textured.js';
 import { createActor, mixPose, poseAt, clip } from '../chars/moves/play.js';
 import { loadMore } from '../chars/moves/load-more.js';
-import { captainsAt } from './rooms.js';
+import { LEVELS, captainsAt } from './rooms.js';
 import { PARTS } from './parts.js';
 import { createWalks, inShip } from './walks.js';
 
@@ -26,7 +26,7 @@ export const CAPTAINS = 5; // the first five have the chairs; more chairs, and t
 
 export function createPeople({ root, around = null, still = false, seed = 7 }) {
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, list = [], v = new THREE.Vector3();
-  let interior = null, level = 14, clock = 0, focal = 400, walks = null, walkers = [], asked = null, tick = 0;
+  let interior = null, level = LEVELS, clock = 0, focal = 400, walks = null, walkers = [], asked = null, tick = 0;
   function thin(points, least = 2600, k = 0.3) { // of the highlights made for close by, what is wanted from across a room: fewer and softer
     const G = points.geometry, n = G.attributes.position.count, by = Math.max(1, Math.floor(n / least)), count = Math.floor(n / by), out = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(G.attributes)) { const z = a.itemSize, to = new a.array.constructor(count * z); for (let i = 0; i < count; i++) for (let c = 0; c < z; c++) to[i * z + c] = a.array[i * by * z + c] * (name === 'aCol' ? k : 1); out.setAttribute(name, new THREE.BufferAttribute(to, z)); }

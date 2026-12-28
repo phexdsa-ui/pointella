@@ -191,6 +191,13 @@ Now nothing is placed by hand:
 The story scene keeps its own full-screen layout, with the same keys, and is in
 that test too.
 
+### 8b. A level track (`ui/level-track.js`, styles in `ui/workshop.css`)
+
+For levels, in place of a slider (Phex 2026-12-28: "that bar doesnt look really LMS"): the number in a ring of dots like the game's
+[counters](lms/hud.md), under it one stop a level on a gentle arc. What is reached is lit; over a stop hangs a picture of what opens there.
+No panel behind it. The page's own `<input type="range">` stays over the stops, see-through and 60 px high, so a finger, keys and a screen reader
+all work. First used in the [Interior designer](interior-designer.md). The look is a choice made while building.
+
 ### 9. Full screen
 
 A standard feature of every page (Phex 2026-12-27: "full screen should be a standard feature for all views. web sites not being able going

@@ -11,12 +11,12 @@
 <style>
 /* The Interior designer (docs/interior-designer.md): a workshop (ui/workshop.css). Here only the rooms' names, the deck plan and Levels. */
 #areas .pt-disc i { width: 32px; height: 32px; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 6px rgba(0, 0, 0, .5); } #areas .pt-disc.on { background: var(--night-600); }
-#field { width: 100%; height: 112px; display: block; touch-action: none; cursor: crosshair; } #paints, #levels { grid-template-columns: minmax(0, 1fr); }
+#field { width: 100%; height: 112px; display: block; touch-action: none; cursor: crosshair; } #paints { grid-template-columns: minmax(0, 1fr); }
 #tags button { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 14px; background: none; color: transparent; font: 500 1px/1 var(--font-text); overflow: hidden; pointer-events: none; } #tags button:focus-visible { outline: 3px dotted var(--dot-soft); } /* the names are in the picture (src/station/signs.js); these lie over them for the keyboard and a screen reader */
 #finds i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-soft); flex: none; } #finds .look i { background: var(--mood-amber); } #finds .wrong i { background: var(--mood-coral); }
 #deck { position: absolute; right: max(10px, var(--in-r)); top: calc(max(10px, var(--in-t)) + 60px); width: 104px; height: 104px; z-index: 2; border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1.5px solid var(--rim); cursor: pointer; touch-action: manipulation; padding: 0; } #deck canvas { width: 100%; height: 100%; display: block; }
 #finds { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; } #finds button, #finds p { margin: 0; display: flex; align-items: center; gap: 10px; text-align: left; min-height: 44px; padding: 6px 14px; border-radius: 16px; border: 0; background: var(--night-700); color: var(--ink); font: 400 14px/1.3 var(--font-text); } #finds button { cursor: pointer; } #finds em { color: var(--ink-muted); }
-#ring.plain .mid { top: 50px; } #opens { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-muted); min-height: 2.8em; } .vw.ringed #deck { display: none; }
+#ring.plain .mid { top: 50px; } #page.levels #sheet { background: #000; border-color: transparent; padding-top: 8px; } #page.levels #sheet .part { gap: 2px; } #opens { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: var(--ink-muted); min-height: 2.8em; } .vw.ringed #deck { display: none; }
 @media (orientation: landscape) and (max-height: 560px) { #deck { width: 84px; height: 84px; } #finds { max-height: none; } }
 </style>
 </head>
@@ -36,7 +36,7 @@
   <div class="vw-dock" id="sheet" hidden>
     <div class="part" data-part="add"><div id="kinds" role="group" aria-label="Kinds of things"></div><div id="kit" class="tiles" role="group" aria-label="Things"></div></div>
     <div class="part" data-part="paint"><div id="areas" class="discs" role="group" aria-label="What to paint"></div><canvas id="field" role="img" aria-label="Colours: slide a finger over them"></canvas><div id="paints" class="vw-sliders"></div></div>
-    <div class="part" data-part="level"><div id="levels" class="vw-sliders"><label><span>Ship level</span><b id="lv"></b><input type="range" id="level" min="1" max="14" step="1" aria-label="Ship level"></label></div><p id="opens"></p></div>
+    <div class="part" data-part="level"><input type="range" id="level" min="1" max="15" step="1" aria-label="Ship level"><p id="opens"></p></div>
     <div class="part" data-part="check"><div id="finds"></div></div>
     <div class="part" data-part="menu"><div id="starts" class="tiles" role="group" aria-label="Interiors to start from"></div><div id="files" class="discs"></div></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
@@ -45,7 +45,7 @@
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The Interior designer (docs/interior-designer.md). ?from=<an interior's id>&room=<a room, or ship>&tab=build|add|plan|paint|level|check|menu&level=1..14;
+// The Interior designer (docs/interior-designer.md). ?from=<an interior's id>&room=<a room, or ship>&tab=build|add|plan|paint|level|check|menu&level=1..15;
 // tests read window.__interior. A changed interior is kept on this device under the one it came from until Reset.
 import * as THREE from 'three';
 import { KINDS, PARTS } from '../src/station/parts.js';
@@ -55,6 +55,7 @@ import { createSigns } from '../src/station/signs.js';
 import { createStation, lightStation, stationSurroundings } from '../src/station/view.js';
 import { open as openFile, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
+import { createLevelTrack } from '../ui/level-track.js';
 import { createOrbit, clearNear } from '../src/engine/orbit.js';
 import { createLoader } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
@@ -189,8 +190,9 @@ function setArea(a) { state.area = a; colours.forget(); showAreas(); colours.sho
 function showAreas() { if (!state.it) return; for (const b of $('areas').children) { const a = b.dataset.area; b.hidden = a === 'thing' && state.sel === null; if (!b.hidden) { lit(b, a === state.area); b.firstChild.style.color = paintOf(a); } } }
 
 // ---- Levels: the station as it is at a ship level
+const track = createLevelTrack({ input: $('level'), name: 'Ship level', max: LEVELS, picture });
 $('level').oninput = () => { state.level = +$('level').value; showLevel(); };
-function showLevel() { if (station) station.level = state.level; $('level').value = state.level; $('lv').textContent = state.level; if (!state.it) return; const now = {}; for (const id of IDS) for (const it of state.it.rooms[id].items) if ((it.level ?? 1) === state.level && state.level > 1) now[PARTS[it.part].title] = (now[PARTS[it.part].title] ?? 0) + 1; const next = Math.min(...IDS.flatMap((id) => state.it.rooms[id].items).map((it) => it.level ?? 1).filter((l) => l > state.level)), c = captainsAt(state.it, state.level).length;
+function showLevel() { if (station) station.level = state.level; $('level').value = state.level; const at = {}; if (state.it && state.ready) for (const id of IDS) for (const it of state.it.rooms[id].items) if (it.level > 1 && !(at[it.level] ??= []).includes(it.part)) at[it.level].push(it.part); track.set(state.level, at); if (!state.it) return; const now = {}; for (const id of IDS) for (const it of state.it.rooms[id].items) if ((it.level ?? 1) === state.level && state.level > 1) now[PARTS[it.part].title] = (now[PARTS[it.part].title] ?? 0) + 1; const next = Math.min(...IDS.flatMap((id) => state.it.rooms[id].items).map((it) => it.level ?? 1).filter((l) => l > state.level)), c = captainsAt(state.it, state.level).length;
   $('opens').textContent = `${c} ${c === 1 ? 'captain' : 'captains'}. ${Object.keys(now).length ? `New at this level: ${Object.entries(now).map(([n, k]) => (k > 1 ? `${k} × ${n}` : n)).join(', ')}.` : 'Nothing new at this level.'}${Number.isFinite(next) ? ` More at level ${next}.` : ''}`; }
 
 // ---- Check: what is wrong, and where
@@ -217,7 +219,7 @@ function showKeys() {
 function showAll() { showKeys(); showShelf(); showAreas(); if (state.tab === 'paint') colours.show(); showLevel(); if (state.tab === 'check') showFinds(); showRing(); if (state.tab === 'menu' && state.ready) showStarts(); }
 const showStarts = () => { for (const b of $('starts').children) { const id = b.dataset.start; picture(b.firstChild, id, `${id} ${JSON.stringify(id === state.id ? state.it : kept()[id] ?? 0)}`); lit(b, id === state.id); } };
 function setTab(id, area = null) {
-  if (!state.room && ['add', 'plan'].includes(id)) id = 'build'; if (state.tab === 'plan' && id !== 'plan') closePlan(); if (id === 'plan' && (state.tab !== 'plan' || !before)) openPlan(); state.tab = id; const sheet = !['build', 'plan'].includes(id); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', id === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== id;
+  if (!state.room && ['add', 'plan'].includes(id)) id = 'build'; if (state.tab === 'plan' && id !== 'plan') closePlan(); if (id === 'plan' && (state.tab !== 'plan' || !before)) openPlan(); state.tab = id; const sheet = !['build', 'plan'].includes(id); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', id === 'plan'); $('page').classList.toggle('levels', id === 'level'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== id;
   if (id === 'paint') { state.area = area ?? (state.area === 'thing' ? 'floor' : state.area); colours.forget(); } else if (id !== 'build') { far(); state.ring = null; } const home = id === 'build'; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); makeIcon($('menu'), home ? 'menu' : 'back'); $('deck').hidden = id === 'plan'; $('tags').hidden = !!state.room || sheet; if (home && state.sel !== null && !state.ring) { state.ring = 'tools'; $('ring').classList.add('plain'); } station?.hold(state.ring && state.sel !== null ? { room: state.room, i: state.sel } : null); showAll(); tip();
 }
 $('menu').onclick = () => setTab(state.tab === 'build' ? 'menu' : 'build');
