@@ -302,7 +302,11 @@ plan, name)` in `system.js`). Rules 17.
 - **Belts**: every system has a main belt (the world's two turning bands
   with gaps; **choice**: where the layout had none, the plan now adds a thin
   one, so the map shows it too); a double belt or rubble adds rings of loose
-  rocks where the map draws them. Planets keep clear of the main belt.
+  rocks where the map draws them.
+- **Every planet has a way of its own** (**Phex**, 2026-12-28: "yes fix systems", after 416 of the 508 had planets flying through each
+  other or a belt). `makeRoom` in `system-plan.js` puts them into the free rings between the star's corona, the belts and the edge's
+  rocks, as near to where they were as fits (**choices**: number, order and moons stay, moons and rings keep clear where there is
+  room, and in 1 system of 20, mostly crowded ones, the planets get up to 40% smaller). Belts, rocks and lairs stay as they were. Rules 36.
 - **A nebula** (and the Heart) draws its cloud over the system.
 - **Monsters' homes** on what the system has (**choice**): the kraken on
   the biggest planet's first moon (else on the planet), the wyrm at the

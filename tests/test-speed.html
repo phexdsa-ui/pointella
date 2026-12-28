@@ -40,7 +40,8 @@ const OPEN = {
   face: ['face.html?who=mechanic&tab=moods', (w) => w.__face.ready],
   designer: ['designer.html?who=punk-man&gear=blade,jet&tab=build&piece=blade', (w) => w.__designer.ready],
   shipyard: ['ship-designer.html?ship=heron&tab=test&fly=1', (w) => w.__shipyard.ready],
-  galaxy: ['galaxy-designer.html?', (w) => w.__galaxy.ready && w.__galaxy.frames > 3],
+  galaxy: ['galaxy-designer.html?style=dots', (w) => w.__galaxy.ready && w.__galaxy.frames > 3],
+  'galaxy-real': ['galaxy-designer.html?style=real', (w) => w.__galaxy.ready && w.__galaxy.frames > 3, async (w) => { const o = w.__galaxy.gal.systems[60]; w.__galaxy.lookTo(o.x, o.y, 0.08); await wait(1500); }], // close, with suns and planets
   interior: ['interior-designer.html?from=lived&room=ship', (w) => w.__interior.ready && w.__interior.station.people.ready],
   systems: ['system-designer.html?system=20&run=1', (w) => w.__systems.ready],
   talk: ['talk.html?who=mechanic&view=textured&talk=1&voice=0', (w) => w.__talk.ready && w.__talk.textured],

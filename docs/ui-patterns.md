@@ -122,7 +122,7 @@ Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `
 a shelf of pictures for what can be added, and a plan for what is there. That is **a workshop**, below.
 
 **A workshop** (`ui/workshop.css` on `viewer.css`, `ui/workshop.js`): one thing has the whole screen; the [Ship designer](ship-designer.md),
-the [Character designer](designer.md), the [Interior designer](interior-designer.md) and the [System designer](system-designer.md) are built so, the [Galaxy designer](galaxy-designer.md) too (its ring stands round a system or a region's card), and the next tool starts from them.
+the [Character designer](designer.md), the [Interior designer](interior-designer.md), the [System designer](system-designer.md) and the [scene editor](story-scene.md) (its ring stands round the speaker of a line) are built so, the [Galaxy designer](galaxy-designer.md) too (its ring stands round a system or a region's card), and the next tool starts from them.
 
 | Piece | What it is | From |
 | --- | --- | --- |
@@ -183,7 +183,7 @@ Now nothing is placed by hand:
   `dressKeys(root)`. `lit(el, on)` shows a key as on.
 - The canvas takes its size from `onStage(el, size)`, never from the window.
 - Words over the picture go in one column, `.vw-over`.
-- How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input (the Face tool).
+- How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input. In a workshop it is the ring's dial (below).
 - Add the page to the list in `tests/test-viewers.html` (a tool: `tests/test-viewers-tools.html`): it measures every
   control at six sizes (small phone to desktop, and a phone on its side): none
   on another, none cut off, none off the screen, big enough to tap.

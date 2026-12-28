@@ -4,7 +4,8 @@
 //
 //   shape = { systems: { id: { at, name, star, layout, special, zone, story, inside, by } },   what is different on a generated system
 //             added: [{ id, at, zone, arm, front, name, star, layout, special, seed, four, q, story, inside, by }],   ids go on after the generated ones
-//             lanes: { add: [[a, b]], cut: [[a, b]] }, regions: { id: { name, story, move, turn, size, by } } }
+//             lanes: { add: [[a, b]], cut: [[a, b]] }, regions: { id: { name, story, move, turn, size, by } },
+//             void: [thing] }   all that lies in the void (galaxy-void.js), once a person changed something there; left out: as generated
 //   at: a place in the generated galaxy's own frame [x, y]; its region's move, turn and size come on top, so a system goes along with its region
 //   four, q: the same new system on each team's side (q quarter turns from the first)
 //
@@ -21,6 +22,7 @@
 import { ARMS, AERIE, LAYOUTS, SPECIALS, STARS, ZONES, frontAt, galaxyRand, islandAt, nameOf, pick, wildAt } from './galaxy.js';
 import { TEAMS } from './rules.js';
 import { sin, cos } from './system.js';
+import { VOID, VOID_LIMITS, addThing, tidyVoid } from './galaxy-void.js';
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const round = (v) => Math.round(v * 1e4) / 1e4, num = (v) => typeof v === 'number' && Number.isFinite(v), hold = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -86,6 +88,7 @@ export function tidyShape(x, base) {
     if (!Array.isArray(l) || l.length !== 2) continue; const [a, b] = l.map((i) => (i >= n ? to.get(i) : i)); if (![a, b].every((i) => Number.isInteger(i) && i >= 0 && i < all) || a === b) continue;
     const p = pair(a, b); if (gen.has(key(p)) === (kind === 'cut') && !out.lanes[kind].some((q) => key(q) === key(p))) out.lanes[kind].push(p);
   }
+  if (Array.isArray(x.void)) out.void = tidyVoid(x.void); else delete out.void;
   for (const [id, r] of Object.entries(x.regions ?? {})) {
     if (!has(REGION, id) || !r || typeof r !== 'object') continue; const o = copyOf(r);
     if (place(r.move) && id !== 'core' && (r.move[0] || r.move[1])) o.move = spot(r.move); else delete o.move;
@@ -246,13 +249,14 @@ export function takeIdea(base, shape, idea) {
   try {
     if (!idea || typeof idea !== 'object') throw new Error('it is empty');
     one(STARS, idea.star, 'kind of star'); one(LAYOUTS, idea.layout, 'inside'); one(SPECIALS, idea.special, 'special place');
-    if (idea.name !== undefined && (typeof idea.name !== 'string' || !idea.name.trim() || idea.name.length > (idea.do === 'region' ? 40 : LIMITS.name))) throw new Error('its name does not fit');
-    if (idea.name && idea.do !== 'region') { const i = findSystem(gal, idea.name); if (i >= 0 && !(idea.do === 'change' && i === findSystem(gal, idea.system))) throw new Error(`${idea.name} is a system already`); }
+    if (idea.name !== undefined && (typeof idea.name !== 'string' || !idea.name.trim() || idea.name.length > (idea.do === 'region' ? 40 : idea.do === 'void' ? VOID_LIMITS.name : LIMITS.name))) throw new Error('its name does not fit');
+    if (idea.name && !['region', 'void'].includes(idea.do)) { const i = findSystem(gal, idea.name); if (i >= 0 && !(idea.do === 'change' && i === findSystem(gal, idea.system))) throw new Error(`${idea.name} is a system already`); }
     if (idea.do === 'change') { const i = sys(idea.system), set = {}; for (const k of ['name', 'star', 'layout', 'special', 'story']) if (idea[k] !== undefined) set[k] = idea[k]; if (!Object.keys(set).length) throw new Error('it changes nothing'); return { shape: change(base, shape, i, set, all, by), at: [i] }; }
     if (idea.do === 'new') { const to = sys(idea.near), s = gal.systems[to], off = place(idea.offset) ? idea.offset.map((v) => hold(v, -0.15, 0.15)) : [0.035, 0.02], r = addSystem(base, shape, freeSpot(gal, [s.x + off[0], s.y + off[1]]), { to, star: idea.star, layout: idea.layout, special: idea.special, name: idea.name?.trim(), story: idea.story, by }, all);
       if (!r) throw new Error(`there is room for ${LIMITS.added} new systems`); return { shape: r.shape, at: [r.id, to] }; }
     if (idea.do === 'lane' || idea.do === 'cut') { const a = sys(idea.from), b = sys(idea.to), on = idea.do === 'lane'; if (a === b) throw new Error('a lane needs two systems'); if (gal.near[a].includes(b) === on) throw new Error(on ? 'that lane is there already' : 'there is no such lane'); const why = on && laneWhy(gal, a, b); if (why) throw new Error(why); return { shape: laneSwitch(base, shape, a, b, all, on), at: [a, b] }; }
     if (idea.do === 'region') { if (!has(REGION, idea.region)) throw new Error(`there is no region ${idea.region}`); const set = {}; for (const k of ['name', 'story', 'turn', 'size', 'move']) if (idea[k] !== undefined) set[k] = idea[k]; if (!Object.keys(set).length) throw new Error('it changes nothing'); return { shape: changeRegion(base, shape, idea.region, set, all, by), at: gal.systems.filter((s) => regionOf(s) === idea.region).map((s) => s.id), region: idea.region }; }
+    if (idea.do === 'void') { one(VOID, idea.kind, 'thing for the void'); if (!has(VOID, idea.kind ?? '') || !place(idea.at)) throw new Error('it needs a kind and a place'); const r = addThing(base, shape, idea.kind, idea.at, { ...(num(idea.size) ? { size: idea.size } : {}), name: idea.name, story: idea.story, by }); if (!r) throw new Error(`there is room for ${VOID_LIMITS.things} things in the void`); return { shape: r.shape, at: [], thing: r.id }; }
     throw new Error('it says nothing this page can do');
   } catch (e) { return { error: e.message }; }
 }
@@ -277,6 +281,7 @@ Rules:
 - Stories: plain words, one to four sentences, what a player could see or find there. No dashes as punctuation.
 - Stars: ${list(STARS)}.
 - Inside: ${list(LAYOUTS)}.
+- In the void between the regions, scenery only, no lanes: ${list(VOID)}. "size" is a share of the galaxy, ${VOID_LIMITS.size.join(' to ')}.
 - Special places, about one system in ten: ${list(SPECIALS)}. No pirate haven on the rim.
 
 ${region ? `The systems of ${regionName(region, shape)}` : 'The systems with something special'} (name | region and zone | star, inside, special | place | lanes):
@@ -288,7 +293,8 @@ Answer with JSON only, 3 to 12 ideas, each with a short "why" for the person:
 {"do":"new","near":"${rows[0]?.name ?? S[0].name}","offset":[0.03,0.02],"name":"...","star":"red","story":"...","all":true,"why":"..."},
 {"do":"lane","from":"...","to":"...","all":true,"why":"..."},
 {"do":"cut","from":"...","to":"...","all":true,"why":"..."},
-{"do":"region","region":"${region ?? 'island0'}","name":"...","story":"...","why":"..."}
+{"do":"region","region":"${region ?? 'island0'}","name":"...","story":"...","why":"..."},
+{"do":"void","kind":"cloud","at":[0.4,0.05],"size":0.15,"name":"...","story":"...","why":"..."}
 ]}
 Leave out what an idea does not change.`;
 }

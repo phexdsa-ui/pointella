@@ -7,54 +7,37 @@
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/viewer.css">
+<link rel="stylesheet" href="../ui/workshop.css">
 <style>
-/* The Face tool (docs/characters.md, "The Face tool"): a character's face up close. Eyes, Mouth and Face: the points the
-   face moves by, dragged where they belong; Moods: how strong each feeling is on this face, and it talks. Saved as the
-   character's own small file (src/chars/cast/models/<id>/face.js). */
-#marks { cursor: crosshair; }
+/* The Face tool (docs/characters.md, "The Face tool"): a workshop (ui/workshop.css). A character's face up close. Eyes, Mouth and Face: the
+   points the face moves by, dragged where they belong; Moods: how strong each feeling is on this face, and it talks. */
+#marks { pointer-events: auto; cursor: crosshair; touch-action: none; }
 #say { min-height: 1.3em; font-size: 14px; text-shadow: 0 1px 4px #000; }
-#say b { color: var(--dot-soft); font-weight: 600; }
-#tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; padding: 0 14px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); text-shadow: 0 1px 4px #000; pointer-events: none; }
-#tip.bad { color: var(--mood-coral); }
-#panel { display: flex; flex-direction: column; gap: 8px; }
-#tries .pt-key { height: 38px; flex-direction: row; padding: 0 3px; }
-#tries canvas.di { width: 20px; height: 20px; }
-@media (orientation: portrait) and (max-height: 720px) { #keys .pt-key { height: 44px; gap: 2px; } #keys canvas.di { width: 20px; height: 20px; } }
-@media not all and (orientation: landscape) and (max-height: 560px) { #sliders { max-height: max(58px, 62dvh - 296px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--night-600) transparent; } } /* a short screen: the picture keeps its share, the sliders scroll */
+#files a { text-decoration: none; } #shelf .tile canvas { width: 100%; height: 100px; margin: 0; border-radius: 17px 17px 0 0; } #extra { padding-bottom: 20px; }
+@media (orientation: landscape) and (max-height: 560px) { #sheet { overflow-y: auto; } #sheet .part > * { flex-shrink: 0; } }
 </style>
 </head>
 <body>
-<div class="vw">
-  <div class="vw-top"><div id="cast" class="vw-pick"></div></div>
+<div class="vw" id="page">
   <div class="vw-stage" id="stage">
     <canvas id="view"></canvas><canvas id="marks"></canvas>
+    <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
     <div class="vw-over"><div id="say" aria-live="polite"></div></div>
     <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
-    <div id="tip"></div>
+    <div id="tip" aria-live="polite"></div>
+    <div id="ring" class="pt-ring" role="group" aria-label="How much of it" hidden></div>
+    <div id="bar"></div>
   </div>
-  <div class="vw-dock">
-    <div id="tabs" class="pt-tabs" role="tablist" aria-label="What to set">
-      <button class="pt-tab" role="tab" data-tab="eyes" data-ic="look"><span>Eyes</span></button>
-      <button class="pt-tab" role="tab" data-tab="mouth" data-ic="mouth"><span>Mouth</span></button>
-      <button class="pt-tab" role="tab" data-tab="face" data-ic="face"><span>Face</span></button>
-      <button class="pt-tab" role="tab" data-tab="moods" data-ic="mood"><span>Moods</span></button>
-    </div>
-    <div id="panel">
-      <div id="moods" class="vw-dots stack" style="--n: 6"></div>
-      <div id="sliders" class="vw-sliders"></div>
-      <div id="tries" class="vw-keys"></div>
-    </div>
-    <div id="keys" class="vw-keys">
-      <button class="pt-key" id="undo" data-ic="undo"><span>Undo</span></button>
-      <button class="pt-key" id="reset" data-ic="reset"><span>Reset</span></button>
-      <button class="pt-key" id="copy" data-ic="copy"><span>Copy</span></button>
-      <button class="pt-key" id="save" data-ic="save"><span>Save</span></button>
-    </div>
+  <div class="vw-dock" id="sheet" hidden>
+    <div class="part" data-part="shelf"><div id="shelf" class="tiles" role="group" aria-label="The face in different shapes"></div><div id="extra" class="discs"></div></div>
+    <div class="part" data-part="menu"><div id="cast" class="tiles" role="group" aria-label="Characters"></div><div id="files" class="discs"></div></div>
+    <input id="file" type="file" accept=".json,.js,application/json,text/javascript" hidden>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The Face tool. ?who=<id>&tab=eyes|mouth|face|moods&mood=<preset>&try=<a key's id>&voice=0; tests read window.__face.
+// Its sheet: 'shelf' (what to try, or the moods), 'menu' or none; its ring: the ways of a zone, 'fine' or one of ZONES.
 // The points are set straight on without perspective, as the face rig reads them (units from the nose, the model x10).
 import * as THREE from 'three';
 import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
@@ -68,21 +51,25 @@ import { PRESETS } from '../src/plugins/presets.js';
 import { createStage } from '../src/engine/stage.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
-import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+import { dressKeys, lit } from '../ui/viewer.js';
+import { createTools, disc, tile } from '../ui/workshop.js';
+import { dotIcon, drawIcon } from './lms/icons.js';
+import { canDress } from '../src/chars/gear/gear.js';
+import { faceFile, readFace } from '../src/chars/face-file.js';
+import { write } from '../src/studio/file.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
-const COLOUR = { neutral: 'sky', joy: 'mint', sadness: 'peri', anger: 'coral', surprise: 'amber', fear: 'lilac' }; // the moods' dots, as the talking frame's
 // what to try on the points: the face held in one shape, so a point in the wrong place shows
 const TRIES = {
   eyes: [['shut', 'Shut', { eyeClose: 1 }], ['wide', 'Wide', { eyeWide: 1 }], ['squint', 'Squint', { eyeSquint: 1 }], ['aside', 'Aside', { gazeX: 1 }]],
   mouth: [['open', 'Open', { jawOpen: 0.6 }], ['oo', 'Oo', { mouthRound: 0.8, jawOpen: 0.2 }], ['ee', 'Ee', { mouthWide: 0.7, jawOpen: 0.25 }], ['smile', 'Smile', { smile: 0.9 }], ['press', 'Press', { lipPress: 0.8 }]],
   face: [['jaw', 'Jaw', { jawOpen: 1 }], ['brows', 'Brows', { browRaise: 1 }], ['frown', 'Frown', { browFurrow: 1 }]],
 };
-const TIPS = { eyes: 'Drag the dots to the corners of the eye and the edges of its lids', mouth: 'Drag the dots onto the line where the lips meet, the outer two into its corners', face: 'Drag the dots to the brows, the eyes\' middle, the chin\'s bottom and the jaw\'s side', moods: 'Drag the picture to turn the head' };
+const TIPS = { eyes: 'Drag the dots to the corners of the eye and the edges of its lids', mouth: 'Drag the dots onto the line where the lips meet, the outer two into its corners', face: 'Drag the dots to the brows, the eyes\' middle, the chin\'s bottom and the jaw\'s side', moods: 'Tap a glowing dot to set how much of it, drag to turn the head' };
 const KEEP = (id) => `pointella.faceTool.${id}`; // what is not saved to a file yet, kept on this device
 const GRAB = 44, TYPE = 16;
 const state = window.__face = { who: null, ready: false, error: null, tab: ['eyes', 'mouth', 'face', 'moods'].includes(q.get('tab')) ? q.get('tab') : 'eyes', mood: MOODS.includes(q.get('mood')) ? q.get('mood') : 'joy',
-  try: null, tune: null, held: null, talking: false, line: 0, at: 0, saying: null, saved: null, frames: 0, rigged: 0, params: null, hold: null };
+  try: null, tune: null, held: null, sheet: null, ring: null, way: 0, file: null, talking: false, line: 0, at: 0, saying: null, saved: null, frames: 0, rigged: 0, params: null, hold: null };
 
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
 
@@ -90,7 +77,7 @@ const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
 let W = 1, H = 1, yaw = -0.4, c = null, talker = createTalker(), drawn = null;
 // The engine's view (src/engine/, docs/engine.md). The points lie over it on a canvas of their own, as sharp as the picture.
 const deep = new THREE.PerspectiveCamera(30, 1, 0.01, 100), engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), cam: deep, pixels: q.get('px'),
-  onFrame: (now, gap) => { if (state.tab === 'moods' && c && state.ready) engine.judge(gap); if (!state.paused) draw(now); }, // the face stands still in the other tabs
+  onFrame: (now, gap) => { if (state.tab === 'moods' && c && state.ready) engine.judge(gap); if (!state.paused) { takePicture(); draw(now); } }, // the face stands still in the other tabs
   onSize: (w, h) => { W = w; H = h; $('marks').width = $('view').width; $('marks').height = $('view').height; drawn = null; draw(performance.now()); },
   onBack: () => { drawn = null; } }), { three, scene: world } = engine;
 light(world, 'faces');
@@ -113,10 +100,11 @@ const undos = [];
 const keep = () => { undos.push(copyOf(state.tune)); if (undos.length > 60) undos.shift(); showKeys(); }; // before a change
 function changed({ rig = false } = {}) { // after one
   if (rig) reRig();
-  try { if (textOf(state.tune) === textOf(c.file)) localStorage.removeItem(KEEP(state.who)); else localStorage.setItem(KEEP(state.who), JSON.stringify(tidyTune(state.tune))); } catch { /* no storage: the page still works */ }
-  showKeys();
+  try { if (textOf(state.tune) === textOf(c.file)) localStorage.removeItem(KEEP(state.who)); else localStorage.setItem(KEEP(state.who), JSON.stringify({ ...tidyTune(state.tune), ...(state.file ? { file: state.file } : {}) })); } catch { /* no storage: the page still works */ }
+  showKeys(); stale();
 }
-const showKeys = () => { $('undo').disabled = !undos.length; $('reset').disabled = !c || textOf(state.tune) === textOf(c.file); };
+const own = () => c && state.tune ? Object.keys(tidyTune(state.tune).moods ?? {}).length : 0;
+const showKeys = () => { const mine = !!c && textOf(state.tune) !== textOf(c.file); $('undo').disabled = !undos.length; $('reset').disabled = !mine; $('name').textContent = state.who ? RIGGED[state.who].title : ''; const n = own(); $('sum').textContent = c ? `${mine ? 'changed' : 'as saved'} · ${n} mood${n === 1 ? '' : 's'} of its own` : ''; const home = !state.sheet; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back'); };
 function tip(text = null, bad = false) { $('tip').textContent = text ?? TIPS[state.tab]; $('tip').classList.toggle('bad', bad); }
 function reRig() {
   const bad = marksProblems(state.tune.marks);
@@ -124,17 +112,17 @@ function reRig() {
   if (bad.length) return; // the face stays as it was
   const t = performance.now(); c.tex.setMarks(faceOf(c.F, state.tune.marks)); state.rigged++; state.rigMs = performance.now() - t;
 }
-function setTune(t) { state.tune = copyOf(t); state.held = null; fillSliders(); changed({ rig: true }); }
+function setTune(t) { state.tune = copyOf(t); state.held = null; showRing(); changed({ rig: true }); }
 
 // ---- who
 let asked = 0;
 async function show(who) {
   const mine = ++asked;
-  setTalk(false); if (c) c.tex.dispose(); c = null; undos.length = 0;
+  setTalk(false); setRing(null); queue = []; if (c) c.tex.dispose(); c = null; undos.length = 0;
   Object.assign(state, { who, ready: false, error: null, tune: null, held: null });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
-  toKey($('cast').querySelector('.on')); showKeys();
+  $('toLips').href = `lips.html?who=${who}`; $('toGear').href = `designer.html?who=${who}`; $('toTalk').href = `talk.html?who=${who}`; showKeys();
   try {
     const [tex, F] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, jaw: true }), fetch(filesOf(who).face).then((r) => r.json())]);
     if (mine !== asked) { tex.dispose(); return; }
@@ -144,11 +132,12 @@ async function show(who) {
     let kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP(who))); } catch { /* none */ }
     if (kept?.marks && marksProblems(kept.marks).length) kept = null;
     talker = createTalker(); state.ready = true;
-    setTune(kept ? { moods: {}, talk: {}, ...kept } : file);
-    if (kept) tip('Your changes from last time. Reset takes the saved face back.');
+    state.file = kept?.file?.kind === 'pointella-face' ? kept.file : null; if (kept) delete kept.file; setTune(kept ? { moods: {}, talk: {}, ...kept } : file);
+    if (kept) tip('Your changes from last time. Reset, in the menu, takes the saved face back.');
+    fillShelf();
   } catch (e) {
     if (mine !== asked) return;
-    state.error = String(e?.message ?? e); $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
+    state.error = String(e?.message ?? e); $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap the menu and pick one to try again.`; $('msg').classList.add('bad');
     return;
   }
   $('load').hidden = true;
@@ -191,7 +180,7 @@ const toScreen = (x, y) => [W / 2 + (x - fr.x) / fr.half * H / 2, H / 2 - (y - f
 
 function drawMarks() {
   const k = $('marks').width / W; g2.setTransform(k, 0, 0, k, 0, 0); g2.clearRect(0, 0, W, H);
-  if (state.tab === 'moods' || !state.tune) return;
+  if (!state.tune) return; if (state.tab === 'moods') return drawZones();
   const css = getComputedStyle(document.documentElement), blue = css.getPropertyValue('--dot').trim(), ink = css.getPropertyValue('--ink').trim(), M = state.tune.marks;
   g2.globalAlpha = state.try && !drag ? 0.3 : 1; // while a shape is tried, the face counts
   const dots = (f, x0, x1) => { const a = toScreen(x0, 0)[0], b = toScreen(x1, 0)[0], n = Math.max(2, Math.round(Math.abs(b - a) / 7)); g2.fillStyle = ink; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, [sx, sy] = toScreen(x, f(x)); g2.beginPath(); g2.arc(sx, sy, 1.3, 0, 7); g2.fill(); } };
@@ -213,7 +202,8 @@ const at = (e) => { const r = $('marks').getBoundingClientRect(); return [e.clie
 $('marks').addEventListener('pointerdown', (e) => {
   if (!state.ready || drag) return;
   const [x, y] = at(e); try { $('marks').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ }
-  if (state.tab === 'moods') { drag = { id: e.pointerId, x, yaw }; return; }
+  if (state.tab === 'moods') { drag = { id: e.pointerId, x, y, yaw, tap: true }; return; }
+  if (state.ring) setRing(null);
   const near = points().map((p) => { const [a, b] = toScreen(p.x, p.y); return { p, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0];
   if (!near || near.d > GRAB) { state.held = null; return; }
   state.held = near.p.id; drag = { id: e.pointerId, x, y, p: near.p, from: [near.p.x, near.p.y], moved: false };
@@ -221,11 +211,11 @@ $('marks').addEventListener('pointerdown', (e) => {
 $('marks').addEventListener('pointermove', (e) => {
   if (!drag || drag.id !== e.pointerId) return;
   const [x, y] = at(e);
-  if (!drag.p) { yaw = Math.max(-1.6, Math.min(1.6, drag.yaw - (x - drag.x) / 150)); return; }
+  if (!drag.p) { if (drag.tap && Math.hypot(x - drag.x, y - drag.y) < 7) return; drag.tap = false; yaw = Math.max(-1.6, Math.min(1.6, drag.yaw - (x - drag.x) / 150)); return; }
   if (!drag.moved) { if (Math.hypot(x - drag.x, y - drag.y) < 3) return; keep(); drag.moved = true; }
   drag.p.to(drag.from[0] + (x - drag.x) * perPx(), drag.from[1] - (y - drag.y) * perPx());
 });
-const drop = (e) => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (d.moved) changed({ rig: true }); };
+const drop = (e) => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (d.tap && e.type === 'pointerup') { const z = zoneSpots().map((p) => ({ ...p, d: Math.hypot(p.x - d.x, p.y - d.y) })).sort((a, b) => a.d - b.d)[0]; setRing(z?.d < GRAB && z.id !== state.ring ? z.id : null); } if (d.moved) changed({ rig: true }); };
 $('marks').addEventListener('pointerup', drop); $('marks').addEventListener('pointercancel', drop);
 addEventListener('keydown', (e) => { // the arrows move the point last touched by a hair
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d || !state.held || state.tab === 'moods' || e.target.matches?.('input')) return;
@@ -240,47 +230,79 @@ const SLIDERS = { // [id, word, from, to, what it is now, set, as for everyone]
   moods: () => { const m = state.mood, P = PRESETS[m].params, T = () => (state.tune.moods[m] ??= {});
     return [['strength', 'Strength', 0, 1.6, () => T().strength ?? 1, (v) => { T().strength = v; }, 1], ...MOOD_PARTS.map(([k, word, a, b]) => [k, word, a, b, () => T()[k] ?? P[k] ?? 0, (v) => { T()[k] = v; }, P[k] ?? 0])]; },
 };
-function fillSliders() {
-  $('sliders').textContent = ''; if (!state.tune) return;
-  const list = SLIDERS[state.tab](); $('sliders').hidden = !list.length;
-  for (const [id, word, from, to, get, set, usual, rig] of list) {
-    const l = document.createElement('label'), s = document.createElement('span'), b = document.createElement('b'), i = document.createElement('input');
-    s.textContent = word; Object.assign(i, { type: 'range', min: from, max: to, step: rig ? 0.005 : 0.01, value: get() }); i.dataset.part = id;
-    const say = () => { b.textContent = get().toFixed(rig ? 3 : 2); b.classList.toggle('own', Math.abs(get() - usual) > 0.004); };
-    let moving = false;
-    i.oninput = () => { if (!moving) { moving = true; keep(); } set(+i.value); say(); };
-    i.onchange = () => { moving = false; changed({ rig: !!rig }); };
-    l.append(s, b, i); say(); $('sliders').append(l);
-  }
+
+// ---- the ring: how much of something on a dial of dots. In Moods it stands round a part of the face, else round its middle
+const ZONES = { all: ['strength'], brows: ['browRaise', 'browInnerUp', 'browFurrow'], eyes: ['eyeWide', 'eyeSquint', 'eyeClose'], mouth: ['smile', 'jawOpen', 'lipPress'] };
+const WAY_ICON = { strength: 'range', browRaise: 'raise', browInnerUp: 'opens', browFurrow: 'lower', eyeWide: 'look', eyeSquint: 'watch', eyeClose: 'pause', smile: 'mood', jawOpen: 'mouth', lipPress: 'lanes', talkJaw: 'mouth', talkLips: 'chat', depth: 'closeup', chinFade: 'fall' };
+const ways = () => (!state.tune || !state.ring ? [] : SLIDERS[state.tab]().filter(([id]) => state.ring === 'fine' || ZONES[state.ring]?.includes(id))), way = () => ways()[state.way];
+let before = null;
+const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.ready,
+  list: () => ways().map(([id, word], k) => ({ word, icon: WAY_ICON[id], go: () => { state.way = k; showRing(); }, data: { way: id }, on: k === state.way })),
+  title: () => { const w = way(); return w ? [w[1], w[4]().toFixed(w[7] ? 3 : 2)] : ['', '']; },
+  dial: { now: () => { const w = way(); if (!w) return null; const [, word, a, b, get, , usual] = w, f = (x) => Math.max(0, Math.min(1, (x - a) / (b - a))); return { word, f: f(get()), zero: f(usual), say: get().toFixed(2) }; }, grab: () => { before = copyOf(state.tune); },
+    set: (f) => { const [, , a, b, , set, usual] = way(), x = a + (b - a) * f; set(Math.abs(x - usual) < (b - a) * 0.012 ? usual : x); }, drop: () => { undos.push(before); if (undos.length > 60) undos.shift(); changed({ rig: !!way()[7] }); } } });
+function setRing(id) { state.ring = id; state.way = 0; tools.again(); showRing(); if (id) tip('Slide along the dots. The small dot outside: as for everyone'); else tip(); }
+const showRing = () => tools.show(!!state.ring && !!way());
+const spot3 = new THREE.Vector3();
+function zoneSpots() { // where the parts of the face are in the picture (Moods)
+  if (!c || state.tab !== 'moods') return []; const M = state.tune.marks, n = c.tex.nose, m = faceOf(c.F, M), at = (id, y, z = -0.06) => { spot3.set(n[0] + m.cx, n[1] + y, n[2] + z).project(deep); return { id, x: (spot3.x + 1) / 2 * W, y: (1 - spot3.y) / 2 * H }; }, gap = M.brow - M.eye;
+  return [at('brows', M.brow, -0.2), at('eyes', M.eye - gap * 0.2, -0.22), at('mouth', seamAt(M, m.cx), -0.13), at('all', M.chin + 0.02, -0.16)];
 }
-function setTry(id) { state.try = id; for (const b of $('tries').children) if (b.dataset.try) lit(b, b.dataset.try === id); }
+function drawZones() {
+  if (state.ring || state.talking || !state.ready || state.hold) return; const blue = getComputedStyle(document.documentElement).getPropertyValue('--dot').trim(); g2.fillStyle = g2.shadowColor = blue; g2.shadowBlur = 10; for (const p of zoneSpots()) { g2.beginPath(); g2.arc(p.x, p.y, 6, 0, 7); g2.fill(); } g2.shadowBlur = 0;
+}
+
+// ---- the shelf: this face in every shape to try, or in every mood; the pictures are taken of it, one a frame
+let queue = [], wait = 0;
+const shapesNow = () => (state.tab === 'moods' ? MOODS.map((m) => [m, PRESETS[m].label, null]) : TRIES[state.tab]);
+function fillShelf() {
+  $('shelf').replaceChildren(...shapesNow().map(([id, word]) => { const moods = state.tab === 'moods', b = tile('tile', word, moods ? { mood: id } : { try: id }, () => { if (moods) { setMood(id); if (state.talking) setTalk(true); } else setTry(state.try === id ? null : id); }); return b; })); $('shelf').scrollLeft = 0;
+  const X = { eyes: [['mirror', 'Both alike', 'split', () => mirror(state.tune.marks.eyes.length === 2)]], mouth: [['fine', 'In talk', 'range', () => fine()]], face: [['fine', 'Fine', 'range', () => fine()]], moods: [['talk', 'Talk', 'chat', () => setTalk(!state.talking)], ['voice', 'Voice', 'sound', () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else hush(); lit($('voice'), voice.on); }]] }[state.tab];
+  $('extra').replaceChildren(...X.map(([id, word, icon, go]) => { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; return disc(b, word, icon, () => { if (state.ready) go(); }); })); if ($('voice')) lit($('voice'), voice.on); showLit(); stale(0);
+}
+const fine = () => { setSheet(null); setRing('fine'); };
+function stale(ms = 350) { // the pictures no longer show this face
+  clearTimeout(wait); if (state.sheet !== 'shelf') return; wait = setTimeout(() => { queue = c && state.ready ? [...$('shelf').children] : []; }, ms);
+}
+function takePicture() {
+  if (!queue.length || !c || !state.ready || drag || tools.held) return; const b = queue.shift(); if (!b.isConnected) return; const m = b.dataset.mood, im = state.shot(m ? Object.fromEntries(Object.entries(moodParams(m, state.tune)).map(([k, v]) => [k, v * (k === 'jawOpen' ? 0.34 : 0.85)])) : TRIES[state.tab].find((t) => t[0] === b.dataset.try)[2]); // a mood as it shows in talk (talk.js)
+  const cv = b.firstChild, w = Math.min(im.width, im.height * 1.16), h = w / 1.16; cv.width = 232; cv.height = 200; cv.getContext('2d').drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 0, 0, 232, 200); b.dataset.taken = ++state.taken; drawn = null;
+}
+state.taken = 0;
+
+// ---- the bar, the sheet, the menu
+function showLit() { for (const b of $('bar').children) if (b.dataset.tab) lit(b, b.dataset.tab === state.tab); for (const b of $('shelf').children) lit(b, b.dataset.mood ? b.dataset.mood === state.mood : b.dataset.try === state.try); if ($('talk')) lit($('talk'), state.talking); showMirror(); }
+function setTry(id) { state.try = id; showLit(); }
+function setSheet(what) { state.sheet = what; $('sheet').hidden = !what; $('bar').hidden = !!what; $('page').classList.toggle('open', !!what); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== what; if (what) setRing(null); if (what === 'shelf') fillShelf(); else { queue = []; setTry(null); if (what !== null) setTalk(false); } engine.fit(); showKeys(); tip(); }
 function setTab(tab) {
-  state.tab = tab; state.held = null; if (tab !== 'moods') setTalk(false);
-  for (const b of $('tabs').children) lit(b, b.dataset.tab === tab);
-  $('moods').hidden = tab !== 'moods'; $('tries').textContent = '';
-  for (const [id, word] of TRIES[tab] ?? []) $('tries').append(viewKey(word, null, { data: { try: id }, onclick: () => setTry(state.try === id ? null : id) }));
-  if (tab === 'eyes') $('tries').append(viewKey('Mirror', null, { id: 'mirror', onclick: () => mirror(state.tune.marks.eyes.length === 2) }));
-  if (tab === 'moods') $('tries').append(viewKey('Talk', 'chat', { id: 'talk', onclick: () => setTalk(!state.talking) }), viewKey('Voice', 'sound', { id: 'voice', on: voice.on, onclick: () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else hush(); lit($('voice'), voice.on); } }));
-  setTry(null); fillSliders(); tip(); showMirror();
+  state.tab = tab; state.held = null; if (tab !== 'moods') setTalk(false); setRing(null); setTry(null); setSheet(tab === 'moods' ? 'shelf' : null); showLit();
 }
 const showMirror = () => { if ($('mirror') && state.tune) lit($('mirror'), state.tune.marks.eyes.length === 1); };
 function mirror(on) { // both eyes the same, or each its own
   if (!state.tune) return; keep(); const E = state.tune.marks.eyes, [a, b] = eyesNow();
   state.tune.marks.eyes = on ? [E.reduce((s, e) => (e[2] > s[2] ? e : s))] : copyOf([a, b]); state.held = null; changed({ rig: true }); showMirror();
 }
-function setMood(m) { state.mood = m; for (const b of $('moods').children) lit(b, b.dataset.mood === m); fillSliders(); }
-for (const m of MOODS) { const b = viewKey(PRESETS[m].label, null, { data: { mood: m }, onclick: () => { setMood(m); if (state.talking) setTalk(true); } }), i = document.createElement('i'); i.style.color = `var(--mood-${COLOUR[m]})`; b.prepend(i); $('moods').append(b); }
-for (const b of $('tabs').children) b.onclick = () => setTab(b.dataset.tab);
+function setMood(m) { state.mood = m; showLit(); showRing(); }
+for (const [id, word, icon] of [['eyes', 'Eyes', 'look'], ['mouth', 'Mouth', 'mouth'], ['moods', 'Moods', 'mood'], ['face', 'Face', 'face'], ['try', 'Try it', 'hear']]) { const b = document.createElement('button'); b.className = `pt-disc${id === 'moods' ? ' lead' : ''}`; b.id = `to-${id}`; $('bar').append(disc(b, word, icon, () => { if (id === 'try') setSheet('shelf'); else setTab(id); }, id === 'try' ? {} : { tab: id })); }
+$('menu').onclick = () => setSheet(state.sheet ? null : 'menu');
 $('undo').onclick = () => { if (undos.length) { const t = undos.pop(); setTune(t); showMirror(); } };
-$('reset').onclick = () => { if (!c) return; keep(); setTune(c.file); showMirror(); };
-$('save').onclick = () => { // the file, to put at src/chars/cast/models/<id>/face.js (or to send to whoever keeps the repo)
-  if (!c) return; const text = state.saved = textOf(state.tune), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = `${state.who}-face.js`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  tip(`${a.download} is in your downloads. It goes in as ${state.who}/face.js`);
+const nameOf = () => RIGGED[state.who].title, fileNow = () => write(faceFile(state.who, state.tune, { title: nameOf() }, state.file ?? {}));
+const FILES = {
+  save: ['Save', 'save', () => { const text = state.saved = fileNow(), a = document.createElement('a'); state.file = JSON.parse(text); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `${state.who}-face.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back`); }],
+  open: ['Open', 'store', () => $('file').click()],
+  copy: ['Copy', 'copy', async () => { state.saved = fileNow(); try { await navigator.clipboard.writeText(state.saved); tip(`${nameOf()}'s face is copied as text`); } catch { tip('This browser does not let the page copy. Use Save.', true); } }],
+  reset: ['Reset', 'reset', () => { keep(); state.file = null; setTune(c.file); showMirror(); tip('The saved face. Undo brings yours back'); }],
 };
-$('copy').onclick = async () => { if (!c) return; const text = state.saved = textOf(state.tune); try { await navigator.clipboard.writeText(text); tip(`${c.R.title}'s settings are copied`); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
-for (const id of Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune)) $('cast').append(viewKey(RIGGED[id].title, null, { data: { who: id }, onclick: () => show(id) }));
-const toKey = pickRow($('cast'));
+for (const [id, [word, icon, go]] of Object.entries(FILES)) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon, () => { if (c) go(); })); }
+for (const [id, word, icon] of [['toGear', 'Gear', 'outfit'], ['toLips', 'Lip tool', 'mouth'], ['toTalk', 'Talking', 'chat']]) { const a = document.createElement('a'); a.className = 'pt-disc'; a.id = id; $('files').append(disc(a, word, icon)); }
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f || !state.ready) return; const one = readFace(await f.text()); if (one.error) return tip(`${f.name}: ${one.error[0].toLowerCase()}${one.error.slice(1)}`, true);
+  const who = one.who ?? state.who; if (who !== state.who) { await show(who); if (!state.ready || state.who !== who) return; }
+  const t = { moods: {}, talk: {}, ...one.tune, marks: fullMarks(c.F, one.tune.marks) }, bad = marksProblems(t.marks); if (bad.length) return tip(`${f.name}: these points do not fit together: ${bad[0]}`, true);
+  keep(); state.file = one.file; setTune(t); showMirror(); tip(`${nameOf()}'s face is here, as in the file`);
+};
+for (const id of Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune)) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { setSheet(state.tab === 'moods' ? 'shelf' : null); show(id); }), g = b.firstChild; g.width = g.height = 184; drawIcon(g.getContext('2d'), 'face', 92, 92, 110, 0); b.lastChild.remove(); $('cast').append(b);
+  if (canDress(id)) { const i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height); g.getContext('2d').clearRect(0, 0, 184, 184); g.getContext('2d').drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 184, 184); }; i.src = new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href; } }
 
 // ---- talking: a line of the open mood, said again and again with the settings as they are
 function hush() { voice.stop(); state.saying = null; }
@@ -290,7 +312,7 @@ function nextLine(now) {
   const list = linesOf(state.mood), text = list[state.line % list.length], mine = ++turn; state.text = text; state.at = 0; lineAt = now; hush();
   if (voice.on && voice.has(state.who, text)) { const until = lineAt = now + VOICE_WAIT; voice.play(state.who, text).then((v) => { if (mine === turn && state.talking && performance.now() <= until) { state.saying = v; lineAt = performance.now(); } else v?.stop(); }); }
 }
-function setTalk(on) { state.talking = on; turn++; hush(); $('say').textContent = ''; if ($('talk')) lit($('talk'), on); if (on) { state.line = 0; nextLine(performance.now()); } }
+function setTalk(on) { state.talking = on; turn++; hush(); $('say').textContent = ''; if ($('talk')) lit($('talk'), on); if (on) setRing(null); if (on) { state.line = 0; nextLine(performance.now()); } }
 function moodStep(now, dt) {
   const say = { tune: state.tune, mood: state.mood, show: true }; if (!state.talking) return talker.update(dt, say);
   const V = state.saying, text = state.text, secs = Math.max(0, (now - lineAt) / 1000);
@@ -316,15 +338,16 @@ function draw(now) {
   const same = inMoods ? '' : [state.rigged, state.try, state.who, W, H, fr.x, fr.y, fr.half].join(); // the face stands still while its points are set: drawn again only when something changed
   if (inMoods || state.hold || same !== drawn) { cam.updateProjectionMatrix(); engine.draw(world, cam); state.frames++; }
   drawn = state.hold ? null : same; drawMarks();
+  if (tools.shown && !state.hold) tools.draw(now, (inMoods && zoneSpots().find((z) => z.id === state.ring)) || { x: W / 2, y: H / 2 }, { w: W, h: H, away: !!drag });
 }
 
 // tests and tests/face-shots.mjs: where the points are on the page; a still with these parameters
 state.points = () => { const r = $('marks').getBoundingClientRect(); return points().map((p) => { const [x, y] = toScreen(p.x, p.y); return { id: p.id, x: r.left + x, y: r.top + y, mx: p.x, my: p.y }; }); };
 state.shot = (params = {}) => { const was = state.hold; state.hold = params; draw(performance.now()); const src = $('view'), cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(src, 0, 0); if (state.marksInShot) g.drawImage($('marks'), 0, 0, cv.width, cv.height); state.hold = was; return cv; };
-state.moodNow = (m) => moodParams(m, state.tune); state.text = ''; state.fileText = () => textOf(state.tune); state.setYaw = (y) => { yaw = y; };
+state.moodNow = (m) => moodParams(m, state.tune); state.text = ''; state.fileText = () => textOf(state.tune); state.zones = () => { const r = $('marks').getBoundingClientRect(); return zoneSpots().map((z) => ({ ...z, x: z.x + r.left, y: z.y + r.top })); }; state.openRing = setRing; state.setYaw = (y) => { yaw = y; };
 Object.defineProperty(state, 'rig', { get: () => c?.tex.face ?? null }); Object.defineProperty(state, 'perPx', { get: perPx });
 
-dressKeys(document); setTab(state.tab); setMood(state.mood); if (q.get('try')) setTry(q.get('try')); showKeys();
+dressKeys(document); setTab(state.tab); if (q.get('try')) { setSheet('shelf'); setTry(q.get('try')); } showKeys();
 engine.start();
 show(RIGGED[q.get('who')]?.tune ? q.get('who') : 'mechanic');
 </script>

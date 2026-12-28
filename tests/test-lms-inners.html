@@ -19,7 +19,8 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, RULES_VERSION } from '../games/lms/rules.js';
 import { buildGalaxy } from '../games/lms/galaxy.js';
-import { planOf } from '../games/lms/system-plan.js';
+import { planOf, planetR } from '../games/lms/system-plan.js';
+import { STAR_KIND, SUN } from '../games/lms/system.js';
 import { sum } from '../games/lms/sync.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -31,7 +32,12 @@ const planets = (g) => g.sys.bodies.filter((b) => b.kind === 'planet');
 
 try {
   section('one plan for the map and the world');
-  check('RULES_VERSION is 17 or more (galaxy systems built from their plan)', RULES_VERSION >= 17);
+  check('RULES_VERSION is 36 or more (every planet a way of its own)', RULES_VERSION >= 36);
+  { // Phex, 2026-12-28: "yes fix systems". Every planet has a way of its own (the world's units, at the size of ten a team)
+    const bad = [], K = 7589; for (const s of gal.systems) {
+      const P = planOf(s), corona = SUN.corona * STAR_KIND[s.star].c, ways = P.planets.map((p) => [p.orb * 0.92 * K, planetR(p.size)]), belts = P.belts.map((b, i) => [b * 0.92 * K, i ? 150 : 430]);
+      ways.forEach(([o, r], i) => { if (o - r < corona) bad.push(`${s.id} in the corona`); if (o + r > K - 700) bad.push(`${s.id} at the edge`); if (i && o - r < ways[i - 1][0] + ways[i - 1][1]) bad.push(`${s.id} planets ${i - 1} and ${i}`); if (belts.some(([b, h]) => Math.abs(b - o) < h + r - 1)) bad.push(`${s.id} planet ${i} in a belt`); }); }
+    check('in all 508 systems no planet flies through another one, a belt, the corona or the edge', !bad.length, `${bad.length}: ${bad.slice(0, 6).join(' · ')}`); }
   const kinds = new Set(), layouts = new Set(), sample = gal.systems.filter((s, i) => i % 9 === 0 || s.heart || s.landing);
   let same = 0, n = 0, why = '';
   for (const s of sample) {

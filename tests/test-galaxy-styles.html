@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxy designer: styles and the void · tests</title>
+<script src="../test-errors.js"></script>
+<style>body { background: #05070f; color: #dff4ff; font: 14px/1.5 monospace; } iframe { position: fixed; right: 0; bottom: 0; width: 390px; height: 720px; border: 0; }</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, drag, frameErrors, keepStorage, tap, until, wait } from './test-touch.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import * as G from '../games/lms/galaxy-shape.js';
+import * as V from '../games/lms/galaxy-void.js';
+
+const { check, section, done } = createChecks(document.getElementById('out')), back = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), base = buildGalaxy(1), none = G.emptyShape(), kinds = Object.keys(V.VOID);
+
+section('what lies in the void');
+{
+  const own = V.voidOf(base); check('a generated galaxy has things there, of every kind', own.length >= 12 && kinds.every((k) => own.some((o) => o.kind === k)), own.map((o) => o.kind).join()); check('always the same for a seed, others for another', same(V.voidOf(buildGalaxy(1)), own) && !same(V.voidOf(buildGalaxy(2)), own));
+  check('all but the clouds keep clear of the systems', own.filter((o) => o.kind !== 'cloud').every((o) => base.systems.every((s) => Math.hypot(s.x - o.at[0], s.y - o.at[1]) > o.size * 0.75)));
+  const a = V.addThing(base, none, 'comet', [0.4, 0.1]), t = (s) => V.thingsOf(base, s); check('one more is one more, the others stay', t(a.shape).length === own.length + 1 && t(a.shape)[a.id].kind === 'comet' && same(t(a.shape).slice(0, -1), own) && none.void === undefined);
+  const c = V.changeThing(base, a.shape, a.id, { size: 9, tint: 1.25, name: 'Old Wanderer', story: 'It comes back.' }), o = t(c)[a.id]; check('changed, with a size and a colour that can be', o.size === V.VOID_LIMITS.size[1] && o.tint === 0.25 && o.name === 'Old Wanderer'); check('taken away it is gone', same(t(V.removeThing(base, c, a.id)), own));
+  check('it goes through a file unchanged, and the systems do not notice', same(G.tidyShape(JSON.parse(JSON.stringify(c)), base).void, c.void) && same(G.shapeGalaxy(base, c).systems, base.systems) && G.checkGalaxy(base, c).length === 0);
+  check('what can\'t be is left out', same(G.tidyShape({ void: [{ kind: 'castle', at: [0, 0] }, { kind: 'hole', at: [0, 'x'] }, null] }, base).void, []) && !('void' in G.tidyShape({ void: 'no' }, base)));
+  const i = G.takeIdea(base, none, { do: 'void', kind: 'wreck', at: [0.3, 0.05], name: 'The Gate that was', story: 'Nobody knows who built it.' }); check('an AI can have an idea for it', t(i.shape)[i.thing]?.by === 'ai' && G.briefFor(base, none).includes('"do":"void"')); check('a wrong one says why', G.takeIdea(base, none, { do: 'void', kind: 'castle', at: [0, 0] }).error.includes('no thing'));
+}
+
+section('the page');
+const frame = document.createElement('iframe'); document.body.append(frame); for (const k of ['pointella.galaxy-designer', 'pointella.galaxy-designer.style']) localStorage.removeItem(k);
+const W = () => frame.contentWindow, D = () => frame.contentDocument, s = () => W()?.__galaxy, $ = (id) => D().getElementById(id), hit = (sel) => tap(typeof sel === 'string' ? D().querySelector(sel) : sel), canvas = () => $('view'), things = () => V.thingsOf(s().base, s().shape);
+const load = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/galaxy-designer.html?px=1&${query}`; const ok = await until(() => s()?.ready && s().frames > 2, 60000); await wait(300); return ok; }, frames = (n) => { const f = s().frames; return until(() => s().frames >= f + n, 20000); };
+const light = (p, r = 5) => { // how bright the picture is round a point of it
+  const e = s().stage, gl = e.three.getContext(), c = canvas().getBoundingClientRect(), px = new Uint8Array((2 * r + 1) ** 2 * 4); e.draw(); gl.readPixels(Math.round((p.x - c.left) * e.pixels) - r, Math.round((c.bottom - p.y) * e.pixels) - r, 2 * r + 1, 2 * r + 1, gl.RGBA, gl.UNSIGNED_BYTE, px); let most = 0, sum = 0; for (let i = 0; i < px.length; i += 4) { const v = px[i] + px[i + 1] + px[i + 2]; most = Math.max(most, v); sum += v; } return { most, mean: sum / px.length * 4 }; };
+const corners = () => { const c = canvas().getBoundingClientRect(); let sum = 0; for (const [u, v] of [[0.1, 0.2], [0.9, 0.22], [0.12, 0.74], [0.88, 0.74], [0.5, 0.18]]) sum += light({ x: c.left + c.width * u, y: c.top + c.height * v }, 20).mean; return sum / 5; };
+
+check('it loads in dots', await load('seed=1') && s().style === 'dots'); const some = base.islands[2].ids.slice(5, 11), seen = {};
+await hit('#menu'); check('the menu has three styles', D().querySelectorAll('#looks .tile').length === 3 && $('looks').querySelector('[data-style=dots]').classList.contains('on'));
+for (const id of ['dots', 'real', 'paint']) {
+  if (s().tab !== 'menu') await hit('#menu'); await hit(`[data-style=${id}]`); check(`${id}: a tap shows it so`, s().style === id && $('looks').querySelector(`[data-style=${id}]`).classList.contains('on')); await hit('#menu'); await hit('#whole'); await wait(900); await frames(2);
+  seen[id] = corners(); check(`${id}: the ground is not empty`, seen[id] > (id === 'dots' ? 7 : 14), seen[id].toFixed(1)); check(`${id}: every star is to be seen in the whole galaxy`, some.every((i) => light(s().whereIs(i)).most > 330), some.map((i) => light(s().whereIs(i)).most).join());
+}
+check('the realistic sky has clouds, more than dots', seen.real > seen.dots, JSON.stringify(seen));
+{ await hit('#menu'); await hit('[data-style=real]'); await hit('#menu'); const id = base.systems.find((o) => o.layout === 'crowded' && o.star === 'yellow').id, o = base.systems[id]; s().lookTo(o.x, o.y, 0.035); await wait(150); await frames(2); const d = s().deep;
+  check('come close, its planets stand round it', d.near.includes(id) && d.close === 1 && d.bodies > 6, `${d.near.length} ${d.bodies}`); check('and its sun is a sun', light(s().whereIs(id), 8).mean > 300, String(light(s().whereIs(id), 8).mean)); s().hold(id); await wait(80); check('its tools are the same', !$('ring').hidden && !!D().querySelector('[data-tool=lanes]')); s().drop?.(); await hit('#whole'); await wait(700); await frames(2); check('from afar they are gone again', d.near.length === 0); }
+check('the style is kept for the next time, and is not in the galaxy\'s file', await load('seed=1') && s().style === 'real' && !s().text().includes('"real"') && !JSON.parse(localStorage.getItem('pointella.galaxy-designer') ?? '{}')[1]);
+
+{ const i = things().findIndex((o) => o.kind === 'hole'), at = () => things()[i].at; s().lookTo(...at(), 0.2); await wait(120); await tap(canvas(), { at: s().whereAt(at()) }); await wait(80); check('a tap on a thing in the void brings its tools', s().thing === i && !$('ring').hidden && $('ring').textContent.includes('Dark hole')); const was = at(), p = s().whereAt(was), n = things().length;
+  await drag(canvas(), p, { x: p.x + 60, y: p.y - 40 }, { steps: 8, ms: 240 }); check('dragged, it goes along', Math.hypot(at()[0] - was[0], at()[1] - was[1]) > 0.02 && things().length === n); check('that is kept, and no system changed', JSON.parse(localStorage.getItem('pointella.galaxy-designer'))[1].galaxy.void.length === n && same(s().gal.systems, base.systems));
+  for (const [tool, key] of [['size', 'size'], ['tint', 'tint'], ['turn', 'turn']]) { await hit(tool === 'size' ? '[data-tool=size]' : `[data-way=${tool}]`); const b = $('ring').getBoundingClientRect(), v = things()[i][key]; await drag($('dial'), { x: b.left, y: b.top - 60 }, { x: b.left + 55, y: b.top - 24 }); check(`its dial for ${tool} changes it`, things()[i][key] !== v && $('ring').textContent.length > 3, `${v} ${things()[i][key]}`); }
+  await hit('[data-tool=back]'); await hit('[data-tool=story]'); await wait(120); $('title').focus(); $('title').value = 'The Drain'; $('story').focus(); $('story').value = 'Ships that go near write their letters first.'; $('story').blur(); await wait(120); check('a name and a story', things()[i].name === 'The Drain' && things()[i].story.startsWith('Ships')); await hit('#menu'); check('Back brings its tools again', s().thing === i && !$('ring').hidden && $('ring').textContent.includes('The Drain'));
+  await hit('[data-tool=drop]'); check('Take away', things().length === n - 1 && !things().some((o) => o.name === 'The Drain')); await hit('#undo'); check('Undo brings it back', things()[i].name === 'The Drain'); }
+{ await hit('#whole'); await wait(600); await hit('#add'); await wait(200); await hit('[data-kind=void]:not(.tile)'); check('the shelf has all kinds for the void', kinds.every((k) => !D().querySelector(`.tile[data-kind=void][data-look=${k}]`).hidden) && D().querySelector('.tile[data-look=blue]').hidden); const n = things().length, N = s().gal.systems.length, t = D().querySelector('.tile[data-look=cluster]'); $('kit').scrollLeft = t.offsetLeft - 60; await wait(80);
+  const r = t.getBoundingClientRect(), to = s().whereAt([0.02, 0.4]); await drag(t, { x: r.left + r.width / 2, y: r.top + 40 }, { x: to.x, y: to.y }, { steps: 10, ms: 260 }); await wait(100); check('lifted off and let go, it lies there, and it is no system', things().length === n + 1 && things()[n].kind === 'cluster' && s().thing === n && s().gal.systems.length === N, `${things().length - n} ${$('tip').textContent}`);
+  await hit('#add'); await wait(200); await hit('.tile[data-look=cloud]'); check('a tap puts one where the void is wide', things().length === n + 2 && s().gal.systems.every((o) => Math.hypot(o.x - things()[n + 1].at[0], o.y - things()[n + 1].at[1]) > 0.04)); await hit('#menu'); await hit('#reset'); check('Reset is the generated void', s().shape.void === undefined); }
+{ const id = base.homes[0]; await hit('#menu'); s().lookTo(base.systems[id].x, base.systems[id].y, 0.12); await wait(100); s().hold(id); await wait(80); await hit('[data-tool=look]'); await wait(150); check('a system can\'t become a thing of the void', D().querySelector('#kinds [data-kind=void]').hidden); }
+check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' / '));
+frame.remove(); back(); done();
+</script>
+</body>
+</html>
