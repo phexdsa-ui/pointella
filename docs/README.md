@@ -42,6 +42,7 @@ request keeps these true and extends them: what to update is listed in
 | [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
+| [lms/news.md](lms/news.md) | Last Man Standing: the Pre-Alpha notice, the News tab, whose words they are and how to add news. |
 | [lms/logo.md](lms/logo.md) | Last Man Standing: the logo in the four team colours, its film, how it plays on the start screen and how to record it. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |

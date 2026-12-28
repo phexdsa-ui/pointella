@@ -25,7 +25,7 @@ A phone on its side lays the discs out in two columns from the fourth on (**choi
 - **While you were away**: the game tells you what happened with you gone. Lines gather in one mail until you
   read it, the newest 20: your building was destroyed, your mothership was beaten, your team lost a prize system, your
   Wing's hall is finished, a Wing answered your request. A building that was attacked and still stands is not in it.
-- **News**: written in `NEWS` and out with a release, so the server needs no password for it (**choice**). An `id` never
+- **News** (also on the menu's News tab, [news.md](news.md)): written in `NEWS` and out with a release, so the server needs no password for it (**choice**). An `id` never
   changes: it says who has read it.
 
 Coordinates in a mail are keys, as in the chat ([coordinates.md](coordinates.md)): a tap closes the page and looks there.

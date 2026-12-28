@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Pre-Alpha notice and News test</title>
+<!--
+  The Pre-Alpha notice and the News tab (docs/lms/news.md; Phex: "I need an ingame disclaimer and news"):
+    1. the notice comes up once over the start screen, Got it closes it for good, Read it all opens the News tab
+    2. a new text (ALPHA.id) shows it again; a link straight into a game does not have it over the game
+    3. the News tab: every part of the text, the news with their dates, the rose dot until it was opened, the link out
+    4. over a running game the tab is there too
+    5. at six sizes the notice is on screen, its keys big enough and apart, its text whole or to scroll
+  The mail to everybody (calendar.js NEWS): server/test/mail.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 860px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { ALPHA } from '../games/lms/news-tab.js';
+import { NEWS } from '../games/lms/calendar.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem('lms.news');
+let fr, w, d, L;
+const $ = (id) => d.getElementById(id), shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+const tabKey = () => d.querySelector('#tabs [data-tab="news"]'), page = () => d.querySelector('#start .tab[data-tab="news"]');
+const key = (word) => [...$('notice').querySelectorAll('button')].find((b) => b.textContent === word);
+async function open(query, W = 412, H = 860) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.style.width = `${W}px`; fr.style.height = `${H}px`; fr.src = `../games/lms.html?test&gl=0${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms, 20000);
+  w = fr.contentWindow; d = fr.contentDocument; L = w.__lms; safeCapture(w);
+  w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+}
+
+try {
+  section('the notice, once');
+  await open('&setup&keep&notice');
+  check('it comes up over the start screen', await until(() => shown($('notice')), 10000) && shown($('start')));
+  check('…saying Pre-Alpha, that all changes, and who is looked for', /Pre-Alpha/.test($('notice').textContent) && ALPHA.short.every((s) => $('notice').textContent.includes(s)));
+  check('the News tab has its rose dot', tabKey().classList.contains('new') && w.getComputedStyle(tabKey(), '::after').width === '9px');
+  await tap(key('Got it'), { win: w });
+  check('Got it closes it, the start screen is there', !shown($('notice')) && shown($('go')));
+  await open('&setup&keep&notice'); await wait(1200);
+  check('the page loaded again: no notice', !shown($('notice')));
+  localStorage.setItem('lms.news', JSON.stringify({ alpha: 'an older text', news: '' }));
+  await open('&setup&keep&notice');
+  check('a new text shows it once more', await until(() => shown($('notice')), 10000));
+  await tap(key('Read it all'), { win: w });
+  check('Read it all opens the News tab', !shown($('notice')) && shown(page()) && tabKey().getAttribute('aria-selected') === 'true');
+  check('…and the dot is gone', !tabKey().classList.contains('new'));
+  localStorage.removeItem('lms.news');
+  await open('&keep&notice'); await wait(1200);
+  check('straight into a game: nothing over it', !shown($('notice')) && !shown($('start')));
+
+  section('the News tab');
+  await tap($('cam-help'), { win: w }); await until(() => shown($('start')), 3000);
+  check('it is in the menu over a running game too, with the dot', shown(tabKey()) && tabKey().classList.contains('new'));
+  await tap(tabKey(), { win: w });
+  check('a tap opens it', shown(page()) && !tabKey().classList.contains('new') && shown($('menuBack')));
+  check('every part of the text is there', ALPHA.parts.length === 6 && ALPHA.parts.every(([h, s]) => page().textContent.includes(h) && page().textContent.includes(s)));
+  const rest = NEWS.filter((x) => x.id !== 'pre-alpha'), cards = [...page().querySelectorAll('.nw-card:not(.nw-alpha)')];
+  check('the news stand by it, with their dates; the Pre-Alpha mail is not there twice', cards.length === rest.length && cards.every((c, i) => c.textContent.includes(rest[i].text) && c.querySelector('time').dateTime), cards.length);
+  const a = page().querySelector('a');
+  check('ideas go out of the game in a window of their own', a.target === '_blank' && /^https:/.test(a.href) && a.rel.includes('noopener'), a.href);
+  await open('&setup&keep&news&notice'); await wait(1200);
+  check('?news: a link straight to it, without the notice', shown(page()) && !shown($('notice')));
+  check('the version line says Pre-Alpha', /Pre-Alpha/.test(w.getComputedStyle($('verMark'), '::before').content));
+
+  section('on every screen');
+  for (const [W, H] of [[412, 860], [360, 640], [320, 568], [915, 412], [740, 360], [1280, 720]]) {
+    localStorage.removeItem('lms.news');
+    await open('&setup&keep&notice', W, H); await until(() => shown($('notice')), 10000);
+    const p = $('notice').querySelector('.pt-panel'), r = p.getBoundingClientRect(), bad = [];
+    if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H) bad.push(`panel ${r.width}x${r.height}`);
+    if (p.scrollWidth > p.clientWidth + 1) bad.push('wide');
+    const [x, y] = ['Read it all', 'Got it'].map((n) => key(n).getBoundingClientRect());
+    if (x.right > y.left || x.height < 44 || y.height < 44) bad.push('keys');
+    if (y.bottom > r.bottom + 0.5) bad.push('keys below the panel');
+    const cut = () => [...d.querySelectorAll('#tabs .pt-tab')].filter(shown).filter((b) => { const s = b.querySelector('span').getBoundingClientRect(), q = b.getBoundingClientRect(); return s.left < q.left || s.right > q.right; }).map((b) => b.textContent);
+    if (cut().length) bad.push(`cut off: ${cut()}`);
+    const ts = d.querySelector('#tabs [data-tab="tester"]'); ts.hidden = false; if (cut().length) bad.push(`with Tester cut off: ${cut()}`); ts.hidden = true;
+    L.showVersion({ build: 11234, sha: 'abc1234', at: '2026-12-28T18:00:00Z' });
+    const v = $('verMark').getBoundingClientRect(), n = $('tabs').getBoundingClientRect(), logo = $('logo').getBoundingClientRect();
+    if (v.left < 0 || v.right > W || (Math.min(v.right, n.right) - Math.max(v.left, n.left) > 1 && Math.min(v.bottom, n.bottom) - Math.max(v.top, n.top) > 1) || (Math.min(v.right, logo.right) - Math.max(v.left, logo.left) > 1 && Math.min(v.bottom, logo.bottom) - Math.max(v.top, logo.top) > 1)) bad.push(`version ${[v.left, v.top, v.right, v.bottom].map(Math.round)}`);
+    check(`${W} x ${H}`, !bad.length, bad.join(', '));
+  }
+  check('no errors in the page', !(w.caught ?? []).length, (w.caught ?? []).join(' | '));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+fr?.remove(); restore();
+t.done();
+</script>

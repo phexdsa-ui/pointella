@@ -139,8 +139,8 @@ try {
   L.showTab('how'); await wait(300);
   const menuLeft = texts($('start')).filter((s) => GLYPH.test(s));
   check('the menu (the games, How to play) shows no emoji or glyphs', !menuLeft.length, menuLeft.join(' | ').slice(0, 200));
-  const tabs = [...d.querySelectorAll('#tabs .pt-tab')];   // the three games, who is in, How to play, Tester (hidden without the code)
-  check('the menu tabs are tabs with an icon each', tabs.length === 6 && tabs.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di')) && $('tabs').classList.contains('pt-tabs'));
+  const tabs = [...d.querySelectorAll('#tabs .pt-tab')];   // the three games, who is in, How to play, News, Tester (hidden without the code)
+  check('the menu tabs are tabs with an icon each', tabs.length === 7 && tabs.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di')) && $('tabs').classList.contains('pt-tabs'));
   const inText = [...d.querySelectorAll('#start section [data-ic]')];
   check('How to play carries their icons in the text', inText.length >= 20 && inText.every((i) => i.querySelector('canvas.di')), String(inText.length));
   await tap(d.querySelector('#tabs [data-tab="how"]'));
@@ -152,7 +152,7 @@ try {
   check('the setup rows: type and flagship by icon', [...d.querySelectorAll('#setup .srow .ty, #setup .srow .fg')].every((e) => e.querySelector('[data-ic]') && !GLYPH.test(e.textContent)));
   fr.style.width = '360px'; await until(() => w.innerWidth === 360, 2000); await wait(200);
   const shut = tabs.filter((b) => !b.hidden && !b.classList.contains('on'));
-  check('narrow: the menu tabs keep their icons, only the open one its word', shut.every((b) => getComputedStyle(b.querySelector('span')).display === 'none' && b.querySelector('canvas.di').clientWidth > 10)
+  check('narrow: the menu tabs keep their icons, each with its word under it', shut.length && shut.every((b) => { const s = b.querySelector('span').getBoundingClientRect(), r = b.getBoundingClientRect(); return s.width > 5 && s.left >= r.left && s.right <= r.right && b.querySelector('canvas.di').clientWidth > 10; })
     && getComputedStyle(d.querySelector('#tabs .pt-tab.on span')).display !== 'none', shut.map((b) => `${b.dataset.tab}:${getComputedStyle(b.querySelector('span')).display}/${b.querySelector('canvas.di').clientWidth}`).join(' '));
   fr.style.width = '412px'; await until(() => w.innerWidth === 412, 2000);
   // back to the game
