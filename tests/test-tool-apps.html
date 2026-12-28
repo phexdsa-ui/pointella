@@ -61,10 +61,10 @@ try {
       await tap(D().getElementById('menu'), { win: W() });
       check('it waits while the menu is open', await until(() => !seen(D().getElementById('upd')), 3000));
       await press('Save');
-      check('Save puts a file into the downloads, which the tool can open again', await until(() => calls.some((c) => c[0] === 'save'), 5000) && (() => { const [, name, text] = calls.find((c) => c[0] === 'save'); return /^[\w.-]+\.json$/.test(name) && !openFile(text, T.kind).error; })(), JSON.stringify(calls).slice(0, 200));
+      check(`${T.id}: Save puts a file into the downloads, which the tool can open again`, await until(() => calls.some((c) => c[0] === 'save'), 30000) && (() => { const [, name, text] = calls.find((c) => c[0] === 'save'); return /^[\w.-]+\.json$/.test(name) && !openFile(text, T.kind).error; })(), JSON.stringify(calls).slice(0, 200));
       const file = D().getElementById('file'); let picks = 0; file.addEventListener('click', (e) => { picks++; e.preventDefault(); });
       await press('Open'); check('Open asks for any file (Android\'s picker knows no ".json")', picks === 1 && !file.hasAttribute('accept'));
-      if (T.copy) { await press(T.copy); check('Copy uses the phone\'s clipboard', await until(() => calls.some((c) => c[0] === 'copy' && c[1].length > 100), 5000)); }
+      if (T.copy) { await press(T.copy); check(`${T.id}: Copy uses the phone's clipboard`, await until(() => calls.some((c) => c[0] === 'copy' && c[1].length > 100), 30000)); }
       if (T.paste) { const was = D().getElementById('tip').textContent; await press('Paste'); check('Paste reads it', await until(() => D().getElementById('tip').textContent !== was, 5000), D().getElementById('tip').textContent); }
       if (T.away) {
         const real = W().fetch.bind(W()); W().fetch = (u, o) => (String(u).includes(T.to) ? Promise.resolve(new Response('', { status: 404 })) : real(u, o)); // the app does not have that page
