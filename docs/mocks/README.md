@@ -165,6 +165,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
 - [fight-rings.jpg](lms/fight-rings.jpg): the top of the 3D fight, a ring for each side with its types left, three ways
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
+- [win-screen.jpg](lms/win-screen.jpg): how a won battle ends in the simulator, A victory flight, B parade, C the hero
+  ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked A ending in C. Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
 

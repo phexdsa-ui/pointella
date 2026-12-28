@@ -16,7 +16,7 @@ export function dotsOf(text) { // { p: [[x, y], ...] in dots, 0, 0 the middle; w
 }
 const wordOf = (R) => R.sign ?? R.title, arcOf = (R) => Math.max(...R.line.map(([a, b]) => Math.hypot(a, b))) * (1 + 0.4 / R.reach) + 0.1 + HALF; // the middle of the letters, from the middle of the room
 export const SHAPES = { // each room's sign, about 0, 0, 1 wide each way
-  bridge: (add) => { for (let k = 0; k < 4; k++) for (let i = 2; i < 13; i++) { const t = i / 12, a = k * TAU / 4 + t * 2.6; add(Math.cos(a) * t, Math.sin(a) * t); } add(0, 0); }, // the galaxy
+  bridge: (add) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 24; i++) { const t = i / 23, a = k * Math.PI + t * 4.4, r = 0.34 + 0.66 * t; add(Math.cos(a) * r, Math.sin(a) * r * 0.8); } add(0, 0); for (let i = 0; i < 6; i++) add(Math.cos(i * TAU / 6) * 0.15, Math.sin(i * TAU / 6) * 0.13); }, // the galaxy: two long arms round a core. Never four short ones: drawn small they make a sign nobody wants
   hangar: (add) => { for (let j = 0; j < 9; j++) for (let i = -4; i <= 4; i++) { const y = 1 - j / 4, x = i / 4; if (Math.abs(x) <= (1 - y) / 2 && !(y < -0.35 && Math.abs(x) < (-0.35 - y) * 0.9)) add(x, y); } }, // a ship
   refinery: (add) => { for (let k = 0; k < 30; k++) { const a = k / 30 * TAU; let x = Math.cos(a) * 0.62, y = Math.sin(a) * 0.62 - 0.3; if (y > 0) { x *= Math.max(0, 1 - y / 0.5); y *= 3.6; } add(x, y); } add(0, -0.3); add(-0.2, -0.45); add(0.2, -0.45); add(0, -0.62); }, // a drop
   engine: (add) => { for (let q = 0; q < 3; q++) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.cos(a), y = Math.sin(a) * 0.36, r = q * TAU / 6; add(x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)); } add(0, 0); }, // rings round a core

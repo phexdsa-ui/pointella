@@ -93,7 +93,7 @@ for each, and one slider for how strong all of them are. Kept on the device. Loo
 
 | Switch | What it does |
 | --- | --- |
-| Powers | What a flagship can do is seen: a Bulwark has a dome over its fleet, a Jammer sends rings and the lights of who is jammed flicker, a Burster's hit jumps on to a second fleet as lightning, a Piercer's beam goes through its target, violet lights run round a Shifter's fleet |
+| Powers | What a flagship can do is seen: a Bulwark has a dome over its fleet, a Jammer sends rings and the lights of who is jammed go low and swell, a Burster's hit jumps on to a second fleet as lightning, a Piercer's beam goes through its target, violet lights run round a Shifter's fleet |
 | Wrecks | The flagship of a beaten fleet stays behind: fires, it breaks in two, a flash, a shock wave |
 | Shields | A ripple where a shot lands |
 | Jump in | At the start the fleets drop in out of streaks of light, a mothership last |
@@ -228,8 +228,19 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   first (**Phex**, 2026-12-27, with 4 x 300: "the counters seem to update strange"): fleets all come level, so the
   numbers stood at 300 while the rings went down, then fell all at once. Its title still says how many fleets. A monster has its health as its
   ring, a besieged side its station's hull (choices). A side with no fleet left fades.
+  Who joins the running fight shows as **+ships** under the ring of the side, fading after two seconds (**Phex**, 2026-12-28, on the simulator's
+  line for it: "the join text is annoying", then "joins could be simple fading +numbers beneath the top signs"). Several at once are one number; it
+  is so in the game too (choice).
 
-Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone.
+Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone. When the fight is
+over they come back: who is left is drawn sharp again.
+
+**Nothing flickers** (**Phex**, 2026-12-28, on 4 x 300 fleets: "something is flickering especially at battle start"). There were three causes. All
+lights (sparks, explosions, rings, debris) lie in lists with a fixed room, and a big battle made about 160,000 sparks a second for 9,000 places:
+each was overwritten after three frames. Now one that still shines keeps its place (`freePlace` in `fight-fx.js`), and far away in the crowd an
+explosion is a flash, a glow and four sparks, about a tenth of the lights. Beams and Ward shells have room for a few fleets only: who has one keeps
+it until it is over, before the nearest got them anew each frame. And the engine's step to fewer pixels showed an empty frame
+([engine.md](../engine.md), "Speed control"). A new effect in a list asks `next()` for its place and is left out at -1.
 The match goes on while you look.
 
 ## The battle simulator
@@ -271,7 +282,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
     leave again early, and nobody joins a side that is out. When and who is drawn by the fight's seed. Their number has an end, so a fight has one too.
   - **Account bonus**: None to 50%, on attack and hit points alike, for whoever joins from then on. There are no account bonuses in the game yet; it
     is kept as `{ attack: { level }, hull: { level } }`, the form the pools take ([pooled-battles.md](pooled-battles.md)), also for the gap simulator to come.
-  - The rings, your fleets at the side (Away) and the result count everybody who came. Both rules under Maths have it. For today's rules it needs
+  - Who comes shows as +ships under the ring of its side. The rings, your fleets at the side (Away) and the result count everybody who came. Both rules under Maths have it. For today's rules it needs
     `g.latecomer` and `g.testHull` in `rules.js`, which the game never uses.
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
   fights everybody, as the game's rules have it. They stand round the middle, and over the fight each has its ring. A fleet shoots at the biggest
@@ -326,8 +337,15 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
   and as a bar: survivors (still in the fight at the end), retreated (left by Leave, or early as a latecomer), losses; the winner first, under it how
   long it took (`games/sim/result.js`). It never lies on the ships (**Phex**, 2026-12-26: "landscape win screen is colliding with the ships"): on its
-  side it has the right half, upright the lower one, and the picture moves into the rest (`beside()` in `fight-page.js`, `f3.within`), where the
-  camera goes slowly round everyone who is left, without shots (`rest` in `fight-camera.js`). A touch steers as ever.
+  side it has the right half, upright the lower one, and the picture moves into the rest (`beside()` in `fight-page.js`, `f3.within`). A touch steers as ever.
+- **The win screen** (**Phex**, 2026-12-28: "the ships in the win screen look boring. need some pep up"; of three mocks,
+  [win-screen.jpg](../mocks/lms/win-screen.jpg): "I would like a with A ending in C"): the last explosions burn out (1.7 s), then the winners fly at you out of the sun with
+  light trails (5 s) and the camera swings beside the hero, the flagship that beat the most ships (3.4 s). It stays there and moves a little by itself; fingers turn and zoom.
+  `games/lms/fight-victory.js`; `f3.end(..., best)` starts it, `calm()` puts the light back. Who asked their device for less motion sees the hero at once.
+  - **MVP** (**Phex**, the same day: "maybe we will adding a MVP (most valueable player badge) to the most heroic ships owner"): over the result, as the camera arrives: whose flagship it is,
+    which one, and how many ships it beat (`best()` in `games/sim/battle.js`, `mvpBadge` in `result.js`). By today's rules every hit is counted (`g.onKill`, only the simulator sets it); by the pools it is the fleet's share of what its pool shot down.
+  - Choices, for Phex to confirm: only fleets that are still in it can be the MVP; the hero's own ships, up to six more flagships and 13 groups of nine fly along, not everybody; a mothership only with All factions; simulator only, Last Man Standing's
+    fights end as before. With nobody left the camera goes round the empty place as before.
 
 Choices, for Phex to confirm: no monsters, no motherships in the rules, no levels or
 upgrades in it.

@@ -24,7 +24,7 @@ export function poolFight(g, own, { hp = 1, roll }) {
   // it goes: beaten, or by order, and then a tenth of its ships stays behind
   function home(f, h, type) {
     const at = { fx: f.x, fy: f.y }, p = g.P(f.owner), lost = type === 'retreat' ? Math.ceil(h.ships * RULES.retreatLoss) : 0; left.delete(f);
-    Object.assign(f, { ships: h.ships - lost, battle: null, state: 'home', order: null, path: null, dmg: 0, retreat: 0, x: p.x, y: p.y }); p.kills += h.kills;
+    Object.assign(f, { ships: h.ships - lost, battle: null, state: 'home', order: null, path: null, dmg: 0, retreat: 0, x: p.x, y: p.y }); p.kills += h.kills; g.onKill?.(f, h.kills);
     g.events.push({ type, fid: f.id, pid: p.id, team: p.team, ...at, x: f.x, y: f.y, ...(type === 'retreat' ? { lost } : { ships: f.ships }) });
   }
 

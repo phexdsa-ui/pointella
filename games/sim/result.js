@@ -3,6 +3,7 @@
 //
 //   resultBoard({ rows, seconds, maths }) -> element      maths: which rules it was fought by (battle.js MATHS)
 //     rows: [{ name, color, you, won, survivors, retreated, lost }]   ships; the winner goes first, then who saved the most
+import { dotIcon } from '../lms/icons.js';
 const n3 = (n) => n.toLocaleString('en');
 export function resultBoard({ rows, seconds, maths = 'today' }) {
   const el = document.createElement('div'); el.className = 'rs';
@@ -16,6 +17,13 @@ export function resultBoard({ rows, seconds, maths = 'today' }) {
   }
   put('p', 'rs-f', `${n3(rows.reduce((a, r) => a + r.survivors + r.retreated + r.lost, 0))} ships fought for ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}${maths === 'pools' ? ' by pools' : ''}`);
   return el;
+}
+
+// Whose flagship beat the most ships, over the result: it comes when the camera is there (fight-victory.js)
+//   mvpBadge({ who, flag, ships, color }) -> element      who: its owner's name; flag: the flagship's
+export function mvpBadge({ who, flag, ships, color }) {
+  const el = document.createElement('div'), put = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; el.append(e); return e; }; el.className = 'mvp'; el.style.setProperty('--c', color);
+  const b = put('span', 'mvp-b', 'MVP'), i = document.createElement('i'); i.className = 'ti'; dotIcon(i, 'crown'); b.prepend(i); b.title = 'Most valuable player'; put('b', 'mvp-w', who); put('small', 'mvp-s', `${flag}, beat ${n3(ships)} ship${ships === 1 ? '' : 's'}`); return el;
 }
 
 // How many fights of one setup went (many.js), in the same look: a row for each side, how often it won and where that truly lies.

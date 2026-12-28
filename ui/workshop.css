@@ -38,3 +38,11 @@
   .vw-dock { grid-row: 1; } .vw.ringed #bar { display: none; } .vw.ringed #tip:not(.bad) { display: none; } .vw.ringed #tip { bottom: 8px; } #bar .pt-disc.lead { width: 60px; height: 60px; } #tip { bottom: 92px; } .cards { bottom: 8px; } .vw.plan #tip { padding: 0 90px; }
   .tiles { flex-wrap: wrap; justify-content: center; overflow: visible; touch-action: pan-y; } .tile { width: 112px; }
 }
+
+/* A level track (level-track.js): the number in its ring, the stops on an arc, pictures of what opens. No panel behind it: it stands over the picture */
+.lv-track { display: grid; justify-items: center; gap: 10px; width: 100%; } .lv-head { position: relative; width: 84px; height: 84px; display: grid; place-content: center; justify-items: center; }
+.lv-head canvas { position: absolute; inset: 0; width: 84px; height: 84px; } .lv-head small { font: 500 11px/1 var(--font-text); color: var(--ink-muted); } .lv-head b { font: 400 30px/1.1 var(--font-display); color: var(--ink); text-shadow: 0 0 12px var(--dot); font-variant-numeric: tabular-nums; }
+.lv-way { position: relative; width: 100%; height: 84px; } .lv-way > canvas:first-child { position: absolute; inset: 0; width: 100%; height: 84px; }
+.lv-way input { position: absolute; left: 0; bottom: 0; width: 100%; height: 60px; margin: 0; opacity: 0; cursor: pointer; touch-action: none; z-index: 1; } .lv-way:focus-within:has(:focus-visible) { outline: 2px dotted var(--dot); outline-offset: 2px; border-radius: 16px; }
+.lv-gift { position: absolute; width: 28px; height: 28px; transform: translate(-50%, -50%); opacity: .6; filter: grayscale(.6); transition: opacity .3s, filter .3s, transform .3s; pointer-events: none; } .lv-gift.on { opacity: 1; filter: none; } .lv-gift.now { transform: translate(-50%, -62%) scale(1.45); }
+@media (prefers-reduced-motion: reduce) { .lv-gift { transition: none; } }

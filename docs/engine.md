@@ -35,7 +35,8 @@ tools build on it, never the other way round.
 
 A page says which frames count, `view.judge(gap)`: not while loading, in a menu or in slow motion. A phone that stays under 45
 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
-screen (`least`). `?px=` on a page keeps them fixed.
+screen (`least`). `?px=` on a page keeps them fixed. A new size empties the canvas, so the stage draws its last scene again at once:
+no empty frame flashes up.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
@@ -92,6 +93,20 @@ and lose colour, corners darken, a little grain. The options are at the top of t
 - Only what is behind the focus goes soft, not what is in front of it.
 - A page calls `stage.judge` before it draws, and draws in `onSize`: a new size empties the canvas, and `stage` cannot draw a film by itself.
 - A material that writes colours as the eye sees them (the mouth's inside in `src/chars/face-rig.js`) shines in a picture of light: turn them into light first (`seen()` there).
+
+## Nothing flickers
+
+Phex, 2026-12-28, on the Interior designer's whole ship: "the central view is flickering". Three faults, and what a page does about each:
+
+- **Surfaces that take turns in front.** From 200 away with the near plane at 0.1, things less than 0.03 apart have no fixed order.
+  `clearNear(cam, round)` in `orbit.js`, after the camera is placed: all there is lies within `round` of the middle, so the near plane moves up to it.
+  Lines and dots on a surface: the surface's material gets `polygonOffset`.
+- **A glow that flashes.** The library's own pass looked at one spot in every 4 x 4 pixels, and took its light whole or not at all. `glow.js` has its own
+  now: all 16 count, one very bright pixel only a little, and light comes in softly.
+- **Patterns finer than a pixel.** A shader's dots or seams grow fewer or fainter with `fwidth` before they get that small (`deck()` in `src/station/view.js`).
+
+To look for flicker, turn the view by a hair a frame and compare the light in small blocks over three frames: moving things change evenly, flicker jumps
+(`tests/test-interior-designer.html`, "a picture that does not flicker").
 
 ## Worlds
 

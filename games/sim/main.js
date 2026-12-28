@@ -15,7 +15,7 @@ import { createFightPage } from '../lms/fight-page.js';
 import { fullKey } from '../lms/fullscreen.js';
 import { apart, clean, count, createBattle, CREWS, FLAG_CHOICES, HP, HP_FIRST, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, shipsOf, SIZES } from './battle.js';
 import { createShotEditor } from './shot-editor.js';
-import { manyBoard, resultBoard } from './result.js';
+import { manyBoard, mvpBadge, resultBoard } from './result.js';
 import { createMany } from './many.js';
 import { nameOf as setupName, readSetup, setupFile } from './sim-file.js';
 import { write } from '../../src/studio/file.js';
@@ -130,9 +130,7 @@ function paintJoin() {
 }
 function joinMenu(open) { if (open) { options(false); effectsMenu(false); } $('joining').hidden = !open; document.querySelector('.fp-late')?.classList.toggle('lit', open); paintJoin(); dials(); }
 addEventListener('pointerdown', (e) => { if (!$('joining').hidden && !e.target.closest('#joining, .fp-late')) joinMenu(false); }, true);
-let told = 0;
-function watchLate(events) {   // who comes is said, but not one after the other
-  const e = events.find((q) => q.type === 'late'), now = performance.now(); if (e && now - told > 5000) { told = now; hint(`A player joins ${!e.side ? 'your side' : nameOf(b.sides[e.side])} with five fleets`); }
+function watchLate() {   // who comes shows under the ring of the side (fight-rings.js), the open menu counts them
   if ($('joining').hidden) return; if (b.g.battles.length) paintJoin(); else joinMenu(false);
 }
 function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || !$('joining').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
@@ -225,7 +223,8 @@ const fp = createFightPage({
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
-    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
+    const hero = first ? b.best(rows.indexOf(first)) : null;   // who is left flies past, up to the one that beat the most ships
+    return { best: hero, badge: hero && hero.ships ? mvpBadge({ who: b.g.P(hero.pid).name, flag: FLAGS[hero.flag].name, ships: hero.ships, color: first.color }) : null, text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
   },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
@@ -263,7 +262,7 @@ function tick(now) {
   const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
   if (ready && !shots.still && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { const events = b.g.events.splice(0); fp.frame(dt, events, gap); watchLate(events); } shots.tick();
+  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { fp.frame(dt, b.g.events.splice(0), gap); watchLate(); } shots.tick();
   if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);

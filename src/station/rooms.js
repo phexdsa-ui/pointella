@@ -13,7 +13,7 @@
 import { finding } from '../studio/file.js';
 import { PARTS } from './parts.js';
 
-export const LEVELS = 14, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 21.5, DOOR = 1.1;
+export const LEVELS = 15, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 21.5, DOOR = 1.1;
 export const HUB = { inner: 8, outer: 10, rail: 1.1 }, RIM = RING + 11.4; // the corridor round the lift and its railing; the hull's edge. Between them there is room on the deck for the names (signs.js)
 const round = (r, n = 40) => Array.from({ length: n }, (_, k) => { const a = (k + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }), square = (h, c = 1.3) => [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]];
 export const ROOMS = {
