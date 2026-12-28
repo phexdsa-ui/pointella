@@ -60,6 +60,8 @@ galaxy and island view. factored in the galaxy map like we do now in the interio
   neighbours, with a fine dotted border. In the global view they are fainter, and on a phone the dots run together into fine lines. Phex chose that from pictures with and without: "i like the middle one".
 - **The small map** at the top right works like the deck plan of the [Interior designer](interior-designer.md): tap a region to go there, the one you are in to come
   back out. **Whole** and zooming far out do that too. It goes away while a ring is open.
+- **Grid** in the bar switches it without the menu (Phex: "toggling view also needs to possible in the galaxy shaping tool"): sectors and every system's border, sectors only, no sectors (the style
+  you had before), and round again. The game's galaxy map is this map too, with the same key ([lms/galaxy.md](lms/galaxy.md), "The tactical map").
 - The sectors follow from where the systems are, so a system that is moved, added or taken away moves the borders. They are no part of the file and no rule of the game.
 - **Choices**: the letters, how many sectors, that the void's things and gas are left out here, and that no numbers of who holds what are shown: the tool has no running game to take them from.
 

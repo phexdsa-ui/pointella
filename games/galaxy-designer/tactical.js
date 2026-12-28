@@ -5,6 +5,7 @@
 //     war.root                       lies in the plane of the galaxy
 //     war.show(gal, shape, area)     the galaxy as it stands; area: the region that is looked at from near, or null
 //     war.whole   war.area           their maps (galaxy-sectors.js)
+//     war.grid                       false: without the fine borders between the systems
 //     war.plots                      how many dots the fine borders between the systems' own grounds have, on the map that is shown
 //     war.light(i)                   the sector in hand glows: a place in the list of the map that is shown, or -1
 //     war.draw(t, gap, now, px)      before every picture; from one map to the other it fades by itself. px: pixels for a css pixel
@@ -55,13 +56,13 @@ export function createTactical() {
     U.uGrid.value.set(map.rings, map.spokes); U.uMid.value.set(...map.mid); U.uStep.value = map.step; U.uReach.value = (map.rings + 1) * map.step; U.uHigh.value = map.step * UNIT * 1.0;
   }
   const war = {
-    root, whole: null, area: null, near: null, get shown() { return small.material.uniforms.uShow.value; }, // how far it has faded to the near map
+    root, whole: null, area: null, near: null, grid: true, get shown() { return small.material.uniforms.uShow.value; }, // how far it has faded to the near map
     show(gal, shape, area = null) { war.whole = wholeMap(gal, shape); lay(big, war.whole); dot(bigFine, war.whole, gal, 0.0055); war.near = area; if (area) { war.area = areaMap(gal, shape, area); lay(small, war.area); dot(smallFine, war.area, gal, war.area.step * 0.17); } else war.area = null; },
     light(i) { big.material.uniforms.uHot.value = war.near ? -1 : i; small.material.uniforms.uHot.value = war.near ? i : -1; },
     get plots() { return (war.near ? smallFine : bigFine).geometry.getAttribute('position')?.count ?? 0; },
     draw(t, gap = 16, now = false, px = 1) {
       const k = now ? 1 : 1 - Math.exp(-Math.min(100, gap) / 1000 * 6); for (const [m, to] of [[big, war.near ? 0 : 1], [small, war.near ? 1 : 0]]) { const U = m.material.uniforms; U.uShow.value += (to - U.uShow.value) * k; if (Math.abs(to - U.uShow.value) < 0.004) U.uShow.value = to; U.uTime.value = t; m.visible = U.uShow.value > 0.004; }
-      for (const [p, m, k] of [[bigFine, big, 0.55], [smallFine, small, 0.8]]) { const U = p.material.uniforms; U.uShow.value = m.material.uniforms.uShow.value * k; U.uSize.value = Math.max(2, 1.9 * px); p.visible = U.uShow.value > 0.02; } },
+      for (const [p, m, k] of [[bigFine, big, 0.55], [smallFine, small, 0.8]]) { const U = p.material.uniforms; U.uShow.value = m.material.uniforms.uShow.value * k; U.uSize.value = Math.max(2, 1.9 * px); p.visible = war.grid && U.uShow.value > 0.02; } },
     dispose() { g.dispose(); for (const p of [bigFine, smallFine]) { p.geometry.dispose(); p.material.dispose(); } for (const m of [big, small]) { m.material.uniforms.uCells.value.dispose(); m.material.uniforms.uInk.value.dispose(); m.material.dispose(); } },
   };
   return war;

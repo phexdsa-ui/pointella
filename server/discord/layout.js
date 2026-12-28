@@ -57,12 +57,14 @@ export const LAYOUT = {
     { key: 'c-staff', name: 'Staff', type: 'category', access: 'staff' },
     { key: 'staff', name: 'staff-chat', type: 'text', in: 'c-staff', access: 'staff', topic: 'Moderators only.' },
     { key: 'alerts', name: 'alerts', type: 'text', in: 'c-staff', access: 'staff', topic: 'Messages Discord blocked, with who wrote them.' },
+    { key: 'preview', name: 'news-preview', type: 'text', in: 'c-staff', access: 'staff', topic: 'News before anyone sees them. Phex taps Publish; delete a preview to drop it.' },
     { key: 'botlog', name: 'bot-log', type: 'text', in: 'c-staff', access: 'staff', topic: 'What the bot changed on this server.' },
   ],
 
-  // where Discord greets people who join, where the bot writes what it did, where news go
+  // where Discord greets people who join, where the bot writes what it did, where news wait for a yes and where they go
   greet: 'general',
   log: 'botlog',
+  preview: 'preview',
   news: 'newsroom',
 
   // Discord's own AutoMod does these around the clock, also when the bot is off.

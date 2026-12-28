@@ -199,6 +199,22 @@ steps 3 and 4 still hold:
   only + × / and `sqrt` (and the + × `sin`/`cos` of `system.js`), so the
   server's Node and a phone build the same galaxy. It takes about 30 ms.
 
+## The tactical map
+
+Phex, 2026-12-28, on the Galaxy designer's [tactical map](../galaxy-designer.md): "and in game this is the default galaxy map but the grid also can be
+switched off". So the galaxy map is that map: each of the 13 regions a sector with a border of light in its team's colour (a battle zone goes from one
+team's to the other's), its letter, how many systems it has, a dot for each special place your team has found, and a fine border round every system.
+
+- **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
+  ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
+- **Into a region**: a tap on its letter (or on ground with no star near) goes in: it is cut into its own sectors, A to G on an island, and the
+  rest steps back. Zooming in does the same. **Galaxy** goes back out. There is no small map: Phex took the minimap off the galaxy map (**choice**).
+- Online the number says how many of them your team has found: "12/80" (**choice**). A prize's dot has its holder's colour.
+- All that was there stays: walls, lanes, people, "You", the side board. The islands' own border dots and dust are drawn in "Stars" only; the rift
+  runs along the core's sector. Stars are a little smaller from afar, so the borders can be seen. From near no name lies on another one: come closer for the rest (**choices**).
+- It changes nothing in the rules or on the server. `games/lms/galaxy-tactical.js` draws it, as lines and fills made once (no pictures, no blur, see below);
+  a frame takes no longer than the dust did. `galaxy-sectors.js` says what belongs where, for the designer too.
+
 ## The view (step 1, behind `?galaxy`)
 
 - `games/lms.html?galaxy` (or `?galaxy=<seed>`, default 1) opens the galaxy
