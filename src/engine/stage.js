@@ -69,7 +69,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     }, LONG));
   }
   const ground = { color: new THREE.Color(), alpha: 0 }; // three.js forgets its clear colour with the memory
-  const gone = (e) => { e.preventDefault(); if (lost) return; lost = true; three.getClearColor(ground.color); ground.alpha = three.getClearAlpha(); meter.clear(); tell(true); onLost?.(); };
+  const gone = (e) => { e.preventDefault(); if (lost) return; lost = true; drawn = null; /* given back, the page's next frame draws: here it would hold up everybody's clock */ three.getClearColor(ground.color); ground.alpha = three.getClearAlpha(); meter.clear(); tell(true); onLost?.(); };
   const back = () => { if (!lost) return; lost = false; last = 0; tell(false); three.setClearColor(ground.color, ground.alpha); size(); onBack?.(); };
   // three.js listens too, and first (it was made above): when back() runs it is ready to draw
   canvas.addEventListener('webglcontextlost', gone); canvas.addEventListener('webglcontextrestored', back);
