@@ -192,6 +192,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
+- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste.
 
 ## Known failing or flaky checks
 
@@ -221,6 +222,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
+  a server that already has records needs care then (their systems keep their numbers). Open too: a link from a system to the star system tool once that page is there; AI by copy and paste until it is settled how it runs on a Claude subscription.
 - More moves ([characters.md](characters.md#more-moves)): sitting has no chair; the 21 gun moves wait until a character can hold a gun; no scene or fight uses the new moves yet.
 - Nova ([characters.md](characters.md#models-made-with-rodin)): solid lash strips, small pits on her right cheek, and `media/` in her folder still shows her first model.
 - Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone

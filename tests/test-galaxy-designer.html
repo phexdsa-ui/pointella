@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxy designer test</title>
+<!--
+  The Galaxy designer (games/galaxy-designer.html, docs/galaxy-designer.md) and what a shaped galaxy is (games/lms/galaxy-shape.js):
+  the generated galaxy comes through unchanged, changes on all four sides, new systems and arms, regions, what the check finds,
+  ideas of an AI; then the page with simulated touches.
+-->
+<style>body { margin: 0; background: #05070f; color: #eaf0ff; font: 14px/1.5 monospace; } #out { padding: 12px 12px 720px; white-space: pre-wrap; } iframe { position: fixed; right: 0; bottom: 0; width: 390px; height: 700px; border: 1px solid #345; background: #05070f; }</style>
+<script src="../test-errors.js"></script>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, drag, frameErrors, keepStorage, tap, until, wait } from './test-touch.js';
+import { ARMS, buildGalaxy } from '../games/lms/galaxy.js';
+import * as G from '../games/lms/galaxy-shape.js';
+import { sectorCodes } from '../games/lms/places.js';
+import { planOf } from '../games/lms/system-plan.js';
+import { crossing, gateOf } from '../games/lms/walls.js';
+import { open } from '../src/studio/file.js';
+
+const { check, section, done } = createChecks(document.getElementById('out')), back = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEEP = 'pointella.galaxy-designer';
+const near = (a, b, e = 3e-4) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= e, xy = (s) => [s.x, s.y], turned = ([x, y], q) => { for (let i = 0; i < q; i++) [x, y] = [-y, x]; return [x, y]; };
+const base = buildGalaxy(1), none = G.emptyShape(), N = base.systems.length, wrongs = (s) => G.checkGalaxy(base, s).filter((f) => f.how === 'wrong').map((f) => f.what);
+
+section('a shaped galaxy');
+{
+  const g = G.shapeGalaxy(base, none); check('with nothing changed it is the generated galaxy', same(g.systems, base.systems) && same(g.lanes, base.lanes) && same(g.near, base.near));
+  check('nothing to find in five galaxies as they are made', [1, 2, 3, 7, 42].every((s) => { const b = buildGalaxy(s); return G.checkGalaxy(b, none).length === 0; }));
+  check('the same system on every side is a quarter turn on, for all but three in the core', base.systems.filter((s) => !G.twins(base, none, s.id)).length === 3 && base.systems.every((s) => (G.twins(base, none, s.id) ?? [s.id]).every((i, q) => near(xy(base.systems[i]), turned(xy(s), q)))));
+  const id = base.islands[1].ids[20], m = G.moveTo(base, none, id, [-0.5, 0.5]), gm = G.shapeGalaxy(base, m);
+  check('a moved system goes on all four sides', G.twins(base, m, id).every((i, q) => near(xy(gm.systems[i]), turned([-0.5, 0.5], q)))); check('or on one side only', Object.keys(G.moveTo(base, none, id, [-0.5, 0.5], false).systems).join() === String(id));
+  check('the Heart stays in the middle', G.moveTo(base, none, 0, [0.3, 0.3]) === none);
+  const c = G.change(base, none, id, { star: 'hole', name: 'Lantern', story: 'It hums.' }), gc = G.shapeGalaxy(base, c), t = G.twins(base, c, id);
+  check('a star goes on all four sides, a name and a story on one', t.every((i) => gc.systems[i].star === 'hole') && gc.systems[id].name === 'Lantern' && gc.systems[t[1]].name === base.systems[t[1]].name && gc.systems[t[1]].story === undefined);
+  check('changed back, nothing is left of it', same(G.change(base, G.change(base, none, id, { star: 'hole' }), id, { star: base.systems[id].star }).systems, {}) && same(G.plain(base, c, id), none));
+  const r = G.changeRegion(base, none, 'island1', { move: [-0.05, 0.02], turn: 0.3, size: 1.1 }), gr = G.shapeGalaxy(base, r);
+  check('a moved, turned and larger island takes its systems along, the others too', base.homes.every((h, q) => near(turned(xy(gr.systems[base.homes[1]]), q), xy(gr.systems[base.homes[(1 + q) % ARMS]]))) && !near(xy(gr.systems[base.homes[1]]), xy(base.systems[base.homes[1]]), 0.02));
+  check('a system dragged on such an island lands under the finger', near(xy(G.shapeGalaxy(base, G.moveTo(base, r, id, [-0.55, 0.5])).systems[id]), [-0.55, 0.5]));
+}
+
+section('new systems and arms');
+let arm = null;
+{
+  const to = base.homes[0], h = base.systems[to], a = G.addSystem(base, none, G.freeSpot(base, [h.x + 0.05, h.y - 0.05]), { to, star: 'red', name: 'Ember' }), g = G.shapeGalaxy(base, a.shape), n = g.systems[a.id];
+  check('a new system: its number goes on, its look and name as asked, one on every side', a.id === N && n.id === N && n.star === 'red' && n.name === 'Ember' && a.shape.added.length === ARMS); check('it takes its neighbour\'s zone and team, and a lane goes there', n.zone === 'rim' && n.arm === 0 && g.near[to].includes(N) && g.islands[0].ids.includes(N));
+  const codes = sectorCodes(g); check('the game\'s own parts take it: sector number, inside, walls', codes.every(Boolean) && new Set(codes).size === codes.length && planOf(n).planets.length >= 0 && same(crossing(g, to, N), []) && gateOf(g, N) === null && g.path(N, 0).length > 1);
+  check('and it breaks nothing', G.checkGalaxy(base, a.shape).length === 0, G.checkGalaxy(base, a.shape).map((f) => f.what).join(' / '));
+  arm = G.grow(base, none, to, [xy(h), [h.x + 0.1, h.y + 0.04], [h.x + 0.2, h.y + 0.08]]); const ga = G.shapeGalaxy(base, arm.shape);
+  check('an arm: a row of systems, each with a lane to the one before', arm.ids.length === 4 && arm.ids.every((i, k) => ga.near[i].includes(k ? arm.ids[k - 1] : to)) && arm.shape.added.length === 16);
+  check('two people drawing the same get the same galaxy', same(arm, G.grow(base, none, to, [xy(h), [h.x + 0.1, h.y + 0.04], [h.x + 0.2, h.y + 0.08]])));
+  const cut = G.removeSystem(base, arm.shape, arm.ids[1]); check('taken away on all four sides, the numbers stay in one row', cut.added.length === 12 && cut.added.every((s, i) => s.id === N + i) && cut.lanes.add.flat().every((i) => i < N + 12) && cut.added.every((s) => G.twins(base, cut, s.id)?.length === ARMS)); check('what hung on it is found to be cut off', wrongs(cut).some((w) => w.includes('no way')));
+  check('a generated system can\'t be taken away', G.removeSystem(base, arm.shape, 5) === arm.shape);
+}
+
+section('what comes from a file');
+{
+  check('a galaxy goes through a file unchanged', same(G.tidyShape(JSON.parse(JSON.stringify(arm.shape)), base), arm.shape));
+  const odd = G.tidyShape({ systems: { 20: { star: 'cheese', name: '  Long name that goes on and on ', later: 1 }, 9999: { star: 'red' }, 21: { star: 'cheese' } }, added: [{ at: [9, 0], zone: 'rim', arm: 2 }, { at: [0, 0], zone: 'moon' }, null], lanes: { add: [[1, 1], [3, 99999], [2, 'x']], cut: [[400, 3]] }, regions: { core: { move: [1, 1] }, island9: { turn: 1 }, island2: { size: 40 } }, extra: { a: 1 } }, base);
+  check('what can\'t be is left out or made to fit', !odd.systems[20].star && odd.systems[20].name.length <= G.LIMITS.name && !odd.systems[9999] && !odd.systems[21] && odd.added.length === 1 && odd.added[0].at[0] === G.LIMITS.edge && !odd.lanes.add.length && !odd.lanes.cut.length && same(Object.keys(odd.regions), ['island2']) && odd.regions.island2.size === G.LIMITS.size[1], JSON.stringify(odd));
+  check('keys it doesn\'t know stay', odd.extra.a === 1 && odd.systems[20].later === 1); check('nonsense is no galaxy', G.tidyShape('x', base) === null && G.tidyShape(null, base) === null);
+}
+
+section('the check');
+{
+  const [h0, h1] = base.homes, out = base.islands[0].ids.find((i) => base.systems[i].zone === 'outer');
+  check('a lane between two islands is wrong', wrongs(G.laneSwitch(base, none, h0, h1, false)).some((w) => w.includes('two teams\' islands'))); check('so is one into the core past the landings', wrongs(G.laneSwitch(base, none, base.islands[0].wild[0], 12, false)).some((w) => w.includes('landing'))); check('and one out of the safe side', wrongs(G.laneSwitch(base, none, h0, base.fronts[0][3], false)).some((w) => w.includes('gate side')));
+  const quick = G.laneSwitch(base, none, h0, base.islands[0].gates[2], false); check('a shorter way for one team alone is wrong', wrongs(quick).some((w) => w.includes('Not the same for every team'))); const fair = G.laneSwitch(base, none, h0, base.islands[0].gates[2], true), f = G.checkGalaxy(base, fair); check('for all four it is only something to look at', !f.some((x) => x.how === 'wrong') && f.some((x) => x.what.includes('shorter')), f.map((x) => x.what).join(' / '));
+  check('two systems with one name are found', wrongs(G.tidyShape({ systems: { [out]: { name: base.systems[h1].name } } }, base)).some((w) => w.includes('every name is there once')));
+  const s = base.systems[out], o = base.systems[out + 1]; check('so are two on top of each other', G.checkGalaxy(base, G.moveTo(base, none, out, [o.x + 0.004, o.y])).some((x) => x.how === 'look' && x.what.includes('so close') && x.at.includes(out)), s.name);
+  let cutOff = none; for (const j of base.near[h0]) cutOff = G.laneSwitch(base, cutOff, h0, j, true, false); check('a system without a lane is found', wrongs(cutOff).some((w) => w.includes('no way')));
+}
+
+section('ideas of an AI');
+const a0 = base.systems[base.islands[0].ids[12]].name;
+{
+  const brief = G.briefFor(base, none, { region: 'island0', wish: 'old wrecks' }); check('the words for it hold the wish, the rules, the region and the form of an answer', ['old wrecks', 'Every name is there once', a0, G.IDEAS_KIND, 'graveyard'].every((w) => brief.includes(w))); check('and are short enough to paste', brief.length < 16000, String(brief.length));
+  check('an answer with words round it is read', G.readIdeas(`Here you are:\n{"kind":"${G.IDEAS_KIND}","ideas":[{"do":"lane"}]}\nHave fun!`)?.length === 1 && G.readIdeas('no idea') === null);
+  const t = G.takeIdea(base, none, { do: 'change', system: a0, star: 'pulsar', story: 'It ticks.' }), g = G.shapeGalaxy(base, t.shape); check('an idea changes its system and says it came from an AI', g.systems[t.at[0]].star === 'pulsar' && g.systems[t.at[0]].story === 'It ticks.' && t.shape.systems[t.at[0]].by === 'ai');
+  const n = G.takeIdea(base, none, { do: 'new', near: a0, name: 'Tideglass', all: true }); check('a new system finds a free place', n.shape.added.length === 4 && G.checkGalaxy(base, n.shape).length === 0, n.error ?? G.checkGalaxy(base, n.shape).map((f) => f.what).join(' / '));
+  check('what can\'t be says why', ['no system called', 'no kind of star', 'two teams', 'is a system already', 'nothing this page', 'no region'].every((w, i) => G.takeIdea(base, none, [{ do: 'change', system: 'Nowhere', star: 'red' }, { do: 'change', system: a0, star: 'green' }, { do: 'lane', from: base.systems[base.homes[0]].name, to: base.systems[base.homes[1]].name }, { do: 'new', near: a0, name: base.systems[30].name }, { do: 'explode' }, { do: 'region', region: 'moon', name: 'x' }][i]).error?.includes(w)));
+}
+
+section('the page');
+const frame = document.createElement('iframe'); document.body.append(frame); localStorage.removeItem(KEEP);
+const W = () => frame.contentWindow, D = () => frame.contentDocument, s = () => W()?.__galaxy, $ = (id) => D().getElementById(id), hit = (sel) => tap(typeof sel === 'string' ? D().querySelector(sel) : sel), canvas = () => $('view');
+const load = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/galaxy-designer.html?px=1&${query}`; const ok = await until(() => s()?.ready && s().frames > 2, 60000); await wait(400); return ok; };
+const tapSystem = async (id) => { await tap(canvas(), { at: s().whereIs(id) }); await wait(80); }, carry = (from, to) => drag(canvas(), from, to, { steps: 8, ms: 240 });
+check('it loads', await load('seed=1')); check('508 systems, nothing found', $('sum').textContent.startsWith('508 systems') && s().finds.length === 0 && $('check').querySelector('b').hidden);
+const mine = base.islands[0].ids[12], S = () => s().gal.systems, look = (id, r = 0.12) => { const o = S()[id]; s().lookTo(o.x, o.y, r); return wait(120); };
+await look(mine); await tapSystem(mine); check('a tap on a system brings its tools', s().sel === mine && !$('ring').hidden && D().querySelectorAll('#ring .pt-disc').length >= 4 && $('ring').textContent.includes(S()[mine].name));
+{ const was = xy(S()[mine]), p = s().whereIs(mine); await carry(p, { x: p.x + 40, y: p.y - 30 }); const now = xy(S()[mine]); check('dragged, it moves, and its three twins with it', !near(was, now, 0.01) && G.twins(base, s().shape, mine).every((i, q) => near(xy(S()[i]), turned(now, q), 1e-3))); check('it is kept on the device', !!JSON.parse(localStorage.getItem(KEEP))[1]?.galaxy.systems[mine]);
+  await hit('#undo'); check('Undo takes it back', near(xy(S()[mine]), was) && !JSON.parse(localStorage.getItem(KEEP))[1]); }
+{ const v = { ...s().view }; await carry(s().whereAt([v.x, v.y]), { x: 120, y: 200 }); check('a drag beside it moves the map', Math.hypot(s().view.x - v.x, s().view.y - v.y) > 0.005 && same(s().shape, none)); }
+await look(mine); s().hold(mine); await wait(80); await hit('[data-tool=look]'); await wait(200); await hit('[data-look=hole][data-kind=star]'); check('Look: another star from the shelf, on all four sides', G.twins(base, none, mine).every((i) => S()[i].star === 'hole') && $('kit').querySelector('[data-look=hole]').classList.contains('on'));
+await hit('[data-kind=special]:not(.tile)'); await hit('[data-look=ruin]'); check('and a special place', S()[mine].special === 'ruin'); await hit('#menu'); check('Back brings its tools again', s().tab === 'map' && !$('ring').hidden);
+{ const other = base.near[mine][0]; await look(mine); await hit('[data-tool=lanes]'); check('Lanes: the ring makes room', s().mode === 'link' && $('ring').hidden); await tapSystem(other); check('a tap on a neighbour cuts the lane', !s().gal.near[mine].includes(other)); await tapSystem(other); check('and joins it again', s().gal.near[mine].includes(other) && !s().shape.lanes.cut.length); await hit('#menu'); }
+{ await hit('[data-tool=story]'); await wait(120); $('title').focus(); $('title').value = 'Old Lantern'; $('story').focus(); $('story').value = 'A light that nobody lit.'; $('story').blur(); await wait(120); check('Story: a name and a story, for this one alone', S()[mine].name === 'Old Lantern' && S()[mine].story === 'A light that nobody lit.' && !S()[G.twins(base, none, mine)[1]].story);
+  $('title').focus(); $('title').value = S()[mine + 1].name; $('title').blur(); await wait(120); check('a name that is there already is not taken, and it says so', S()[mine].name === 'Old Lantern' && $('tip').classList.contains('bad')); await hit('#menu'); }
+{ const h = base.homes[0]; await look(h, 0.25); s().hold(h); await wait(80); await hit('[data-tool=grow]'); const o = S()[h], u = Math.hypot(o.x, o.y), end = [o.x + o.x / u * 0.04 - o.y / u * 0.16, o.y + o.y / u * 0.04 + o.x / u * 0.16]; await drag(canvas(), s().whereIs(h), s().whereAt(end), { steps: 12, ms: 300 }); check('Grow: a line drawn on the map becomes an arm, on all four sides', S().length >= 508 + 8 && S().length % 4 === 0 && s().gal.path(508, 0), String(S().length)); check('the new ones are counted', $('sum').textContent.includes(`${S().length - 508} new`));
+  const n = S().length; await hit('[data-tool=remove]'); check('Take away takes the last one off, on all four sides', S().length === n - 4); }
+{ await hit('#four'); check('All four can be switched off', !s().all && $('four').getAttribute('aria-pressed') === 'false'); await hit('#add'); await wait(250); await hit('[data-kind=star]:not(.tile)'); s().lookTo(...xy(S()[mine]), 0.2); await wait(150); const n = S().length, tile = D().querySelector('.tile[data-look=blue]'), r = tile.getBoundingClientRect(), spot = G.freeSpot(s().gal, [S()[mine].x + 0.05, S()[mine].y + 0.03], 0.03), p0 = s().whereAt(spot), to = { x: p0.x, y: p0.y + 46 }, from = { x: r.left + 40, y: r.top + 40 };
+  await drag(tile, from, to, { steps: 10, ms: 260 }); await wait(100); check('a star lifted off the shelf becomes a system where it is let go', S().length === n + 1 && S()[n].star === 'blue' && s().sel === n && near(xy(S()[n]), spot, 0.012), `${S().length - n} ${$('tip').textContent}`); check('one alone makes the teams uneven, and the check says so', s().finds.some((f) => f.what.includes('Not the same')) && !$('check').querySelector('b').hidden); await hit('#undo'); await hit('#four'); }
+{ await hit('#menu'); if (s().tab !== 'map') await hit('#menu'); await hit('#plan'); await wait(300); check('Regions: a card for each of the thirteen', s().tab === 'plan' && D().querySelectorAll('.card').length === 13); await hit('[data-region=front2]'); await wait(900); check('a card takes its region in hand', s().region === 'front2' && !$('ring').hidden);
+  await hit('[data-tool=turn]'); const b = $('ring').getBoundingClientRect(); await drag($('dial'), { x: b.left, y: b.top - 60 }, { x: b.left + 55, y: b.top - 24 }); check('Turn: a finger on the dial turns it, all four', s().shape.regions.front2?.turn && s().shape.regions.front0?.turn === s().shape.regions.front2.turn, JSON.stringify(s().shape.regions)); await hit('[data-tool=back]'); await hit('[data-tool=straight]'); check('As it was puts it back', !s().shape.regions.front2?.turn); }
+{ await hit('#whole'); await hit('#menu'); await wait(200); await hit('#think'); $('wish').value = JSON.stringify({ kind: G.IDEAS_KIND, ideas: [{ do: 'change', system: 'Old Lantern', special: 'graveyard', why: 'It fits' }, { do: 'lane', from: 'Old Lantern', to: 'Nowhere' }, { do: 'change', system: 'The Heart', story: 'It beats.' }] }); const was = JSON.stringify(s().shape); await hit('#paste'); await wait(200);
+  check('Ideas: the answer is read, the first one shown but not taken yet', s().ideas.length === 3 && !$('judge').hidden && $('idea').textContent.includes('It fits') && JSON.stringify(s().shape) === was); await hit('#take'); check('Take it takes it', S()[mine].special === 'graveyard' && s().shape.systems[mine].by === 'ai'); check('one that can\'t be done says why and can only be left', $('take').disabled && $('idea').textContent.includes('no system called Nowhere')); await hit('#leave'); await hit('#leave'); check('left ones change nothing', !S()[0].story && !s().ideas.length && !$('ask').hidden); }
+{ await hit('#menu'); if (s().tab !== 'menu') await hit('#menu'); const a = s().text(), f = open(a, 'galaxy'); check('the file is a studio file with its base and its changes', f.file?.kind === 'pointella-galaxy' && f.file.base.seed === 1 && f.file.base.layout === base.layout && f.content.systems[mine].name === 'Old Lantern'); await hit('#reset'); check('Reset is the generated galaxy', same(s().shape, none) && S().length === 508); s().take(JSON.stringify({ ...f.file, other: 5 })); await wait(200); check('the file brings all of it back', S()[mine].name === 'Old Lantern' && JSON.parse(s().text()).other === 5 && s().tab === 'map'); s().take('{"kind":"pointella-ship"}'); check('another file is refused', $('tip').classList.contains('bad') && S()[mine].name === 'Old Lantern'); }
+{ check('it is there after loading again', await load('seed=1') && S()[mine].name === 'Old Lantern'); check('another galaxy is not touched by it', await load('seed=2') && same(s().shape, none)); }
+{ const v = s().view, c = canvas(), P = W().PointerEvent, two = (type, id, x, y) => c.dispatchEvent(new P(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: id, pointerType: 'touch', button: 0 })), d = v.dist; two('pointerdown', 7, 150, 300); two('pointerdown', 8, 230, 300); for (let i = 1; i <= 5; i++) { two('pointermove', 7, 150 - i * 8, 300); two('pointermove', 8, 230 + i * 8, 300); await wait(20); } two('pointerup', 7, 110, 300); two('pointerup', 8, 270, 300); check('two fingers bring it nearer', v.dist < d * 0.7, `${d} ${v.dist}`); await hit('#whole'); check('Whole brings all of it back', await until(() => Math.abs(s().view.dist - d) < 0.3, 4000)); }
+check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' / '));
+frame.remove(); back(); done();
+</script>
+</body>
+</html>

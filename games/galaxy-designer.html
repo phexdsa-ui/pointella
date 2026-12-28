@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galaxy designer · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<link rel="stylesheet" href="../ui/workshop.css">
+<style>
+/* The Galaxy designer (docs/galaxy-designer.md): a workshop (ui/workshop.css). Here only words to write, ideas and findings. */
+#kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#stage::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(rgba(5, 7, 15, .85), transparent 84px), linear-gradient(0deg, rgba(5, 7, 15, .9) 60px, transparent 150px); } .vw.open #stage::after { background: linear-gradient(rgba(5, 7, 15, .85), transparent 84px), linear-gradient(0deg, rgba(5, 7, 15, .9), transparent 70px); } /* words and discs stay readable over bright stars */
+.field { box-sizing: border-box; width: 100%; border: 1.5px solid var(--rim-strong); border-radius: 16px; background: var(--night-700); color: var(--ink); font: 400 16px/1.4 var(--font-text); padding: 9px 13px; outline: none; user-select: text; -webkit-user-select: text; }
+.field:focus { border-color: var(--dot); box-shadow: var(--glow-dot); } .field::placeholder { color: var(--ink-muted); } textarea.field { resize: none; height: 104px; }
+.say { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink-muted); } .say b { display: block; font: 400 15px/1.3 var(--font-display); color: var(--ink); }
+#finds { display: flex; flex-direction: column; gap: 4px; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.find { display: flex; gap: 11px; align-items: center; text-align: left; border: 0; border-radius: 14px; background: none; color: var(--ink); font: 400 14px/1.35 var(--font-text); padding: 9px 8px; min-height: 44px; cursor: pointer; } .find.on { background: var(--night-600); }
+.find i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mood-amber); box-shadow: 0 0 8px var(--mood-amber); } .find.wrong i { background: var(--mood-coral); box-shadow: 0 0 8px var(--mood-coral); } .find.good i { background: var(--mood-mint); box-shadow: 0 0 8px var(--mood-mint); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#check b { position: absolute; top: -5px; right: -5px; min-width: 22px; height: 22px; border-radius: 11px; box-sizing: border-box; padding: 0 5px; font: 500 13px/22px var(--font-text); background: var(--mood-amber); color: var(--on-dot); } #check b.wrong { background: var(--mood-coral); }
+#idea { max-height: 30vh; overflow-y: auto; scrollbar-width: none; }
+@media (orientation: landscape) and (max-height: 560px) { .vw.ringed #stage::after { background: linear-gradient(rgba(5, 7, 15, .85), transparent 64px); } #finds, #idea { max-height: none; } #sheet { overflow-y: auto; } textarea.field { height: 84px; } }
+@media (min-width: 900px) and (min-height: 561px) { /* a computer or a tablet on its side: the sheet stands at the right, the galaxy keeps its height */
+  .vw { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .vw.open { grid-template-columns: minmax(0, 1fr) 380px; } .vw-stage { grid-area: 1 / 1; } .vw-dock { grid-area: 1 / 2; border-radius: 18px 0 0 18px; overflow-y: auto; scrollbar-width: none; }
+  .tiles { flex-wrap: wrap; justify-content: center; overflow: visible; } #finds { max-height: none; } textarea.field { height: 240px; } #ideas-part textarea.field { height: 130px; } }
+</style>
+</head>
+<body>
+<div class="vw" id="page">
+  <div class="vw-stage" id="stage">
+    <canvas id="view"></canvas><canvas id="marks"></canvas>
+    <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
+    <div id="tip" aria-live="polite"></div>
+    <div class="cards" id="left" data-part="plan" role="group" aria-label="Regions, left"></div><div class="cards" id="right" data-part="plan" role="group" aria-label="Regions, right"></div>
+    <div id="ring" class="pt-ring" role="group" aria-label="Tools for what is in hand" hidden></div>
+    <div id="bar"></div>
+  </div>
+  <div class="vw-dock" id="sheet" hidden>
+    <div class="part" data-part="add"><div id="kinds" role="group" aria-label="What to pick"></div><div id="kit" class="tiles" role="group" aria-label="Pictures to pick"></div></div>
+    <div class="part" data-part="story"><p class="say" id="whose"></p><input class="field" id="title" maxlength="40" autocomplete="off" aria-label="Name"><textarea class="field" id="story" maxlength="2000" aria-label="Story" placeholder="What is there to see or to find? What happened here?"></textarea></div>
+    <div class="part" data-part="check"><div id="finds" role="group" aria-label="What the check found"></div></div>
+    <div class="part" data-part="ideas" id="ideas-part">
+      <p class="say" id="about-ideas"></p><textarea class="field" id="wish" maxlength="60000" aria-label="What you wish for, or Claude's answer" placeholder="What do you wish for? For example: old wrecks with a story near the core"></textarea>
+      <div class="say" id="idea"></div>
+      <div class="two" id="ask"><button class="pt-key" id="brief" data-ic="copy"><span>Copy for Claude</span></button><button class="pt-key" id="paste" data-ic="store"><span>Paste answer</span></button></div>
+      <div class="two" id="judge"><button class="pt-key" id="leave" data-ic="close"><span>Leave it</span></button><button class="pt-key" id="take" data-ic="ok"><span>Take it</span></button></div>
+    </div>
+    <div class="part" data-part="menu"><div id="seeds" class="tiles" role="group" aria-label="Galaxies to start from"></div><div id="files" class="discs"></div></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div id="ghost" hidden><canvas></canvas></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
+// tests read window.__galaxy. A changed galaxy is kept on this device under its seed until Reset. The players' galaxy is not touched.
+import * as THREE from 'three';
+import { LAYOUT, LAYOUTS, SPECIALS, STARS, buildGalaxy } from './lms/galaxy.js';
+import * as G from './lms/galaxy-shape.js';
+import { sectorCodes } from './lms/places.js';
+import { createSky, UNIT } from './galaxy-designer/scene.js';
+import { mapPicture, systemPicture } from './galaxy-designer/pictures.js';
+import { open as openFile, slug, wrap, write } from '../src/studio/file.js';
+import { createStage } from '../src/engine/stage.js';
+import { dressKeys, lit } from '../ui/viewer.js';
+import { cardLine, createLift, createTools, disc as makeDisc, tile } from '../ui/workshop.js';
+import { dotIcon } from './lms/icons.js';
+import { BRAND } from '../ui/brand.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), C = BRAND.color;
+const KEEP = 'pointella.galaxy-designer', TABS = ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu'], SEEDS = [1, 2, 3, 4, 5, 6, 7, 8], REACH = 26, FAR = 0.3; // REACH: px round a system that take a tap; FAR: how far from the next system a new one may lie
+const state = window.__galaxy = { seed: 0, base: null, shape: null, gal: null, file: null, ready: false, tab: 'map', sel: -1, region: null, ring: null, mode: null, all: true, kind: 'star', swap: false, finds: [], find: -1, ideas: [], idea: 0, trial: null, wish: '', saved: null, frames: 0 };
+const WHOLE = { x: 0, y: 0.06, yaw: 0, pitch: 1.05 }, view = state.view = { ...WHOLE, dist: 30 }; let goal = null; // the point of the galaxy in the middle, how far off, how it is turned and tilted
+
+// ---- the picture
+const marks = $('marks').getContext('2d'), canvas = $('view'); let sky = null;
+const engine = state.stage = createStage({ canvas, host: $('stage'), cam: new THREE.PerspectiveCamera(32, 1, 0.05, 200), pixels: q.get('px'), onFrame: (now, gap) => { if (state.ready) engine.judge(gap); draw(now, gap); },
+  onSize: (w, h, px) => { sky?.size(h * px); const k = Math.min(2, devicePixelRatio || 1); Object.assign($('marks'), { width: w * k, height: h * k }); marks.setTransform(k, 0, 0, k, 0, 0); if (!goal && state.atWhole) whole(true); } }), { scene, cam } = engine;
+const HALF = Math.tan(16 * Math.PI / 180), fitDist = (r) => r * UNIT / HALF / Math.min(1, engine.width / Math.max(1, engine.height)) , NEAR = 1.1, MOST = () => fitDist(1.25);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function aim() { const c = Math.cos(view.pitch), x = view.x * UNIT, z = view.y * UNIT; cam.position.set(x + Math.sin(view.yaw) * c * view.dist, Math.sin(view.pitch) * view.dist, z + Math.cos(view.yaw) * c * view.dist); cam.lookAt(x, 0, z); cam.updateMatrixWorld(); }
+const v3 = new THREE.Vector3(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const toScreen = ([x, y]) => { v3.set(x * UNIT, 0, y * UNIT).project(cam); return { x: (v3.x + 1) / 2 * engine.width, y: (1 - v3.y) / 2 * engine.height, seen: v3.z < 1 }; };
+const toMap = (x, y) => { ray.setFromCamera(new THREE.Vector2(x / engine.width * 2 - 1, 1 - y / engine.height * 2), cam); return ray.ray.intersectPlane(ground, v3) ? [v3.x / UNIT, v3.z / UNIT] : null; };
+const at = (id) => { const s = state.gal.systems[id]; return [s.x, s.y]; };
+function fly(to, now = false) { goal = { ...view, ...to }; state.atWhole = false; if (now || still) { Object.assign(view, goal); goal = null; aim(); } }
+function whole(now = false) { fly({ ...WHOLE, dist: fitDist(engine.width > engine.height ? 0.95 : 1.02) }, now); state.atWhole = true; }
+function flyTo(ids, room = 1.5) { const p = ids.map(at), xs = p.map((o) => o[0]), ys = p.map((o) => o[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, r = Math.max(0.06, ...p.map((o) => Math.hypot(o[0] - x, o[1] - y))); fly({ x, y, dist: fitDist(r * room) }); }
+
+// ---- the galaxy as it stands
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } };
+const undos = [], MAXUNDO = 60, titleOf = () => state.file?.title || `Galaxy ${state.seed}`;
+const blank = () => { const e = G.emptyShape(); return same(state.shape, e) && titleOf() === `Galaxy ${state.seed}` && !state.file?.story; };
+const fileNow = () => wrap('galaxy', state.shape, { id: state.file?.id ?? slug(titleOf()), title: titleOf(), story: state.file?.story ?? '', base: { seed: state.seed, layout: LAYOUT } }, state.file ?? undefined);
+function keep() { const all = kept(); if (blank()) delete all[state.seed]; else all[state.seed] = fileNow(); try { localStorage.setItem(KEEP, JSON.stringify(all)); } catch { tip('This device keeps nothing for the page: use Save', true); } }
+const snap = () => ({ shape: state.shape, file: state.file });
+function remember(was = snap()) { undos.push({ ...was, seed: state.seed }); if (undos.length > MAXUNDO) undos.shift(); }
+function setShape(shape, { live = false } = {}) { state.shape = shape; state.gal = G.shapeGalaxy(state.base, shape); if (state.sel >= state.gal.systems.length) { state.sel = -1; state.ring = null; } sky.show(state.gal, shape); if (live) return; state.codes = null; state.finds = G.checkGalaxy(state.base, shape, state.gal); state.find = -1; keep(); glow(); showAll(); }
+function edit(shape, word = null) { if (same(shape, state.shape)) return false; remember(); setShape(shape); if (word) tip(word); return true; }
+function show(seed, file = null) {
+  state.seed = seed; state.base = buildGalaxy(seed); if (sky) scene.remove(sky.root); sky = state.sky = createSky(engine, state.base); scene.add(sky.root); if (engine.height) sky.size(engine.height * engine.pixels);
+  const got = file ?? kept()[seed], r = got ? openFile(got, 'galaxy') : null; state.file = r && !r.error ? r.file : null; state.sel = -1; state.region = null; state.ring = state.mode = null; setShape((r && !r.error && G.tidyShape(r.content, state.base)) || G.emptyShape()); whole(true);
+}
+const four = (id) => state.all && !!G.twins(state.base, state.shape, id), sides = (id) => (four(id) && id ? ' on all four sides' : '');
+const nameOf = (id) => state.gal.systems[id].name, number = (id) => (state.codes ??= sectorCodes(state.gal))[id];
+
+// ---- the finger: a tap takes a system, a drag moves the map, or what is in hand; two fingers zoom, turn and tilt
+let hand = null; const fingers = new Map(), here = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function nearest(x, y, reach = REACH, but = -1) { let best = -1, d0 = reach; for (const s of state.gal.systems) { if (s.id === but) continue; const p = toScreen([s.x, s.y]), d = Math.hypot(p.x - x, p.y - y); if (p.seen && d < d0) { d0 = d; best = s.id; } } return best; }
+const nextTo = ([x, y]) => state.gal.systems.reduce((b, s) => { if (s.own != null) return b; const d = Math.hypot(s.x - x, s.y - y); return d < b.d ? { id: s.id, d } : b; }, { id: -1, d: Infinity });
+const span = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+const bounds = () => { view.dist = Math.max(NEAR, Math.min(MOST(), view.dist)); view.pitch = Math.max(0.35, Math.min(1.55, view.pitch)); view.x = Math.max(-1.2, Math.min(1.2, view.x)); view.y = Math.max(-1.2, Math.min(1.2, view.y)); };
+function hang(from, x, y) { aim(); const to = toMap(x, y); if (from && to) { view.x += from[0] - to[0]; view.y += from[1] - to[1]; } bounds(); aim(); } // what was under the finger stays there
+function zoomAt(k, x, y) { const p = toMap(x, y); goal = null; state.atWhole = false; view.dist *= k; bounds(); hang(p, x, y); }
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.ready) return; const [x, y] = here(e); fingers.set(e.pointerId, [x, y]); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } goal = null;
+  if (fingers.size > 1) { if (hand?.was) setShape(hand.was.shape); hand = { two: span(), moved: true }; return; }
+  hand = { id: e.pointerId, x, y, from: toMap(x, y), moved: false, turn: e.button === 2 || e.shiftKey }; const near = nearest(x, y, REACH + 6);
+  if (state.mode === 'grow') hand.line = [at(state.sel)];
+  else if (state.ring && state.tab === 'map' && !state.mode) { if (state.sel > 0 && near === state.sel) hand.carry = 'system'; else if (state.region && state.region !== 'core' && near >= 0 && G.regionOf(state.gal.systems[near]) === state.region) hand.carry = 'region'; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId) || !hand) return; const [x, y] = here(e), last = fingers.get(e.pointerId); fingers.set(e.pointerId, [x, y]);
+  if (hand.two) { if (fingers.size < 2) return; const s = span(), w = hand.two; if (state.tab !== 'plan') { let a = s.a - w.a; a -= Math.round(a / Math.PI / 2) * Math.PI * 2; const p = toMap(w.x, w.y); view.yaw += a; view.dist *= w.d / Math.max(1, s.d); view.pitch += (s.y - w.y) * 0.004; state.atWhole = false; bounds(); hang(p, s.x, s.y); } hand.two = s; return; }
+  if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) < 6) return; if (!hand.moved) { hand.moved = true; if (hand.carry) hand.was = snap(); }
+  if (state.tab === 'plan') return; const p = toMap(x, y); if (!p) return;
+  if (hand.line) { const l = hand.line.at(-1); if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.008) hand.line.push(p); }
+  else if (hand.carry === 'system') setShape(G.moveTo(state.base, hand.was.shape, state.sel, p, state.all), { live: true });
+  else if (hand.carry === 'region') { const m = hand.was.shape.regions[state.region]?.move ?? [0, 0]; setShape(G.changeRegion(state.base, hand.was.shape, state.region, { move: [m[0] + p[0] - hand.from[0], m[1] + p[1] - hand.from[1]] }, state.all), { live: true }); }
+  else if (hand.turn) { view.yaw -= (x - last[0]) * 0.008; view.pitch += (y - last[1]) * 0.005; bounds(); aim(); state.atWhole = false; }
+  else { state.atWhole = false; hang(hand.from, x, y); }
+});
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
+  if (!fingers.delete(e.pointerId) || !hand) return; const h = hand; if (h.two) { if (!fingers.size) hand = null; return; } hand = null;
+  if (h.was) { const now = state.shape; if (same(now, h.was.shape)) return setShape(h.was.shape); remember(h.was); setShape(now); return tip(h.carry === 'system' ? `${nameOf(state.sel)} has a new place${sides(state.sel)}` : `${G.regionName(state.region, state.shape)} has a new place`); }
+  if (h.line && h.moved) return end === 'pointercancel' ? null : growAlong(h.line); if (h.moved || end === 'pointercancel') return; tapAt(h.x, h.y);
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (state.ready && state.tab !== 'plan') zoomAt(e.deltaY > 0 ? 1.12 : 1 / 1.12, ...here(e)); }, { passive: false });
+function tapAt(x, y) {
+  if (state.tab === 'plan') { const p = toMap(x, y), n = p && nextTo(p); if (n && n.d < 0.08) holdRegion(G.regionOf(state.gal.systems[n.id])); return; }
+  const id = nearest(x, y); if (state.mode === 'link') { if (id < 0 || id === state.sel) return setMode(null); return link(id); } if (state.mode === 'grow') return setMode(null);
+  if (state.trial) return; if (id >= 0) hold(id); else drop();
+}
+function hold(id, to = 'tools') { state.sel = id; state.region = null; state.ring = to; const stay = state.tab === 'story' || (state.tab === 'add' && state.swap); if (stay) state.ring = null; else if (state.tab !== 'map') return setTab('map', true); glow(); tools.again(); showAll(); tip(); }
+function holdRegion(id) { state.region = id; state.sel = -1; state.ring = 'tools'; setTab('map', true); flyTo(state.gal.systems.filter((s) => G.regionOf(s) === id).map((s) => s.id), 1.7); }
+function drop() { state.sel = -1; state.region = null; state.ring = null; glow(); showAll(); tip(); }
+function glow() { const lanes = new Set(); if (state.sel >= 0) for (const j of state.gal.near[state.sel]) lanes.add(`${Math.min(j, state.sel)} ${Math.max(j, state.sel)}`); sky.light({ region: state.region, lanes }); }
+
+// ---- lanes and arms
+function setMode(m) { state.mode = m; if (state.sel >= 0) state.ring = m ? null : 'tools'; tools.again(); showAll(); tip(); }
+function link(id) {
+  const on = !state.gal.near[state.sel].includes(id), next = G.laneSwitch(state.base, state.shape, state.sel, id, state.all), why = on && G.laneWhy(state.gal, state.sel, id); if (why) return tip(`No lane there: ${why}`, true);
+  const both = four(state.sel) && four(id); edit(next, `${on ? 'A lane joins' : 'No lane any more between'} ${nameOf(state.sel)} and ${nameOf(id)}${both ? ', on all four sides' : ''}`);
+}
+function growAlong(line) {
+  const r = G.grow(state.base, state.shape, state.sel, line, state.all); if (!r.ids.length) return tip('Draw a longer line: a new system comes about every finger\'s width', true);
+  const n = r.shape.added.length - state.shape.added.length; state.mode = null; remember(); setShape(r.shape); hold(r.ids.at(-1)); tip(`${n} new systems${n > r.ids.length ? `, ${r.ids.length} on each side` : ''}`);
+}
+
+// ---- the shelf: looks to give a system, or to make a new one from
+const KINDS = { star: ['Stars', STARS], layout: ['Inside', LAYOUTS], special: ['Special', SPECIALS] }, lookOf = (b) => ({ [b.dataset.kind]: b.dataset.look || null });
+const paint = (c, look) => systemPicture(c, look);
+for (const [kind, [word, table]] of Object.entries(KINDS)) {
+  const k = tile('', word, { kind }, () => setKind(kind)); k.lastChild.remove(); paint(k.firstChild, kind === 'star' ? { star: 'yellow' } : { [kind]: Object.keys(table)[1] }); $('kinds').append(k);
+  for (const [id, T] of [...Object.entries(table), ...(kind === 'special' ? [['', { name: 'Nothing special' }]] : [])]) { const b = tile('tile', T.name, { look: id, kind }, () => { if (!lift.just) use(b); }); paint(b.firstChild, { [kind]: id || null }); $('kit').append(b); }
+}
+function setKind(kind) { state.kind = kind; for (const b of $('kinds').children) lit(b, b.dataset.kind === kind); for (const b of $('kit').children) b.hidden = b.dataset.kind !== kind || (!b.dataset.look && !state.swap); $('kit').scrollLeft = 0; showShelf(); }
+function showShelf() { const s = state.swap && state.sel >= 0 ? state.gal.systems[state.sel] : null; for (const b of $('kit').children) { const [kind, id] = [b.dataset.kind, b.dataset.look || null]; lit(b, !!s && (s[kind] ?? null) === id); b.lastChild.textContent = id ? `${state.counts?.[kind][id] ?? 0} there` : ''; } }
+function use(b) { if (!state.ready) return; if (state.swap && state.sel >= 0) return give(state.sel, lookOf(b)); const p = toMap(engine.width / 2, engine.height / 2); if (p) make(p, lookOf(b)); }
+function give(id, look) { const [kind, v] = Object.entries(look)[0], word = v ? KINDS[kind][1][v].name : 'nothing special'; if (id === 0) return tip('The Heart stays as it is', true); if (!edit(G.change(state.base, state.shape, id, look, state.all), `${nameOf(id)}: ${word.toLowerCase()}${sides(id)}`)) tip(`${nameOf(id)} is that already`); }
+function make(p, look) {
+  const n = nextTo(p); if (n.d > FAR) return tip('Too far from the next system: let go nearer to one', true); const r = G.addSystem(state.base, state.shape, G.freeSpot(state.gal, p), { to: n.id, ...look }, state.all); if (!r) return tip(`There is room for ${G.LIMITS.added} new systems`, true);
+  const k = r.shape.added.length - state.shape.added.length; remember(); setShape(r.shape); hold(r.id); tip(`${nameOf(r.id)} is new, with a lane to ${nameOf(n.id)}${k > 1 ? ', on all four sides' : ''}`);
+}
+const lift = createLift({ shelf: $('kit'), sheet: $('sheet'), ghost: $('ghost'), ready: () => state.ready, pick: (b) => b, begin: (b, c) => paint(c, lookOf(b)),
+  move(b, px, py) { const [x, y] = here({ clientX: px, clientY: py }); if (x < 0 || y < 0 || x > engine.width || y > engine.height) return false; const id = nearest(x, y, 22), p = toMap(x, y); state.over = id; tip(id >= 0 ? `Let go: ${nameOf(id)} gets it` : 'Let go: a new system here'); return id >= 0 || (!!b.dataset.look && nextTo(p).d <= FAR); },
+  drop(b, good) { const p = $('ghost').style, [x, y] = here({ clientX: parseFloat(p.left), clientY: parseFloat(p.top) }), id = state.over; state.over = -1; if (!good) return tip('Let go on the galaxy, near other systems', true); if (id >= 0) { give(id, lookOf(b)); if (id) { const t = $('tip').textContent; hold(id); tip(t); } } else make(toMap(x, y), lookOf(b)); } });
+
+// ---- the ring round what is in hand
+const TOOLS = {
+  look: ['Look', 'paint', () => { setTab('add', true); state.swap = true; setKind(state.kind); tip(); }], lanes: ['Lanes', 'lanes', () => setMode('link')], grow: ['Grow', 'plus', () => setMode('grow')], story: ['Story', 'chat', () => setTab('story', true)],
+  side: ['Side', 'split', () => { const s = state.gal.systems[state.sel], zone = s.zone === 'rim' ? 'outer' : 'rim'; edit(G.change(state.base, state.shape, state.sel, { zone }, state.all), `${s.name} is on the ${zone === 'rim' ? 'home side: safe, no pirates' : 'gate side, past the ion veil'}${sides(state.sel)}`); }],
+  remove: ['Take away', 'takedown', () => { const id = state.sel, name = nameOf(id); remember(); const n = state.shape.added.length; state.sel = -1; state.ring = null; setShape(G.removeSystem(state.base, state.shape, id, state.all)); tip(`${name} is gone${n - state.shape.added.length > 1 ? ' on all four sides' : ''}. Undo brings it back`); }],
+  plain: ['As it was', 'reset', () => { const id = state.sel; edit(G.plain(state.base, state.shape, id, state.all), `${state.base.systems[id].name} is as it was made${sides(id)}`); }],
+  turn: ['Turn', 'turn', () => setRing('turn')], size: ['Size', 'range', () => setRing('size')], ideas: ['Ideas', 'info', () => setTab('ideas', true)],
+  straight: ['As it was', 'reset', () => edit(G.changeRegion(state.base, state.shape, state.region, { move: null, turn: null, size: null }, state.all), 'Back in its place')],
+};
+const toolsFor = () => { if (state.region) return ['turn', 'size', 'story', 'ideas', ...(['move', 'turn', 'size'].some((k) => state.shape.regions[state.region]?.[k] !== undefined) ? ['straight'] : [])];
+  const id = state.sel, s = state.gal.systems[id], fresh = id >= state.base.systems.length, own = s.home != null || s.aerie != null || s.hall != null || s.own != null, cut = [...state.shape.lanes.add, ...state.shape.lanes.cut].some((l) => l.includes(id) && l.every((i) => i < state.base.systems.length));
+  return [...(id ? ['look'] : []), 'lanes', 'grow', ...(!fresh && !own && (s.zone === 'rim' || s.zone === 'outer') ? ['side'] : []), 'story', ...(fresh ? ['remove'] : G.changed(state.shape, id, state.base) || cut ? ['plain'] : [])]; };
+let turned = null; const way = () => (state.region && ['turn', 'size'].includes(state.ring) ? state.ring : null), wayNow = () => state.shape.regions[state.region]?.[state.ring] ?? (state.ring === 'size' ? 1 : 0), [LO, HI] = G.LIMITS.size;
+const toDial = (w, x) => (w === 'turn' ? 0.5 - x / Math.PI / 2 : x < 1 ? 0.5 * (x - LO) / (1 - LO) : 0.5 + 0.5 * (x - 1) / (HI - 1)), ofDial = (w, f) => { if (Math.abs(f - 0.5) < 0.016) return w === 'turn' ? 0 : 1; return w === 'turn' ? (0.5 - f) * Math.PI * 2 : f < 0.5 ? LO + f * 2 * (1 - LO) : 1 + (f - 0.5) * 2 * (HI - 1); };
+const say = (w, x) => (w === 'turn' ? `${Math.round(-x * 180 / Math.PI)}°` : `${Math.round(x * 100)}%`);
+const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.ready,
+  list: () => (way() ? [...['turn', 'size'].map((k) => ({ word: TOOLS[k][0], icon: TOOLS[k][1], go: () => setRing(k), data: { way: k }, on: state.ring === k })), { word: 'Back', icon: 'back', go: () => setRing('tools'), data: { tool: 'back' } }] : toolsFor().map((id) => { const [word, icon, go] = TOOLS[id]; return { word, icon, go, data: { tool: id } }; })),
+  title: () => (way() ? [TOOLS[way()][0], say(way(), wayNow())] : state.region ? [regionShort(state.region), ''] : [nameOf(state.sel), number(state.sel)]),
+  dial: { now: () => { const w = way(); return w && { word: TOOLS[w][0], f: toDial(w, wayNow()), zero: 0.5, say: say(w, wayNow()) }; }, grab: () => { turned = snap(); }, set: (f) => setShape(G.changeRegion(state.base, turned.shape, state.region, { [way()]: ofDial(way(), f) }, state.all), { live: true }), drop: () => { const now = state.shape; if (!same(turned.shape, now)) remember(turned); setShape(now); } } });
+const regionShort = (id) => (id.startsWith('front') ? 'Battle zone' : G.regionName(id, state.shape));
+function setRing(to) { state.ring = to; tools.again(); showRing(); tip(to === 'turn' || to === 'size' ? 'Slide along the dots' : null); }
+const showRing = () => tools.show(!!state.ring && state.tab === 'map' && (state.sel >= 0 || !!state.region));
+
+// ---- the plan: the galaxy from above, a card for every region
+let before = null, cards = [], planIs = '';
+function layCards() {
+  const is = `${engine.width} ${engine.height} ${JSON.stringify(state.shape)}`; if (is === planIs) return; planIs = is; const all = G.REGIONS.map((r) => ({ id: r.id, p: toScreen(G.regionMid(r.id, state.shape)) })).sort((a, b) => a.p.y - b.p.y), cols = { left: [], right: [] }, half = engine.width / 2;
+  for (const c of all) { const x = c.p.x - half; (Math.abs(x) < 14 ? (cols.left.length <= cols.right.length ? cols.left : cols.right) : x < 0 ? cols.left : cols.right).push(c); }
+  cards = []; for (const side of ['left', 'right']) $(side).replaceChildren(...cols[side].map(({ id }) => { const o = state.shape.regions[id], zone = id.startsWith('front') && !o?.name, b = tile('card', zone ? 'Battle zone' : G.regionName(id, state.shape), { region: id }, () => holdRegion(id)), n = state.gal.systems.filter((s) => G.regionOf(s) === id).length; mapPicture(b.firstChild, state.gal, { region: id }); b.lastChild.textContent = `${zone ? G.regionName(id).replace(' battle zone', ', ') : ''}${n} systems${o?.story ? ', a story' : ''}`; cards.push({ id, b, side }); return b; }));
+}
+function openPlan() { before = { ...view }; planIs = ''; const wide = Math.max(130, engine.width - 200), high = engine.height - 210; fly({ x: 0, y: 0, yaw: 0, pitch: 1.55, dist: UNIT / HALF * 1.02 * engine.height / Math.min(wide, high) }, true); }
+function closePlan() { if (before) { fly(before, true); before = null; } }
+
+// ---- names and stories
+let wrote = null; const subject = () => (state.sel >= 0 ? 'system' : state.region ? 'region' : 'galaxy');
+function showStory() {
+  const w = subject(), s = state.gal.systems[state.sel], r = state.shape.regions[state.region]; if (document.activeElement === $('title') || document.activeElement === $('story')) return;
+  const b = document.createElement('b'); b.textContent = w === 'system' ? `${s.name} ${number(state.sel)}` : w === 'region' ? G.regionName(state.region, state.shape) : titleOf(); $('whose').replaceChildren(b, w === 'system' ? `${STARS[s.star].name}, ${LAYOUTS[s.layout].name.toLowerCase()}${s.special ? `, ${SPECIALS[s.special].name.toLowerCase()}` : ''}. ${G.regionName(G.regionOf(s), state.shape)}` : w === 'region' ? 'Its name and its story belong to this one region' : 'The story of the whole galaxy');
+  $('title').maxLength = w === 'system' ? G.LIMITS.name : 40; $('title').value = w === 'system' ? s.name : w === 'region' ? G.regionName(state.region, state.shape) : titleOf(); $('story').value = (w === 'system' ? s.story : w === 'region' ? r?.story : state.file?.story) ?? '';
+}
+function writeIt() {
+  if (!wrote) return; const was = wrote; wrote = null; const w = was.what, name = $('title').value.trim(), story = $('story').value.trimEnd(); let word = null;
+  if (w === 'galaxy') { if (name === titleOf() && story === (state.file?.story ?? '')) return; remember(); state.file = { ...(state.file ?? {}), title: name, story }; state.file = fileNow(); keep(); showAll(); return tip('Kept on this device'); }
+  if (w === 'system') { const twin = name && state.gal.systems.find((s) => s.id !== was.sel && s.name.toLowerCase() === name.toLowerCase()); if (twin) word = `${name} is there already (${number(twin.id)}): the name stays as it was`; const set = { story }; if (name && !twin) set.name = name; const next = G.change(state.base, state.shape, was.sel, set, false); if (edit(next)) tip(word ?? 'Kept on this device', !!word); else if (word) tip(word, true); }
+  else edit(G.changeRegion(state.base, state.shape, was.region, { name: name === G.regionName(was.region) ? null : name, story }, false), 'Kept on this device');
+}
+for (const id of ['title', 'story']) { $(id).addEventListener('focus', () => { wrote ??= { what: subject(), sel: state.sel, region: state.region }; }); $(id).addEventListener('blur', () => setTimeout(() => { if (![$('title'), $('story')].includes(document.activeElement)) { writeIt(); showStory(); } })); }
+$('title').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('story').focus(); });
+
+// ---- the check: what would break the game, what to look at
+function showCheck() {
+  const row = (cls, text, go) => { const b = document.createElement(go ? 'button' : 'div'); b.className = `find ${cls}`; const i = document.createElement('i'), s = document.createElement('span'); s.textContent = text; b.append(i, s); if (go) { b.type = 'button'; b.onclick = go; } return b; };
+  $('finds').replaceChildren(...(state.finds.length ? state.finds.slice(0, 60).map((f, k) => { const b = row(f.how, f.what, () => { state.find = k; state.sel = -1; state.region = null; glow(); if (f.at.length) flyTo(f.at, 2); showCheck(); }); lit(b, state.find === k); return b; }) : [row('good', 'All good: every system can be reached, every team has the same way, and no wall has a hole.')]));
+}
+
+// ---- ideas from Claude: its answer is pasted, every idea is looked at on the map and taken or left
+function showIdeas() {
+  const on = state.ideas.length > 0, I = state.ideas[state.idea]; $('wish').hidden = $('ask').hidden = $('about-ideas').hidden = on; $('idea').hidden = $('judge').hidden = !on;
+  const b = document.createElement('b'); b.textContent = state.region ? `Ideas for ${G.regionName(state.region, state.shape)}` : 'Ideas for the galaxy'; $('about-ideas').replaceChildren(b, 'Copy the galaxy with our rules, give it to Claude, and paste the answer here. You look at every idea on the map and take it or leave it.');
+  if (!on) return; const t = document.createElement('b'), p = document.createElement('span'); t.textContent = `Idea ${state.idea + 1} of ${state.ideas.length}`; p.textContent = `${told(I).replace(/([^.!?])$/, '$1.')}${I.why ? ` ${I.why}` : ''}${state.trialError ? ` (It can't be done: ${state.trialError})` : ''}`; $('idea').replaceChildren(t, p); $('take').disabled = !state.trial; lit($('take'), !!state.trial);
+}
+const told = (I) => { const look = [I.name && I.do === 'change' ? `now called ${I.name}` : null, STARS[I.star]?.name.toLowerCase(), LAYOUTS[I.layout]?.name.toLowerCase(), SPECIALS[I.special]?.name.toLowerCase(), I.special === null ? 'nothing special any more' : null].filter(Boolean).join(', '), all = I.all === true ? ', on all four sides' : '', story = I.story ? `. Its story: ${I.story}` : '';
+  return I.do === 'new' ? `A new system${I.name ? `, ${I.name},` : ''} near ${I.near}${look ? `: ${look}` : ''}${all}${story}` : I.do === 'lane' ? `A lane from ${I.from} to ${I.to}${all}` : I.do === 'cut' ? `No lane between ${I.from} and ${I.to}${all}` : I.do === 'region' ? `${Object.hasOwn(Object.fromEntries(G.REGIONS.map((r) => [r.id, 1])), I.region) ? G.regionName(I.region, state.shape) : I.region}${I.name ? ` is called ${I.name}` : ''}${all}${story}` : `${I.system}${look ? `: ${look}` : ''}${all}${story}`; };
+function lookAt() { // the idea on the map, not yet in the galaxy
+  const I = state.ideas[state.idea]; state.trial = null; state.trialError = null; if (!I) { state.ideas = []; state.idea = 0; back(); showIdeas(); return; }
+  const r = G.takeIdea(state.base, state.shape, I); if (r.error) { state.trialError = r.error; back(); } else { state.trial = r; sky.show(G.shapeGalaxy(state.base, r.shape), r.shape); const g = state.gal; state.gal = G.shapeGalaxy(state.base, r.shape); if (r.at.length) flyTo(r.at, 2.4); state.gal = g; state.trialGal = G.shapeGalaxy(state.base, r.shape); } showIdeas();
+}
+function back() { state.trial = null; state.trialGal = null; sky.show(state.gal, state.shape); }
+function gotIdeas(text) { const list = G.readIdeas(text); if (!list) return false; state.ideas = list; state.idea = 0; $('wish').value = state.wish = ''; lookAt(); tip(`${list.length} ${list.length === 1 ? 'idea' : 'ideas'}: look at each one on the map`); return true; }
+$('brief').onclick = async () => { const text = state.brief = G.briefFor(state.base, state.shape, { region: state.region, title: state.file?.title, story: state.file?.story, wish: $('wish').value.trim() }); try { await navigator.clipboard.writeText(text); tip('Copied. Give it to Claude, then come back with the answer'); } catch { tip('This browser does not let the page copy', true); } };
+$('paste').onclick = async () => { let t = $('wish').value; if (!G.readIdeas(t)) try { t = await navigator.clipboard.readText(); } catch { return tip('This browser does not let the page paste: put the answer into the field yourself', true); } if (!gotIdeas(t)) tip('That is no answer with ideas in it. Copy all of what Claude wrote', true); };
+$('wish').addEventListener('input', () => { state.wish = $('wish').value; if (state.wish.includes('"ideas"')) gotIdeas(state.wish); });
+$('take').onclick = () => { if (!state.trial) return; const s = state.trial.shape; state.trial = state.trialGal = null; edit(s, 'Taken. Undo takes it back'); state.idea++; if (state.idea >= state.ideas.length) return ended(); lookAt(); };
+$('leave').onclick = () => { back(); state.idea++; if (state.idea >= state.ideas.length) return ended(); lookAt(); };
+function ended() { state.ideas = []; state.idea = 0; showIdeas(); tip('That was the last idea'); }
+
+// ---- the dock
+function tip(text = null, bad = false) {
+  const one = state.sel >= 0 && nameOf(state.sel), s = state.gal?.systems[state.sel];
+  $('tip').textContent = text ?? (!state.ready ? '' : state.mode === 'link' ? `Tap a system to join it with ${one}, or to cut the lane between them` : state.mode === 'grow' ? `Draw a line away from ${one}: new systems come along it` : state.tab === 'add' ? (state.swap && one ? `What ${one} shall be. Tap another system to go on with that one` : 'Drag one onto the galaxy: a new system, or on a system that is there')
+    : state.tab === 'plan' ? 'Tap a region to take it in hand' : state.tab === 'menu' ? 'The players have Galaxy 1 as it was made. What you do here stays on this device' : state.tab !== 'map' ? '' : state.region ? 'Drag it to move it, or use its tools' : s ? `${STARS[s.star].name}, ${LAYOUTS[s.layout].name.toLowerCase()}${s.special ? `, ${SPECIALS[s.special].name.toLowerCase()}` : ''}${s.story ? '. It has a story' : ''}${state.sel ? '. Drag it to move it' : ''}` : 'Tap a system for its tools. Two fingers zoom, turn and tilt');
+  $('tip').classList.toggle('bad', bad);
+}
+const disc = (b, word, icon, go) => makeDisc(b, word, icon, () => { if (state.ready) go(); });
+{ const d = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; return disc(b, word, icon, go); };
+  $('bar').append(d('plan', 'Regions', 'galaxy', () => setTab(state.tab === 'plan' ? 'map' : 'plan')), d('check', 'Check', 'ok', () => setTab('check')), d('add', 'New system', 'build', () => setTab('add'), true), d('four', 'All four', 'all', () => { state.all = !state.all; showAll(); tip(state.all ? 'What you change goes on all four sides, so every team has the same' : 'What you change goes on this one side only'); }), d('whole', 'Whole', 'whole', () => { if (state.tab === 'plan') setTab('map'); drop(); whole(); }));
+  $('check').append(document.createElement('b')); }
+function showBar() { const bar = $('bar'), wrong = state.finds.filter((f) => f.how === 'wrong').length, n = state.finds.length; bar.hidden = !['map', 'plan'].includes(state.tab) || !!state.mode; lit($('plan'), state.tab === 'plan'); lit($('four'), state.all); const b = $('check').querySelector('b'); b.hidden = !n; b.textContent = n; b.classList.toggle('wrong', wrong > 0); $('check').setAttribute('aria-label', n ? `Check: ${n} found` : 'Check: all good'); }
+function showKeys() {
+  const home = state.tab === 'map' && !state.mode, c = G.counts(state.base, state.shape); $('undo').disabled = !undos.length; $('reset').disabled = blank(); $('name').textContent = titleOf(); $('sum').textContent = `${c.all} systems${c.added ? `, ${c.added} new` : ''}${c.changed ? `, ${c.changed} changed` : ''}${c.lanes ? `, ${c.lanes} ${c.lanes === 1 ? 'lane' : 'lanes'} changed` : ''}`; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
+  for (const b of $('seeds').children) { const k = +b.dataset.seed; lit(b, k === state.seed); const f = kept()[k]; b.querySelector('b').textContent = f?.title || `Galaxy ${k}`; b.lastChild.textContent = f ? 'changed here' : k === 1 ? 'the players have it' : 'as it was made'; }
+}
+function showAll() { if (!state.gal) return; state.counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, {}])); for (const s of state.gal.systems) for (const k of Object.keys(KINDS)) if (s[k]) state.counts[k][s[k]] = (state.counts[k][s[k]] ?? 0) + 1; showBar(); showKeys(); showRing(); showShelf(); if (state.tab === 'story') showStory(); if (state.tab === 'check') showCheck(); if (state.tab === 'ideas') showIdeas(); }
+function setTab(tab, holdOn = false) { // holdOn: what is in hand stays so
+  if (document.activeElement?.matches?.('.field')) document.activeElement.blur(); writeIt(); if (tab !== 'plan') closePlan(); if (state.tab === 'ideas' && tab !== 'ideas') back(); state.tab = tab; state.mode = null; state.swap = false; state.find = -1; if (!holdOn) { state.sel = -1; state.region = null; state.ring = null; } else if (tab !== 'map') state.ring = null;
+  const sheet = ['add', 'story', 'check', 'ideas', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
+  engine.fit(); if (tab === 'plan') openPlan(); if (tab === 'add') setKind(state.kind); if (tab === 'menu') pictures(); if (tab === 'ideas' && state.ideas.length) lookAt(); glow(); tools.again(); showAll(); tip();
+}
+$('menu').onclick = () => { if (!state.ready) return; if (state.mode) return setMode(null); if (state.tab === 'map') return setTab('menu'); const held = state.sel >= 0 || state.region; setTab('map', true); if (held) { state.ring = 'tools'; tools.again(); showRing(); } };
+let shown = 0; function pictures() { if (shown || !$('seeds').children.length) return; shown = 1; let k = 0; const next = () => { const b = $('seeds').children[k++]; if (!b) return; mapPicture(b.firstChild, buildGalaxy(+b.dataset.seed)); setTimeout(next, 30); }; next(); }
+for (const k of SEEDS) $('seeds').append(tile('tile', `Galaxy ${k}`, { seed: k }, () => { if (!state.ready) return; show(k); setTab('map'); }));
+for (const [id, name, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy'], ['tale', 'Story', 'chat'], ['think', 'Ideas', 'info'], ['reset', 'Reset', 'reset']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; disc(b, name, icon, () => {}); $('files').append(b); }
+$('tale').onclick = () => { if (state.ready) setTab('story'); }; $('think').onclick = () => { if (state.ready) setTab('ideas'); };
+$('undo').onclick = () => { if (!state.ready || state.trial) return; const u = undos.pop(); if (!u) return; if (u.seed !== state.seed) show(u.seed); state.file = u.file; state.sel = -1; state.ring = null; state.mode = null; setShape(u.shape); tip(); };
+$('reset').onclick = () => { if (!state.ready) return; remember(); state.file = null; setShape(G.emptyShape()); tip('Back to the galaxy as it was made. Undo brings yours back'); };
+const text = state.text = () => write(fileNow());
+$('save').onclick = () => { if (!state.ready) return; state.saved = text(); const f = fileNow(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${f.id}-galaxy.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back, here or on another device`); };
+$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); try { await navigator.clipboard.writeText(state.saved); tip('The galaxy is copied as text'); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+$('open').onclick = () => $('file').click();
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) take(await f.text(), f.name); };
+function take(t, from = 'That') { const r = openFile(t, 'galaxy'), seed = r.file?.base?.seed; if (r.error || !Number.isInteger(seed) || seed < 1 || seed > 4294967295) return tip(`${from} is not a galaxy from here`, true); if (r.file.base.layout !== LAYOUT) return tip(`${from} was made on an older galaxy (layout ${r.file.base.layout}, now ${LAYOUT})`, true); if (seed === state.seed) remember(); show(seed, r.file); setTab('map'); tip(`${titleOf()} is here`); }
+state.take = take;
+
+// ---- drawing
+function draw(now, gap) {
+  if (!state.ready) { engine.three.clear(); return; } const t = now / 1000;
+  if (goal) { const k = 1 - Math.exp(-Math.min(100, gap) / 1000 * 7); let far = 0; for (const p of ['x', 'y', 'yaw', 'pitch', 'dist']) { const d = goal[p] - view[p]; view[p] += d * k; far = Math.max(far, Math.abs(d) / (p === 'dist' ? 20 : 1)); } if (far < 0.0008) { Object.assign(view, goal); goal = null; } }
+  aim(); sky.draw(t, view.dist, still); engine.draw(); if (state.tab === 'plan') layCards(); drawMarks(now); tools.draw(now, tools.shown ? toScreen(state.region ? G.regionMid(state.region, state.shape) : at(state.sel)) : null, { w: engine.width, h: engine.height, away: !!hand?.moved }); state.frames++;
+}
+function drawMarks(now) {
+  marks.clearRect(0, 0, engine.width, engine.height); const dot = (x, y, r, a) => { marks.globalAlpha = a; marks.beginPath(); marks.arc(x, y, r, 0, 7); marks.fill(); }, g = state.trialGal ?? state.gal, W = engine.width, H = engine.height;
+  const where = (id) => { const s = g.systems[id]; return toScreen([s.x, s.y]); }, ring = (p, r, n, col, size = 1.8) => { marks.fillStyle = col; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + now / 1600; dot(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, size, 0.95); } };
+  const near = H / (view.dist * HALF * 2) * UNIT, room = Math.max(9, near * 0.03); // near: px of one galaxy unit
+  if (state.tab !== 'plan') { const shape = state.trial?.shape ?? state.shape; for (let i = state.base.systems.length; i < g.systems.length; i++) ring(where(i), room * 0.7, 8, C['mood-mint'], 1.3); for (const i of Object.keys(shape.systems)) { const p = where(+i); marks.fillStyle = C['mood-mint']; dot(p.x + room * 0.75, p.y - room * 0.75, 2.4, 1); } }
+  if (state.sel >= 0) { ring(where(state.sel), Math.max(15, room * 1.1), 18, C.dot, 2); if (four(state.sel)) for (const i of G.twins(state.base, state.shape, state.sel).slice(1)) ring(where(i), Math.max(12, room), 12, C['dot-soft'], 1.4); }
+  for (const i of state.trial?.region ? [] : state.trial?.at ?? state.finds[state.find]?.at ?? []) ring(where(i), Math.max(16, room * 1.15), 18, state.trial ? C['mood-mint'] : state.finds[state.find].how === 'wrong' ? C['mood-coral'] : C['mood-amber'], 2.2);
+  if (hand?.line && hand.moved) { marks.fillStyle = C['mood-mint']; for (const p of hand.line) { const s = toScreen(p); dot(s.x, s.y, 2.6, 0.9); } }
+  if (state.over >= 0 && !$('ghost').hidden) ring(where(state.over), 20, 16, C.dot, 2.2);
+  marks.globalAlpha = 1; marks.textAlign = 'center'; marks.fillStyle = C.ink; marks.shadowColor = '#000'; marks.shadowBlur = 6;
+  if (state.tab === 'plan') { marks.shadowBlur = 0; marks.fillStyle = C['dot-soft']; for (const { id, b, side } of cards) { const p = toScreen(G.regionMid(id, state.shape)); cardLine(dot, $('stage'), b, side, [p], false); } }
+  else if (near > 700 || view.dist < 14) { marks.font = `400 12px ${BRAND.font.text}`; const taken = [], R = tools.shown ? toScreen(state.region ? G.regionMid(state.region, state.shape) : at(state.sel)) : null; for (const s of g.systems) { if (s.own != null) continue; const p = where(s.id); if (R && Math.hypot(p.x - R.x, p.y - R.y) < 165) continue; if (!p.seen || p.x < 0 || p.x > W || p.y < 60 || p.y > H) continue; const w = s.name.length * 3.6 + 4, y = p.y + room * 0.55 + 14; if (taken.some((o) => Math.abs(o[0] - p.x) < o[2] + w && Math.abs(o[1] - y) < 14)) continue; taken.push([p.x, y, w]); marks.globalAlpha = 0.85; marks.fillText(s.story ? `${s.name} ·` : s.name, p.x, y); } }
+  else { marks.font = `400 13px ${BRAND.font.display}`; for (const r of G.REGIONS) if (r.kind === 'island' || r.kind === 'core') { const p = toScreen(G.regionMid(r.id, state.shape)); marks.globalAlpha = tools.shown ? 0.25 : 0.8; marks.fillText(G.regionName(r.id, state.shape), p.x, p.y - near * (r.kind === 'core' ? 0.2 : 0.36) * Math.sin(view.pitch)); } }
+  marks.globalAlpha = 1; marks.shadowBlur = 0;
+}
+// tests: where things are on the page
+const onPage = (p) => { const r = canvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
+state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.whereAt = (p) => { aim(); return onPage(toScreen(p)); }; state.lookTo = (x, y, r) => fly({ x, y, dist: fitDist(r) }, true); state.hold = hold; state.holdRegion = holdRegion; state.G = G;
+
+dressKeys(document); show(+q.get('seed') >= 1 ? Math.floor(+q.get('seed')) : 1); engine.start(); whole(true); state.ready = true;
+setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'map'); if (G.REGIONS.some((r) => r.id === q.get('region'))) holdRegion(q.get('region')); else if (state.gal.systems[q.get('system')]) { hold(+q.get('system')); flyTo([state.sel], 4); } showAll(); tip();
+</script>
+</body>
+</html>

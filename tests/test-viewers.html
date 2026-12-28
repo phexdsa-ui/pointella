@@ -192,6 +192,13 @@ try {
     if (tab === 'build') for (const ring of ['tools', 'move', 'turn', 'size']) { W().__designer.openRing('jet', ring); await wait(600); await sizes(`Character designer, the ring: ${ring}`, wordsApart); }
   }
 
+  section('Galaxy designer');
+  for (const tab of ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/galaxy-designer.html?px=1&tab=${tab}`, () => W().__galaxy?.ready && W().__galaxy.tab === tab));
+    await sizes(`Galaxy designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'map') { W().__galaxy.hold(100); await wait(600); await sizes('Galaxy designer, the ring of a system', wordsApart); W().__galaxy.holdRegion('island2'); await wait(900); await sizes('Galaxy designer, the ring of a region', wordsApart); W().document.querySelector('[data-tool=turn]').click(); await wait(600); await sizes('Galaxy designer, the dial', wordsApart); }
+  }
+
   section('Ship designer');
   for (const tab of ['build', 'add', 'plan', 'paint', 'test', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
