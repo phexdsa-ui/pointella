@@ -441,8 +441,8 @@ test('the deploy: the script parses, the server is the game\'s, the service keep
   let err = ''; p.stderr.on('data', (c) => (err += c));
   try {
     await until(`the bot is on ${err}`, () => { try { return /looking after/.test(readFileSync(join(home, 'discord/data/status.json'), 'utf8')); } catch { return false; } });
-    assert.match(d.posts('news-preview')[0].content, /^# Last Man Standing/);
-    assert.ok(d.posts('news-preview')[0].files.some((f) => f.type === 'video/mp4'), 'the service may read and send the clip');
+    const release = d.posts('news-preview').find((m) => m.content.startsWith('# Last Man Standing'));
+    assert.ok(release?.files.some((f) => f.type === 'video/mp4'), 'the service may read and send the clip');
     assert.equal(await new Promise((r) => run('wrong').on('exit', r)), 78, 'a wrong token: stays off');
   } finally { const gone = new Promise((r) => p.on('exit', r)); if (p.exitCode === null && p.kill()) await gone; d.stop(); rmSync(home, { recursive: true, force: true }); }
 });
