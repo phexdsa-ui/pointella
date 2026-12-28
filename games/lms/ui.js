@@ -1355,8 +1355,10 @@ function shipShow() {
   const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
   const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
 }
-const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at the first visit, one before the first fight against players
+const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = !TEST || q.has('story');
+const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
+function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
@@ -2450,6 +2452,7 @@ logoStill.then(() => boot?.done).then((how) => {
   const alone = q.has('logo') || (!TEST && !q.has('clock') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   let seen = null; try { seen = sessionStorage.getItem('lms.logo'); } catch { /* no storage: play it */ }
   if (!alone || $('start').hidden || (seen && !q.has('logo')) || how === 'skipped' || how === 'late') return;   // still loading: it would stutter
+  if (!q.has('logo') && openingComes()) return;   // the opening film comes now, and ends with the name
   try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
   return logoFilm();
 }).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
@@ -2462,9 +2465,15 @@ const noticed = (async () => {
   do await new Promise((r) => setTimeout(r, 200)); while (logoPlaying());
   if (!$('start').hidden && !menuOpen && !running && tabNow !== 'news' && !autoGalaxy && !autoMatch) news.ask();
 })();
-// the opening film: asked once on a device, on the plain start screen (a friend's link goes straight to the friend), after the notice; again from How to play
-noticed.then(() => logoStill).then(() => boot?.done).then(() => new Promise((r) => setTimeout(r, TEST ? 0 : 400))).then(async () => { while (logoPlaying() || !$('notice').hidden) await new Promise((r) => setTimeout(r, 250)); if (storyAsks && !q.has('clock') && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k))) storyDoor.first('opening'); }).catch(() => {});
-$('storyReplay').addEventListener('click', () => { enterFull(); storyDoor.open('opening'); });
+// the opening film: by itself at every start until it is switched off (Phex), on the plain start screen (a friend's link goes straight to the friend),
+// after the notice; its switch and the film again under How to play. It asks first who saves data, wants less motion or did not wait for the loading
+noticed.then(() => logoStill).then(() => boot?.done).then((how) => new Promise((r) => setTimeout(() => r(how), TEST ? 0 : 400))).then(async (how) => {
+  while (logoPlaying() || !$('notice').hidden) await new Promise((r) => setTimeout(r, 250));
+  if (openingComes()) storyDoor.start({ ask: how === 'skipped' || how === 'late' || !!navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches, after: showAlways });
+}).catch(() => {});
+$('storyReplay').addEventListener('click', () => { enterFull(); storyDoor.open('opening', showAlways); });
+$('storyAlways').addEventListener('click', () => { storyDoor.setAlways(!storyDoor.always); showAlways(); });
+showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }

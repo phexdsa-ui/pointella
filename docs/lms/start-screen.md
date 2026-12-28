@@ -18,7 +18,7 @@ while the logo's film played, with the map drawn behind it.
 
 `#boot` stands in `lms.html` itself, so it shows before any code is there; `boot.js` runs it: the name, a row of dots lit
 as things load, and how many are there. It waits for all ships, the fleet you picked, the factions' pictures and the
-film's own pictures, then until the page behind it runs smoothly (or 2.5 s). Then the film, then the start screen.
+film's own pictures, then until the page behind it runs smoothly (or 2.5 s). Then the opening film (or, switched off, the name's film), then the start screen.
 
 Choices made while building, for Phex to confirm: after 5 seconds a key goes on without the rest, after 30 it goes on by
 itself; both without the film. It shows on every opening; when the browser still has the files it is short. Not in the
@@ -83,8 +83,8 @@ the lobby's `teams` counts the people on each island. `VERSION`'s second number 
 
 ## The opening film
 
-At the first visit, once the title has played, the start screen offers the opening film: Watch or Not now, and nothing is loaded before that
-([opening-film.md](../opening-film.md)). Asked once on a device; a friend's match link goes straight to the match. Test pages ask with `?story`.
+It plays by itself at every start, in the place of the title's film, with Skip and a switch that turns it off; the switch is also under How to play
+([opening-film.md](../opening-film.md), "At every start"). A friend's match link goes straight to the match. Test pages play it with `?story`.
 
 ## How to play
 
