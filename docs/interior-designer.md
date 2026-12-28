@@ -9,17 +9,28 @@ and the way you fly between them are the mock-up's; walls, floors and furniture 
 
 It is the first of the three [studio](studio.md) tools and saves in their file. It is a workshop ([ui-patterns.md](ui-patterns.md)): no rows of buttons.
 
+## The look
+
+**Phex** (2026-12-28), after trying the first version: "fine draft but its not beautiful. and looks bad. lets do some mocks. i want serious
+futuristic space design with our dots on top giving it Tron style". Three looks were drawn ([looks.jpg](mocks/station/looks.jpg)): A black
+glass, B dark metal, C a hologram. Then: "the tanks look ugly. also the seats and terminals on the bridge. i like the style but more realistic,
+still with the dots. and the tanks need to be more futuristic" (read as A with the dots of C). So: black glass floors that mirror the room
+(`src/engine/mirror.js`), dark metal, thin lines of light on the edges, dots in the skin of walls, floors and machines, and a soft glow
+(`src/engine/glow.js`). The tank, the captain's chair and the terminal were built anew. "the galaxy got to have the real shape": the table
+shows the game's own galaxy, `buildGalaxy(1)` of `games/lms/galaxy.js`. The hangar's crane is steel: "what i dont like is the brown arm in the
+hangar. guess some other metalic color would fit better".
+
 ## What is there
 
 | View | What you do |
 | --- | --- |
 | The whole ship | Tap a room or its name to fly in. The small deck plan at the top right does the same from anywhere; its middle is the whole ship |
-| A room | Drag to turn, pinch to zoom, two fingers to move. Tap the floor twice for the whole ship. The rest of the ship fades to faint dots, and a wall between you and the room lets go |
+| A room | Drag to turn, pinch to zoom, two fingers to move. Tap the floor twice for the whole ship. The rest of the ship goes, and a wall between you and the room lets go |
 | The ring | Tap a thing: **Turn**, **Size**, **Colour**, **From level**, **One more**, **Take out**. Drag the thing itself over the floor; it stops at the walls and glows red where it stands in something |
 | The shelf (Add a thing) | 23 things in five kinds: Seats, Desks, Dock, Machines, Extras. Tap one, it finds a free place; or drag it into the room |
 | The plan (Things) | The room from above with a card for each thing |
 | Paint | Floor, walls, trim and lights of a room; of the corridor and hull when the whole ship is shown |
-| Levels | The station as it is at ship level 1 to 14, and what is new there. In the tool, what opens later stands there in dots only |
+| Levels | The station as it is at ship level 1 to 14, and what is new there. In the tool, what opens later stands there in lines and dots only |
 | Check | What stands in something else, in a door or through a wall (wrong), and what nobody can walk to, a tank with no smelter, a ring round nothing, no captain at the start (to look at). Tap one to go there |
 | Menu | Three interiors to start from: Home, Lived in, Empty. Save, Open, Copy, Reset |
 
@@ -28,6 +39,20 @@ It is the first of the three [studio](studio.md) tools and saves in their file. 
 In the refined mock-up level 14 had five captains over four chairs, at other angles. Here a captain is never placed on its own: **every captain's
 chair that is open has one sitting in it**. Home has five on one arc round the table, all looking at it. The middle one is there from the start,
 the others open beside it at levels 3, 6, 9 and 14, so the row stays even.
+
+## The crew
+
+**Phex** (2026-12-28): "the humans should be replaced with our characters. animated, moving around right". Ten of our own (`SMALL` in
+`src/chars/cast/rigged.js`; [characters.md](characters.md), "Small models"). Marek, Nova, Rook, Vesper and Ivan take the captains' chairs, the
+lowest level first; Delinda, Spike, Nyx, Bärchen and Doge walk about (who does what is a choice). More chairs than five: those who walk sit
+down too. Jade is not there yet (he is dots, with no small model), and the space raiders are no crew.
+
+- They walk to things and look at them, stand at the far wall and look out, and rest on a sofa. Through the doors and round the corridor, on
+  the right, from room to room, and round whatever stands in the way (`src/station/walks.js`).
+- **Nobody walks through anybody**: a walk is planned whole, with its times, against everyone else's, and only taken if nobody is met on it.
+- A thing put where someone stands: they step aside.
+- Walking goes by the metres walked, so the feet do not slide. On a seat the hips lie on the cushion (`src/station/people.js`).
+- They come one after the other once the rooms are there, about 13 MB the first time. `?crew=0` in the address leaves them out.
 
 ## How it is made
 
@@ -38,9 +63,11 @@ the others open beside it at levels 3, 6, 9 and 14, so the row stays even.
 | `src/station/rooms.js` | The rooms and the rules: `tidyInterior`, `checkInterior`, `findPlace`, who can walk where |
 | `src/station/interiors.js` | The interiors to start from |
 | `src/station/view.js` | `createStation`: draws an interior, for this page and for the game later |
+| `src/station/walks.js` | Who is where, and their ways. No three.js |
+| `src/station/people.js` | The characters on those ways and on the chairs |
 
-- **The dots**: along the edges of every solid, on the floors, as the bridge's window, the hangar's force field and the dome; the galaxy over its
-  table, the melting ore, the reactor's glow; the captains' and the crew's heads. A light runs up through a room now and then.
+- **The dots**: in the skin of every solid, on the floors, as the bridge's window, the hangar's force field and the dome; the galaxy over its
+  table, the melting ore, the reactor's glow, what the tanks hold. A light runs up through a room now and then.
 - A thing looks along its +x. A room's door is at -x, its middle is 0, 0. Pipes from tanks to the nearest smelter come by themselves.
 - At most 30 things a room. A thing is half to twice its size.
 

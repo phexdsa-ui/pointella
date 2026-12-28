@@ -70,13 +70,21 @@ export const open = (item, level) => (item.level ?? 1) <= level;
 export const captainsAt = (x, level) => Object.entries(x.rooms).flatMap(([room, r]) => r.items.flatMap((it, i) => (PARTS[it.part].seat && open(it, level) ? [{ room, i }] : [])));
 export function pipesOf(items) { const pots = items.map((it, i) => [it, i]).filter(([it]) => it.part === 'smelter'), far = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]); return items.flatMap((it, i) => (it.part !== 'tank' || !pots.length ? [] : [[i, pots.reduce((a, b) => (far(b[0], it) < far(a[0], it) ? b : a))[1]]])); }
 
-// where a person can walk to from the door: a grid, everything that stands on the floor in the way
+// the floor as a grid: where a person `body` thick can stand, everything that stands on the floor in the way
+//   cell, n: from -n to n both ways; free(i, j); at(i): metres
 const CELL = 0.3, BODY = 0.26;
+export function floorOf(room, items, body = BODY, cell = CELL) {
+  const R = ROOMS[room], n = Math.ceil(R.reach / cell), at = (i) => i * cell, wide = 2 * n + 1, known = new Int8Array(wide * wide), walls = edges(R.line);
+  const solid = items.filter((it) => layer(it) === 'floor').map((it) => { const E = edges(footprint(it)); return { E, side: Math.sign(deep(E[0], E[2].a)) || 1 }; });
+  const clear = (x, z) => !walls.some((e) => deep(e, [x, z]) < body) && !solid.some(({ E, side }) => E.every((e) => deep(e, [x, z]) * side > -body));
+  const key = (i, j) => (i + n) * wide + j + n, free = (i, j) => { if (Math.abs(i) > n || Math.abs(j) > n) return false; const k = key(i, j); if (!known[k]) known[k] = clear(at(i), at(j)) ? 1 : 2; return known[k] === 1; };
+  return { cell, n, at, key, free, clear };
+}
+// where a person can walk to from the door
 export function walkable(room, items) {
-  const R = ROOMS[room], n = Math.ceil(R.reach / CELL), at = (i) => i * CELL, solid = items.filter((it) => layer(it) === 'floor').map((it) => edges(footprint(it))), walls = edges(R.line), key = (i, j) => (i + n) * (2 * n + 1) + j + n, been = new Set(), todo = [];
-  const free = (i, j) => { const q = [at(i), at(j)]; return !walls.some((e) => deep(e, q) < BODY) && !solid.some((S) => { const side = Math.sign(deep(S[0], S[2].a)) || 1; return S.every((e) => deep(e, q) * side > -BODY); }); };
+  const { n, at, key, free } = floorOf(room, items), been = new Set(), todo = [];
   for (let i = -n; i <= -n + 5; i++) for (let j = -3; j <= 3; j++) if (free(i, j) && !been.has(key(i, j))) { been.add(key(i, j)); todo.push([i, j]); }
-  while (todo.length) { const [i, j] = todo.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (Math.abs(x) > n || Math.abs(y) > n || been.has(key(x, y)) || !free(x, y)) continue; been.add(key(x, y)); todo.push([x, y]); } }
+  while (todo.length) { const [i, j] = todo.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (been.has(key(x, y)) || !free(x, y)) continue; been.add(key(x, y)); todo.push([x, y]); } }
   return ([x, z], reach = 0.6) => { const r = Math.ceil(reach / CELL), i = Math.round(x / CELL), j = Math.round(z / CELL); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.hypot(at(i + a) - x, at(j + b) - z) <= reach && been.has(key(i + a, j + b))) return true; return false; };
 }
 

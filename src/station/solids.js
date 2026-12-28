@@ -4,7 +4,7 @@
 //   join([[shape, zone, { at, turn, k }], ...])   one shape of many; turn: degrees round x, y, z; k: larger all round
 //   box(x, y, z, bevel)    lathe([[r, y], ...], n)   an outline from top to bottom turned round y    ball(r, n)    torus(R, r, n, m)
 //   solid(points, faces)   flat faces, each turned away from the middle     sheet(outline, y)   a flat convex piece, seen from above
-export const ZONES = ['dark', 'light', 'own', 'glow', 'black', 'gold'], TAU = Math.PI * 2;
+export const ZONES = ['dark', 'light', 'own', 'glow', 'black', 'gold', 'soft'], TAU = Math.PI * 2;
 
 const make = () => ({ p: [], n: [], z: [], i: [] });
 function face(o, pts, nrm) { // a convex flat face, its corners counter-clockwise as seen from outside
@@ -44,6 +44,15 @@ export const ball = (r, n = 20) => { const m = Math.max(6, Math.round(n / 2)); r
 export function torus(R, r, n = 40, m = 8) {
   const o = make(); for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const a = i / n * TAU, b = j / m * TAU, c = Math.cos(b); o.p.push((R + r * c) * Math.cos(a), r * Math.sin(b), (R + r * c) * Math.sin(a)); o.n.push(c * Math.cos(a), Math.sin(b), c * Math.sin(a)); }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; o.i.push(a, a + 1, b, a + 1, b + 1, b); } return o;
+}
+// a plate in the x, y plane with a curved outline: `inner` and `outer` are its two long edges from one end to the other, as many points each
+export function plate(inner, outer, thick, bevel = Math.min(0.02, thick / 4)) {
+  const o = make(), h = thick / 2, n = inner.length, rim = [...inner, ...outer.slice().reverse()], mid = rim.map((q, k) => { const a = rim[(k + rim.length - 1) % rim.length], b = rim[(k + 1) % rim.length], t = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...t) || 1; return [q[0] - t[1] / l * bevel, q[1] + t[0] / l * bevel]; });
+  const turn = rim.reduce((s, [x, y], k) => { const [a, b] = rim[(k + 1) % rim.length]; return s + x * b - a * y; }, 0) > 0 ? 1 : -1, small = turn > 0 ? mid : rim.map((q, k) => [2 * q[0] - mid[k][0], 2 * q[1] - mid[k][1]]), put = (pts, want) => { let m = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); if (dot(m, want) < 0) { pts = pts.slice().reverse(); m = m.map((x) => -x); } face(o, pts, m); };
+  for (const s of [-1, 1]) { for (let k = 0; k < n - 1; k++) { const a = small[k], b = small[k + 1], c = small[rim.length - 2 - k], d = small[rim.length - 1 - k]; put([a, b, c, d].map(([x, y]) => [x, y, s * h]), [0, 0, s]); }
+    rim.forEach((q, k) => { const r = rim[(k + 1) % rim.length], a = small[k], b = small[(k + 1) % rim.length], w = [(r[1] - q[1]) * turn, -(r[0] - q[0]) * turn]; put([[...q, s * (h - bevel)], [...r, s * (h - bevel)], [...b, s * h], [...a, s * h]], [w[0], w[1], s * Math.hypot(...w)]); }); }
+  rim.forEach((q, k) => { const r = rim[(k + 1) % rim.length]; put([[...q, -h + bevel], [...r, -h + bevel], [...r, h - bevel], [...q, h - bevel]], [(r[1] - q[1]) * turn, -(r[0] - q[0]) * turn, 0]); });
+  return o;
 }
 export const cyl = (r, h, n = 24, bevel = Math.min(r, h) * 0.12) => lathe([[0, h / 2], [r - bevel, h / 2], [r, h / 2 - bevel], [r, bevel - h / 2], [r - bevel, -h / 2], [0, -h / 2]], n);
 export function sheet(outline, y = 0) { const o = make(); face(o, outline.map(([x, z]) => [x, y, z]).reverse(), [0, 1, 0]); if (area(outline) < 0) { o.i.reverse(); } return o; }

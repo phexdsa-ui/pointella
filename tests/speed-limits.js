@@ -20,7 +20,7 @@ export const PAGES = [
   { id: 'designer', calls: 8, triangles: 371, points: 6.7, sent: 6.4, memory: 46, code: 1.4 },
   { id: 'shipyard', calls: 20, triangles: 31, points: 26.1, sent: 0, memory: 28, code: 0.6 },
   { id: 'galaxy', calls: 5, triangles: 0, points: 108, sent: 0, memory: 6, code: 0.6 },
-  { id: 'interior', calls: 171, triangles: 115, points: 96.8, sent: 0, memory: 14, code: 1.5 },
+  { id: 'interior', calls: 182, triangles: 384, points: 61.9, sent: 57.1, memory: 79, code: 4.7 }, // with its crew of ten (test-station-crew.html)
   { id: 'systems', calls: 3, triangles: 100, points: 10, sent: 0, memory: 30, code: 1 },
   { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },

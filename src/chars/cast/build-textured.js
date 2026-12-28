@@ -10,6 +10,7 @@
 //   buildTextured(scene, who, { step, jaw })
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
+//     small  true: its small model where it has one (rigged.js SMALL): many people at once, seen from some way off
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
 //   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
@@ -83,10 +84,10 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false } = {}) {
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false } = {}) {
   const R = RIGGED[who], f = filesOf(who);
   await step(0.05, `Downloading ${R.title}…`);
-  let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
+  let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe

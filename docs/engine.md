@@ -67,6 +67,14 @@ has no zoom function") keeps what is between them in its place, so a pinch on th
 `light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
 A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
 
+## Glow and a mirror floor
+
+For a dark scene that shines (first the [Interior designer](interior-designer.md)); a page takes them or not.
+
+- `createGlow(stage)` in `src/engine/glow.js`: what is brighter than `from` spreads softly. `glow.draw()` in place of `stage.draw()`.
+- `createMirror(stage, { height, part })` in `src/engine/mirror.js`: the scene seen from under a flat floor, at half the size, as a picture the
+  floor's own material reads (`uniforms`). It draws the scene a second time: only where it is seen near, else `mirror.off()`.
+
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.

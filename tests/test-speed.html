@@ -41,7 +41,7 @@ const OPEN = {
   designer: ['designer.html?who=punk-man&gear=blade,jet&tab=build&piece=blade', (w) => w.__designer.ready],
   shipyard: ['ship-designer.html?ship=heron&tab=test&fly=1', (w) => w.__shipyard.ready],
   galaxy: ['galaxy-designer.html?', (w) => w.__galaxy.ready && w.__galaxy.frames > 3],
-  interior: ['interior-designer.html?from=lived&room=ship', (w) => w.__interior.ready && w.__interior.frames > 3],
+  interior: ['interior-designer.html?from=lived&room=ship', (w) => w.__interior.ready && w.__interior.station.people.ready],
   systems: ['system-designer.html?system=20&run=1', (w) => w.__systems.ready],
   talk: ['talk.html?who=mechanic&view=textured&talk=1&voice=0', (w) => w.__talk.ready && w.__talk.textured],
   fight: ['fight.html?', (w) => !w.__fight.loading && w.__fight.frames > 3],
