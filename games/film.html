@@ -57,7 +57,7 @@ const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), op
 S.paint = (t, dt, voices = S.voices) => {
   const { shot: s, at } = cut.show(t, faces, look.lens), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[2]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
   for (const [id, one] of Object.entries(T)) faces[id] = { ...one.update(dt || 0.016, { mood: id === 'captain' ? 'neutral' : 'anger', ...(L?.[1] === id && v ? { talking: !over, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) } : {}) }) };
-  const none = s.black || s.screen, W = sign.width, H = sign.height, st = s.status; if (!none) story.draw(); $('view').style.visibility = none ? 'hidden' : '';
+  const none = s.black || s.screen, W = sign.width, H = sign.height, st = s.status; if (st && !s.screen) signs.ready({ h: H * 0.15, state: st }); if (!none) story.draw(); $('view').style.visibility = none ? 'hidden' : '';
   $('dark').style.opacity = s.black && !s.logo ? 1 : Math.max(s.open ? 1 - at / s.open : 0, s.close ? 1 - left / s.close : 0, 0); g.clearRect(0, 0, W, H);
   if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { turn: look.yaw * 0.8, x: W / 2, y: H * 0.42, r: H * (0.56 + 0.01 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.89, h: 0.085, k: k01(at / 0.2) }); }
   else if (st) signs.status(g, { x: H * 0.045, y: H * 0.045, h: H * 0.15, t, text: st.say, colour: signs[st.tone], state: st });

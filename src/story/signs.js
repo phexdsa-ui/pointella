@@ -4,6 +4,7 @@
 //     .plan(g, { x, y, r, t, state, small })              the mothership as a hologram (holo.js), r: half its width
 //         state: { spread (how far it is lost, 0 to 12, from the hangar on), way (the raiders: 0 at the breach, 1 at the core), core (there: 1), power (1, less: it flickers), noise (the hangar's side in amber), shield (0.66: open at the top) }
 //     .alert(g, { W, H, t, text, y, h, k })               the alarm across the whole picture, with rows of running dots
+//     .ready({ h, state })                                makes the small one's picture, before the film's own is drawn
 //     .status(g, { x, y, h, t, text, colour, state })     the small one in the corner: plan and one line
 import { createHolo, DOOR } from './holo.js';
 
@@ -39,6 +40,7 @@ export async function createSigns({ stage = null } = {}) {
       for (const side of [-1, 1]) for (let row = 0; row < 3; row++) { g.globalAlpha = old * k * (row === 1 ? 0.95 : 0.7); g.beginPath(); const run = (t * u * 9 * side) % (u * 6); for (let x = -u * 12; x < W + u * 12; x += u * 1.0) { const c = Math.round(x / u); if (((c % 6) + 6) % 6 < 3) dot(g, c * u + run + row * u * 0.8 * side, mid + side * (tall / 2 - u * (0.9 + (2 - row) * 0.95)), u * 0.34); } g.fill(); }
       g.globalAlpha = old * k * on; A.words(g, text, { x: W / 2, y: mid, h: high, colour: '#ffece8', glow: RED, t, k, pulse: 1 }); g.globalAlpha = old;
     },
+    ready: ({ h, state }) => { holo.ready({ r: h * 0.8, state }); }, // before the film's picture is drawn
     status(g, { x, y, h, t, text, colour = MINT, state }) {
       g.save(); g.font = `500 ${h * 0.3}px Fredoka`; const w = g.measureText(text).width; g.globalAlpha *= 0.72; g.fillStyle = NIGHT; g.beginPath(); g.roundRect(x, y, h * 2.32 + w, h, h / 2); g.fill(); g.globalAlpha /= 0.72; A.plan(g, { x: x + h * 0.9, y: y + h * 0.52, r: h * 0.8, t, state, small: true });
       g.fillStyle = colour; g.beginPath(); dot(g, x + h * 1.84, y + h / 2, h * 0.075); g.fill(); g.fillStyle = '#eaf0ff'; g.textBaseline = 'middle'; g.fillText(text, x + h * 2.0, y + h * 0.52); g.restore();

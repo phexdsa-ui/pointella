@@ -37,6 +37,7 @@ through them and it flies with them. Then the game's name.
   whole ship under its shield: "this mothership view from the interior designer. you can color it blue/red but seriously nicer"): that very model, `src/station/`,
   with its rooms, their names and the honeycomb shield, coloured anew in `src/story/holo.js`. Red is lost, the shield is torn where they came in (the hangar),
   white dots are the raiders on their way to the lift, where the core is. Full in the picture it is drawn live; the small one in the corner is a picture made once a state.
+  It is drawn in the film's own canvas before the film's picture, and never changes that canvas' size or pixels: a phone showed only half of it once.
 - **Numbers, not words, for the battle**: how many ships are left on each side, 301 against 423 down to 1 against 217.
 
 Choices made while building, for Phex to confirm: the story between the scenes, the one ship we stay with, that the crew loses, the lines (Marek's call, Rook's answers, Bärchen's shout), the
