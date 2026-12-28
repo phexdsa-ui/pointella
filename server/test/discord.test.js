@@ -113,7 +113,7 @@ async function withBot(options, work) {
   const status = () => { try { return JSON.parse(readFileSync(join(dir, 'status.json'), 'utf8')); } catch { return {}; } };
   const bots = [];
   const start = async (more = {}) => { const b = await startBot({ token: TOKEN, dir, layout: LAYOUT, news: NEWS, api: d.api, backoff: 20, log: () => {}, ...more }); bots.push(b); return b; };
-  try { await work({ d, dir, start, status }); } finally { bots.forEach((b) => b.stop()); d.stop(); rmSync(dir, { recursive: true }); }
+  try { await work({ d, dir, start, status }); } finally { await Promise.all(bots.map((b) => b.stop())); d.stop(); rmSync(dir, { recursive: true }); }
 }
 const ready = (status) => until('the server is set up', () => status().state === 'looking after the server');
 
@@ -243,9 +243,16 @@ test('a tap gives a role and takes it again, only one people may take', () => wi
 }));
 
 test('news: once each, ringing the News role, edited in place, gone when deleted by hand', () => withBot({}, async ({ d, start, status, dir }) => {
+  // cut off while it writes its log, it still knows that the server is set up: else the next news rings nobody
+  let known;
+  d.fail = (method, path) => {
+    if (method === 'POST' && path === `/channels/${d.channel('bot-log')?.id}/messages`) known ??= !!JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))[GUILD].settled;
+  };
   const one = await start();
   await ready(status);
-  one.stop();
+  await one.stop();
+  d.fail = null;
+  assert.equal(known, true);
   const two = { key: 'post-two', title: 'Two', text: 'Hello <#lms>' };
   let bot = await start({ news: [...NEWS, two] });
   await until('the second', () => d.posts('news').length === 2);
@@ -253,7 +260,7 @@ test('news: once each, ringing the News role, edited in place, gone when deleted
   assert.equal(m.content, `<@&${d.roles.find((r) => r.name === 'News').id}>`);
   assert.deepEqual(m.allowed_mentions, { roles: [d.roles.find((r) => r.name === 'News').id] });
   await bot.look(GUILD);
-  bot.stop();
+  await bot.stop();
 
   bot = await start({ news: [...NEWS, { ...two, text: 'Hello all' }] });
   await until('edited', () => d.posts('news')[1].embeds[0].description === 'Hello all');
@@ -261,7 +268,7 @@ test('news: once each, ringing the News role, edited in place, gone when deleted
   d.posts('news').pop();
   await bot.look(GUILD); await bot.look(GUILD);
   assert.equal(d.posts('news').length, 1);
-  bot.stop();
+  await bot.stop();
 
   // what it remembers is lost: it finds its things by name and posts nothing twice
   rmSync(join(dir, 'state.json'));
@@ -346,5 +353,5 @@ test('the deploy: the script parses, the server is the game\'s, the service keep
     await until(`the bot is on ${err}`, () => { try { return /looking after/.test(readFileSync(join(home, 'discord/data/status.json'), 'utf8')); } catch { return false; } });
     assert.match(d.posts('news')[0].embeds[0].title, /Last Man Standing/);
     assert.equal(await new Promise((r) => run('wrong').on('exit', r)), 78, 'a wrong token: stays off');
-  } finally { p.kill(); d.stop(); rmSync(home, { recursive: true, force: true }); }
+  } finally { const gone = new Promise((r) => p.on('exit', r)); if (p.exitCode === null && p.kill()) await gone; d.stop(); rmSync(home, { recursive: true, force: true }); }
 });
