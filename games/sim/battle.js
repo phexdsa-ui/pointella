@@ -9,7 +9,7 @@
 //   apart(sides)               each side its own colour: one that has an earlier side's gets a free one
 //   MIXES                      what a side's fleets are made of: { id, name, icon, of: { dart, lance, ward } } shares
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
-//   HP, HP_MAX                 how many times the game's hit points a ship can have here: the slider's fixed points, and its end
+//   HP, HP_MAX, HP_FIRST       how many times the game's hit points a ship can have here: the slider's fixed points, its end, and what it starts with
 //   MATHS                      by which rules it is fought: 'today' the game's own, 'pools' the test for large battles (pools.js)
 //   CREWS                      how many ships a fleet has, by its type: 'even' 20 of each as in the game, 'size' many Darts and few Wards
 //   shipsOf(side, crew)        all its ships
@@ -38,7 +38,7 @@ export function mixed(n, { of }) {   // what does not divide goes to the first
   for (const t of TYPE_IDS) if (left > 0 && of[t]) { out[t]++; left--; }
   return out;
 }
-export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
+export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30, HP_FIRST = 3;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
 export const MATHS = Object.freeze(['today', 'pools']);
 // Phex, 2026-12-27: "some ratio between [Wards], lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically
 // less, basically setting the numbers of the darts higher and reducing the hit points based on it". So many ships stand for one of the
@@ -105,7 +105,8 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'e
   g.events.length = 0;
   const fight = fightsOf(g)[0];
   // in the game fleets come one after the other, so their effects are never in step; without this equal sides always draw
-  const last = new Map(), out = new Set();
+  const last = new Map(), out = new Set(), deeds = new Map();   // deeds: ships each fleet beat; by the pools those of who is still in it are asked for at the end
+  g.onKill = (f, n) => deeds.set(f, (deeds.get(f) ?? 0) + n);
   for (const f of own.flat()) { f.fx = roll() * 4; }
   // a beaten fleet docks and fills up again: what it came out with is what counts
   const cost = createCost(), pools = maths === 'pools' ? poolFight(g, own, { hp, roll }) : null;
@@ -147,6 +148,13 @@ export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'e
   };
   const whole = own.map((list) => list.reduce((a, f) => a + g.capOf(f.type), 0));
   const tally = (i) => { const sum = (list) => list.reduce((a, f) => a + (last.get(f) ?? f.ships), 0), survivors = sum(own[i].filter((f) => !last.has(f))), retreated = before[i] + sum(own[i].filter((f) => last.has(f))); return { survivors, retreated, lost: whole[i] - survivors - retreated }; };
+  // The most valuable one of a side (Phex, 2026-12-28: "maybe we will adding a MVP badge to the most heroic ships owner"): of its fleets that
+  // are left the one that beat the most ships. By the pools a fleet's share of what its pool shot down
+  const did = (f) => (deeds.get(f) ?? 0) + (pools?.pools.look(f.id)?.kills ?? 0);
+  function best(i) {
+    const left = own[i].filter((f) => !last.has(f) && f.ships > 0); if (!left.length) return null;
+    const f = left.reduce((a, q) => (did(q) > did(a) || (did(q) === did(a) && q.ships > a.ships) ? q : a)); return { hero: f.id, pid: f.owner, flag: f.flag, ships: Math.round(did(f)), fleets: left.map((q) => q.id) };
+  }
   const me = own[0][0].owner, mine = () => g.P(me).fleets.filter((f) => own[0].includes(f)).map((f) => ({ f, ships: last.get(f) ?? f.ships, all: g.capOf(f.type), out: out.has(f), away: last.has(f) && !out.has(f) }));
-  return { g, step, mine, key: fight?.key ?? null, me, late, join: (level = 0) => enter(g.P(me), level), leave: () => exit(g.P(me)), get came() { return came; }, get went() { return went; }, sides, fleets: own, maths, crew, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => whole[i] };
+  return { g, step, mine, best, beat: did, key: fight?.key ?? null, me, late, join: (level = 0) => enter(g.P(me), level), leave: () => exit(g.P(me)), get came() { return came; }, get went() { return went; }, sides, fleets: own, maths, crew, pools, cost, tally, left: (i) => { const t = tally(i); return t.survivors + t.retreated; }, of: (i) => whole[i] };
 }

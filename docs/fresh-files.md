@@ -58,4 +58,6 @@ after a build; the pill covers that, and no new and old files mix any more.
   template that ends in `.js`, so the stamp finds it. A path built some other
   way is loaded unstamped; never load the same file both ways in one page
   (it would run twice).
+- A file that adds something to the page as it loads looks first whether it is there. In the minutes after a new build a page still kept from the
+  old one asks for its files by the old number, gets the new ones, and those ask for theirs by the new number: a file both ask for runs twice.
 - Checks: `tests/test-fresh.html`.

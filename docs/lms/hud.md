@@ -13,6 +13,7 @@ part with its own files and its own test.
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
 | 🏗 page | `games/lms/built-view.js` full screen over the HUD ([below](#pages-from-your-frame-full-screen-with-a-title)) |
 | Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` camera disc shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
+| System card | `.gal-board` (`galaxy-view.js`): the picked system on the galaxy map; the map itself keeps clear of every part ([galaxy.md](galaxy.md), "The tactical map") |
 | Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. From the fourth camera disc on, a phone on its side shows them in two columns |
 | 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) right of the camera discs, under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
 | Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `ui.js`), ⌂ ⚡ All in a row under its left end ([rift-breach.md](rift-breach.md)) |
@@ -65,7 +66,7 @@ type under it). Every icon disc of the HUD has one short word under it: the skil
 disc: it dims and hides with it, and a tap on it is a tap on the disc.
 
 - **Choices** made while building, for Phex to confirm: the words themselves; the 🌌 disc says where it goes
-  ("Galaxy", "System" on the galaxy map); the arcs and columns are a little wider apart to make room.
+  ("Galaxy", "System" on the galaxy map, whose fifth skill, Grid, says what is drawn: "Grid", "Sectors", "Stars"); the arcs and columns are a little wider apart to make room.
 - **Without words**: the counters (Phex: "no texts", [economy.md](economy.md)), the fleets (their number is
   there; no room for a word on a phone on its side) and the build ring (costs stand there; a tap says the name).
 - Each word is a HUD part (`label` in `HUD_PARTS`), so the sweep checks it against all the others, and the

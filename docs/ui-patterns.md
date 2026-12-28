@@ -121,8 +121,8 @@ Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `
 **Many options for one thing** (Phex on rows of keys under a picture: "that button stufd is horrible"): not rows of keys, but a ring round the thing,
 a shelf of pictures for what can be added, and a plan for what is there. That is **a workshop**, below.
 
-**A workshop** (`ui/workshop.css` on `viewer.css`, `ui/workshop.js`): one thing has the whole screen; the [Ship designer](ship-designer.md) and
-the [Character designer](designer.md) and the [Interior designer](interior-designer.md) are built so, and the next tool starts from them.
+**A workshop** (`ui/workshop.css` on `viewer.css`, `ui/workshop.js`): one thing has the whole screen; the [Ship designer](ship-designer.md),
+the [Character designer](designer.md), the [Interior designer](interior-designer.md), the [System designer](system-designer.md) and the [scene editor](story-scene.md) (its ring stands round the speaker of a line) are built so, the [Galaxy designer](galaxy-designer.md) too (its ring stands round a system or a region's card), and the next tool starts from them.
 
 | Piece | What it is | From |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ the [Character designer](designer.md) and the [Interior designer](interior-desig
 | Colours | A field of dots to slide a finger over, and Strength | `createColours()` |
 | Plan | A card for every part with a picture and its state, a line of dots to where it sits; free places are cards too | `tile('card', …)`, `cardLine()` |
 
-A new option goes on one of these, never in a row of keys. `tests/test-viewers.html` checks each view and each ring on six sizes.
+A new option goes on one of these, never in a row of keys. `tests/test-viewers-tools.html` checks each view and each ring on six sizes.
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
@@ -183,13 +183,20 @@ Now nothing is placed by hand:
   `dressKeys(root)`. `lit(el, on)` shows a key as on.
 - The canvas takes its size from `onStage(el, size)`, never from the window.
 - Words over the picture go in one column, `.vw-over`.
-- How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input (the Face tool).
-- Add the page to the list in `tests/test-viewers.html`: it measures every
+- How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input. In a workshop it is the ring's dial (below).
+- Add the page to the list in `tests/test-viewers.html` (a tool: `tests/test-viewers-tools.html`): it measures every
   control at six sizes (small phone to desktop, and a phone on its side): none
   on another, none cut off, none off the screen, big enough to tap.
 
 The story scene keeps its own full-screen layout, with the same keys, and is in
 that test too.
+
+### 8b. A level track (`ui/level-track.js`, styles in `ui/workshop.css`)
+
+For levels, in place of a slider (Phex 2026-12-28: "that bar doesnt look really LMS"): the number in a ring of dots like the game's
+[counters](lms/hud.md), under it one stop a level on a gentle arc. What is reached is lit; over a stop hangs a picture of what opens there.
+No panel behind it. The page's own `<input type="range">` stays over the stops, see-through and 60 px high, so a finger, keys and a screen reader
+all work. First used in the [Interior designer](interior-designer.md). The look is a choice made while building.
 
 ### 9. Full screen
 
@@ -197,7 +204,7 @@ A standard feature of every page (Phex 2026-12-27: "full screen should be a stan
 fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
 our apps (full screen already) or where the browser has none. Where it sits (**choices**):
 
-- A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too.
+- A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too. It looks whether one is there first: right after a new build an old page can run the file twice ([fresh-files.md](fresh-files.md)), and Phex saw two keys.
 - A mini-game: in the game bar and on the card between games (`games/kit.js`); the bar's key goes where a small phone has no room for it beside the stats. The dice table: in its header.
 - A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
 - The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page

@@ -12,12 +12,13 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import { PX, TILE, TAU, clamp, mix, step, random, hash, norm, Mesh, geodeShip, sphereShip, lanceShip, ringShip, shiftShip, pierceShip, guardShip, jamShip, burstShip } from '../../src/ships/parts/shapes.js';
-import { assemble, tidyShip } from '../../src/ships/parts/parts.js';
+import { assemble } from '../../src/ships/parts/parts.js';
+import { readShip } from '../../src/ships/parts/file.js';
 import { AREAS, areaAt, linear, srgb, tint } from '../../src/ships/parts/paint.js';
 
 const args = process.argv.slice(2), option = (name) => { const at = args.indexOf(name); return at >= 0 ? args.splice(at, 2)[1] ?? '' : null; }, NM = option('--modules'), FILE = option('--design');
 const [OUT, ...PICK] = args;
-const DESIGN = FILE ? tidyShip(JSON.parse(fs.readFileSync(FILE, 'utf8'))) : null;
+const DESIGN = FILE ? readShip(fs.readFileSync(FILE, 'utf8')).ship ?? null : null;
 if (FILE !== null && (!DESIGN || PICK.length !== 1 || !/^[a-z0-9-]+$/.test(PICK[0]))) { console.error('--design takes one ship\'s file and one ship id (a-z, 0-9, -)'); process.exit(1); }
 if (!NM || !OUT) { console.error('usage: node tools/model-kit/spheres.mjs --modules <node_modules> <out folder> [<ship id> ...]'); process.exit(1); }
 const load = async (name) => { const x = await import(pathToFileURL(createRequire(join(NM, 'x.js')).resolve(name))); return name === 'sharp' ? x.default : x; };

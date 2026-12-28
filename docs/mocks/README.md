@@ -98,6 +98,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 - [start-screen.jpg](lms/start-screen.jpg): the start screen of 2026-12-23 as built (a screenshot): Chill,
   Breach, How to play, and Play going into the galaxy;
+- [google-account.jpg](lms/google-account.jpg): the account page of 2026-12-28, A (players as cards: Phex's pick, built) and B (one
+  large key) ([../lms/google.md](../lms/google.md)).
 - [motherships.jpg](lms/motherships.jpg): lit dot spheres per team look,
   Frost shield, Ember beaten.
 - [fleets.jpg](lms/fleets.jpg): Darts / Lances / Wards and their effects;
@@ -165,5 +167,25 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
 - [fight-rings.jpg](lms/fight-rings.jpg): the top of the 3D fight, a ring for each side with its types left, three ways
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
+- [win-screen.jpg](lms/win-screen.jpg): how a won battle ends in the simulator, A victory flight, B parade, C the hero
+  ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked A ending in C. Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
+
+## Station
+
+- [looks.jpg](station/looks.jpg): three looks for a station's inside, A black glass, B dark metal, C a hologram
+- [levels.jpg](station/levels.jpg): the ship at each of its fifteen levels, closed rooms grey. Taken
+- [shield.jpg](station/shield.jpg): three shields growing: A honeycomb, B woven light, C poured from the top. Taken: A
+- [room-names.jpg](station/room-names.jpg): the rooms' names on the whole ship: A holo signs, B written in the deck, C signs only; then signs round the lift with curved or straight names. Taken: curved names, each room's holo sign beside it
+  ([../interior-designer.md](../interior-designer.md), "The look"). A with the dots of C. Built.
+
+## Story
+
+- [grimm-blender.jpg](story/grimm-blender.jpg): a picture of the storyboard "Nothing personal", made in Blender: Grimm close up, Echo and Viktor behind him.
+  The goal of the live shot ([../story-scene.md](../story-scene.md), "A shot like the film's"), which lays it over its own picture to compare.
+
+## Systems
+
+- [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
+  C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.

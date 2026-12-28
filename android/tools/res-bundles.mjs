@@ -13,11 +13,6 @@
 import { GAME_APPS } from './game-apps.mjs';
 
 export const BUNDLES = {
-  app: [
-    { id: 'voice-filter', title: 'the voice filter', files: ['models/vocals.onnx'] },
-    { id: 'face-tracking', title: 'the face tracking', files: ['mediapipe/**/*.wasm', 'mediapipe/*.task'] },
-    { id: 'songs', title: '', each: true, files: ['media/library/*.mp3'] },
-  ],
   lms: [
     // the Hangar's commander: only what is looked at (those the opening does not have, and the gear)
     { id: 'commander', title: '', each: true, files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png', ...['delinda', 'polar-bear', 'green-man', 'doge'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },

@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: scene editor test</title>
+<!--
+  The scene editor (games/scene-editor.html, docs/story-scene.md) and what a scene is (src/story/script.js): every kind of scene the
+  generator makes comes through whole and clean, the check, the file, what an AI gets and gives back; then with simulated touches a
+  line is written, moved, given a mood and a speaker, people and ships are changed, it plays, and Undo.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 0; right: 0; width: 370px; height: 740px; border: 0; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="scene editor"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { LIMITS, MODES, MOODS, briefFor, changeMode, checkScene, readScene, sceneFile, takeBack, tidyScene } from '../src/story/script.js';
+import { makeScene } from '../src/story/scene.js';
+import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage');
+const W = () => frame.contentWindow, s = () => W().__editor, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q), P = () => $('view').contentWindow.__scene;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEEP = 'pointella.scene-editor', BOSSES = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name }));
+const make = (mode, seed = 3) => tidyScene(makeScene({ seed, mode, cast: ['mechanic', 'warrior'], ships: ['dart', 'raider'], bosses: BOSSES, teams: SHIP_TEAMS.map((x) => x.id), fleet: ['cruiser', 'destroyer', 'destroyer', 'dart', 'dart', 'dart', 'dart', 'dart'] }), { bosses: BOSSES });
+const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/scene-editor.html?px=0.5&full=0&voice=0&${query}`; await until(() => s()?.ready || s()?.error, 120000); await wait(200); return !!s()?.ready && !s().error; };
+const lines = () => s().scene.lines, row = (i) => one(`[data-line="${i}"]`), words = (i) => row(i).querySelector('textarea'), ready = () => until(() => s().ready, 90000);
+const type = (i, text) => { const a = words(i); a.focus(); a.value = text; a.dispatchEvent(new (W().Event)('input')); a.dispatchEvent(new (W().Event)('change')); };
+const tool = async (i, id) => { if (!s().ring || s().sel !== i) await tap(row(i).querySelector('.who')); await wait(80); await tap(one(`[data-tool="${id}"]`)); await wait(60); };
+const home = async () => { if (s().tab !== 'script') await tap($('menu')); };
+try {
+  section('what a scene is');
+  for (const mode of Object.keys(MODES)) { const S = make(mode), back = readScene(JSON.stringify(sceneFile(S, { title: 'One', seed: 3 })), { bosses: BOSSES }); check(`${MODES[mode][0]}: what the generator makes is a scene, clean, and comes back from its file the same`, !!S && !checkScene(S).length && same(back.scene, S) && back.file.kind === 'pointella-scene' && back.file.base.seed === 3, JSON.stringify([checkScene(S ?? { lines: [] }), back.error])); }
+  for (const from of Object.keys(MODES)) for (const to of Object.keys(MODES)) if (from !== to) { const a = make(from), b = changeMode(a, make(to, 9)); if (!(b.mode === to && b.left === a.left && same(b.lines.map((l) => l.text), a.lines.map((l) => l.text)) && b.lines.every((l) => (l.at !== undefined) === (to === 'story')))) check(`${from} to ${to}`, false, JSON.stringify(b).slice(0, 200)); }
+  check('another kind of scene: people and words stay', true);
+  { const S = make('flyby'), L = (...x) => ({ ...S, lines: x }), what = (x) => checkScene(tidyScene(x)).map((f) => f.what).join(' | ');
+    check('the check: nobody says anything', what(L()).includes('Nobody')); check('... a line with no words', what(L({ side: 'left', text: ' ' }, { side: 'right', text: 'x' })).includes('Line 1 has no words'));
+    check('... a long one', what(L({ side: 'left', text: 'a '.repeat(80) })).includes('Line 1 is long')); check('... somebody who never talks', what(L({ side: 'left', text: 'One.' }, { side: 'left', text: 'Two.' })).includes('never says a word')); check('... a new line has no voice yet', what(L({ side: 'left', text: 'Brand new words.' }, S.lines.find((l) => l.side === 'right'))).includes('Line 1 has no voice yet'));
+    check('... one person on both sides', what({ ...S, right: S.left }).includes('talks to themselves')); const B = make('story'); B.lines[1].at = B.lines[0].at + 0.1; check('... in a battle, a line that comes too soon', what(B).includes('Line 2 comes before line 1 is said'), what(B)); }
+  { const T = tidyScene({ ...make('flyby'), lines: [{ side: 'up', text: '<b>Hi</b>\nyou', mood: 'silly', by: 'x', at: 3 }, null], ships: [{ ship: 'nope' }, { ship: 'dart', depth: 9 }] }); check('only what can be played is kept', same(T.lines, [{ side: 'left', text: 'Hi you' }]) && T.ships.length === 1 && T.ships[0].depth === 1, JSON.stringify(T)); }
+  check('no scene, somebody unknown, another file: refused', !tidyScene({}) && !tidyScene({ ...make('flyby'), left: 'nobody' }) && readScene('{"kind":"pointella-ship","form":1,"ship":{}}').error && readScene('hello').error);
+  { const f = sceneFile(make('story'), { title: 'One' }), b = briefFor(f); check('what an AI gets: who they are, the moods, our rules, the battle\'s clock and the whole file', b.includes(RIGGED[f.scene.left].title) && MOODS.every((m) => b.includes(m)) && b.includes('"by": "ai"') && b.includes('flee 35') && b.includes(JSON.stringify(f.scene.lines[3].text)) && !b.includes('[object') && !b.includes('{n}'), b.slice(0, 600)); check('its answer opens with words and a code fence round it', readScene(`Here you go:\n\`\`\`json\n${JSON.stringify(f)}\n\`\`\`\nHave fun!`).scene?.lines.length === 12); }
+  { const a = [{ side: 'left', text: 'A' }], b = [{ side: 'left', text: 'B', by: 'ai' }, { side: 'right', text: 'C', by: 'ai' }]; check('an AI\'s line not wanted: as it was before, or gone', takeBack(b, 0, a)[0].text === 'A' && takeBack(b, 1, a).length === 1); }
+
+  section('the script');
+  localStorage.removeItem(KEEP); check('it opens with a scene from the generator', await open('mode=flyby&seed=3') && lines().length === 6 && d().querySelectorAll('.line').length === 6 && P().scene.lines.length === 6, s()?.error);
+  await tap(one('#view')); type(0, 'Something moves out there.'); check('new words are in the scene, marked as a person\'s', lines()[0].text === 'Something moves out there.' && lines()[0].by === 'person' && P().scene.lines[0].text === lines()[0].text); check('... the line says it has no voice yet', row(0).textContent.includes('no voice yet') && $('sum').textContent.includes('1 to look at'), row(0).textContent);
+  { const n = lines().length; await tap($('add')); check('Add a line: the other one answers, ready to type', lines().length === n + 1 && lines()[n].side !== lines()[n - 1].side && d().activeElement === words(n)); type(n, 'Then we go.'); words(n).dispatchEvent(new (W().KeyboardEvent)('keydown', { key: 'Enter', bubbles: true, cancelable: true })); check('Enter: the next line', lines().length === n + 2 && d().activeElement === words(n + 1)); words(n + 1).dispatchEvent(new (W().KeyboardEvent)('keydown', { key: 'Backspace', bubbles: true, cancelable: true })); check('Backspace in an empty line takes it out', lines().length === n + 1); }
+  { const a = lines()[1].text, b = lines()[2].text; await tap(row(1).querySelector('.who')); await wait(100); check('tap a face: the tools stand round it', s().ring === 'tools' && !$('ring').hidden && d().querySelectorAll('#ring .pt-disc').length === 6); await tool(1, 'down'); check('Later: it changes places with the next', lines()[2].text === a && lines()[1].text === b && s().sel === 2); await tool(2, 'up'); check('Earlier: back again', lines()[1].text === a); }
+  { const w = lines()[1].side; await tool(1, 'side'); check('Other one: the other says it', lines()[1].side !== w && row(1).classList.contains(lines()[1].side)); await tap($('undo')); check('Undo', lines()[1].side === w); }
+  { await tool(1, 'mood'); check('Mood: the shelf of moods', s().tab === 'mood' && $('moods').children.length === MOODS.length); await tap(one('#moods [data-mood="anger"]')); check('a mood is picked, and the line is said in it', lines()[1].mood === 'anger' && P().scene.lines[1].mood === 'anger' && await until(() => P().line === 1, 3000)); await home(); }
+  { const n = lines().length, x = lines()[2].text; await tool(2, 'remove'); check('Take out', lines().length === n - 1 && lines()[2].text !== x); await tap($('undo')); check('Undo brings it back', lines()[2].text === x); }
+
+  section('it plays');
+  await tap($('run')); check('Play: from the first line on', await until(() => P().line === 1, 30000) && s().playing && row(1).classList.contains('now')); await tap($('run')); { const at = P().line; await wait(2600); check('Stop: it stands', !s().playing && P().line === at); }
+  await tool(lines().length - 1, 'play'); check('Play here: from that line; after the last it ends', s().playing && P().line === lines().length - 1 && await until(() => !s().playing, 20000));
+
+  section('people and ships');
+  { const was = s().scene.right; await tap($('toPeople')); await tap(one('#sides [data-side="right"]')); await tap(one('#cast [data-who="mechanic"]')); await ready(); check('another person sits down, with the same words', s().scene.right === 'mechanic' && P().people.right.who === 'mechanic' && P().people.right.frames >= 0 && lines()[0].text === 'Something moves out there.', was); await home(); }
+  { const n = s().scene.ships.length; await tap($('toShips')); await tap(one('#fleets [data-fleet="terran"]')); await tap(one('#kit [data-ship="dart"]')); await ready(); check('a ship from the shelf joins', s().scene.ships.length === n + 1 && P().flights.length === n + 1 && s().scene.ships[n].ship === 'dart'); check('its picture is drawn', await until(() => { const c = one('#kit [data-ship="dart"] canvas'); return c.width === 184; }, 9000));
+    await tap(one(`[data-flight="${n}"]`)); check('tap it: how it flies', !$('fly').hidden && !$('one').hidden); const h = one('[data-fly="height"]'); h.value = 0.9; h.dispatchEvent(new (W().Event)('input')); h.dispatchEvent(new (W().Event)('change')); check('its height moves in the picture at once', s().scene.ships[n].height === 0.9 && P().flights[n].f.height === 0.9);
+    await tap(one('#kit [data-ship="mothership"]')); await ready(); check('another one takes its place', s().scene.ships[n].ship === 'mothership' && s().scene.ships.length === n + 1 && s().scene.ships[n].height === 0.9); await tap($('off')); await ready(); check('Take out', s().scene.ships.length === n); await home(); }
+
+  section('kept, saved, and an AI\'s lines');
+  await tap($('menu')); { const n = $('title'); n.value = 'First light'; n.dispatchEvent(new (W().Event)('change')); $('about').value = 'They wait.'; $('about').dispatchEvent(new (W().Event)('change')); } check('its name and its story', $('name').textContent === 'First light' && JSON.parse(s().text()).story === 'They wait.');
+  W().HTMLAnchorElement.prototype.click = function () { s().down = this.download; }; await tap($('save')); check('Save gives the file', s().down === `${s().file.id}-scene.json` && same(readScene(s().saved).scene, s().scene), s().down);
+  { let got = null, give = ''; Object.defineProperty(W().navigator, 'clipboard', { value: { writeText: async (x) => { got = x; }, readText: async () => give }, configurable: true }); await tap($('brief')); await wait(50); check('Copy for AI: our rules and the scene', got?.includes('Our rules') && got.includes('First light'));
+    const f = JSON.parse(s().text()), old = lines()[1].text, n = lines().length; f.scene.lines[1] = { ...f.scene.lines[1], text: 'Better words.', by: 'ai' }; f.scene.lines.push({ side: 'left', text: 'And one more.', by: 'ai' }); give = `Sure:\n${JSON.stringify(f)}`; await tap($('paste')); await wait(100);
+    check('Paste: its lines are in, marked', s().tab === 'script' && lines().length === n + 1 && row(1).textContent.includes('AI') && $('tip').textContent.startsWith('2 lines from an AI'), $('tip').textContent); await tool(1, 'back'); check('Not this: the old words are back', lines()[1].text === old && lines().length === n + 1); await tool(n, 'keep'); check('Keep: it is yours', lines()[n].by === 'person' && !row(n).textContent.includes('AI'));
+    give = 'no scene'; await tap($('menu')); await tap($('paste')); await wait(50); check('something else pasted is refused', $('tip').classList.contains('bad') && lines().length === n + 1); await home(); }
+  const mine = JSON.stringify(s().scene); check('opened anew: it is still there', await open('') && JSON.stringify(s().scene) === mine && $('name').textContent === 'First light');
+
+  section('a battle story');
+  await tap($('toKind')); await tap(one('[data-mode="story"]')); await ready(); check('the same words, now each at its moment', s().scene.mode === 'story' && lines()[0].text === 'Something moves out there.' && lines().every((l, i) => l.at > (lines()[i - 1]?.at ?? 0)) && !$('teams').hidden && P().flights.length === 16, s().error); await home();
+  { await tap(row(1).querySelector('.who')); await wait(100); const D = $('dial').getBoundingClientRect(), x = D.left + D.width / 2, y = D.top + D.height / 2, send = (type, a) => $('dial').dispatchEvent(new (W().PointerEvent)(type, { pointerId: 4, clientX: x + Math.sin(a) * 60, clientY: y - Math.cos(a) * 60, bubbles: true })); const w = lines()[1].text; send('pointerdown', 0); send('pointerup', 0); check('the dial: when it comes', lines().find((l) => l.text === w).at === 23 && lines().every((l, i) => l.at >= (lines()[i - 1]?.at ?? 0)), JSON.stringify(lines().map((l) => l.at))); }
+  await tool(3, 'play'); check('Play here goes to that moment of the battle', s().playing && P().story.t >= lines()[3].at - 0.1 && P().line === 3, `${P().story.t} ${lines()[3].at}`); await tap($('run'));
+  { const e = [...frameErrors(frame), ...frameErrors($('view'))]; check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+restore(); t.done();
+</script>

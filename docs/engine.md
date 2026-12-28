@@ -18,6 +18,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom (and move the picture, where the page says how: `onSlide`), the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
+| `film.js` | the film look: soft behind the focus, glow, developed like film ("The film look") | new |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
 | `version.js` | the engine's version | new |
 
@@ -34,7 +35,8 @@ tools build on it, never the other way round.
 
 A page says which frames count, `view.judge(gap)`: not while loading, in a menu or in slow motion. A phone that stays under 45
 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
-screen (`least`). `?px=` on a page keeps them fixed.
+screen (`least`). `?px=` on a page keeps them fixed. A new size empties the canvas, so the stage draws its last scene again at once:
+no empty frame flashes up.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
@@ -62,10 +64,55 @@ goes is the page's (`nearest`, `farthest`). The ships, monsters and buildings pa
 and ship designers build on it too. `low` and `high` limit the tilt, `onZoom` tells where the fingers are: the characters page (Phex 2026-12-27: "that view
 has no zoom function") keeps what is between them in its place, so a pinch on the face goes to the face.
 
+## Moving over a map
+
+`const view = createMapView(canvas, { reach })` (`src/engine/map-view.js`), then every frame `view.place(cam, size, { dt })` and the world at minus `view.seen`: a flat world moved
+like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
+`view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. The System designer uses it; the fights still have their own, which also follow fleets.
+
 ## Light
 
 `light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
 A page with a mood of its own (Brawl, Gate Racer) keeps its own lights.
+
+## Glow and a mirror floor
+
+For a dark scene that shines (first the [Interior designer](interior-designer.md)); a page takes them or not.
+
+- `createGlow(stage)` in `src/engine/glow.js`: what is brighter than `from` spreads softly. `glow.draw()` in place of `stage.draw()`.
+- `createMirror(stage, { height, part })` in `src/engine/mirror.js`: the scene seen from under a flat floor, at half the size, as a picture the
+  floor's own material reads (`uniforms`). It draws the scene a second time: only where it is seen near, else `mirror.off()`.
+
+## The film look
+
+For a scene that should look filmed (first the pirates' live shot, [story-scene.md](story-scene.md), "A shot like the film's"): `createFilm(stage, { focus, ... })` in
+`src/engine/film.js`, then `film.draw()` in place of `stage.draw()`. What lies behind the focus goes soft, with lamps as discs of light; bright things glow; highlights roll off
+and lose colour, corners darken, a little grain. The options are at the top of the file. Not together with `createGlow`: it has its own glow, which picks light softly from all pixels.
+
+- Soft picture and glow are worked out at half the size and less: 15 small steps a frame. The scene itself is drawn once.
+- Only what is behind the focus goes soft, not what is in front of it.
+- A page calls `stage.judge` before it draws, and draws in `onSize`: a new size empties the canvas, and `stage` cannot draw a film by itself.
+- A material that writes colours as the eye sees them (the mouth's inside in `src/chars/face-rig.js`) shines in a picture of light: turn them into light first (`seen()` there).
+
+## Nothing flickers
+
+Phex, 2026-12-28, on the Interior designer's whole ship: "the central view is flickering". Three faults, and what a page does about each:
+
+- **Surfaces that take turns in front.** From 200 away with the near plane at 0.1, things less than 0.03 apart have no fixed order.
+  `clearNear(cam, round)` in `orbit.js`, after the camera is placed: all there is lies within `round` of the middle, so the near plane moves up to it.
+  Lines and dots on a surface: the surface's material gets `polygonOffset`.
+- **A glow that flashes.** The library's own pass looked at one spot in every 4 x 4 pixels, and took its light whole or not at all. `glow.js` has its own
+  now: all 16 count, one very bright pixel only a little, and light comes in softly.
+- **Patterns finer than a pixel.** A shader's dots or seams grow fewer or fainter with `fwidth` before they get that small (`deck()` in `src/station/view.js`).
+
+To look for flicker, turn the view by a hair a frame and compare the light in small blocks over three frames: moving things change evenly, flicker jumps
+(`tests/test-interior-designer.html`, "a picture that does not flicker").
+
+## Worlds
+
+`worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every
+dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
+What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer and the System designer use it.
 
 ## Loading
 
@@ -109,10 +156,14 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Face tool | on it. The face is drawn only when something changed; the points' canvas is as sharp as the picture. Only Moods, where it moves, counts for the speed control |
 | Character designer ([designer.md](designer.md)) | on it since its first day, with `createOrbit`. Its check of all moves does not count for the speed control |
 | Ship designer ([ship-designer.md](ship-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
+| Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) | on it since its first day. Dots moved on the graphics card; in Realistic and Neon a sky baked into a cube, and suns and planets as balls worked out in the shader, one draw call; Tactical is one small picture of who has which piece, its borders worked out in the shader |
 | Interior designer ([interior-designer.md](interior-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
+| System designer ([system-designer.md](system-designer.md)) | on it since its first day, with `createMapView` since 2026-12-28. The whole system is seven draw calls |
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
+| The pirates' intro ([intro.md](intro.md)) | on it since its first day, with `createFilm` and `createSurroundings`; two sets on one stage |
+| The pirates' live shot ([story-scene.md](story-scene.md)) | on it since its first day, with `createFilm` and `createSurroundings` |
 | Story scene | on it: the ships' view runs the frames, the two people's views follow its pixels. The scene stands still while the memory is gone |
 | The opening (`games/lms/opening-3d.js`) | on it, drawn by the opening's own frames. While the memory is gone it goes on with the flat ships, as on a phone without WebGL2 |
 | Dice table | on it, with its still pictures and the workshop's die as views of their own. The table draws only when something moves; only rolling dice count for the speed control. Dice in the air wait while the memory is gone |

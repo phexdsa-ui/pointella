@@ -53,10 +53,15 @@ export const RIGGED = {
   grimm: { title: 'Grimm', made: 'Rodin', guest: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
   warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
+// who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
+// (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
+// SMALL_TOO: a small model as well, but not of the crew: the pirates, seen from some way off in the live shot (src/story/pirates.js) and the intro (src/story/intro/).
+export const SMALL = ['captain', 'mechanic', 'raider', 'femme-fatale', 'warrior', 'delinda', 'punk-man', 'punk-woman', 'polar-bear', 'doge'];
+export const SMALL_TOO = ['echo', 'viktor', 'grimm', 'rivet'];
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
 export const filesOf = (id, base = '../') => {
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
-  return { texture: R.texture && `${m}/${R.texture}`, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
+  return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };

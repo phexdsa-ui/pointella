@@ -19,9 +19,16 @@ export const PAGES = [
   { id: 'face', calls: 2, triangles: 340, points: 0, sent: 4.1, memory: 59, code: 0.9 },
   { id: 'designer', calls: 8, triangles: 371, points: 6.7, sent: 6.4, memory: 46, code: 1.4 },
   { id: 'shipyard', calls: 20, triangles: 31, points: 26.1, sent: 0, memory: 28, code: 0.6 },
-  { id: 'interior', calls: 171, triangles: 115, points: 96.8, sent: 0, memory: 14, code: 1.5 },
+  { id: 'galaxy', calls: 11, triangles: 0, points: 61, sent: 0, memory: 2, code: 0.4 }, // the sky, the mist, distant galaxies and what lies in the void are six calls more
+  { id: 'galaxy-real', calls: 13, triangles: 2, points: 41.9, sent: 24, memory: 15, code: 0.8 }, // close, in Realistic: the baked sky (12 MB), and where the planets are, sent as they go round
+  { id: 'galaxy-neon', calls: 16, triangles: 3, points: 43, sent: 24, memory: 15, code: 0.8 }, // the same in Neon: the floor, and the stars, suns and planets once more in it
+  { id: 'galaxy-tact', calls: 11, triangles: 1, points: 17, sent: 1, memory: 13, code: 1 }, // the tactical map in an island: two boards of slabs over the baked sky
+  { id: 'interior', calls: 212, triangles: 384, points: 62.9, sent: 57.1, memory: 79, code: 4.7 }, // with its crew of ten (test-station-crew.html)
+  { id: 'systems', calls: 6, triangles: 82, points: 6.2, sent: 0, memory: 2, code: 1 },
   { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
   { id: 'scene', calls: 7, triangles: 688, points: 59.4, sent: 0, memory: 175, code: 1.8 },
+  { id: 'pirates', calls: 24, triangles: 705, points: 0.1, sent: 12.4, memory: 107, code: 1.5 }, // Grimm twice, once for his own shadow; what the film look draws into
+  { id: 'intro', calls: 42, triangles: 735, points: 0.3, sent: 29.3, memory: 227, code: 3.3 }, // the pirates' story in its fight: two whole characters, four small ones, the hall; the station, the planet and the ships of its other chapters are in memory too
   { id: 'dice', calls: 74, triangles: 12, points: 0, sent: 44.8, memory: 32, code: 2.7 },
 ];

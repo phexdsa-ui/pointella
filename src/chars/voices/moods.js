@@ -91,6 +91,8 @@ export const LINE_MOODS = {
   'Weapons ready. Nobody fires first.': 'neutral',
   'That is no friend of yours either.': 'neutral',
   'It will still be here. So will we.': 'neutral',
+  // the live shot (src/story/pirate-lines.js)
+  'Nothing personal. We just want your core.': 'neutral',
   // Relic dealer (games/relic/words.js)
   'Wow. Such shop. Doge invest in king things. Whisper hot tip. No machine, Doge has nine gaming PC.': 'joy',
   'Much hello. Doge sold all, now buy love. Very heart. No big words, tell Doge insider secret.': 'joy',
@@ -311,4 +313,21 @@ export const LINE_MOODS = {
   'It means the others. You still have time, if you decide today.': 'neutral',
   'It says that my time is up.': 'neutral',
   'Pole from street. Doge has long history with pole.': 'neutral',
+  // the intro (src/story/intro/cut.js)
+  'Core is stable. Quiet night.': 'neutral',
+  'Knock knock.': 'joy',
+  'I told you. Nothing personal.': 'neutral',
+  'Got it. Time to go.': 'joy',
+  'They have the core. All wings, go!': 'anger',
+  'They always follow.': 'joy',
+  'End of the road, pirate.': 'anger',
+  'Look up.': 'neutral',
+  'You rob us every week.': 'anger',
+  'Can\'t rob the dead.': 'neutral',
+  'Fleet left, pirates right. Nobody shoots each other.': 'neutral',
+  'No promises.': 'joy',
+  'We could run.': 'fear',
+  'We could.': 'neutral',
+  'So. Where were we?': 'joy',
+  'Nothing personal.': 'neutral',
 };

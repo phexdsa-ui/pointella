@@ -17,18 +17,21 @@ own projects and commercially, as long as you keep the copyright notice.
 
 These are **not** covered by the MIT licence. All rights reserved by Phex:
 
+Files of the floating head, its app and its mini-games that are named here live in phexdsa-ui/pointella-floater since 2026-12-28; they stay
+reserved there and in this repository's history.
+
 | What | Where |
 | --- | --- |
 | The name "Pointella" as the name of an app, site or product | everywhere |
 | The former name "Dot Face" (also written "dot-face" or "Dot face") as the name of an app, site or product | everywhere |
-| The app icons and their generators | `android/app/src/main/res/mipmap-*/ic_launcher*.png`, `mipmap-anydpi-v26/ic_launcher.xml`, `android/app/src/main/res/drawable/ic_face.xml`, `android/tools/icon.py`, `android/tools/launcher-icon/` |
 | The dice apps' icons (Pointella Dice, Pointella Tower) and their generators | `android/dice/src/*/res/mipmap-*/ic_launcher*.png`, `android/tools/dice-icon.py`, `android/tools/tower-icon/`, `media/icons/` |
 | The battle simulator's app icon (Pointella Battle) and its generator | `android/sim/src/main/res/mipmap-*/ic_launcher*.png`, `android/tools/sim-icon.py` |
 | The mini-games' app icons (Pointella Brawl, Pointella Racer, Relic Dealer), Pointella Assets' and their generator | `android/games/src/*/res/mipmap-*/ic_launcher*.png`, `android/store/src/main/res/mipmap-*/ic_launcher*.png`, `thumbs/assets.jpg`, `android/tools/game-icons.py` |
 | The start page thumbnails | `thumbs/` |
+| The Discord server's picture and the pictures and clips of its news | `server/discord/icon.png`, `server/discord/posts/` |
 | The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
-| The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `gravity-mothership/`, `gravity-dart/` |
+| The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `src/ships/models/gravity-mothership/`, `src/ships/models/gravity-dart/` |
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |
 | The pictures of the twelve factions on Last Man Standing's start screen, made from those ships | `games/lms/factions/` |
 | The Orb ships made for Pointella by code (mothership, cruiser, destroyer, dart, five flagships): their models | `src/ships/models/orb-*/` |
@@ -42,7 +45,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The monsters and space whales made for Pointella with Sogni (kraken, void maw, star wyrm, hive queen, crystal spider, watcher, whale calf, space whale, elder whale): their models and source pictures | `src/beasts/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
 | Doge (made for Pointella with Sogni and Hyper3D Rodin): his model, views, face lines and source picture | `src/chars/cast/models/doge/` |
-| The space raiders Grimm, Echo, Viktor and Rivet (made for Pointella with Sogni and Hyper3D Rodin): their models, views, face lines and source pictures | `src/chars/cast/models/{grimm,echo,viktor,rivet}/` |
+| The space raiders Grimm, Echo, Viktor and Rivet (made for Pointella with Sogni and Hyper3D Rodin): their models, views, face lines and source pictures | `src/chars/cast/models/grimm/`, `echo/`, `viktor/` and `rivet/` beside it |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
 | The small portraits of the characters | `src/chars/gear/portraits/` |
 | The fighters' pictures on Brawl's select screen | `games/brawl/art/` |
@@ -51,7 +54,6 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The promo pictures | `media/promo/` |
 | The cards of the fleets and models, the battle film with its picture and loop | `media/cards/`, `media/demo/all-ships-one-battle*` |
-| The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
 | Images, screenshots, recordings and clips of the face published by Phex, including the artwork of the site phexdsa-ui.github.io | wherever Phex publishes them |
 
 Without Phex's written permission you may not copy, change or share these
@@ -61,8 +63,8 @@ store listing or product.
 What this means in practice:
 
 - You can build your own project from this code. Give it your own name and
-  your own icon, and remove or replace `thumbs/`, `ic_launcher.png` and
-  `ic_face.xml` before you publish it.
+  your own icon, and remove or replace `thumbs/` and the `ic_launcher`
+  icons before you publish it.
 - You may say that your project is "based on Pointella by Phex" and link to
   this repository. That is a credit, not use of the name for your product.
 - Pictures and videos that you make yourself by running the code are yours.
@@ -81,8 +83,7 @@ Parts 1 and 2 do not change the terms of anything Phex did not make:
   come from Hyper3D Rodin and are here as part of our own characters. The MIT
   licence does not cover them. Whoever wants to use them for something else
   asks Hyper3D (https://hyper3d.ai).
-- Libraries and models loaded at runtime, and the MediaPipe data in
-  `src/face/person/canonical.js`: see
+- Libraries and models loaded at runtime: see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Songs played from the music library keep their own Creative Commons or
   public domain terms.

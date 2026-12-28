@@ -28,16 +28,26 @@ export function nozzles(geo) {
 export const NOISE = `float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.0), f.x), f.y); }`;
 
-// A list on the card: attrs { name: numbers each }, written round and round; next(): where the next one goes, send(): only what is new
-export function cardList(scene, base, attrs, room, material, order) {
+// Where the next one of a list goes that is written round and round: the first of the next few places whose own is over. None: -1, and
+// the new one is left out. Taking the place of one that still shines puts it out in the middle of its life, and in a big battle that
+// made everything flicker (Phex, 2026-12-28: "something is flickering especially at battle start"). aT: born, life, ... of each
+const LOOK = 24;
+export function freePlace(aT, size, head, room, now) {
+  for (let k = 0; k < LOOK; k++) { const i = (head + k) % room, life = aT[i * size + 1]; if (!(life > 0) || now < aT[i * size] || now - aT[i * size] >= life * 0.9) return k; }
+  return -1;
+}
+
+// A list on the card: attrs { name: numbers each }, written round and round; next(): where the next one goes, -1: no room (only with a
+// `time`, and `aT` as above), send(): only what is new
+export function cardList(scene, base, attrs, room, material, order, time = null) {
   const geo = new THREE.InstancedBufferGeometry(); geo.index = base.index; for (const [k, a] of Object.entries(base.attributes)) geo.setAttribute(k, a);
   for (const [k, size] of Object.entries(attrs)) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(room * size), size).setUsage(THREE.DynamicDrawUsage));
   geo.instanceCount = 0;
   const mesh = new THREE.Mesh(geo, material); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
   const A = Object.fromEntries(Object.keys(attrs).map((k) => [k, geo.attributes[k]])); let head = 0, fresh = 0;
   return { A, mesh, room,
-    next() { const i = head; head = (head + 1) % room; fresh++; geo.instanceCount = Math.min(room, Math.max(geo.instanceCount, i + 1)); return i; },
-    restart() { head = fresh = 0; geo.instanceCount = 0; },
+    next() { const k = time ? freePlace(A.aT.array, 4, head, room, time.value) : 0; if (k < 0) return -1; fresh += k; const i = (head + k) % room; head = (i + 1) % room; fresh++; geo.instanceCount = Math.min(room, Math.max(geo.instanceCount, i + 1)); return i; },
+    restart() { head = fresh = 0; geo.instanceCount = 0; if (time) A.aT.array.fill(0); },
     send() {
       if (!fresh) return; const m = Math.min(fresh, room), from = (head - m + room) % room;
       for (const [k, a] of Object.entries(A)) { const s = attrs[k]; a.clearUpdateRanges(); a.addUpdateRange(from * s, Math.min(m, room - from) * s); if (from + m > room) a.addUpdateRange(0, (from + m - room) * s); a.needsUpdate = true; }
@@ -47,7 +57,7 @@ export function cardList(scene, base, attrs, room, material, order) {
 
 export function createFightFx({ scene, time, scale, room = ROOM }) {
   const n = { flames: 0, streaks: 0, smoke: 0, wrecks: 0 }, rnd = (a = 1) => (Math.random() * 2 - 1) * a;
-  const list = (base, attrs, most, material, order) => cardList(scene, base, attrs, most, material, order);
+  const list = (base, attrs, most, material, order) => cardList(scene, base, attrs, most, material, order, attrs.aT ? time : null);
   const light = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: time, uScale: scale }, vertexShader, fragmentShader });
 
   // a flame: a strip along it that turns to the eye, and a disc at the nozzle, so it is there from behind too
@@ -105,9 +115,9 @@ export function createFightFx({ scene, time, scale, room = ROOM }) {
       if (n.flames >= room.flames) return; n.flames++; const i = flames.next(), d = flames.A.aDir.array;
       three(flames.A.aAt, i, at); d[i * 3] = dir.x * len; d[i * 3 + 1] = dir.y * len; d[i * 3 + 2] = dir.z * len; four(flames.A.aC, i, c.r * k, c.g * k, c.b * k, w);
     },
-    streak(a, b, c, w, life, gap = 0) { n.streaks++; const i = streaks.next(), q = streaks.A.aC.array; three(streaks.A.aA, i, a); three(streaks.A.aB, i, b); q[i * 3] = c.r; q[i * 3 + 1] = c.g; q[i * 3 + 2] = c.b; four(streaks.A.aT, i, time.value, life, w, gap); },
-    smoke(p, v, size, life, warm = 0) { n.smoke++; const i = smoke.next(); three(smoke.A.aP, i, p); three(smoke.A.aV, i, v); four(smoke.A.aT, i, time.value, life, size, warm); },
-    wreck(p, v, size, life) { n.wrecks++; const i = wrecks.next(); three(wrecks.A.aP, i, p); three(wrecks.A.aV, i, v); four(wrecks.A.aT, i, time.value, life, size, rnd(50)); },
+    streak(a, b, c, w, life, gap = 0) { const i = streaks.next(); if (i < 0) return; n.streaks++; const q = streaks.A.aC.array; three(streaks.A.aA, i, a); three(streaks.A.aB, i, b); q[i * 3] = c.r; q[i * 3 + 1] = c.g; q[i * 3 + 2] = c.b; four(streaks.A.aT, i, time.value, life, w, gap); },
+    smoke(p, v, size, life, warm = 0) { const i = smoke.next(); if (i < 0) return; n.smoke++; three(smoke.A.aP, i, p); three(smoke.A.aV, i, v); four(smoke.A.aT, i, time.value, life, size, warm); },
+    wreck(p, v, size, life) { const i = wrecks.next(); if (i < 0) return; n.wrecks++; three(wrecks.A.aP, i, p); three(wrecks.A.aV, i, v); four(wrecks.A.aT, i, time.value, life, size, rnd(50)); },
     send() { for (const q of [flames, streaks, smoke, wrecks]) q.send(); },
     clear() { for (const q of [flames, streaks, smoke, wrecks]) q.restart(); Object.assign(n, { flames: 0, streaks: 0, smoke: 0, wrecks: 0 }); },
   };

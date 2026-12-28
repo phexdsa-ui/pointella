@@ -12,7 +12,6 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 
 | App | In the APK | Downloaded once, when first needed |
 | --- | --- | --- |
-| Pointella | all pages and scripts, the faces, the singer's first song | the voice filter (Listen, 26 MB), the face tracking (Me, 19 MB), the two library songs (one at a time) |
 | Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; the commander's characters and gear, one at a time, when looked at |
 | Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
 | Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 93, 79 and 58 MB |
@@ -59,6 +58,19 @@ all models and music with their hashes, for the site and for `/lms/`), and
 a new kind of big file with `keepFetch(url)` instead of `fetch(url)`. In the
 apps, on a local copy and when anything is missing it is `steadyFetch` alone (below).
 
+### The assets site
+
+Phex (2026-12-28): "wouldnt pointella-files fit to pointella-assets". Most models and all music are not in the site itself but on the site
+of the repo [pointella-assets](https://github.com/phexdsa-ui/pointella-assets), each once under its hash. The site and the released game in
+`/lms/` had the same 284 MB twice before. Both sites have the same address up to the folder, so the browser needs no permission.
+
+- That repo's workflow reads the files from `main` and `live` here, every hour, and publishes them. Nothing to do for a new model.
+- The Pages workflow here asks for its list (`tests/off-site.mjs`), leaves out what is there and names it in `res.json` (`assets`).
+  A model it does not have yet stays in the site until a later build.
+- `keepFetch` gets such a file from there; when that fails, from the repo's main branch.
+- **So a big file is loaded with `keepFetch` only**: its own address on the published site answers 404.
+- A release older than this keeps its own files in `/lms/`. *Choices made while building.*
+
 ### A connection that drops
 
 Phex, on 5G (2026-12-24, Bärchen's small picture in Brawl): "it did load now. but means the loading is flawed". Nothing asked twice for a
@@ -81,10 +93,12 @@ site load them from the repo's main branch (`REPO` in `src/res/keep.js`), kept i
   fleets (Gravity, Terran, alien, dice, Rim) stay on the site: the game's opening flies some of them;
 - `src/ships/game-high/`: the finer ships of the 3D fight, for its Details slider ([lms/battles.md](lms/battles.md#the-battle-simulator)); the apps get
   each from the release `res` when it is first asked for (the bundle `fine-ships`);
+- the big models of the monsters and the buildings (`src/beasts/models/`, `src/builds/models/`), since 2026-12-28, when the site had grown to
+  1,069 MB: only their own pages show those; the map's light ones stay;
 - everything in `models-full/`: full-quality models ([ships.md](ships.md), "Light copies and full models").
 
 The released game in `/lms/` loads the light ships of its map (`src/*/game/`) and four big models, the ships of its opening. The other
-models of ships, buildings and monsters are left out of that copy, so a viewer page opened under `/lms/` shows nothing; the ones on the site itself do.
+models of ships, buildings and monsters and the finer ships are left out of that copy; it asks the repo for the finer ones like the site does.
 
 A new fleet has nothing to do for it. The files lie in the repo as before, so tests, a local copy and the apps read them from disk. The
 workflow prints the site's size and warns from 900 MB. *Choices made while building.*

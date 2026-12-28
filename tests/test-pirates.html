@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: live shot test</title>
+<!--
+  The live shot (games/pirates.html, docs/story-scene.md "A shot like the film's") and the film look (src/engine/film.js), with simulated
+  touches: the three are there and in the picture, lying and upright; what is behind Grimm is soft and he is not; no black frame when the
+  pixels change; Talk opens his mouth and shuts it again, and his teeth do not shine; a finger leans the camera; Film look and Blender switch;
+  the picture comes back after lost graphics memory. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 370px; height: 330px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="live shot"></iframe>
+<script type="module">
+import { createChecks, tap, fire, until, wait, frameErrors, safeCapture } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const W = () => frame.contentWindow, D = () => frame.contentDocument, S = () => W().__shot, el = (id) => D().getElementById(id);
+// the picture as it is on the canvas now
+const grab = () => { const c = el('view'), k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, k.width, k.height); };
+const drawn = () => { S().shot.film.draw(); return grab(); };
+const mean = (p) => { let n = 0; for (let i = 0; i < p.data.length; i += 4) n += p.data[i] + p.data[i + 1] + p.data[i + 2]; return n / (p.data.length / 4) / 3; };
+const apart = (a, b) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) n += Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]); return n / (a.data.length / 4) / 3; };
+// where a person's nose is in the picture, 0..1 from the left and the top
+const noseOf = (id) => { const { shot, stage } = S(), c = shot.cast[id], v = stage.cam.position.clone().set(...c.nose); c.home.updateMatrixWorld(true); v.applyMatrix4(c.home.matrixWorld); stage.cam.updateMatrixWorld(true); v.project(stage.cam); return [v.x / 2 + 0.5, 0.5 - v.y / 2]; };
+const inside = ([x, y]) => x > 0.02 && x < 0.98 && y > 0.05 && y < 0.95;
+// how sharp a piece of the picture is: the greatest step from one pixel to the next, middle of the largest few
+const sharp = (p, x, y, r) => { const at = [], X = Math.round(x * p.width), Y = Math.round(y * p.height); for (let j = -r; j < r; j++) for (let i = -r; i < r; i++) { const o = ((Y + j) * p.width + X + i) * 4; at.push(Math.abs(p.data[o] + p.data[o + 1] - p.data[o + 4] - p.data[o + 5])); } return at.sort((a, b) => b - a)[Math.floor(at.length * 0.03)]; };
+const kept = Object.entries(localStorage);
+try {
+  section('it loads');
+  frame.src = '../games/pirates.html?px=1'; check('the shot is there', await until(() => S()?.ready || S()?.error, 150000) && !S().error, S()?.error); safeCapture(W());
+  await until(() => S().frames > 3, 20000); check('it runs, and says how fast', await until(() => /\d+ pictures a second/.test(el('fps').textContent), 15000), el('fps').textContent);
+  for (const id of ['grimm', 'echo', 'viktor']) check(`${id} is in the picture`, inside(noseOf(id)), noseOf(id).map((x) => x.toFixed(2)).join());
+  S().stage.stop(); S().shot.still = true;
+
+  section('the film look');
+  { const g = noseOf('grimm'), e = noseOf('echo'), film = drawn(); S().shot.film.set({ grain: 0 }); const a = drawn(); S().shot.film.on = false; const b = drawn(); S().shot.film.on = true;
+    check('the picture is not black', mean(film) > 15, mean(film).toFixed(1)); const back = [sharp(a, ...e, 12), sharp(b, ...e, 12)], front = [sharp(a, ...g, 12), sharp(b, ...g, 12)];
+    check('who stands behind is soft', back[0] < back[1] * 0.75, back.join(' with, without ')); check('Grimm stays sharp', front[0] > front[1] * 0.75, front.join(' with, without '));
+    S().stage.pixels = 0.8; check('fewer pixels: drawn again at once, no black frame', Math.abs(mean(grab()) - mean(a)) < 6, `${mean(grab()).toFixed(1)}, was ${mean(a).toFixed(1)}`); S().stage.pixels = 1; S().shot.film.set({ grain: 0.03 }); }
+  await tap(el('look'), { win: W() }); check('a tap takes it off', !S().shot.film.on && el('look').getAttribute('aria-pressed') === 'false'); await tap(el('look'), { win: W() }); check('and puts it on', S().shot.film.on);
+
+  section('Blender');
+  await tap(el('compare'), { win: W() }); check('the picture made in Blender lies over it', await until(() => el('blend').naturalWidth > 0 && el('blend').classList.contains('on'), 10000)); await tap(el('compare'), { win: W() }); check('and goes again', !el('blend').classList.contains('on'));
+
+  section('Grimm talks');
+  { const face = S().shot.cast.grimm.face, rest = { eyeClose: 0 }, at = noseOf('grimm'); face.set({ ...rest, jawOpen: 0 }); S().shot.film.set({ grain: 0 }); const shut = drawn(); face.set({ ...rest, jawOpen: 0.8 }); const open = drawn(); S().shot.film.set({ grain: 0.03 });
+    let dark = 0, bright = 0; const X = Math.round(at[0] * open.width), Y = Math.round(at[1] * open.height), r = Math.round(open.height * 0.12); // under the nose
+    for (let y = Y; y < Y + r; y++) for (let x = X - r; x < X + r; x++) { const o = (y * open.width + x) * 4, a = open.data[o + 1], b = shut.data[o + 1]; if (a < b - 25) dark++; if (a > 185 && a > b + 40) bright++; }
+    check('the open mouth is dark', dark > 8, dark); check('its teeth do not shine', bright < 3, bright); }
+  S().shot.still = false; S().voice.on = false; S().stage.start(); await tap(el('talk'), { win: W() });
+  check('Talk: he opens his mouth and the words come', await until(() => S().params?.jawOpen > 0.12 && el('say').textContent.length > 3, 15000), el('say').textContent);
+  check('then he is silent again, the words go', await until(() => !S().talking && !el('say').textContent && S().params.jawOpen < 0.05, 30000));
+
+  section('a finger');
+  { const c = el('view'), b = c.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, was = S().stage.cam.position.x; fire(W(), c, 'pointerdown', x, y); fire(W(), c, 'pointermove', x - 150, y);
+    check('drawn to the left: the eye goes to the right', await until(() => S().stage.cam.position.x > was + 1, 15000)); fire(W(), c, 'pointerup', x - 150, y); check('let go: it comes back', await until(() => Math.abs(S().stage.cam.position.x - was) < 0.4, 20000)); }
+
+  section('an upright phone');
+  frame.style.height = '760px'; await until(() => S().stage.height > 500, 5000); await wait(500);
+  for (const id of ['grimm', 'echo', 'viktor']) check(`${id} is still in the picture`, inside(noseOf(id)), noseOf(id).map((x) => x.toFixed(2)).join());
+  check('the keys are on the screen', [...D().querySelectorAll('.vw-keys .pt-key:not([hidden])')].every((k) => { const r = k.getBoundingClientRect(); return r.left >= 0 && r.right <= W().innerWidth && r.bottom <= W().innerHeight && r.height >= 40; }));
+  frame.style.height = '330px'; await until(() => S().stage.height < 400, 5000);
+
+  section('lost graphics memory');
+  { const v = S().stage, gl = v.three.getContext(), ext = gl.getExtension('WEBGL_lose_context'); v.stop(); S().shot.still = true; S().shot.film.set({ grain: 0 }); const pose = () => S().shot.update(0, { jawOpen: 0, eyeClose: 0 }); /* the eyes and the head live on by themselves: held still for the two pictures */ pose(); const was = drawn(); v.start(); ext.loseContext(); await until(() => v.lost, 5000); ext.restoreContext();
+    const n = S().frames; check('given back: it goes on', await until(() => !v.lost && S().frames > n + 2, 20000)); v.stop(); pose(); const now = drawn(); check('... and looks the same', mean(now) > 15 && apart(was, now) < 6, `${apart(was, now).toFixed(1)}, light ${mean(was).toFixed(1)} and ${mean(now).toFixed(1)}`); }
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+finally { frame.src = 'about:blank'; await wait(100); localStorage.clear(); for (const [k, v] of kept) localStorage.setItem(k, v); }
+t.done();
+</script>

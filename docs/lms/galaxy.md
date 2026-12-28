@@ -16,6 +16,8 @@ system records), `server/lms/galaxy.js` (what the galaxy remembers), hooks in
 Each rule is marked **Phex** or **choice** (filled in while building; Phex
 has not confirmed it).
 
+Shaping it by hand (systems, regions, lanes, names, stories): the [Galaxy designer](../galaxy-designer.md). It makes a file; the game does not read it yet.
+
 ## What Phex asked for
 
 - **Phex** (2026-12-17): "think chill mode has to expand now", "yes plan the
@@ -197,6 +199,28 @@ steps 3 and 4 still hold:
   only + × / and `sqrt` (and the + × `sin`/`cos` of `system.js`), so the
   server's Node and a phone build the same galaxy. It takes about 30 ms.
 
+## The tactical map
+
+Phex, 2026-12-28, on the Galaxy designer's [tactical map](../galaxy-designer.md): "and in game this is the default galaxy map but the grid also can be
+switched off". So the galaxy map is that map: each of the 13 regions a sector with a border of light in its team's colour (a battle zone goes from one
+team's to the other's), its letter, how many systems it has, a dot for each special place your team has found, and a fine border round every system.
+
+- **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
+  ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
+- **Into a region**: a tap on its letter (or on ground with no star near) goes in: it is cut into its own sectors, A to G on an island, and the
+  rest steps back. Zooming in does the same. **Galaxy** goes back out. There is no small map: Phex took the minimap off the galaxy map (**choice**).
+- Online the number says how many of them your team has found: "12/80" (**choice**). A prize's dot has its holder's colour.
+- All that was there stays: walls, lanes, people, "You", the side board. The islands' own border dots and dust are drawn in "Stars" only; the rift
+  runs along the core's sector. Stars are a little smaller from afar, so the borders can be seen. From near no name lies on another one: come closer for the rest (**choices**).
+- **Between the buttons** (Phex, with two pictures of the phone: "i think ingame this needs a bit of a tuning"): the whole galaxy lies in the largest
+  free room of the screen (`games/lms/galaxy-room.js`): under no counter, button, text or card, and it moves over softly when a card opens. Upright the card
+  stands right over the chat, only as tall as it has to be; System, Built and Mail stand under your frame. The version, how much your team has found and the
+  connection are short lines at the bottom left. `tests/test-lms-hud.html` holds it at eleven sizes.
+- **Calm from afar** (**choices**): a region where your team has found nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
+  name (it is on the card) are drawn from near only.
+- It changes nothing in the rules or on the server. `games/lms/galaxy-tactical.js` draws it, as lines and fills made once (no pictures, no blur, see below);
+  a frame takes no longer than the dust did. `galaxy-sectors.js` says what belongs where, for the designer too.
+
 ## The view (step 1, behind `?galaxy`)
 
 - `games/lms.html?galaxy` (or `?galaxy=<seed>`, default 1) opens the galaxy
@@ -232,7 +256,7 @@ steps 3 and 4 still hold:
   first of all the minimap makes no sense in the galaxy view. second its
   lots of text and no serious info with visuals"; [built.md](built.md)):
   - The **minimap hides** while the galaxy is open; the board takes its
-    corner. The version line moves under the counters, centred.
+    corner. The version line stands at the bottom left ("Between the buttons" above).
   - On top a **preview** of the system across the board, drawn with the
     map's own dots. Beside the name a **little galaxy** (the four zones'
     rings, the system's ring lit, the system in its star's colour, you in
@@ -248,8 +272,8 @@ steps 3 and 4 still hold:
     your team. A row for ruins: each ancient structure with how many, and
     the crystal and antimatter all their repairs cost.
   - **On its side** at the right, from the top (under the counters where
-    they reach over) to the skills, 300 px wide. **Upright it is the bottom
-    half**, across the screen: the preview on the left, the rest beside
+    they reach over) to the skills, 300 px wide. **Upright it stands in the
+    bottom half**, right over the chat, across the screen: the preview on the left, the rest beside
     it (the built page's rule).
   - New dot icons for it, under their keys from [../icons.md](../icons.md):
     `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,
@@ -300,7 +324,11 @@ plan, name)` in `system.js`). Rules 17.
 - **Belts**: every system has a main belt (the world's two turning bands
   with gaps; **choice**: where the layout had none, the plan now adds a thin
   one, so the map shows it too); a double belt or rubble adds rings of loose
-  rocks where the map draws them. Planets keep clear of the main belt.
+  rocks where the map draws them.
+- **Every planet has a way of its own** (**Phex**, 2026-12-28: "yes fix systems", after 416 of the 508 had planets flying through each
+  other or a belt). `makeRoom` in `system-plan.js` puts them into the free rings between the star's corona, the belts and the edge's
+  rocks, as near to where they were as fits (**choices**: number, order and moons stay, moons and rings keep clear where there is
+  room, and in 1 system of 20, mostly crowded ones, the planets get up to 40% smaller). Belts, rocks and lairs stay as they were. Rules 36.
 - **A nebula** (and the Heart) draws its cloud over the system.
 - **Monsters' homes** on what the system has (**choice**): the kraken on
   the biggest planet's first moon (else on the planet), the wyrm at the

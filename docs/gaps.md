@@ -7,9 +7,13 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
+  Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
+- The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): smooth on Phex's phone (60 pictures a second, 2026-12-28). Confirm how Grimm says his line.
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
   Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+- The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
@@ -22,9 +26,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
   address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): live since 2026-12-27 and tried by Phex ("guess it works but feels kinda unfinished").
-  Its new look and "Back to the game" in the app come with the next release; not tried on a phone: does each browser open the app from that key, and does
-  the game keep its place when the phone closed it meanwhile? The privacy page has no contact address of its own yet.
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): live since 2026-12-27. Not tried on a phone: the account page of 2026-12-28,
+  one tap between players, "Back to the game" from the browser.
+  The privacy page has no contact address of its own yet.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone. On the OVH server the disk is in use and a first
@@ -39,10 +43,13 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
 - Fleets by size in the battle simulator ([lms/battles.md](lms/battles.md)): the look and the fps not tried on a phone; whether it goes into the game (a rules change, and there the map, the fill-up at home and monster fights need it too) is Phex's choice.
 - Fleets fight to the last ship (rules 35, [lms/rules.md](lms/rules.md)): not tried on a phone. To watch in the game: a lost fight costs up to twice the ships, so the reserve empties sooner, and monsters are easier, since a fleet stays twice as long and loses nothing. In eight ten-minute matches of bots only, 53 motherships were beaten instead of 27 with home at half. The simulator starts at 3x hit points instead of 10x for it, a choice for Phex.
+- Camera samples, Undo and Files ([lms/battles.md](lms/battles.md#camera-samples)): not tried on a phone (whether its browser lets the page read a copied text; if not, a field takes it).
+- Setups and Many fights in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone (how long a hundred large fights take there); its app cannot save or open a file.
 - Joining late in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone; how many come, when, and how many leave early are choices for Phex.
 - The gap simulator (**Phex**, 2026-12-27: "Gap Simulator on the list"): how many less developed players it takes to beat a highly developed one. Not started; it can use the account bonuses of "Joining late".
 - Your fleets at the side in the battle simulator ([lms/battles.md](lms/battles.md)): not tried on a phone.
-- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: who draws the fire, what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
+- The win screen of the battle simulator ([lms/battles.md](lms/battles.md), "The win screen"): not tried on a phone (how smoothly the flight runs, how the light looks); its choices wait on Phex, also whether Last Man Standing gets it.
+- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: whether the game splits its fire by the hit points left too (Phex's rule, in the pools only so far; even fights end slowly, Lances alone beat a mix), what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
@@ -65,12 +72,13 @@ against the code, and what was closed is noted under [Solved](#solved).
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
 - The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
   the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
-- The Interior designer ([interior-designer.md](interior-designer.md)) is not tried on a phone: the ring near a thing, dragging over the floor, how fast the furnished ship runs. To confirm: which level opens which chair (1, 3, 6, 9, 14, from the refined mock-up), the 23 things and their looks. Not in it: moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
+- The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, the map's fingers, how fast the belts' rocks and the planets' new surfaces run there, most of all close to a star. For Phex to judge: the seven belts, the seven comets and asteroids. The game does not read its files:
+  whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
+- The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
+  (planets into each other in 227, through the main belt in 154, through a loose belt in 82). Nothing in the game goes wrong by it, it only looks so. To decide: leave it, or let the game place them with more room (a rules change).
+- The Interior designer ([interior-designer.md](interior-designer.md)) runs on Phex's phone and does not flicker (2026-12-28), but it stutters a little at the start: most likely the ten of the crew coming in one after the other, not measured. Not tried there: the ring near a thing, dragging over the floor. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, the Ship designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
-- The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
-  on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
-  music permission. Before Android 10 a saved song stays in the app's own folder, where music apps don't see it.
 - Last Man Standing's rings of dots round your fleets and mothership ([lms/hud.md](lms/hud.md)): not tried on a phone.
 - Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
@@ -151,6 +159,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
+  loading from there on a phone; the released game does it after its next release.
 - The Moves key on the rigged characters page ([characters.md](characters.md#more-moves)): smoothness, and the row of names under the thumb.
 - Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
@@ -179,26 +189,20 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Last Man Standing online: a match with several real people, and typing in
   the chat with the phone's keyboard open.
-- Last Man Standing APK (the games page lists the game, the floater's Games ring does not yet).
-- Center rings (tap / hold the middle) on the floater and the singer.
-- Singer: flick throw, tap outside to shrink, ✕ closing the window, Android
-  15 full-screen switch, split-voice speed, live AI filter speed. If centred
-  taps on the big singer's ring still open Mood, suspect a native touch
-  offset in `SingerOverlay`.
+- Last Man Standing APK (the games page lists it).
 - Dice table: grouped 🎲 ring, crit and fumble sounds, animal tower heads.
-- Dot sculpt editing; the playfield on the mini-games.
 - Dice table: 8 dice sets with the size bar stepping down under them, scrolling the sets on a short screen, and the switched-on ↔ (blue disc) in Pointella Tower.
 - Pointella Tower in landscape (view turned a quarter, head on the left, dice thrown right; sets as a row along the top): checked headless only; how it feels on the phone, and the choices in [dice-table.md](dice-table.md#the-tower-head) (head size, place held back) wait on Phex.
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
+- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Neon styles: how smooth they are on a phone's graphics chip, whole and close; nor its Tactical style and its small map.
 
 ## Known failing or flaky checks
 
-- Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
-  (names, icons, how far each goes, the look held on top); not yet seen on a phone.
-- Pool: the face is wider than the pockets, so the cushions stop it before a corner pocket; it only drops now and then
-  (worked out from the sizes in `games/pool.js`, 2026-12-23). Fine as it is, or should it drop like a cue ball? Phex's choice.
+- Run on the published site, `test-battle-sim`, `test-dice-app` and `test-lms` each fail their check that the build
+  publishes the app: they read `.github/workflows/android-overlay.yml`, which the site does not have (404). Right on
+  GitHub and headless (found 2026-12-28).
 - GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
   upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
@@ -206,8 +210,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
-- `test-dice-dots` (ran into a missing part) and `test-singer-ring` ("a dark see-through disc in the middle") failed
-  once each in the release run of 2026-12-22 and passed alone.
+- `test-dice-dots` (ran into a missing part) failed once in the release run of 2026-12-22 and passed alone.
 - `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
@@ -216,21 +219,24 @@ against the code, and what was closed is noted under [Solved](#solved).
   area, so dice in a corner of a nearly full table can stay stuck. A step that doesn't come apart could be refused.
 - `test-dice-ring` takes up to its whole 10 minutes on GitHub: it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
-  `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
-  `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
+  `test-playfield`, `test-dice-dots` and `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
 
 ## Smaller leftovers
 
+- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
+  `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
+- `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
+- The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
+- The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
+- The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
+  a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.
 - More moves ([characters.md](characters.md#more-moves)): sitting has no chair; the 21 gun moves wait until a character can hold a gun; no scene or fight uses the new moves yet.
 - Nova ([characters.md](characters.md#models-made-with-rodin)): solid lash strips, small pits on her right cheek, and `media/` in her folder still shows her first model.
 - Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone
-  (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update, the voice filter in
-  Listen, Me.
+  (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update.
 - Pages and scripts as a set ([resources.md](resources.md)): an update without an install works on Phex's
   phone (2026-12-22, 953 to 954). Not yet seen on a phone: the way back when a set does not start.
 - The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
-- Mini-games: when a game ends, `overlay.html` clears `game` before
-  `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
 - Living dice at rest (plain numbers after landing, PR for Phex's tower
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
@@ -266,8 +272,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Weapons kept out of the head ([gear.md](gear.md), "Never through the head"): not tried on a phone (what it costs there, how a blow with the blade looks); the lantern still touches a leg now and then.
 - Gear and colours ([gear.md](gear.md)): the first pieces passed on Phex's phone (2026-12-22), the rest is not tried there. On the Characters page and as your commander in the Hangar (not in the scene, the talking frame or the fight); the Hangar's commander tab is not tried in the app either (does it stay smooth with a match behind it?). Earning gear and seeing others' commanders were checked with the real server code in a browser, not yet between two phones.
 - Ships page ([ships.md](ships.md)): not tried on a phone yet (the battle moves up to 24 000 dots on the CPU each frame); works on the site only (the Pointella app leaves the models out).
+- The scene editor ([story-scene.md](story-scene.md), "The editor") is not tried on a phone: typing with the phone's keyboard open, the ring over the script, how long a battle story takes to load. The four raiders have no portrait there, a dot face stands in. A saved scene has no place in the repo yet, and its new lines no voices.
 - Story scene draft ([story-scene.md](story-scene.md)): not tried on a phone yet (two characters built and skinned on the CPU plus the ships: may be heavy); works on the site only (the Pointella app leaves the models out); the talk's words, the number of ships, the frame sizes and Auto on are choices for Phex; the mouth only opens the jaw (the textured two too: their chin and lower lip drop; on the warrior the chin stretches more than the lip opens). Two of its checks (the frames' tint, the listener keeping still) failed once on Phex's PC and were made sturdier (tints read from `--side`, the jaw kept per line); watch them there. The boss fight (a battle a ship, up to 24 000 effect dots each, moved on the CPU) is not tried on a phone. The core boss scene and the story load 16 ships and run 16 battles: likely heavy on a phone, not tried there; with the two textured characters (5.5 and 4.2 MB, a three.js renderer a frame) heavier still. Full screen and the landscape lock on the phone are not tried (headless refuses them; the test checks the asks).
-- Face tool ([characters.md](characters.md#the-face-tool)): Save and Copy not tried on a phone (dragging and sliders work there); Jade is not in it; Bärchen's "oo" and wide open jaw still bend his cheeks, and his frown hardly shows (white brows, the model).
+- Face tool ([characters.md](characters.md#the-face-tool)): the workshop (ring, dial, pictures to try, Save, Open and Copy) not tried on a phone (dragging the points works there); the raiders have no portrait in its menu; Jade is not in it; Bärchen's "oo" and wide open jaw still bend his cheeks, and his frown hardly shows (white brows, the model).
 - Talking frame ([characters.md](characters.md), "The talking frame (faces that talk)"): a few faint hairlines still show on the cheeks in a big smile seen very close (Marek, Spike; cause not found), and Bärchen's upper lip has one light chip; the textured models' face points are measured by eye (Nova's and Bärchen's gone over in the Face tool, the other seven not yet); the mouth shapes, the teeth, the blinks and the head moves are choices for Phex; a closed eye is stretched skin, so a very close look shows it; frame time on a phone with the new shapes not measured; the plain low-poly model shows shards round the open mouth; the jaw turn, shape strength, sounds and mood strengths are choices for Phex. On the textured models the open mouth's edge follows the mesh's triangles (a little jagged on the low-poly lips, no teeth or tongue); their eyes look blank in the texture itself (not the rig).
 - Twelve new ships ([ships.md](ships.md), "The fleet"): names and weapons are choices for Phex; not tried on a phone (the ships page now has fifteen).
 - The Rim ships ([ships.md](ships.md), "The fleet"; hauler, mining ship, pirate raider, made with Sogni): set, names and weapons are choices for Phex; not tried on a phone; small emblems come out smudged; the parade clip already rendered does not show them; the game's own drills and drones are still drawn as before.

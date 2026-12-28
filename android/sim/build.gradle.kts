@@ -10,11 +10,11 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/battle-sim.html", "games/sim/*.js", "games/lms/factions/*.webp", "test-errors.js", "version.js",
+        include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "games/lms/factions/*.webp", "test-errors.js", "version.js",
                 "ui/brand.css", "ui/brand.js", "ui/ring.js", "ui/fps.js", "ui/fresh.js", "media/fonts/*.ttf", "media/sounds/*.mp3")
         // the game's rules, the 3D view of a fight and what they load; tests/check-lists.mjs says when one is missing
         include("games/lms/ancients.js", "games/lms/battle-fx.js", "games/lms/build.js", "games/lms/economy.js", "games/lms/fight-3d.js", "games/lms/fight-camera.js", "games/lms/fight-extra.js", "games/lms/fight-sound.js", "games/lms/fight-fx.js", "games/lms/fight-groups.js",
-                "games/lms/fight-page.js", "games/lms/fight-rings.js", "games/lms/fights.js", "games/lms/fleet-state.js", "games/lms/fleets.js", "games/lms/fullscreen.js", "games/lms/galaxy.js",
+                "games/lms/fight-page.js", "games/lms/fight-rings.js", "games/lms/fight-victory.js", "games/lms/fights.js", "games/lms/fleet-state.js", "games/lms/fleets.js", "games/lms/fullscreen.js", "games/lms/galaxy.js",
                 "games/lms/gauges.js", "games/lms/hud.css", "games/lms/hud.js", "games/lms/icons.js", "games/lms/looks.js", "games/lms/mercs.js",
                 "games/lms/monsters.js", "games/lms/pirates.js", "games/lms/places.js", "games/lms/rift.js", "games/lms/ring.js",
                 "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/shots.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
@@ -72,7 +72,7 @@ android {
         applicationId = "com.phex.pointella.sim"
         minSdk = 26
         targetSdk = 35
-        // Same numbering as Pointella (android/app), so all the apps say the same build.
+        // One numbering for all the apps here.
         versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         manifestPlaceholders["appLabel"] = "Pointella Battle"

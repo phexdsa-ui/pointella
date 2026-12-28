@@ -5,6 +5,8 @@
 //     orbit.spin(dt)                  it turns by itself (not while a finger holds it), seconds
 //     orbit.place(cam, size, { room, least })   the camera round the middle: `size` long at most, whole in the picture whatever its
 //                                     shape, `room` times as far off (1.3), never nearer than `least`; returns how far off it is
+//     clearNear(cam, round)           (its own export) after the camera is placed: all there is lies within `round` of 0, 0, 0, so nothing nearer
+//                                     needs to be drawn. Seen from far away, surfaces close together stop flickering through each other
 //     orbit.onSlide = (dx, dy) => …   two fingers move together (the right mouse button too): px since the last call; the page moves the picture
 //     orbit.onZoom = (k, x, y) => …   it zoomed: k times as far off now, the fingers' middle (or the mouse) at x, y on the page; a page can keep
 //                                     what is under the fingers there
@@ -13,6 +15,13 @@
 //     orbit.held                      a finger is on it
 //     orbit.free()                    no longer listens
 export const TILT = 1.2; // rad: never quite over the top
+
+// The graphics card tells near from far in steps that grow with (distance x distance) / near: at 0.1, seen from 200 away, things less than
+// 0.03 apart take turns in front.
+export function clearNear(cam, round, least = 0.1) {
+  const near = Math.max(least, (cam.position.length() - round) * 0.95);
+  if (Math.abs(near - cam.near) > cam.near * 0.01) { cam.near = near; cam.updateProjectionMatrix(); }
+}
 
 export function createOrbit(canvas, { yaw = 0.6, pitch = 0.3, zoom = 1, nearest = 0.4, farthest = 3, low = -TILT, high = TILT, speed = 0.3 } = {}) {
   const fingers = new Map(), off = new AbortController(), opts = { signal: off.signal };

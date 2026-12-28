@@ -16,7 +16,7 @@ import { posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const TEXT = /\.(html|js|mjs|css|json)$/;
-const RUNNER = ['tests/run-all.mjs', 'tests/affected.mjs', '.github/workflows/browser-tests.yml']; // a change to the runner itself: every page
+const RUNNER = ['tests/run-all.mjs', 'tests/affected.mjs', 'tests/shares.mjs', '.github/workflows/browser-tests.yml']; // a change to the runner itself: every page
 
 // What one file names: { files, folders }. all: a Set of the repo's files; dirs: a Set of its folders.
 export function namesOf(file, src, all, dirs) {
@@ -58,11 +58,10 @@ export function affected({ changed, pages, all, read }) {
       if (f === 'tests.js' || f === 'home.js') continue;
       // a game's Back link names the start page too: only a test page that opens it itself follows it
       if (f === 'index.html' && !names(page).files.has(f)) continue;
-      const n = names(f);
+      // the games hub's list likewise: its .html are links, a test that opens one names it itself
+      const n = f === 'games/list.js' ? { files: [...names(f).files].filter((x) => !x.endsWith('.html')), folders: names(f).folders } : names(f);
       if (real.some((c) => [...n.folders].some((d) => c.startsWith(d)))) return true;
-      // test-touch.js opens the floater, only for the pages that ask it to
-      const skip = f === 'tests/test-touch.js' && !/openOverlay/.test(read(page) ?? '') ? 'overlay.html' : '';
-      for (const x of n.files) if (x !== skip && !seen.has(x)) { seen.add(x); queue.push(x); }
+      for (const x of n.files) if (!seen.has(x)) { seen.add(x); queue.push(x); }
     }
     return false;
   });
@@ -76,15 +75,17 @@ export function selfTest() {
     'src/x.js': "export { y } from './y.js';", 'src/y.js': '',
     'games/g.html': '<script type="module" src="ship.js"></script>', 'games/ship.js': 'load(`${base}src/models/${id}/${id}.glb`)',
     'src/models/hauler/hauler.glb': '', 'ui/b.css': "src: url('../media/f.ttf')", 'media/f.ttf': '', 'docs/x.md': '', 'tests.js': '',
+    'tests/c.html': '<script type="module">import { L } from "../games/list.js";</script>', 'games/list.js': "import './icons.js'; export const L = [{ page: 'g.html' }];", 'games/icons.js': '',
   };
-  const run = (...changed) => affected({ changed, pages: ['tests/a.html', 'tests/b.html'], all: Object.keys(repo), read: (f) => repo[f] }).join();
+  const run = (...changed) => affected({ changed, pages: ['tests/a.html', 'tests/b.html', 'tests/c.html'], all: Object.keys(repo), read: (f) => repo[f] }).join();
   return [
     ['affected: a file imported by an imported file runs the page', run('src/y.js') === 'tests/a.html'],
     ['affected: a page in a frame, and a model whose path is made at run time', run('games/ship.js') === 'tests/a.html' && run('src/models/hauler/hauler.glb') === 'tests/a.html'],
     ['affected: a new model in that folder too', run('src/models/miner/miner.glb') === 'tests/a.html'],
     ['affected: a font named by a style', run('media/f.ttf') === 'tests/b.html'],
     ['affected: the test page itself', run('tests/b.html') === 'tests/b.html'],
-    ['affected: words alone run nothing, the runner itself runs everything', run('docs/x.md') === '' && run('tests/run-all.mjs') === 'tests/a.html,tests/b.html'],
+    ['affected: words alone run nothing, the runner itself runs everything', run('docs/x.md') === '' && run('tests/run-all.mjs') === 'tests/a.html,tests/b.html,tests/c.html'],
+    ['affected: the games hub\'s list does not run the pages it links to, but what it loads', run('games/list.js', 'games/icons.js') === 'tests/c.html' && run('games/g.html') === 'tests/a.html'],
   ];
 }
 

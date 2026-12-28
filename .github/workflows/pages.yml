@@ -50,7 +50,7 @@ jobs:
 
       - name: Clean up
         run: |
-          rm -rf .git
+          rm -rf .git server/discord/posts   # Discord's pictures and clips are not for the site
           touch .nojekyll
 
       # The build shown under the name on the start page (version.js).

@@ -1,8 +1,8 @@
 # Pointella
 
-A face drawn as dots (WebGL2, plain ES modules, no build step), with an
-Android app (android/) that shows the same pages in WebViews: the floater
-(overlay.html), the singer, the mini-games (games/).
+The games, characters, ships and designers round a face drawn as dots (WebGL2, plain ES modules, no build step), and
+their Android apps (android/), which show the same pages in WebViews. The floating head (overlay.html), the singer, their
+mini-games and the Pointella app live in phexdsa-ui/pointella-floater; copies shared with it: [docs/gaps.md](docs/gaps.md).
 
 ## Tests are a must for new features
 
@@ -17,10 +17,10 @@ tests in the same pull request. No tests, no merge.
   Run / Run all judge it from that.
 - Test what the person does, not only the functions: tap, hold and drag with
   simulated touches (`tests/test-touch.js`: `tap`, `drag`, `until`,
-  `openOverlay`, `keepStorage`). Put a page back the way it was (localStorage,
+  `keepStorage`). Put a page back the way it was (localStorage,
   elements added) when it is done.
 - Android-only parts: test the page's side with a fake `window.Android`
-  that records calls (see `tests/test-floater.html`). Plain Java logic that
+  that records calls (see `tests/test-dice-app.html`). Plain Java logic that
   needs no phone (parsing, maths, version checks) gets a JVM unit test.
   What only a real phone can show (overlay window, Shizuku, permissions,
   screen capture), say so in the pull request, with how it was checked.
@@ -54,10 +54,10 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
-- Viewer pages (ships, characters, talking frame, Face tool, the two designers) and the start page: controls
+- Viewer pages (ships, characters, talking frame, Face tool, the designers) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
-  a change to one runs `tests/test-viewers.html`, a new one gets a line there.
+  a change to one runs `tests/test-viewers.html` (tools: `tests/test-viewers-tools.html`), a new one gets a line there.
 - Every page has a full screen key ([docs/ui-patterns.md](docs/ui-patterns.md), "Full screen"; Phex: "a standard feature for all views"):
   a viewer page gets it by itself, others use `games/lms/fullscreen.js`; `tests/check-lists.mjs` fails without.
 - Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
@@ -80,7 +80,7 @@ tests in the same pull request. No tests, no merge.
 
 ## Look
 
-All UI (pages, floater, games, native Android screens) follows the brand
+All UI (pages, games, native Android screens) follows the brand
 design in [docs/brand.md](docs/brand.md): night ground, the face's blue as the
 only glow of the controls, mood dots, Fredoka + Bungee, discs and pills, dots
 instead of lines. Those rules are for the UI (controls, panels, menus); art,
@@ -156,14 +156,12 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
 
 ## File layout
 
-- The root keeps only the entry pages (`index.html`, `overlay.html`,
-  `ghost.html`), the start page lists (`home.js`, `tests.js`),
+- The root keeps only the entry pages (`index.html`, `404.html`: old addresses of what moved), the start page lists (`home.js`, `tests.js`),
   `test-errors.js`, `version.js` and the licence files. New JS goes in a
-  folder: `src/` (face engine), `ui/` (shared controls), `games/`, `packs/`,
-  `ig/`, `tests/`.
+  folder: `src/` (face engine), `ui/` (shared controls), `games/`, `tests/`.
 - The APK build copies every `**/*.js` and `**/*.html`, so a new folder
-  needs no build change; the 3D models (`src/**/models/`) stay out of the Pointella app. Moving a file the app uses: also update the include
-  list in `android/app/build.gradle.kts` and the paths trigger in
+  needs no build change. Moving a file the app uses: also update the include
+  list in its app's `build.gradle.kts` and the paths trigger in
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
   `tests/check-lists.mjs` fails otherwise.

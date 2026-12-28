@@ -187,7 +187,63 @@ words (a crew seeing unknown warships arrive); frames 40% of the stage's
 height; the side colours in the log; Auto on; the jaw as the only mouth
 move (no lip shapes yet).
 
+## The editor
+
+`games/scene-editor.html`. The generator only made scenes to look at; here people write them (Phex, 2026-12-27, "yes" to: "it would become
+a real editor for people, lines, moods and ships, which is where your story writing comes in"). What is not in quotes is a **choice**.
+
+It is a workshop ([ui-patterns.md](ui-patterns.md)) with two things on the screen: the scene as it plays, and its **script**. On a PC or a
+tablet they stand side by side, on a phone one above the other.
+
+| Where | What you do |
+| --- | --- |
+| The script | A line for each thing said, in its speaker's colour. Tap the words and write; Enter starts the next line, Backspace in an empty one takes it out |
+| The face of a line | Its ring: **Play here**, **Mood**, **Other one** (who says it), **Earlier**, **Later**, **Take out**. In a battle story a dial of dots sets the second it comes |
+| The mood at its end | The shelf of moods, as faces of dots. Pick one and the line is said in it. A line without its own mood has the one its words give |
+| Scene | Flyby, Boss fight (which monster), Core boss, Battle story (the two fleets' colours). People and words stay |
+| People | Who sits left and right. Tapping a person in the picture does the same |
+| Ships | The ships in the scene, and a shelf of all fleets. Tap one to add it. With one in hand another takes its place, and in a flyby its height, distance and speed change in the picture at once |
+| Play | From the first line to the last, then it stops |
+| Menu | Its name, what happens (the story), Save, Open, Copy for AI, Paste, New (another scene from the generator) |
+
+- **The check** runs after every change, and the line at the bottom and the lines themselves say what it finds: no words, longer than 120 letters,
+  somebody who never talks, the same person twice, in a battle a line that comes before the last one is said, and lines with **no voice
+  yet**. Voices are recorded once a line ([voices.md](voices.md)), so new words are typed without sound until then.
+- **AI makes, people check**: **Copy for AI** copies the scene with who the two are, how they sound, our rules for a line and, in a battle, its
+  clock. No AI is called from the page. **Paste** takes the answer, also with words round it. Its lines are marked **AI**; their ring has
+  **Keep** and **Not this** (the old words again, or the line goes). A line a person writes on is a person's.
+- The file is the studio's ([studio.md](studio.md)): `pointella-scene`, with the generator's `seed` in `base` and the whole scene under `scene`.
+  A battle story's clock and who is blasted are in it, but cannot be changed on the page yet.
+- `src/story/script.js`: what a scene may hold (`tidyScene`), the check, the file and the text for an AI. The scene is played by
+  `games/scene.html?edit=1` in a frame, so it looks as it will. The ships' pictures are drawn from their small copies for the battle map.
+
+Not in it yet: a scene kept in the repo and played by its name, its new lines recorded then; the battle's own clock; more than two people.
+
+## A shot like the film's
+
+`games/pirates.html` (`src/story/pirates.js`), a first try. Phex, 2026-12-28, with a picture of the pirates' storyboard made in Blender: "i dont want the whole story
+yet. but how close can we get with rendering scenes like this in real?" Read as: live, in the browser and on the phone. The goal is
+[mocks/story/grimm-blender.jpg](mocks/story/grimm-blender.jpg); the key **Blender** lays it over the live picture.
+
+- **Who**: Grimm whole (340000 triangles, his face moves), Echo and Viktor as small models ([characters.md](characters.md), "Small models"), since they are out of
+  focus. They stand on the shared idle, no two in step.
+- **Light**: a warm one from the front right with shadows, a red one from the left that swells like an alarm, a little blue, orange from behind, and a small painted room
+  for the metal to mirror. His eyes shine by the painted picture they came with.
+- **The corridor** is boxes. One shader works out the light of all six lamps on them, so more lamps cost next to nothing. One lamp is loose. Haze drifts, dust floats.
+- **The film look** is the engine's ([engine.md](engine.md), "The film look"). The key takes it off, to see what it does.
+- **Talk**: "Nothing personal. We just want your core.", in his own voice (`src/story/pirate-lines.js`; the storyboard's words, a draft).
+- **The camera** is held by hand and goes slowly in and out; a finger leans it to the side. On an upright phone it stands further back and the two look over his shoulders.
+- The line under the picture says how many pictures a second the phone draws. `?t=<seconds>` stands still there, `?film=0`, `?px=<n>`.
+
+What the Blender picture still has over it: light that bounces from thing to thing, light that goes a little way into the skin, softer shadows, and the exact poses.
+On Phex's phone: "60 fps all smooth" (2026-12-28). The whole story told this way is the intro: [intro.md](intro.md).
+
+Checked by `tests/test-pirates.html`.
+
 ## Tests
+
+`tests/test-scene-editor.html`: the editor and `src/story/script.js`; its layout: `tests/test-viewers.html`.
+
 
 `tests/test-scene.html` (Games group): the generator on its own (same seed,
 two different people, ship counts and numbers, turns taking sides, fixed

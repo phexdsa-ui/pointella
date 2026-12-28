@@ -302,6 +302,14 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
   look (the texture has the face), the highlights only below the head.
 
+### Small models
+
+For places with many people at once (first the station's crew, [interior-designer.md](interior-designer.md)): `models/<id>/<id>-small.glb`,
+12000 triangles instead of 340000 and under 1 MB instead of 5. Who has one is the list `SMALL` in `rigged.js`; `buildTextured(scene, who,
+{ small: true })` takes it, on the same skeleton with the same moves. Made by
+`node src/chars/cast/bake-small.mjs --modules <node_modules> [id]`: run it again when a textured model changes. The four pirates have one too (`SMALL_TOO`: they are not of the crew), for their live shot and the intro ([intro.md](intro.md)). The large models' pictures lie in
+thousands of scraps that fewer triangles would smear, so the small one gets a picture of its own, coloured from the large one's surface.
+
 ### Gear and colours
 
 All of them can wear pieces and change colours on the rigged characters page (its **Outfit** key; textured look,
@@ -359,7 +367,7 @@ our MIT licence ([NOTICE.md](../NOTICE.md)).
 
 `games/fight.html` (a card on the start page): two characters walk up, say a line each and fight
 for about half a minute, then it can play again. It is staged, not played: the timeline is
-`src/story/fight.js` (`makeFight(a, b)`), the ground, sparks, dust and shadows
+`src/story/fight.js` (`makeFight(a, b)`; `createDuel(a, b)` for one written blow by blow, as in the [intro](intro.md)), the ground, sparks, dust and shadows
 `src/story/arena.js`, the sound of the blows `src/story/thuds.js` (made on the spot, no files).
 
 - Any two textured characters that are not `stiff` can be picked, left and right
@@ -473,19 +481,27 @@ models' marks.
 
 Phex: "emotion and face detail fixes could be made in a tool and a skill? would that ve useful?", then "yes" to the
 tool first, tried on Nova and Bärchen. `games/face.html` (a card on the start page): a textured character's face up close.
+It is a workshop ([ui-patterns.md](ui-patterns.md), "A workshop") since Phex's "that button stufd is horrible": discs at the bottom for
+Eyes, Mouth, Moods, Face and Try it, pictures of the face itself on a shelf, and a ring with a dial of dots.
 
 - **Eyes, Mouth, Face**: the points the face moves by, on the face seen straight on without perspective. Drag one (from
-  beside it, so the finger does not cover it; the arrow keys move the last one by a hair). Keys below hold a shape
-  (Shut, Open, Oo, Jaw, Brows ...), so a point in the wrong place shows. Mirror: one eye's points for both, or each its own.
-- **Moods**: how strong each mood is on this face, and each part of it (smile, brows, lids ...); Talk says that mood's
-  lines with the settings as they are. Under Mouth: how far the jaw opens and the lips shape in talk.
-- **Undo, Reset** (the saved face), **Copy, Save**: the character's settings file. A page cannot write into the repo: the
-  file goes in as `src/chars/cast/models/<id>/face.js`. Until then the changes are kept on the device.
+  beside it, so the finger does not cover it; the arrow keys move the last one by a hair). **Try it** shows this
+  face in each shape (Shut, Open, Oo, Jaw, Brows ...), pictures taken of it as it is now; a tap holds the shape, so a point in the
+  wrong place shows. Both alike: one eye's points for both, or each its own.
+- **Moods**: a picture of this face in every mood. Tap a glowing dot on the brows, the eyes or the mouth: a ring with its parts, how
+  much of each on the dial (the small dot outside it: as for everyone); the dot under the mouth is the whole mood's strength. Talk
+  says that mood's lines with the settings as they are. Under Mouth, Try it, In talk: how far the jaw opens and the lips shape.
+- **Undo**, and in the menu **Reset** (the saved face), **Copy, Save, Open**: the face as a studio file ([studio.md](studio.md),
+  `src/chars/face-file.js`; kind `pointella-face`, `base.who` says whose). Open also reads a `face.js`, as the tool saved it before
+  (read, never run), and refuses points that do not fit together. A page cannot write into the repo:
+  `node tools/face-put.mjs <file>` writes it as `src/chars/cast/models/<id>/face.js`. Until then the changes are kept on the device.
 - The file (`src/chars/face-tune.js` has its parts): `marks` (what `texFace` in `rigged.js` was), `moods`, `talk`; what is
   as for everyone is left out. Every page that talks reads it through `rigged.js` (`tune`): the talking frame, the
   scene, the fight, the characters page, the chill opening. The dots take the moods too; their points stay the face lines'.
 - **Pictures for a look by eye**: `node tests/face-shots.mjs <out> [ids]` draws the eyes and the mouth on a grid in the
   marks' own units (read the points off it), what each shape does, and every mood; `--face=<file>` tries a file.
+- Choices made while building the workshop, for Phex to confirm: Moods is the big disc, the pictures are taken of the face itself, and
+  the raiders have an icon in the menu (they have no portrait).
 - What it cannot do: mend the model. A smeared texture or a badly shaped lid stays.
 - Not in it: Jade (dots only), the noses (`face.json`), adding points to the lips' line.
 - Choices made while building, for Phex to confirm: Nova's points measured again (each eye its own, the lips' corners on

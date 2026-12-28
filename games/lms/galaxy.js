@@ -134,12 +134,12 @@ export function galaxyRand(seed) {
   let a = (seed >>> 0) || 1;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const pick = (table, zi, rand) => { const keys = Object.keys(table), w = keys.map((k) => table[k].w[zi]); let s = w.reduce((a, b) => a + b, 0) * rand();
+export const pick = (table, zi, rand) => { const keys = Object.keys(table), w = keys.map((k) => table[k].w[zi]); let s = w.reduce((a, b) => a + b, 0) * rand();
   for (let i = 0; i < keys.length; i++) { s -= w[i]; if (s < 0) return keys[i]; } return keys[keys.length - 1]; };
 
 // names: made up from syllables, never from players (Phex on naming: "problematic. like player names can be")
 const SYL = ['ka', 'lo', 'mi', 'ren', 'tus', 'vel', 'sha', 'dor', 'qui', 'nax', 'bel', 'ori', 'zen', 'tha', 'rho', 'lys', 'cae', 'mir', 'vos', 'ul', 'en', 'ia', 'sol', 'ter', 'ix', 'ara', 'pho', 'dun', 'ke', 'ny'];
-function nameOf(rand, used) {
+export function nameOf(rand, used) {
   for (let tries = 0; ; tries++) {
     let s = ''; const n = rand() < 0.6 ? 2 : 3; for (let i = 0; i < n; i++) s += SYL[Math.floor(rand() * SYL.length)];
     s = s[0].toUpperCase() + s.slice(1);

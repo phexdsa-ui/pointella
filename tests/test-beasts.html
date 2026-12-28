@@ -25,6 +25,7 @@
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
 import { BEASTS, beastFiles } from '../src/beasts/beasts.js';
 import { MONSTER_IDS, MONSTERS } from '../games/lms/rules.js';
+import { REPO, repoRoot } from '../src/res/keep.js';
 import { SHAPES } from '../games/lms/icons.js';
 import { beastModel, loadShipArt, shipArt, shipPicture } from '../games/lms/ship-art.js';
 import { drawMonster, MONSTER_COLOUR } from '../games/lms/monsters.js';
@@ -48,6 +49,8 @@ try {
   }
   check('the map\'s light versions load, each with its relief', await loadShipArt() && await shipArt.all.then(() => ids.every((k) => beastModel(k) >= 0 && shipArt.ships[beastModel(k)].relief?.naturalWidth === 1024)), ids.filter((k) => beastModel(k) < 0).join());
   check('light enough for a phone: at most 40,000 triangles (a mothership has as many) close up, 1,600 far out', ids.every((k) => { const l = shipArt.ships[beastModel(k)].lods; return l[0].n <= 120000 && l[2].n <= 4800; }), ids.map((k) => shipArt.ships[beastModel(k)].lods.map((l) => l.n / 3).join('/')).join(' '));
+
+  check('on the published site they come from the repo, else from beside the page', REPO === repoRoot('../', 'phexdsa-ui.github.io') && ids.every((id) => beastFiles(id).model === `${repoRoot('../')}src/beasts/models/${id}/${id}.glb`));
 
   section('how the map draws them');
   const S = 200, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });

@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { selfTest as affectedTest } from './affected.mjs';
+import { selfTest as sharesTest } from './shares.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
@@ -24,7 +25,7 @@ import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
-import { takeOut, takeOutOfGame } from './off-site.mjs';
+import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
 import { FLEETS } from '../games/lms/fleets.js';
 import { FLAG_IDS } from '../games/lms/rules.js';
@@ -49,8 +50,8 @@ export function parseError(source, module = true) {
   return at ? `${msg} (line ${at})` : msg;
 }
 
-// A page's own key, a viewer page's (viewer.js puts it in .vw-top), or a mini-game's (its page only opens overlay.html, the bar is games/kit.js).
-const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html) || /overlay\.html\?game=/.test(html);
+// A page's own key, a viewer page's (viewer.js puts it in .vw-top).
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.
@@ -292,21 +293,21 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   check('self-test: such a comment is caught', xmlDashes('<a/><!-- see --in-t -->') && !xmlDashes('<!-- a - b --><a/><!-- c -->'));
 }
 
-// ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
-// (they made the app 359 MB, and nothing in it opened them: 2026-12-22)
+// ---- the licence notices name only files that are here (2026-12-28: the head's files had left, its lines had not) ----
+// a path starts with one of our folders; * and <name> stand for anything, so the folder before them has to be there
+function noticePathsGone(text, exists) {
+  const paths = [...text.matchAll(/`((?:android|docs|games|media|models-full|packs|ig|server|src|tests|thumbs|ui|\.github)\/[^`\s]*)`/g)].map((m) => m[1]);
+  return [...new Set(paths)].filter((p) => !exists(/[*<{]/.test(p) ? p.slice(0, p.search(/[*<{]/)).replace(/[^/]*$/, '') : p));
+}
+for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
+  const gone = noticePathsGone(readFileSync(join(ROOT, f), 'utf8'), (p) => existsSync(join(ROOT, p)));
+  check(`${f} names only files that are here`, !gone.length, gone.join(', '));
+}
+
+// ---- the Pointella app moved to phexdsa-ui/pointella-floater: nothing here publishes an older one over it (docs/app-updates.md) ----
 {
-  const files = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
-  const read = (f) => readFileSync(join(ROOT, f), 'utf8');
-  const left = [...read('android/app/build.gradle.kts').matchAll(/^\s*exclude\(([^)]*)\)/gm)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
-  const out = (f) => left.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\0').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*').replace(/\0/g, '(?:.*/)?') + '$').test(f));
-  const inApp = files('src').filter((f) => f.endsWith('.glb') && !out(f));
-  check('the Pointella app carries no 3D model (android/app/build.gradle.kts)', !inApp.length, inApp.join('\n'));
-  const java = ['android/app/src/main', 'android/shell/src/main'].flatMap(files).filter((f) => /\.(java|xml)$/.test(f)).map(read).join('\n');
-  const opened = [...java.matchAll(/(?:ROOT \+ "|name="dice_page"[^>]*>|assets\/web\/)([\w/-]+\.html)/g)].map((m) => m[1]);
-  const unknown = [...new Set(opened)].filter((p) => !APP_PAGES.includes(p));
-  check(`every page the app opens is one its files are checked for (${new Set(opened).size})`, opened.length >= 5 && !unknown.length, unknown.join('\n'));
-  const need = checkWeb(ROOT, APP_PAGES).files.filter((f) => out(f) || /\.glb\b/.test(read(f)));
-  check('no page the app opens loads a 3D model', !need.length, need.join('\n'));
+  const ci = readFileSync(join(ROOT, '.github/workflows/android-overlay.yml'), 'utf8');
+  check('the release "app" holds the app from pointella-floater, no build from here', ci.includes('android/tools/moved-app.sh') && !/TAG=app\b|release create (app|packs)\b|FILES="pointella\.apk/.test(ci));
 }
 
 // ---- the apps' big files are taken out of the APK, each into a bundle (docs/resources.md) ----
@@ -340,17 +341,23 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   check('the ships the game itself flies are on its site', flown.length >= 4 && !flown.some(offSite), flown.filter(offSite).join('\n'));
   const site = mkdtempSync(join(tmpdir(), 'site-')), put = (f, s) => { mkdirSync(dirname(join(site, f)), { recursive: true }); writeFileSync(join(site, f), s); };
   try {
-    for (const f of ['src/ships/ships.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
+    for (const f of ['src/ships/ships.js', 'src/beasts/beasts.js', 'src/builds/builds.js', 'games/lms/ship-art.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
     for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
     put('models-full/ships/dusk-dart.glb', 'F'); put('src/ships/game-high/dart.bin', 'H'); put('src/ships/game/dart.bin', 'L');
+    put('src/beasts/models/maw/maw.glb', 'M'); put('src/builds/models/drill/drill.glb', 'M'); put('src/beasts/game/maw.bin', 'L');
     const gone = await takeOut(site), is = (f) => existsSync(join(site, f));
-    check('the Pages build leaves the newer fleets and the full models out, the fight\'s finer ships too, and nothing else', gone.length === 4 && !is('models-full') && !is('src/ships/game-high') && is('src/ships/game/dart.bin') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
+    check('the Pages build leaves the newer fleets and the full models out, the fight\'s finer ships, the monsters and the buildings too, and nothing else', gone.length === 6 && !is('src/beasts/models/maw/maw.glb') && !is('src/builds/models/drill/drill.glb') && is('src/beasts/game/maw.bin') && !is('models-full') && !is('src/ships/game-high') && is('src/ships/game/dart.bin') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
     const opening = readFileSync(join(ROOT, 'games/lms/opening-3d.js'), 'utf8'), game = join(site, 'lms');
     for (const id of [...flown, 'frigate']) put(`lms/src/ships/models/${id}/${id}.glb`, 'M');
-    put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M');
-    const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening);
+    put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M'); put('lms/src/ships/game-high/dart.bin', 'H');
+    const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening); put('lms/games/lms/ship-art.js', readFileSync(join(ROOT, 'games/lms/ship-art.js'), 'utf8'));
     const out = takeOutOfGame(game).map((g) => g[0]).sort().join();
-    check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
+    check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/game-high,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
+    put('m/a.glb', 'A'); put('m/new.glb', 'N'); put('res.json', JSON.stringify({ v: 1, files: { 'm/a.glb': 'ha', 'm/far.glb': 'hf', 'm/new.glb': 'hn' } }));
+    put('old/m/a.glb', 'A'); put('old/res.json', '{"v":1,"files":{"m/a.glb":"ha"}}'); put('old/src/res/keep.js', 'an older release');
+    const have = new Set(['ha', 'hf']), away = takeOutAssets(site, have).map((g) => g[0]).join(), older = takeOutAssets(join(site, 'old'), have);
+    check('what the assets site has is left out and named in the list, a file it has not yet stays', away === 'm/a.glb' && !is('m/a.glb') && is('m/new.glb') && JSON.parse(readFileSync(join(site, 'res.json'), 'utf8')).assets.join() === 'ha,hf');
+    check('... a release that does not know that site keeps all', !older.length && is('old/m/a.glb'));
   } finally { rmSync(site, { recursive: true, force: true }); }
 }
 
@@ -374,7 +381,7 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
     let other = false; try { signFile(file, pem); } catch { other = true; }
     check('a list is signed, and only with the key the apps know', verify('sha256', readFileSync(file), publicKey, Buffer.from(readFileSync(`${file}.sig`, 'utf8'), 'base64')) && other && createPublicKey({ key: Buffer.from(appKey(), 'base64'), type: 'spki', format: 'der' }).asymmetricKeyType === 'ec');
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  const silent = ['overlay.html', 'games/lms/ui.js'].filter((f) => !/\nwindow\.__started = true;[^\n]*\n(<\/script>\s*)?$/.test(readFileSync(join(ROOT, f), 'utf8')));
+  const silent = ['games/lms/ui.js'].filter((f) => !/\nwindow\.__started = true;[^\n]*\n(<\/script>\s*)?$/.test(readFileSync(join(ROOT, f), 'utf8')));
   check('the pages the apps start on say so as their last line (else the app drops a new set)', !silent.length, silent.join('\n'));
 }
 
@@ -395,6 +402,15 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
     bad.slice(0, 12).join('\n') + (bad.length > 12 ? `\n... and ${bad.length - 12} more` : ''));
 }
 
+// ---- a long test page runs in parts on GitHub (tests/parts.js, docs/testing.md): one that did not split would run whole in every part ----
+{
+  const { TESTS } = await import('../tests.js'), long = TESTS.filter((t) => t.parts > 1), text = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const whole = long.filter((t) => !/\bmine\(|\bshare\(/.test(text(t.file)) && !/ships-each\.js/.test(text(t.file))).map((t) => t.file);
+  check('every test page with `parts` in tests.js is written in parts', long.length > 0 && !whole.length, whole.join('\n'));
+  const lost = TESTS.filter((t) => !(t.parts > 1) && /from '\.\/parts\.js'/.test(text(t.file))).map((t) => t.file);
+  check('every page written in parts has `parts` in tests.js', !lost.length, lost.join('\n'));
+}
+
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
 {
   const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
@@ -405,7 +421,7 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
-  for (const [name, ok] of affectedTest()) check(`self-test: ${name}`, ok);
+  for (const [name, ok] of [...affectedTest(), ...sharesTest()]) check(`self-test: ${name}`, ok);
   const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
   check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
   check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
@@ -434,6 +450,7 @@ if (process.argv.includes('--self-test')) {
     'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
   check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
   check('self-test: a page without a full screen key is caught', !hasFullKey('<canvas></canvas>') && hasFullKey('<button data-ic="full">') && !hasFullKey("<script>import '../ui/viewer.js'</script>"));
+  check('self-test: a notice for a file that has left is caught', noticePathsGone('`src/a.js` `src/gone.js` `media/x-*` `games/gone/<n>/` `@x/y`', (p) => ['src/a.js', 'media/'].includes(p)).join() === 'src/gone.js,games/gone/<n>/');
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 

@@ -9,18 +9,20 @@
 //   checkInterior(x)           what a person or an AI should look at: findings (src/studio/file.js), at: { room, i }
 //   footprint(item)            the floor it takes, corners [x, z]      settle(room, item)   moved to where it can be: inside, on its wall
 //   findPlace(room, items, item)   the free place nearest to where it is, or null
+//   roomOpen(room, level)     from its `opens` on; before, it is dark and nobody goes in
 //   pipesOf(items)             [[tank, smelter], ...]      captainsAt(interior, level)   the chairs with a captain
 import { finding } from '../studio/file.js';
 import { PARTS } from './parts.js';
 
-export const LEVELS = 14, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 19, DOOR = 1.1;
+export const LEVELS = 15, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 21.5, DOOR = 1.1;
+export const HUB = { inner: 8, outer: 10, rail: 1.1 }, RIM = RING + 11.4; // the corridor round the lift and its railing; the hull's edge. Between them there is room on the deck for the names (signs.js)
 const round = (r, n = 40) => Array.from({ length: n }, (_, k) => { const a = (k + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }), square = (h, c = 1.3) => [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]];
 export const ROOMS = {
-  bridge: { title: 'Bridge', about: 'Captains\' chairs round a table that shows the galaxy', reach: 7.2, line: round(7.2), high: 4.4, paint: { floor: '#28324a', walls: '#33405e', trim: '#8fa3c8', light: '#9ad0ff' } },
-  hangar: { title: 'Hangar', about: 'Fleets dock here and refill', reach: 6.6, line: square(6.6), high: 5.4, paint: { floor: '#262f42', walls: '#2f3b55', trim: '#8296bd', light: '#5ef0a0' } },
-  refinery: { title: 'Refinery', about: 'Ore, ice and gas go in, alloy and fuel come out', reach: 6.4, line: square(6.4), high: 4.8, paint: { floor: '#2d2f3b', walls: '#3c3a48', trim: '#a08f7c', light: '#ffb347' } },
-  engine: { title: 'Engine room', about: 'The reactor and its rings', reach: 7, line: square(7), high: 6.2, paint: { floor: '#212b45', walls: '#2a3a63', trim: '#7d97cf', light: '#408cff' } },
-  observ: { title: 'Observatory', about: 'A dome to the stars', reach: 6.6, line: round(6.6), high: 1.2, dome: true, paint: { floor: '#2b2a45', walls: '#3a3760', trim: '#a498c8', light: '#b388eb' } },
+  bridge: { title: 'Bridge', opens: 1, about: 'Captains\' chairs round a table that shows the galaxy', reach: 7.2, line: round(7.2), high: 4.4, paint: { floor: '#28324a', walls: '#33405e', trim: '#8fa3c8', light: '#9ad0ff' } },
+  hangar: { title: 'Hangar', opens: 1, about: 'Fleets dock here and refill', reach: 6.6, line: square(6.6), high: 5.4, paint: { floor: '#262f42', walls: '#2f3b55', trim: '#8296bd', light: '#5ef0a0' } },
+  refinery: { title: 'Refinery', opens: 4, about: 'Ore, ice and gas go in, alloy and fuel come out', reach: 6.4, line: square(6.4), high: 4.8, paint: { floor: '#2d2f3b', walls: '#3c3a48', trim: '#a08f7c', light: '#ffb347' } },
+  engine: { title: 'Engine room', opens: 8, sign: 'Engine', about: 'The reactor and its rings', reach: 7, line: square(7), high: 6.2, paint: { floor: '#212b45', walls: '#2a3a63', trim: '#7d97cf', light: '#408cff' } },
+  observ: { title: 'Observatory', opens: 11, about: 'A dome to the stars', reach: 6.6, line: round(6.6), high: 1.2, dome: true, paint: { floor: '#2b2a45', walls: '#3a3760', trim: '#a498c8', light: '#b388eb' } },
 };
 export const HALL = { title: 'The ship', paint: { floor: '#222c44', walls: '#2b3650', trim: '#7f93bb', light: '#408cff' } };
 Object.values(ROOMS).forEach((R, k) => { R.ang = k / 5 * Math.PI * 2; R.x = Math.cos(R.ang) * RING; R.z = Math.sin(R.ang) * RING; });
@@ -67,16 +69,25 @@ export function tidyInterior(x) {
 }
 
 export const open = (item, level) => (item.level ?? 1) <= level;
-export const captainsAt = (x, level) => Object.entries(x.rooms).flatMap(([room, r]) => r.items.flatMap((it, i) => (PARTS[it.part].seat && open(it, level) ? [{ room, i }] : [])));
+export const roomOpen = (room, level) => ROOMS[room].opens <= level; // a room is there from the start, but dark until its level
+export const captainsAt = (x, level) => Object.entries(x.rooms).flatMap(([room, r]) => (!roomOpen(room, level) ? [] : r.items).flatMap((it, i) => (PARTS[it.part].seat && open(it, level) ? [{ room, i }] : [])));
 export function pipesOf(items) { const pots = items.map((it, i) => [it, i]).filter(([it]) => it.part === 'smelter'), far = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]); return items.flatMap((it, i) => (it.part !== 'tank' || !pots.length ? [] : [[i, pots.reduce((a, b) => (far(b[0], it) < far(a[0], it) ? b : a))[1]]])); }
 
-// where a person can walk to from the door: a grid, everything that stands on the floor in the way
+// the floor as a grid: where a person `body` thick can stand, everything that stands on the floor in the way
+//   cell, n: from -n to n both ways; free(i, j); at(i): metres
 const CELL = 0.3, BODY = 0.26;
+export function floorOf(room, items, body = BODY, cell = CELL) {
+  const R = ROOMS[room], n = Math.ceil(R.reach / cell), at = (i) => i * cell, wide = 2 * n + 1, known = new Int8Array(wide * wide), walls = edges(R.line);
+  const solid = items.filter((it) => layer(it) === 'floor').map((it) => { const E = edges(footprint(it)); return { E, side: Math.sign(deep(E[0], E[2].a)) || 1 }; });
+  const clear = (x, z) => !walls.some((e) => deep(e, [x, z]) < body) && !solid.some(({ E, side }) => E.every((e) => deep(e, [x, z]) * side > -body));
+  const key = (i, j) => (i + n) * wide + j + n, free = (i, j) => { if (Math.abs(i) > n || Math.abs(j) > n) return false; const k = key(i, j); if (!known[k]) known[k] = clear(at(i), at(j)) ? 1 : 2; return known[k] === 1; };
+  return { cell, n, at, key, free, clear };
+}
+// where a person can walk to from the door
 export function walkable(room, items) {
-  const R = ROOMS[room], n = Math.ceil(R.reach / CELL), at = (i) => i * CELL, solid = items.filter((it) => layer(it) === 'floor').map((it) => edges(footprint(it))), walls = edges(R.line), key = (i, j) => (i + n) * (2 * n + 1) + j + n, been = new Set(), todo = [];
-  const free = (i, j) => { const q = [at(i), at(j)]; return !walls.some((e) => deep(e, q) < BODY) && !solid.some((S) => { const side = Math.sign(deep(S[0], S[2].a)) || 1; return S.every((e) => deep(e, q) * side > -BODY); }); };
+  const { n, at, key, free } = floorOf(room, items), been = new Set(), todo = [];
   for (let i = -n; i <= -n + 5; i++) for (let j = -3; j <= 3; j++) if (free(i, j) && !been.has(key(i, j))) { been.add(key(i, j)); todo.push([i, j]); }
-  while (todo.length) { const [i, j] = todo.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (Math.abs(x) > n || Math.abs(y) > n || been.has(key(x, y)) || !free(x, y)) continue; been.add(key(x, y)); todo.push([x, y]); } }
+  while (todo.length) { const [i, j] = todo.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (been.has(key(x, y)) || !free(x, y)) continue; been.add(key(x, y)); todo.push([x, y]); } }
   return ([x, z], reach = 0.6) => { const r = Math.ceil(reach / CELL), i = Math.round(x / CELL), j = Math.round(z / CELL); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.hypot(at(i + a) - x, at(j + b) - z) <= reach && been.has(key(i + a, j + b))) return true; return false; };
 }
 

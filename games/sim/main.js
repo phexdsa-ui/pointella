@@ -13,9 +13,12 @@ import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
 import { fullKey } from '../lms/fullscreen.js';
-import { apart, clean, count, createBattle, CREWS, FLAG_CHOICES, HP, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, shipsOf, SIZES } from './battle.js';
+import { apart, clean, count, createBattle, CREWS, FLAG_CHOICES, HP, HP_FIRST, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, shipsOf, SIZES } from './battle.js';
 import { createShotEditor } from './shot-editor.js';
-import { resultBoard } from './result.js';
+import { manyBoard, mvpBadge, resultBoard } from './result.js';
+import { createMany } from './many.js';
+import { nameOf as setupName, readSetup, setupFile } from './sim-file.js';
+import { write } from '../../src/studio/file.js';
 import { createSlider, logScale } from './slider.js';
 import { EFFECTS } from '../lms/fight-extra.js';
 
@@ -34,7 +37,7 @@ const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private 
 const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer', MATHS_KEEP = 'lms.sim.maths', CREW_KEEP = 'lms.sim.ratio';
 let maths = MATHS.includes(had(MATHS_KEEP)) ? had(MATHS_KEEP) : MATHS[0];   // which rules a fight is fought by (Phex, 2026-12-27: "test it now", ./pools.js)
 let ratio = Object.hasOwn(CREWS, had(CREW_KEEP) ?? '') ? had(CREW_KEEP) : 'even';   // how many ships a fleet has (Phex, 2026-12-27: "some ratio ... would make sense?", battle.js CREWS)
-let hp = 3; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
+let hp = HP_FIRST; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
 // Finer ships, 0 to 100: up to ALL_BIG more and more of the flagships, from there on of the others too, half of them at HALF
 const ALL_BIG = 33, HALF = 66;
 let fine = ALL_BIG; { const v = had(FINE_KEEP); if (v != null && v >= 0 && v <= 100) fine = Math.round(v); }
@@ -127,17 +130,56 @@ function paintJoin() {
 }
 function joinMenu(open) { if (open) { options(false); effectsMenu(false); } $('joining').hidden = !open; document.querySelector('.fp-late')?.classList.toggle('lit', open); paintJoin(); dials(); }
 addEventListener('pointerdown', (e) => { if (!$('joining').hidden && !e.target.closest('#joining, .fp-late')) joinMenu(false); }, true);
-let told = 0;
-function watchLate(events) {   // who comes is said, but not one after the other
-  const e = events.find((q) => q.type === 'late'), now = performance.now(); if (e && now - told > 5000) { told = now; hint(`A player joins ${!e.side ? 'your side' : nameOf(b.sides[e.side])} with five fleets`); }
+function watchLate() {   // who comes shows under the ring of the side (fight-rings.js), the open menu counts them
   if ($('joining').hidden) return; if (b.g.battles.length) paintJoin(); else joinMenu(false);
 }
 function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || !$('joining').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
 function effectsMenu(open) { if (open) { options(false); joinMenu(false); } $('effects').hidden = !open; paintEffects(); dials(); }
 addEventListener('pointerdown', (e) => { if (!$('effects').hidden && !e.target.closest('#effects, .fp-effects')) effectsMenu(false); }, true);   // a tap elsewhere shuts it
-function options(open, fight = false) { if (open) { effectsMenu(false); joinMenu(false); } $('options').hidden = !open; $('life').hidden = fight; $('maths').hidden = $('ratio').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
+function options(open, fight = false) { if (open) { setups(false); manyMenu(false); effectsMenu(false); joinMenu(false); } $('options').hidden = !open; $('life').hidden = fight; $('maths').hidden = $('ratio').hidden = fight; $('crew').hidden = !fight; $('options').classList.toggle('fight', fight); $('main').classList.toggle('dim', open && !fight); dials(); paintOptions(); }
 function setFine(v) { const was = fine; fine = v; save(FINE_KEEP, v); paintOptions(); if (v && !was && fp.isOpen) finer(); }
 function paintOptions() { hpS.set(hp); fineS.set(fine); for (const b of $('crew').querySelectorAll('.pick')) lit(b, allWhole(b.dataset.crew === 'all')); for (const b of $('maths').querySelectorAll('.pick')) lit(b, b.dataset.maths === maths); for (const b of $('ratio').querySelectorAll('.pick')) lit(b, b.dataset.ratio === ratio); $('hpN').textContent = `${hp}x`; $('fineN').textContent = fineText(); $('optKey').classList.toggle('lit', !$('options').hidden); $('optKey').setAttribute('aria-expanded', !$('options').hidden); document.querySelector('.fp-details')?.classList.toggle('lit', !$('options').hidden); }
+// ---------- setups: kept on the device, or as a file for the studio's other tools (sim-file.js) ----------
+const KEPT = 'lms.sim.setups', KEPT_MAX = 20; let kept = [];
+try { kept = JSON.parse(had(KEPT)).map((x) => readSetup(x)).filter((x) => x.setup).map((x) => x.file).slice(0, KEPT_MAX); } catch { /* none yet */ }
+const setupNow = () => ({ sides: sides.map((s) => ({ ...s, n: { ...s.n } })), hp, maths, ratio, late: { ...lateSet } }), fileNow = () => setupFile(setupNow());
+function useSetup(x) { page(-1); sides = x.sides; hp = x.hp; maths = x.maths; ratio = x.ratio; save(HP_KEEP, hp); save(MATHS_KEEP, maths); save(CREW_KEEP, ratio); lateTo(x.late); cards(); paint(); }
+const small = (f) => [`${f.battle.hp}x`, ...(f.battle.maths === 'pools' ? ['pools'] : []), ...(f.battle.ratio === 'size' ? ['by size'] : []), ...(f.battle.late.how !== 'none' ? ['late'] : [])].join(' · ');
+function paintKept() {
+  $('kept').replaceChildren(...kept.map((f, i) => { const row = document.createElement('div'); row.className = 'kp'; row.append(button('to', `${f.battle.sides.map((s) => `<i style="--c:${TEAMS[s.team].color}"></i>`).join('')}<span></span><small>${small(f)}</small>`, () => { useSetup(readSetup(f).setup); setups(false); hint(`${f.title} is set up`); }), button('no', '<i class="ti" data-ic="close"></i>', () => { kept.splice(i, 1); keepKept(); }, `Forget ${f.title}`)); row.querySelector('span').textContent = f.title; return row; })); dotIcons($('kept'));
+}
+function keepKept() { save(KEPT, JSON.stringify(kept)); paintKept(); }
+choice('files', 'ok', 'Keep', () => { const f = fileNow(), same = (x) => JSON.stringify(x.battle) === JSON.stringify(f.battle); kept = [f, ...kept.filter((x) => !same(x))].slice(0, KEPT_MAX); keepKept(); $('kept').scrollTop = 0; hint('Kept on this device'); }, 'Keep this setup on the device').dataset.file = 'keep';
+if (!window.Android) {   // the apps' pages have no downloads
+  choice('files', 'save', 'Save', () => { const f = fileNow(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([write(f)], { type: 'application/json' })); a.download = `${f.id}-battle.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); hint(`${a.download} is in your downloads`); }, 'This setup as a file').dataset.file = 'save';
+  choice('files', 'takeout', 'Open', () => $('file').click(), 'A setup from a file').dataset.file = 'open';
+}
+choice('files', 'copy', 'Copy', async () => { try { await navigator.clipboard.writeText(write(fileNow())); hint('This setup is copied as text'); } catch { hint('The browser does not let the page copy', 3000); } }, 'This setup as text').dataset.file = 'copy';
+$('file').addEventListener('change', async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const x = readSetup(await f.text()); if (x.error) return hint(`${f.name}: ${x.error[0].toLowerCase()}${x.error.slice(1)}`, 4000); useSetup(x.setup); setups(false); hint(`${setupName(x.setup)} is set up`); });
+function setups(open) { if (open) { options(false); manyMenu(false); paintKept(); } $('setups').hidden = !open; $('keepKey').classList.toggle('lit', open); $('main').classList.toggle('dim', open); }
+$('keepKey').addEventListener('click', () => setups($('setups').hidden));
+
+// ---------- many fights at once: how even is this setup (many.js) ----------
+let times = 100, many = null, manySeed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6);
+const timesS = createSlider({ label: 'Fights', marks: [20, 100, 500].map((v) => ({ v, word: String(v) })), at: (v) => Math.log(v / 10) / Math.log(100), of: (p) => { const v = 10 * 100 ** p; return Math.round(v / (v < 100 ? 5 : 50)) * (v < 100 ? 5 : 50); }, onInput: (v) => { times = v; paintMany(); } });
+$('times').append(timesS.el, timesS.words);
+const manyKey = choice('manyGo', 'attack', 'Fight', () => { if (many && !many.done) many.stop(); else fightMany(); }, 'Fight them all'); manyKey.id = 'manyRun';
+async function fightMany() {   // a slice at a time, so the page stays awake
+  const m = many = createMany(setupNow(), { fights: times, seed: manySeed }); manySeed += times; let shown = 0;
+  while (!m.step(24)) { if (performance.now() - shown > 250) { shown = performance.now(); paintMany(); } await new Promise((r) => { setTimeout(r); }); if (many !== m) return; }
+  if (many === m) paintMany();
+}
+const pc = (v) => `${Math.round(v * 100)}%`;
+function paintMany() {
+  timesS.set(times); $('timesN').textContent = times; const r = many?.sum(), on = !!many && !many.done; manyKey.lastChild.textContent = on ? 'Stop' : r ? 'Again' : 'Fight'; lit(manyKey, on);
+  if (!r) return; const names = sides.map((s) => (s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name)), best = r.sides.reduce((a, s, i) => (s.share > r.sides[a].share ? i : a), 0);
+  $('says').textContent = on ? `${r.fights} of ${r.of} fights` : !r.fights ? 'None fought' : r.word === 'even' ? 'Even, as far as these fights can tell' : r.word === 'few' ? 'Looks even, but these are too few fights to tell' : `Not even: ${names[best]} wins ${pc(r.sides[best].share)}`;
+  $('sums').replaceChildren(...(r.fights ? [manyBoard({ rows: r.sides.map((s, i) => ({ ...s, name: names[i], color: TEAMS[sides[i].team].color, you: !i })), sum: r })] : []));
+}
+function manyMenu(open) { if (open) { options(false); setups(false); many = null; $('sums').replaceChildren(); $('says').textContent = 'The same setup over and over, without pictures: who wins how often?'; paintMany(); } else { many?.stop(); many = null; } $('many').hidden = !open; $('manyKey').classList.toggle('lit', open); $('main').classList.toggle('dim', open); }
+$('manyKey').addEventListener('click', () => manyMenu($('many').hidden));
+addEventListener('pointerdown', (e) => { if (!$('setups').hidden && !e.target.closest('#setups, #keepKey')) setups(false); if (!$('many').hidden && !e.target.closest('#many, #manyKey')) manyMenu(false); }, true);   // a tap elsewhere shuts them
+
 $('optKey').addEventListener('click', () => options($('options').hidden));
 addEventListener('pointerdown', (e) => { if (!$('options').hidden && !e.target.closest('#options, .fp-details, #optKey')) options(false); }, true);   // a tap elsewhere shuts it
 let asking = 0;
@@ -166,7 +208,7 @@ $('chance').addEventListener('click', () => {   // the others by chance; how man
   paint();
 });
 $('leave').hidden = !q.has('in'); $('leave').addEventListener('click', () => parent.postMessage({ sim: 'leave' }, location.origin));
-for (const [id, word] of [['chance', 'Random'], ['fightKey', 'Fight'], ['optKey', 'Options']]) discLabel($(id), word);
+for (const [id, word] of [['keepKey', 'Setups'], ['chance', 'Random'], ['manyKey', 'Many'], ['fightKey', 'Fight'], ['optKey', 'Options']]) discLabel($(id), word);
 
 // ---------- the fight ----------
 let b = null; dotIcons(document.body); cards(); paint(); addEventListener('resize', () => toFaction());
@@ -181,7 +223,8 @@ const fp = createFightPage({
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
-    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
+    const hero = first ? b.best(rows.indexOf(first)) : null;   // who is left flies past, up to the one that beat the most ships
+    return { best: hero, badge: hero && hero.ships ? mvpBadge({ who: b.g.P(hero.pid).name, flag: FLAGS[hero.flag].name, ships: hero.ships, color: first.color }) : null, text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
   },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
@@ -210,7 +253,7 @@ async function ships(say = false) {
 async function start() {
   $('fightKey').disabled = true;
   const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths, ratio, { ...lateSet }); bank = 0; options(false); effectsMenu(false); joinMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths, ratio, { ...lateSet }); bank = 0; options(false); setups(false); manyMenu(false); effectsMenu(false); joinMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
@@ -219,7 +262,7 @@ function tick(now) {
   const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
   if (ready && !shots.still && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { const events = b.g.events.splice(0); fp.frame(dt, events, gap); watchLate(events); } shots.tick();
+  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { fp.frame(dt, b.g.events.splice(0), gap); watchLate(); } shots.tick();
   if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);
@@ -232,4 +275,4 @@ window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
-if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get maths() { return maths; }, get ratio() { return ratio; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; } };
+if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get maths() { return maths; }, get ratio() { return ratio; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; }, get late() { return lateSet; }, get many() { return many; }, get kept() { return kept; }, setupNow };

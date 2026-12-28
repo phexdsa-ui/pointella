@@ -5,6 +5,7 @@ apart and are to be joined later in one Pointella studio. The idea behind them (
 cross-check, adjust and extend. First for a PC or a tablet, still usable on a phone.
 
 What is written here about the file is a **choice** the three tools share.
+The star system tool is the [System designer](system-designer.md).
 
 ## The file
 
@@ -16,16 +17,19 @@ What is written here about the file is a **choice** the three tools share.
 
 | Key | |
 | --- | --- |
-| `kind` | `pointella-galaxy`, `pointella-system` or `pointella-interior` |
+| `kind` | `pointella-galaxy`, `pointella-system`, `pointella-interior`, `pointella-ship`, `pointella-character`, `pointella-face`, `pointella-scene`, `pointella-battle` or `pointella-shots` |
 | `form` | The version of this format. A tool refuses a newer one |
 | `id` | A slug that never changes, also when the title does. Files point to each other by it (a system in a galaxy: `"inside": "<id>"`) |
 | `title`, `story` | What people read. The story is free text |
-| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }` |
+| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }`, a ship `{ template }`, a character and a face `{ who }`, a scene `{ seed }`; a battle and camera samples have none |
 | the tool's name | The content: the whole thing, or only the changes against what is generated, as each tool says in its own doc |
 | `by` | On a change, if known: `person` or `ai` |
 
 - Keys a tool does not know are kept, so no tool deletes another one's work.
 - Each tool has a `tidy…` (what can't be is left out) and a `check…` that returns a list of findings, `finding(how, what, at)`: `wrong` or
   `look`, a sentence, and where. The page shows them, and a Node script prints the same ones for an AI or a test.
-- A ship of the [Ship designer](ship-designer.md) has its own older file (`pointella-ship`).
+- The [Ship designer](ship-designer.md) (`pointella-ship`) and the [Character designer](designer.md) (`pointella-character`) save the same kind of file, and so does the
+  [scene editor](story-scene.md) (`pointella-scene`).
+- The [Face tool](characters.md#the-face-tool) too (`pointella-face`); `node tools/face-put.mjs <file>` puts a face in.
+- So do the [battle simulator](lms/battles.md#the-battle-simulator)'s setups (`pointella-battle`) and its [camera samples](lms/battles.md#camera-samples) (`pointella-shots`; `node tools/shots-put.mjs <file>` puts them in).
 - The [Interior designer](interior-designer.md) is the first of the three.
