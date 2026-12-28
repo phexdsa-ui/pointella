@@ -242,6 +242,13 @@ test('a tap gives a role and takes it again, only one people may take', () => wi
   assert.equal(d.member.size, 0);
 }));
 
+test('it has kept that the server is set up before it says so: stopped right then, the next start is no first one', () => withBot({}, async ({ start, status, dir }) => {
+  let kept;
+  await start({ log: (t) => { if (/ changed, /.test(t)) kept ??= JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))[GUILD]?.settled ?? false; } });
+  await ready(status);
+  assert.equal(kept, true);
+}));
+
 test('news: once each, ringing the News role, edited in place, gone when deleted by hand', () => withBot({}, async ({ d, start, status, dir }) => {
   const one = await start();
   await ready(status);
