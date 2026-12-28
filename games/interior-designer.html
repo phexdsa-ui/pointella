@@ -194,7 +194,7 @@ function showAreas() { if (!state.it) return; for (const b of $('areas').childre
 // ---- Levels: the station as it is at a ship level
 const track = createLevelTrack({ input: $('level'), name: 'Ship level', max: LEVELS, picture });
 $('level').oninput = () => { state.level = +$('level').value; showLevel(); };
-const short = (part) => PARTS[part].title.split(',')[0];
+const SHIELD = +Object.keys(UPGRADES).find((l) => UPGRADES[l].shield), short = (part) => PARTS[part].title.split(',')[0];
 function showLevel() {
   if (station) station.level = state.level; $('level').value = state.level; for (const id of IDS) { signs.shut(id, closed(id)); const b = $('tags').querySelector(`[data-room="${id}"]`); if (b) b.setAttribute('aria-label', closed(id) ? `${ROOMS[id].title}, opens at level ${ROOMS[id].opens}` : ROOMS[id].title); }
   if (!state.it) return; const all = IDS.flatMap((id) => state.it.rooms[id].items.map((it) => ({ id, part: it.part, from: Math.max(it.level ?? 1, ROOMS[id].opens) }))), gifts = {}; // a picture where a room opens or a captain comes
@@ -213,8 +213,8 @@ function tip(text = null, bad = false) {
 }
 const disc = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; return makeDisc(b, word, icon, () => { if (state.ready) go(); }); };
 function showBar() {
-  const bar = $('bar'), is = state.room ? 'room' : 'ship'; bar.hidden = state.tab !== 'build' && state.tab !== 'plan';
-  if (bar.dataset.is !== is) { bar.dataset.is = is; const paint = disc('paint', 'Paint', 'paint', () => setTab('paint')), level = disc('levels-key', 'Levels', 'upgrade', () => setTab('level')); bar.replaceChildren(...(state.room ? [disc('plan', 'Things', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), paint, disc('add', 'Add a thing', 'build', () => setTab('add'), true), level, disc('whole', 'Whole ship', 'whole', () => goTo(null))] : [paint, disc('check', 'Check', 'search', () => setTab('check')), level])); }
+  const bar = $('bar'), is = state.room ? 'room' : state.level >= SHIELD ? 'shield' : 'ship'; bar.hidden = state.tab !== 'build' && state.tab !== 'plan';
+  if (bar.dataset.is !== is) { bar.dataset.is = is; const paint = disc('paint', 'Paint', 'paint', () => setTab('paint')), level = disc('levels-key', 'Levels', 'upgrade', () => setTab('level')); bar.replaceChildren(...(state.room ? [disc('plan', 'Things', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), paint, disc('add', 'Add a thing', 'build', () => setTab('add'), true), level, disc('whole', 'Whole ship', 'whole', () => goTo(null))] : [paint, disc('check', 'Check', 'search', () => setTab('check')), level, ...(state.level >= SHIELD ? [disc('shield', 'Shield', 'shield', () => station.upgrades.raise())] : [])])); }
   if ($('plan')) lit($('plan'), state.tab === 'plan');
 }
 const word = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

@@ -4,9 +4,11 @@
 //   const upgrades = createUpgrades({ root, skinOf, dotsOf })    skinOf(list): a solid mesh of the station's skin; dotsOf(fill, size, twinkle): its dots
 //     upgrades.set(level, { light, trim })     the hull's own light and trim, as painted
 //     upgrades.update(dt, seconds, shown)      they grow in and go again; each is made when it is first wanted
+//     upgrades.raise()        the shield comes up (from level 13), stands a while and opens again; reaching its level raises it by itself
 //     upgrades.shown                           [levels in the picture]
 import * as THREE from 'three';
 import { TAU, box, cyl, lathe, torus } from './solids.js';
+import { createShield } from './shield.js';
 import { HUB, RIM, RING, ROOMS } from './rooms.js';
 
 const DECK = -0.42, out = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], deg = (a) => -a * 180 / Math.PI, turned = (a) => [0, deg(a), 0];
@@ -30,7 +32,7 @@ export const UPGRADES = {
   11: { words: 'a star over the dome', light: '#b388eb', size: 0.2, dots: (add) => { const R = ROOMS.observ, c = [R.x, R.reach + 2.4, R.z]; for (let q = 0; q < 6; q++) for (let k = 0; k < 16; k++) { const l = k / 16 * (q % 3 ? 1.5 : 2.3), a = q * TAU / 6; add(c[0] + Math.cos(a) * l * 0.6, c[1] + Math.sin(a) * l, c[2] + Math.cos(a) * l * 0.6, 1.8 * (1 - k / 16) + 0.2); } } },
   12: { words: 'relic inlays', light: '#e09a3c', size: 0.13, solid: () => Object.values(ROOMS).flatMap(outline),
     dots: (add) => { for (let k = 0; k < 5; k++) for (let q = -3; q <= 3; q++) for (let i = 0; i < 70; i++) { const r = 13.6 + i * 0.27; if (r > RIM - 2.8) break; add(...out((k + 0.5) / 5 * TAU + q * 0.012 * (1 + i * 0.05) + Math.sin(i * 0.25 + q) * 0.012, r, DECK + 0.06), q ? 0.7 : 1.3); } } },
-  13: { words: 'a shield of dots', light: '#5ef0d0', goldLight: '#8fd0ff', size: 0.2, dots: (add) => { const n = 4600; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n, r = Math.sqrt(1 - y * y) * (RIM + 2.4), a = i * 2.39996; add(Math.cos(a) * r, y * 17 - 0.4, Math.sin(a) * r, 0.8 + (1 - y) ** 4); } } },
+  13: { words: 'a shield that can be switched on', shield: true, light: '#5ef0d0', goldLight: '#8fd0ff' },
   14: { words: 'the crown deck on the lift', gold: true, light: '#ff8fc4', own: '#ff4fa3', keep: true, size: 0.12, solid: () => [[lathe([[0, 6.9], [4.9, 6.9], [5.3, 6.6], [4.6, 6.2], [1.4, 5.9], [0, 5.9]], 60), 'dark'], [torus(5.2, 0.12, 80, 8), 'light', { at: [0, 6.75, 0] }], [torus(4.4, 0.07, 80, 6), 'glow', { at: [0, 6.95, 0] }], ...round(6, (a) => [[cyl(0.42, 0.7, 20), 'light', { at: out(a, 3, 7.25) }]]), [cyl(1.2, 0.5, 30), 'own', { at: [0, 7.15, 0] }]],
     dots: (add) => { for (let i = 0; i < 800; i++) { const y = 1 - (i + 0.5) / 800, r = Math.sqrt(1 - y * y) * 4.9, a = i * 2.39996; add(Math.cos(a) * r, 6.9 + y * 3.6, Math.sin(a) * r, 0.7); } } },
   15: { words: 'gold, and ten towers', gold: true, solid: () => [[torus(RIM, 0.2, 140, 8), 'light', { at: [0, DECK - 0.3, 0] }], ...round(10, (a) => [[box(0.6, 3.2, 0.9, 0.2), 'light', { at: out(a, RIM + 3.4, 0.9), turn: turned(a) }], [box(0.12, 2.4, 0.24, 0.03), 'glow', { at: out(a, RIM + 3.75, 0.9), turn: turned(a) }]])] },
@@ -41,26 +43,27 @@ export const reachAt = (level) => RIM + (level >= 10 ? 4 : level >= 7 ? 1.7 : 0)
 export const powerAt = (level) => (level < 2 ? 0.16 : level < 5 ? 0.45 : 1);
 
 export function createUpgrades({ root, skinOf, dotsOf }) {
-  const made = new Map(), wanted = Object.keys(UPGRADES).map(Number); let level = 0, hull = { light: '#408cff', trim: '#7f93bb' }, seed = 11;
+  const made = new Map(), wanted = Object.keys(UPGRADES).map(Number); let level = 0, came = false, hull = { light: '#408cff', trim: '#7f93bb' }, seed = 11;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   function make(n) {
-    const X = UPGRADES[n], T = { n, X, show: 0, solid: null, dots: null }; if (X.solid) { T.solid = skinOf(X.solid()); root.add(T.solid); } if (X.dots) { T.dots = dotsOf((add) => X.dots(add, rnd), X.size, X.turn ? 0.35 : 0.2); root.add(T.dots); }
+    const X = UPGRADES[n], T = { n, X, show: 0, want: 1, solid: null, dots: null, shield: null }; if (X.shield) { T.shield = createShield({ radius: RIM + 1.9, high: 17 }); root.add(T.shield.mesh); } if (X.solid) { T.solid = skinOf(X.solid()); root.add(T.solid); } if (X.dots) { T.dots = dotsOf((add) => X.dots(add, rnd), X.size, X.turn ? 0.35 : 0.2); root.add(T.dots); }
     made.set(n, T); colour(T); return T;
   }
-  function colour({ X, solid, dots }) {
+  function colour({ X, solid, dots, shield }) {
     const rich = level >= 15, light = (rich && X.goldLight) || (rich && X.gold && !X.keep ? GLOW : X.light ?? hull.light);
     if (solid) { const c = solid.material.userData.u.uCols.value; c[0].set('#222c44'); c[1].set(rich && X.gold ? GOLD : X.trim ?? hull.trim); c[2].set(X.own ?? hull.light); c[3].set(light); if (!X.light && !(rich && X.gold)) c[3].multiplyScalar(powerAt(level) < 1 ? 0.6 : 1); }
-    if (dots) dots.material.uniforms.uCol.value.set(light);
+    if (dots) dots.material.uniforms.uCol.value.set(light); shield?.paint(light);
   }
   return {
     made, get shown() { return [...made.values()].filter((T) => T.show > 0.5).map((T) => T.n); },
-    set(l, paint = hull) { level = l; hull = { ...hull, ...paint }; for (const T of made.values()) colour(T); },
+    get shield() { return made.get(13)?.shield ?? null; }, raise() { this.shield?.raise(); },
+    set(l, paint = hull) { came = level > 0 && l > level; level = l; hull = { ...hull, ...paint }; for (const T of made.values()) colour(T); },
     update(dt, seconds, shown, { still = false } = {}) {
       const k = still ? 1 : 1 - Math.exp(-dt * 4);
       for (const n of wanted) {
-        const want = n <= level ? 1 : 0; let T = made.get(n); if (!T) { if (!want || shown < 0.01) continue; T = make(n); if (dt >= 1) T.show = 1; }
-        T.show += (want - T.show) * k; if (Math.abs(want - T.show) < 0.004) T.show = want; const s = T.show * shown;
-        if (T.solid) { T.solid.visible = s > 0.01; T.solid.material.userData.u.uShow.value = s; } if (T.dots) { T.dots.visible = s > 0.01; T.dots.material.uniforms.uShow.value = s; if (T.X.turn && !still) T.dots.rotation.y = seconds * T.X.turn; }
+        const want = n <= level ? 1 : 0; let T = made.get(n); if (!T) { if (!want || shown < 0.01) continue; T = make(n); T.want = came ? 0 : 1; }
+        if (T.shield && want > T.want) T.shield.raise(); T.want = want; T.show += (want - T.show) * k; if (Math.abs(want - T.show) < 0.004) T.show = want; const s = T.show * shown;
+        if (T.solid) { T.solid.visible = s > 0.01; T.solid.material.userData.u.uShow.value = s; } if (T.shield) { if (!want && T.show === 0) T.shield.drop(); T.shield.update(still ? 0 : dt, seconds, s); } if (T.dots) { T.dots.visible = s > 0.01; T.dots.material.uniforms.uShow.value = s; if (T.X.turn && !still) T.dots.rotation.y = seconds * T.X.turn; }
       }
     },
   };

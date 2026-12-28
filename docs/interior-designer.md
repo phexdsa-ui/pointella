@@ -110,7 +110,7 @@ and each look are choices. The levels are only in this tool: the game has no shi
 | 10 | a second ring round the ship | |
 | 11 | a star over the dome | observatory |
 | 12 | relic inlays: amber dots, a line round each room | |
-| 13 | the shield | |
+| 13 | a shield that can be switched on ([below](#the-shield)) | |
 | 14 | the crown deck on the lift (to look at, nothing can be put there) | fifth captain |
 | 15 | gold, and ten towers | |
 
@@ -120,6 +120,13 @@ and each look are choices. The levels are only in this tool: the game has no shi
 - What is new grows in, softly, and goes the same way. Nothing of it is made before its level is first looked at.
 - The names must stay readable: lights on the deck keep away from the names' places, high things stand on the outer ring.
 - With the bigger hull the picture goes a little further out (`reachAt`), so all of the ship is in it.
+
+### The shield
+
+Phex 2026-12-28: "not active all the time, but a fancy animation where it activates and you see it grow till done. Also maybe a bit different
+looking. gimme ideas". Three were drawn ([shield.jpg](mocks/station/shield.jpg)): A honeycomb, B woven light, C poured from the top. Built is
+**A, a choice until Phex picks**: cells snap in from the rim to the top, it closes with a flash, calms down so the rooms stay easy to see, and
+after six seconds opens again. It comes up by itself when level 13 is reached, and by the key **Shield** in the whole ship view. `src/station/shield.js`.
 
 ## For an AI that makes one
 
