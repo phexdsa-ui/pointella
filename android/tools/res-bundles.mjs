@@ -31,6 +31,6 @@ export const BUNDLES = {
     { id: 'ships', title: '', files: ['src/ships/game/*'] },
     { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the Details slider, only the factions in the fight
   ],
-  // the mini-games' own apps (android/games): brawl, race, relic
+  // the mini-games' and tools' own apps (android/games)
   ...Object.fromEntries(Object.entries(GAME_APPS).map(([id, A]) => [id, A.bundles])),
 };

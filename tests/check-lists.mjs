@@ -265,11 +265,14 @@ export function flavourIconProblems({ gradle, bytes }) {
     let files = []; try { files = appFiles(ROOT, id); } catch (e) { bad.push(e.message); continue; }
     const res = A.bundles.map((b) => b.files.map(globRe)), big = files.filter((f) => /\.(glb|mp3)$/.test(f) || statSync(join(ROOT, f)).size > 1e6);
     for (const f of big) if (!res.some((r) => r.some((x) => x.test(f)))) bad.push(`${id}: ${f} stays in the APK`);
+    if (A.tool && ![A.page, ...(A.pages ?? []).filter((p) => p.includes('designer'))].every((p) => /toolApp\(\)/.test(read(p)))) bad.push(`${id}: its page does not call toolApp (games/game-app.js)`);
+    if (!A.module && new RegExp(`"${id}"[^)]*`).test(/plays = setOf\(([^)]*)\)/.exec(gradle)?.[1] ?? '') === !!A.tool) bad.push(`${id}: a game is in "plays" in build.gradle.kts, a tool is not`);
+    if (files.length - files.filter((f) => res.some((r) => r.some((x) => x.test(f)))).length > 600 && !A.stay) bad.push(`${id}: hundreds of small files would come with every update: name them in stay`);
     for (const [i, r] of res.entries()) if (!files.some((f) => r.some((x) => x.test(f)))) bad.push(`${id}: its bundle ${A.bundles[i].id} is empty`);
     const src = A.module ? `android/${A.module}/src/main` : `android/games/src/${id}`, xml = read(`${src}/res/values/dice.xml`), said = (n) => new RegExp(`name="${n}"[^>]*>([^<]+)<`).exec(xml)?.[1];
     for (const [n, v] of [['dice_page', A.page], ['dice_release', A.release], ['dice_apk', A.apk]]) if (said(n) !== v) bad.push(`${id}: ${n} is ${said(n)}, not ${v}`);
     if (A.module ? !read(`${src}/AndroidManifest.xml`).includes(`android:label="${A.name}"`) || !read('android/settings.gradle.kts').includes(`":${A.module}"`) : !gradle.includes(`"${id}" to "${A.name}"`)) bad.push(`${id}: not in android/games/build.gradle.kts as ${A.name}`);
-    if (A.module ? !ci.includes(`gh release create ${A.release} ${A.apk} `) || !ci.includes(`--title "${A.name}"`) : !ci.includes(`game ${id} ${A.release} ${A.apk} "${A.name}"`)) bad.push(`${id}: the workflow does not publish it as ${A.release}, ${A.apk}, ${A.name}`);
+    if (A.module ? !ci.includes(`gh release create ${A.release} ${A.apk} `) || !ci.includes(`--title "${A.name}"`) : !ci.includes('gh release create "$release" "games-apks/$apk"')) bad.push(`${id}: the workflow does not publish it as ${A.release}, ${A.apk}, ${A.name}`);
     if (!home?.FEATURED?.some?.((f) => f.apks?.some((a) => a.release === A.release && a.asset === A.apk) || f.releases?.includes(A.release) && f.asset === A.apk)) bad.push(`${id}: no link to its app in home.js`);
     for (const dpi of ICON_DENSITIES) for (const n of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
       const f = `${src}/res/mipmap-${dpi}/${n}`, b = existsSync(join(ROOT, f)) ? createHash('sha256').update(readFileSync(join(ROOT, f))).digest('hex') : null;
@@ -282,7 +285,9 @@ export function flavourIconProblems({ gradle, bytes }) {
       && read('android/shell/src/main/AndroidManifest.xml').includes(`<package android:name="${app}" />`), app);
     check('... and it answers only apps with our key', (read(`android/store/src/main/${J}/AssetsProvider.java`).match(/\) (?:throws \w+ )?\{\n        ours\(\);/g) ?? []).length === 2);
   }
-  check(`the mini-games' apps and Pointella Assets (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
+  { const list = execFileSync(process.execPath, [join(ROOT, 'android/tools/game-apps.mjs'), 'list'], { encoding: 'utf8' }).trim().split('\n').map((l) => l.split('\t')), own = Object.entries(GAME_APPS).filter(([, A]) => !A.module);
+    check('what the workflow builds and publishes from: every game and tool once, six words each, no quotes that end its text', list.length === own.length && own.every(([id, A], i) => list[i].length === 6 && list[i].slice(0, 5).join() === [id, A.release, A.apk, A.page, A.name].join() && !/undefined|["`$\\]/.test(list[i][5])), list.map((l) => l.join(' ')).join('\n')); }
+  check(`the mini-games', the tools' apps and Pointella Assets (${Object.keys(GAME_APPS).join(', ')}) carry all their pages load, with their own names, icons and releases`, !bad.length, bad.join('\n'));
 }
 
 // ---- Android's XML: no "--" inside a comment, the APK build stops there (2026-12-25) ----
@@ -365,10 +370,10 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
 {
   const dir = mkdtempSync(join(tmpdir(), 'set-')), put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
   try {
-    put('web/page.html', 'P'); put('web/src/a.js', 'AA'); put('web/big.mp3', Buffer.alloc(1_000_001));
-    const l = webSet({ app: 'app', web: join(dir, 'web'), out: join(dir, 'out'), build: 7, tag: 'app', native: 'n' });
+    put('web/page.html', 'P'); put('web/src/a.js', 'AA'); put('web/big.mp3', Buffer.alloc(1_000_001)); put('web/voices/v.ogg', 'V');
+    const l = webSet({ app: 'app', web: join(dir, 'web'), out: join(dir, 'out'), build: 7, tag: 'app', native: 'n', keep: [globRe('voices/*.ogg')] });
     const bin = readFileSync(join(dir, 'out/web-app.bin')), mine = JSON.parse(readFileSync(join(dir, 'web/web-list.json'), 'utf8'));
-    check('a set holds the pages and scripts, big files stay in the APK', gunzipSync(bin).toString() === 'PAA' && l.files.map((f) => f.path).join() === 'big.mp3,page.html,src/a.js' &&
+    check('a set holds the pages and scripts, big files and those an app names (its voices) stay in the APK', gunzipSync(bin).toString() === 'PAA' && l.files.map((f) => f.path).join() === 'big.mp3,page.html,src/a.js,voices/v.ogg' && l.files[3].stay && !!mine.stay['voices/v.ogg'] &&
       l.files[0].stay && mine.stay['big.mp3'] === l.files[0].sha && l.bundle.sha === createHash('sha256').update(bin).digest('hex') && !l.files.some((f) => f.path === 'web-list.json'));
     put('android/app/src/main/A.java', '1'); put('android/shell/src/main/B.java', '1'); put('android/app/src/test/T.java', '1'); put('android/lms/C.java', '1');
     const id = () => nativeId(join(dir, 'android'), 'app'), one = id();

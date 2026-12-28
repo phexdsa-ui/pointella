@@ -1,4 +1,4 @@
-# The mini-games as apps
+# The mini-games and the tools as apps
 
 Phex, 2026-12-25: "can you make the mini games standalone APKs in that process?" Brawl, Gate Racer and Relic dealer are Android
 apps of their own, each on its page (`games/<game>.html`), like the dice and the battle simulator. *Which three, their names and
@@ -12,9 +12,38 @@ icons are choices made while building.*
 
 The start page links each one at its game. They come from `main`, with every build, like the dice apps.
 
+## The tools
+
+Phex, 2026-12-28: "each serious tool needs an APK". *Which ones count as serious, their names and icons are choices made while building.*
+The battle simulator has its own module (`android/sim`) and was an app before.
+
+| App | Release, file | Downloaded once |
+| --- | --- | --- |
+| Ship Designer | `ship-designer`, `pointella-ship-designer.apk` | the parts' texture, 2 MB; a rival ship (about 6 MB) when you fight it |
+| Character Designer | `character-designer`, `pointella-character-designer.apk` | the gear and moves, 9 MB; a character (about 6 MB) when you open it |
+| Galaxy Designer | `galaxy-designer`, `pointella-galaxy-designer.apk` | nothing. The System designer is in it too: the key Inside opens it |
+| System Designer | `system-designer`, `pointella-system-designer.apk` | nothing |
+| Interior Designer | `interior-designer`, `pointella-interior-designer.apk` | the crew, 13 MB |
+| Scene Editor | `scene-editor`, `pointella-scene-editor.apk` | small ship pictures, 27 MB, when Ships is opened; people and ships when a scene first has them |
+| Face Tool | `face-tool`, `pointella-face-tool.apk` | a character when you open it |
+| Lip Tool | `lip-tool`, `pointella-lip-tool.apk` | a character when you open it |
+
+They are built like the games below, with these differences:
+
+- **`ToolActivity`** (`android/games`) is their screen: Save puts the file into the phone's downloads (before Android 10 Android asks where), Copy
+  and Paste use the phone's clipboard. A page in an app can do none of that by itself. Back on a second page goes to the first.
+- **`toolApp()`** (`games/game-app.js`) is the page's side. The pages' own Save, Open, Copy and Paste stay as they are: it leads them to
+  `window.Tool`. Open takes every kind of file, because Android's picker knows no ".json".
+- **People and ships come one at a time**, when they are first shown: all of them would be 85 MB of people and 636 MB of ships. What was shown
+  once works offline. *Choice made while building.*
+- **A link to a page the app does not have** (from the Face tool to the talking frame) opens it on the site, in the phone's browser.
+- **The update bubble** waits while a sheet, a plan or a ring is open, and lies on no control.
+- **Voices** stay in the APK (`stay` in `game-apps.mjs`): up to 2,300 small files are too many for the release `res`, and an update of the pages alone
+  does not bring them again. A changed voice needs the new APK.
+
 ## How it works
 
-- **One module, a flavour a game**: `android/games`. All three run the shell's full screen page (`DiceActivity`), so they update by
+- **One module, a flavour a game or tool**: `android/games`. The games run the shell's full screen page (`DiceActivity`), so they update by
   themselves ([app-updates.md](app-updates.md)) and take new pages without a new APK ([resources.md](resources.md)).
 - **The files are found, not listed.** `android/tools/game-apps.mjs` starts at the page and follows its imports, style sheets and
   fonts. Only what a page loads by a name built at run time (models, pictures, sounds) is named there, from the game's own lists where it
@@ -29,15 +58,16 @@ The start page links each one at its game. They come from `main`, with every bui
 
 ## A new one
 
-1. Its entry in `GAME_APPS` (`android/tools/game-apps.mjs`).
+1. Its entry in `GAME_APPS` (`android/tools/game-apps.mjs`). The workflow builds, signs and publishes what is listed there.
 2. `android/games/src/<id>/res/values/dice.xml`, a drawing in `game-icons.py`, its name in `android/games/build.gradle.kts`.
-3. Its lines in `.github/workflows/android-overlay.yml` (search for `relic`) and its `apks` in `home.js`.
-4. `gameApp({ busy })` in its page, and a row in `tests/test-game-apps.html`.
+   A game also goes into `plays` there.
+3. Its `apks` in `home.js`.
+4. `gameApp({ busy })` in its page and a row in `tests/test-game-apps.html`; for a tool `toolApp()` and `tests/test-tool-apps.html`.
 
 `node tests/check-lists.mjs` names what is missing.
 
 ## Tests
 
-- `tests/test-game-apps.html`: the page's side, with a made-up `window.Android`.
+- `tests/test-game-apps.html`, `tests/test-tool-apps.html`: the page's side, with a made-up `window.Android` (and `window.Tool`).
 - `tests/check-lists.mjs`: every file is there, the big ones leave the APK, names, icons and releases agree.
 - The workflow checks the built app's pages again (`check-web.mjs`).

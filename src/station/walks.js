@@ -99,8 +99,8 @@ export function createWalks(people, { rnd = Math.random } = {}) {
   const all = () => IDS.flatMap((id) => rooms[id].spots), pick = (list) => list[Math.floor(rnd() * list.length)];
   const doors = (room, p) => { const out = [], F = rooms[room].floor(p.wide); for (let i = -F.n; i <= F.n; i++) for (let j = -F.n; j <= F.n; j++) if (F.free(i, j)) out.push({ room, i: null, kind: 'stand', at: [F.at(i), F.at(j)], face: [1, 0] }); return out; };
   function settle(p, t, room = null) { // somewhere to be at once: a spot, else any free floor
-    const ok = (s) => !taken(s, p) && fits(s, p), at = p.spot?.at ?? [0, 0]; const list = (room ? rooms[room].spots : all()).filter((s) => s.kind !== 'sit' && ok(s));
-    const s = room ? list.sort((a, b) => Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) - Math.hypot(b.at[0] - at[0], b.at[1] - at[1]))[0] : pick(list); let free = null;
+    const ok = (s) => !taken(s, p) && fits(s, p), at = p.spot?.at ?? [0, 0]; const list = (room ? rooms[room].spots : all()).filter((s) => s.kind !== 'sit');
+    const far = (s) => Math.hypot(s.at[0] - at[0], s.at[1] - at[1]), sorted = room ? list.sort((a, b) => far(a) - far(b)) : list.map((s) => [rnd(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), s = sorted.find(ok); let free = null;
     if (!s) for (const id of room ? [room, ...IDS] : [...IDS].sort(() => rnd() - 0.5)) if (rooms[id].open && (free = pick(doors(id, p).filter((q) => q.at[0] > -ROOMS[id].reach + 1.8 && ok(q))))) break;
     p.spot = s ?? free ?? null; p.plan = null; p.until = t + 1.5 + rnd() * 6;
   }

@@ -84,6 +84,7 @@ import { dotIcon, drawIcon } from './lms/icons.js';
 import { BRAND } from '../ui/brand.js';
 import { createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.scene-editor', TABS = ['script', 'kind', 'people', 'ships', 'mood', 'menu'];
 const BOSSES = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), CAST = Object.keys(RIGGED), copyOf = (x) => JSON.parse(JSON.stringify(x));
@@ -250,6 +251,7 @@ state.text = text; state.take = take; state.undos = undos;
 state.found = checkScene(state.scene); dressKeys(document); showAll(); setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'script'); document.fonts?.ready.then(() => { for (const a of $('script').querySelectorAll('textarea')) grow(a); });
 $('view').onload = () => { const P = player(); if (!P?.play) return; P.onTap = (what) => { if (what === 'left' || what === 'right') { state.side = what; setTab('people'); } else if (what === 'space') setTab(state.scene.mode === 'flyby' ? 'ships' : 'kind'); }; P.onLine = (i) => { if (i < 0) { state.playing = false; showBar(); } markNow(i); }; stageIt(); };
 $('view').src = `scene.html?edit=1${['px', 'voice', 'full', 'look'].filter((k) => q.has(k)).map((k) => `&${k}=${q.get(k)}`).join('')}`;
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>

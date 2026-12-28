@@ -19,6 +19,7 @@ import { ROOMS, floorOf, tidyInterior } from '../src/station/rooms.js';
 import { PARTS } from '../src/station/parts.js';
 import { createWalks, roomPath, spotsOf } from '../src/station/walks.js';
 import { createPeople } from '../src/station/people.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { RIGGED, SMALL, filesOf } from '../src/chars/cast/rigged.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, q = new URLSearchParams(location.search);
 const START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
@@ -53,8 +54,11 @@ try {
   if (q.get('only') !== 'ways') {
     section('the ten');
     { const sizes = await Promise.all(SMALL.map(async (id) => (await (await fetch(filesOf(id).small)).arrayBuffer()).byteLength)); check('each has a small model, under a megabyte', sizes.every((n) => n > 1e5 && n < 1e6), sizes.map((n) => Math.round(n / 1000)).join()); }
-    const root = new THREE.Group(), P = createPeople({ root, still: false, seed: 3 }), all = { hall: 1, ...Object.fromEntries(Object.keys(ROOMS).map((r) => [r, 1])) }; P.set(START.lived, 14); await P.load();
+    const root = new THREE.Group(), warmed = [], P = createPeople({ root, still: false, seed: 3, warm: async (o) => { warmed.push(o.every((x) => { for (let q = x; q; q = q.parent) if (!q.visible) return true; return false; })); } }), all = { hall: 1, ...Object.fromEntries(Object.keys(ROOMS).map((r) => [r, 1])) }; P.set(START.lived, 14); await P.load();
     check('they come', P.ready && P.list.length === 10, P.error); check('each light enough for ten at once', P.list.every((x) => x.c.model.geometry.index.count / 3 < 13000 && x.c.highlights.geometry.attributes.position.count < 6000));
+    check('they come piece by piece, the picture keeps moving: no piece of the work is long', P.pieces.longest < P.pieces.all / P.list.length / 3, `the longest ${P.pieces.longest.toFixed(0)} ms of ${(P.pieces.all / P.list.length).toFixed(0)} a person`);
+    check('…and their shaders are made ready before they show', warmed.length === 10 && warmed.every(Boolean), warmed.join());
+    { const c = await buildTextured(new THREE.Group(), 'captain', { small: true }), a = c.model.geometry.attributes, b = P.list.find((x) => x.id === 'captain').c.model.geometry.attributes, same = (n) => a[n].count === b[n].count && a[n].array.every((v, i) => v === b[n].array[i]); check('…put together the same as all at once', ['position', 'normal', 'skinIndex', 'skinWeight'].every(same)); c.dispose(); }
     const bone = (x, n) => x.c.mesh.skeleton.bones.find((b) => b.name === n).getWorldPosition(new THREE.Vector3());
     P.update(0.05, all); check('as tall as they are', P.list.filter((x) => !x.sits).every((x) => { const h = bone(x, 'Head').y; return h > 1.15 && h < 2.1; }), P.list.map((x) => bone(x, 'Head').y.toFixed(2)).join());
     { let slide = 0, low = 9, steps = 0; const was = new Map(); for (let k = 0; k < 1800; k++) { P.update(1 / 30, { ...all, hall: 0.98 }); if (k % 60 === 0) await wait(0);

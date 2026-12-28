@@ -1,6 +1,7 @@
 // A station drawn from an interior (rooms.js): solid rooms and furniture, with the dots on them (docs/interior-designer.md).
 //
 //   const station = createStation({ scene, around })      around: the texture polished things mirror, or null
+//                                                             warm(objects): makes the shaders of what is new ready before it shows (glow.warm), or none
 //     station.set(interior)             built anew where it changed
 //     station.level = 6                 what opens later: lines and dots only (station.ghosts true, in the tool) or not there
 //     station.focus('bridge')           that room is solid, the rest goes; null: the whole ship. Smoothly, in update()
@@ -143,7 +144,7 @@ function hullShape() {
   return { solid: join(list), dots: d.geometry() };
 }
 
-export function createStation({ scene, around = null, still = false, mirror = null }) {
+export function createStation({ scene, around = null, still = false, mirror = null, warm }) {
   const shared = { uTime: { value: 0 }, uScale: { value: 400 }, uScan: { value: -9 }, uPx: { value: 1 }, uMirror: mirror?.uMirror ?? { value: null }, uMirrorM: mirror?.uMirrorM ?? { value: new THREE.Matrix4() } }, root = new THREE.Group(), MADE = new Map(), made = (key, f) => { if (!MADE.has(key)) MADE.set(key, f()); return MADE.get(key); };
   scene.add(root);
   const shapeOf = (id) => made(`shape ${id}`, () => { const solid = geometry(PARTS[id].shape()); return { solid, dots: lined(solid) }; }), movesOf = (id) => made(`moves ${id}`, () => (PARTS[id].moves ?? []).map((m) => { const solid = geometry(m.shape()), d = new Dots(), p = solid.attributes.position; for (let i = 0; i < p.count; i += 3) d.add(p.getX(i) * 1.004, p.getY(i) * 1.02, p.getZ(i) * 1.004, 0.4); return { ...m, solid, dots: d.geometry() }; }));
@@ -166,7 +167,7 @@ export function createStation({ scene, around = null, still = false, mirror = nu
     const mesh = new THREE.Mesh(geometry(S.solid), m); group.add(mesh, new THREE.Points(S.dots, d)); const dots = [d]; let win = null; if (air) { win = dotSkin(shared, { size: 0.07, twinkle: 0.45, wall: 1 }); group.add(new THREE.Points(air, win)); dots.push(win); }
     box3.position.y = 1.5; box3.visible = false; group.add(box3); root.add(group); parts.rooms[id] = { group, mats: [m], dots, skin: m, dot: d, win, show: 1, items: [], whole: box3, pipes: [] };
   }
-  const people = createPeople({ root, around, still }); // the crew: people.load() brings them
+  const people = createPeople({ root, around, still, warm }); // the crew: people.load() brings them
 
   const upgrades = createUpgrades({ root, skinOf: (list) => new THREE.Mesh(geometry(join(list)), skin(shared, { envMap: around })), dotsOf: (fill, size, twinkle) => { const d = new Dots(); fill((...a) => d.add(...a)); return new THREE.Points(d.geometry(), dotSkin(shared, { size, twinkle, own: new THREE.Color() })); } }); // the ship itself grows with its level
 

@@ -65,6 +65,7 @@ import { createStage } from '../src/engine/stage.js';
 import { createMapView } from '../src/engine/map-view.js';
 import { createLoader } from '../src/engine/loader.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TAU = Math.PI * 2, css = getComputedStyle(document.documentElement), colour = (n) => css.getPropertyValue(`--${n}`).trim();
@@ -392,6 +393,7 @@ engine.start();
     await step(1, 'Ready'); $('load').hidden = true; state.ready = true; setTab(state.tab); if (!gal.systems[id]) tip(`This galaxy has no system ${q.get('system')}`, true);
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the system: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>

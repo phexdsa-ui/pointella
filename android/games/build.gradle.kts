@@ -2,12 +2,16 @@ plugins {
     id("com.android.application")
 }
 
-// The mini-games as apps of their own (docs/game-apps.md; Phex, 2026-12-25: "can you make the mini games standalone
-// APKs"): one flavour a game, each its page in the shell's full-screen page (DiceActivity, which opens
+// The mini-games and the tools as apps of their own (docs/game-apps.md; Phex, 2026-12-25: "can you make the mini games standalone
+// APKs", 2026-12-28: "each serious tool needs an APK"): one flavour a game or tool, each its page in the shell's full-screen page (DiceActivity, for a tool ToolActivity, which opens
 // R.string.dice_page and offers newer builds of R.string.dice_release). Which files a game needs is found from its page
 // (tools/game-apps.mjs), not listed here, so a new import in a game never needs a new APK. The big files download once
 // (docs/resources.md); then it plays offline. Released from main by .github/workflows/android-overlay.yml.
-val games = mapOf("brawl" to "Pointella Brawl", "race" to "Pointella Racer", "relic" to "Relic Dealer")
+val games = mapOf("brawl" to "Pointella Brawl", "race" to "Pointella Racer", "relic" to "Relic Dealer",
+    // the tools
+    "ship" to "Ship Designer", "character" to "Character Designer", "galaxy" to "Galaxy Designer", "system" to "System Designer",
+    "interior" to "Interior Designer", "scene" to "Scene Editor", "face" to "Face Tool", "lips" to "Lip Tool")
+val plays = setOf("brawl", "race", "relic") // the games; a tool also saves files and uses what was copied (ToolActivity)
 val tools = rootProject.file("tools")
 
 fun node(vararg args: String) {
@@ -54,6 +58,7 @@ android {
             dimension = "game"
             applicationId = "com.phex.pointella.$game"
             manifestPlaceholders["appLabel"] = label
+            manifestPlaceholders["screen"] = if (game in plays) "DiceActivity" else "ToolActivity"
         }
     }
 
