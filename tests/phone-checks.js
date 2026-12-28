@@ -26,6 +26,7 @@ export const CHECKS = [
   onEngine('face', 'Face tool', 'games/face.html'),
   onEngine('designer', 'Character designer', 'games/designer.html'),
   onEngine('ship-designer', 'Ship designer', 'games/ship-designer.html'),
+  onEngine('galaxy-designer', 'Galaxy designer', 'games/galaxy-designer.html'),
   onEngine('interior-designer', 'Interior designer', 'games/interior-designer.html'),
   onEngine('system-designer', 'System designer', 'games/system-designer.html'),
   onEngine('talk', 'Talking faces', 'games/talk.html?talk=1'),

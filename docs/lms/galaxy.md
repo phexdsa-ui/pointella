@@ -16,6 +16,8 @@ system records), `server/lms/galaxy.js` (what the galaxy remembers), hooks in
 Each rule is marked **Phex** or **choice** (filled in while building; Phex
 has not confirmed it).
 
+Shaping it by hand (systems, regions, lanes, names, stories): the [Galaxy designer](../galaxy-designer.md). It makes a file; the game does not read it yet.
+
 ## What Phex asked for
 
 - **Phex** (2026-12-17): "think chill mode has to expand now", "yes plan the
