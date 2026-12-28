@@ -24,7 +24,8 @@ import { INTERIORS } from '../src/station/interiors.js';
 import { open as openText } from '../src/studio/file.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), KEEP = 'pointella.interior-designer';
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__interior, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
-const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/interior-designer.html?px=1&${query}`; await until(() => s()?.ready || s()?.error, 60000); await wait(500); return !!s()?.ready; };
+let first = null; // how many pictures were drawn when the loading row went
+const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/interior-designer.html?px=1&${query}`; first = null; await until(() => frame.contentDocument?.getElementById('load') && s(), 20000); { const row = frame.contentDocument.getElementById('load'); new (frame.contentWindow.MutationObserver)(() => { if (row.hidden) first ??= s().frames; }).observe(row, { attributes: true }); } await until(() => s()?.ready || s()?.error, 60000); await wait(500); return !!s()?.ready; };
 const items = () => s().it.rooms[s().room].items, count = () => items().length, shown = (el) => !!el?.getClientRects().length, settled = async () => { await until(() => s().resting(), 8000); await wait(700); };
 const tapAt = async (p) => { await drag($('view'), p, p); await wait(80); }, home = async () => { while (s().tab !== 'build') { await tap($('menu')); await wait(60); } }, go = async (id) => { await home(); if (s().ring) s().openRing(s().sel, null); await tap($(id)); await wait(150); };
 const send = (e, type, id, x, y) => e.dispatchEvent(new (W().PointerEvent)(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true })), tool = async (id) => { await tap(one(`[data-tool="${id}"]`)); await wait(80); };
@@ -63,6 +64,7 @@ try {
 
   section('flying round');
   localStorage.removeItem(KEEP); check('it loads with the whole ship', await open('from=home') && s().room === null && $('tags').children.length === 5 && [...$('tags').children].every(shown), s()?.error);
+  check('the loading row goes when the first picture is there', first >= 1, first);
   { const bad = [], all = []; for (const pitch of [0.7, 0.82, 1.1]) for (let k = 0; k < 120; k++) { const yaw = k / 120 * Math.PI * 2, o = placeSigns(yaw, pitch); for (const [id, q] of Object.entries(o)) { const off = Math.atan2(Math.sin(q.at - yaw), Math.cos(q.at - yaw)); all.push(Math.abs(off)); if (q.bad > 1 || q.signBad || Math.abs(off) > 0.75 || Math.hypot(...q.sign) < HUB.outer + 1) bad.push(`${id} ${k} ${pitch}: ${q.bad} ${q.signBad} ${off.toFixed(2)}`); } }
     check('from every side each name lies before its room, its sign beside it: on nothing, behind nothing, the corridor free', !bad.length, bad.slice(0, 6).join(' | ')); }
   { const p = []; SHAPES.bridge((x, y) => p.push([x, y])); const turned = p.filter(([x, y]) => p.some(([u, w]) => Math.hypot(u + y, w - x) < 0.09)).length / p.length; check('the bridge\'s galaxy has two arms: a quarter turn does not lay it on itself', turned < 0.6, turned.toFixed(2)); }

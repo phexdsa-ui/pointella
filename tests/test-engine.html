@@ -28,6 +28,7 @@ import { createLoader, DOTS } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
 import { clearNear, createOrbit, TILT } from '../src/engine/orbit.js';
 import { createGlow } from '../src/engine/glow.js';
+import { inOne, inSlices } from '../src/engine/slice.js';
 import { light, LIGHTS } from '../src/engine/lights.js';
 import { ENGINE_VERSION } from '../src/engine/version.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, $ = (id) => document.getElementById(id);
@@ -106,9 +107,13 @@ try {
     const v = createStage({ canvas: cv, host, pixels: 1, scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.1, 10) }); v.fit(); v.cam.position.z = 1 / Math.tan(Math.PI / 12); v.scene.background = new THREE.Color('#000000');
     const line = new THREE.Mesh(new THREE.PlaneGeometry(1 / 64, 1.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) })); v.scene.add(line); const glow = createGlow(v, { strength: 1 }), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = []; c.width = c.height = 128;
     for (let k = 0; k < 8; k++) { line.position.x = (k + 0.5) / 64; glow.draw(); g.drawImage(cv, 0, 0); const px = g.getImageData(0, 0, 128, 128).data; let sum = 0; for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (Math.abs(x - 64 - k) > 3) sum += px[(y * 128 + x) * 4]; got.push(sum); }
-    const low = Math.min(...got), high = Math.max(...got); check('a thin bright line glows', low > 0); check('and as strongly wherever it stands', low > high * 0.8, got.join()); glow.dispose(); v.dispose(); host.remove(); }
+    const low = Math.min(...got), high = Math.max(...got); check('a thin bright line glows', low > 0); check('and as strongly wherever it stands', low > high * 0.8, got.join()); { const fresh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshStandardMaterial()); v.scene.add(fresh); await glow.warm([fresh]); const n = v.three.info.programs.length; glow.draw(); check('made ready beforehand: drawing something new needs no new shader', v.three.info.programs.length === n && !v.three.getRenderTarget(), `${n} ${v.three.info.programs.length}`); }
+    glow.dispose(); v.dispose(); host.remove(); }
 
   section('loading');
+  { // long work in pieces
+    const work = function* () { let n = 0; for (let k = 0; k < 40; k++) { const t0 = performance.now(); while (performance.now() - t0 < 2); n += k; yield; } return n; }; let pictures = 0, on = true; const count = () => { pictures++; if (on) requestAnimationFrame(count); }; requestAnimationFrame(count);
+    const note = {}, got = await inSlices(work(), 5, note); on = false; check('long work in pieces: the page draws in between', pictures > 5, pictures); check('…with the same result as at once', got === 780 && inOne(work()) === 780, got); check('…and it tells how long they were', note.longest < note.all / 3 && note.all >= 79, JSON.stringify(note)); }
   { const dots = document.createElement('div'), msg = document.createElement('p'), step = createLoader({ dots, msg }); await step(0.5, 'The ships'); check('half of the dots, and what is loading', dots.children.length === DOTS && dots.querySelectorAll('.on').length === DOTS / 2 && msg.textContent === 'The ships'); await step(1, 'Done'); check('all of them at the end', dots.querySelectorAll('.on').length === DOTS); }
   check('it has a version', /^\d+\.\d+\.\d+$/.test(ENGINE_VERSION), ENGINE_VERSION);
 

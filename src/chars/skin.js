@@ -9,6 +9,7 @@
 // the scene (turned, scaled), as long as it is not moved after binding.
 import * as THREE from 'three';
 import { steady } from '../res/steady.js';
+import { inOne } from '../engine/slice.js';
 
 // The four views (front, left, back, right .jpg in dir), each with the box of
 // its figure (pixels darker than near-white). Tripo's "left" faces screen-right.
@@ -49,15 +50,16 @@ export function viewColour(views, box, p, n) {
 // So does a point tied to the skeleton's root, which stays behind when the character walks off.
 // Call at rest, before binding. Returns how many points changed.
 const ARM = /^([LR])_(Forearm|Hand|Elbow|Thumb|Index|Mid|Ring|Pinky)/;
-export function tidySkin(mesh) {
+export const tidySkin = (mesh) => inOne(tidying(mesh));
+export function* tidying(mesh) { // the same in pieces (src/engine/slice.js)
   const G = mesh.geometry, P = G.attributes.position, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, idx = G.index?.array, n = P.count;
   const spot = new Map(), same = new Int32Array(n); // points in one place (split by the texture) are one
-  for (let i = 0; i < n; i++) { const k = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`; if (!spot.has(k)) spot.set(k, i); same[i] = spot.get(k); }
+  for (let i = 0; i < n; i++) { if (!(i & 255)) yield; const k = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`; if (!spot.has(k)) spot.set(k, i); same[i] = spot.get(k); }
   const side = mesh.skeleton.bones.map((b) => ARM.exec(b.name)?.[1] ?? ''), ofArm = new Array(n).fill('');
-  for (let i = 0; i < n; i++) for (const S of ['L', 'R']) { let w = 0; for (let k = 0; k < 4; k++) if (side[SI.getComponent(i, k)] === S) w += SW.getComponent(i, k); if (w > 0.05) ofArm[same[i]] = S; }
+  yield; for (let i = 0; i < n; i++) for (const S of ['L', 'R']) { let w = 0; for (let k = 0; k < 4; k++) if (side[SI.getComponent(i, k)] === S) w += SW.getComponent(i, k); if (w > 0.05) ofArm[same[i]] = S; }
   const up = Int32Array.from({ length: n }, (_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   const count = idx ? idx.length : n;
-  for (let t = 0; t < count; t += 3) for (let k = 0; k < 3; k++) {
+  yield; for (let t = 0; t < count; t += 3) for (let k = 0; k < 3; k++) {
     const a = same[idx ? idx[t + k] : t + k], b = same[idx ? idx[t + (k + 1) % 3] : t + (k + 1) % 3];
     if (ofArm[a] && ofArm[a] === ofArm[b]) up[top(a)] = top(b);
   }
@@ -68,7 +70,8 @@ export function tidySkin(mesh) {
   const loose = [], fixed = [];
   for (let i = 0; i < n; i++) { const m = same[i]; if (atRoot(i)) loose.push(i); else if (!ofArm[m]) fixed.push(i); else if (top(m) !== big[ofArm[m]]) loose.push(i); }
   if (!fixed.length) return 0;
-  const from = loose.map((i) => { let best = 0, bd = Infinity; for (const j of fixed) { const d = (P.getX(i) - P.getX(j)) ** 2 + (P.getY(i) - P.getY(j)) ** 2 + (P.getZ(i) - P.getZ(j)) ** 2; if (d < bd) { bd = d; best = j; } } return best; });
+  const from = []; for (const [l, i] of loose.entries()) { if (!(l & 7)) yield; from.push(nearest(i)); }
+  function nearest(i) { let best = 0, bd = Infinity; for (const j of fixed) { const d = (P.getX(i) - P.getX(j)) ** 2 + (P.getY(i) - P.getY(j)) ** 2 + (P.getZ(i) - P.getZ(j)) ** 2; if (d < bd) { bd = d; best = j; } } return best; }
   loose.forEach((i, l) => { for (let k = 0; k < 4; k++) { SI.setComponent(i, k, SI.getComponent(from[l], k)); SW.setComponent(i, k, SW.getComponent(from[l], k)); } });
   return loose.length;
 }
@@ -76,23 +79,25 @@ export function tidySkin(mesh) {
 // Tie dots (flat world positions pos and directions dir, 3 numbers each) to the
 // skinned mesh: rest position and direction in the mesh's own space, and the
 // 4 bones and weights of the nearest vertex. Call with the skeleton at rest.
-export function bindToSkin(mesh, pos, dir) {
+export const bindToSkin = (mesh, pos, dir) => inOne(binding(mesh, pos, dir));
+export function* binding(mesh, pos, dir) { // the same in pieces (src/engine/slice.js)
   mesh.updateMatrixWorld(true);
   const P = mesh.geometry.attributes.position, SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight;
   const toLocal = mesh.matrixWorld.clone().invert(), nm = new THREE.Matrix3().setFromMatrix4(toLocal);
   const box = new THREE.Box3().setFromBufferAttribute(P), cell = box.getSize(new THREE.Vector3()).length() / 100;
-  const grid = new Map(), at = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
-  for (let i = 0; i < P.count; i++) { const k = at(P.getX(i), P.getY(i), P.getZ(i)); (grid.get(k) ?? grid.set(k, []).get(k)).push(i); }
+  const grid = new Map(), at = (a, b, c) => ((a + 4096) * 8192 + b + 4096) * 8192 + c + 4096, spot = new Float64Array(P.count * 3); // the mesh spans about 100 cells
+  for (let i = 0; i < P.count; i++) { if (!(i & 1023)) yield; const x = spot[i * 3] = P.getX(i), y = spot[i * 3 + 1] = P.getY(i), z = spot[i * 3 + 2] = P.getZ(i), k = at(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)), L = grid.get(k); if (L) L.push(i); else grid.set(k, [i]); }
   const count = pos.length / 3, rest = new Float32Array(count * 3), restDir = new Float32Array(count * 3);
   const index = new Uint16Array(count * 4), weight = new Float32Array(count * 4), v = new THREE.Vector3();
   for (let d = 0; d < count; d++) {
+    if (!(d & 63)) yield;
     v.set(pos[d * 3], pos[d * 3 + 1], pos[d * 3 + 2]).applyMatrix4(toLocal); rest.set([v.x, v.y, v.z], d * 3);
     const cx = Math.floor(v.x / cell), cy = Math.floor(v.y / cell), cz = Math.floor(v.z / cell);
     let best = -1, bd = Infinity;
     for (let r = 1; best < 0 && r < 64; r++) { // the nearest vertex in a growing cube of cells
-      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) for (const n of grid.get(`${cx + i},${cy + j},${cz + k}`) ?? []) {
-        const e = (P.getX(n) - v.x) ** 2 + (P.getY(n) - v.y) ** 2 + (P.getZ(n) - v.z) ** 2;
-        if (e < bd) { bd = e; best = n; }
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) {
+        const L = grid.get(at(cx + i, cy + j, cz + k)); if (!L) continue;
+        for (let l = 0; l < L.length; l++) { const n = L[l], e = (spot[n * 3] - v.x) ** 2 + (spot[n * 3 + 1] - v.y) ** 2 + (spot[n * 3 + 2] - v.z) ** 2; if (e < bd) { bd = e; best = n; } }
       }
     }
     for (let k = 0; k < 4; k++) { index[d * 4 + k] = SI.getComponent(best, k); weight[d * 4 + k] = SW.getComponent(best, k); }
