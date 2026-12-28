@@ -16,12 +16,14 @@
 <iframe id="stage" title="page under test"></iframe>
 <script type="module">
 import { createChecks, tap, wait, frameErrors, keepStorage } from './test-touch.js';
+import { mine } from './parts.js';
 import { createLayout } from './viewer-layout.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const restore = keepStorage(), frame = document.getElementById('stage');
 const { W, d, sizes, boxesApart, wordsApart, open } = createLayout(frame, check);
 
 try {
+  if (mine(1)) {
   section('Character designer');
   for (const tab of ['build', 'add', 'plan', 'check', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/designer.html?who=punk-man&gear=blade,jet&tab=${tab}`, () => W().__designer?.ready && W().__designer.tab === tab));
@@ -35,7 +37,9 @@ try {
     await sizes(`Galaxy designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
     if (tab === 'map') { W().__galaxy.hold(100); await wait(600); await sizes('Galaxy designer, the ring of a system', wordsApart); W().__galaxy.holdRegion('island2'); await wait(900); await sizes('Galaxy designer, the ring of a region', wordsApart); W().document.querySelector('[data-tool=turn]').click(); await wait(600); await sizes('Galaxy designer, the dial', wordsApart); W().__galaxy.holdThing(4); await wait(900); await sizes('Galaxy designer, the ring of a thing in the void', wordsApart); W().document.querySelector('[data-tool=size]').click(); await wait(600); await sizes('Galaxy designer, its dial', wordsApart); W().__galaxy.setStyle('tact'); W().__galaxy.goArea(null); await wait(900); await sizes('Galaxy designer, tactical', (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · ')); W().__galaxy.goArea('island0'); await wait(900); await sizes('Galaxy designer, tactical, an island', (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · ')); W().__galaxy.hold(100); await wait(700); await sizes('Galaxy designer, tactical, the ring of a system', wordsApart); W().__galaxy.setStyle('dots'); }
   }
+  }
 
+  if (mine(2)) {
   section('Ship designer');
   for (const tab of ['build', 'add', 'plan', 'paint', 'test', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/ship-designer.html?ship=warden&tab=${tab}`, () => W().__shipyard?.ready && W().__shipyard.tab === tab));
@@ -49,7 +53,9 @@ try {
     await sizes(`Interior designer, ${room}, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
     if (tab === 'build' && room === 'bridge') for (const ring of ['tools', 'turn', 'level']) { W().__interior.openRing(3, ring); await wait(600); await sizes(`Interior designer, the ring: ${ring}`, wordsApart); }
   }
+  }
 
+  if (mine(3)) {
   section('System designer');
   for (const tab of ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));
@@ -62,7 +68,9 @@ try {
     check(`it loads on ${tab}`, await open(`games/scene-editor.html?mode=boss&seed=3&px=0.5&full=0&voice=0&tab=${tab}`, () => W().__editor?.ready && W().__editor.tab === tab, 120000));
     await sizes(`Scene editor, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
   }
+  }
 
+  if (mine(1)) {
   section('Face tool');
   for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
     check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));
@@ -70,11 +78,14 @@ try {
     if (tab === 'eyes') { await tap(d().querySelector('#to-try')); await sizes('Face tool, shapes to try', boxesApart); await tap(d().querySelector('#menu')); await tap(d().querySelector('#menu')); await sizes('Face tool, the menu', boxesApart); }
     if (tab === 'mouth') { W().__face.openRing('fine'); await wait(200); await sizes('Face tool, a ring', boxesApart); }
   }
+  }
 
+  if (mine(2)) {
   section('Lip tool');
   check('it loads', await open('games/lips.html?voice=0&who=mechanic', () => W().__lips?.key));
   await sizes('Lip tool', boxesApart);
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+  }
 } catch (e) { check('the checks ran to the end', false, e.message); }
 frame.remove();
 restore();

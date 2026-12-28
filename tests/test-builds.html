@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { BUILDS, buildFiles } from '../src/builds/builds.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { STRUCT } from '../games/lms/build.js';
+import { REPO, repoRoot } from '../src/res/keep.js';
 import { SHAPES } from '../games/lms/icons.js';
 import { dotsMaterial, loadModel, teamShip } from '../src/ships/load-ship.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -41,6 +42,8 @@ try {
     let own = 0, all = 0; one.root.traverse((o) => { if (o.isMesh) { all++; let k = false; m.model.traverse((p) => { if (p.material === o.material) k = true; }); if (k) own++; } });
     check(S.paint === false ? 'its glow keeps its own colours in a team' : 'its glowing parts take the team colour', all > 0 && own === (S.paint === false ? all : 0), `${own} of ${all}`);
   }
+
+  check('on the published site they come from the repo, else from beside the page', REPO === repoRoot('../', 'phexdsa-ui.github.io') && ids.every((id) => buildFiles(id).model === `${repoRoot('../')}src/builds/models/${id}/${id}.glb`));
 
   section('the page');
   frame.src = `../games/builds.html?build=${ids[0]}`;

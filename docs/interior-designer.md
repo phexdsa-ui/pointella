@@ -20,11 +20,28 @@ still with the dots. and the tanks need to be more futuristic" (read as A with t
 shows the game's own galaxy, `buildGalaxy(1)` of `games/lms/galaxy.js`. The hangar's crane is steel: "what i dont like is the brown arm in the
 hangar. guess some other metalic color would fit better".
 
+## The rooms' names
+
+**Phex** (2026-12-28) on the pills that floated over the rooms: "they dont fit the design and disturb the view. can we make them as dot text signs as
+a transparent holo sign". From mock-ups ([room-names.jpg](mocks/station/room-names.jpg)): "B looks good. But i would also like the signs. But not
+overlapping", then "curved. but the signs next to the room. the hallway got people moving and it would disturb the scene". So (`src/station/signs.js`):
+
+- Each name is written in dots on the deck, bent round the front of its room as you look at it. Beside it stands its sign: dots on a pane of
+  light, turned to the eye. The bridge has the galaxy, the hangar a ship, the refinery a drop, the engine room rings round a core, the
+  observatory a star (the signs are a choice).
+- As the ship turns they go along and look for a free place: not on a room, a lamp, the corridor or each other, and not behind a wall. The signs
+  keep off the ways to the doors too. The corridor stays free for the crew.
+- Tap a name or a sign to fly in. A sign turns amber or coral when Check has something to say about its room.
+- However small they are drawn, a finger meets at least 36 px. The whole ship stands between the title and the hint: on a phone held sideways it is
+  smaller and higher, so no name lies under the keys.
+- To make room (a choice): the rooms stand 2.5 m further out on a wider deck, the corridor is open with a low railing, the lamps at the rim are
+  thin, and the engine room's sign says only "Engine".
+
 ## What is there
 
 | View | What you do |
 | --- | --- |
-| The whole ship | Tap a room or its name to fly in. The small deck plan at the top right does the same from anywhere; its middle is the whole ship |
+| The whole ship | Tap a room, its name or its sign to fly in. The small deck plan at the top right does the same from anywhere; its middle is the whole ship |
 | A room | Drag to turn, pinch to zoom, two fingers to move. Tap the floor twice for the whole ship. The rest of the ship goes, and a wall between you and the room lets go |
 | The ring | Tap a thing: **Turn**, **Size**, **Colour**, **From level**, **One more**, **Take out**. Drag the thing itself over the floor; it stops at the walls and glows red where it stands in something |
 | The shelf (Add a thing) | 23 things in five kinds: Seats, Desks, Dock, Machines, Extras. Tap one, it finds a free place; or drag it into the room |
@@ -63,6 +80,7 @@ down too. Jade is not there yet (he is dots, with no small model), and the space
 | `src/station/rooms.js` | The rooms and the rules: `tidyInterior`, `checkInterior`, `findPlace`, who can walk where |
 | `src/station/interiors.js` | The interiors to start from |
 | `src/station/view.js` | `createStation`: draws an interior, for this page and for the game later |
+| `src/station/signs.js` | The rooms' names and signs on the whole ship, and where they go |
 | `src/station/walks.js` | Who is where, and their ways. No three.js |
 | `src/station/people.js` | The characters on those ways and on the chairs |
 
