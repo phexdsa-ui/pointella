@@ -58,16 +58,17 @@ export function placeSigns(yaw, pitch) { // { id: { at: the name's angle, bad, s
 }
 
 // ---- drawn
-const dotted = (col, size, u) => new THREE.ShaderMaterial({ uniforms: { uCol: { value: col }, uSize: { value: size }, uScale: u.uScale, uTime: u.uTime, uShow: u.uShow },
+const dotted = (col, size, u) => new THREE.ShaderMaterial({ uniforms: { uCol: { value: col }, uSize: size.value === undefined ? { value: size } : size, uScale: u.uScale, uTime: u.uTime, uShow: u.uShow },
   vertexShader: 'attribute vec2 aK; uniform float uSize, uScale, uTime, uShow; varying float k; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(uSize * uScale / -mv.z, 1.5); k = aK.x * uShow * (0.92 + 0.08 * sin(uTime * 3.0 + aK.y * 40.0)); }',
   fragmentShader: 'uniform vec3 uCol; varying float k; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(uCol * k * (1.0 - 0.7 * d * d), 1.0); }', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-const pane = (col, u) => new THREE.ShaderMaterial({ uniforms: { uCol: { value: col }, uShow: u.uShow }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+export const pane = (col, u) => new THREE.ShaderMaterial({ uniforms: { uCol: { value: col }, uShow: u.uShow }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform vec3 uCol; uniform float uShow; varying vec2 at; void main() { float k = 0.05 + 0.25 * pow(1.0 - at.y, 2.5) + 0.035 * smoothstep(0.06, 0.0, abs(at.x * 0.6 + at.y - 0.95)); gl_FragColor = vec4(uCol * k * uShow, 0.28 * uShow); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+export const cloudOf = (list, col, u, size = u.uSize) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([x, y, z]) => [x, y, z]), 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(list.flatMap(([, , , k], i) => [k, (i * 0.618) % 1]), 2)); const o = new THREE.Points(g, dotted(col, size, u)); o.renderOrder = 6; return o; };
 const GREY = '#5c6880', MARKS = { wrong: '#ff7a5c', look: '#ffb347' };
 
 export function createSigns({ scene }) {
   const u = { uScale: { value: 700 }, uTime: { value: 0 }, uShow: { value: 0 } }, group = new THREE.Group(), all = {}; scene.add(group); let last = null;
-  const cloud = (list, col, size) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([x, y, z]) => [x, y, z]), 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(list.flatMap(([, , , k], i) => [k, (i * 0.618) % 1]), 2)); const o = new THREE.Points(g, dotted(col, size, u)); o.renderOrder = 6; return o; };
+  const cloud = (list, col, size) => cloudOf(list, col, u, size);
   for (const [id, R] of Object.entries(ROOMS)) {
     const own = new THREE.Color(R.paint.light), col = own.clone(), white = own.clone().lerp(new THREE.Color('#eaf4ff'), 0.55), T = dotsOf(wordOf(R)), mid = arcOf(R), W = T.w * DOT / 2, name = new THREE.Group(), sign = new THREE.Group(), card = new THREE.Group();
     const bent = (x, y, k) => { const a = x / mid; return [Math.sin(a) * (mid - y), UP, Math.cos(a) * (mid - y), k]; }, n = SIGN.half, tail = [], frame = [], foot = [], icon = [];
