@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { pages, startBot } from '../discord/bot.js';
 import { LAYOUT } from '../discord/layout.js';
-import { duePosts, readPost } from '../discord/news.js';
+import { allPosts, readPost } from '../discord/news.js';
 import { bits, botNeeds } from '../discord/perms.js';
 import { createRest } from '../discord/rest.js';
 
@@ -170,8 +170,8 @@ test('a new server is set up at once, and a second look changes nothing', () => 
   assert.ok(d.rules.every((r) => r.enabled && r.actions.some((a) => a.metadata?.channel_id === d.channel('alerts').id)));
   assert.ok(d.posts('welcome')[0].embeds[0].description.includes(`<#${d.channel('rules').id}>`));
   assert.equal(d.posts('pick-your-roles')[0].components[0].components.length, 3);
-  assert.equal(d.posts('news').length, 1);
-  assert.equal(d.posts('news')[0].content, '# Release one\nFriends', 'the first news ring nobody');
+  assert.equal(d.posts('news').length, 0, 'news wait for a yes');
+  assert.equal(d.posts('news-preview')[0].content, '# Release one\nFriends');
   await until('bot-log', () => d.posts('bot-log').length);
 
   const before = d.writes().length;
@@ -249,41 +249,85 @@ test('a tap gives a role and takes it again, only one people may take', () => wi
   assert.equal(d.member.size, 0);
 }));
 
-test('news: once each, ringing the News role, edited in place, gone when deleted by hand', () => withBot({}, async ({ d, start, status, dir }) => {
-  // cut off while it writes its log, it still knows that the server is set up: else the next news rings nobody
-  let known;
-  d.fail = (method, path) => {
-    if (method === 'POST' && path === `/channels/${d.channel('bot-log')?.id}/messages`) known ??= !!JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))[GUILD].settled;
-  };
-  const one = await start();
-  await ready(status);
-  await one.stop();
-  d.fail = null;
-  assert.equal(known, true);
+// taps the button under a preview and waits for the answer
+const button = (m) => m.components.at(-1).components[0];
+const tapPublish = async (d, m, user = OWNER) => {
+  const n = d.answers.length;
+  d.tap({ custom_id: button(m).custom_id }, user);
+  return until('the answer', () => d.answers.slice(n).find((a) => a.content || a.data?.content)).then((a) => a.content || a.data.content);
+};
+
+test('news: shown to the staff, published by the owner\'s tap, once, ringing the News role', () => withBot({}, async ({ d, start, status, dir }) => {
   const two = { key: 'post-two', title: 'Two', text: 'Hello <#lms>', files: [] };
-  let bot = await start({ news: [...NEWS, two] });
-  await until('the second', () => d.posts('news').length === 2);
-  const m = d.posts('news')[1];
-  assert.equal(m.content, `# Two\nHello <#${d.channel('lms-chat').id}>\n<@&${d.roles.find((r) => r.name === 'News').id}>`);
-  assert.deepEqual(m.allowed_mentions, { roles: [d.roles.find((r) => r.name === 'News').id] });
+  let bot = await start({ news: [two] });
+  await ready(status);
+  const m = d.posts('news-preview')[0], role = d.roles.find((r) => r.name === 'News').id;
+  assert.equal(m.content, `# Two\nHello <#${d.channel('lms-chat').id}>`, 'the preview rings nobody');
+  assert.equal(d.channel('news-preview').permission_overwrites.find((o) => o.id === GUILD).deny, String(bits(['VIEW_CHANNEL'])));
+  assert.equal(button(m).label, 'Publish');
+  assert.match(await tapPublish(d, m, '555'), /Only the owner/);
+  assert.equal(d.posts('news').length, 0);
+
+  assert.match(await tapPublish(d, m), /"Two" is in/);
+  const out = d.posts('news')[0];
+  assert.equal(out.content, `${m.content}\n<@&${role}>`);
+  assert.deepEqual(out.allowed_mentions, { roles: [role] });
+  assert.equal(button(m).disabled, true);
+  d.tap({ custom_id: `publish:${JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))[GUILD].posts['post-two'].hash}` }); // a second tap that was on its way
   await bot.look(GUILD);
+  assert.deepEqual([d.posts('news').length, d.posts('news-preview').length], [1, 1]);
   await bot.stop();
 
-  bot = await start({ news: [...NEWS, { ...two, text: 'Hello all' }] });
-  await until('edited', () => d.posts('news')[1].content === '# Two\nHello all');
-  assert.equal(d.posts('news').length, 2);
+  // a changed text is shown first, too, and then changes the post without ringing
+  const old = { ...m, components: structuredClone(m.components) };
+  bot = await start({ news: [{ ...two, text: 'Hello all' }] });
+  await until('the new preview', () => m.content === '# Two\nHello all');
+  assert.equal(out.content.includes('Hello all'), false);
+  assert.equal(button(m).label, 'Change it in the news');
+  assert.match(await tapPublish(d, { ...old, components: [{ components: [{ custom_id: 'publish:000000000000' }] }] }), /out of date/);
+  await tapPublish(d, m);
+  assert.deepEqual([d.posts('news').length, out.content], [1, '# Two\nHello all']);
+
+  // deleted by hand: stays away
   d.posts('news').pop();
   await bot.look(GUILD); await bot.look(GUILD);
+  assert.equal(d.posts('news').length, 0);
+  await bot.stop();
+}));
+
+test('a preview deleted by hand is dropped; a release can be looked at before players have it, not published', () => withBot({}, async ({ d, start, status }) => {
+  const p = { ...NEWS[0], waits: true };
+  let bot = await start({ news: [p] });
+  await ready(status);
+  assert.match(await tapPublish(d, d.posts('news-preview')[0]), /do not have this release yet/);
+  assert.equal(d.posts('news').length, 0);
+  await bot.stop();
+  bot = await start({ news: [{ ...p, waits: false }] });
+  await until('it is back', () => d.identified === 2);
+  await bot.look(GUILD);
+  await tapPublish(d, d.posts('news-preview')[0]);
   assert.equal(d.posts('news').length, 1);
   await bot.stop();
-
-  // what it remembers is lost: it finds its things by name and posts nothing twice
-  rmSync(join(dir, 'state.json'));
-  const channels = d.channels.length, roles = d.roles.length;
-  bot = await start();
+  bot = await start({ news: [{ key: 'x', title: 'X', text: 'x', files: [] }] });
+  await until('its preview', () => d.posts('news-preview').length === 2);
   await bot.look(GUILD);
+  d.posts('news-preview').pop();
+  await bot.look(GUILD);
+  assert.equal(d.posts('news-preview').length, 1);
+}));
+
+test('what it remembers is lost: it finds its things by name and makes nothing twice', () => withBot({}, async ({ d, start, status, dir }) => {
+  let bot = await start();
   await ready(status);
-  assert.deepEqual([d.channels.length, d.roles.length, d.posts('news').length, d.posts('welcome').length], [channels, roles, 1, 1]);
+  await tapPublish(d, d.posts('news-preview')[0]);
+  await bot.stop();
+  rmSync(join(dir, 'state.json'));
+  const count = () => [d.channels.length, d.roles.length, ...['news', 'news-preview', 'welcome'].map((c) => d.posts(c).length)];
+  const before = count();
+  bot = await start();
+  await until('it is back', () => d.identified === 2);
+  await bot.look(GUILD); await bot.look(GUILD);
+  assert.deepEqual(count(), before);
 }));
 
 test('one thing that fails does not stop the rest, and is told once', () => withBot({}, async ({ d, start, status }) => {
@@ -330,36 +374,42 @@ test('a call that may have arrived is not sent twice', async () => {
 // a folder of post files, as server/discord/posts/
 const folder = (files) => { const dir = mkdtempSync(join(tmpdir(), 'posts-')); for (const [n, t] of Object.entries(files)) writeFileSync(join(dir, n), t); return dir; };
 
-test('pictures, a clip and a short text are one message; a changed picture goes up again, nothing else does', () => withBot({}, async ({ d, start, status }) => {
+test('pictures, a clip and a short text are one message; an older post in the news is changed, not posted again', () => withBot({}, async ({ d, start, status }) => {
   const dir = folder({ 'a.jpg': 'one', 'b.mp4': 'clip', 'release-1.md': '# Release one\npicture: a.jpg | A fight\nclip: b.mp4 | It moves\nbutton: Play | https://x.test/\n\nShort.\n' });
-  // the post as an older bot left it, in a frame and without pictures: it is changed, not posted again
-  let bot = await start({ news: [{ key: 'release-1', title: 'Release one', text: 'A long list' }] });
+  let bot = await start({ news: [] });
   await ready(status);
   await bot.stop();
-  assert.ok(d.posts('news')[0].embeds.length);
+  // as the first bot left it: in a frame, without pictures
+  const old = { id: '9999', author: { id: ME }, embeds: [{ title: 'Release one', description: 'A long list' }] };
+  d.messages[d.channel('news').id] = [old];
   bot = await start({ news: [readPost(dir, 'release-1.md')] });
-  const m = await until('the pictures', () => d.posts('news')[0].files && d.posts('news')[0]);
-  assert.equal(d.posts('news').length, 1);
-  assert.equal(m.content, '# Release one\nShort.');
-  assert.deepEqual(m.embeds, []);
-  assert.deepEqual(m.attachments, [{ id: 0, filename: 'a.jpg', description: 'A fight' }, { id: 1, filename: 'b.mp4', description: 'It moves' }]);
-  assert.deepEqual(m.files, [{ at: 'files[0]', name: 'a.jpg', type: 'image/jpeg', size: 3 }, { at: 'files[1]', name: 'b.mp4', type: 'video/mp4', size: 4 }]);
-  assert.equal(m.components[0].components[0].url, 'https://x.test/');
-  const before = d.writes().length;
+  const m = await until('the preview', () => d.posts('news-preview')[0]);
+  const whole = (x) => {
+    assert.equal(x.content, '# Release one\nShort.');
+    assert.deepEqual(x.embeds, []);
+    assert.deepEqual(x.attachments, [{ id: 0, filename: 'a.jpg', description: 'A fight' }, { id: 1, filename: 'b.mp4', description: 'It moves' }]);
+    assert.deepEqual(x.files, [{ at: 'files[0]', name: 'a.jpg', type: 'image/jpeg', size: 3 }, { at: 'files[1]', name: 'b.mp4', type: 'video/mp4', size: 4 }]);
+    assert.equal(x.components[0].components[0].url, 'https://x.test/');
+  };
+  whole(m);
   await bot.look(GUILD);
-  assert.equal(d.writes().slice(before).filter((c) => c.includes('/messages/')).length, 0);
+  await tapPublish(d, m);
+  whole(old);
+  assert.equal(old.components.length, 1, 'no Publish button in the news');
+  assert.equal(d.posts('news').length, 1);
   await bot.stop();
+  // a changed picture is a new preview
   writeFileSync(join(dir, 'a.jpg'), 'better');
   bot = await start({ news: [readPost(dir, 'release-1.md')] });
-  await until('the better picture', () => d.posts('news')[0].files[0].size === 6);
-  assert.equal(d.posts('news').length, 1);
+  await until('the better picture', () => m.files[0].size === 6 && !button(m).disabled);
+  assert.equal(old.files[0].size, 3);
   rmSync(dir, { recursive: true });
 }));
 
 test('post files: a release waits for its players and needs pictures and a clip, mistakes are named', () => {
   const ok = 'picture: a.jpg | A\nclip: b.mp4 | B\n';
   const dir = folder({ 'a.jpg': 'x', 'b.mp4': 'y', 'release-7.md': `# Seven\n${ok}\nText`, 'release-8.md': `# Eight\n${ok}\nText`, '2027-01-01-hi.md': '# Hi\n\nText\nmore\n' });
-  assert.deepEqual(duePosts(dir, '## 2027-01-01, PR 7\n').map((p) => p.key), ['2027-01-01-hi', 'release-7']);
+  assert.deepEqual(allPosts(dir, '## 2027-01-01, PR 7\n').map((p) => [p.key, p.waits]), [['2027-01-01-hi', false], ['release-7', false], ['release-8', true]]);
   assert.equal(readPost(dir, '2027-01-01-hi.md').text, 'Text\nmore');
   const wrong = { 'release-1.md': '# No clip\npicture: a.jpg | A\n\nText', 'no-title.md': 'Text', 'gone.md': '# A\npicture: c.jpg | C\n\nText', 'long.md': `# A\n\n${'x'.repeat(601)}`, 'out.md': '# A\npicture: ../a.jpg | A\n\nText', 'silent.md': '# A\npicture: a.jpg\n\nText' };
   for (const [n, t] of Object.entries(wrong)) { writeFileSync(join(dir, n), t); assert.throws(() => readPost(dir, n), new RegExp(n.replace('.', '\\.'))); }
@@ -368,7 +418,7 @@ test('post files: a release waits for its players and needs pictures and a clip,
 
 test('our own posts can be read, and the newest release has one', () => {
   const dir = new URL('server/discord/posts', ROOT).pathname, notes = read('docs/release-notes.md');
-  const posts = duePosts(dir, notes);
+  const posts = allPosts(dir, notes);
   assert.ok(posts.some((p) => p.key === `release-${notes.match(/^## \d{4}-\d\d-\d\d, PR (\d+)/m)[1]}`), 'docs/discord-server.md, "News"');
   assert.deepEqual(pages(['a'.repeat(1500), 'b'.repeat(1500)]).map((x) => x.length), [1500, 1500]);
 });
@@ -391,8 +441,8 @@ test('the deploy: the script parses, the server is the game\'s, the service keep
   let err = ''; p.stderr.on('data', (c) => (err += c));
   try {
     await until(`the bot is on ${err}`, () => { try { return /looking after/.test(readFileSync(join(home, 'discord/data/status.json'), 'utf8')); } catch { return false; } });
-    assert.match(d.posts('news')[0].content, /^# Last Man Standing/);
-    assert.ok(d.posts('news')[0].files.some((f) => f.type === 'video/mp4'), 'the service may read and send the clip');
+    assert.match(d.posts('news-preview')[0].content, /^# Last Man Standing/);
+    assert.ok(d.posts('news-preview')[0].files.some((f) => f.type === 'video/mp4'), 'the service may read and send the clip');
     assert.equal(await new Promise((r) => run('wrong').on('exit', r)), 78, 'a wrong token: stays off');
   } finally { const gone = new Promise((r) => p.on('exit', r)); if (p.exitCode === null && p.kill()) await gone; d.stop(); rmSync(home, { recursive: true, force: true }); }
 });

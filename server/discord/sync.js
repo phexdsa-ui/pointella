@@ -17,9 +17,9 @@ export function covers(have, want) {
 
 /**
  * What is to do on this server, as steps { text, run }.
- * keep: what we remember of it, { ids: { key: id }, posts: { key: { id, hash } } }; the steps fill it.
+ * keep: what we remember of it, { ids: { key: id }, posts: { key: { id, hash } }, drafts: the same for the preview }; the steps fill it.
  */
-export async function planSync({ rest, guildId, me, layout, news = [], keep, quiet = false }) {
+export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
   const G = `/guilds/${guildId}`;
   const [guild, channels, roles, rules] = [await rest.get(G), await rest.get(`${G}/channels`), await rest.get(`${G}/roles`), await rest.get(`${G}/auto-moderation/rules`)];
   const steps = [];
@@ -100,40 +100,75 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     }), `${G}/auto-moderation/rules`);
   }
 
-  // posts: fixed ones are kept as written; news are posted once, edited when their text changes, and stay gone when deleted by hand
+  // fixed posts, kept as written
   const recent = {};
   const own = async (channel) => (recent[channel] ??= (await rest.get(`/channels/${channel}/messages?limit=100`)).filter((m) => m.author.id === me));
-  const post = async (p, fixed) => {
-    const where = keep.ids[p.in];
-    const name = layout.channels.find((c) => c.key === p.in).name;
-    const body = () => message(p, layout, id);
-    const hash = () => short(JSON.stringify([body(), ...(p.files || []).map((f) => f.sha)]));
-    let old = keep.posts[p.key];
-    if (where && (fixed || !old)) {
-      const mine = await own(where);
-      const seen = mine.find((m) => m.id === old?.id) || mine.find((m) => m.embeds?.[0]?.title === p.title || m.content?.startsWith(`# ${p.title}\n`));
-      if (seen && !old) old = keep.posts[p.key] = { id: seen.id, hash: '' };
-      if (!seen && fixed) old = null;
-    }
-    if (old?.hash === hash()) return;
-    step(`${old ? 'Edit' : 'Post'} "${p.title}" in #${name}`, async () => {
-      const at = `/channels/${keep.ids[p.in]}/messages`;
-      if (old) {
-        try { await rest.patch(`${at}/${old.id}`, body(), p.files); } catch (e) { if (fixed || e.status !== 404) throw e; }
-        keep.posts[p.key] = { id: old.id, hash: hash() };
-        return;
-      }
-      const ring = !fixed && !quiet && keep.ids.news;
-      const sent = await rest.post(at, ring ? { ...body(), content: `${body().content}\n<@&${ring}>`, allowed_mentions: { roles: [ring] } } : body(), p.files);
-      keep.posts[p.key] = { id: sent.id, hash: hash() };
+  const titled = (list, p) => list.find((m) => m.embeds?.[0]?.title === p.title || m.content?.startsWith(`# ${p.title}\n`));
+  const nameOf = (key) => layout.channels.find((c) => c.key === key).name;
+  for (const p of layout.posts) {
+    const mine = keep.ids[p.in] ? await own(keep.ids[p.in]) : [];
+    const old = mine.find((m) => m.id === keep.posts[p.key]?.id) || titled(mine, p);
+    if (old && keep.posts[p.key]?.hash === hashOf(p, layout, id)) continue;
+    step(`${old ? 'Edit' : 'Post'} "${p.title}" in #${nameOf(p.in)}`, async () => {
+      const at = `/channels/${keep.ids[p.in]}/messages`, body = message(p, layout, id);
+      const m = old ? await rest.patch(`${at}/${old.id}`, body) : await rest.post(at, body);
+      keep.posts[p.key] = { id: m.id, hash: hashOf(p, layout, id) };
     });
-  };
-  for (const p of layout.posts) await post(p, true);
-  for (const p of news) await post({ ...p, in: layout.news }, false);
+  }
+
+  // news: shown to the staff first, with a button that publishes them. One deleted there by hand stays away until its file changes.
+  for (const p of news) {
+    const hash = hashOf(p, layout, id), body = message(p, layout, id);
+    if (!keep.posts[p.key] && keep.ids[layout.news]) {
+      const m = titled(await own(keep.ids[layout.news]), p);
+      if (m) keep.posts[p.key] = { id: m.id, hash: m.content?.startsWith(body.content) && (m.attachments || []).length === p.files.length ? hash : '' };
+    }
+    if (!keep.drafts[p.key] && keep.ids[layout.preview]) {
+      const m = titled(await own(keep.ids[layout.preview]), p);
+      if (m) keep.drafts[p.key] = { id: m.id, hash: '' };
+    }
+    if (keep.posts[p.key]?.hash === hash || keep.drafts[p.key]?.hash === hash) continue;
+    step(`Show "${p.title}" in #${nameOf(layout.preview)}`, async () => {
+      const at = `/channels/${keep.ids[layout.preview]}/messages`, now = hashOf(p, layout, id);
+      const draft = { ...message(p, layout, id) };
+      draft.components = [...draft.components, publishRow({ label: keep.posts[p.key] ? 'Change it in the news' : 'Publish', custom_id: `publish:${now}` })];
+      let m;
+      try { m = keep.drafts[p.key] && await rest.patch(`${at}/${keep.drafts[p.key].id}`, draft, p.files); } catch (e) { if (e.status !== 404) throw e; }
+      m ||= await rest.post(at, draft, p.files);
+      keep.drafts[p.key] = { id: m.id, hash: now };
+    });
+  }
 
   const known = new Set(Object.values(keep.ids));
   const others = channels.filter((c) => !known.has(c.id)).map((c) => c.name);
   return { steps, others, hash: short(steps.map((s) => s.text).join('\n')) };
+}
+
+const publishRow = (button) => ({ type: 1, components: [{ type: 2, style: 3, ...button }] });
+const hashOf = (p, layout, id) => short(JSON.stringify([message(p, layout, id), ...(p.files || []).map((f) => f.sha)]));
+
+/**
+ * The yes to a preview: puts exactly what it shows into the news and rings the News role, once a post.
+ * Returns what to tell the one who tapped.
+ */
+export async function publish({ rest, layout, news, keep, hash }) {
+  const id = (key) => keep.ids[key];
+  const p = news.find((n) => hashOf(n, layout, id) === hash);
+  if (!p) return 'This preview is out of date. A newer one is in this channel, or comes within the hour.';
+  if (p.waits) return 'Players do not have this release yet. Tap again after the release.';
+  const old = keep.posts[p.key], done = `"${p.title}" is in <#${id(layout.news)}>.`;
+  if (old?.hash === hash) return done;
+  const at = `/channels/${id(layout.news)}/messages`, body = message(p, layout, id);
+  let m;
+  try { m = old && await rest.patch(`${at}/${old.id}`, body, p.files); } catch (e) { if (e.status !== 404) throw e; }
+  if (!m) {
+    const ring = id('news');
+    m = await rest.post(at, { ...body, content: `${body.content}\n<@&${ring}>`, allowed_mentions: { roles: [ring] } }, p.files);
+  }
+  keep.posts[p.key] = { id: m.id, hash };
+  // the button goes off; if that fails the post is out all the same
+  await rest.patch(`/channels/${id(layout.preview)}/messages/${keep.drafts[p.key]?.id}`, { components: [...body.components, publishRow({ label: 'Published', custom_id: 'published', disabled: true })] }).catch(() => {});
+  return done;
 }
 
 // A post as Discord wants it: <#key> becomes the channel, links and role buttons go under it.

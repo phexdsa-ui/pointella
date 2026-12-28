@@ -44,10 +44,9 @@ export function readPost(dir, name) {
   return { key, title, text, files, links };
 }
 
-// Every post that is due: release-<number>.md waits until players have that release.
-export function duePosts(dir, notes) {
+// Every post. release-<number>.md can be looked at, but waits until players have that release.
+export function allPosts(dir, notes) {
   const out = released(notes);
   return readdirSync(dir).filter((n) => n.endsWith('.md')).sort()
-    .filter((n) => { const pr = n.match(/^release-(\d+)\.md$/)?.[1]; return !pr || out.has(pr); })
-    .map((n) => readPost(dir, n));
+    .map((n) => { const pr = n.match(/^release-(\d+)\.md$/)?.[1]; return { ...readPost(dir, n), waits: !!pr && !out.has(pr) }; });
 }

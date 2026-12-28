@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { startBot } from './bot.js';
 import { LAYOUT } from './layout.js';
-import { duePosts } from './news.js';
+import { allPosts } from './news.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const news = duePosts(here('posts'), readFileSync(here('release-notes.md'), 'utf8'));
+const news = allPosts(here('posts'), readFileSync(here('release-notes.md'), 'utf8'));
 
 const quit = (why) => { console.error(why); process.exit(78); }; // 78: do not start again by itself (discord.service)
 if (!process.env.DISCORD_TOKEN) quit('no DISCORD_TOKEN');
