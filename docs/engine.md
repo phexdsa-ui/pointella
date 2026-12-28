@@ -113,7 +113,7 @@ To look for flicker, turn the view by a hair a frame and compare the light in sm
 
 `worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every
 dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
-What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer and the System designer use it.
+What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer, the System designer and the game's map (`games/lms/world-gl.js`, WebGL2 without three.js) use it.
 
 ## Loading
 

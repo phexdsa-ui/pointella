@@ -84,10 +84,18 @@ gives the same system.
 
 ## Look (choice)
 
-- Sun, planets and moons are lit dot spheres, lit from the sun. The sun has
-  dot flares; the ringed planet a band of lilac dots.
-- Orbits are faint dotted rings; the belt has drifting dust dots over its
-  rocks; the comet a dot tail pointing away from the sun.
+- **Real worlds out of dots** (2026-12-28). Phex picked this look for the System designer ("B", [its picture](../mocks/systems/planets-suns.jpg)),
+  asked "where are the dot planets and suns?" and said "yes" to bringing them, the belts and the comet onto the game's map
+  ([before and after](../mocks/lms/star-system-worlds.jpg)). Land, sea, bands, lava, rings and a star's light are made of dots, lit from the star.
+  A generated system's planet has the same surface here and in the tool.
+- What the bodies look like is one list for both, `games/lms/system-looks.js`; `games/lms/world-gl.js` draws them on the map's GPU canvas
+  ([performance.md](performance.md), "Real worlds on the GPU").
+- The belt's rocks are lit, broken stone at the size the rules have, so what looks like a wall is one. Between them drift up to 900 small rocks
+  that are only to look at; the gaps stay free of them (choice).
+- The comet is a core of ice with a gas tail straight from the star and a dust tail that bends behind it.
+- Orbits are faint dotted rings.
+- `?gl=0`, a phone without WebGL2 and the first moment until the shaders are made: the older look, lit dot spheres with flares.
+- The galaxy map's small system pictures and How to play keep the older look.
 - The minimap shows the sun, the belt as a faint ring and the planets as
   dots of their colour.
 
