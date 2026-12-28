@@ -14,12 +14,13 @@ import { finding } from '../studio/file.js';
 import { PARTS } from './parts.js';
 
 export const LEVELS = 14, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floor', 'walls', 'trim', 'light'], RING = 21.5, DOOR = 1.1;
+export const HUB = { inner: 8, outer: 10, rail: 1.1 }, RIM = RING + 11.4; // the corridor round the lift and its railing; the hull's edge. Between them there is room on the deck for the names (signs.js)
 const round = (r, n = 40) => Array.from({ length: n }, (_, k) => { const a = (k + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }), square = (h, c = 1.3) => [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]];
 export const ROOMS = {
   bridge: { title: 'Bridge', about: 'Captains\' chairs round a table that shows the galaxy', reach: 7.2, line: round(7.2), high: 4.4, paint: { floor: '#28324a', walls: '#33405e', trim: '#8fa3c8', light: '#9ad0ff' } },
   hangar: { title: 'Hangar', about: 'Fleets dock here and refill', reach: 6.6, line: square(6.6), high: 5.4, paint: { floor: '#262f42', walls: '#2f3b55', trim: '#8296bd', light: '#5ef0a0' } },
   refinery: { title: 'Refinery', about: 'Ore, ice and gas go in, alloy and fuel come out', reach: 6.4, line: square(6.4), high: 4.8, paint: { floor: '#2d2f3b', walls: '#3c3a48', trim: '#a08f7c', light: '#ffb347' } },
-  engine: { title: 'Engine room', about: 'The reactor and its rings', reach: 7, line: square(7), high: 6.2, paint: { floor: '#212b45', walls: '#2a3a63', trim: '#7d97cf', light: '#408cff' } },
+  engine: { title: 'Engine room', sign: 'Engine', about: 'The reactor and its rings', reach: 7, line: square(7), high: 6.2, paint: { floor: '#212b45', walls: '#2a3a63', trim: '#7d97cf', light: '#408cff' } },
   observ: { title: 'Observatory', about: 'A dome to the stars', reach: 6.6, line: round(6.6), high: 1.2, dome: true, paint: { floor: '#2b2a45', walls: '#3a3760', trim: '#a498c8', light: '#b388eb' } },
 };
 export const HALL = { title: 'The ship', paint: { floor: '#222c44', walls: '#2b3650', trim: '#7f93bb', light: '#408cff' } };

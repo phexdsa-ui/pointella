@@ -17,11 +17,11 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { PARTS } from './parts.js';
 import { createPeople } from './people.js';
-import { AREAS, HALL, RING, ROOMS, layer, open, pipesOf } from './rooms.js';
+import { AREAS, HALL, HUB, RIM, RING, ROOMS, layer, open, pipesOf } from './rooms.js';
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { box, cyl, join, lathe, sheet, strip, torus, TAU, ZONES } from './solids.js';
 
-const HUB = { inner: 8, outer: 10 }, DECK = -0.42, HULL = RING + 10.4, RAIL = 1.1;
+const DECK = -0.42, HULL = RIM, RAIL = HUB.rail;
 const geometry = (s) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); g.setAttribute('aZone', new THREE.Float32BufferAttribute(s.z, 1)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(s.w ?? new Float32Array(s.z.length * 2), 2)); g.setIndex(s.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g; };
 let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -132,7 +132,7 @@ function hullShape() {
   for (let i = 0; i < 20; i++) { const a = (i + 0.5) / 20 * TAU; for (const r of [inner, outer]) { list.push([box(0.11, RAIL, 0.11, 0.03), 'light', { at: at(a, r, RAIL / 2), turn: [0, deg(a), 0] }]); d.row(at(a, r, 0), at(a, r, RAIL), 0.3, 0.6); } }
   for (let i = 0; i < 170; i++) for (const r of [inner, outer]) d.add(...at(i / 170 * TAU, r, 0.17), 0.5);
   for (const R of Object.values(ROOMS)) { const from = outer - 0.05, to = RING - R.reach - 0.1, m = (from + to) / 2, l = to - from; list.push([box(l, -DECK, 2.2, 0.04), 'dark', { at: at(R.ang, m, DECK / 2 + 0.005), turn: [0, deg(R.ang), 0] }]); }
-  list.push([lathe([[0, 0.3], [1.8, 0.3], [2.05, 0], [2.05, DECK]], 48), 'dark'], [torus(1.72, 0.05, 60, 6), 'glow', { at: [0, 0.32, 0] }], [cyl(1.15, 2.7, 32, 0.12), 'own', { at: [0, 1.65, 0] }], ...[0.8, 1.65, 2.5].map((y) => [torus(1.2, 0.1, 44, 8), 'light', { at: [0, y, 0] }]), ...Array.from({ length: 6 }, (_, k) => [box(0.06, 2.1, 0.16, 0.02), 'glow', { at: at(k / 6 * TAU, 1.16, 1.65), turn: [0, deg(k / 6 * TAU), 0] }]), [torus(0.7, 0.06, 32, 6), 'glow', { at: [0, 3.02, 0] }]);
+  list.push([lathe([[0, 0.3], [2.8, 0.3], [3.1, 0], [3.1, DECK]], 48), 'dark'], [torus(2.7, 0.05, 60, 6), 'glow', { at: [0, 0.32, 0] }], [cyl(1.15, 5.8, 32, 0.12), 'own', { at: [0, 3.2, 0] }], ...[0.9, 2.3, 3.7, 5.1].map((y) => [torus(1.2, 0.1, 44, 8), 'light', { at: [0, y, 0] }]), ...Array.from({ length: 6 }, (_, k) => [box(0.06, 5.1, 0.16, 0.02), 'glow', { at: at(k / 6 * TAU, 1.16, 3.1), turn: [0, deg(k / 6 * TAU), 0] }]), [torus(0.7, 0.06, 32, 6), 'glow', { at: [0, 6.12, 0] }]);
   for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * TAU; list.push([box(0.42, 0.26, 2.6, 0.08), 'light', { at: at(a, HULL - 0.8, DECK + 0.1), turn: [0, deg(a), 0] }], [box(0.05, 0.12, 2.0, 0.02), 'glow', { at: at(a, HULL - 0.56, DECK + 0.12), turn: [0, deg(a), 0] }]); }
   shell(5200, (x, y, z) => { if (y * 7 > 3 || y < -0.2) return; d.add(x * (HULL + 0.8), y * 7 - 0.5, z * (HULL + 0.8), 0.6); });
   for (let i = 0; i < 260; i++) { const a = i / 260 * TAU; d.add(...at(a, HULL - 0.5, DECK + 0.03), 0.6); }
