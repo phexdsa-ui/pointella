@@ -26,6 +26,7 @@ import { effectAt, hitCounter, RULES, TYPE_IDS, TYPES } from '../lms/rules.js';
 
 export const CAP = 0.5;         // no kind of bonus gives more than this (choice)
 const JAM = 0.5;                // enemy fleets one Jammer keeps the effect off (choice: about what today's rules come to)
+const FEW = 5;                  // a type shoots only at the one it beats while that is at least one part in so many of the enemy's hull left; at fewer it turns to the others too (choice)
 const GONE = 0.01;               // less than this of one ship: none is left
 const ONE = 2 ** 30, LOW = 2 ** 18, FINE = 1000, K = TYPE_IDS.length;   // F of a new pool; under LOW it is set up anew; whole numbers are thousandths
 const LOOP = { dart: 4, lance: 3.5, ward: 3 }, PARTS = 420;
@@ -97,10 +98,13 @@ export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 }, 
     }
     for (const p of live) {
       const foes = live.filter((q) => q.side !== p.side); if (!foes.length) continue;
-      const prey = foes.filter((q) => q.k === PREY[p.k]), firm = 1 - p.jammed + p.jammed * JAMMED[p.k], per = p.F / ONE / FINE * dt * firm;   // damage for one unit of a fleet's number
-      for (const [to, what, count] of [[prey.length ? prey : foes, 'aim', 'aimed'], [foes, 'splash', 'splashed']]) {   // at the type it beats, else at all; a Burster's splash at all
+      // the type it beats first. Today's rules send all fire there, however few are left: in a big battle the Wards of all sides shot the last
+      // Darts down in a quarter of the time (Phex: "darts still die early"). So the fewer they are, the more goes to the other types
+      const prey = foes.filter((q) => q.k === PREY[p.k]), rest = foes.filter((q) => q.k !== PREY[p.k]), hull = (l) => l.reduce((a, q) => a + q.W.hull * q.F, 0);
+      const most = rest.length ? Math.min(1, FEW * hull(prey) / hull(foes)) : 1, firm = 1 - p.jammed + p.jammed * JAMMED[p.k], per = p.F / ONE / FINE * dt * firm;   // damage for one unit of a fleet's number
+      for (const [to, what, count, part] of [[prey, 'aim', 'aimed', most], [rest, 'aim', 'aimed', 1 - most], [foes, 'splash', 'splashed', 1]]) {   // a Burster's splash at all
         const sum = to.reduce((a, q) => a + q.now, 0); if (!(sum > 0)) continue;
-        for (const q of to) { const u = per * (q.now / sum) * (1 - q.jammed + q.jammed / TAKES[q.k]), d = p.W[what][q.k] * u; if (d > 0) { q.take += d; hits.push([p, q, count, u]); } }
+        for (const q of to) { const u = per * part * (q.now / sum) * (1 - q.jammed + q.jammed / TAKES[q.k]), d = p.W[what][q.k] * u; if (d > 0) { q.take += d; hits.push([p, q, count, u]); } }
       }
     }
     const home = [];

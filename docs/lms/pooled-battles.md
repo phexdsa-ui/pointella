@@ -50,13 +50,29 @@ With Today that is everything; with Pools it is who goes home and each fleet's s
 but the simulator has none.
 
 180 battles by chance, two to four sides of 10 to 120 fleets, all fighting to the last ship: where today's rules have a clear winner (112) the pools
-have the same one in 105, with the ships left about 8 points apart and the time about 16%. In all 180 the winner is the same in 137; today's rules with
-another seed agree with themselves in 146. Close fights can go the other way.
+have the same one in 101, with the ships left about 12 points apart and the time about 29%. In all 180 the winner is the same in 129; today's rules with
+another seed agree with themselves in 146. (Before rare types were spared, next section, it was 105, 8 points, 16% and 137.) Close fights can go the other way.
 
 **Home at half made it worse** (**Phex**, 2026-12-27, with a picture of 4 x 300 where only Wards were left: "not sure if that is right"). All fleets of a type
 left almost together, in the pools the Lances just before the Darts, and then Wards shot at Wards for two more minutes: 187 s against today's 79. With the
 rule turned off (**Phex**: "deactivate it (set to 0)", [rules.md](rules.md)) all three types fight on for about two minutes in both, and the pools follow
 today's rules to the end: 540 s against 490 at 10x hit points.
+
+## Rare types are spared
+
+**Phex** (2026-12-28), with a picture of 4 x 300, no Darts left and about 800 other ships on every side: "darts still die early". Today a type puts all its
+fire on the type it beats, however few of those are left, so the Wards of three sides shot at the last Darts, which also have the fewest hit points.
+Not the ship numbers: with 20 or 40 Darts a fleet (each worth half) they were gone after the same 35 s.
+
+Now a pool puts all its fire on the type it beats only while that is at least a fifth of the enemy's hull left; at less, its part falls with it and the
+rest goes to the other two (`FEW` in `pools.js`, a choice). 4 x 300 at 3x hit points:
+
+| | Darts gone | Wards gone | Lances gone | Over |
+| --- | --- | --- | --- | --- |
+| Before | 34 s, 19% of all ships left | 87 s | at the end | 161 s |
+| Now | at the end | 109 s, 1% of all ships left | 150 s | 176 s |
+
+By today's rules, and so in the game, the Darts are gone after 39 s of 125: changing that is a rules change, for Phex to decide.
 
 ## Coming and going
 
@@ -66,7 +82,7 @@ turned into its final numbers once, with what the account brings, and who retrea
 ## Where it differs
 
 - **Who is shot at.** Today all of a side and type shoot at the enemy's biggest fleet, so an enemy's fleets come level. In a pool they are level
-  anyway; between pools, the one with the healthier fleets draws most of the fire (its mean health to the 16th).
+  anyway; between pools, the one with the healthier fleets draws most of the fire (its mean health to the 16th), and a rare type less.
 - **No luck.** When an effect comes is averaged out, so equal sides would be gone in the same tick. Which fleet loses its last ship first is by the
   fight's seed. Should fleets go home early again (`RULES.defeatAt`), each does it up to 10 points of its health before or after that.
 - **Whole ships.** All of a pool are equally healthy; rounded alike, a hundred fleets would lose a ship in the same moment, and the counters and
