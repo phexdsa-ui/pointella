@@ -51,7 +51,9 @@ function fighter({ id, actor, size = SIZES[id] ?? 1 }, dir) {
 // a chest that breathes and a head that looks at the other one instead of the floor
 const breath = (t, guard) => ({ Spine02: [[1, 0, 0, 0.02 * Math.sin(t * (guard ? 4.6 : 2.4))]], Head: [[1, 0, 0, guard ? -0.12 : -0.05]] });
 
-export function makeFight(a, b) {
+// Two who fight, for a timeline of one's own (the intro's, src/story/intro/hall.js, tells another story with it):
+//   createDuel(a, b)   { A, B, both } the fighters (.play, .step, .x0), blow(), close(), mood(), lines, events; .finish(secs, last) when all is told
+export function createDuel(a, b) {
   const A = fighter(a, 1), B = fighter(b, -1), both = [A, B], events = [], lines = [], hurt = [], pains = [], moods = [];
   const mood = (t, who, name) => moods.push({ t, who, name });
   const gapAt = (t) => { const [p, q] = both.map((f) => { const s = f.stand(t); return f.toWorld(s, f.actor.spot('Hip'))[0]; }); return q - p; };
@@ -92,6 +94,31 @@ export function makeFight(a, b) {
     return t + n * 0.36;
   }
 
+  function finish(secs, last) {
+    events.sort((x, y) => x.t - y.t);
+    for (const e of events) if (e.kind === 'land') { const f = both[e.who]; e.p = f.toWorld(f.stand(e.t), f.actor.spot('Spine01')); e.p[1] = 0; }
+
+    return {
+      secs, events, lines, last, names: [a.id, b.id],
+      at: (s) => both.map((f) => f.at(s)),
+      rate(s) {
+        if (s > last - FIGHT.slow[0] && s < last + FIGHT.slow[1]) return FIGHT.slow[2];
+        for (const e of events) if (e.kind === 'hit' && e.power >= 0.8 && s >= e.t && s < e.t + FIGHT.hold[0] * Math.min(1.5, e.power)) return FIGHT.hold[1];
+        return 1;
+      },
+      health: (s) => [0, 1].map((w) => Math.max(0, hurt.reduce((h, x) => h - (x.who === w && x.t <= s ? x.cost : 0), 1))),
+      mood: (s) => [0, 1].map((w) => {
+        const m = moods.findLast((x) => x.who === w && x.t <= s), p = pains.findLast((x) => x.who === w && x.t <= s), out = w === 1 && s > last + 0.5;
+        const down = w === 0 && both[0].move(s) === 'fly' ? 0.6 : 0;
+        return { mood: m?.name ?? 'neutral', pain: Math.max(down, p ? smooth(1 - (s - p.t) / p.secs) : 0), out };
+      }),
+    };
+  }
+  return { A, B, both, events, lines, mood, blow, close, finish };
+}
+
+export function makeFight(a, b) {
+  const { A, B, both, events, lines, mood, blow, close, finish } = createDuel(a, b);
   // ---- the story: they walk up, talk, fight; the right one floors the left one, who gets up and wins (a choice)
   const walk = clip('walk'), WALK = 2.6;
   both.forEach((f) => { const dist = walk.stride * f.actor.leg * f.size * WALK / walk.secs; f.x0 = -f.dir * (FIGHT.gap / 2 + dist); f.play(0, 'walk'); f.play(WALK, 'idle', { fade: 0.35 }); });
@@ -118,22 +145,5 @@ export function makeFight(a, b) {
   t = blow(A, B, t, 'kick', { then: 'fall', push: 1, cost: 1, power: 2 }); const last = events.findLast((e) => e.kind === 'hit').t;
   t += 0.5; A.play(t, 'idle', { fade: 0.6 }); mood(t, 0, 'joy'); lines.push({ t: t + 0.9, who: 0, text: 'This is what we came for.' });
   events.push({ t: t + 0.4, kind: 'end', who: 0, p: null, power: 0 });
-  events.sort((x, y) => x.t - y.t);
-  for (const e of events) if (e.kind === 'land') { const f = both[e.who]; e.p = f.toWorld(f.stand(e.t), f.actor.spot('Spine01')); e.p[1] = 0; }
-
-  return {
-    secs: t + 4.2, events, lines, last, names: [a.id, b.id],
-    at: (s) => both.map((f) => f.at(s)),
-    rate(s) {
-      if (s > last - FIGHT.slow[0] && s < last + FIGHT.slow[1]) return FIGHT.slow[2];
-      for (const e of events) if (e.kind === 'hit' && e.power >= 0.8 && s >= e.t && s < e.t + FIGHT.hold[0] * Math.min(1.5, e.power)) return FIGHT.hold[1];
-      return 1;
-    },
-    health: (s) => [0, 1].map((w) => Math.max(0, hurt.reduce((h, x) => h - (x.who === w && x.t <= s ? x.cost : 0), 1))),
-    mood: (s) => [0, 1].map((w) => {
-      const m = moods.findLast((x) => x.who === w && x.t <= s), p = pains.findLast((x) => x.who === w && x.t <= s), out = w === 1 && s > last + 0.5;
-      const down = w === 0 && both[0].move(s) === 'fly' ? 0.6 : 0;
-      return { mood: m?.name ?? 'neutral', pain: Math.max(down, p ? smooth(1 - (s - p.t) / p.secs) : 0), out };
-    }),
-  };
+  return finish(t + 4.2, last);
 }

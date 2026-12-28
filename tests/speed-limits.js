@@ -29,5 +29,6 @@ export const PAGES = [
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
   { id: 'scene', calls: 7, triangles: 688, points: 59.4, sent: 0, memory: 175, code: 1.8 },
   { id: 'pirates', calls: 24, triangles: 705, points: 0.1, sent: 12.4, memory: 107, code: 1.5 }, // Grimm twice, once for his own shadow; what the film look draws into
+  { id: 'intro', calls: 42, triangles: 735, points: 0.3, sent: 29.3, memory: 227, code: 3.3 }, // the pirates' story in its fight: two whole characters, four small ones, the hall; the station, the planet and the ships of its other chapters are in memory too
   { id: 'dice', calls: 74, triangles: 12, points: 0, sent: 44.8, memory: 32, code: 2.7 },
 ];
