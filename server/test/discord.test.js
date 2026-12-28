@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { pages, startBot } from '../discord/bot.js';
 import { LAYOUT } from '../discord/layout.js';
-import { filePost, releasePost } from '../discord/news.js';
+import { duePosts, readPost } from '../discord/news.js';
 import { bits, botNeeds } from '../discord/perms.js';
 import { createRest } from '../discord/rest.js';
 
@@ -65,13 +65,20 @@ async function fakeDiscord({ members = 2, owner = OWNER } = {}) {
     ['PATCH', /^\/webhooks\/900\/tok\/messages\/@original$/, (b) => { d.answers.push(b); return {}; }],
   ];
   const http = createServer(async (req, res) => {
-    let raw = ''; for await (const c of req) raw += c;
+    const parts = []; for await (const c of req) parts.push(c);
+    let raw = String(Buffer.concat(parts)), files = [];
+    if (/^multipart/.test(req.headers['content-type'] || '')) {
+      const form = await new Response(Buffer.concat(parts), { headers: { 'content-type': req.headers['content-type'] } }).formData();
+      raw = form.get('payload_json');
+      files = [...form].filter(([k]) => k.startsWith('files[')).map(([k, f]) => ({ at: k, name: f.name, type: f.type, size: f.size }));
+    }
     const path = req.url.replace(/^\/api/, '');
     d.calls.push(`${req.method} ${path}`);
     const say = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body == null ? undefined : JSON.stringify(body)); };
     if (req.headers.authorization !== `Bot ${TOKEN}`) return say(401, { message: '401: Unauthorized' });
     if (d.limitOnce && path.includes(d.limitOnce)) { d.limitOnce = ''; return say(429, { retry_after: 0.01 }); }
     const body = raw ? JSON.parse(raw) : undefined;
+    if (files.length) body.files = files;
     if (d.fail?.(req.method, path, body)) return say(403, { message: 'Missing Permissions' });
     for (const [m, re, fn] of routes) {
       const hit = m === req.method && path.match(re);
@@ -106,7 +113,7 @@ async function fakeDiscord({ members = 2, owner = OWNER } = {}) {
   return d;
 }
 
-const NEWS = [{ key: 'release-1', title: 'Release one', text: '• Friends' }];
+const NEWS = [{ key: 'release-1', title: 'Release one', text: 'Friends', files: [] }];
 async function withBot(options, work) {
   const d = await fakeDiscord(options);
   const dir = mkdtempSync(join(tmpdir(), 'discord-'));
@@ -164,7 +171,7 @@ test('a new server is set up at once, and a second look changes nothing', () => 
   assert.ok(d.posts('welcome')[0].embeds[0].description.includes(`<#${d.channel('rules').id}>`));
   assert.equal(d.posts('pick-your-roles')[0].components[0].components.length, 3);
   assert.equal(d.posts('news').length, 1);
-  assert.equal(d.posts('news')[0].content, undefined, 'the first news ring nobody');
+  assert.equal(d.posts('news')[0].content, '# Release one\nFriends', 'the first news ring nobody');
   await until('bot-log', () => d.posts('bot-log').length);
 
   const before = d.writes().length;
@@ -253,17 +260,17 @@ test('news: once each, ringing the News role, edited in place, gone when deleted
   await one.stop();
   d.fail = null;
   assert.equal(known, true);
-  const two = { key: 'post-two', title: 'Two', text: 'Hello <#lms>' };
+  const two = { key: 'post-two', title: 'Two', text: 'Hello <#lms>', files: [] };
   let bot = await start({ news: [...NEWS, two] });
   await until('the second', () => d.posts('news').length === 2);
   const m = d.posts('news')[1];
-  assert.equal(m.content, `<@&${d.roles.find((r) => r.name === 'News').id}>`);
+  assert.equal(m.content, `# Two\nHello <#${d.channel('lms-chat').id}>\n<@&${d.roles.find((r) => r.name === 'News').id}>`);
   assert.deepEqual(m.allowed_mentions, { roles: [d.roles.find((r) => r.name === 'News').id] });
   await bot.look(GUILD);
   await bot.stop();
 
   bot = await start({ news: [...NEWS, { ...two, text: 'Hello all' }] });
-  await until('edited', () => d.posts('news')[1].embeds[0].description === 'Hello all');
+  await until('edited', () => d.posts('news')[1].content === '# Two\nHello all');
   assert.equal(d.posts('news').length, 2);
   d.posts('news').pop();
   await bot.look(GUILD); await bot.look(GUILD);
@@ -320,16 +327,49 @@ test('a call that may have arrived is not sent twice', async () => {
   http.close(); http.closeAllConnections();
 });
 
-test('the newest release and the post files become posts', () => {
-  const p = releasePost('# Notes\n\n## 2026-12-27, PR 549\n\nIntro.\n\n**Game**\n\n- **Friends.** Add\n  someone.\n- **What the\n  hand holds**, for all.\n\n## 2026-12-25, PR 504\n\n- **Old.** x\n');
-  assert.equal(p.key, 'release-549');
-  assert.equal(p.title, 'Last Man Standing: what is new, 27 December 2026');
-  assert.equal(p.text, '• Friends\n• What the hand holds');
-  assert.equal(releasePost('# nothing'), null);
-  const real = releasePost(read('docs/release-notes.md'));
-  assert.ok(real && real.text.length > 20 && real.text.length < 4000, 'our own release notes can be read');
-  assert.deepEqual(filePost('2027-01-01-hi.md', '# Hi\n\nText\n'), { key: 'post-2027-01-01-hi', title: 'Hi', text: 'Text' });
-  assert.throws(() => filePost('a.md', 'no title'), /a\.md/);
+// a folder of post files, as server/discord/posts/
+const folder = (files) => { const dir = mkdtempSync(join(tmpdir(), 'posts-')); for (const [n, t] of Object.entries(files)) writeFileSync(join(dir, n), t); return dir; };
+
+test('pictures, a clip and a short text are one message; a changed picture goes up again, nothing else does', () => withBot({}, async ({ d, start, status }) => {
+  const dir = folder({ 'a.jpg': 'one', 'b.mp4': 'clip', 'release-1.md': '# Release one\npicture: a.jpg | A fight\nclip: b.mp4 | It moves\nbutton: Play | https://x.test/\n\nShort.\n' });
+  // the post as an older bot left it, in a frame and without pictures: it is changed, not posted again
+  let bot = await start({ news: [{ key: 'release-1', title: 'Release one', text: 'A long list' }] });
+  await ready(status);
+  await bot.stop();
+  assert.ok(d.posts('news')[0].embeds.length);
+  bot = await start({ news: [readPost(dir, 'release-1.md')] });
+  const m = await until('the pictures', () => d.posts('news')[0].files && d.posts('news')[0]);
+  assert.equal(d.posts('news').length, 1);
+  assert.equal(m.content, '# Release one\nShort.');
+  assert.deepEqual(m.embeds, []);
+  assert.deepEqual(m.attachments, [{ id: 0, filename: 'a.jpg', description: 'A fight' }, { id: 1, filename: 'b.mp4', description: 'It moves' }]);
+  assert.deepEqual(m.files, [{ at: 'files[0]', name: 'a.jpg', type: 'image/jpeg', size: 3 }, { at: 'files[1]', name: 'b.mp4', type: 'video/mp4', size: 4 }]);
+  assert.equal(m.components[0].components[0].url, 'https://x.test/');
+  const before = d.writes().length;
+  await bot.look(GUILD);
+  assert.equal(d.writes().slice(before).filter((c) => c.includes('/messages/')).length, 0);
+  await bot.stop();
+  writeFileSync(join(dir, 'a.jpg'), 'better');
+  bot = await start({ news: [readPost(dir, 'release-1.md')] });
+  await until('the better picture', () => d.posts('news')[0].files[0].size === 6);
+  assert.equal(d.posts('news').length, 1);
+  rmSync(dir, { recursive: true });
+}));
+
+test('post files: a release waits for its players and needs pictures and a clip, mistakes are named', () => {
+  const ok = 'picture: a.jpg | A\nclip: b.mp4 | B\n';
+  const dir = folder({ 'a.jpg': 'x', 'b.mp4': 'y', 'release-7.md': `# Seven\n${ok}\nText`, 'release-8.md': `# Eight\n${ok}\nText`, '2027-01-01-hi.md': '# Hi\n\nText\nmore\n' });
+  assert.deepEqual(duePosts(dir, '## 2027-01-01, PR 7\n').map((p) => p.key), ['2027-01-01-hi', 'release-7']);
+  assert.equal(readPost(dir, '2027-01-01-hi.md').text, 'Text\nmore');
+  const wrong = { 'release-1.md': '# No clip\npicture: a.jpg | A\n\nText', 'no-title.md': 'Text', 'gone.md': '# A\npicture: c.jpg | C\n\nText', 'long.md': `# A\n\n${'x'.repeat(601)}`, 'out.md': '# A\npicture: ../a.jpg | A\n\nText', 'silent.md': '# A\npicture: a.jpg\n\nText' };
+  for (const [n, t] of Object.entries(wrong)) { writeFileSync(join(dir, n), t); assert.throws(() => readPost(dir, n), new RegExp(n.replace('.', '\\.'))); }
+  rmSync(dir, { recursive: true });
+});
+
+test('our own posts can be read, and the newest release has one', () => {
+  const dir = new URL('server/discord/posts', ROOT).pathname, notes = read('docs/release-notes.md');
+  const posts = duePosts(dir, notes);
+  assert.ok(posts.some((p) => p.key === `release-${notes.match(/^## \d{4}-\d\d-\d\d, PR (\d+)/m)[1]}`), 'docs/discord-server.md, "News"');
   assert.deepEqual(pages(['a'.repeat(1500), 'b'.repeat(1500)]).map((x) => x.length), [1500, 1500]);
 });
 
@@ -351,7 +391,8 @@ test('the deploy: the script parses, the server is the game\'s, the service keep
   let err = ''; p.stderr.on('data', (c) => (err += c));
   try {
     await until(`the bot is on ${err}`, () => { try { return /looking after/.test(readFileSync(join(home, 'discord/data/status.json'), 'utf8')); } catch { return false; } });
-    assert.match(d.posts('news')[0].embeds[0].title, /Last Man Standing/);
+    assert.match(d.posts('news')[0].content, /^# Last Man Standing/);
+    assert.ok(d.posts('news')[0].files.some((f) => f.type === 'video/mp4'), 'the service may read and send the clip');
     assert.equal(await new Promise((r) => run('wrong').on('exit', r)), 78, 'a wrong token: stays off');
   } finally { const gone = new Promise((r) => p.on('exit', r)); if (p.exitCode === null && p.kill()) await gone; d.stop(); rmSync(home, { recursive: true, force: true }); }
 });

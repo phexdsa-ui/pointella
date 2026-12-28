@@ -16,8 +16,7 @@ the OVH server beside the game ([lms-vps.md](lms-vps.md)), needs no library and 
 - **Moderates** through Discord's own AutoMod, which works even when the bot is off: spam, slurs and sexual content, more than six
   mentions (ten minutes of silence), invites to other servers. What was blocked is shown in `#alerts`.
 - **Gives roles** by a tap in `#pick-your-roles`: News, Looking for a team, Tester. Moderators are picked by Phex, by hand.
-- **Posts the news**: each release of Last Man Standing from the [release notes](release-notes.md) as they are on `live`, and every
-  file in `server/discord/posts/`. A post rings the News role once.
+- **Posts the news**: every file in `server/discord/posts/` ([News](#news)). A post rings the News role once.
 - **Tells what it did** in `#bot-log`, which only moderators see.
 
 A new server (only Phex and the bot on it) is set up as soon as the bot joins. On a server with people nothing changes until Phex
@@ -29,9 +28,29 @@ All names, texts, limits and rules in the layout are choices made while building
 ## Changing something, posting something
 
 - A channel, role, rule or fixed text: edit `server/discord/layout.js` and merge. `key` never changes, names may.
-- A message to everyone: `server/discord/posts/<date>-<subject>.md`, first line `# Title`, then the text (up to 4000 letters;
-  `<#lms>` links the channel with that key). Merging posts it, so only with Phex's word for that text. Changing the file edits the post.
-  Deleting the post in Discord keeps it away.
+- News: see below.
+
+## News
+
+Phex on what a post is: "Post should be usually: in game pictures, some clip, some short text". So a post is one message: a title, a short
+text, pictures and a clip shown big under it, buttons. It is a file `server/discord/posts/<date>-<subject>.md` with its pictures and clip beside it:
+
+```
+# Title
+picture: fight.jpg | What it shows
+clip: fight.mp4 | What it shows
+button: Play | https://...
+
+Short text, at most 600 letters. <#lms> links the channel with that key.
+```
+
+- Pictures are JPEG, at most 1920 wide; a clip is MP4 (H.264), 10 to 20 seconds, 1280 x 720, about 8 MB (Discord takes 20 MB a file). Real pictures of
+  the game: `tests/hud-shots.mjs` for the map, frames of the battle film for the fights.
+- **A release** has `release-<number>.md`, the number its heading has in the [release notes](release-notes.md). It is written with those notes and
+  waits until `live` has them; a test fails while the newest release has none.
+- Merging posts it, so only with Phex's word for that text. Changing the file or a picture edits the post without ringing again. Deleting the
+  post in Discord keeps it away.
+- The site leaves the folder out (`pages.yml`): it is near its 1 GB.
 
 ## Setting it up, once
 

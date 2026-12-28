@@ -107,11 +107,11 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     const where = keep.ids[p.in];
     const name = layout.channels.find((c) => c.key === p.in).name;
     const body = () => message(p, layout, id);
-    const hash = () => short(JSON.stringify(body()));
+    const hash = () => short(JSON.stringify([body(), ...(p.files || []).map((f) => f.sha)]));
     let old = keep.posts[p.key];
     if (where && (fixed || !old)) {
       const mine = await own(where);
-      const seen = mine.find((m) => m.id === old?.id) || mine.find((m) => m.embeds?.[0]?.title === p.title);
+      const seen = mine.find((m) => m.id === old?.id) || mine.find((m) => m.embeds?.[0]?.title === p.title || m.content?.startsWith(`# ${p.title}\n`));
       if (seen && !old) old = keep.posts[p.key] = { id: seen.id, hash: '' };
       if (!seen && fixed) old = null;
     }
@@ -119,12 +119,12 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     step(`${old ? 'Edit' : 'Post'} "${p.title}" in #${name}`, async () => {
       const at = `/channels/${keep.ids[p.in]}/messages`;
       if (old) {
-        try { await rest.patch(`${at}/${old.id}`, body()); } catch (e) { if (fixed || e.status !== 404) throw e; }
+        try { await rest.patch(`${at}/${old.id}`, body(), p.files); } catch (e) { if (fixed || e.status !== 404) throw e; }
         keep.posts[p.key] = { id: old.id, hash: hash() };
         return;
       }
       const ring = !fixed && !quiet && keep.ids.news;
-      const sent = await rest.post(at, ring ? { ...body(), content: `<@&${ring}>`, allowed_mentions: { roles: [ring] } } : body());
+      const sent = await rest.post(at, ring ? { ...body(), content: `${body().content}\n<@&${ring}>`, allowed_mentions: { roles: [ring] } } : body(), p.files);
       keep.posts[p.key] = { id: sent.id, hash: hash() };
     });
   };
@@ -142,8 +142,11 @@ function message(p, layout, id) {
     ...(p.links || []).map(([label, url]) => ({ type: 2, style: 5, label, url })),
     ...(p.roleButtons ? layout.roles.filter((r) => r.self).map((r) => ({ type: 2, style: 2, label: r.name, custom_id: `role:${r.key}`, emoji: { name: r.emoji } })) : []),
   ];
+  const text = p.text.trim().replace(/<#([a-z][\w-]*)>/g, (_, k) => `<#${id(k)}>`);
   return {
-    embeds: [{ title: p.title, description: p.text.trim().replace(/<#([a-z][\w-]*)>/g, (_, k) => `<#${id(k)}>`), color: 0x5cc8ff }],
+    // fixed posts stand in a frame; news are open, so that pictures and clips show big under the text
+    ...(p.files ? { content: `# ${p.title}\n${text}`, embeds: [], attachments: p.files.map((f, i) => ({ id: i, filename: f.name, description: f.about })) }
+      : { embeds: [{ title: p.title, description: text, color: 0x5cc8ff }] }),
     components: buttons.length ? [{ type: 1, components: buttons }] : [],
     allowed_mentions: { parse: [] },
   };
