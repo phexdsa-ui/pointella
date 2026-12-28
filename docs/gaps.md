@@ -234,7 +234,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
-- The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
+- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.
 - The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.
