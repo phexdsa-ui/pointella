@@ -9,6 +9,7 @@
 //   checkInterior(x)           what a person or an AI should look at: findings (src/studio/file.js), at: { room, i }
 //   footprint(item)            the floor it takes, corners [x, z]      settle(room, item)   moved to where it can be: inside, on its wall
 //   findPlace(room, items, item)   the free place nearest to where it is, or null
+//   roomOpen(room, level)     from its `opens` on; before, it is dark and nobody goes in
 //   pipesOf(items)             [[tank, smelter], ...]      captainsAt(interior, level)   the chairs with a captain
 import { finding } from '../studio/file.js';
 import { PARTS } from './parts.js';
@@ -17,11 +18,11 @@ export const LEVELS = 15, LIMITS = { items: 30, size: [0.5, 2] }, AREAS = ['floo
 export const HUB = { inner: 8, outer: 10, rail: 1.1 }, RIM = RING + 11.4; // the corridor round the lift and its railing; the hull's edge. Between them there is room on the deck for the names (signs.js)
 const round = (r, n = 40) => Array.from({ length: n }, (_, k) => { const a = (k + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }), square = (h, c = 1.3) => [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]];
 export const ROOMS = {
-  bridge: { title: 'Bridge', about: 'Captains\' chairs round a table that shows the galaxy', reach: 7.2, line: round(7.2), high: 4.4, paint: { floor: '#28324a', walls: '#33405e', trim: '#8fa3c8', light: '#9ad0ff' } },
-  hangar: { title: 'Hangar', about: 'Fleets dock here and refill', reach: 6.6, line: square(6.6), high: 5.4, paint: { floor: '#262f42', walls: '#2f3b55', trim: '#8296bd', light: '#5ef0a0' } },
-  refinery: { title: 'Refinery', about: 'Ore, ice and gas go in, alloy and fuel come out', reach: 6.4, line: square(6.4), high: 4.8, paint: { floor: '#2d2f3b', walls: '#3c3a48', trim: '#a08f7c', light: '#ffb347' } },
-  engine: { title: 'Engine room', sign: 'Engine', about: 'The reactor and its rings', reach: 7, line: square(7), high: 6.2, paint: { floor: '#212b45', walls: '#2a3a63', trim: '#7d97cf', light: '#408cff' } },
-  observ: { title: 'Observatory', about: 'A dome to the stars', reach: 6.6, line: round(6.6), high: 1.2, dome: true, paint: { floor: '#2b2a45', walls: '#3a3760', trim: '#a498c8', light: '#b388eb' } },
+  bridge: { title: 'Bridge', opens: 1, about: 'Captains\' chairs round a table that shows the galaxy', reach: 7.2, line: round(7.2), high: 4.4, paint: { floor: '#28324a', walls: '#33405e', trim: '#8fa3c8', light: '#9ad0ff' } },
+  hangar: { title: 'Hangar', opens: 1, about: 'Fleets dock here and refill', reach: 6.6, line: square(6.6), high: 5.4, paint: { floor: '#262f42', walls: '#2f3b55', trim: '#8296bd', light: '#5ef0a0' } },
+  refinery: { title: 'Refinery', opens: 4, about: 'Ore, ice and gas go in, alloy and fuel come out', reach: 6.4, line: square(6.4), high: 4.8, paint: { floor: '#2d2f3b', walls: '#3c3a48', trim: '#a08f7c', light: '#ffb347' } },
+  engine: { title: 'Engine room', opens: 8, sign: 'Engine', about: 'The reactor and its rings', reach: 7, line: square(7), high: 6.2, paint: { floor: '#212b45', walls: '#2a3a63', trim: '#7d97cf', light: '#408cff' } },
+  observ: { title: 'Observatory', opens: 11, about: 'A dome to the stars', reach: 6.6, line: round(6.6), high: 1.2, dome: true, paint: { floor: '#2b2a45', walls: '#3a3760', trim: '#a498c8', light: '#b388eb' } },
 };
 export const HALL = { title: 'The ship', paint: { floor: '#222c44', walls: '#2b3650', trim: '#7f93bb', light: '#408cff' } };
 Object.values(ROOMS).forEach((R, k) => { R.ang = k / 5 * Math.PI * 2; R.x = Math.cos(R.ang) * RING; R.z = Math.sin(R.ang) * RING; });
@@ -68,7 +69,8 @@ export function tidyInterior(x) {
 }
 
 export const open = (item, level) => (item.level ?? 1) <= level;
-export const captainsAt = (x, level) => Object.entries(x.rooms).flatMap(([room, r]) => r.items.flatMap((it, i) => (PARTS[it.part].seat && open(it, level) ? [{ room, i }] : [])));
+export const roomOpen = (room, level) => ROOMS[room].opens <= level; // a room is there from the start, but dark until its level
+export const captainsAt = (x, level) => Object.entries(x.rooms).flatMap(([room, r]) => (!roomOpen(room, level) ? [] : r.items).flatMap((it, i) => (PARTS[it.part].seat && open(it, level) ? [{ room, i }] : [])));
 export function pipesOf(items) { const pots = items.map((it, i) => [it, i]).filter(([it]) => it.part === 'smelter'), far = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]); return items.flatMap((it, i) => (it.part !== 'tank' || !pots.length ? [] : [[i, pots.reduce((a, b) => (far(b[0], it) < far(a[0], it) ? b : a))[1]]])); }
 
 // the floor as a grid: where a person `body` thick can stand, everything that stands on the floor in the way

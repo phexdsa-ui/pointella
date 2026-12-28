@@ -10,7 +10,7 @@
 // A walk is planned whole, with its times, and only taken if nobody is met on it: everybody's way is known ahead, so nobody has to
 // stop for another or goes through one. In the ring they walk on the right.
 import { PARTS } from './parts.js';
-import { LEVELS, ROOMS, floorOf, layer, open } from './rooms.js';
+import { LEVELS, RING, ROOMS, roomOpen, floorOf, layer, open } from './rooms.js';
 
 const RING_R = 9, LANE = 0.45, DOORSTEP = 0.75, TAU = Math.PI * 2, IDS = Object.keys(ROOMS), GAP = 0.12, STEP = 0.2;
 export const TURN = 0.35, SIT = 0.9; // seconds to turn round, to sit down
@@ -67,7 +67,7 @@ export function createWalks(people, { rnd = Math.random } = {}) {
   const facing = (s) => { const [a, b] = [inShip(s.room, [0, 0]), inShip(s.room, s.face)]; return Math.atan2(b[0] - a[0], b[1] - a[1]); }, stands = (s) => inShip(s.room, s.at), sits = (s) => inShip(s.room, s.seat);
   const along = (P, m) => { let lo = 0, hi = P.far.length - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (P.far[k] <= m) lo = k; else hi = k; } const u = P.far[hi] > P.far[lo] ? Math.max(0, Math.min(1, (m - P.far[lo]) / (P.far[hi] - P.far[lo]))) : 0; return { x: P.pts[lo][0] + (P.pts[hi][0] - P.pts[lo][0]) * u, z: P.pts[lo][1] + (P.pts[hi][1] - P.pts[lo][1]) * u, room: P.where[u < 0.5 ? lo : hi] }; };
   const heading = (P, m) => { const a = along(P, Math.max(0, m - 0.22)), b = along(P, Math.min(P.long, m + 0.22)); return Math.atan2(b.x - a.x, b.z - a.z); };
-  const through = (x, z, room) => { if (room) return 0; const r = Math.hypot(x, z), R = ROOMS[IDS.reduce((a, b) => (Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) < Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) ? a : b))]; return Math.max(0, Math.min(1, (19 - R.reach - r) / 1.2)); }; // 0 on the room's sill, 1 out in the ring
+  const through = (x, z, room) => { if (room) return 0; const r = Math.hypot(x, z), R = ROOMS[IDS.reduce((a, b) => (Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) < Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) ? a : b))]; return Math.max(0, Math.min(1, (RING - R.reach - r) / 1.2)); }; // 0 on the room's sill, 1 out in the ring
   const nearest = (x, z) => IDS.reduce((a, b) => (Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) < Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) ? a : b));
   const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   function rested(s, sat = s.kind === 'sit' ? 1 : 0) { const [x, z] = stands(s); if (!sat) return { x, z, yaw: facing(s), go: 0, way: 0, room: s.room, near: s.room, out: 0, sat: 0, y: 0, spot: s }; const [a, b] = sits(s); return { x: x + (a - x) * sat, z: z + (b - z) * sat, yaw: facing(s), go: 0, way: 0, room: s.room, near: s.room, out: 0, sat, y: s.y, spot: s }; }
@@ -91,7 +91,7 @@ export function createWalks(people, { rnd = Math.random } = {}) {
     const A = ROOMS[from.room].ang, by = turn(A, ROOMS[to.room].ang), r = RING_R + (by > 0 ? LANE : -LANE), n = Math.ceil(Math.abs(by) * r / 0.4), ring = [];
     const side = 0.3 * Math.sign(by), step = (room, q, s) => inShip(room, [-ROOMS[room].reach - q, s]);
     const cut = 1.1 / r; for (let k = 0; k <= n; k++) { const q = A + Math.sign(by) * cut + (by - 2 * Math.sign(by) * cut) * k / n; ring.push([Math.cos(q) * r, Math.sin(q) * r]); }
-    const out = [step(from.room, 0, 0), step(from.room, DOORSTEP, 0), step(from.room, ROOMS[from.room] ? 19 - ROOMS[from.room].reach - r - 0.75 : 0, side * 0.4)], into = [step(to.room, 19 - ROOMS[to.room].reach - r - 0.75, -side * 0.4), step(to.room, DOORSTEP, 0), step(to.room, 0, 0)];
+    const out = [step(from.room, 0, 0), step(from.room, DOORSTEP, 0), step(from.room, RING - ROOMS[from.room].reach - r - 0.75, side * 0.4)], into = [step(to.room, RING - ROOMS[to.room].reach - r - 0.75, -side * 0.4), step(to.room, DOORSTEP, 0), step(to.room, 0, 0)];
     return [{ room: from.room, line: ship(from.room, a) }, { room: null, line: soft([...out, ...ring, ...into], 0.35) }, { room: to.room, line: ship(to.room, b) }];
   }
   const taken = (s, p) => who.some((o) => o !== p && o.spot && [o.spot, o.plan?.spot].some((q) => q && q.room === s.room && Math.hypot(q.at[0] - s.at[0], q.at[1] - s.at[1]) < p.wide + o.wide + GAP + 0.1));
@@ -101,7 +101,7 @@ export function createWalks(people, { rnd = Math.random } = {}) {
   function settle(p, t, room = null) { // somewhere to be at once: a spot, else any free floor
     const ok = (s) => !taken(s, p) && fits(s, p), at = p.spot?.at ?? [0, 0]; const list = (room ? rooms[room].spots : all()).filter((s) => s.kind !== 'sit' && ok(s));
     const s = room ? list.sort((a, b) => Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) - Math.hypot(b.at[0] - at[0], b.at[1] - at[1]))[0] : pick(list); let free = null;
-    if (!s) for (const id of room ? [room, ...IDS] : [...IDS].sort(() => rnd() - 0.5)) if ((free = pick(doors(id, p).filter((q) => q.at[0] > -ROOMS[id].reach + 1.8 && ok(q))))) break;
+    if (!s) for (const id of room ? [room, ...IDS] : [...IDS].sort(() => rnd() - 0.5)) if (rooms[id].open && (free = pick(doors(id, p).filter((q) => q.at[0] > -ROOMS[id].reach + 1.8 && ok(q))))) break;
     p.spot = s ?? free ?? null; p.plan = null; p.until = t + 1.5 + rnd() * 6;
   }
   let clock = 0;
@@ -110,12 +110,13 @@ export function createWalks(people, { rnd = Math.random } = {}) {
     set(interior, level, t = clock) {
       const old = rooms; rooms = Object.fromEntries(IDS.map((id) => {
         const items = interior.rooms[id].items ?? [], sign = JSON.stringify([items.map((it) => [it.part, it.at, it.turn, it.size, it.level]), level]); if (old?.[id].sign === sign) return [id, old[id]];
-        const floors = new Map(); return [id, { sign, spots: spotsOf(id, items, level).map((s) => ({ ...s, room: id })), floor(w) { if (!floors.has(w)) floors.set(w, floorOf(id, items, w, 0.25)); return floors.get(w); } }];
+        const floors = new Map(); return [id, { sign, open: roomOpen(id, level), spots: (roomOpen(id, level) ? spotsOf(id, items, level) : []).map((s) => ({ ...s, room: id })), floor(w) { if (!floors.has(w)) floors.set(w, floorOf(id, items, w, 0.25)); return floors.get(w); } }];
       }));
       for (const p of who) {
         const changed = (id) => old && old[id] !== rooms[id], P = p.plan && t < p.plan.done ? p.plan : null, touched = P ? P.where.some((id) => id && changed(id)) : p.spot && changed(p.spot.room); if (p.spot && !touched) continue;
         if (!p.spot) { settle(p, t); continue; }
         const now = where(p, t), room = now.near, same = !P && rooms[room].spots.find((s) => s.kind === p.spot.kind && Math.hypot(s.at[0] - p.spot.at[0], s.at[1] - p.spot.at[1]) < 0.01); if (same) { p.spot = same; continue; }
+        if (!rooms[room].open) { settle(p, t); continue; } // it closed: they are somewhere else
         const R = ROOMS[room], c = Math.cos(R.ang), q = Math.sin(R.ang), dx = now.x - R.x, dz = now.z - R.z, at = [dx * c + dz * q, dz * c - dx * q], here = { room, i: null, kind: 'stand', at, face: [Math.sin(now.yaw) * c + Math.cos(now.yaw) * q, Math.cos(now.yaw) * c - Math.sin(now.yaw) * q] };
         p.spot = here; if (!taken(here, p) && fits(here, p)) { p.plan = null; p.until = t + 1 + rnd() * 2; } else settle(p, t, room);
       }

@@ -17,7 +17,8 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { PARTS } from './parts.js';
 import { createPeople } from './people.js';
-import { LEVELS, AREAS, HALL, HUB, RIM, RING, ROOMS, layer, open, pipesOf } from './rooms.js';
+import { LEVELS, AREAS, HALL, HUB, RIM, RING, ROOMS, layer, open, pipesOf, roomOpen } from './rooms.js';
+import { GOLD, createUpgrades, powerAt } from './upgrades.js';
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { box, cyl, join, lathe, sheet, strip, torus, TAU, ZONES } from './solids.js';
 
@@ -167,9 +168,20 @@ export function createStation({ scene, around = null, still = false, mirror = nu
   }
   const people = createPeople({ root, around, still }); // the crew: people.load() brings them
 
+  const upgrades = createUpgrades({ root, skinOf: (list) => new THREE.Mesh(geometry(join(list)), skin(shared, { envMap: around })), dotsOf: (fill, size, twinkle) => { const d = new Dots(); fill((...a) => d.add(...a)); return new THREE.Points(d.geometry(), dotSkin(shared, { size, twinkle, own: new THREE.Color() })); } }); // the ship itself grows with its level
+
   // ---- what the interior says
   let now = null, level = LEVELS, ghosts = true, focus = null, held = null, wrong = new Set(); const paint = (id) => ({ ...(ROOMS[id] ?? HALL).paint, ...(id === 'hall' ? now?.hall : now?.rooms[id])?.paint });
-  function colours(id) { const p = paint(id), P = id === 'hall' ? parts.hall : parts.rooms[id], c = P.skin.userData.u.uCols.value; c[0].set(p.floor); c[1].set(p.trim); c[2].set(p.walls); c[3].set(p.light); P.dot.uniforms.uCol.value.set(p.light).lerp(new THREE.Color('#8fbaff'), 0.35); P.win?.uniforms.uCol.value.set(p.light); if (id === 'hall') c[0].copy(new THREE.Color(p.walls)).lerp(new THREE.Color(p.floor), 0.6).multiplyScalar(0.45); }
+  const isOn = (id, it) => roomOpen(id, level) && open(it, level), OFF = { floor: '#0c0e13', trim: '#2b313d', walls: '#12151c', light: '#2a323f', dots: '#2c3543', win: '#1b222d', line: '#5c6880', thing: '#39445a' }; // a room that is not open yet: switched off
+  function colours(id, at_once = true) { // what each should look like; a new level gets there softly
+    const p = paint(id), hall = id === 'hall', P = hall ? parts.hall : parts.rooms[id], off = !hall && !roomOpen(id, level), own = (hall ? now?.hall : now?.rooms[id])?.paint, col = (x) => new THREE.Color(x), W = P.want = off ? { c: [OFF.floor, OFF.trim, OFF.walls, OFF.light].map(col), dot: col(OFF.dots), win: col(OFF.win) } : { c: [p.floor, level >= 15 && !own?.trim ? GOLD : p.trim, p.walls, p.light].map(col), dot: col(p.light).lerp(col('#8fbaff'), 0.35), win: col(p.light) };
+    if (hall) { const k = powerAt(level); W.c[0].copy(col(p.walls)).lerp(col(p.floor), 0.6).multiplyScalar(0.45); if (level < 3) W.c[1].multiplyScalar(0.4); W.c[3].multiplyScalar(k); W.dot.multiplyScalar(k); upgrades.set(level, { light: p.light, trim: p.trim }); }
+    P.turning = at_once ? 0 : 1.6; if (at_once) toward(P, 1);
+  }
+  function toward(P, k) { const c = P.skin.userData.u.uCols.value; P.want.c.forEach((x, i) => c[i].lerp(x, k)); P.dot.uniforms.uCol.value.lerp(P.want.dot, k); P.win?.uniforms.uCol.value.lerp(P.want.win, k); }
+  function shade(T, off) { // a thing that is not open yet has no colour of its own
+    T.off = off; if (!off) recolour(T, T.colour); else { for (const l of T.lines) { l.userData.base = new THREE.Color(OFF.line).multiplyScalar(0.18); l.color.copy(l.userData.base); } for (const d of T.dots) d.uniforms.uCol.value.set(OFF.thing); } for (const f of T.fx) f.o.visible = !off;
+  }
   function pose(T, it) { const lift = PARTS[it.part].lift ?? 0; T.group.position.set(it.at[0], lift, it.at[1]); T.group.rotation.y = (it.turn ?? 0) * Math.PI / 180; T.group.scale.setScalar(it.size ?? 1); }
   const v = new THREE.Vector3(), w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function pipes(id) { // from each tank's side to its smelter
@@ -180,12 +192,12 @@ export function createStation({ scene, around = null, still = false, mirror = nu
   }
   function drop(T, P) { P.group.remove(T.group); for (const m of [...T.mats, ...T.dots, ...T.lines, ...(T.glass ? [T.glass.material] : [])]) m.dispose(); }
   const stationView = {
-    root, shared, get level() { return level; }, set level(x) { if (x === level) return; level = x; if (now) people.set(now, level); }, get ghosts() { return ghosts; }, set ghosts(x) { ghosts = x; }, get wrong() { return wrong; }, set wrong(x) { wrong = x; },
+    root, shared, get level() { return level; }, set level(x) { if (x === level) return; level = x; if (now) { for (const id of ['hall', ...Object.keys(ROOMS)]) colours(id, still); people.set(now, level); } }, get ghosts() { return ghosts; }, set ghosts(x) { ghosts = x; }, get wrong() { return wrong; }, set wrong(x) { wrong = x; },
     set(interior) {
       now = interior; colours('hall');
       for (const id of Object.keys(ROOMS)) { colours(id); const P = parts.rooms[id], items = interior.rooms[id].items;
         while (P.items.length > items.length) drop(P.items.pop(), P);
-        items.forEach((it, i) => { let T = P.items[i]; if (T && T.part !== it.part) { drop(T, P); T = null; } if (!T) { T = P.items[i] = thing(it.part, it.colour); T.show = 1; P.group.add(T.group); } if (T.colour !== it.colour) { recolour(T, it.colour); } T.colour = it.colour; T.it = it; pose(T, it); }); pipes(id); }
+        items.forEach((it, i) => { let T = P.items[i]; if (T && T.part !== it.part) { drop(T, P); T = null; } if (!T) { T = P.items[i] = thing(it.part, it.colour); T.show = 1; P.group.add(T.group); } if (T.colour !== it.colour) { recolour(T, it.colour); T.off = null; } T.colour = it.colour; T.it = it; pose(T, it); }); pipes(id); }
       people.set(interior, level);
     },
     focus(room, at_once = false) { focus = room; if (at_once) for (const [id, P] of [['hall', parts.hall], ...Object.entries(parts.rooms)]) P.show = !focus || id === focus ? 1 : 0; }, hold(x) { held = x; },
@@ -194,16 +206,17 @@ export function createStation({ scene, around = null, still = false, mirror = nu
       shared.uTime.value = t; shared.uScan.value = focus && !still ? -1 + ((t * 0.3) % 1.6) * 8 : -9; const k = 1 - Math.exp(-dt * 5);
       const set = (P, solid, faint) => { for (const m of P.mats) m.userData.u.uShow.value = solid; for (const d of P.dots) d.uniforms.uShow.value = faint; };
       for (const [id, P] of [['hall', parts.hall], ...Object.entries(parts.rooms)]) {
-        const to = !focus || id === focus ? 1 : 0; P.show += (to - P.show) * k; if (Math.abs(to - P.show) < 0.004) P.show = to; const faint = P.show; set(P, P.show, faint); P.group.children.forEach((o) => { if (o.isMesh && o !== P.whole) o.visible = P.show > 0.01; });
-        P.items.forEach((T, i) => { const is = open(T.it, level), want = is ? 1 : 0; T.show += (want - T.show) * k; if (Math.abs(want - T.show) < 0.004) T.show = want; const solid = P.show * T.show; T.group.visible = T.show > 0.01 || ghosts; const dim = faint * (T.show + (1 - T.show) * (ghosts ? 0.45 : 0)); for (const l of T.lines) l.color.copy(l.userData.base).multiplyScalar(dim); if (T.glass) { T.glass.visible = solid > 0.01; T.glass.material.opacity = 0.3 * solid; } set(T, solid, dim); for (const o of T.meshes) o.visible = solid > 0.01; const me = held?.room === id && held.i === i; T.mats[0].userData.u.uHeld.value = me ? 0.8 + 0.2 * Math.sin(t * 4) : 0; T.mats[0].userData.u.uWrong.value = ghosts && wrong.has(`${id} ${i}`) ? 0.8 : 0;
+        if (P.turning > 0) { P.turning -= dt; toward(P, P.turning > 0 ? k : 1); } const to = !focus || id === focus ? 1 : 0; P.show += (to - P.show) * k; if (Math.abs(to - P.show) < 0.004) P.show = to; const faint = P.show; set(P, P.show, faint); P.group.children.forEach((o) => { if (o.isMesh && o !== P.whole) o.visible = P.show > 0.01; });
+        P.items.forEach((T, i) => { const is = isOn(id, T.it), want = is ? 1 : 0; if (T.off !== !is) shade(T, !is); T.show += (want - T.show) * k; if (Math.abs(want - T.show) < 0.004) T.show = want; const solid = P.show * T.show; T.group.visible = T.show > 0.01 || ghosts; const dim = faint * (T.show + (1 - T.show) * (ghosts ? 0.45 : 0)); for (const l of T.lines) l.color.copy(l.userData.base).multiplyScalar(dim); if (T.glass) { T.glass.visible = solid > 0.01; T.glass.material.opacity = 0.3 * solid; } set(T, solid, dim); for (const o of T.meshes) o.visible = solid > 0.01; const me = held?.room === id && held.i === i; T.mats[0].userData.u.uHeld.value = me ? 0.8 + 0.2 * Math.sin(t * 4) : 0; T.mats[0].userData.u.uWrong.value = ghosts && wrong.has(`${id} ${i}`) ? 0.8 : 0;
           const q = still ? 0 : t; for (const s of T.spins) s.g.rotation.set(s.tilt * Math.PI / 180, q * s.speed, 0); for (const f of T.fx) moveFx(f, q); });
         for (const p of P.pipes ?? []) { const s = Math.min(...p.of.map((i) => P.items[i].show)); p.m.userData.u.uShow.value = P.show * s; p.d.uniforms.uShow.value = faint * s; p.o.children[0].visible = P.show * s > 0.01; }
       }
+      upgrades.update(dt, t, parts.hall.show, { still });
       people.update(dt, Object.fromEntries([['hall', parts.hall.show], ...Object.entries(parts.rooms).map(([id, P]) => [id, P.show])]));
     },
     hit(ray, inRoom = focus) {
       root.updateMatrixWorld(); let best = null; const all = inRoom ? [inRoom] : Object.keys(ROOMS);
-      if (inRoom) for (const id of all) parts.rooms[id].items.forEach((T, i) => { if (!ghosts && !open(T.it, level)) return; const h = ray.intersectObjects(T.meshes, false)[0]; if (h && (!best || h.distance < best.d)) best = { d: h.distance, room: id, i }; });
+      if (inRoom) for (const id of all) parts.rooms[id].items.forEach((T, i) => { if (!ghosts && !isOn(id, T.it)) return; const h = ray.intersectObjects(T.meshes, false)[0]; if (h && (!best || h.distance < best.d)) best = { d: h.distance, room: id, i }; });
       else for (const id of all) { const o = parts.rooms[id].whole, h = ray.intersectObject(o, false)[0]; if (h && (!best || h.distance < best.d)) best = { d: h.distance, room: id }; }
       return best && { room: best.room, ...(best.i === undefined ? {} : { i: best.i }) };
     },
@@ -212,7 +225,7 @@ export function createStation({ scene, around = null, still = false, mirror = nu
     middle({ room, i }, to = new THREE.Vector3()) { const it = now.rooms[room].items[i], P = PARTS[it.part]; return stationView.place(room, [it.at[0], (P.lift ?? 0) + (P.on === 'wall' ? 0 : P.high * (it.size ?? 1) / 2), it.at[1]], to); },
     piece(part, colour) { const T = thing(part, colour); for (const m of T.mats) m.userData.u.uShow.value = 1; for (const s of T.spins) s.g.rotation.set(s.tilt * Math.PI / 180, 0.5, 0); for (const f of T.fx) moveFx(f, 0.6); return T.group; },
     around(tex) { around = tex; people.around(tex); root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) { o.material.envMap = tex; } }); },
-    parts, people,
+    parts, people, upgrades,
   };
   function moveFx({ id, o }, t) {
     if (id === 'galaxy') { o.position.y = 1.95; o.rotation.set(0, 0, 0.5); o.rotateY(t * 0.12); } else if (id === 'drops') { o.position.y = 3.2 + ((t * 0.6) % 1) - 0.5; o.rotation.y = t * 0.8; }

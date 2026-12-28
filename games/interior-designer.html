@@ -49,12 +49,13 @@
 // tests read window.__interior. A changed interior is kept on this device under the one it came from until Reset.
 import * as THREE from 'three';
 import { KINDS, PARTS } from '../src/station/parts.js';
-import { AREAS, HALL, LEVELS, LIMITS, RIM, ROOMS, captainsAt, checkInterior, findPlace, layer, open as isOpen, settle, tidyInterior } from '../src/station/rooms.js';
+import { AREAS, HALL, LEVELS, LIMITS, RIM, ROOMS, roomOpen, captainsAt, checkInterior, findPlace, layer, open as isOpen, settle, tidyInterior } from '../src/station/rooms.js';
 import { INTERIORS } from '../src/station/interiors.js';
 import { createSigns } from '../src/station/signs.js';
 import { createStation, lightStation, stationSurroundings } from '../src/station/view.js';
 import { open as openFile, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
+import { UPGRADES, reachAt } from '../src/station/upgrades.js';
 import { createLevelTrack } from '../ui/level-track.js';
 import { createOrbit, clearNear } from '../src/engine/orbit.js';
 import { createLoader } from '../src/engine/loader.js';
@@ -88,12 +89,13 @@ function look() { state.finds = checkInterior(state.it); if (station) station.wr
 
 // ---- where the eye is: each room from the corridor's side, the whole ship from above
 const BASE = { room: 8.4, ship: 30.6 }, orbit = state.orbit = createOrbit(canvas, { yaw: 0, pitch: 0.45, nearest: 0.3, farthest: 1.8, low: 0.08, high: 1.5 }), at = new THREE.Vector3(), to = new THREE.Vector3(), slid = new THREE.Vector3(); let size = BASE.ship, idle = 0, fly = null;
-const viewOf = (room) => (room ? { yaw: Math.PI * 1.5 - ROOMS[room].ang + 0.55, pitch: 0.5, size: ROOMS[room].reach * (ROOMS[room].line.length < 20 ? 1.24 : 1.04) } : { yaw: orbit.yaw, pitch: 0.82, size: BASE.ship / shipFit().k });
+const viewOf = (room) => (room ? { yaw: Math.PI * 1.5 - ROOMS[room].ang + 0.55, pitch: 0.5, size: ROOMS[room].reach * (ROOMS[room].line.length < 20 ? 1.24 : 1.04) } : { yaw: orbit.yaw, pitch: 0.82, size: BASE.ship * reachAt(state.level) / RIM / shipFit().k });
 let raised = null; // the whole ship stands between the title and the hint, never under the keys: k smaller, up by so many px
 function shipFit() { const w = engine.width, h = engine.height, m = Math.min(w, h), top = 64, low = ($('tip').offsetTop || h) - 6, free = Math.max(60, low - top), k = Math.min(1, free / (0.75 * m)); return { k, up: Math.max(0, h / 2 + 0.435 * m * k - low) }; }
 const aim = () => (state.room ? to.set(ROOMS[state.room].x, state.tab === 'plan' ? 0 : state.tab === 'build' ? 0.2 : 1, ROOMS[state.room].z) : to.set(0, 0, 0)).add(slid);
 const side = new THREE.Vector3(), above = new THREE.Vector3();
 orbit.onSlide = (dx, dy) => { if (!state.ready || state.tab === 'plan') return; const by = 2 * cam.position.distanceTo(at) * HALF / engine.height; cam.matrixWorld.extractBasis(side, above, v); slid.addScaledVector(side, -dx * by).addScaledVector(above, dy * by).clampLength(0, state.room ? 7 : 24); at.copy(aim()); };
+const closed = (id) => !roomOpen(id, state.level), enter = (id) => (closed(id) ? tip(`${ROOMS[id].title}: opens at level ${ROOMS[id].opens}`) : goTo(id)); // a finger on a room
 function goTo(room, { at_once = false } = {}) { // fly there; null: the whole ship
   const V = viewOf(room), turn = (V.yaw - orbit.yaw) % (Math.PI * 2), by = turn > Math.PI ? turn - Math.PI * 2 : turn < -Math.PI ? turn + Math.PI * 2 : turn; state.room = room; state.sel = null; state.ring = null; slid.set(0, 0, 0); orbit.zoom = 1; before = null; state.close = null; station?.focus(room, at_once); colours.forget();
   if (at_once || still) { fly = null; Object.assign(orbit, { yaw: orbit.yaw + by, pitch: V.pitch }); size = V.size; at.copy(aim()); } else fly = { t: 0, yaw: orbit.yaw, by, pitch: orbit.pitch, up: V.pitch, size, big: V.size, at: at.clone() };
@@ -119,7 +121,7 @@ $('stage').addEventListener('pointermove', (e) => {
 for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => {
   if (!hand || hand.id !== e.pointerId) return; const h = hand; hand = null; state.carrying = false;
   if (h.moved) { if (h.carry && !same(h.was, state.it)) { remember(h.was); keep(); showAll(); const bad = wrongHere(state.sel); tip(bad?.what, !!bad); } return; }
-  if (end === 'pointercancel') return; if (!state.room) { const room = signAt(h.x, h.y) ?? station.hit(aimRay(h.x, h.y))?.room; if (room) goTo(room); return; }
+  if (end === 'pointercancel') return; if (!state.room) { const room = signAt(h.x, h.y) ?? station.hit(aimRay(h.x, h.y))?.room; if (room) enter(room); return; }
   const i = hitThing(h.x, h.y), now = performance.now(); if (i !== null) { tapped = null; return hold(i); }
   if (tapped && now - tapped.t < 320 && Math.hypot(h.x - tapped.x, h.y - tapped.y) < 26) { tapped = null; return goTo(null); } tapped = { t: now, x: h.x, y: h.y }; if (state.ring) { setRing(null); state.sel = null; station.hold(null); showKeys(); }
 }, true);
@@ -192,11 +194,16 @@ function showAreas() { if (!state.it) return; for (const b of $('areas').childre
 // ---- Levels: the station as it is at a ship level
 const track = createLevelTrack({ input: $('level'), name: 'Ship level', max: LEVELS, picture });
 $('level').oninput = () => { state.level = +$('level').value; showLevel(); };
-function showLevel() { if (station) station.level = state.level; $('level').value = state.level; const at = {}; if (state.it && state.ready) for (const id of IDS) for (const it of state.it.rooms[id].items) if (it.level > 1 && !(at[it.level] ??= []).includes(it.part)) at[it.level].push(it.part); track.set(state.level, at); if (!state.it) return; const now = {}; for (const id of IDS) for (const it of state.it.rooms[id].items) if ((it.level ?? 1) === state.level && state.level > 1) now[PARTS[it.part].title] = (now[PARTS[it.part].title] ?? 0) + 1; const next = Math.min(...IDS.flatMap((id) => state.it.rooms[id].items).map((it) => it.level ?? 1).filter((l) => l > state.level)), c = captainsAt(state.it, state.level).length;
-  $('opens').textContent = `${c} ${c === 1 ? 'captain' : 'captains'}. ${Object.keys(now).length ? `New at this level: ${Object.entries(now).map(([n, k]) => (k > 1 ? `${k} × ${n}` : n)).join(', ')}.` : 'Nothing new at this level.'}${Number.isFinite(next) ? ` More at level ${next}.` : ''}`; }
+const SHIELD = +Object.keys(UPGRADES).find((l) => UPGRADES[l].shield), short = (part) => PARTS[part].title.split(',')[0];
+function showLevel() {
+  if (station) station.level = state.level; $('level').value = state.level; for (const id of IDS) { signs.shut(id, closed(id)); const b = $('tags').querySelector(`[data-room="${id}"]`); if (b) b.setAttribute('aria-label', closed(id) ? `${ROOMS[id].title}, opens at level ${ROOMS[id].opens}` : ROOMS[id].title); }
+  if (!state.it) return; const all = IDS.flatMap((id) => state.it.rooms[id].items.map((it) => ({ id, part: it.part, from: Math.max(it.level ?? 1, ROOMS[id].opens) }))), gifts = {}; // a picture where a room opens or a captain comes
+  if (state.ready) { for (const id of IDS) if (ROOMS[id].opens > 1) { const first = all.find((x) => x.id === id); if (first) gifts[ROOMS[id].opens] = [first.part]; } for (const x of all) if (PARTS[x.part].seat && x.from > 1) gifts[x.from] ??= [x.part]; } track.set(state.level, gifts);
+  const now = {}, L = state.level; if (L > 1) for (const x of all) if (x.from === L && ROOMS[x.id].opens !== L) now[short(x.part)] = (now[short(x.part)] ?? 0) + 1; const c = captainsAt(state.it, L).length, news = [...IDS.filter((id) => L > 1 && ROOMS[id].opens === L).map((id) => `the ${ROOMS[id].title.toLowerCase()} opens`), ...(UPGRADES[L] ? [UPGRADES[L].words] : []), ...Object.entries(now).map(([n, k]) => (k > 1 ? `${k} × ${n}` : n))];
+  $('opens').textContent = `${c} ${c === 1 ? 'captain' : 'captains'}. ${news.length ? `New: ${news.join(', ')}.` : 'The bridge and the hangar are open.'}`; }
 
 // ---- Check: what is wrong, and where
-function showFinds() { $('finds').replaceChildren(...(state.finds.length ? state.finds.map((f) => { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), em = document.createElement('em'); b.type = 'button'; b.className = f.how; em.textContent = `${ROOMS[f.at.room].title}: `; s.append(em, f.what); b.append(i, s); b.onclick = () => { goTo(f.at.room); setTab('build'); if (f.at.i !== null) hold(f.at.i); }; return b; }) : [Object.assign(document.createElement('p'), { textContent: 'All is well: nothing stands in anything else, and people can walk to everything.' })])); }
+function showFinds() { $('finds').replaceChildren(...(state.finds.length ? state.finds.map((f) => { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), em = document.createElement('em'); b.type = 'button'; b.className = f.how; em.textContent = `${ROOMS[f.at.room].title}: `; s.append(em, f.what); b.append(i, s); b.onclick = () => { if (closed(f.at.room)) { state.level = ROOMS[f.at.room].opens; showLevel(); } goTo(f.at.room); setTab('build'); if (f.at.i !== null) hold(f.at.i); }; return b; }) : [Object.assign(document.createElement('p'), { textContent: 'All is well: nothing stands in anything else, and people can walk to everything.' })])); }
 
 // ---- the dock
 function tip(text = null, bad = false) {
@@ -206,8 +213,8 @@ function tip(text = null, bad = false) {
 }
 const disc = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; return makeDisc(b, word, icon, () => { if (state.ready) go(); }); };
 function showBar() {
-  const bar = $('bar'), is = state.room ? 'room' : 'ship'; bar.hidden = state.tab !== 'build' && state.tab !== 'plan';
-  if (bar.dataset.is !== is) { bar.dataset.is = is; const paint = disc('paint', 'Paint', 'paint', () => setTab('paint')), level = disc('levels-key', 'Levels', 'upgrade', () => setTab('level')); bar.replaceChildren(...(state.room ? [disc('plan', 'Things', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), paint, disc('add', 'Add a thing', 'build', () => setTab('add'), true), level, disc('whole', 'Whole ship', 'whole', () => goTo(null))] : [paint, disc('check', 'Check', 'search', () => setTab('check')), level])); }
+  const bar = $('bar'), is = state.room ? 'room' : state.level >= SHIELD ? 'shield' : 'ship'; bar.hidden = state.tab !== 'build' && state.tab !== 'plan';
+  if (bar.dataset.is !== is) { bar.dataset.is = is; const paint = disc('paint', 'Paint', 'paint', () => setTab('paint')), level = disc('levels-key', 'Levels', 'upgrade', () => setTab('level')); bar.replaceChildren(...(state.room ? [disc('plan', 'Things', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')), paint, disc('add', 'Add a thing', 'build', () => setTab('add'), true), level, disc('whole', 'Whole ship', 'whole', () => goTo(null))] : [paint, disc('check', 'Check', 'search', () => setTab('check')), level, ...(state.level >= SHIELD ? [disc('shield', 'Shield', 'shield', () => station.upgrades.raise())] : [])])); }
   if ($('plan')) lit($('plan'), state.tab === 'plan');
 }
 const word = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -230,15 +237,15 @@ function take(t) { const r = openFile(t, 'interior'), it = r.error ? null : tidy
   ['copy', 'Copy', 'copy', async () => { try { await navigator.clipboard.writeText(text()); tip('Copied: paste it anywhere'); } catch { tip('This browser does not let me copy. Use Save', true); } }], ['reset', 'Reset', 'reset', () => { remember(); state.file = null; state.opened = false; state.ring = null; setIt(copyOf(START[state.id]), { sel: null }); tip('As it was at the start. Undo brings yours back'); }]]; $('files').append(...files.map((f) => disc(...f))); }
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) take(await f.text()); };
 for (const [id, T] of Object.entries(INTERIORS)) { const b = tile('tile', T.title, { start: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); $('starts').append(b); }
-for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.textContent = R.title; b.onclick = () => { if (state.ready) goTo(id); }; $('tags').append(b); }
+for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.textContent = R.title; b.onclick = () => { if (state.ready) enter(id); }; $('tags').append(b); }
 function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(state.it); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
 import { dotIcon } from '../games/lms/icons.js'; const makeIcon = (b, icon) => { if (b.dataset.shows === icon) return; b.dataset.shows = icon; b.querySelector('canvas')?.remove(); dotIcon(b, icon); };
 
 // ---- the deck plan: the ship as a small map
 const deck = $('deck').firstChild, BLUE = css.getPropertyValue('--dot').trim() || '#408cff', SOFT = css.getPropertyValue('--dot-soft').trim() || '#8fbaff';
 function drawDeck(t) { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 33, dot = (x, z, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + z * s, r, 0, 7); g.fill(); }; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
-  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; dot(Math.cos(a) * 9, Math.sin(a) * 9, 0.8, SOFT, 0.5); } for (const id of IDS) { const R = ROOMS[id], on = id === state.room; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + (on && !still ? t * 0.8 : 0); dot(R.x + Math.cos(a) * R.reach, R.z + Math.sin(a) * R.reach, on ? 1.7 : 1.1, on ? SOFT : BLUE, on ? 1 : 0.65); } } for (const [x, , z] of station.people.dots()) dot(x, z, 1.2, '#eaf0ff', 0.95); g.globalAlpha = 1; }
-$('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 33, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) return goTo(IDS[(IDS.indexOf(state.room) + 1) % 5]); if (Math.hypot(x, z) < 9) return goTo(null); goTo(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
+  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; dot(Math.cos(a) * 9, Math.sin(a) * 9, 0.8, SOFT, 0.5); } for (const id of IDS) { const R = ROOMS[id], on = id === state.room; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + (on && !still ? t * 0.8 : 0); dot(R.x + Math.cos(a) * R.reach, R.z + Math.sin(a) * R.reach, on ? 1.7 : 1.1, on ? SOFT : closed(id) ? '#5c6880' : BLUE, on ? 1 : 0.65); } } for (const [x, , z] of station.people.dots()) dot(x, z, 1.2, '#eaf0ff', 0.95); g.globalAlpha = 1; }
+$('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 33, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) { const on = IDS.filter((id) => !closed(id)); return goTo(on[(on.indexOf(state.room) + 1) % on.length]); } if (Math.hypot(x, z) < 9) return goTo(null); enter(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
 
 // ---- drawing
 let clock = 0; const ease = (u) => u * u * (3 - 2 * u);
@@ -252,7 +259,7 @@ function draw(now) {
   if (fly) { fly.t = Math.min(1, fly.t + gap / 1.3); const u = ease(fly.t); orbit.yaw = fly.yaw + fly.by * u; orbit.pitch = fly.pitch + (fly.up - fly.pitch) * u; size = fly.size + (fly.big - fly.size) * u; at.lerpVectors(fly.at, aim(), u); if (fly.t >= 1) fly = null; } else { const k = 1 - Math.exp(-dt * 8); at.lerp(aim(), k); size += (viewOf(state.room).size - size) * k; }
   if (!still && !fly && !state.room && idle > 2.5) orbit.yaw += dt * 0.06; const plan = state.tab === 'plan'; if (plan) { const wide = Math.max(120, engine.width - 2 * 100), high = engine.height - 200; orbit.zoom = Math.min(engine.width, engine.height) / Math.min(wide, high) * (ROOMS[state.room].reach * 2) / (viewOf(state.room).size * 2 * 1.15) * 1.02; }
   orbit.place(cam, size * 2, { room: 1.15 }); cam.position.add(at); cam.updateMatrixWorld(); { const to = state.room ? 0 : shipFit().up; raised = raised === null || still ? to : raised + (to - raised) * (1 - Math.exp(-dt * 6)); if (raised > 0.5) { cam.matrixWorld.extractBasis(side, above, v); cam.position.addScaledVector(above, -raised * 2 * cam.position.distanceTo(at) * HALF / engine.height); cam.updateMatrixWorld(); } }
-  clearNear(cam, RIM + 6); station.update(dt, clock); signs.update(cam, dt, clock, { shown: !state.room, scale: signScale() }); if (state.room || fly) mirror.draw(scene, cam); else mirror.off(); glow.draw(); if (plan) layCards(); drawMarks(now); if (!$('tags').hidden) placeTags(); if (!$('deck').hidden && state.frames % 3 === 0) drawDeck(clock);
+  clearNear(cam, RIM + 7); station.update(dt, clock); signs.update(cam, dt, clock, { shown: !state.room, scale: signScale() }); if (state.room || fly) mirror.draw(scene, cam); else mirror.off(); glow.draw(); if (plan) layCards(); drawMarks(now); if (!$('tags').hidden) placeTags(); if (!$('deck').hidden && state.frames % 3 === 0) drawDeck(clock);
   if (tools.shown) { const p = toScreen(station.middle({ room: state.room, i: state.sel }, v)); tools.draw(now, p, { w: engine.width, h: engine.height, away: !!hand?.moved || !!fly || (orbit.held && !hand) }); } state.frames++;
 }
 function drawMarks(now) {

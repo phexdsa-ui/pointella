@@ -4,6 +4,7 @@
 //
 //   const signs = createSigns({ scene })
 //     signs.mark('bridge', 'wrong')      its sign: 'wrong' coral, 'look' amber, '' the room's own light
+//     signs.shut('engine', true)         not open yet: grey, and a lock with the room's level in place of its sign
 //     signs.update(cam, dt, seconds, { shown, scale })      every frame. shown: the whole ship is looked at; scale: as station.scale
 //     signs.corners('bridge')            the points round its name and round its sign, for a finger: [[Vector3, ...], [...]]
 import * as THREE from 'three';
@@ -22,6 +23,13 @@ export const SHAPES = { // each room's sign, about 0, 0, 1 wide each way
   engine: (add) => { for (let q = 0; q < 3; q++) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.cos(a), y = Math.sin(a) * 0.36, r = q * TAU / 6; add(x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)); } add(0, 0); }, // rings round a core
   observ: (add) => { for (let k = 0; k < 40; k++) { const a = k / 40 * TAU, r = 0.36 / Math.max(0.36, Math.sqrt(Math.abs(Math.cos(a) * Math.sin(a))) * 1.1 + 0.216); add(Math.cos(a) * r, Math.sin(a) * r); } add(0, 0); }, // a star
 };
+
+// a lock with a number on it, about 0, 0, 1 wide each way
+const DIGITS = ['111 101 101 101 111', '010 110 010 010 111', '111 001 111 100 111', '111 001 111 001 111', '101 101 111 001 001', '111 100 111 001 111', '111 100 111 101 111', '111 001 010 010 010', '111 101 111 101 111', '111 101 111 001 111'].map((x) => x.split(' '));
+export function lockShape(n, add) {
+  for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI; add(Math.cos(a) * 0.5, 0.44 + Math.sin(a) * 0.5); } for (let k = 0; k <= 8; k++) for (const y of [0.36, -0.98]) add(-0.84 + k * 0.21, y); for (let k = 1; k < 7; k++) for (const x of [-0.84, 0.84]) add(x, 0.36 - k * 0.19);
+  const all = [...String(n)], w = 0.18, wide = (all.length * 4 - 2) * w; all.forEach((c, q) => DIGITS[c].forEach((row, j) => [...row].forEach((b, i) => { if (b === '1') add(-wide / 2 + (q * 4 + i) * w, 0.07 - j * 0.19); })));
+}
 
 // ---- where they go. All on the deck, x and z; t: the way to the eye
 const inPoly = (L, x, z) => { let on = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if ((L[i][1] > z) !== (L[j][1] > z) && x < (L[j][0] - L[i][0]) * (z - L[i][1]) / (L[j][1] - L[i][1]) + L[i][0]) on = !on; return on; };
@@ -55,7 +63,7 @@ const dotted = (col, size, u) => new THREE.ShaderMaterial({ uniforms: { uCol: { 
   fragmentShader: 'uniform vec3 uCol; varying float k; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(uCol * k * (1.0 - 0.7 * d * d), 1.0); }', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 const pane = (col, u) => new THREE.ShaderMaterial({ uniforms: { uCol: { value: col }, uShow: u.uShow }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform vec3 uCol; uniform float uShow; varying vec2 at; void main() { float k = 0.05 + 0.25 * pow(1.0 - at.y, 2.5) + 0.035 * smoothstep(0.06, 0.0, abs(at.x * 0.6 + at.y - 0.95)); gl_FragColor = vec4(uCol * k * uShow, 0.28 * uShow); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-const MARKS = { wrong: '#ff7a5c', look: '#ffb347' };
+const GREY = '#5c6880', MARKS = { wrong: '#ff7a5c', look: '#ffb347' };
 
 export function createSigns({ scene }) {
   const u = { uScale: { value: 700 }, uTime: { value: 0 }, uShow: { value: 0 } }, group = new THREE.Group(), all = {}; scene.add(group); let last = null;
@@ -67,12 +75,15 @@ export function createSigns({ scene }) {
     name.position.set(R.x, 0, R.z); name.add(cloud(T.p.map(([x, y]) => bent(x * DOT, y * DOT, 0.95)), white, DOT), cloud(tail, col, DOT));
     SHAPES[id]((x, y) => icon.push([x * n * 0.7, y * n * 0.7 + 0.04, 0, 1])); for (let k = 0; k <= 13; k++) frame.push([-n + 2 * n * k / 13, -n, 0, 0.75]); for (const a of [-1, 1]) for (let k = 0; k < 4; k++) frame.push([a * (n - k * 0.18), n, 0, 0.7], [a * n, n - k * 0.18, 0, 0.7]);
     for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; foot.push([Math.cos(a) * 0.5, UP, Math.sin(a) * 0.5, 0.55]); } for (const x of [-1, 0, 1]) for (let k = 0; k < 7; k++) foot.push([x * (0.35 + 0.65 * k / 7), 0.1 + k / 7 * (SIGN.up - n - 0.1), 0, 0.42 - 0.04 * k]);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2 * n, 2 * n), pane(col, u)); glass.renderOrder = 5; card.position.y = SIGN.up; card.add(glass, cloud(icon, white, 0.2), cloud(frame, col, 0.2)); sign.add(card, cloud(foot, col, 0.16));
-    group.add(name, sign); all[id] = { R, name, sign, card, own, col, at: null, goal: null, half: W / mid, mid };
+    const lock = []; lockShape(R.opens, (x, y) => lock.push([x * n * 0.7, y * n * 0.7 + 0.04, 0, 1])); const open = cloud(icon, white, 0.2), shut = cloud(lock, white, 0.2); shut.visible = false;
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2 * n, 2 * n), pane(col, u)); glass.renderOrder = 5; card.position.y = SIGN.up; card.add(glass, open, shut, cloud(frame, col, 0.2)); sign.add(card, cloud(foot, col, 0.16));
+    group.add(name, sign); all[id] = { R, name, sign, card, own, col, white, soft: white.clone(), open, shut, how: '', at: null, goal: null, half: W / mid, mid };
   }
+  function tint(S) { const off = S.shut.visible; S.white.copy(S.soft); if (off) S.white.set(GREY).multiplyScalar(1.25); if (MARKS[S.how]) S.col.set(MARKS[S.how]); else if (off) S.col.set(GREY); else S.col.copy(S.own); }
   const way = new THREE.Vector3(), signs = {
     group, all, word: (id) => wordOf(ROOMS[id]), get show() { return u.uShow.value; },
-    mark(id, how) { const S = all[id]; if (MARKS[how]) S.col.set(MARKS[how]); else S.col.copy(S.own); },
+    mark(id, how) { all[id].how = how; tint(all[id]); },
+    shut(id, is) { const S = all[id]; S.shut.visible = is; S.open.visible = !is; tint(S); },
     update(cam, dt, seconds, { shown = true, scale = u.uScale.value } = {}) {
       u.uScale.value = scale; u.uTime.value = seconds; u.uShow.value += ((shown ? 1 : 0) - u.uShow.value) * (1 - Math.exp(-dt * 7)); group.visible = u.uShow.value > 0.02; if (!group.visible) { last = null; return; }
       way.setFromMatrixColumn(cam.matrixWorld, 2); const yaw = Math.atan2(way.x, way.z), pitch = Math.asin(Math.min(1, way.y));
