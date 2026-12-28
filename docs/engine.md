@@ -95,6 +95,12 @@ Phex, 2026-12-28, on the Interior designer's whole ship: "the central view is fl
 To look for flicker, turn the view by a hair a frame and compare the light in small blocks over three frames: moving things change evenly, flicker jumps
 (`tests/test-interior-designer.html`, "a picture that does not flicker").
 
+## Worlds
+
+`worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every
+dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
+What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer and the System designer use it.
+
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.

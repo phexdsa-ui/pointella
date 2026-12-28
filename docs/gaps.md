@@ -67,7 +67,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
 - The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
   the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
-- The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, the map's fingers, how fast the belts' rocks run there. For Phex to judge: the seven belts, the seven comets and asteroids. The game does not read its files:
+- The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, the map's fingers, how fast the belts' rocks and the planets' new surfaces run there, most of all close to a star. For Phex to judge: the seven belts, the seven comets and asteroids. The game does not read its files:
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
 - The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
   (planets into each other in 227, through the main belt in 154, through a loose belt in 82). Nothing in the game goes wrong by it, it only looks so. To decide: leave it, or let the game place them with more room (a rules change).
@@ -231,7 +231,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
-- The realistic suns and planets (`games/galaxy-designer/deep.js`) are in the Galaxy designer only: the System designer and the game's own map keep their dots.
+- The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
 - The tactical map (`games/galaxy-designer/tactical.js`) is in the Galaxy designer only. It shows where things are, not who holds them: for that the game's own galaxy map would have to draw it.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.
