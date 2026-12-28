@@ -212,6 +212,12 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
 - Online the number says how many of them your team has found: "12/80" (**choice**). A prize's dot has its holder's colour.
 - All that was there stays: walls, lanes, people, "You", the side board. The islands' own border dots and dust are drawn in "Stars" only; the rift
   runs along the core's sector. Stars are a little smaller from afar, so the borders can be seen. From near no name lies on another one: come closer for the rest (**choices**).
+- **Between the buttons** (Phex, with two pictures of the phone: "i think ingame this needs a bit of a tuning"): the whole galaxy lies in the largest
+  free room of the screen (`games/lms/galaxy-room.js`): under no counter, button, text or card, and it moves over softly when a card opens. Upright the card
+  stands right over the chat, only as tall as it has to be; System, Built and Mail stand under your frame. The version, how much your team has found and the
+  connection are short lines at the bottom left. `tests/test-lms-hud.html` holds it at eleven sizes.
+- **Calm from afar** (**choices**): a region where your team has found nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
+  name (it is on the card) are drawn from near only.
 - It changes nothing in the rules or on the server. `games/lms/galaxy-tactical.js` draws it, as lines and fills made once (no pictures, no blur, see below);
   a frame takes no longer than the dust did. `galaxy-sectors.js` says what belongs where, for the designer too.
 
@@ -250,7 +256,7 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   first of all the minimap makes no sense in the galaxy view. second its
   lots of text and no serious info with visuals"; [built.md](built.md)):
   - The **minimap hides** while the galaxy is open; the board takes its
-    corner. The version line moves under the counters, centred.
+    corner. The version line stands at the bottom left ("Between the buttons" above).
   - On top a **preview** of the system across the board, drawn with the
     map's own dots. Beside the name a **little galaxy** (the four zones'
     rings, the system's ring lit, the system in its star's colour, you in
@@ -266,8 +272,8 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
     your team. A row for ruins: each ancient structure with how many, and
     the crystal and antimatter all their repairs cost.
   - **On its side** at the right, from the top (under the counters where
-    they reach over) to the skills, 300 px wide. **Upright it is the bottom
-    half**, across the screen: the preview on the left, the rest beside
+    they reach over) to the skills, 300 px wide. **Upright it stands in the
+    bottom half**, right over the chat, across the screen: the preview on the left, the rest beside
     it (the built page's rule).
   - New dot icons for it, under their keys from [../icons.md](../icons.md):
     `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,

@@ -9,6 +9,7 @@
 //     board.region                 the region that is seen from near, cut into its own sectors, or null
 //     board.dim(id, z)             how bright a system is: those outside the region that is looked at step back
 //     board.frame(id)              { x, y, r }: the middle of a region and how far it reaches
+//     board.regions                their names
 //     board.rim(id)                the points of a region's border
 //
 // Lines and fills only: no pictures and no blur, which tore on phones (PR 213). Each shape is made once and kept.
@@ -52,6 +53,7 @@ export function createSectorBoard(gal) {
     get region() { return region; },
     dim(id, z) { if (!region) return 1; const o = all().map.sectors.find((s) => s.id === region); inside ??= new Map(all().map.sectors.map((s) => [s.id, new Set(s.ids)])); return inside.get(o.id).has(id) ? 1 : 1 - 0.75 * near(z); },
     frame(id) { const { map } = area(id); return { x: map.mid[0], y: map.mid[1], r: (map.rings - 2) * map.step }; },
+    get regions() { return all().parts.filter((p) => p.o.ids.length).map((p) => p.o.id); },
     rim: (id) => all().parts.find((p) => p.o.id === id).loops.flat(),
     draw(cx, v, grid) {
       const f = near(v.z), { map, parts } = all(); if (f > 0) { const i = sectorAt(map, [v.x, v.y]); if (i >= 0) region = map.sectors[i].id; } else region = null;
@@ -65,7 +67,7 @@ export function createSectorBoard(gal) {
       // a letter that would lie on "You" moves up, over it
       for (const { p, small, big, a, at: [x, y0] } of letters(v)) { if (a < 0.03) continue; const y = you && Math.abs(you[0] - x) < big + 12 && Math.abs(you[1] - 14 - y0 - big * 0.4) < big + 10 ? you[1] - 36 - big * 1.3 : y0; const { o } = p, found = every ? o.ids.length : o.ids.filter(isKnown).length;
         cx.globalAlpha = 0.95 * a; cx.lineJoin = 'round'; cx.strokeStyle = C['night-900']; cx.lineWidth = 3.5; cx.font = `400 ${big}px ${BRAND.font.display}`; cx.fillStyle = p.cols.length > 1 ? C.ink : p.cols[0]; cx.strokeText(o.code, x, y + big * 0.35); cx.fillText(o.code, x, y + big * 0.35);
-        if (small && v.k < 420) continue; const n = Math.max(11, big * 0.42), text = every ? String(o.ids.length) : `${found}/${o.ids.length}`, ty = y + big * 0.35 + n * 1.2; cx.font = `500 ${n}px ${BRAND.font.text}`; cx.fillStyle = C.ink; cx.strokeText(text, x, ty); cx.fillText(text, x, ty); if (small) continue;
+        if (small && v.k < 420 || !found && !p.close) continue; const n = Math.max(11, big * 0.42), text = every ? String(o.ids.length) : `${found}/${o.ids.length}`, ty = y + big * 0.35 + n * 1.2; cx.font = `500 ${n}px ${BRAND.font.text}`; cx.fillStyle = C.ink; cx.strokeText(text, x, ty); cx.fillText(text, x, ty); if (small) continue;
         const S = o.ids.filter(isKnown).map((id) => gal.systems[id]).filter((s) => s.special || s.prize); S.forEach((s, i) => { const h = war?.prizes.get(s.id); cx.fillStyle = s.prize ? (h >= 0 ? TEAMS[h].color : C['mood-amber']) : SPECIAL[s.special] ?? C.ink; cx.beginPath(); cx.arc(x + (i - (S.length - 1) / 2) * 7, ty + 8, 2.1, 0, Math.PI * 2); cx.fill(); }); }
       cx.globalAlpha = 1;
     },

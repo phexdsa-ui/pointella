@@ -27,6 +27,7 @@ export const HUD_PARTS = [
   ['ask', '#asks .ask'],
   ['label', '.lms-lbl'],   // the small word under an icon disc (discLabel)
   ['watch bar', '#watch .wv-bar'],
+  ['system card', '.gal-board'],   // the picked system on the galaxy map (galaxy-view.js)
   ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
