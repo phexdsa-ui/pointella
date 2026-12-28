@@ -31,16 +31,17 @@ A mint dot marks a changed system, a mint ring a new one, mint lanes are new. Wh
 ## Three styles
 
 Phex, 2026-12-28: "i also would like to have some different styles with real nice "realistic" rendered systems". They are in the menu, and
-`?style=dots`, `real` or `paint` opens one. The device keeps the choice; it is a way to look, so it is not in the galaxy's file (**choice**).
+`?style=dots`, `real` or `neon` opens one. The device keeps the choice; it is a way to look, so it is not in the galaxy's file (**choice**).
 
 | Style | |
 | --- | --- |
 | **Dots** | The game's map, as it starts |
 | **Realistic** | A sky of gas and thousands of stars, clouds with light in them, and up close suns with a surface that moves, planets with land, sea, ice, storms or lava, lit by their own sun, rings with shadows, moons, rocks, black holes with a disc |
-| **Painted** | The same worlds in flat tones of colour with rough edges, as a brush leaves them, over a painted sky |
+| **Neon** | Took Painted's place. Phex, 2026-12-28: "think on a Tron style realistic mix instead of painted", with the look of the station's new inside ([interior-designer.md](interior-designer.md)): the realistic worlds in black glass, a skin of dots, lines of light along their coasts and bands, rings and ways as strips of light with a spark running along, gas in dots, over a dark floor that mirrors it all. The name is a **choice** |
 
 - The suns and planets are where the game puts them (`systemPlan`), so a system looks the same in every style. Only the 44 nearest are drawn that way.
 - They are balls worked out in the shader on flat squares, in one draw call. No models and no picture files are loaded.
+- The floor of Neon sinks as you go up, so the mirrored picture stays close. The mirroring is every star, sun and planet drawn once more below it, dimmed.
 - The sky is painted once into a cube and then costs a single picture (12 MB on the graphics card); it is painted anew when the graphics memory was lost.
 - In all styles the stars stay readable in the whole view, which is tested: this is a tool first.
 

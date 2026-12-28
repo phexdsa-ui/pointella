@@ -10,7 +10,7 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/battle-sim.html", "games/sim/*.js", "games/lms/factions/*.webp", "test-errors.js", "version.js",
+        include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "games/lms/factions/*.webp", "test-errors.js", "version.js",
                 "ui/brand.css", "ui/brand.js", "ui/ring.js", "ui/fps.js", "ui/fresh.js", "media/fonts/*.ttf", "media/sounds/*.mp3")
         // the game's rules, the 3D view of a fight and what they load; tests/check-lists.mjs says when one is missing
         include("games/lms/ancients.js", "games/lms/battle-fx.js", "games/lms/build.js", "games/lms/economy.js", "games/lms/fight-3d.js", "games/lms/fight-camera.js", "games/lms/fight-extra.js", "games/lms/fight-sound.js", "games/lms/fight-fx.js", "games/lms/fight-groups.js",

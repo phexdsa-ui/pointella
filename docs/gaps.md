@@ -39,6 +39,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
 - Fleets by size in the battle simulator ([lms/battles.md](lms/battles.md)): the look and the fps not tried on a phone; whether it goes into the game (a rules change, and there the map, the fill-up at home and monster fights need it too) is Phex's choice.
 - Fleets fight to the last ship (rules 35, [lms/rules.md](lms/rules.md)): not tried on a phone. To watch in the game: a lost fight costs up to twice the ships, so the reserve empties sooner, and monsters are easier, since a fleet stays twice as long and loses nothing. In eight ten-minute matches of bots only, 53 motherships were beaten instead of 27 with home at half. The simulator starts at 3x hit points instead of 10x for it, a choice for Phex.
+- Setups and Many fights in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone (how long a hundred large fights take there); its app cannot save or open a file.
 - Joining late in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone; how many come, when, and how many leave early are choices for Phex.
 - The gap simulator (**Phex**, 2026-12-27: "Gap Simulator on the list"): how many less developed players it takes to beat a highly developed one. Not started; it can use the account bonuses of "Joining late".
 - Your fleets at the side in the battle simulator ([lms/battles.md](lms/battles.md)): not tried on a phone.
@@ -196,7 +197,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
-- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Painted styles: how smooth they are on a phone's graphics chip, whole and close.
+- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Neon styles: how smooth they are on a phone's graphics chip, whole and close.
 
 ## Known failing or flaky checks
 
