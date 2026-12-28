@@ -55,7 +55,7 @@
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&style=dots|real|paint&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
+// The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&style=dots|real|neon&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
 // tests read window.__galaxy. A changed galaxy is kept on this device under its seed until Reset. The players' galaxy is not touched.
 import * as THREE from 'three';
 import { LAYOUT, LAYOUTS, SPECIALS, STARS, buildGalaxy } from './lms/galaxy.js';
@@ -299,7 +299,7 @@ function setTab(tab, holdOn = false) { // holdOn: what is in hand stays so
 }
 $('menu').onclick = () => { if (!state.ready) return; if (state.mode) return setMode(null); if (state.tab === 'map') return setTab('menu'); const held = state.sel >= 0 || state.thing >= 0 || state.region; setTab('map', true); if (held) { state.ring = 'tools'; tools.again(); showRing(); } };
 let shown = 0; function pictures() { if (shown || !$('seeds').children.length) return; shown = 1; let k = 0; const next = () => { const b = $('seeds').children[k++]; if (!b) return; mapPicture(b.firstChild, buildGalaxy(+b.dataset.seed)); setTimeout(next, 30); }; next(); }
-function setStyle(id) { state.style = Object.hasOwn(STYLES, id) ? id : 'dots'; try { localStorage.setItem(LOOKS, state.style); } catch { /* it is the first one again next time */ } deep?.style(state.style); for (const b of $('looks').children) lit(b, b.dataset.style === state.style); }
+function setStyle(id) { if (id === 'paint') id = 'neon'; /* Neon took its place, 2026-12-28 */ state.style = Object.hasOwn(STYLES, id) ? id : 'dots'; try { localStorage.setItem(LOOKS, state.style); } catch { /* it is the first one again next time */ } deep?.style(state.style); for (const b of $('looks').children) lit(b, b.dataset.style === state.style); }
 for (const [id, S] of Object.entries(STYLES)) { const b = tile('tile', S.name, { style: id }, () => { if (state.ready) setStyle(id); }); stylePicture(b.firstChild, id); $('looks').append(b); }
 { let was = null; try { was = localStorage.getItem(LOOKS); } catch { /* none kept */ } if (q.has('style')) was = q.get('style'); setStyle(was ?? 'dots'); }
 for (const k of SEEDS) $('seeds').append(tile('tile', `Galaxy ${k}`, { seed: k }, () => { if (!state.ready) return; show(k); setTab('map'); }));
@@ -319,7 +319,7 @@ state.take = take;
 function draw(now, gap) {
   if (!state.ready) { engine.three.clear(); return; } const t = now / 1000;
   if (goal) { const k = 1 - Math.exp(-Math.min(100, gap) / 1000 * 7); let far = 0; for (const p of ['x', 'y', 'yaw', 'pitch', 'dist']) { const d = goal[p] - view[p]; view[p] += d * k; far = Math.max(far, Math.abs(d) / (p === 'dist' ? 20 : 1)); } if (far < 0.0008) { Object.assign(view, goal); goal = null; } }
-  aim(); const real = state.style === 'dots' ? 0 : state.style === 'paint' ? 2 : 1; deep.draw(t, cam, [view.x, view.y], view.dist, still); sky.style(real, deep.near, deep.close); sky.draw(t, view.dist, still); engine.draw(); if (state.tab === 'plan') layCards(); drawMarks(now); tools.draw(now, tools.shown ? toScreen(inHand()) : null, { w: engine.width, h: engine.height, away: !!hand?.moved }); state.frames++;
+  aim(); const real = state.style === 'dots' ? 0 : state.style === 'neon' ? 2 : 1; deep.draw(t, cam, [view.x, view.y], view.dist, still); sky.style(real, deep.near, deep.close, deep.floor); sky.draw(t, view.dist, still); engine.draw(); if (state.tab === 'plan') layCards(); drawMarks(now); tools.draw(now, tools.shown ? toScreen(inHand()) : null, { w: engine.width, h: engine.height, away: !!hand?.moved }); state.frames++;
 }
 const inHand = () => (state.region ? G.regionMid(state.region, state.shape) : state.thing >= 0 ? things()[state.thing].at : at(state.sel));
 function drawMarks(now) {
@@ -340,7 +340,7 @@ function drawMarks(now) {
 }
 // tests: where things are on the page
 const onPage = (p) => { const r = canvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
-state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.whereAt = (p) => { aim(); return onPage(toScreen(p)); }; state.lookTo = (x, y, r) => fly({ x, y, dist: fitDist(r) }, true); state.hold = hold; state.holdRegion = holdRegion; state.holdThing = holdThing; state.G = G;
+state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.whereAt = (p) => { aim(); return onPage(toScreen(p)); }; state.lookTo = (x, y, r) => fly({ x, y, dist: fitDist(r) }, true); state.hold = hold; state.holdRegion = holdRegion; state.holdThing = holdThing; state.setStyle = setStyle; state.G = G;
 
 dressKeys(document); show(+q.get('seed') >= 1 ? Math.floor(+q.get('seed')) : 1); engine.start(); whole(true); state.ready = true;
 setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'map'); if (G.REGIONS.some((r) => r.id === q.get('region'))) holdRegion(q.get('region')); else if (state.gal.systems[q.get('system')]) { hold(+q.get('system')); flyTo([state.sel], 4); } showAll(); tip();

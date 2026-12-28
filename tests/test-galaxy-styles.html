@@ -15,6 +15,7 @@ import { createChecks, drag, frameErrors, keepStorage, tap, until, wait } from '
 import { buildGalaxy } from '../games/lms/galaxy.js';
 import * as G from '../games/lms/galaxy-shape.js';
 import * as V from '../games/lms/galaxy-void.js';
+import { planOf } from '../games/lms/system-plan.js';
 
 const { check, section, done } = createChecks(document.getElementById('out')), back = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), base = buildGalaxy(1), none = G.emptyShape(), kinds = Object.keys(V.VOID);
 
@@ -39,13 +40,17 @@ const corners = () => { const c = canvas().getBoundingClientRect(); let sum = 0;
 
 check('it loads in dots', await load('seed=1') && s().style === 'dots'); const some = base.islands[2].ids.slice(5, 11), seen = {};
 await hit('#menu'); check('the menu has three styles', D().querySelectorAll('#looks .tile').length === 3 && $('looks').querySelector('[data-style=dots]').classList.contains('on'));
-for (const id of ['dots', 'real', 'paint']) {
+for (const id of ['dots', 'real', 'neon']) {
   if (s().tab !== 'menu') await hit('#menu'); await hit(`[data-style=${id}]`); check(`${id}: a tap shows it so`, s().style === id && $('looks').querySelector(`[data-style=${id}]`).classList.contains('on')); await hit('#menu'); await hit('#whole'); await wait(900); await frames(2);
   seen[id] = corners(); check(`${id}: the ground is not empty`, seen[id] > (id === 'dots' ? 7 : 14), seen[id].toFixed(1)); check(`${id}: every star is to be seen in the whole galaxy`, some.every((i) => light(s().whereIs(i)).most > 330), some.map((i) => light(s().whereIs(i)).most).join());
 }
 check('the realistic sky has clouds, more than dots', seen.real > seen.dots, JSON.stringify(seen));
 { await hit('#menu'); await hit('[data-style=real]'); await hit('#menu'); const id = base.systems.find((o) => o.layout === 'crowded' && o.star === 'yellow').id, o = base.systems[id]; s().lookTo(o.x, o.y, 0.035); await wait(150); await frames(2); const d = s().deep;
-  check('come close, its planets stand round it', d.near.includes(id) && d.close === 1 && d.bodies > 6, `${d.near.length} ${d.bodies}`); check('and its sun is a sun', light(s().whereIs(id), 8).mean > 300, String(light(s().whereIs(id), 8).mean)); s().hold(id); await wait(80); check('its tools are the same', !$('ring').hidden && !!D().querySelector('[data-tool=lanes]')); s().drop?.(); await hit('#whole'); await wait(700); await frames(2); check('from afar they are gone again', d.near.length === 0); }
+  check('come close, its planets stand round it', d.near.includes(id) && d.close === 1 && d.bodies > 6, `${d.near.length} ${d.bodies}`); 
+  const orb = Math.max(...planOf(o).planets.map((p) => p.orb)) * 0.03, lines = () => { let n = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, at = (q) => light(s().whereAt([o.x + Math.cos(a) * orb * q, o.y + Math.sin(a) * orb * q]), 1).most; if (at(1) > Math.min(at(0.97), at(1.03)) + 12) n++; } return n; }; // on the way and beside it
+  const real = lines(); check('the ways of its planets are drawn', real >= 14, `${real} of 24`); W().__galaxy.setStyle('neon'); await frames(3); const neon = lines(); check('in Neon too, over a glass floor', neon >= 14 && s().deep.floor < 0, `${neon} of 24`); W().__galaxy.setStyle('real'); await frames(3);
+  check('and its sun is a sun', light(s().whereIs(id), 8).mean > 300, String(light(s().whereIs(id), 8).mean)); s().hold(id); await wait(80); check('its tools are the same', !$('ring').hidden && !!D().querySelector('[data-tool=lanes]')); s().drop?.(); await hit('#whole'); await wait(700); await frames(2); check('from afar they are gone again', d.near.length === 0); }
+check('who had Painted gets Neon', await load('seed=1&style=paint') && s().style === 'neon'); W().__galaxy.setStyle('real');
 check('the style is kept for the next time, and is not in the galaxy\'s file', await load('seed=1') && s().style === 'real' && !s().text().includes('"real"') && !JSON.parse(localStorage.getItem('pointella.galaxy-designer') ?? '{}')[1]);
 
 { const i = things().findIndex((o) => o.kind === 'hole'), at = () => things()[i].at; s().lookTo(...at(), 0.2); await wait(120); await tap(canvas(), { at: s().whereAt(at()) }); await wait(80); check('a tap on a thing in the void brings its tools', s().thing === i && !$('ring').hidden && $('ring').textContent.includes('Dark hole')); const was = at(), p = s().whereAt(was), n = things().length;
