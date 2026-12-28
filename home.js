@@ -249,6 +249,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-28', title: 'Belts and comets to shape', pic: 'thumbs/system-designer.jpg', text: 'The System designer has seven kinds of belts and seven comets and asteroids, each with its own shape, and moves like a map.', page: 'games/system-designer.html' },
   { date: '2026-12-27', title: 'System designer', pic: 'thumbs/system-designer.jpg', text: 'Shape a star system by hand: drag its planets, add moons, mines and monsters, and see at once what flies into what.', page: 'games/system-designer.html' },
   { date: '2026-12-27', title: 'Galaxy designer', pic: 'thumbs/galaxy-designer.jpg', text: 'The whole galaxy in your hands: move systems, grow new arms, lay lanes, give places a name and a story, and see at once what would break the game.', page: 'games/galaxy-designer.html' },
   { date: '2026-12-27', title: 'Interior designer', pic: 'thumbs/interior-designer.jpg', text: 'Your station from inside, now in solid 3D: put chairs, consoles, ships and machines where you like them, paint the rooms, and see what each level adds.', page: 'games/interior-designer.html' },

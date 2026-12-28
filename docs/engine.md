@@ -62,6 +62,12 @@ goes is the page's (`nearest`, `farthest`). The ships, monsters and buildings pa
 and ship designers build on it too. `low` and `high` limit the tilt, `onZoom` tells where the fingers are: the characters page (Phex 2026-12-27: "that view
 has no zoom function") keeps what is between them in its place, so a pinch on the face goes to the face.
 
+## Moving over a map
+
+`const view = createMapView(canvas, { reach })` (`src/engine/map-view.js`), then every frame `view.place(cam, size, { dt })` and the world at minus `view.seen`: a flat world moved
+like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
+`view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. The System designer uses it; the fights still have their own, which also follow fleets.
+
 ## Light
 
 `light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
@@ -111,7 +117,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Ship designer ([ship-designer.md](ship-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
 | Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) | on it since its first day. Only dots, moved on the graphics card |
 | Interior designer ([interior-designer.md](interior-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
-| System designer ([system-designer.md](system-designer.md)) | on it since its first day, with `createOrbit`. The whole system is three draw calls |
+| System designer ([system-designer.md](system-designer.md)) | on it since its first day, with `createMapView` since 2026-12-28. The whole system is seven draw calls |
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
