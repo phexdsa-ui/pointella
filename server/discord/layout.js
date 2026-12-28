@@ -6,6 +6,8 @@
 // `renamed`: its name is only the first one; one given by hand on the server stays.
 // `was`: names a new Discord server starts with, taken over instead of made twice.
 
+import { toolChannels, toolPosts } from './tools.js';
+
 const PLAY = 'https://phexdsa-ui.github.io/pointella/lms/';
 const APP = 'https://github.com/phexdsa-ui/pointella/releases/download/lms/pointella-lms.apk';
 const SITE = 'https://phexdsa-ui.github.io/';
@@ -49,6 +51,9 @@ export const LAYOUT = {
     { key: 'c-make', name: 'Help us make it better', type: 'category' },
     { key: 'bugs', name: 'bugs', type: 'text', in: 'c-make', topic: 'What happened, what you expected, which phone and browser. A picture helps.' },
     { key: 'ideas', name: 'ideas', type: 'text', in: 'c-make', topic: 'One idea a message, so people can react to it.' },
+
+    { key: 'c-test', name: 'Test section', type: 'category' },
+    ...toolChannels('c-test'),
 
     { key: 'c-talk', name: 'Hangout', type: 'category', was: ['Text Channels', 'Textkanäle'] },
     { key: 'general', name: 'general', type: 'text', in: 'c-talk', was: ['allgemein'], topic: 'Everything else.' },
@@ -112,5 +117,6 @@ Tap to get a role, tap again to lose it.
 🚀 **Looking for a team** shows others you want to play together.
 🧪 **Tester** is for those who like to try things before they are finished.`,
       roleButtons: true },
+    ...toolPosts(),
   ],
 };
