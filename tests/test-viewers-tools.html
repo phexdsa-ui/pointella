@@ -45,7 +45,7 @@ try {
 
   section('Interior designer');
   for (const [room, tabs] of [['bridge', ['build', 'add', 'plan', 'paint', 'level', 'menu']], ['ship', ['build', 'paint', 'check']]]) for (const tab of tabs) {
-    check(`it loads on ${tab}, ${room}`, await open(`games/interior-designer.html?from=lived&room=${room}&tab=${tab}`, () => W().__interior?.ready && W().__interior.tab === tab));
+    check(`it loads on ${tab}, ${room}`, await open(`games/interior-designer.html?from=lived&crew=0&room=${room}&tab=${tab}`, () => W().__interior?.ready && W().__interior.tab === tab));
     await sizes(`Interior designer, ${room}, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
     if (tab === 'build' && room === 'bridge') for (const ring of ['tools', 'turn', 'level']) { W().__interior.openRing(3, ring); await wait(600); await sizes(`Interior designer, the ring: ${ring}`, wordsApart); }
   }

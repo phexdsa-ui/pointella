@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: the station's crew</title>
+<script src="../test-errors.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+// The crew on a station (src/station/walks.js, people.js, docs/interior-designer.md "The crew"): their ways worked out over ten minutes,
+// then the ten small models, on their feet and on their seats. ?only=ways: without the models
+import * as THREE from 'three';
+import { createChecks, wait } from './test-touch.js';
+import { INTERIORS } from '../src/station/interiors.js';
+import { ROOMS, floorOf, tidyInterior } from '../src/station/rooms.js';
+import { PARTS } from '../src/station/parts.js';
+import { createWalks, roomPath, spotsOf } from '../src/station/walks.js';
+import { createPeople } from '../src/station/people.js';
+import { RIGGED, SMALL, filesOf } from '../src/chars/cast/rigged.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, q = new URLSearchParams(location.search);
+const START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
+const dice = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, CREW = [1, 1.3, 1.1, 1.2, 0.9].map((speed, id) => ({ id, speed, wide: id === 4 ? 0.44 : 0.3 }));
+const local = (room, x, z) => { const R = ROOMS[room], c = Math.cos(R.ang), s = Math.sin(R.ang), a = x - R.x, b = z - R.z; return [a * c + b * s, b * c - a * s]; };
+
+try {
+  section('their ways');
+  for (const [id, x] of Object.entries(START)) {
+    const W = createWalks(CREW, { rnd: dice(5) }), last = [], been = new Set(); W.set(x, 14); let gap = 9, jump = 0, spin = 0, walks = 0, sat = 0, inside = 0; const thick = CREW.map((p) => Object.fromEntries(Object.keys(ROOMS).map((r) => [r, floorOf(r, x.rooms[r].items, p.wide - 0.12)])));
+    for (let k = 0; k < 600 * 20; k++) {
+      const s = k / 20, had = W.who.filter((p) => p.plan).length; W.think(s); if (W.who.filter((p) => p.plan).length > had) walks++;
+      const now = W.who.map((_, n) => W.at(n, s));
+      now.forEach((a, n) => { if (a.room) been.add(`${n} ${a.room}`); if (a.sat === 1) sat++; if (a.room && !a.sat && Math.abs(local(a.room, a.x, a.z)[0] + ROOMS[a.room].reach) > 0.6 && !thick[n][a.room].clear(...local(a.room, a.x, a.z))) inside++;
+        if (last[n]) { jump = Math.max(jump, Math.hypot(a.x - last[n].x, a.z - last[n].z)); spin = Math.max(spin, Math.abs(Math.atan2(Math.sin(a.yaw - last[n].yaw), Math.cos(a.yaw - last[n].yaw)))); } last[n] = a; now.slice(n + 1).forEach((b, m) => { gap = Math.min(gap, Math.hypot(a.x - b.x, a.z - b.z) - CREW[n].wide - CREW[n + 1 + m].wide); }); });
+    }
+    const rooms = CREW.map((_, n) => [...been].filter((b) => b.startsWith(`${n} `)).length);
+    check(`${INTERIORS[id].title}, ten minutes: they walk`, walks > 40 && rooms.every((n) => n >= 3), `${walks} walks, rooms ${rooms}`);
+    check('…nobody walks into another', gap > 0, gap.toFixed(2)); check('…nor through a thing or a wall', inside === 0, inside); check('…nor jumps', jump < 0.12 && spin < 1.2, `${jump.toFixed(3)} m, ${spin.toFixed(2)} rad`);
+    if (x.rooms.bridge.items.some((it) => it.part === 'sofa')) check('…and they rest on a sofa', sat > 100, sat);
+  }
+  { const items = [{ part: 'tank', at: [0, 0] }], F = floorOf('hangar', items, 0.3), way = roomPath(F, [-4, 0], [4, 0]); check('round a tank in the way', way.length > 2 && way.every(([x, z]) => Math.hypot(x, z) > 1.5), JSON.stringify(way)); }
+  { const wall = Array.from({ length: 6 }, (_, k) => ({ part: 'tank', at: [0, -6 + k * 2.4] })), F = floorOf('hangar', wall, 0.3); check('no way round: none is made up', roomPath(F, [-4, 0], [4, 0]) === null); }
+  { const s = spotsOf('hangar', [{ part: 'console', at: [2, 0], turn: 180 }, { part: 'sofa', at: [-2, 3], level: 9 }], 3); check('before a terminal, looking at it; what is not open yet draws nobody', s.filter((x) => x.i !== null).length === 1 && s[0].at[0] < 2 && s[0].face[0] > 0.99, JSON.stringify(s)); }
+  { const W = createWalks(CREW, { rnd: dice(9) }), x = structuredClone(START.home); W.set(x, 14); for (let k = 0; k < 400; k++) W.think(k / 20);
+    const p = W.who.find((o) => o.spot && (!o.plan || W.at(o.id, 20).room)), a = W.at(p.id, 20), room = a.room; x.rooms[room].items.push({ part: 'crate', at: local(room, a.x, a.z) }); W.set(x, 14, 20); const b = W.at(p.id, 20), F = floorOf(room, x.rooms[room].items, 0.2);
+    check('a crate put where one stands: they step aside', b.room !== room || F.clear(...local(room, b.x, b.z)), JSON.stringify([a.x, a.z, b.x, b.z])); }
+
+  if (q.get('only') !== 'ways') {
+    section('the ten');
+    { const sizes = await Promise.all(SMALL.map(async (id) => (await (await fetch(filesOf(id).small)).arrayBuffer()).byteLength)); check('each has a small model, under a megabyte', sizes.every((n) => n > 1e5 && n < 1e6), sizes.map((n) => Math.round(n / 1000)).join()); }
+    const root = new THREE.Group(), P = createPeople({ root, still: false, seed: 3 }), all = { hall: 1, ...Object.fromEntries(Object.keys(ROOMS).map((r) => [r, 1])) }; P.set(START.lived, 14); await P.load();
+    check('they come', P.ready && P.list.length === 10, P.error); check('each light enough for ten at once', P.list.every((x) => x.c.model.geometry.index.count / 3 < 13000 && x.c.highlights.geometry.attributes.position.count < 6000));
+    const bone = (x, n) => x.c.mesh.skeleton.bones.find((b) => b.name === n).getWorldPosition(new THREE.Vector3());
+    P.update(0.05, all); check('as tall as they are', P.list.filter((x) => !x.sits).every((x) => { const h = bone(x, 'Head').y; return h > 1.15 && h < 2.1; }), P.list.map((x) => bone(x, 'Head').y.toFixed(2)).join());
+    { let slide = 0, low = 9, steps = 0; const was = new Map(); for (let k = 0; k < 1800; k++) { P.update(1 / 30, { ...all, hall: 0.98 }); if (k % 60 === 0) await wait(0);
+      for (const x of P.list) { if (x.sits || !x.at || x.at.go < 1) { was.delete(x); continue; } const feet = ['L', 'R'].map((S) => bone(x, `${S}_ToeBase`)), o = was.get(x), n = feet[0].y < feet[1].y ? 0 : 1; low = Math.min(low, feet[n].y); if (o && o.n === n) { slide += Math.hypot(feet[n].x - o.p[n].x, feet[n].z - o.p[n].z); steps++; } was.set(x, { n, p: feet }); } }
+      const pace = slide / steps * 30; check('walking, the foot on the ground stays there', steps > 500 && pace < 0.45, `${pace.toFixed(2)} m a second over ${steps} pictures`); check('…on the floor, not in it', low > -0.03, low.toFixed(3)); }
+    P.set(START.lived, 1); P.update(0.05, all); check('level 1: one captain, the five others still walk', P.list.filter((x) => x.group.visible).map((x) => x.title).join() === 'Marek,Delinda,Spike,Nyx,Bärchen,Doge', P.list.filter((x) => x.group.visible).map((x) => x.title).join());
+    P.update(0.05, { ...all, hall: 0, hangar: 0, refinery: 0, engine: 0, observ: 0 }); check('only the bridge in the picture: nobody else is drawn', P.list.filter((x) => x.group.visible).every((x) => x.sits || x.at.near === 'bridge'));
+    { const x = structuredClone(START.home); for (let k = 0; k < 2; k++) x.rooms.observ.items.push({ part: 'chair', at: [-2, 3 - k * 6], turn: 0 }); P.set(x, 14); P.update(0.05, all); check('two chairs more: two who walked sit down', P.list.filter((o) => o.sits).length === 7 && P.list[5].sits.room === 'observ'); }
+    check('Ivan\'s seat and all: none has lost its picture', P.list.every((x) => x.c.textured)); P.dispose(); check('put away: nothing is left', !root.children.length);
+  }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>
+</body>
+</html>

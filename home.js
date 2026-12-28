@@ -249,6 +249,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-28', title: 'The crew moves in', pic: 'thumbs/interior-designer.jpg', text: 'The station in black glass and light: mirror floors, new tanks, chairs and terminals, the real galaxy on the table, and ten of our characters on board.', page: 'games/interior-designer.html' },
   { date: '2026-12-28', title: 'The galaxy in neon', pic: 'thumbs/galaxy-neon.jpg', text: 'A new style in the Galaxy designer: worlds of black glass with lines and dots of light, over a floor that mirrors them.', page: 'games/galaxy-designer.html?style=neon' },
   { date: '2026-12-28', title: 'The galaxy, realistic', pic: 'thumbs/galaxy-designer.jpg', text: 'The Galaxy designer has a sky now, gas clouds, comets and dark holes in the void, and new styles: come close and see real suns and planets.', page: 'games/galaxy-designer.html?style=real' },
   { date: '2026-12-28', title: 'Belts and comets to shape', pic: 'thumbs/system-designer.jpg', text: 'The System designer has seven kinds of belts and seven comets and asteroids, each with its own shape, and moves like a map.', page: 'games/system-designer.html' },

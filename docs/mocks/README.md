@@ -167,3 +167,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
+
+## Station
+
+- [looks.jpg](station/looks.jpg): three looks for a station's inside, A black glass, B dark metal, C a hologram
+  ([../interior-designer.md](../interior-designer.md), "The look"). A with the dots of C. Built.

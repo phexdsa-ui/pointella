@@ -302,6 +302,14 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
   look (the texture has the face), the highlights only below the head.
 
+### Small models
+
+For places with many people at once (first the station's crew, [interior-designer.md](interior-designer.md)): `models/<id>/<id>-small.glb`,
+12000 triangles instead of 340000 and under 1 MB instead of 5. Who has one is the list `SMALL` in `rigged.js`; `buildTextured(scene, who,
+{ small: true })` takes it, on the same skeleton with the same moves. Made by
+`node src/chars/cast/bake-small.mjs --modules <node_modules> [id]`: run it again when a textured model changes. The large models' pictures lie in
+thousands of scraps that fewer triangles would smear, so the small one gets a picture of its own, coloured from the large one's surface.
+
 ### Gear and colours
 
 All of them can wear pieces and change colours on the rigged characters page (its **Outfit** key; textured look,

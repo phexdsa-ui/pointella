@@ -47,7 +47,8 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
 
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    if (lost) { last = 0; return; }
+    if (lost || three.getContext().isContextLost()) { // the word that it is lost comes a moment later
+      last = 0; return; }
     const gap = last ? now - last : 0; last = now;
     const t0 = performance.now();
     onFrame?.(now, gap); meter.frame(performance.now() - t0);
