@@ -71,6 +71,8 @@ button: Play | https://...
 Short text, at most 600 letters. <#lms> links the channel with that key.
 ```
 
+- **Every post links our videos.** Phex: "somehow the youtube links are missing [...] in the discord news". Has the story a film on YouTube (public, not private), it
+  gets a button `Watch the film | https://youtu.be/<id>`; a post without one gets the button "Our videos on YouTube" by itself. So does the Welcome post.
 - Pictures are JPEG, at most 1920 wide; a clip is MP4 (H.264), 10 to 20 seconds, 1280 x 720, about 8 MB (Discord takes 20 MB a file). Real pictures of
   the game: `tests/hud-shots.mjs` for the map, frames of the battle film for the fights.
 - **A release** has `release-<number>.md`, the number its heading has in the [release notes](release-notes.md). It is written with those notes and

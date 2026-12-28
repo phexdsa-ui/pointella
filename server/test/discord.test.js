@@ -11,7 +11,7 @@ import { WebSocketServer } from 'ws';
 import { pages, startBot } from '../discord/bot.js';
 import { ALPHA } from '../../games/lms/news-tab.js';
 import { LAYOUT } from '../discord/layout.js';
-import { allPosts, readPost } from '../discord/news.js';
+import { CHANNEL, allPosts, readPost } from '../discord/news.js';
 import { bits, botNeeds } from '../discord/perms.js';
 import { TOOLS } from '../discord/tools.js';
 import { createRest } from '../discord/rest.js';
@@ -226,8 +226,8 @@ test('the test section: each tool has a channel to talk and one with its state a
     assert.deepEqual(post.attachments.map((a) => a.description), t.pictures.map(([, about]) => about));
     assert.deepEqual(post.files.map((f) => [f.name, f.type]), t.pictures.map(([name]) => [name, 'image/jpeg']), 'the pictures go along');
   }
-  // nothing is sent again while nothing changed (a look first: the bot says it is ready before its line in the bot log is out)
-  await bot.look(GUILD);
+  // nothing is sent again while nothing changed (what it did goes into #bot-log a moment after it says it is ready)
+  await until('bot-log', () => d.posts('bot-log').length);
   const sent = d.writes().length;
   await bot.look(GUILD);
   assert.equal(d.writes().length, sent);
@@ -490,6 +490,11 @@ test('post files: a release waits for its players and needs pictures and a clip,
   const dir = folder({ 'a.jpg': 'x', 'b.mp4': 'y', 'release-7.md': `# Seven\n${ok}\nText`, 'release-8.md': `# Eight\n${ok}\nText`, '2027-01-01-hi.md': '# Hi\n\nText\nmore\n' });
   assert.deepEqual(allPosts(dir, '## 2027-01-01, PR 7\n').map((p) => [p.key, p.waits]), [['2027-01-01-hi', false], ['release-7', false], ['release-8', true]]);
   assert.equal(readPost(dir, '2027-01-01-hi.md').text, 'Text\nmore');
+  // the way to our videos: the story's own film, else the channel
+  assert.deepEqual(readPost(dir, '2027-01-01-hi.md').links, [['Our videos on YouTube', CHANNEL]]);
+  writeFileSync(join(dir, 'film.md'), '# F\nbutton: Watch the film | https://youtu.be/abc\n\nText');
+  assert.deepEqual(readPost(dir, 'film.md').links, [['Watch the film', 'https://youtu.be/abc']]);
+  rmSync(join(dir, 'film.md'));
   const wrong = { 'release-1.md': '# No clip\npicture: a.jpg | A\n\nText', 'no-title.md': 'Text', 'gone.md': '# A\npicture: c.jpg | C\n\nText', 'long.md': `# A\n\n${'x'.repeat(601)}`, 'out.md': '# A\npicture: ../a.jpg | A\n\nText', 'silent.md': '# A\npicture: a.jpg\n\nText' };
   for (const [n, t] of Object.entries(wrong)) { writeFileSync(join(dir, n), t); assert.throws(() => readPost(dir, n), new RegExp(n.replace('.', '\\.'))); }
   rmSync(dir, { recursive: true });
