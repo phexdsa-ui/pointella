@@ -7,7 +7,7 @@
 // worked out when it leaves or someone looks: its health is F now over F when it joined.
 //
 //   finals(type, { flag, size, ships, hp, bonus })   the hook's first half: everything about a fleet, its flagship and its account in a few
-//                      final numbers, once: { type, ships, hull, aim: [against Darts, Lances, Wards], splash: [same], jam }
+//                      final numbers, once: { type, ships, life, hull, aim: [against Darts, Lances, Wards], splash: [same], jam }
 //                      size: how many ships of the type stand for one, each that much weaker (rules.js g.size)
 //   grown(bonus)       { attack: { research: 0.1, captain: 0.05 }, hull: {...} } -> { attack, hull } as multipliers: what is of one
 //                      kind is added, the kinds are multiplied, each kind ends at CAP
@@ -26,14 +26,12 @@ import { effectAt, hitCounter, RULES, TYPE_IDS, TYPES } from '../lms/rules.js';
 
 export const CAP = 0.5;         // no kind of bonus gives more than this (choice)
 const JAM = 0.5;                // enemy fleets one Jammer keeps the effect off (choice: about what today's rules come to)
-const FEW = 5;                  // a type shoots only at the one it beats while that is at least one part in so many of the enemy's hull left; at fewer it turns to the others too (choice)
 const GONE = 0.01;               // less than this of one ship: none is left
 const ONE = 2 ** 30, LOW = 2 ** 18, FINE = 1000, K = TYPE_IDS.length;   // F of a new pool; under LOW it is set up anew; whole numbers are thousandths
 const LOOP = { dart: 4, lance: 3.5, ward: 3 }, PARTS = 420;
 const mean = (type, f) => { let a = 0; for (let i = 0; i < PARTS; i++) a += f(effectAt(type, (i + 0.5) * LOOP[type] / PARTS)); return a / PARTS; };
 // a type's effect over its whole loop: how much of a hit it takes, and how much of its attack is left when a Jammer keeps the effect off
 const TAKES = TYPE_IDS.map((t) => mean(t, (fx) => fx.def)), JAMMED = TYPE_IDS.map((t) => (t === 'lance' ? 0.65 : 1) / mean(t, (fx) => fx.atk));
-const PREY = TYPE_IDS.map((t) => TYPE_IDS.indexOf(TYPES[t].beats));
 const AIMS = new Map();
 function aims(type, flag) {   // attack of one ship against each type, over the loop, by the rules' own counters
   const k = `${type} ${flag}`; let a = AIMS.get(k); if (!a) AIMS.set(k, a = TYPE_IDS.map((tt) => TYPES[type].atk * RULES.dps * mean(type, (fx) => fx.atk * hitCounter({ type, flag }, tt, fx, 0)))); return a;
@@ -45,7 +43,8 @@ export function grown(bonus = {}) {
 }
 export function finals(type, { flag = null, size = 1, ships = RULES.cap * size, hp = 1, bonus } = {}) {
   const g = grown(bonus), i = TYPE_IDS.indexOf(type), one = aims(type, flag).map((a) => a * ships / size * g.attack);
-  return { type, ships, hull: ships / size * TYPES[type].hp * hp * g.hull / TAKES[i] / (flag === 'guard' ? RULES.guard : 1), aim: one, splash: one.map((a) => (flag === 'burst' ? a * RULES.burst : 0)), jam: flag === 'jam' ? 1 : 0 };
+  const life = ships / size * TYPES[type].hp * hp * g.hull;   // hit points; hull: how much fire that takes, behind shields and armour
+  return { type, ships, life, hull: life / TAKES[i] / (flag === 'guard' ? RULES.guard : 1), aim: one, splash: one.map((a) => (flag === 'burst' ? a * RULES.burst : 0)), jam: flag === 'jam' ? 1 : 0 };
 }
 
 const zeros = () => Array(K).fill(0);
@@ -61,13 +60,13 @@ export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 }, 
   let all = new Map();
   // W: the sums over its fleets, each fleet's number as it would have been with F = ONE. aimed, splashed: ships shot down so far for
   // one unit of such a number, by the type of who was hit: what a fleet did is its number times how far they went since it joined
-  const pools = Array.from({ length: sides * K }, (_, i) => ({ side: Math.floor(i / K), k: i % K, F: ONE, n: 0, rest: 0, W: { full: 0, hull: 0, ships: 0, jam: 0, aim: zeros(), splash: zeros() }, aimed: zeros(), splashed: zeros(), line: [] }));
+  const pools = Array.from({ length: sides * K }, (_, i) => ({ side: Math.floor(i / K), k: i % K, F: ONE, n: 0, rest: 0, W: { life: 0, hull: 0, ships: 0, jam: 0, aim: zeros(), splash: zeros() }, aimed: zeros(), splashed: zeros(), line: [] }));
   const poolOf = (f) => pools[f.side * K + f.k];
 
-  const add = (p, w, s) => { p.n += s; for (const q of ['full', 'hull', 'ships', 'jam']) p.W[q] += s * w[q]; for (let k = 0; k < K; k++) { p.W.aim[k] += s * w.aim[k]; p.W.splash[k] += s * w.splash[k]; } };
+  const add = (p, w, s) => { p.n += s; for (const q of ['life', 'hull', 'ships', 'jam']) p.W[q] += s * w[q]; for (let k = 0; k < K; k++) { p.W.aim[k] += s * w.aim[k]; p.W.splash[k] += s * w.splash[k]; } };
   function enter(f, p) {   // f.F0 is set
     const up = (v) => Math.round(v * FINE * ONE / f.F0), { of } = f;
-    f.w = { full: Math.round(of.ships * FINE), hull: up(of.hull), ships: up(of.ships), jam: up(of.jam), aim: of.aim.map(up), splash: of.splash.map(up) };
+    f.w = { life: up(of.life), hull: up(of.hull), ships: up(of.ships), jam: up(of.jam), aim: of.aim.map(up), splash: of.splash.map(up) };
     f.a0 = [...p.aimed]; f.s0 = [...p.splashed]; f.at = Math.floor(f.F0 * Math.max(f.leaveAt || (1 - f.odd) / of.ships, GONE / of.ships)); add(p, f.w, 1); push(p.line, f);
   }
   const did = (f, p) => f.did.map((n, k) => n + f.w.aim[k] * (p.aimed[k] - f.a0[k]) + f.w.splash[k] * (p.splashed[k] - f.s0[k]));
@@ -88,9 +87,10 @@ export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 }, 
 
   function tick(dt) {
     const live = pools.filter((p) => p.n), hits = [];
-    // what it draws of the enemy's fire: its hull, times its mean health to the 16th: today everybody shoots at the biggest fleet, so the
-    // full ones go down first and all come level. Multiplied out, since Math.pow may differ between phones
-    for (const p of live) { let h = p.W.ships * p.F / ONE / p.W.full; for (let i = 0; i < 4; i++) h *= h; p.now = p.W.hull * p.F * h; p.take = 0; }
+    // what it draws of the enemy's fire: the hit points it has left. Phex, 2026-12-28: "each one targets related to hitpoints left split among
+    // all types", "4k hitpoints [Darts], 4k hitpoints lances and 2k hitpoints wards they get hit 40% 40% 20%". Today a type puts all its fire
+    // on the one it beats, however few are left, so in a big battle the Darts were gone in a quarter of the time ("darts still die early")
+    for (const p of live) { p.now = p.W.life * p.F; p.take = 0; }
     // Jammers keep the effect of some enemy fleets off, spread over all of them
     for (const p of live) {
       let jam = 0, n = 0; for (const q of live) if (q.side === p.side) n += q.n; else jam += q.W.jam * q.F / ONE / FINE;
@@ -98,13 +98,10 @@ export function createPools({ sides = 2, size = { dart: 1, lance: 1, ward: 1 }, 
     }
     for (const p of live) {
       const foes = live.filter((q) => q.side !== p.side); if (!foes.length) continue;
-      // the type it beats first. Today's rules send all fire there, however few are left: in a big battle the Wards of all sides shot the last
-      // Darts down in a quarter of the time (Phex: "darts still die early"). So the fewer they are, the more goes to the other types
-      const prey = foes.filter((q) => q.k === PREY[p.k]), rest = foes.filter((q) => q.k !== PREY[p.k]), hull = (l) => l.reduce((a, q) => a + q.W.hull * q.F, 0);
-      const most = rest.length ? Math.min(1, FEW * hull(prey) / hull(foes)) : 1, firm = 1 - p.jammed + p.jammed * JAMMED[p.k], per = p.F / ONE / FINE * dt * firm;   // damage for one unit of a fleet's number
-      for (const [to, what, count, part] of [[prey, 'aim', 'aimed', most], [rest, 'aim', 'aimed', 1 - most], [foes, 'splash', 'splashed', 1]]) {   // a Burster's splash at all
-        const sum = to.reduce((a, q) => a + q.now, 0); if (!(sum > 0)) continue;
-        for (const q of to) { const u = per * part * (q.now / sum) * (1 - q.jammed + q.jammed / TAKES[q.k]), d = p.W[what][q.k] * u; if (d > 0) { q.take += d; hits.push([p, q, count, u]); } }
+      const firm = 1 - p.jammed + p.jammed * JAMMED[p.k], per = p.F / ONE / FINE * dt * firm;   // damage for one unit of a fleet's number
+      for (const [what, count] of [['aim', 'aimed'], ['splash', 'splashed']]) {
+        const sum = foes.reduce((a, q) => a + q.now, 0); if (!(sum > 0)) continue;
+        for (const q of foes) { const u = per * (q.now / sum) * (1 - q.jammed + q.jammed / TAKES[q.k]), d = p.W[what][q.k] * u; if (d > 0) { q.take += d; hits.push([p, q, count, u]); } }
       }
     }
     const home = [];
