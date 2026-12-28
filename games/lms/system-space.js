@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { KINDS, reachOf, worldLight } from '../../src/engine/worlds.js';
 import { BRAND } from '../../ui/brand.js';
 import { BELT, TAU } from './system.js';
+import { BELT_LOOK, COMET_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, starKind } from './system-looks.js';
 import { R, beltOf, cometAt, cometOf, sunOf } from './system-design.js';
 import { LOOK } from './stars.js';
 
@@ -23,21 +24,7 @@ const rgb = (c) => c.map((x) => x / 255), hex = (h) => { const v = parseInt(h.sl
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const grow = (r, per) => Math.max(1, Math.min(MOST, SMALL / Math.max(0.01, r * per)));
 
-// what a belt is made of: a and b its two colours, haze the glow of its dust, n the number of its shape and light in ROCK, more: how many
-// rocks and how much dust against stone. A comet has two tails (gas straight from the star, dust that stays behind) of so much strength
-const BELT_LOOK = {
-  stone: { n: 0, a: [0.62, 0.54, 0.43], b: [0.86, 0.68, 0.42], haze: [0.75, 0.6, 0.38], more: [1, 1] }, ice: { n: 1, a: [0.6, 0.82, 1], b: [0.92, 0.98, 1], haze: [0.4, 0.7, 1], more: [1, 1.2] }, iron: { n: 2, a: [0.42, 0.45, 0.52], b: [0.72, 0.48, 0.36], haze: [0.5, 0.45, 0.5], more: [1.1, 0.6] },
-  crystal: { n: 3, a: [0.72, 0.45, 1], b: [0.4, 0.9, 1], haze: [0.62, 0.4, 1], more: [0.8, 1] }, ember: { n: 4, a: [0.3, 0.2, 0.18], b: [1, 0.42, 0.1], haze: [1, 0.36, 0.12], more: [1, 1.1] }, wreck: { n: 5, a: [0.5, 0.55, 0.62], b: [0.95, 0.66, 0.25], haze: [0.45, 0.55, 0.7], more: [0.75, 0.5] }, dust: { n: 0, a: [0.8, 0.62, 0.66], b: [0.95, 0.8, 0.6], haze: [0.95, 0.6, 0.55], more: [0.12, 3.2] },
-};
-const COMET_LOOK = {
-  ice: { n: 1, a: [0.7, 0.88, 1], b: [1, 1, 1], gas: [0.35, 0.68, 1], dust: [0.95, 0.9, 0.78], tail: [1, 0.8] }, ember: { n: 4, a: [0.32, 0.2, 0.16], b: [1, 0.45, 0.12], gas: [1, 0.3, 0.12], dust: [1, 0.72, 0.25], tail: [0.7, 1] }, venom: { n: 1, a: [0.5, 0.8, 0.6], b: [0.8, 1, 0.8], gas: [0.25, 1, 0.55], dust: [0.75, 1, 0.65], tail: [1.1, 0.5] },
-  twin: { n: 1, a: [0.72, 0.8, 0.9], b: [1, 1, 1], gas: [0.5, 0.6, 1], dust: [1, 0.85, 0.75], tail: [0.8, 1] }, stone: { n: 0, a: [0.6, 0.52, 0.42], b: [0.86, 0.68, 0.42], gas: [0.6, 0.55, 0.45], dust: [0.75, 0.62, 0.45], tail: [0, 0.22] }, iron: { n: 2, a: [0.42, 0.45, 0.52], b: [0.75, 0.5, 0.38], gas: [0.5, 0.5, 0.55], dust: [0.6, 0.5, 0.45], tail: [0, 0.12] },
-  crystal: { n: 3, a: [0.72, 0.45, 1], b: [0.4, 0.9, 1], gas: [0.62, 0.4, 1], dust: [0.5, 0.85, 1], tail: [0.25, 0.3] },
-};
-// what each look of a planet is in the picture, and its colour; the colours of the stars
-const WORLD = { mint: ['earth', [0.16, 0.42, 0.24]], sky: ['ice', [0.42, 0.68, 0.86]], coral: ['lava', [0.76, 0.37, 0.22]], amber: ['rust', [0.85, 0.64, 0.38]], peri: ['giant', [0.32, 0.4, 0.86]], lilac: ['giant', [0.66, 0.5, 0.82]], rose: ['rust', [0.7, 0.42, 0.42]], ink: ['rock', [0.6, 0.62, 0.66]] };
-const SUNS = { yellow: [1, 0.8, 0.5], red: [1, 0.42, 0.22], blue: [0.58, 0.75, 1], twin: [1, 0.84, 0.6], pulsar: [0.78, 0.84, 1], hole: [1, 0.62, 0.32] };
-const starKind = (kind) => (kind === 'pulsar' || kind === 'hole' ? KINDS[kind] : KINDS.sun), RINGED = 5;   // RINGED: added to the seed of a planet with a ring
+const RINGED = 5;   // added to the seed of a planet with a ring
 const HERE = 99;   // a rock with this many turns a second belongs to the comet
 
 const WHERE = `uniform float uT, uClock, uPer; const float TAU = 6.2831853;
@@ -123,12 +110,12 @@ export function createSpace(group, { unit }) {
     const put = (body, dist, at, { rate = 0, spin = 0, y = 0, size = 0.02, r = 0, col, a = 1, of = -1 }) => { B.push(...body); own.push(dist, at, rate); more.push(spin, y, size, r); tint.push(...col, a); id.push(of); };
     const SOFT = hex(C['dot-soft']), CORAL = hex(C['mood-coral']), sun = sunOf(d), kind = d.star.kind, sr = sun.r * U;
     // the star
-    if (kind === 'twin') { ballAt(none, [sr * 0.62, 0, 0], [sr * 0.75, KINDS.sun, 0, -1], SUNS.yellow); ballAt(none, [sr * 0.95, Math.PI, 0], [sr * 0.5, KINDS.sun, 1, -1], SUNS.red); } else ballAt(none, none, [sr * (kind === 'hole' ? 0.7 : 1), starKind(kind), 0, 0], SUNS[kind]);
+    if (kind === 'twin') { ballAt(none, [sr * 0.62, 0, 0], [sr * 0.75, KINDS.sun, 0, -1], SUNS.yellow); ballAt(none, [sr * 0.95, Math.PI, 0], [sr * 0.5, KINDS.sun, 1, -1], SUNS.red); } else ballAt(none, none, [sr * (kind === 'hole' ? HOLE_SIZE : 1), starKind(kind), 0, 0], SUNS[kind]);
     // each planet's way, its ring, its moons and their ways
     for (const p of d.planets) {
-      const body = [p.orb * R * U, p.at, per(p.lap)], r = p.r * K * U, bad = wrong.has(p.id), n = Math.round(90 + p.orb * 230), seed = 1 + H(p.id.charCodeAt(1) * 3.1 + p.r) * 3; ballAt(body, none, [r, KINDS[WORLD[p.look][0]], seed + (p.ringed ? RINGED : 0), r], WORLD[p.look][1]);
+      const body = [p.orb * R * U, p.at, per(p.lap)], r = p.r * K * U, bad = wrong.has(p.id), n = Math.round(90 + p.orb * 230), seed = planetSeed(p.id.charCodeAt(1) - 48, p.r); ballAt(body, none, [r, KINDS[WORLD[p.look][0]], seed + (p.ringed ? RINGED : 0), r], WORLD[p.look][1]);
       for (let i = 0; i < n; i++) put(none, body[0], i / n, { size: 0.028, col: bad ? CORAL : SOFT, a: bad ? 0.95 : 0.6, of: number(p.id) });
-      for (const m of p.moons) { const mr = m.r * K * U, md = m.d * K * U; ballAt(body, [md, m.at, per(m.lap)], [mr, KINDS[WORLD[m.look][0]], 0.5 + H(m.d), r], WORLD[m.look][1]); for (let i = 0; i < 44; i++) put(body, md, i / 44, { size: 0.014, r, col: wrong.has(m.id) ? CORAL : SOFT, a: wrong.has(m.id) ? 0.9 : 0.3, of: number(m.id) }); }
+      for (const m of p.moons) { const mr = m.r * K * U, md = m.d * K * U; ballAt(body, [md, m.at, per(m.lap)], [mr, KINDS[WORLD[m.look][0]], moonSeed(m.d), r], WORLD[m.look][1]); for (let i = 0; i < 44; i++) put(body, md, i / 44, { size: 0.014, r, col: wrong.has(m.id) ? CORAL : SOFT, a: wrong.has(m.id) ? 0.9 : 0.3, of: number(m.id) }); }
     }
     // the belts. The main one is two bands with their gaps, as in the game; the others are loose rings. Each band: large rocks where the game
     // has them, two sizes of smaller ones, dust in lanes, and a haze over it

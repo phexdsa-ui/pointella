@@ -8,7 +8,7 @@
 //   The vertex shader gives it: vQ the place on the square, 1 at the ball's edge; vR, vU, vF the square's right, up and towards the eye;
 //   vL the way to its light; vC its colour; vB size, kind, seed, 1 with a ring; vA how lit, how far the square reaches (reachOf), its axis' lean
 //
-// Used by games/galaxy-designer/deep.js and games/lms/system-space.js.
+// Used by games/galaxy-designer/deep.js, games/lms/system-space.js and, on the game's map without three.js, games/lms/world-gl.js.
 export const KINDS = Object.freeze({ earth: 0, ice: 1, blue: 2, giant: 3, rust: 4, lava: 5, rock: 6, sun: 10, pulsar: 11, hole: 12 });
 export const reachOf = (kind, ring) => (kind > 11.5 ? 6 : kind > 9.5 ? 5.5 : ring ? 2.45 : 1.3);
 
@@ -23,7 +23,7 @@ export const LIGHTS = `float line(float v) { float f = fwidth(v); return (1.0 - 
   float peg(vec2 g, float r, float f) { return (1.0 - smoothstep(r - f * 0.5, r + f, length(fract(g) - 0.5))) * (1.0 - smoothstep(0.22, 0.5, f)); }
   vec3 lamp(vec3 c) { c /= max(max(c.r, max(c.g, c.b)), 0.01); return mix(pow(c, vec3(2.4)), vec3(1.0), 0.12); } `;
 // beads: dots in every cell of a grid, f its cells a pixel. x: the dot here, y: how fine it is; too fine to tell apart it is their mean
-const DOTS = `    vec2 beads(vec2 g, float r, float f) { float fine = smoothstep(0.22, 0.6, f); return vec2(mix(1.0 - smoothstep(r - f * 0.5, r + f, length(fract(g) - 0.5)), 3.1416 * r * r, fine), fine); }
+export const DOTS = `    vec2 beads(vec2 g, float r, float f) { float fine = smoothstep(0.22, 0.6, f); return vec2(mix(1.0 - smoothstep(r - f * 0.5, r + f, length(fract(g) - 0.5)), 3.1416 * r * r, fine), fine); }
     // dots in rows over a ball. x: the dot here, y: how fine they are (1: too fine to tell apart, then x is their mean)
     vec2 grid(vec3 p, float R, float r, float w, float z) { float y = asin(clamp(p.y, -0.999, 0.999)) / 3.1416 * R, m = floor(max(4.0, cos((floor(y) + 0.5) / R * 3.1416) * R * 2.0)); return beads(vec2(atan(p.z, p.x) / 6.2832 * m + 0.5 * mod(floor(y), 2.0), y), r, w * R / 3.0 / max(z, 0.25)); }
 `;
@@ -50,7 +50,7 @@ ${dots ? DOTS : ''}    void sun(float d, float w) { float t = uTime, k = vB.y; v
         else if (k < 4.5) { h = fbm(o * 2.8); float cr = craters(p * 3.2 + vB.z); col = mix(vC * 0.55, mix(vC, vec3(0.95, 0.76, 0.55), 0.45), smoothstep(0.3, 0.7, h)); col = mix(col, vec3(0.95, 0.93, 0.9), smoothstep(0.86, 0.93, abs(p.y) + h * 0.1)); h += cr * 0.09 + 0.25 * fbm(o * 9.0); bump = 0.3; }
         else if (k < 5.5) { h = ridge(o * 2.4); float cr = smoothstep(0.66, 0.92, ridge(o * 2.9 + 0.6 * fbm(o * 4.0))); col = mix(vec3(0.05, 0.035, 0.035), vec3(0.2, 0.12, 0.1), fbm(o * 6.0)); glow = mix(vec3(0.9, 0.16, 0.02), vec3(1.0, 0.75, 0.25), cr) * cr * (0.85 + 0.3 * noise(o * 5.0 + uTime * 0.2)); bump = 0.2; }
         else { h = fbm(o * 3.4); float cr = craters(p * 2.6 + vB.z) + 0.5 * craters(p * 6.0 + vB.z); col = vC * (0.55 + 0.7 * h) * (1.0 + cr * 0.18); h += cr * 0.12; bump = 0.4; }
-        vec3 n = N; if (bump > 0.0) n = normalize(N - bump * clamp(vR * dFdx(h) / w * 0.8 + vU * dFdy(h) / w * 0.8, -1.6, 1.6)); float nl = dot(n, vL), day = smoothstep(-0.1, 0.12, dot(N, vL)) * max(nl, 0.0) * 1.25; vec3 H = normalize(vL + vF);
+        vec3 n = N; ${dots ? 'bump *= 1.0 - smoothstep(0.012, 0.04, w); ' : ''}if (bump > 0.0) n = normalize(N - bump * clamp(vR * dFdx(h) / w * 0.8 + vU * dFdy(h) / w * 0.8, -1.6, 1.6)); float nl = dot(n, vL), day = smoothstep(-0.1, 0.12, dot(N, vL)) * max(nl, 0.0) * 1.25; vec3 H = normalize(vL + vF);
         if (vB.w > 0.5 && abs(la) > 0.02) { float tt = -dot(N, A) / la; if (tt > 0.0) { float rr = length(N + vL * tt); day *= 1.0 - 0.65 * smoothstep(1.3, 1.4, rr) * (1.0 - smoothstep(2.2, 2.35, rr)) * noise(vec3(rr * 14.0, vB.z, 0.0)); } }
         col = mix(col, vec3(0.93, 0.95, 0.98), cloudy * (0.85 - 0.6 * uNeon));
         vec3 night = vec3(0.06, 0.07, 0.115); c = col * (day * vec3(1.0, 0.97, 0.93) + night) + glow * (1.0 - 0.4 * day) + shine * pow(max(dot(n, H), 0.0), 60.0) * 0.75 * step(0.0, nl) * (1.0 - cloudy); float rim = pow(1.0 - z, 2.6); c = mix(c, air * (0.12 + 1.0 * smoothstep(-0.25, 0.6, dot(N, vL))), rim * 0.75 * thick);

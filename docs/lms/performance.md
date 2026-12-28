@@ -255,6 +255,19 @@ per rock: rocks don't turn. On the PC that is slower than the pictures (rocks
 decides. Fewer dots on small rocks looked blotchy, so every dot is kept.
 `?gl=0` keeps the pictures. Checked by `test-lms-gl` ("rocks on the GPU").
 
+## Real worlds on the GPU (2026-12-28)
+
+The star system's bodies ([star-system.md](star-system.md), "Look") are worked out for every pixel they cover, so what they cost is their size on
+the screen, not their number (`games/lms/world-gl.js`):
+
+- **A budget of pixels a frame**, 900,000 at most (choice). Over it the worlds are drawn on a smaller sheet and laid over the map; dots, rocks,
+  ships and text stay sharp. Frames slower than 25 ms (the middle one of 1.2 s) lower it to 0.6, down to 120,000; if that did not help, something
+  else is slow and it goes back up for a minute.
+- **Rocks** are hundreds, many over each other. Their broken faces are worked out once, for 24 looks, into one picture; a frame only lights them.
+- The shaders are made in the background; until then the map shows its older dots.
+
+Headless they draw without an error at two pixels a dot; a phone's speed is not measured. Checked by `test-lms-worlds`.
+
 ## Huge battles (2026-12-26)
 
 **Phex**'s phone, the simulator with 4 x 300 fleets (24,700 ships): 6 fps, the rules 141 of 167 ms a frame, the 3D code 32. In `fight()` every

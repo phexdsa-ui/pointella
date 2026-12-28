@@ -22,7 +22,8 @@ import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow,
 import { BRAND } from '../../ui/brand.js';
 import { glDots } from './gl-dots.js';
 import { fleetShipOf, flagshipOf, loadShipArt, shipPainter } from './ship-art.js';
-import { drawSystem } from './stars.js';
+import { beltRock, drawSystem } from './stars.js';
+import { worldPainter } from './world-gl.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
@@ -68,6 +69,7 @@ export function createView(canvas, g, opts = {}) {
   // the motherships in 3D; dots until their models are there, and if this phone can't draw them
   const ships3D = (ok) => { if (ok && gd && !gd.lost) try { gd.setShips(shipPainter(gd.gl)); gd.setFx(fxPainter(gd.gl)); } catch (e) { console.warn('ships:', e?.message ?? e); } };
   loadShipArt().then(ships3D);
+  if (gd && !gd.lost && g.sys) gd.setWorlds(worldPainter);   // the star system's suns, planets and rocks; plain dots until its shaders are made
   // where a mothership points: it turns towards the fleet it sent last and leans into the turn (Phex's clip of ships
   // that turn; only the look, no rule)
   const helms = new Map(), HELM = { rate: 1.6, ease: 2.2, lean: 0.35, watch: 2.5 };
@@ -271,12 +273,13 @@ export function createView(canvas, g, opts = {}) {
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
     // far out a rock is one plain dot: all of them in one path and one fill (Rift Breach's ridges are hundreds)
-    const farRocks = [];
+    const farRocks = [], real = !!g.sys && !!ctx.glWorldsOn?.();   // real: in a star system they are lit by its star (world-gl.js)
     g.rocks.forEach((r, k) => {
       if (r.sun || r.edge || r.rift) return;   // the sun's core: drawn as the sun; the rift's edge and tear: by drawRift
       const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
       const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
+      if (real && r.r * P.z > 2) { beltRock(ctx, sx, sy, r.r * P.z, q.x, q.y, r.look ?? k + 1); return; }
       if (r.r * P.z < LOD) { farRocks.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
       drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
     });

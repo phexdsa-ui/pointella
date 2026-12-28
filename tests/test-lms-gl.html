@@ -14,7 +14,7 @@
     - a glow (radial gradient from a colour to clear) is a soft dot
     - the transform, see-through (globalAlpha) and save / restore hold
     - the GPU picture: a dot in its colour where it was drawn, the night round it
-    - the page: lms.html draws its map with it (thousands of dots a frame on
+    - the page: lms.html draws its map with it (hundreds of dots a frame on
       the GPU, the 2D canvas see-through), ?gl=0 draws all on 2D, the galaxy
       hides it, a tap on a planet still opens its card
     - far out a battle leaves the ground still (its ripples cost a big map 40%
@@ -120,7 +120,7 @@ try {
   safeCapture(win);
   await wait(600);
   const mg = doc.getElementById('mapgl');
-  check('the map draws on the GPU: thousands of dots a frame', L.view.gl && mg.__glDots.count > 1000, `${L.view.gl} ${mg.__glDots?.count}`);
+  check('the map draws on the GPU: hundreds of dots a frame beside its worlds (test-lms-worlds)', L.view.gl && mg.__glDots.count > 300, `${L.view.gl} ${mg.__glDots?.count}`);
   check('…the GPU canvas lies under the map and takes no touches', mg.nextElementSibling === doc.getElementById('map') && win.getComputedStyle(mg).pointerEvents === 'none');
   const m2 = doc.getElementById('map'), corner = m2.getContext('2d').getImageData(0, 0, 4, 4).data;
   check('…the 2D map is see-through where only the night is (the GPU canvas shows)', corner[3] === 0, [...corner].join());
