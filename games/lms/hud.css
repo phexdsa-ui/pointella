@@ -823,6 +823,9 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-ring b { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 2px 7px 3px; border-radius: 10px; border: 1.5px solid var(--c); background: var(--night-800); color: var(--c); font: 400 14px/1 var(--font-display); }
 #fight .fp-ring .ty { display: flex; justify-content: center; gap: 2px; } #fight .fp-ring .ty span { display: grid; justify-items: center; gap: 2px; min-width: 21px; } #fight .fp-ring .ty .ti { width: 18px; height: 18px; } #fight .fp-ring .ty small { font: 600 12px/1 var(--font-text); font-variant-numeric: tabular-nums; }   /* the narrow letters: four sides of 1.8k 1.8k 1.8k fit on 320 px */
 #fight .fp-ring .ty .none { opacity: .35; }
+#fight .fp-ring { position: relative; } #fight .fp-ring .plus { position: absolute; top: calc(100% + 3px); left: 50%; color: var(--c); font: 400 16px/1 var(--font-display); white-space: nowrap; pointer-events: none; animation: fp-plus 2.4s ease-out both; }   /* who joins, under the ring; it takes no room */
+@keyframes fp-plus { 0% { opacity: 0; transform: translate(-50%, -5px); } 12%, 55% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 6px); } }
+@media (prefers-reduced-motion: reduce) { @keyframes fp-plus { 0%, 100% { opacity: 0; transform: translate(-50%, 0); } 12%, 55% { opacity: 1; transform: translate(-50%, 0); } } }
 #fight .pt-disc { position: relative; background: rgba(18, 24, 48, .82); pointer-events: auto; }
 #fight .pt-disc[disabled] { opacity: .4; }
 #fight .fp-keys { position: absolute; left: 0; right: 0; bottom: calc(max(8px, var(--in-b)) + 18px); display: flex; justify-content: center; gap: 26px; pointer-events: none; }

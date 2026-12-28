@@ -34,7 +34,8 @@ tools build on it, never the other way round.
 
 A page says which frames count, `view.judge(gap)`: not while loading, in a menu or in slow motion. A phone that stays under 45
 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
-screen (`least`). `?px=` on a page keeps them fixed.
+screen (`least`). `?px=` on a page keeps them fixed. A new size empties the canvas, so the stage draws its last scene again at once:
+no empty frame flashes up.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
