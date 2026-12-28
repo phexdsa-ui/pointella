@@ -293,6 +293,17 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   check('self-test: such a comment is caught', xmlDashes('<a/><!-- see --in-t -->') && !xmlDashes('<!-- a - b --><a/><!-- c -->'));
 }
 
+// ---- the licence notices name only files that are here (2026-12-28: the head's files had left, its lines had not) ----
+// a path starts with one of our folders; * and <name> stand for anything, so the folder before them has to be there
+function noticePathsGone(text, exists) {
+  const paths = [...text.matchAll(/`((?:android|docs|games|media|models-full|packs|ig|server|src|tests|thumbs|ui|\.github)\/[^`\s]*)`/g)].map((m) => m[1]);
+  return [...new Set(paths)].filter((p) => !exists(/[*<{]/.test(p) ? p.slice(0, p.search(/[*<{]/)).replace(/[^/]*$/, '') : p));
+}
+for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
+  const gone = noticePathsGone(readFileSync(join(ROOT, f), 'utf8'), (p) => existsSync(join(ROOT, p)));
+  check(`${f} names only files that are here`, !gone.length, gone.join(', '));
+}
+
 // ---- the Pointella app moved to phexdsa-ui/pointella-floater: nothing here publishes an older one over it (docs/app-updates.md) ----
 {
   const ci = readFileSync(join(ROOT, '.github/workflows/android-overlay.yml'), 'utf8');
@@ -439,6 +450,7 @@ if (process.argv.includes('--self-test')) {
     'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
   check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
   check('self-test: a page without a full screen key is caught', !hasFullKey('<canvas></canvas>') && hasFullKey('<button data-ic="full">') && !hasFullKey("<script>import '../ui/viewer.js'</script>"));
+  check('self-test: a notice for a file that has left is caught', noticePathsGone('`src/a.js` `src/gone.js` `media/x-*` `games/gone/<n>/` `@x/y`', (p) => ['src/a.js', 'media/'].includes(p)).join() === 'src/gone.js,games/gone/<n>/');
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 
