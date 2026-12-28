@@ -32,6 +32,7 @@ import { headed, shotAt, sidesOf } from './fights.js';
 import { createFightFx, freePlace, nozzles } from './fight-fx.js';
 import { createFightExtra } from './fight-extra.js';
 import { createFightCamera } from './fight-camera.js';
+import { createVictory, MOST as FLY } from './fight-victory.js';
 import { LAID, findRoom, groupSize, shapeOf } from './fight-groups.js';
 
 // how the map becomes space (choices): a map unit, a fleet's formation, the lengths of a small ship, a flagship, a mothership, a monster
@@ -581,9 +582,37 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     arrows.instanceMatrix.needsUpdate = true; if (arrows.instanceColor) arrows.instanceColor.needsUpdate = true;
   }
 
+  // ---------- a battle is won: the winners fly past, up to the hero (fight-victory.js) ----------
+  const REST = 1.7, FADE = 0.25;   // seconds: the last explosions first, then the picture goes over
+  let party = null;   // { at: the clock when it was won, who, on: they fly, colour, back: how the light was }
+  const victory = createVictory({ cam, view, still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, sun: () => extra.sunAt ?? sun.position,
+    put: (k, at, dir, roll, len, wash, fine) => put(k, fine && k >= 0 && highShip(k) ? 'h0' : fine ? 0 : 1, at, dir, roll, len, party.colour, wash), engines: (k, at, dir, len, push) => engines(k, 0, at, dir, len, push, party.colour),
+    streak: (a, b, w, life) => fx.streak(a, b, party.colour, w, life, 0.075), dust: (p) => dot(p, zero, JET, 2.2, 0.16, 0, 0.5),
+    best: () => { const w = stage.width || 1, h = stage.height || 1, y = Math.tan(cam.fov * Math.PI / 360) * lens.s; return { x: y * (free ? free.w : w) / h, y: y * (free ? free.h : h) / h }; } });
+  function winners({ hero, fleets }) {
+    const h = g.F(hero), col = TEAMS[teamOf(h)].color, all = fleets.filter((id) => id !== hero).map((id) => g.F(id)).sort((a, b) => b.ships - a.ships), squad = (f, most) => ({ k: fleetShipOf(col, f.type, wingOf(f)), len: LEN[f.type] * big(f.type), n: Math.min(most, f.ships) }), flag = (f) => flagshipOf(col, f.flag ?? FLAG_IDS[0], wingOf(f));
+    const k = flag(h), geo = modelOf(k, 0).geo; if (!geo.boundingBox) geo.computeBoundingBox(); const size = geo.boundingBox.getSize(new THREE.Vector3());
+    return { hero: k, box: [size.x / size.z, size.y / size.z], ships: squad(h, 8), ms: whole(teamOf(h)) ? shipOf(col, fleetOf(h.owner)) : null, flags: all.slice(0, FLY.flags).map(flag), squads: all.slice(0, FLY.squads).map((f) => squad(f, FLY.squad)) };
+  }
+  function calm() { if (!party) return; if (party.back) { sun.intensity = party.back.sun; hemi.intensity = party.back.hemi; rim.intensity = party.back.rim; rim.color.copy(party.back.colour); } canvas.style.transition = canvas.style.opacity = ''; party = null; }
+  function fly(dt) {   // true: they fly, and this frame is theirs
+    if (!party) return false; const t = T - party.at; if (t < REST) { if (t > REST - FADE) { canvas.style.transition = `opacity ${FADE}s`; canvas.style.opacity = 0; } return false; }
+    if (!party.on) { party.on = true; party.back = { sun: sun.intensity, hemi: hemi.intensity, rim: rim.intensity, colour: rim.color.clone() }; bolts = []; D.aT.fill(0); fresh = DOTS; fx.clear(); extra.clear(); victory.start(party.who); canvas.style.opacity = 1; }
+    crowd = whole0 = here = 0; aimLens(1 - Math.exp(-dt * 3)); extra.frame(dt); victory.frame(dt, T);
+    // the sun is behind them as they come; beside the hero the light is the camera's, and its edges shine in the side's colour
+    const k = victory.key, s = extra.sunAt ?? sun.position; e1.copy(s).setY(0.35).normalize(); e2.subVectors(cam.position, victory.hero).setY(0).normalize().add(e3.set(0, 0.9, 0)).normalize(); sun.position.copy(e1).lerp(e2, k).multiplyScalar(100); rim.position.copy(e2).lerp(e1, k).setY(0.3).multiplyScalar(100);
+    sun.intensity = 4.2; hemi.intensity = 2.5; rim.intensity = 2.6 + 2.4 * k; rim.color.copy(party.colour); extra.sound.hum(0.5); return true;
+  }
+  function finish() {   // all that was drawn this frame goes to the card
+    for (const q of models.values()) if (q.mesh) { q.mesh.count = q.n; q.mesh.instanceMatrix.needsUpdate = true; q.mesh.geometry.attributes.aTint.needsUpdate = true; }
+    for (const m of [boltMesh, beamMesh, shellMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    send(); fx.send(); extra.send();
+  }
   const f3 = {
+    get victory() { return party?.on ? victory : null; },
     stage, state, view, camera, SPACE, fx, extra,
     show(game, fight, who) {
+      calm();
       g = game; me = who; centre = { x: fight.x, y: fight.y }; seen = new Map(); bolts = []; over = dead = 0; won = msSeen = null; monster = { m: fight.m, dir: V(0, 0, 1), t: 1, burst: 0, gap: 0 };
       if (fight.m) monster.kind = fight.m.kind; f3.siege = fight.ms;
       D.aT.fill(0); fresh = DOTS; fx.clear(); lines.clear(); leads.clear(); turnOf.clear(); { const t = new Set(), n = {}; for (const u of [...fight.units].sort((a, b) => a.id - b.id)) { const k = g.P(u.owner).team; turnOf.set(u.id, n[k] = (n[k] ?? -1) + 1); if (!t.has(k)) { t.add(k); leads.add(u.id); } } } turned = spin = 0; ranked = []; bands = []; made = 0; opened = T; lineUp(fight, 0); gather(fight); reach = Math.max(0, ...bands.filter((b) => b.laid).map((b) => Math.hypot(b.base.x, b.base.z) + b.r)); Object.assign(state, { k: 0, shots: 0, booms: 0 });
@@ -599,7 +628,8 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
       if (fight) { if (over) { over = dead = 0; won = null; } monster.m = fight.m; f3.siege = fight.ms; const k = 1 - Math.exp(-dt * 2.5); centre.x += (fight.x - centre.x) * k; centre.y += (fight.y - centre.y) * k; }   // (online the game can be loaded afresh)
       T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details(); if (!isFine?.flags && !isFine?.ships) isFine = null; frustum.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); Object.assign(state, { ships: 0, drawn: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
       spin += ((fight?.units.length ? ORBIT / Math.max(1, reach / 90) : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
-      boltMesh.count = beamMesh.count = shellMesh.count = 0; if (!fight && !over) over = T;
+      if (fight) calm(); boltMesh.count = beamMesh.count = shellMesh.count = 0; if (fly(dt)) { finish(); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); arrows.visible = false; stage.draw(); if (gap) stage.judge(gap); return; }
+      if (!fight && !over) over = T;
       held.beams = held.shells = 0; for (const s of seen.values()) { if (s.beams) held.beams += s.beams.length * 2; if (s.shell) held.shells++; }
       inFight = new Set(fight?.units); aims.clear(); crews.clear(); aimLens(1 - Math.exp(-dt * 3));
       const near = g.fleets.filter((f) => f.ships > 0 && !g.P(f.owner).away && (inFight.has(f) || (f.state !== 'home' && (over ? seen.has(f.id) : fight && (headed(fight, f) || fight.foes?.includes(f))) && Math.hypot(f.x - centre.x, f.y - centre.y) < SPACE.seen)));
@@ -630,12 +660,12 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
         dirV.copy(p).sub(b.last ?? b.from); if (dirV.lengthSq() < 1e-6) dirV.copy(to).sub(b.from); b.last = p; const thin = Math.max(0.3, Math.min(1, cam.position.distanceTo(p) / 48)); place(boltMesh, p, dirV, b.w * thin, b.w * thin, b.len * 0.5, C2.copy(b.c).lerp(WHITE, 0.5 * thin), 1.3);   // right before the camera a fine line, not a white slab
         if (k >= 1) { spark(to, b.c, b.hit); extra.hit(to, b.from, b.c, 0.8 + b.hit * 0.4); } return k < 1;
       });
-      for (const q of models.values()) if (q.mesh) { q.mesh.count = q.n; q.mesh.instanceMatrix.needsUpdate = true; q.mesh.geometry.attributes.aTint.needsUpdate = true; }
-      for (const m of [boltMesh, beamMesh, shellMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
       state.models = [...models.values()].filter((q) => q.n).length; state.lod = lod; state.kinds = new Set([...models].filter(([key, q]) => key >= 0 && q.n).map(([key]) => Math.floor(key / 8))).size;
-      send(); fx.send(); extra.send(); state.k = Math.min(1, state.k + dt / 1.8); camera.move(eye ?? dt, state.k, eye == null ? spin : 0); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); drawArrows(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
+      finish(); state.k = Math.min(1, state.k + dt / 1.8); camera.move(eye ?? dt, state.k, eye == null ? spin : 0); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); drawArrows(dt); stage.draw(); if (gap && state.k >= 1) stage.judge(gap);
     },
-    end(kind, team = null) { won = team; stage.pixels = sharp;   // a battle too big for the phone took pixels away; who is left is drawn sharp again
+    end(kind, team = null, best = null) {   // best: { hero: a fleet's id, fleets: the ids of all that are left }: they fly past, up to the hero
+      won = team; calm(); if (best) party = { at: T, on: false, who: winners(best), colour: COL[teamOf(g.F(best.hero))] };
+      stage.pixels = sharp;   // a battle too big for the phone took pixels away; who is left is drawn sharp again
       if (kind === 'monster' && !dead) { dead = T; for (let i = 0; i < 9; i++) boom(V(rnd(9), rnd(4), rnd(9)), 1.5 + Math.random() * 3, C2.set(MONSTER_COLOUR[monster.kind]).clone(), 34); } },
     flown: () => [...new Set([...models].filter(([key, q]) => key >= 0 && q.n).map(([key]) => Math.floor(key / 8)))],   // the numbers of the ships drawn just now (tests)
     shells: () => [...seen].filter(([, s]) => s.shell).map(([fid]) => fid),   // the Wards whose shell is drawn (tests)

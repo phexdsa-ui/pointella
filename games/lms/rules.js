@@ -1196,7 +1196,7 @@ export function createGame(opts = {}) {
       const hp = TYPES[t.type].hp / g.size[t.type] * (g.testHull[t.owner] ?? 1);
       let killed = 0;
       while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
-      if (killed) award(owner, killed, TYPES[t.type].value / g.size[t.type], b, t.x, t.y);
+      if (killed) { award(owner, killed, TYPES[t.type].value / g.size[t.type], b, t.x, t.y); g.onKill?.(h.from, killed); }   // onKill: the simulator's, who beat how many
       if (killed && P(owner).team !== tp.team) g.war?.lost(tp, killed);
     }
     // beaten fleets go home with what is left: nothing, with defeatAt at 0, and they fill up from the reserve there

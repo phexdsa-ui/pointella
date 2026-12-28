@@ -337,8 +337,15 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - **The result** (**Phex**, 2026-12-26: "boring result. survivors, retreated, losses"): who won, and for every side its ships in three numbers
   and as a bar: survivors (still in the fight at the end), retreated (left by Leave, or early as a latecomer), losses; the winner first, under it how
   long it took (`games/sim/result.js`). It never lies on the ships (**Phex**, 2026-12-26: "landscape win screen is colliding with the ships"): on its
-  side it has the right half, upright the lower one, and the picture moves into the rest (`beside()` in `fight-page.js`, `f3.within`), where the
-  camera goes slowly round everyone who is left, without shots (`rest` in `fight-camera.js`). A touch steers as ever.
+  side it has the right half, upright the lower one, and the picture moves into the rest (`beside()` in `fight-page.js`, `f3.within`). A touch steers as ever.
+- **The win screen** (**Phex**, 2026-12-28: "the ships in the win screen look boring. need some pep up"; of three mocks,
+  [win-screen.jpg](../mocks/lms/win-screen.jpg): "I would like a with A ending in C"): the last explosions burn out (1.7 s), then the winners fly at you out of the sun with
+  light trails (5 s) and the camera swings beside the hero, the flagship that beat the most ships (3.4 s). It stays there and moves a little by itself; fingers turn and zoom.
+  `games/lms/fight-victory.js`; `f3.end(..., best)` starts it, `calm()` puts the light back. Who asked their device for less motion sees the hero at once.
+  - **MVP** (**Phex**, the same day: "maybe we will adding a MVP (most valueable player badge) to the most heroic ships owner"): over the result, as the camera arrives: whose flagship it is,
+    which one, and how many ships it beat (`best()` in `games/sim/battle.js`, `mvpBadge` in `result.js`). By today's rules every hit is counted (`g.onKill`, only the simulator sets it); by the pools it is the fleet's share of what its pool shot down.
+  - Choices, for Phex to confirm: only fleets that are still in it can be the MVP; the hero's own ships, up to six more flagships and 13 groups of nine fly along, not everybody; a mothership only with All factions; simulator only, Last Man Standing's
+    fights end as before. With nobody left the camera goes round the empty place as before.
 
 Choices, for Phex to confirm: no monsters, no motherships in the rules, no levels or
 upgrades in it.

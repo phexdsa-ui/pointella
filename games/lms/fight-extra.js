@@ -165,8 +165,9 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
   rockGeo.computeBoundingSphere(); const rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: '#6d6470', roughness: 0.95, flatShading: true }), MOST.rocks); rocks.frustumCulled = false; rocks.visible = false; scene.add(rocks);
   const WORLDS = [['#1c4f8c', '#5d7a44', '#6fb4ff', 0], ['#8a4a30', '#c98a5a', '#ff9a6a', 0], ['#c9a37a', '#7a4a3a', '#ffd0a0', 1], ['#3d5fa8', '#9fc4e8', '#8fc0ff', 1], ['#5a3a7a', '#a86a9a', '#d090ff', 1]];
   const sky = { sun: V(1, 0.12, 0), planet: V(0, 0, 1), size: 0.25, has: 0, sunCol: new THREE.Color('#ffe2b8') };
+  function clear() { falling = []; rings.restart(); embers.restart(); old.clear(); }   // no more blasts: the picture goes on somewhere else
   function show({ reach, yaw }) {
-    opened = time.value; late = 0; falling = []; rings.restart(); embers.restart(); old.clear(); Object.assign(state, { rings: 0, embers: 0, fell: 0, powers: {} }); cloudAt = 0;
+    opened = time.value; late = 0; clear(); Object.assign(state, { rings: 0, embers: 0, fell: 0, powers: {} }); cloudAt = 0;
     const away = yaw + Math.PI, side = Math.random() < 0.5 ? 1 : -1, w = WORLDS[Math.floor(Math.random() * WORLDS.length)], U = planet.material.uniforms; sky.has = Math.floor(Math.random() * 3);   // 0: a planet, 1: a belt, 2: both; a sun always
     sky.sun.set(Math.cos(away + side * 0.38), 0.1, Math.sin(away + side * 0.38)).normalize(); const pa = away - side * (0.42 + Math.random() * 0.25); sky.planet.set(Math.cos(pa), -0.02 - Math.random() * 0.1, Math.sin(pa)).normalize(); sky.size = 0.17 + Math.random() * 0.13;
     U.a.value.set(w[0]); U.b.value.set(w[1]); U.air.value.set(w[2]); U.uGas.value = w[3]; U.uS.value = Math.random() * 40; planet.rotation.set(rnd(0.4), Math.random() * 6, rnd(0.4));
@@ -184,7 +185,7 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
   }
 
   return {
-    amount, sound, state, sky, show, behind, power, jammed, hit, lost, fall,
+    amount, sound, state, sky, show, clear, behind, power, jammed, hit, lost, fall,
     get falls() { return falling; },   // the flagships going down now, for the camera
     get sunAt() { return amount('sky') ? sky.sun : null; },
     hides: (v) => amount('sky') > 0 && sky.has !== 1 && v.dot(sky.planet) > Math.cos(sky.size),   // a star there is behind the planet

@@ -15,7 +15,7 @@ import { createFightPage } from '../lms/fight-page.js';
 import { fullKey } from '../lms/fullscreen.js';
 import { apart, clean, count, createBattle, CREWS, FLAG_CHOICES, HP, HP_FIRST, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, shipsOf, SIZES } from './battle.js';
 import { createShotEditor } from './shot-editor.js';
-import { manyBoard, resultBoard } from './result.js';
+import { manyBoard, mvpBadge, resultBoard } from './result.js';
 import { createMany } from './many.js';
 import { nameOf as setupName, readSetup, setupFile } from './sim-file.js';
 import { write } from '../../src/studio/file.js';
@@ -223,7 +223,8 @@ const fp = createFightPage({
   fleetOf: (pid) => b.sides.find((s) => s.team === b.g.P(pid).team).ships,
   board: (won) => {
     const rows = b.sides.map((s, i) => ({ name: s.whole ? TEAMS[s.team].name : FLEETS[s.ships].name, color: TEAMS[s.team].color, you: !i, won: s.team === won?.team, ...b.tally(i) })), first = rows.find((r) => r.won);
-    return { text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
+    const hero = first ? b.best(rows.indexOf(first)) : null;   // who is left flies past, up to the one that beat the most ships
+    return { best: hero, badge: hero && hero.ships ? mvpBadge({ who: b.g.P(hero.pid).name, flag: FLAGS[hero.flag].name, ships: hero.ships, color: first.color }) : null, text: !first ? 'Nobody is left' : first.you ? 'You win!' : `${first.name} wins`, colour: first?.color ?? '', el: resultBoard({ rows, seconds: b.g.T, maths: b.maths }) };
   },
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
