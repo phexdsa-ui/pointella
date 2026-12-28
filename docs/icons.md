@@ -56,7 +56,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-200 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+201 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -69,6 +69,7 @@ nothing in the game uses the new drawings yet.
 | `system` | Star system | peri, amber, sky | 🌌 on the galaxy map |  |
 | `built` | Built | steel, amber, sky | 🏗 the built page | 🏗 emoji |
 | `whole` | Whole map | soft, amber, peri | zoom out to all | one pale colour |
+| `grid` | Map grid | peri, soft, amber | the galaxy map's sectors and borders, in the game and the Galaxy designer |  |
 | `me` | You | dot, ink, team | camera to your mothership |  |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
