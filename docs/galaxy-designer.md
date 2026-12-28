@@ -13,19 +13,43 @@ the galaxy, give it a human flavor"; linting belongs in it; a PC or a tablet fir
 
 ## What is there
 
-The galaxy has the whole screen, in the dots of the game's map, but in 3D. One finger moves it, two zoom, turn and tilt it (on a computer the
+The galaxy has the whole screen, in 3D, in one of three styles (below). One finger moves it, two zoom, turn and tilt it (on a computer the
 wheel, and the right mouse button). Come close and every system shows its planets, belts and clouds as the game builds them.
 
 | View | What you do |
 | --- | --- |
 | A system's ring | Tap a system. **Look**: its star, what is inside, a special place. **Lanes**: tap another system to join the two or cut the lane. **Grow**: draw a line, and new systems come along it, a lane from one to the next. **Side**: home side or gate side of its island. **Story**: its name and what happened there. **Inside**: opens it in the [System designer](system-designer.md), out of this galaxy. **Take away** (a new one) or **As it was** (a generated one). Drag the system to move it |
 | Regions | From above, a card for each of the 13: four islands, four wilds, four battle zones, the core. A card's ring: **Turn**, **Size**, **Story**, **Ideas**, **As it was**; drag the region to move it with all its systems |
-| New system | Stars, insides and special places as pictures. Lift one off and let go: on free ground it is a new system with a lane to the nearest, on a system it changes that one |
+| A thing in the void | Tap a cloud, a comet, a dark hole. **Size**, **Turn** and **Colour** on a dial of dots, **Story**: its name and what it is, **Take away**. Drag it to move it |
+| Add | Stars, insides, special places and what goes in the **void**, as pictures. Lift one off and let go: on free ground it is a new system with a lane to the nearest, on a system it changes that one. A thing for the void lies where it is let go, and is no system |
 | All four | On (as it starts): what you change goes on all four sides, turned, so every team has the same. Names and stories always belong to one place |
 | Check | What would break the game (coral) and what someone should look at (amber). Tap one and the map goes there |
-| Menu | Eight galaxies to start from (the players have Galaxy 1), Save, Open, Copy, the galaxy's own story, Ideas, Reset |
+| Menu | The three styles, eight galaxies to start from (the players have Galaxy 1), Save, Open, Copy, the galaxy's own story, Ideas, Reset |
 
 A mint dot marks a changed system, a mint ring a new one, mint lanes are new. What you change stays on the device; Undo takes a step.
+
+## Three styles
+
+Phex, 2026-12-28: "i also would like to have some different styles with real nice "realistic" rendered systems". They are in the menu, and
+`?style=dots`, `real` or `paint` opens one. The device keeps the choice; it is a way to look, so it is not in the galaxy's file (**choice**).
+
+| Style | |
+| --- | --- |
+| **Dots** | The game's map, as it starts |
+| **Realistic** | A sky of gas and thousands of stars, clouds with light in them, and up close suns with a surface that moves, planets with land, sea, ice, storms or lava, lit by their own sun, rings with shadows, moons, rocks, black holes with a disc |
+| **Painted** | The same worlds in flat tones of colour with rough edges, as a brush leaves them, over a painted sky |
+
+- The suns and planets are where the game puts them (`systemPlan`), so a system looks the same in every style. Only the 44 nearest are drawn that way.
+- They are balls worked out in the shader on flat squares, in one draw call. No models and no picture files are loaded.
+- The sky is painted once into a cube and then costs a single picture (12 MB on the graphics card); it is painted anew when the graphics memory was lost.
+- In all styles the stars stay readable in the whole view, which is tested: this is a tool first.
+
+## The void and the background
+
+Phex, 2026-12-28: "its lacking elements to fill the void and the background". Behind the galaxy are far stars, mist and 90 distant galaxies; under it
+drift more stars. Between the systems lie eight kinds of **things**: gas cloud, burst star, star cluster, rock field, great comet, lone giant, dark
+hole, broken ring. A galaxy starts with 18, placed by its seed in the widest gaps. They are scenery (**choice**): no system, no lane, nothing the check
+counts, and **All four** leaves them alone, so the void need not look the same on every side.
 
 ## Ideas from Claude
 
@@ -54,6 +78,7 @@ A [studio file](studio.md), kind `pointella-galaxy`, `base: { seed, layout }`. U
 | `systems` | By number: `at`, `name`, `star`, `layout`, `special`, `zone`, `story`, `inside` (the `id` of a `pointella-system` file), `by` |
 | `added` | New systems, numbers from 508 on, each with `at`, `zone`, `arm` or `front`, `name`, `star`, `layout`, `special` and its own `seed`. `four` and `q` tie the same one on each side together |
 | `lanes` | `add` and `cut`, pairs of numbers |
+| `void` | What lies between the systems, the whole list: `kind`, `at`, `size`, `turn`, `tint`, `seed`, `name`, `story`, `by`. Without it the 18 of the seed are there; the first change writes the list down. At most 80 |
 | `regions` | `island0` to `3`, `wild0` to `3`, `front0` to `3`, `core`: `move`, `turn`, `size`, `name`, `story` |
 
 - `at` is a place in the generated frame; the region's move, turn and size come on top.
@@ -61,5 +86,5 @@ A [studio file](studio.md), kind `pointella-galaxy`, `base: { seed, layout }`. U
 - `shapeGalaxy(base, shape)` gives a galaxy of the same form as `buildGalaxy`: sector numbers, walls and system plans take it as it is (tested).
 - A file from an older `LAYOUT` is refused: the numbers mean other systems there.
 
-Code: `games/lms/galaxy-shape.js` (no DOM), `games/galaxy-designer/scene.js` (the picture), `pictures.js` (shelf and cards).
-Tests: `tests/test-galaxy-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.
+Code: `games/lms/galaxy-shape.js` and `galaxy-void.js` (no DOM), `games/galaxy-designer/scene.js` (stars, lanes, marks), `deep.js` (the styles: sky, void, suns and planets), `pictures.js` (shelf and cards).
+Tests: `tests/test-galaxy-designer.html`, `tests/test-galaxy-styles.html` (styles and the void); the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.
