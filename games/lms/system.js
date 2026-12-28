@@ -19,7 +19,7 @@
 
 export const TAU = Math.PI * 2;
 export const STEP_S = 5;          // the belt's rocks move in steps this long (the path grid follows)
-const REF_R = 7590;               // sizes below are for this radius (the chill world at 10 a team)
+export const REF_R = 7590;               // sizes below are for this radius (the chill world at 10 a team)
 
 // sin and cos of + and x only: the same bits on every engine
 const HALF_PI = Math.PI / 2;

@@ -122,7 +122,7 @@ Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `
 a shelf of pictures for what can be added, and a plan for what is there. That is **a workshop**, below.
 
 **A workshop** (`ui/workshop.css` on `viewer.css`, `ui/workshop.js`): one thing has the whole screen; the [Ship designer](ship-designer.md),
-the [Character designer](designer.md), the [Interior designer](interior-designer.md) and the [System designer](system-designer.md) are built so, the [Galaxy designer](galaxy-designer.md) too (its ring stands round a system or a region's card), and the next tool starts from them.
+the [Character designer](designer.md), the [Interior designer](interior-designer.md), the [System designer](system-designer.md) and the [scene editor](story-scene.md) (its ring stands round the speaker of a line) are built so, the [Galaxy designer](galaxy-designer.md) too (its ring stands round a system or a region's card), and the next tool starts from them.
 
 | Piece | What it is | From |
 | --- | --- | --- |

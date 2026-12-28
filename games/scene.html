@@ -14,6 +14,7 @@
    bubbles aint suited for this. more like the chat interface". */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
 body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+body.edit :is(#top, #turn) { display: none; } body.edit :is(.frame, #space, #log) { cursor: pointer; }
 /* the stage: 16:9, as big as the screen allows; everything of the scene is inside it */
 #stage { position: relative; width: min(100vw, 100vh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden; container-type: size; flex: none;
   background: radial-gradient(120% 70% at 30% 20%, rgba(60,110,230,.22), transparent 60%), radial-gradient(80% 60% at 85% 75%, rgba(160,80,220,.16), transparent 70%), #04050b; }
@@ -100,6 +101,8 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 // (src/chars/cast/build-rigged.js) in the two frames and the ships (src/ships/load-ship.js) behind.
 // ?seed=<n>&left=<id>&right=<id>&ships=<n>&parade=<ship>,<ship>&n=<dot density>&mode=boss&boss=<monster>&speed=<k>; tests read window.__scene.
 // &full=1 every ship in its full model (recordings), &full=0 none; else the nearest FULL_MAX, and none on a phone.
+// &edit=1: inside the scene editor (games/scene-editor.html): no keys, no full screen, nothing plays by itself. It uses __scene.play(a scene),
+// .setLines(lines), .setFlight(i, values), .jump(line), .held (nothing goes on), .onTap(what) and .onLine(i).
 // A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
@@ -128,8 +131,9 @@ import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { drawMonster, MONSTER_COLOUR } from './lms/monsters.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
-const TYPE = 38; // letters a second
-const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {}, mode: ['boss', 'core', 'story'].includes(q.get('mode')) ? q.get('mode') : 'flyby', boss: null, core: null, story: null };
+const TYPE = 38, EDIT = q.get('edit') === '1'; // letters a second
+if (EDIT) document.body.classList.add('edit');
+const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, held: false, frames: 0, flights: [], people: {}, mode: ['boss', 'core', 'story'].includes(q.get('mode')) ? q.get('mode') : 'flyby', boss: null, core: null, story: null };
 
 // ---- loading, as a row of dots
 const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (at, text) => { state.steps.push(text); return load(at, text); };
@@ -406,6 +410,7 @@ let typedAt = 0, nextAt = Infinity, playT0 = performance.now();
 let lineEl = null; // the newest line in the log
 function showLine(i) {
   const S = state.scene; if (!S) return;
+  if (EDIT && i >= S.lines.length) { state.held = true; state.onLine?.(-1); return; } // the editor's Play ends here
   if (i >= S.lines.length) { i = 0; $('log').replaceChildren(); } // from the top again, with an empty log
   state.line = i; state.shown = 0; state.typing = true; typedAt = performance.now(); nextAt = Infinity;
   const L = S.lines[i], log = $('log');
@@ -418,9 +423,10 @@ function showLine(i) {
   if (follow) log.scrollTop = log.scrollHeight;
   for (const s of ['left', 'right']) $(s).classList.toggle('talking', s === L.side);
   for (const s of ['left', 'right']) if (state.people[s]) state.people[s].jawMax = 0;
-  say(L);
+  say(L); state.onLine?.(i);
 }
-function next() { // a tap: finish the line, or the next one
+function next(e) { // a tap: finish the line, or the next one
+  if (EDIT) return state.onTap?.(e.currentTarget.id); // left, right, log or space
   if (!state.ready) return;
   if (state.typing) { state.shown = state.scene.lines[state.line].text.length; voice.stop(); state.saying = null; return; }
   if (state.scene.mode === 'story') return; // a story's lines come at their moments
@@ -434,7 +440,7 @@ $('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
 // ---- full screen (Phex: "add a fullscreen button (default launch) to the scenes"): the first touch
 // on the page goes full screen (a browser only allows it on a touch), turned to landscape where the
 // phone lets a page lock it; the button goes in and out. ?fs=0 starts without it.
-const FS = state.fs = { auto: q.get('fs') !== '0', tried: false, asked: 0 };
+const FS = state.fs = { auto: q.get('fs') !== '0' && !EDIT, tried: false, asked: 0 };
 function enterFull() {
   FS.asked++;
   const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
@@ -466,7 +472,7 @@ async function seat(side, who, my, stepper = async () => {}) {
 }
 async function play(opts) {
   const my = ++playing; lastOpts = opts; voice.stop(); state.saying = null;
-  const S = makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
+  const S = opts.given ?? makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
   Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
@@ -503,7 +509,8 @@ async function play(opts) {
     $('load').hidden = true; state.ready = true; playT0 = performance.now();
     if (S.mode === 'boss') startBattles();
     if (S.mode === 'core' || S.mode === 'story') startCore();
-    if (S.mode !== 'story') showLine(0);
+    if (EDIT && state.held && state.story) state.story.t = 5; // both fleets in sight
+    if (S.mode !== 'story' && !(EDIT && state.held)) showLine(0);
   } catch (e) {
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load the scene: ${state.error}. Tap New scene to try again.`; $('msg').classList.add('bad');
@@ -519,7 +526,7 @@ function size(w, h, px) {
 function frame(now, gap) {
   if (state.ready) engine.judge(gap);
   const t = (now - playT0) / 1000, dt = Math.min(0.1, gap / 1000) * (+q.get('speed') || 1);
-  if (state.scene?.mode === 'story') { if (state.story) { const St = state.story; St.t += dt; const P = storyTimes(St.beats); for (const fl of flights) placeCore(fl, St.t, P); updateCore(dt, St.t); } }
+  if (state.scene?.mode === 'story') { if (state.story) { const St = state.story; St.t += state.held ? 0 : dt; const P = storyTimes(St.beats); for (const fl of flights) placeCore(fl, St.t, P); updateCore(dt, St.t); } }
   else if (state.scene?.mode === 'core') { if (state.core) { for (const fl of flights) placeCore(fl, t); updateCore(dt, t); } }
   else if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
   else for (const fl of flights) placeFlight(fl, t);
@@ -529,7 +536,7 @@ function frame(now, gap) {
   state.frames++;
   // the words come letter by letter
   const L = state.scene.lines[state.line] ?? { side: null, text: '' };
-  if (state.scene.mode === 'story') { const nx = state.scene.lines[state.line + 1]; if (!state.typing && nx && state.story && state.story.t >= nx.at) showLine(state.line + 1); }
+  if (state.scene.mode === 'story') { const nx = state.scene.lines[state.line + 1]; if (!state.typing && nx && state.story && !state.held && state.story.t >= nx.at) showLine(state.line + 1); else if (EDIT && !nx && !state.typing && !state.held && state.story?.t >= state.scene.story.beats.end) showLine(state.line + 1); }
   if (state.typing) {
     const V = state.saying;
     if (V) state.shown = Math.max(state.shown, V.done() ? L.text.length : Math.min(L.text.length - 1, Math.floor(V.said() * L.text.length))); // as the voice says it
@@ -539,7 +546,7 @@ function frame(now, gap) {
     text.textContent = L.text.slice(0, state.shown);
     if (state.shown >= L.text.length) { state.typing = false; state.saying = null; text.classList.remove('typing'); nextAt = now + 1800; }
     if (follow) log.scrollTop = log.scrollHeight;
-  } else if (state.auto && now > nextAt && state.scene.mode !== 'story') showLine(state.line + 1);
+  } else if (state.auto && !state.held && now > nextAt && state.scene.mode !== 'story') showLine(state.line + 1);
   // the people: an idle sway, the one talking nods a little and moves the jaw
   for (const side of ['left', 'right']) {
     const c = people[side], F = frames[side]; if (!c) continue;
@@ -570,11 +577,21 @@ function frame(now, gap) {
     const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests
   }
 }
+// ---- for the editor
+const logTo = (n) => { $('log').replaceChildren(...state.scene.lines.slice(0, n).map((L) => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'); d.className = `side-${L.side}`; b.textContent = RIGGED[state.scene[L.side]].title; t.textContent = L.text; d.append(b, t); return d; })); lineEl = null; $('log').scrollTop = $('log').scrollHeight; };
+state.play = (given) => { setMode(given.mode); return play({ given }); };
+state.setLines = (lines) => { if (!state.scene) return; voice.stop(); state.saying = null; state.typing = false; state.held = true; state.scene.lines = lines; state.line = Math.min(state.line, lines.length - 1); logTo(state.line + 1); };
+state.setFlight = (i, n) => { if (flights[i]) Object.assign(flights[i].f, n); };
+state.jump = (i, go = false) => { // that line is said now; go: and what comes after it
+  const L = state.scene?.lines[i]; if (!state.ready || !L) return; state.held = !go; logTo(i);
+  if (state.scene.mode === 'story') { startCore(); state.story.t = i ? L.at : go ? 0 : L.at; if (go && !i) { state.line = -1; return; } } showLine(i);
+};
+state.stop = () => { state.held = true; voice.stop(); state.saying = null; if (state.typing) state.shown = state.scene.lines[state.line].text.length; };
 engine.start();
 
 const num = (k) => (q.has(k) ? +q.get(k) : undefined);
 const parade = q.get('parade')?.split(',').filter((id) => id in SHIPS) ?? null; // ?parade=<ship>,<ship>: these fly past in a row (promo)
-play({ seed: num('seed') ?? 1, parade: parade?.length ? parade : null, boss: q.get('boss') in MONSTERS ? q.get('boss') : undefined, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
+if (EDIT) { state.held = true; $('msg').textContent = ''; } else play({ seed: num('seed') ?? 1, parade: parade?.length ? parade : null, boss: q.get('boss') in MONSTERS ? q.get('boss') : undefined, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
 </script>
 </body>
 </html>

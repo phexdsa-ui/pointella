@@ -95,6 +95,11 @@ export const FEATURED = [
     file: 'games/scene.html', card: 'thumbs/vault.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Scene editor',
+    about: 'Write what two people say, pick who they are, their moods and the ships behind them, and play it.',
+    file: 'games/scene-editor.html', card: 'thumbs/scene-editor.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Staged fight',
     about: 'Two characters walk up, talk and fight, with the moves they all share. Pick who.',
     file: 'games/fight.html', card: 'thumbs/fight.jpg',
@@ -245,9 +250,11 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   { date: '2026-12-28', title: 'The galaxy, realistic', pic: 'thumbs/galaxy-designer.jpg', text: 'The Galaxy designer has a sky now, gas clouds, comets and dark holes in the void, and two new styles: come close and see real suns and planets.', page: 'games/galaxy-designer.html?style=real' },
+  { date: '2026-12-28', title: 'Belts and comets to shape', pic: 'thumbs/system-designer.jpg', text: 'The System designer has seven kinds of belts and seven comets and asteroids, each with its own shape, and moves like a map.', page: 'games/system-designer.html' },
   { date: '2026-12-27', title: 'System designer', pic: 'thumbs/system-designer.jpg', text: 'Shape a star system by hand: drag its planets, add moons, mines and monsters, and see at once what flies into what.', page: 'games/system-designer.html' },
   { date: '2026-12-27', title: 'Galaxy designer', pic: 'thumbs/galaxy-designer.jpg', text: 'The whole galaxy in your hands: move systems, grow new arms, lay lanes, give places a name and a story, and see at once what would break the game.', page: 'games/galaxy-designer.html' },
   { date: '2026-12-27', title: 'Interior designer', pic: 'thumbs/interior-designer.jpg', text: 'Your station from inside, now in solid 3D: put chairs, consoles, ships and machines where you like them, paint the rooms, and see what each level adds.', page: 'games/interior-designer.html' },
+  { date: '2026-12-27', title: 'Scene editor', pic: 'thumbs/scene-editor.jpg', text: 'Write a story scene: what they say, who they are, how they feel about it, and the ships or the battle behind them. Then play it.', page: 'games/scene-editor.html' },
   { date: '2026-12-26', title: 'Ship designer', pic: 'thumbs/ship-designer.jpg', text: 'Build a ship from 20 parts, wings, engines, guns and more: shape it, paint it, fly it and let it fight.', page: 'games/ship-designer.html' },
   { date: '2026-12-26', title: 'Character designer', pic: 'thumbs/designer.jpg', text: 'Drag, turn and resize what a character wears, and let it play all its moves to see where something goes through the body.', page: 'games/designer.html' },
   { date: '2026-12-26', title: 'Six treasures nobody has seen', pic: 'thumbs/relic-dealer.jpg', text: 'Relic dealer: a garden flamingo, a disco ball, a rubber chicken, a lava lamp, a broken umbrella and a parking meter, in the shop and in the workshop.', page: 'games/relic.html' },
