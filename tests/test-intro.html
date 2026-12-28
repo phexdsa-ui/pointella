@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: intro test</title>
+<!--
+  The pirates' story as an intro (games/intro.html, docs/intro.md), with simulated touches. The script: words short enough to be read, a voice
+  for every line. The film: each chapter is drawn and has its people in the picture, lying and upright; the same second gives the same picture
+  wherever one comes from; in the fight blows land, the crew ends on the floor and the pirates on their feet. The page: Play, headline and words,
+  pause, next chapter, the end and again; the picture comes back after lost graphics memory. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 370px; height: 220px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="intro"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors, safeCapture } from './test-touch.js';
+import { CUT, HEAD, chapters } from '../src/story/intro/cut.js';
+import { hasVoice, VOICES } from '../src/chars/voice.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const W = () => frame.contentWindow, D = () => frame.contentDocument, S = () => W().__shot, el = (id) => D().getElementById(id), kept = Object.entries(localStorage);
+const grab = () => { const c = el('view'), k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, k.width, k.height).data; };
+const at = (sec) => { S().shot.show(sec, {}); S().shot.film.set({ grain: 0 }); S().shot.draw(); return grab(); };
+const mean = (p) => { let n = 0; for (let i = 0; i < p.length; i += 4) n += p[i] + p[i + 1] + p[i + 2]; return n / p.length * 4 / 3; };
+const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return n / a.length * 4 / 3; };
+const where = (id, bone = 'Head') => { const v = S().stage.cam.position.clone().set(...S().shot.people.spot(id, bone)).project(S().stage.cam); return [v.x / 2 + 0.5, 0.5 - v.y / 2, v.z]; };
+const inside = ([x, y, z]) => x > 0 && x < 1 && y > 0 && y < 1 && z < 1;
+const all = chapters(), first = (id) => all.find((c) => c.id === id).from;
+// who must be seen, at which second of a chapter
+const SEEN = [['knock', 10, ['grimm', 'echo', 'viktor']], ['grimm', 3, ['grimm']], ['fight', 1.5, ['warrior', 'grimm']], ['fight', 6, ['punk-woman', 'echo']], ['fight', 10, ['punk-man', 'viktor']], ['fight', 15, ['warrior', 'grimm']], ['fight', 22, ['grimm']], ['core', 1.5, ['rivet']], ['core', 5, ['rivet', 'grimm']]];
+try {
+  section('the script');
+  check('chapters follow each other', all.length >= 6 && all.every((c, i) => c.from === (i ? all[i - 1].from + all[i - 1].secs : 0)));
+  for (const c of CUT) { const words = `${c.title} ${c.text}`.split(' ').length; check(`${c.id}: headline and explanation, read in time`, c.title.length <= 24 && c.text && words / HEAD < 4 && (c.head ?? 0.5) + HEAD <= c.secs, `${words} words`); }
+  check('every line has its voice', CUT.flatMap((c) => c.lines).every(([, who, text]) => VOICES[who] && hasVoice(who, text)), CUT.flatMap((c) => c.lines).filter(([, who, text]) => !hasVoice(who, text)).map((l) => l[2]).join(' | '));
+  check('no two lines at once', CUT.every((c) => c.lines.every((l, i) => !i || l[0] - c.lines[i - 1][0] >= 3) && c.lines.every((l) => l[0] < c.secs - 1.5)));
+
+  section('it loads');
+  frame.src = '../games/intro.html?px=1&mute=1'; check('the film is there', await until(() => S()?.ready || S()?.error, 200000) && !S().error, S()?.error); safeCapture(W());
+  check('it waits for a tap', !S().playing && !el('play').hidden && el('steps').hidden);
+
+  section('every chapter');
+  for (const c of all) { const p = at(c.from + c.secs * 0.5); check(`${c.id}: drawn, not black, not white`, mean(p) > 6 && mean(p) < 170, mean(p).toFixed(1)); }
+  for (const [id, sec, who] of SEEN) { S().shot.show(first(id) + sec, {}); check(`${id} at ${sec} s: ${who.join(', ')} in the picture`, who.every((x) => inside(where(x))), who.map((x) => where(x).slice(0, 2).map((n) => n.toFixed(2)).join()).join(' ')); }
+  { const k = first('fight') + 13, a = at(k); at(first('chase') + 3); at(k - 5); const b = at(k); check('the same second, the same picture', apart(a, b) < 0.5, apart(a, b).toFixed(2)); }
+
+  section('crew against pirates');
+  { const F = S().shot.sets.hall.chapters.fight, hits = F.hits.filter((h) => h.kind === 'hit' && h.t < 25), film = S().shot, P = film.people; check('blows land in all three fights', [0, 1, 2].every((n) => hits.filter((h) => h.n === n).length >= 3), hits.map((h) => h.n).join(''));
+    film.show(first('fight') + 24, {}); const high = (id) => P.spot(id, 'Head')[1]; check('the crew is down', ['warrior', 'punk-man', 'punk-woman'].every((id) => high(id) < 3.5), ['warrior', 'punk-man', 'punk-woman'].map((id) => high(id).toFixed(1)).join()); check('the pirates stand', ['grimm', 'echo', 'viktor'].every((id) => high(id) > 7));
+    const seen = hits.filter((h) => h.n === 2).map((h) => { film.show(first('fight') + h.t, {}); return Math.min(...['L_Hand', 'R_Hand', 'L_Foot', 'R_Foot'].flatMap((b) => ['warrior', 'grimm'].map((id) => { const o = P.spot(id, b); return Math.hypot(...o.map((x, i) => x - h.p[i])); }))); }); check('a fist or foot is where Ivan and Grimm are hit', seen.every((d) => d < 2.2), seen.map((d) => d.toFixed(1)).join());
+    check('the last blow is slow', (() => { const w = F.told.warp, L = F.told.back(F.told[2].last); return w(L + 0.3) - w(L) < 0.15 && w(3) - w(2) > 0.95; })()); }
+
+  section('the open end');
+  { const film = S().shot, last = first('chase'), ship = () => film.sets.space.root.children.filter((o) => o.u && o.visible && o.u.uTeam.value.x > 1).length; film.show(last + 14, {}); const before = ship(); film.show(last + 17, {}); check('the pirates are away with the core', before >= 2 && ship() === 0, `${before}, then ${ship()}`); film.show(last + 14, {}); check('... and there again before it', ship() === before); }
+
+  section('played');
+  await tap(el('play'), { win: W() }); check('Play: it runs', await until(() => S().playing && S().frames > 3 && el('card').hidden, 20000));
+  check('the headline comes', await until(() => +el('head').style.opacity > 0.9 && el('title').textContent === 'Your station', 60000), el('title').textContent);
+  await tap(el('view'), { win: W() }); check('a tap shows the keys', el('keys').classList.contains('on')); await tap(el('pause'), { win: W() }); { const was = S().t; await wait(400); check('Pause holds it', !S().playing && S().t === was); }
+  await tap(el('skip'), { win: W() }); await tap(el('skip'), { win: W() }); check('Next, twice: Grimm', S().chapter === 'grimm', S().chapter); await tap(el('pause'), { win: W() });
+  check('he says his line, with his name', await until(() => /^Grimm\s*Nothing personal/.test(el('say').textContent), 60000), el('say').textContent); check('and opens his mouth', await until(() => S().faces.grimm?.jawOpen > 0.1, 20000));
+  S().t = S().shot.secs - 0.3; check('it ends', await until(() => S().ended && !el('card').hidden && !el('play').hidden, 20000), el('name').textContent); check('open: no "to be continued"', !/continued/i.test(el('card').textContent)); await tap(el('play'), { win: W() }); check('and plays again from the start', await until(() => S().playing && S().chapter === 'quiet', 10000)); S().stage.stop(); S().playing = false;
+
+  section('an upright phone');
+  frame.style.height = '760px'; await until(() => S().stage.height > 500, 5000); await wait(300);
+  for (const [id, sec, who] of SEEN) { S().shot.show(first(id) + sec, {}); const w = who.slice(0, id === 'knock' ? 1 : 2); check(`${id} at ${sec} s: ${w.join(', ')} still there`, w.every((x) => inside(where(x))), w.map((x) => where(x).slice(0, 2).map((n) => n.toFixed(2)).join()).join(' ')); }
+  frame.style.height = '220px'; await until(() => S().stage.height < 400, 5000);
+
+  section('lost graphics memory');
+  for (const id of ['quiet', 'fight']) { const v = S().stage, sec = first(id) + 6, was = at(sec), ext = v.three.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => v.lost, 5000); await wait(50); ext.restoreContext(); await until(() => !v.lost, 20000); const now = at(sec); check(`${id}: it comes back and looks the same`, mean(now) > 6 && apart(was, now) < 3, apart(was, now).toFixed(1)); }
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+finally { frame.src = 'about:blank'; await wait(100); localStorage.clear(); for (const [k, v] of kept) localStorage.setItem(k, v); }
+t.done();
+</script>

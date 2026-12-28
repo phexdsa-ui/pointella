@@ -162,6 +162,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Talking frame | on it, with its three looks; the dots as on the characters page |
 | Staged fight | on it. The fight waits while the memory is gone |
 | Gear view (the Hangar's commander tab, `src/chars/gear/stage.js`) | on it, Jade's dots too; no portrait is taken while the memory is gone |
+| The pirates' intro ([intro.md](intro.md)) | on it since its first day, with `createFilm` and `createSurroundings`; two sets on one stage |
 | The pirates' live shot ([story-scene.md](story-scene.md)) | on it since its first day, with `createFilm` and `createSurroundings` |
 | Story scene | on it: the ships' view runs the frames, the two people's views follow its pixels. The scene stands still while the memory is gone |
 | The opening (`games/lms/opening-3d.js`) | on it, drawn by the opening's own frames. While the memory is gone it goes on with the flat ships, as on a phone without WebGL2 |
