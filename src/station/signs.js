@@ -6,6 +6,13 @@ export function dotsOf(text) { const p = []; let x = 0; for (const ch of text.to
 const mat = (px, size, depth = false) => new THREE.ShaderMaterial({ uniforms: { uS: { value: size }, uPx: px, uT: { value: 0 } }, vertexShader: `attribute vec4 aCol; uniform float uS, uPx, uT; varying vec3 c; void main(){ vec4 m = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix*m; gl_PointSize = max(uS*uPx/-m.z, 1.5); c = aCol.rgb*(0.92+0.08*sin(uT*3.+position.y*4.+aCol.a*6.)); }`, fragmentShader: 'varying vec3 c; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; gl_FragColor=vec4(c*(1.-d*d*.7),1.); }', transparent: true, depthWrite: false, depthTest: depth, blending: THREE.AdditiveBlending });
 const cloud = (list, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((q) => q.slice(0, 3)), 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(list.flatMap(([, , , k, c]) => [c.r * k, c.g * k, c.b * k, Math.random()]), 4)); const o = new THREE.Points(g, m); o.renderOrder = 20; o.frustumCulled = false; return o; };
 const TAU = Math.PI * 2;
+// what a name keeps clear of, on the deck (x, z): rooms with their far walls' shadow, the corridor, the ways, the lamps, the edge
+const LAMPS = Array.from({ length: 10 }, (_, k) => { const a = (k + 0.5) / 10 * TAU; return [Math.cos(a) * 26.7, Math.sin(a) * 26.7]; });
+const inPoly = (L, x, z) => { let on = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if ((L[i][1] > z) !== (L[j][1] > z) && x < (L[j][0] - L[i][0]) * (z - L[i][1]) / (L[j][1] - L[i][1]) + L[i][0]) on = !on; return on; };
+const inRoom = (R, x, z) => { const c = Math.cos(R.ang), q = Math.sin(R.ang), dx = x - R.x, dz = z - R.z, k = 1 + 0.45 / R.reach, a = (dx * c + dz * q) / k, b = (-dx * q + dz * c) / k; return Math.hypot(a, b) < 10 && inPoly(R.line, a, b); };
+function wrong(x, z, tx, tz, tan) { const r = Math.hypot(x, z); if (r > 27.4 || r < 10.45) return true;
+  for (const R of Object.values(ROOMS)) { const c = Math.cos(R.ang), q = Math.sin(R.ang), l = x * c + z * q, o = Math.abs(-x * q + z * c); if (l > 9 && l < 19 && o < 1.4) return true; for (let t = 0, far = R.high / tan; t <= far; t += 0.7) if (inRoom(R, x + tx * t, z + tz * t)) return true; }
+  for (let t = 0; t <= 2.7 / tan; t += 0.6) if (Math.hypot(x + tx * t, z + tz * t) < 10.3) return true; return false; }
 const SHAPES = { // dots about 0,0, radius 1
   bridge: (add) => { for (let k = 0; k < 4; k++) for (let i = 2; i < 13; i++) { const t = i / 12, a = k * TAU / 4 + t * 2.6; add(Math.cos(a) * t, Math.sin(a) * t); } add(0, 0); },
   hangar: (add) => { for (let j = 0; j < 9; j++) for (let i = -4; i <= 4; i++) { const y = 1 - j / 4, x = i / 4; if (Math.abs(x) <= (1 - y) / 2 && !(y < -0.35 && Math.abs(x) < (-0.35 - y) * 0.9)) add(x, y); } },
@@ -16,7 +23,7 @@ const SHAPES = { // dots about 0,0, radius 1
 export function createSigns({ scene, kind, lit = null }) {
   const px = { value: 700 }, all = [], ink = new THREE.Color('#eaf4ff'), group = new THREE.Group(); scene.add(group);
   for (const [id, R] of Object.entries(ROOMS)) {
-    const T = dotsOf(R.title), col = new THREE.Color(R.paint.light), white = col.clone().lerp(ink, 0.55), g = new THREE.Group(); g.userData = { R };
+    const T = dotsOf(id === 'engine' ? 'Engine' : R.title), col = new THREE.Color(R.paint.light), white = col.clone().lerp(ink, 0.55), g = new THREE.Group(); g.userData = { R };
     if (kind === 'a') {
       const s = 0.2, w = T.w * s / 2 + 0.9, list = T.p.map(([x, y]) => [x * s, y * s, 0, 0.95, white]);
       const top = 6 * s + 0.75, low = -0.7; // the pane: a faint field of dots, brighter towards its foot, corners of light
@@ -25,9 +32,15 @@ export function createSigns({ scene, kind, lit = null }) {
       g.add(cloud(list, mat(px, 0.21)));
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(2 * w, top - low), new THREE.ShaderMaterial({ uniforms: { c: { value: col } }, vertexShader: 'varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c; varying vec2 u; void main(){ float k=0.015+0.09*pow(1.-u.y,2.5); gl_FragColor=vec4(c*k,0.3);}', transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); pane.position.y = (top + low) / 2; pane.renderOrder = 19; g.add(pane);
       const beam = []; for (let k = 0; k < 14; k++) beam.push([0, low - 0.25 - k * 0.2, 0, 0.5 * (1 - k / 14), col]); g.add(cloud(beam, mat(px, 0.16)));
-    } else if (kind === 'b') {
-      const s = 0.225, r = R.reach * (R.line.length < 20 ? 1.1 : 1) + 0.55, list = []; for (const [x, y] of T.p) { const rr = r + (6 - y) * s, a = x * s / (r + 3 * s); list.push([Math.sin(a) * rr, 0.06, Math.cos(a) * rr, 0.9, white]); }
-      const half = T.w * s / 2 / (r + 3 * s) + 0.09; for (const q of [-1, 1]) for (let k = 0; k < 16; k++) { const a = q * (half + k * 0.035); list.push([Math.sin(a) * (r + 3 * s), 0.06, Math.cos(a) * (r + 3 * s), 0.8 * (1 - k / 16), col]); }
+    } else if (kind === 'b' || kind === 'd' || kind === 'e') {
+      const s = 0.215, r = R.line.length < 20 ? 9.2 : R.reach + 1.2, mid = r + 3 * s, list = [], sign = kind === 'd' ? 2.5 : 0, gap = sign ? 0.8 : 0, W = T.w * s + sign + gap, x0 = -W / 2 + sign + gap + T.w * s / 2;
+      const put = (x, y, k, c) => { const a = x / mid, rr = mid - y; list.push([Math.sin(a) * rr, -0.34, Math.cos(a) * rr, k, c]); };
+      for (const [x, y] of T.p) put(x0 + x * s, (y - 3) * s, 0.95, white);
+      const icon = (cx, cy, q, ring) => { SHAPES[id]((x, y) => put(cx + x * q, cy + y * q, 0.95, white)); for (let k = 0; k < 34; k++) { const a = k / 34 * TAU; put(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, 0.6, col); } };
+      if (kind === 'd') icon(-W / 2 + sign / 2, 0, 0.88, 1.32);
+      for (const q of [-1, 1]) for (let k = 0; k < 9; k++) put(q * (W / 2 + 0.55 + k * 0.28), 0, 0.8 * (1 - k / 9), col);
+      g.userData.spots = list.filter((_, k) => k % 3 === 0).map(([x, , z]) => [x, z]);
+      if (kind === 'e') { const h = []; SHAPES[id]((x, y) => h.push([x * 1.05, 0, -y * 1.05, 0.95, white])); for (let k = 0; k < 38; k++) { const a = k / 38 * TAU; h.push([Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55, 0.6, col]); } const o = cloud(h, mat(px, 0.25)); o.position.set(Math.cos(R.ang) * 5.6, -0.34, Math.sin(R.ang) * 5.6); o.userData.flat = true; group.add(o); (group.userData.flat ??= []).push(o); }
       g.add(cloud(list, mat(px, 0.25)));
     } else {
       const s = 1.35, list = []; SHAPES[id]((x, y) => list.push([x * s, y * s, 0, 0.95, white])); for (let k = 0; k < 44; k++) { const a = k / 44 * TAU; list.push([Math.cos(a) * 2.05, Math.sin(a) * 2.05, 0, 0.4, col]); }
@@ -37,6 +50,10 @@ export function createSigns({ scene, kind, lit = null }) {
     group.add(g); all.push(g);
   }
   const e = new THREE.Euler(0, 0, 0, 'YXZ'), way = new THREE.Vector3();
-  return { group, update(cam, t, size) { px.value = size; way.setFromMatrixColumn(cam.matrixWorld, 2); const yaw = Math.atan2(way.x, way.z), pitch = Math.asin(way.y);
-    for (const g of all) { const R = g.userData.R; if (kind === 'b') { g.position.set(R.x, 0, R.z); g.rotation.set(0, yaw, 0); } else { g.position.set(R.x, R.high + (kind === 'a' ? 2.8 : 4.4), R.z); g.position.x -= Math.sin(yaw) * (kind === 'a' ? 3 : 1.5); g.position.z -= Math.cos(yaw) * (kind === 'a' ? 3 : 1.5); e.set(-pitch * 0.8, yaw, 0); g.rotation.copy(e); } g.children.forEach((o) => o.material.uniforms.uT && (o.material.uniforms.uT.value = t)); } } };
+  let was = null; function place(yaw, pitch) { if (was !== null && Math.abs(was - yaw) < 0.02) return; was = yaw; const tx = Math.sin(yaw), tz = Math.cos(yaw), tan = Math.tan(pitch), taken = []; api.bad = {};
+    for (const g of all) { const { R, spots } = g.userData; let best = null; for (let n = 0; n <= 60; n++) { const da = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.05, a = yaw + da, c = Math.cos(a), q = Math.sin(a); let bad = 0; const pts = spots.map(([x, z]) => [R.x + x * c + z * q, R.z - x * q + z * c]); for (const [x, z] of pts) if (wrong(x, z, tx, tz, tan) || taken.some(([u, w]) => Math.hypot(u - x, w - z) < 0.9)) bad++; if (!best || bad < best.bad) best = { bad, a, pts, da }; if (!bad) break; } g.userData.at = best.a; taken.push(...best.pts); api.bad[R.title] = [best.bad, +best.da.toFixed(2)]; } }
+  const api = { group, update(cam, t, size) { px.value = size; way.setFromMatrixColumn(cam.matrixWorld, 2); const yaw = Math.atan2(way.x, way.z), pitch = Math.asin(way.y);
+    if (group.visible && all[0].userData.spots) place(yaw, pitch); for (const o of group.userData.flat ?? []) o.rotation.y = yaw;
+    for (const g of all) { const R = g.userData.R; if (g.userData.spots) { g.position.set(R.x, 0, R.z); g.rotation.set(0, g.userData.at ?? yaw, 0); } else { g.position.set(R.x, R.high + (kind === 'a' ? 2.8 : 4.4), R.z); g.position.x -= Math.sin(yaw) * (kind === 'a' ? 3 : 1.5); g.position.z -= Math.cos(yaw) * (kind === 'a' ? 3 : 1.5); e.set(-pitch * 0.8, yaw, 0); g.rotation.copy(e); } g.children.forEach((o) => o.material.uniforms.uT && (o.material.uniforms.uT.value = t)); } } };
+  return api;
 }
