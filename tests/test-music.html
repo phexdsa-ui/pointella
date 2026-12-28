@@ -21,6 +21,7 @@
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage, frameErrors } from './test-touch.js';
 import { createMusic, TRACKS, LEAD, MUSIC } from '../src/audio/music.js';
+import { keepFetch } from '../src/res/keep.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const putBack = keepStorage();
@@ -45,7 +46,7 @@ try {
   section('the loops');
   const card = new OfflineAudioContext(2, 1, 44100);
   for (const [id, T] of Object.entries(TRACKS)) {
-    const r = await fetch(`../media/music/${T.file}`), b = r.ok && await card.decodeAudioData(await r.arrayBuffer());
+    const r = await keepFetch(new URL(`../media/music/${T.file}`, import.meta.url).href), b = r.ok && await card.decodeAudioData(await r.arrayBuffer());
     if (!check(`${id}: its file is there and opens`, !!b)) continue;
     const x = b.getChannelData(0), n = Math.round(T.secs * b.sampleRate), at = Math.round(LEAD * b.sampleRate);
     check(`${id}: the file holds the loop and a little more at both ends`, b.duration >= LEAD + T.secs + 0.1, `${b.duration}`);
