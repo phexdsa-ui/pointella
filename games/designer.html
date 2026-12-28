@@ -60,6 +60,7 @@ import { createOrbit } from '../src/engine/orbit.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 import { cardLine, createLift, createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dotIcon, drawIcon } from '../games/lms/icons.js';
 
@@ -346,6 +347,7 @@ state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 
 dressKeys(document); setMove('block'); setTab(state.tab);
 engine.start();
 show(CAST.includes(q.get('who')) ? q.get('who') : 'punk-man');
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>

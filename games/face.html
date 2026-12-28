@@ -52,6 +52,7 @@ import { createStage } from '../src/engine/stage.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 import { createTools, disc, tile } from '../ui/workshop.js';
 import { dotIcon, drawIcon } from './lms/icons.js';
 import { canDress } from '../src/chars/gear/gear.js';
@@ -350,6 +351,7 @@ Object.defineProperty(state, 'rig', { get: () => c?.tex.face ?? null }); Object.
 dressKeys(document); setTab(state.tab); if (q.get('try')) { setSheet('shelf'); setTry(q.get('try')); } showKeys();
 engine.start();
 show(RIGGED[q.get('who')]?.tune ? q.get('who') : 'mechanic');
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>
