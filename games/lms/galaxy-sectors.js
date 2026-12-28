@@ -1,0 +1,57 @@
+// The galaxy as a tactical map: which piece of it belongs to which sector (docs/galaxy-designer.md, "Tactical"). No page and no drawing in here.
+//
+//   wholeMap(gal, shape)        the whole galaxy: a sector for each of the 13 regions (REGIONS, galaxy-shape.js)
+//   areaMap(gal, shape, id)     one region from near: its own sectors A, B, C ... an island has seven
+//     both give { mid: [x, y], rings, spokes, step, cells, sectors }
+//       cells     rings x spokes numbers, from the middle out: the sector's place in the list, or -1 where nothing is
+//       sectors   { id, code, name, kind, k, ids, special, at }   ids: its systems; at: where its letter stands
+//   sectorAt(map, [x, y])       the sector there, or -1
+//
+// A map is cut like a dartboard: rings round its middle and spokes. Borders run along those, so they are arcs and rays with steps in them,
+// and a system always counts to the piece it lies in. Everything follows from where the systems are: a galaxy shaped by hand has its map too.
+import { REGIONS, regionMid, regionName, regionOf } from './galaxy-shape.js';
+
+const TAU = Math.PI * 2, LETTER = 'MRAL';   // the teams' letters, as in a system's number (places.js)
+const PARTS = { island: [3, 4], core: [2, 3], front: [2, 3], wild: [0, 3] };   // how many sectors lie inside, how many round them
+export const codeOf = (r) => (r.kind === 'core' ? 'C' : r.kind === 'front' ? LETTER[r.k] + LETTER[(r.k + 1) % 4] : LETTER[r.k] + (r.kind === 'wild' ? 'W' : ''));
+
+const polar = (map, [x, y]) => { const u = x - map.mid[0], v = y - map.mid[1], a = Math.atan2(v, u) / TAU; return [Math.floor(Math.hypot(u, v) / map.step), Math.floor((a - Math.floor(a)) * map.spokes) % map.spokes]; };
+export const middleOf = (map, ring, spoke) => { const r = (ring + 0.5) * map.step, a = (spoke + 0.5) / map.spokes * TAU; return [map.mid[0] + Math.cos(a) * r, map.mid[1] + Math.sin(a) * r]; };
+export function sectorAt(map, p) { const [r, s] = polar(map, p); return r < map.rings ? map.cells[r * map.spokes + s] : -1; }
+
+// single teeth and holes go, unless a system lies in them
+function calm(map, fixed) {
+  const { rings, spokes, cells } = map, get = (r, s) => (r < 0 ? cells[(s + spokes / 2) % spokes] : r >= rings ? -1 : cells[r * spokes + (s + spokes) % spokes]);
+  for (let turn = 0; turn < 3; turn++) for (let r = 0; r < rings; r++) for (let s = 0; s < spokes; s++) { const i = r * spokes + s; if (fixed[i]) continue; const by = [get(r - 1, s), get(r + 1, s), get(r, s - 1), get(r, s + 1)], most = by.find((v) => by.filter((w) => w === v).length >= 3); if (most !== undefined) cells[i] = most; }
+}
+// a notch in an edge, up to three pieces wide with the same sector on both sides, is filled: edges stay long arcs
+function close(map) { const { rings, spokes, cells } = map, was = cells.slice(); for (let r = 2; r < rings; r++) for (let s = 0; s < spokes; s++) { if (was[r * spokes + s] >= 0) continue; const see = (d) => { for (let k = 1; k <= 3; k++) { const v = was[r * spokes + (s + d * k + spokes) % spokes]; if (v >= 0) return [v, k]; } return [-1, 9]; }, [a, i] = see(-1), [b, j] = see(1); if (a >= 0 && a === b && i + j <= 4) cells[r * spokes + s] = a; } }
+function finish(map, gal, list) {
+  const { rings, spokes, cells } = map; for (const s of list) { const i = sectorAt(map, [s.x, s.y]); if (i >= 0) { map.sectors[i].ids.push(s.id); if (s.special || s.prize) map.sectors[i].special++; } }
+  map.sectors.forEach((o, k) => { let x = 0, y = 0, n = 0; const own = []; for (let r = 0; r < rings; r++) for (let s = 0; s < spokes; s++) if (cells[r * spokes + s] === k) { const p = middleOf(map, r, s), w = r + 0.5; own.push(p); x += p[0] * w; y += p[1] * w; n += w; } if (!n) return; const free = (p) => Math.min(map.step * 1.6, ...o.ids.map((id) => Math.hypot(gal.systems[id].x - p[0], gal.systems[id].y - p[1]))), cost = (p) => Math.hypot(p[0] - x / n, p[1] - y / n) - (map.step < 0.05 ? free(p) * 1.5 : 0); o.at = own.reduce((b, p) => (cost(p) < cost(b) ? p : b)); }); // near the middle of the sector, and from near off the stars
+  return map;
+}
+const live = (gal) => gal.systems.filter((s) => s.own == null);   // a Wing's own hall is no place of the map
+
+export function wholeMap(gal, shape = null) {
+  const map = { mid: [0, 0], rings: 18, spokes: 60, step: 0.06, cells: null, sectors: REGIONS.map((r) => ({ ...r, code: codeOf(r), name: regionName(r.id, shape), ids: [], special: 0, at: regionMid(r.id, shape) })) }, S = live(gal), of = Object.fromEntries(REGIONS.map((r, i) => [r.id, i])), who = S.map((s) => of[regionOf(s)]);
+  const { rings, spokes } = map, cells = map.cells = new Int8Array(rings * spokes).fill(-1), fixed = new Uint8Array(cells.length), votes = new Map();
+  S.forEach((s, i) => { const [r, a] = polar(map, [s.x, s.y]); if (r >= rings) return; const c = r * spokes + a, v = votes.get(c) ?? votes.set(c, new Map()).get(c); v.set(who[i], (v.get(who[i]) ?? 0) + 1); });
+  for (let r = 0; r < rings; r++) for (let a = 0; a < spokes; a++) {
+    const c = r * spokes + a, v = votes.get(c); if (v) { fixed[c] = 1; cells[c] = [...v].reduce((b, o) => (o[1] > b[1] ? o : b))[0]; continue; }
+    const [x, y] = middleOf(map, r, a); let best = 0.085 ** 2, k = -1; for (let i = 0; i < S.length; i++) { const d = (S[i].x - x) ** 2 + (S[i].y - y) ** 2; if (d < best) { best = d; k = who[i]; } } cells[c] = k;
+  }
+  close(map); calm(map, fixed); return finish(map, gal, S);
+}
+
+export function areaMap(gal, shape, id) {
+  const region = REGIONS.find((r) => r.id === id), S = live(gal).filter((s) => regionOf(s) === id), mid = regionMid(id, shape), far = S.map((s) => Math.hypot(s.x - mid[0], s.y - mid[1])), R = Math.max(0.03, ...far), rings = 14, spokes = 48, step = R * 1.12 / 12;
+  const map = { mid, rings, spokes, step, cells: new Int8Array(rings * spokes).fill(-1), sectors: [], all: S.map((s) => s.id) }, [inside, round] = PARTS[region.kind], sorted = [...far].sort((a, b) => a - b), split = inside ? Math.max(3, Math.round(sorted[Math.floor(S.length * inside / (inside + round))] / step)) : 0;
+  // every ring of sectors is cut where each piece gets as many systems as the next one, from the side that looks to the galaxy's middle on
+  const from = Math.atan2(-mid[1], -mid[0]) || 0, cuts = (list, n) => { const a = list.map((s) => { const x = (Math.atan2(s.y - mid[1], s.x - mid[0]) - from) / TAU; return (x - Math.floor(x)) * spokes; }).sort((p, q) => p - q), out = [0]; for (let i = 1; i < n; i++) out.push(Math.max(out[i - 1] + 3, Math.min(spokes - 3 * (n - i), Math.round(((a[Math.floor(a.length * i / n) - 1] ?? i / n * spokes) + (a[Math.floor(a.length * i / n)] ?? i / n * spokes)) / 2)))); return out; };
+  const near = S.filter((_, i) => far[i] < split * step), out = S.filter((_, i) => far[i] >= split * step), A = inside ? cuts(near, inside) : [], B = cuts(out, round), start = Math.round((from / TAU) * spokes), part = (list, a) => { let k = 0; while (k + 1 < list.length && a >= list[k + 1]) k++; return k; };
+  for (let i = 0; i < inside + round; i++) map.sectors.push({ id: `${id}.${i}`, code: String.fromCharCode(65 + i), name: `Sector ${String.fromCharCode(65 + i)}`, kind: region.kind, k: region.k, ids: [], special: 0, at: mid });
+  const reach = Math.max(step * 1.9, R * 0.2), fixed = new Uint8Array(map.cells.length); for (const s of S) { const [r, a] = polar(map, [s.x, s.y]); if (r < rings) fixed[r * spokes + a] = 1; }
+  for (let r = 0; r < rings; r++) for (let a = 0; a < spokes; a++) { const c = r * spokes + a, [x, y] = middleOf(map, r, a); if (!fixed[c] && r >= 2 && !S.some((s) => Math.hypot(s.x - x, s.y - y) < reach)) continue; const t = ((a - start) % spokes + spokes) % spokes, o = part(B, t), edge = split + (inside && round > 2 ? [0, 1, 0, -1][o % 4] : 0); map.cells[c] = inside && r < edge ? part(A, t) : inside + o; }
+  close(map); calm(map, fixed); return finish(map, gal, S);
+}
