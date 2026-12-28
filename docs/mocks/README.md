@@ -98,6 +98,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 - [start-screen.jpg](lms/start-screen.jpg): the start screen of 2026-12-23 as built (a screenshot): Chill,
   Breach, How to play, and Play going into the galaxy;
+- [google-account.jpg](lms/google-account.jpg): the account page of 2026-12-28, A (players as cards: Phex's pick, built) and B (one
+  large key) ([../lms/google.md](../lms/google.md)).
 - [motherships.jpg](lms/motherships.jpg): lit dot spheres per team look,
   Frost shield, Ember beaten.
 - [fleets.jpg](lms/fleets.jpg): Darts / Lances / Wards and their effects;

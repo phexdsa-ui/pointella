@@ -118,7 +118,7 @@ try {
   check('deleted with a second tap', await until(() => vis(q('.pp-mail')) && !item('While you were away'), 3000));
 
   section('delete my data');
-  await tap(q('[data-tab="you"]')); check('what is kept is told', /On the game's server/.test(q('.pp-you').textContent));
+  await tap(q('[data-tab="you"]')); check('what is kept is told', /On the game's server/.test(q('.pp-more').textContent));
   await tap(q('.pp-erase')); await wait(80); check('a second tap is needed', gx.people.has(token));
   await tap(q('.pp-erase'));
   check('gone from the server and the phone', await until(() => !gx.people.has(token) && gx.wings.of(token) === null && w.localStorage.getItem(KEY) !== token, 5000));

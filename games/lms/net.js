@@ -59,7 +59,8 @@
 //   net.google(m)       signing in with Google (docs/lms/google.md): { do: 'start', ticket } | { do: 'code', code } | { do: 'take' } |
 //                       { do: 'off' }; onGoogle({ waiting }) the browser's page has a number to type, onGoogle({ found: { name, no },
 //                       saved }) that account plays as somebody else. 'take' ends in onRecovered, as a code does
-//   onWho(who, google)  at every connection: who = { name, no, code, google } as the server knows you, null: not yet; google: it has the sign-in
+//   onWho(who, google)  at every connection: who = { id, name, no, code, google } as the server knows you, null: not yet; google: it has the sign-in
+//   net.players()       the other players of this phone (players.js); net.play(id) plays as one of them, then onRecovered; net.forget(id)
 //   net.others()        a new key for this phone, every other one is signed out; then onRecovered(name, true)
 //   net.people(m)       friends and the blacklist (docs/lms/friends.md): {} asks for the page, else { do, who, ... };
 //                       onPeople(state), onPerson({ who, person }); net.whos: Map(pid -> public id) of the people in your match
@@ -80,6 +81,7 @@
 // once what the rules would say, and what is allowed goes to the server.
 
 import { createGame } from './rules.js';
+import { createPlayers } from './players.js';
 import { COMMANDS, VERSION, createReplica } from './sync.js';
 import { buildGalaxy } from './galaxy.js';
 
@@ -102,6 +104,12 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   let ws = null, closed = false, rep = null, match = null, asked = false, startsAt = null;
   const say = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
   const token = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  let disk = null; try { disk = localStorage; } catch { /* private mode */ }
+  const players = createPlayers(new URL(url).host, disk);
+  // from now on this phone plays with this key
+  function become(key, name, others = false) {
+    net.close(); try { localStorage.setItem(KEY, key); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(name, others);
+  }
   const NEXT = `${KEY}.next`;   // a new key the server gave, until it is the one in use
   const next = () => { try { return localStorage.getItem(NEXT); } catch { return null; } };
 
@@ -144,7 +152,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
 
   const on = {
     newkey(m) { try { localStorage.setItem(NEXT, m.token); } catch { /* private mode: it stays with the old one */ } say({ t: 'keyed', ok: next() === m.token }); },
-    me(m) { onMe(m); },
+    me(m) { if (m.kept) players.note(m, token()); onMe(m); },
     code(m) { onCode(m.code); },
     google: (m) => onGoogle(m),
     people: (m) => onPeople(m),
@@ -152,9 +160,13 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     mail: (m) => onMail(m),
     calendar: (m) => onCalendar(m),
     mailed: (m) => onMailed(m.to),
-    erased() { net.close(); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
-    recovered(m) { net.close(); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(m.name, !!m.others); },
-    welcome(m) { onWho(m.who ?? null, m.google === true); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ } },
+    erased() { net.close(); players.gone(token()); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
+    recovered(m) { become(m.token, m.name, !!m.others); },
+    welcome(m) {
+      const back = m.who === undefined ? null : players.arrived(m.who, m.token);
+      if (back?.token) { become(back.token, back.name); onSay('That player was signed out here: sign in with Google again'); return; }
+      onWho(m.who ?? null, m.google === true); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ }
+    },
     start: begin,
     copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
     want(m) {
@@ -241,6 +253,9 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     calendar(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'calendar' }); return up; },
     erase() { const up = ws?.readyState === 1; say({ t: 'erase', sure: true }); return up; },
     google(m) { const up = ws?.readyState === 1; say({ ...m, t: 'google' }); return up; },
+    players: () => players.others(token()),
+    play(id) { const key = players.pick(id, token()), p = key && players.others(token()).find((x) => x.id === id); if (p) become(key, p.name); return !!p; },
+    forget(id) { players.forget(id); },
     others() { const up = ws?.readyState === 1; say({ t: 'others' }); return up; },
     newCode() { say({ t: 'code' }); },
     recover(code) { const up = ws?.readyState === 1; say({ t: 'recover', code }); return up; },
