@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../ui/workshop.css">
 <style>
 /* The Galaxy designer (docs/galaxy-designer.md): a workshop (ui/workshop.css). Here only words to write, ideas and findings. */
-#kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); } #looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } #looks .tile { width: auto; height: 104px; } #looks .tile canvas { width: 66px; height: 66px; } #looks .tile em { display: none; }
+#kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); } #looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } #looks .tile { width: auto; height: 104px; } #looks .tile canvas { width: 66px; height: 66px; } #looks .tile em { display: none; }
 #stage::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(rgba(5, 7, 15, .85), transparent 84px), linear-gradient(0deg, rgba(5, 7, 15, .9) 60px, transparent 150px); } .vw.open #stage::after { background: linear-gradient(rgba(5, 7, 15, .85), transparent 84px), linear-gradient(0deg, rgba(5, 7, 15, .9), transparent 70px); } /* words and discs stay readable over bright stars */
 .field { box-sizing: border-box; width: 100%; border: 1.5px solid var(--rim-strong); border-radius: 16px; background: var(--night-700); color: var(--ink); font: 400 16px/1.4 var(--font-text); padding: 9px 13px; outline: none; user-select: text; -webkit-user-select: text; }
 .field:focus { border-color: var(--dot); box-shadow: var(--glow-dot); } .field::placeholder { color: var(--ink-muted); } textarea.field { resize: none; height: 104px; }
@@ -20,6 +20,8 @@
 .find i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mood-amber); box-shadow: 0 0 8px var(--mood-amber); } .find.wrong i { background: var(--mood-coral); box-shadow: 0 0 8px var(--mood-coral); } .find.good i { background: var(--mood-mint); box-shadow: 0 0 8px var(--mood-mint); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #check b { position: absolute; top: -5px; right: -5px; min-width: 22px; height: 22px; border-radius: 11px; box-sizing: border-box; padding: 0 5px; font: 500 13px/22px var(--font-text); background: var(--mood-amber); color: var(--on-dot); } #check b.wrong { background: var(--mood-coral); }
+#deck { position: absolute; right: max(10px, var(--in-r)); top: calc(max(10px, var(--in-t)) + 60px); width: 104px; height: 104px; z-index: 2; border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1.5px solid var(--rim); cursor: pointer; touch-action: manipulation; padding: 0; } #deck canvas { width: 100%; height: 100%; display: block; } .vw.ringed #deck { display: none; }
+@media (orientation: landscape) and (max-height: 560px) { #deck { width: 84px; height: 84px; } }
 #idea { max-height: 30vh; overflow-y: auto; scrollbar-width: none; }
 @media (orientation: portrait) and (max-height: 640px) { #looks .tile { height: 78px; } #looks .tile canvas { width: 48px; height: 48px; margin-top: 2px; } }
 @media (orientation: landscape) and (max-height: 560px) { .vw.ringed #stage::after { background: linear-gradient(rgba(5, 7, 15, .85), transparent 64px); } #finds, #idea { max-height: none; } #sheet { overflow-y: auto; } textarea.field { height: 84px; } }
@@ -33,6 +35,7 @@
   <div class="vw-stage" id="stage">
     <canvas id="view"></canvas><canvas id="marks"></canvas>
     <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
+    <button id="deck" type="button" aria-label="Small map: tap a region to go there" hidden><canvas></canvas></button>
     <div id="tip" aria-live="polite"></div>
     <div class="cards" id="left" data-part="plan" role="group" aria-label="Regions, left"></div><div class="cards" id="right" data-part="plan" role="group" aria-label="Regions, right"></div>
     <div id="ring" class="pt-ring" role="group" aria-label="Tools for what is in hand" hidden></div>
@@ -55,7 +58,7 @@
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&style=dots|real|neon&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
+// The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&style=dots|real|neon|tact&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
 // tests read window.__galaxy. A changed galaxy is kept on this device under its seed until Reset. The players' galaxy is not touched.
 import * as THREE from 'three';
 import { LAYOUT, LAYOUTS, SPECIALS, STARS, buildGalaxy } from './lms/galaxy.js';
@@ -64,6 +67,8 @@ import { sectorCodes } from './lms/places.js';
 import { VOID, VOID_LIMITS, addThing, changeThing, removeThing, thingsOf } from './lms/galaxy-void.js';
 import { createSky, UNIT } from './galaxy-designer/scene.js';
 import { STYLES, createDeep } from './galaxy-designer/deep.js';
+import { createTactical, coloursOf } from './galaxy-designer/tactical.js';
+import { middleOf, sectorAt } from './lms/galaxy-sectors.js';
 import { mapPicture, stylePicture, systemPicture, voidPicture } from './galaxy-designer/pictures.js';
 import { open as openFile, slug, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
@@ -74,7 +79,8 @@ import { BRAND } from '../ui/brand.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), C = BRAND.color;
 const KEEP = 'pointella.galaxy-designer', TABS = ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu'], SEEDS = [1, 2, 3, 4, 5, 6, 7, 8], REACH = 26, FAR = 0.3; // REACH: px round a system that take a tap; FAR: how far from the next system a new one may lie
-const state = window.__galaxy = { seed: 0, base: null, shape: null, gal: null, file: null, ready: false, tab: 'map', sel: -1, region: null, thing: -1, ring: null, mode: null, all: true, kind: 'star', swap: false, finds: [], find: -1, ideas: [], idea: 0, trial: null, wish: '', saved: null, frames: 0 };
+const war = createTactical();
+const state = window.__galaxy = { seed: 0, base: null, shape: null, gal: null, file: null, ready: false, tab: 'map', sel: -1, region: null, thing: -1, ring: null, mode: null, all: true, area: null, part: -1, war, kind: 'star', swap: false, finds: [], find: -1, ideas: [], idea: 0, trial: null, wish: '', saved: null, frames: 0 };
 const WHOLE = { x: 0, y: 0.06, yaw: 0, pitch: 1.05 }, view = state.view = { ...WHOLE, dist: 30 }; let goal = null; // the point of the galaxy in the middle, how far off, how it is turned and tilted
 
 // ---- the picture
@@ -90,8 +96,26 @@ const toScreen = ([x, y]) => { v3.set(x * UNIT, 0, y * UNIT).project(cam); retur
 const toMap = (x, y) => { ray.setFromCamera(new THREE.Vector2(x / engine.width * 2 - 1, 1 - y / engine.height * 2), cam); return ray.ray.intersectPlane(ground, v3) ? [v3.x / UNIT, v3.z / UNIT] : null; };
 const at = (id) => { const s = state.gal.systems[id]; return [s.x, s.y]; };
 function fly(to, now = false) { goal = { ...view, ...to }; state.atWhole = false; if (now || still) { Object.assign(view, goal); goal = null; aim(); } }
-function whole(now = false) { fly({ ...WHOLE, dist: fitDist(engine.width > engine.height ? 0.95 : 1.02) }, now); state.atWhole = true; }
+function whole(now = false) { if (state.area) setArea(null); fly({ ...WHOLE, dist: fitDist((engine.width > engine.height ? 0.95 : 1.02) * (tactical() ? 1.09 : 1)) }, now); state.atWhole = true; }
 function flyTo(ids, room = 1.5) { const p = ids.map(at), xs = p.map((o) => o[0]), ys = p.map((o) => o[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, r = Math.max(0.06, ...p.map((o) => Math.hypot(o[0] - x, o[1] - y))); fly({ x, y, dist: fitDist(r * room) }); }
+
+// ---- the tactical map: the whole galaxy in sectors, and one region from near with sectors of its own (galaxy-sectors.js)
+const areaRoom = (id) => Math.max(...state.gal.systems.filter((s) => s.own == null && G.regionOf(s) === id).map((s) => Math.hypot(s.x - G.regionMid(id, state.shape)[0], s.y - G.regionMid(id, state.shape)[1])));
+function setArea(id) { state.area = id; state.part = -1; if (tactical()) { war.show(state.gal, state.shape, id); war.light(-1); } showKeys(); }
+function goArea(id) { if (!id) { drop(); return whole(); } if (state.ring || state.sel >= 0) drop(); setArea(id); const [x, y] = G.regionMid(id, state.shape); fly({ x, y: y + areaRoom(id) * 0.12, pitch: 0.98, dist: fitDist(areaRoom(id) * 1.42) }); state.areaDist = goal?.dist ?? view.dist; showDeck(); tip(); }
+function tapSector(p, id) { // id: the system under the finger, or -1
+  if (!state.area) { const i = p ? sectorAt(war.whole, p) : -1; return i < 0 ? drop() : goArea(war.whole.sectors[i].id); }
+  if (id >= 0 && G.regionOf(state.gal.systems[id]) === state.area) return hold(id);
+  const i = p ? sectorAt(war.area, p) : -1; if (i >= 0) { const next = state.part === i ? -1 : i; drop(); state.part = next; war.light(next); return tip(); }
+  const other = p ? sectorAt(war.whole, p) : -1; if (other >= 0 && war.whole.sectors[other].id !== state.area) return goArea(war.whole.sectors[other].id); if (other < 0) goArea(null);
+}
+const partWords = () => { const o = war.area.sectors[state.part], S = o.ids.map((i) => state.gal.systems[i]), n = {}; for (const s of S) if (s.special) n[SPECIALS[s.special].name.toLowerCase()] = (n[SPECIALS[s.special].name.toLowerCase()] ?? 0) + 1; const prize = S.filter((s) => s.prize).length, home = S.find((s) => s.home != null), all = [...Object.entries(n).map(([k, v]) => (v > 1 ? `${v} x ${k}` : k)), prize ? `${prize} to win` : null, home ? `the home ${home.name}` : null].filter(Boolean); return `${o.name}: ${S.length} ${S.length === 1 ? 'system' : 'systems'}${all.length ? `, ${all.join(', ')}` : ''}`; };
+
+// the small map at the top right: all regions, the one you are in lit; a tap goes there
+const deck = $('deck').firstChild; const showDeck = () => { $('deck').hidden = !tactical() || state.tab !== 'map' || !!state.mode; };
+function drawDeck() { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1), M = war.whole; if (!w || !M) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 1.2; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
+  for (let r = 0; r < M.rings; r++) for (let a = r % 2; a < M.spokes; a += r < 5 ? 5 : r < 10 ? 3 : 2) { const o = M.sectors[M.cells[r * M.spokes + a]]; if (!o) continue; const [x, y] = middleOf(M, r, a), on = !state.area || o.id === state.area; g.globalAlpha = on ? 1 : 0.38; g.fillStyle = coloursOf(o)[(r + a) % 2]; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + y * s, on && state.area ? 1.9 : 1.4, 0, 7); g.fill(); } g.globalAlpha = 1; }
+$('deck').onclick = (e) => { if (!state.ready || !war.whole) return; const L = G.REGIONS.map((r) => r.id); if (!e.detail && !e.clientX) return goArea(L[(L.indexOf(state.area) + 1) % L.length]); const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 1.2, i = sectorAt(war.whole, [(e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s]), id = i < 0 ? null : war.whole.sectors[i].id; goArea(id === state.area ? null : id); };
 
 // ---- the galaxy as it stands
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } };
@@ -99,13 +123,13 @@ const undos = [], MAXUNDO = 60, titleOf = () => state.file?.title || `Galaxy ${s
 const blank = () => { const e = G.emptyShape(); return same(state.shape, e) && titleOf() === `Galaxy ${state.seed}` && !state.file?.story; };
 const fileNow = () => wrap('galaxy', state.shape, { id: state.file?.id ?? slug(titleOf()), title: titleOf(), story: state.file?.story ?? '', base: { seed: state.seed, layout: LAYOUT } }, state.file ?? undefined);
 function keep() { const all = kept(); if (blank()) delete all[state.seed]; else all[state.seed] = fileNow(); try { localStorage.setItem(KEEP, JSON.stringify(all)); } catch { tip('This device keeps nothing for the page: use Save', true); } }
-const things = (shape = state.shape) => thingsOf(state.base, shape), picture = (gal, shape) => { sky.show(gal, shape); deep.show(gal, shape, things(shape)); };
+const things = (shape = state.shape) => thingsOf(state.base, shape), picture = (gal, shape) => { sky.show(gal, shape); deep.show(gal, shape, things(shape)); if (tactical()) war.show(gal, shape, state.area); }, tactical = () => state.style === 'tact';
 const snap = () => ({ shape: state.shape, file: state.file });
 function remember(was = snap()) { undos.push({ ...was, seed: state.seed }); if (undos.length > MAXUNDO) undos.shift(); }
 function setShape(shape, { live = false } = {}) { state.shape = shape; state.gal = G.shapeGalaxy(state.base, shape); if (state.sel >= state.gal.systems.length) { state.sel = -1; state.ring = null; } if (state.thing >= things(shape).length) { state.thing = -1; state.ring = null; } picture(state.gal, shape); if (live) return; state.codes = null; state.finds = G.checkGalaxy(state.base, shape, state.gal); state.find = -1; keep(); glow(); showAll(); }
 function edit(shape, word = null) { if (same(shape, state.shape)) return false; remember(); setShape(shape); if (word) tip(word); return true; }
 function show(seed, file = null) {
-  state.seed = seed; state.base = buildGalaxy(seed); if (sky) { scene.remove(sky.root, deep.root, deep.sky); deep.dispose(); } sky = state.sky = createSky(engine, state.base); deep = state.deep = createDeep(engine, state.base); deep.style(state.style); scene.add(deep.sky, deep.root, sky.root); if (engine.height) { sky.size(engine.height * engine.pixels); deep.size(engine.height * engine.pixels); }
+  state.seed = seed; state.base = buildGalaxy(seed); if (sky) { scene.remove(sky.root, deep.root, deep.sky); deep.dispose(); } sky = state.sky = createSky(engine, state.base); deep = state.deep = createDeep(engine, state.base); deep.style(state.style); scene.add(deep.sky, deep.root, war.root, sky.root); state.area = null; state.part = -1; if (engine.height) { sky.size(engine.height * engine.pixels); deep.size(engine.height * engine.pixels); }
   const got = file ?? kept()[seed], r = got ? openFile(got, 'galaxy') : null; state.file = r && !r.error ? r.file : null; state.sel = -1; state.region = null; state.thing = -1; state.ring = state.mode = null; setShape((r && !r.error && G.tidyShape(r.content, state.base)) || G.emptyShape()); whole(true);
 }
 const four = (id) => state.all && !!G.twins(state.base, state.shape, id), sides = (id) => (four(id) && id ? ' on all four sides' : '');
@@ -119,7 +143,7 @@ const nextTo = ([x, y]) => state.gal.systems.reduce((b, s) => { if (s.own != nul
 const span = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
 const bounds = () => { view.dist = Math.max(state.style === 'dots' ? 1.1 : 0.34, Math.min(MOST(), view.dist)); view.pitch = Math.max(state.style === 'dots' ? 0.35 : 0.16, Math.min(1.55, view.pitch)); view.x = Math.max(-1.2, Math.min(1.2, view.x)); view.y = Math.max(-1.2, Math.min(1.2, view.y)); };
 function hang(from, x, y) { aim(); const to = toMap(x, y); if (from && to) { view.x += from[0] - to[0]; view.y += from[1] - to[1]; } bounds(); aim(); } // what was under the finger stays there
-function zoomAt(k, x, y) { const p = toMap(x, y); goal = null; state.atWhole = false; view.dist *= k; bounds(); hang(p, x, y); }
+function zoomAt(k, x, y) { const p = toMap(x, y); goal = null; state.atWhole = false; view.dist *= k; bounds(); hang(p, x, y); if (state.area && view.dist > state.areaDist * 1.8) setArea(null); }
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.ready) return; const [x, y] = here(e); fingers.set(e.pointerId, [x, y]); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } goal = null;
   if (fingers.size > 1) { if (hand?.was) setShape(hand.was.shape); hand = { two: span(), moved: true }; return; }
@@ -129,7 +153,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!fingers.has(e.pointerId) || !hand) return; const [x, y] = here(e), last = fingers.get(e.pointerId); fingers.set(e.pointerId, [x, y]);
-  if (hand.two) { if (fingers.size < 2) return; const s = span(), w = hand.two; if (state.tab !== 'plan') { let a = s.a - w.a; a -= Math.round(a / Math.PI / 2) * Math.PI * 2; const p = toMap(w.x, w.y); view.yaw += a; view.dist *= w.d / Math.max(1, s.d); view.pitch += (s.y - w.y) * 0.004; state.atWhole = false; bounds(); hang(p, s.x, s.y); } hand.two = s; return; }
+  if (hand.two) { if (fingers.size < 2) return; const s = span(), w = hand.two; if (state.tab !== 'plan') { let a = s.a - w.a; a -= Math.round(a / Math.PI / 2) * Math.PI * 2; const p = toMap(w.x, w.y); view.yaw += a; view.dist *= w.d / Math.max(1, s.d); view.pitch += (s.y - w.y) * 0.004; state.atWhole = false; bounds(); hang(p, s.x, s.y); if (state.area && view.dist > state.areaDist * 1.8) setArea(null); } hand.two = s; return; }
   if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) < 6) return; if (!hand.moved) { hand.moved = true; if (hand.carry) hand.was = snap(); }
   if (state.tab === 'plan') return; const p = toMap(x, y); if (!p) return;
   if (hand.line) { const l = hand.line.at(-1); if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.008) hand.line.push(p); }
@@ -149,16 +173,16 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (state.ready &&
 function tapAt(x, y) {
   if (state.tab === 'plan') { const p = toMap(x, y), n = p && nextTo(p); if (n && n.d < 0.08) holdRegion(G.regionOf(state.gal.systems[n.id])); return; }
   const id = nearest(x, y); if (state.mode === 'link') { if (id < 0 || id === state.sel) return setMode(null); return link(id); } if (state.mode === 'grow') return setMode(null);
-  if (state.trial) return; if (id >= 0) return hold(id); const i = thingAt(x, y); if (i >= 0 && !(state.tab === 'add' && state.swap)) holdThing(i); else drop();
+  if (state.trial) return; if (tactical() && state.tab === 'map') return tapSector(toMap(x, y), id); if (id >= 0) return hold(id); const i = tactical() ? -1 : thingAt(x, y); if (i >= 0 && !(state.tab === 'add' && state.swap)) holdThing(i); else drop();
 }
-function hold(id, to = 'tools') { state.sel = id; state.region = null; state.thing = -1; state.ring = to; const stay = state.tab === 'story' || (state.tab === 'add' && state.swap); if (stay) state.ring = null; else if (state.tab !== 'map') return setTab('map', true); glow(); tools.again(); showAll(); tip(); }
-function holdRegion(id) { state.region = id; state.sel = -1; state.ring = 'tools'; setTab('map', true); flyTo(state.gal.systems.filter((s) => G.regionOf(s) === id).map((s) => s.id), 1.7); }
+function hold(id, to = 'tools') { if (tactical() && state.area !== G.regionOf(state.gal.systems[id])) { setArea(G.regionOf(state.gal.systems[id])); state.areaDist = fitDist(areaRoom(state.area) * 1.42); } state.sel = id; state.region = null; state.thing = -1; state.ring = to; const stay = state.tab === 'story' || (state.tab === 'add' && state.swap); if (stay) state.ring = null; else if (state.tab !== 'map') return setTab('map', true); glow(); tools.again(); showAll(); tip(); }
+function holdRegion(id) { if (tactical()) { setArea(id); state.areaDist = fitDist(areaRoom(id) * 1.7); } state.region = id; state.sel = -1; state.ring = 'tools'; setTab('map', true); flyTo(state.gal.systems.filter((s) => G.regionOf(s) === id).map((s) => s.id), 1.7); }
 function holdThing(i) { state.sel = -1; state.region = null; state.thing = i; state.ring = state.tab === 'story' ? null : 'tools'; if (!['map', 'story'].includes(state.tab)) return setTab('map', true); glow(); tools.again(); showAll(); tip(); }
 function drop() { state.sel = -1; state.region = null; state.thing = -1; state.ring = null; glow(); showAll(); tip(); }
 function glow() { const lanes = new Set(); if (state.sel >= 0) for (const j of state.gal.near[state.sel]) lanes.add(`${Math.min(j, state.sel)} ${Math.max(j, state.sel)}`); sky.light({ region: state.region, lanes }); }
 
 // ---- lanes and arms
-function setMode(m) { state.mode = m; if (state.sel >= 0) state.ring = m ? null : 'tools'; tools.again(); showAll(); tip(); }
+function setMode(m) { state.mode = m; if (state.sel >= 0) state.ring = m ? null : 'tools'; tools.again(); showAll(); showDeck(); tip(); }
 function link(id) {
   const on = !state.gal.near[state.sel].includes(id), next = G.laneSwitch(state.base, state.shape, state.sel, id, state.all), why = on && G.laneWhy(state.gal, state.sel, id); if (why) return tip(`No lane there: ${why}`, true);
   const both = four(state.sel) && four(id); edit(next, `${on ? 'A lane joins' : 'No lane any more between'} ${nameOf(state.sel)} and ${nameOf(id)}${both ? ', on all four sides' : ''}`);
@@ -279,7 +303,7 @@ function ended() { state.ideas = []; state.idea = 0; showIdeas(); tip('That was 
 function tip(text = null, bad = false) {
   const one = state.sel >= 0 && nameOf(state.sel), s = state.gal?.systems[state.sel];
   $('tip').textContent = text ?? (!state.ready ? '' : state.mode === 'link' ? `Tap a system to join it with ${one}, or to cut the lane between them` : state.mode === 'grow' ? `Draw a line away from ${one}: new systems come along it` : state.tab === 'add' ? (state.swap && one ? `What ${one} shall be. Tap another system to go on with that one` : state.kind === 'void' ? 'Drag one into the void: it is scenery, no fleet goes there' : 'Drag one onto the galaxy: a new system, or on a system that is there')
-    : state.tab === 'plan' ? 'Tap a region to take it in hand' : state.tab === 'menu' ? 'The players have Galaxy 1 as it was made. What you do here stays on this device' : state.tab !== 'map' ? '' : state.region ? 'Drag it to move it, or use its tools' : state.thing >= 0 ? `${VOID[things()[state.thing].kind].name} in the void${things()[state.thing].story ? '. It has a story' : ''}. Drag it to move it` : s ? `${STARS[s.star].name}, ${LAYOUTS[s.layout].name.toLowerCase()}${s.special ? `, ${SPECIALS[s.special].name.toLowerCase()}` : ''}${s.story ? '. It has a story' : ''}${state.sel ? '. Drag it to move it' : ''}` : 'Tap a system for its tools. Two fingers zoom, turn and tilt');
+    : state.tab === 'plan' ? 'Tap a region to take it in hand' : state.tab === 'menu' ? 'The players have Galaxy 1 as it was made. What you do here stays on this device' : state.tab !== 'map' ? '' : state.region ? 'Drag it to move it, or use its tools' : state.thing >= 0 ? `${VOID[things()[state.thing].kind].name} in the void${things()[state.thing].story ? '. It has a story' : ''}. Drag it to move it` : s ? `${STARS[s.star].name}, ${LAYOUTS[s.layout].name.toLowerCase()}${s.special ? `, ${SPECIALS[s.special].name.toLowerCase()}` : ''}${s.story ? '. It has a story' : ''}${state.sel ? '. Drag it to move it' : ''}` : tactical() ? (state.part >= 0 ? partWords() : state.area ? 'Tap a sector to see what is in it, or a system for its tools' : 'Tap a sector to go in') : 'Tap a system for its tools. Two fingers zoom, turn and tilt');
   $('tip').classList.toggle('bad', bad);
 }
 const disc = (b, word, icon, go) => makeDisc(b, word, icon, () => { if (state.ready) go(); });
@@ -288,18 +312,18 @@ const disc = (b, word, icon, go) => makeDisc(b, word, icon, () => { if (state.re
   $('check').append(document.createElement('b')); }
 function showBar() { const bar = $('bar'), wrong = state.finds.filter((f) => f.how === 'wrong').length, n = state.finds.length; bar.hidden = !['map', 'plan'].includes(state.tab) || !!state.mode; lit($('plan'), state.tab === 'plan'); lit($('four'), state.all); const b = $('check').querySelector('b'); b.hidden = !n; b.textContent = n; b.classList.toggle('wrong', wrong > 0); $('check').setAttribute('aria-label', n ? `Check: ${n} found` : 'Check: all good'); }
 function showKeys() {
-  const home = state.tab === 'map' && !state.mode, c = G.counts(state.base, state.shape); $('undo').disabled = !undos.length; $('reset').disabled = blank(); $('name').textContent = titleOf(); $('sum').textContent = `${c.all} systems${c.added ? `, ${c.added} new` : ''}${c.changed ? `, ${c.changed} changed` : ''}${c.lanes ? `, ${c.lanes} ${c.lanes === 1 ? 'lane' : 'lanes'} changed` : ''}`; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
+  const home = state.tab === 'map' && !state.mode, c = G.counts(state.base, state.shape); $('undo').disabled = !undos.length; $('reset').disabled = blank(); $('name').textContent = state.area ? G.regionName(state.area, state.shape) : titleOf(); if (state.area) $('sum').textContent = `${war.area?.sectors.reduce((n, o) => n + o.ids.length, 0) ?? 0} systems in ${war.area?.sectors.length ?? 0} sectors`; else $('sum').textContent = `${c.all} systems${c.added ? `, ${c.added} new` : ''}${c.changed ? `, ${c.changed} changed` : ''}${c.lanes ? `, ${c.lanes} ${c.lanes === 1 ? 'lane' : 'lanes'} changed` : ''}`; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
   for (const b of $('seeds').children) { const k = +b.dataset.seed; lit(b, k === state.seed); const f = kept()[k]; b.querySelector('b').textContent = f?.title || `Galaxy ${k}`; b.lastChild.textContent = f ? 'changed here' : k === 1 ? 'the players have it' : 'as it was made'; }
 }
 function showAll() { if (!state.gal) return; state.counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, {}])); for (const o of things()) state.counts.void[o.kind] = (state.counts.void[o.kind] ?? 0) + 1; for (const s of state.gal.systems) for (const k of Object.keys(KINDS)) if (s[k]) state.counts[k][s[k]] = (state.counts[k][s[k]] ?? 0) + 1; showBar(); showKeys(); showRing(); showShelf(); if (state.tab === 'story') showStory(); if (state.tab === 'check') showCheck(); if (state.tab === 'ideas') showIdeas(); }
-function setTab(tab, holdOn = false) { // holdOn: what is in hand stays so
+function setTab(tab, holdOn = false) { queueMicrotask(showDeck); // holdOn: what is in hand stays so
   if (document.activeElement?.matches?.('.field')) document.activeElement.blur(); writeIt(); if (tab !== 'plan') closePlan(); if (state.tab === 'ideas' && tab !== 'ideas') back(); state.tab = tab; state.mode = null; state.swap = false; state.find = -1; if (!holdOn) { state.sel = -1; state.region = null; state.thing = -1; state.ring = null; } else if (tab !== 'map') state.ring = null;
   const sheet = ['add', 'story', 'check', 'ideas', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
   engine.fit(); if (tab === 'plan') openPlan(); if (tab === 'add') setKind(state.kind); if (tab === 'menu') pictures(); if (tab === 'ideas' && state.ideas.length) lookAt(); glow(); tools.again(); showAll(); tip();
 }
 $('menu').onclick = () => { if (!state.ready) return; if (state.mode) return setMode(null); if (state.tab === 'map') return setTab('menu'); const held = state.sel >= 0 || state.thing >= 0 || state.region; setTab('map', true); if (held) { state.ring = 'tools'; tools.again(); showRing(); } };
 let shown = 0; function pictures() { if (shown || !$('seeds').children.length) return; shown = 1; let k = 0; const next = () => { const b = $('seeds').children[k++]; if (!b) return; mapPicture(b.firstChild, buildGalaxy(+b.dataset.seed)); setTimeout(next, 30); }; next(); }
-function setStyle(id) { if (id === 'paint') id = 'neon'; /* Neon took its place, 2026-12-28 */ state.style = Object.hasOwn(STYLES, id) ? id : 'dots'; try { localStorage.setItem(LOOKS, state.style); } catch { /* it is the first one again next time */ } deep?.style(state.style); for (const b of $('looks').children) lit(b, b.dataset.style === state.style); }
+function setStyle(id) { if (id === 'paint') id = 'neon'; /* Neon took its place, 2026-12-28 */ state.style = Object.hasOwn(STYLES, id) ? id : 'dots'; try { localStorage.setItem(LOOKS, state.style); } catch { /* it is the first one again next time */ } deep?.style(state.style); sky?.calm(0); state.area = null; state.part = -1; if (state.gal) { if (tactical()) { war.show(state.gal, state.shape, null); state.thing = -1; } showKeys(); } showDeck(); for (const b of $('looks').children) lit(b, b.dataset.style === state.style); }
 for (const [id, S] of Object.entries(STYLES)) { const b = tile('tile', S.name, { style: id }, () => { if (state.ready) setStyle(id); }); stylePicture(b.firstChild, id); $('looks').append(b); }
 { let was = null; try { was = localStorage.getItem(LOOKS); } catch { /* none kept */ } if (q.has('style')) was = q.get('style'); setStyle(was ?? 'dots'); }
 for (const k of SEEDS) $('seeds').append(tile('tile', `Galaxy ${k}`, { seed: k }, () => { if (!state.ready) return; show(k); setTab('map'); }));
@@ -319,7 +343,7 @@ state.take = take;
 function draw(now, gap) {
   if (!state.ready) { engine.three.clear(); return; } const t = now / 1000;
   if (goal) { const k = 1 - Math.exp(-Math.min(100, gap) / 1000 * 7); let far = 0; for (const p of ['x', 'y', 'yaw', 'pitch', 'dist']) { const d = goal[p] - view[p]; view[p] += d * k; far = Math.max(far, Math.abs(d) / (p === 'dist' ? 20 : 1)); } if (far < 0.0008) { Object.assign(view, goal); goal = null; } }
-  aim(); const real = state.style === 'dots' ? 0 : state.style === 'neon' ? 2 : 1; deep.draw(t, cam, [view.x, view.y], view.dist, still); sky.style(real, deep.near, deep.close, deep.floor); sky.draw(t, view.dist, still); engine.draw(); if (state.tab === 'plan') layCards(); drawMarks(now); tools.draw(now, tools.shown ? toScreen(inHand()) : null, { w: engine.width, h: engine.height, away: !!hand?.moved }); state.frames++;
+  aim(); const real = state.style === 'dots' ? 0 : state.style === 'neon' || tactical() ? 2 : 1; if (tactical()) war.draw(still ? 3 : t, gap, still); war.root.visible = tactical(); deep.draw(t, cam, [view.x, view.y], view.dist, still); sky.style(real, deep.near, deep.close, deep.floor); sky.calm(tactical() ? (state.area ? 0.85 : 0.42) : 0); sky.only(war.area?.all ?? null, tactical() && state.area ? 0.93 * war.shown : 0); sky.draw(t, view.dist, still); engine.draw(); if (state.tab === 'plan') layCards(); drawMarks(now); tools.draw(now, tools.shown ? toScreen(inHand()) : null, { w: engine.width, h: engine.height, away: !!hand?.moved }); if (!$('deck').hidden && state.frames % 6 === 0) drawDeck(); state.frames++;
 }
 const inHand = () => (state.region ? G.regionMid(state.region, state.shape) : state.thing >= 0 ? things()[state.thing].at : at(state.sel));
 function drawMarks(now) {
@@ -334,13 +358,21 @@ function drawMarks(now) {
   if (state.over >= 0 && !$('ghost').hidden) ring(where(state.over), 20, 16, C.dot, 2.2);
   marks.globalAlpha = 1; marks.textAlign = 'center'; marks.fillStyle = C.ink; marks.shadowColor = '#000'; marks.shadowBlur = 6;
   if (state.tab === 'plan') { marks.shadowBlur = 0; marks.fillStyle = C['dot-soft']; for (const { id, b, side } of cards) { const p = toScreen(G.regionMid(id, state.shape)); cardLine(dot, $('stage'), b, side, [p], false); } }
+  else if (tactical() && !(state.area && view.dist < Math.min(8, state.areaDist * 0.5))) drawSectors(dot, near);
   else if (near > 700 || view.dist < 14) { marks.font = `400 12px ${BRAND.font.text}`; const taken = [], R = tools.shown ? toScreen(inHand()) : null; for (const s of g.systems) { if (s.own != null) continue; const p = where(s.id); if (R && Math.hypot(p.x - R.x, p.y - R.y) < 165) continue; if (!p.seen || p.x < 0 || p.x > W || p.y < 60 || p.y > H) continue; const w = s.name.length * 3.6 + 4, y = p.y + room * 0.55 + 14; if (taken.some((o) => Math.abs(o[0] - p.x) < o[2] + w && Math.abs(o[1] - y) < 14)) continue; taken.push([p.x, y, w]); marks.globalAlpha = 0.85; marks.fillText(s.story ? `${s.name} ·` : s.name, p.x, y); } }
   else { marks.font = `400 13px ${BRAND.font.display}`; for (const r of G.REGIONS) if (r.kind === 'island' || r.kind === 'core') { const p = toScreen(G.regionMid(r.id, state.shape)); marks.globalAlpha = tools.shown ? 0.25 : 0.8; marks.fillText(G.regionName(r.id, state.shape), p.x, p.y - near * (r.kind === 'core' ? 0.2 : 0.36) * Math.sin(view.pitch)); } }
   marks.globalAlpha = 1; marks.shadowBlur = 0;
 }
+const SPECIAL = { haven: C['mood-coral'], nest: C['mood-coral'], ruin: C['mood-amber'], graveyard: '#c9cfe6', wormhole: C['mood-peri'], comets: C['mood-sky'] };
+function drawSectors(dot, near) { // a letter, how many systems, and a dot for each special place
+  const M = state.area ? war.area : war.whole, W = engine.width, R = tools.shown ? toScreen(inHand()) : null; marks.shadowBlur = 8;
+  M.sectors.forEach((o, i) => { if (!o.ids.length) return; const p = toScreen(o.at); if (!p.seen || p.y < 70 || (R && Math.hypot(p.x - R.x, p.y - R.y) < 175)) return; const small = o.kind === 'wild' && !state.area, big = Math.max(small ? 11 : 15, Math.min(state.area ? 34 : small ? 20 : 40, near * (state.area ? M.step * 2.2 : small ? 0.05 : o.kind === 'front' ? 0.075 : 0.11))), col = coloursOf(o), on = i === state.part && state.area;
+    marks.globalAlpha = 1; marks.font = `400 ${big}px ${BRAND.font.display}`; marks.fillStyle = on ? '#ffffff' : o.kind === 'front' ? C.ink : col[0]; marks.fillText(o.code, p.x, p.y + big * 0.1); const n = Math.max(11, big * 0.46); marks.font = `500 ${n}px ${BRAND.font.text}`; marks.fillStyle = C.ink; if (!small || near > 420) marks.fillText(String(o.ids.length), p.x, p.y + big * 0.1 + n * 1.2);
+    const S = o.ids.map((id) => state.gal.systems[id]).filter((s) => s.special || s.prize); if (small) return; S.forEach((s, k) => { marks.fillStyle = s.prize ? C['mood-amber'] : SPECIAL[s.special] ?? C.ink; dot(p.x + (k - (S.length - 1) / 2) * 7, p.y + big * 0.1 + n * 1.2 + 9, 2.3, 1); }); });
+}
 // tests: where things are on the page
 const onPage = (p) => { const r = canvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
-state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.whereAt = (p) => { aim(); return onPage(toScreen(p)); }; state.lookTo = (x, y, r) => fly({ x, y, dist: fitDist(r) }, true); state.hold = hold; state.holdRegion = holdRegion; state.holdThing = holdThing; state.setStyle = setStyle; state.G = G;
+state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.whereAt = (p) => { aim(); return onPage(toScreen(p)); }; state.lookTo = (x, y, r) => fly({ x, y, dist: fitDist(r) }, true); state.hold = hold; state.holdRegion = holdRegion; state.holdThing = holdThing; state.setStyle = setStyle; state.goArea = goArea; state.jump = () => { if (goal) { Object.assign(view, goal); goal = null; aim(); } }; state.G = G;
 
 dressKeys(document); show(+q.get('seed') >= 1 ? Math.floor(+q.get('seed')) : 1); engine.start(); whole(true); state.ready = true;
 setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'map'); if (G.REGIONS.some((r) => r.id === q.get('region'))) holdRegion(q.get('region')); else if (state.gal.systems[q.get('system')]) { hold(+q.get('system')); flyTo([state.sel], 4); } showAll(); tip();
