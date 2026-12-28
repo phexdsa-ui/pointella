@@ -94,7 +94,7 @@ export function createHall({ scene, people: P, lights, sparks, flashes }) {
     at(t) {
       const walk = t > 4, cutting = clamp((t - 0.5) / 2.6); if (walk) come(t); lay(t); plate.visible = true; sparks.show(t);
       dress(t, { door: t < FALL ? 0.0 : span(t, FALL, FALL + 0.7) * (1 + 1.6 * Math.exp(-(t - FALL) * 1.4)), lamps: 0.75, ids: walk ? Object.keys(ways) : [] }); cut.visible = true; cut.material.uniforms.uK.value = cutting; cut.material.uniforms.uHeat.value = t < FALL ? 1 : 0.25 + Math.exp(-(t - FALL) * 0.6);
-      if (cutting > 0 && cutting < 1) { const p = torch(cutting); list.push({ p, size: 5 + Math.sin(t * 63) * 1.2, k: 0.9 + 0.4 * Math.sin(t * 47), hard: 0.4, colour: [3.4, 2.2, 1.3] }); uLamp.value[13].set(p[0], p[1], p[2] + 2.5); uGlow.value[13].set(1, 0.6, 0.3).multiplyScalar(18 + 7 * Math.sin(t * 51)); }
+      if (cutting > 0 && cutting < 1) { const p = torch(cutting); list.push({ p: [p[0], p[1], p[2] + 3], size: 5 + Math.sin(t * 63) * 1.2, k: 0.9 + 0.4 * Math.sin(t * 47), hard: 0.4, colour: [3.4, 2.2, 1.3] }); uLamp.value[13].set(p[0], p[1], p[2] + 2.5); uGlow.value[13].set(1, 0.6, 0.3).multiplyScalar(18 + 7 * Math.sin(t * 51)); }
       const g = P.who.grimm.home.position.z, bang = t > FALL + 0.6 ? Math.exp(-(t - FALL - 0.6) * 5) : 0; people([0, 6, walk ? g : -40], { key: ['#ffc79a', 1.5 + 1.1 * span(t, 6, 11), 5, 7, 10] });
       const k = span(t, 3.6, 13), z = t < 4 ? mix(-24, -27, t / 4) : mix(-27, -9.5, k), y = mix(3.4, 4.6, k), h = hold(t, 1 + bang * 14);
       return { eye: [mix(-3.5, 2.2, span(t, 0, 13)) + h[0], y + h[1], z], look: [h[0] * 0.5, mix(8, 7.2, k), Math.min(-40, walk ? g : -58)], fov: 40, focus: walk ? Math.max(8, z - g + 6) : 40, film: { ...FILM, light: 0.85 + bang * 0.5 }, faces: { grimm: { mood: 'anger' } } };
@@ -160,12 +160,13 @@ export function createHall({ scene, people: P, lights, sparks, flashes }) {
   };
 
   // ---- Rivet carries the star core out, and the lights go with it
+  const fallen = () => { const s = told.warp(25); [0, 1, 2].forEach((n) => { stage(n, s); const o = P.who[DUELS[n].a].home, h = P.spot(DUELS[n].a, 'Hip'), to = [7.5, -7.5, -6][n]; o.position.x += to - h[0]; o.updateMatrixWorld(true); }); };
   const RUN = 13.5, corePath = (t) => 34 - t * RUN;
   const coreShot = {
     hits: [], enter() { if (!told) tell(); sparks.clear(); },
     at(t) {
       const z = corePath(t) + (t > 3.6 ? 14 : 0); P.put('rivet', { x: 1.2, z, yaw: Math.PI }); P.walk('rivet', 'carry', t * RUN, { fist: 0.1 });
-      const s = told.warp(25); [0, 1, 2].forEach((n) => { stage(n, s); const o = P.who[DUELS[n].a].home, h = P.spot(DUELS[n].a, 'Hip'), to = [7.5, -7.5, -6][n]; o.position.x += to - h[0]; o.updateMatrixWorld(true); }); // the crew lies along the walls; the pirates run ahead
+      fallen(); // the crew lies along the walls; the pirates run ahead
       const away = [['grimm', -3.4, -10], ['echo', 5, -15], ['viktor', -7, -13]]; for (const [id, x, ahead] of away) { P.put(id, { x: x * span(-(z + ahead), 58, 44) + 0, z: z + ahead, yaw: Math.PI }); P.walk(id, 'jog', t * RUN + ahead, { fist: 0.6 }); }
       const L = P.spot('rivet', 'L_Hand'), R = P.spot('rivet', 'R_Hand'), at = [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 + 0.7, (L[2] + R[2]) / 2 - 0.9]; lay(99); sparks.show(t);
       const first = t < 3.6; dress(t, { door: first ? 0.35 : 0.8, lamps: 1.1, dead: first ? 0 : clamp((t - 4) / 3), core: at, ids: first ? ['rivet'] : ['rivet', 'warrior', 'punk-man', 'punk-woman', ...away.map((x) => x[0])] }); cut.visible = true;
@@ -174,5 +175,24 @@ export function createHall({ scene, people: P, lights, sparks, flashes }) {
       return { eye: [3 + hd[0], 3.2 + hd[1], 10 - (t - 3.6) * 0.8], look: [0, 6.2, -40], fov: 40, focus: 60, film: FILM, faces: { warrior: { mood: 'sadness', pain: 1 } } };
     },
   };
-  return { root, chapters: { knock, grimm, fight, core: coreShot }, flash(cam) { uAlong.value = Math.abs(cam.getWorldDirection(ahead).z) ** 4; flashes.show(list, cam); }, show(on) { root.visible = on; if (!on) P.show([]); }, HOLE, END };
+
+  // ---- only in the trailer (trailer.js): the corridor on a quiet night, the same corridor afterwards, the core alone in the dark
+  const watch = {
+    hits: [], enter() { sparks.clear(); },
+    at(t) { const z = -14 - t * 3.4; P.put('punk-woman', { x: 1.5, z, yaw: Math.PI }); P.walk('punk-woman', 'stroll', t * 3.4, { fist: 0.2, turns: { Head: [[0, 1, 0, 0.35 * span(t, 2.6, 3.6)]] } }); lay(0); cut.visible = false;
+      dress(t, { alarm: 0, lamps: 1.5, ids: ['punk-woman'] }); people([1.5, 6, z], { key: ['#ffd0a4', 2.6, 5, 9, 4], red: ['#ff9a4c', 1.4, -9, 4, 0], blue: ['#4a62ff', 0.7, 7, 2, 6], back: ['#ffb070', 1.6, -2, 7, -11] }); const hd = hold(t, 0.8);
+      return { eye: [-3 + hd[0], 2.6 + hd[1], 6 - t * 1.6], look: [0.6, 5.4, -40], fov: 34, focus: 26 + t * 2, film: { ...FILM, reach: 30, blur: 0.006, light: 1.25 }, faces: {} }; },
+  };
+  const after = {
+    hits: [], enter() { if (!told) tell(); sparks.clear(); for (let i = 0; i < 9; i++) sparks.burst({ t: 0.6 + i * 0.75, p: [WIDE - 4, 15, -14], n: 14, speed: 4, life: 1.1, fall: 9, colour: [5, 6, 9] }); },
+    at(t) { fallen(); lay(99); cut.visible = false; dress(t, { door: 0.16, lamps: 0.05, ids: ['warrior', 'punk-man', 'punk-woman'] }); const spark = Math.max(0, Math.sin(t * 8.4)) ** 24; uLamp.value[13].set(WIDE - 4, 14, -14); uGlow.value[13].set(0.6, 0.8, 1).multiplyScalar(3 + 20 * spark);
+      people([0, 5, -10], { key: ['#b9cce6', 0.5 + spark, 6, 9, 4], red: ['#8aa0c0', 0.35, -9, 3, 3], blue: ['#7f9ac0', 0.5, 7, 3, 6], back: ['#c8d4e8', 0.8, 1, 7, -11], sky: ['#3a4250', '#101216', 0.4] }); const hd = hold(t * 0.6, 0.6), k = ease(t / 7);
+      return { eye: [mix(-2, 1, k) + hd[0], mix(1.3, 9, k) + hd[1], mix(2, 22, k)], look: [mix(-4, 0, k), mix(2.2, 4.5, k), mix(-12, -40, k)], fov: 40, focus: 18, film: { ...FILM, reach: 50, light: 1.35, tint: [0.86, 0.98, 1.12], pale: 1, grain: 0.05, shade: [0.0015, 0.002, 0.003] }, faces: { warrior: { mood: 'sadness', pain: 1 } } }; },
+  };
+  const heart = {
+    hits: [], enter() { sparks.clear(); for (let i = 0; i < 60; i++) sparks.burst({ t: i * 0.13, p: [0, 9, -20], n: i ? 5 : 160, speed: i ? 4 : 17, life: i ? 2.6 : 2.2, fall: 0, colour: [1.5, 3.4, 9] }); },
+    at(t) { P.show([]); lay(0); cut.visible = false; dress(t, { lamps: 0, core: [0, 9, -20] }); uGlow.value[12].multiplyScalar(0.12); people([0, 9, -20], { blue: ['#4a8cff', 3, 3, 3, 6], key: ['#cfe4ff', 2, -4, 5, 8], red: ['#3f7bff', 1, -9, 0, 0] });
+      return { eye: [0, 9, mix(-2, -5, ease(t / 8))], look: [0, 9, -20], fov: 40, focus: 60, film: { ...FILM, tint: [1, 1, 1], light: 0.9 }, faces: {} }; },
+  };
+  return { root, chapters: { knock, grimm, fight, core: coreShot, watch, after, heart }, flash(cam) { uAlong.value = Math.abs(cam.getWorldDirection(ahead).z) ** 4; flashes.show(list, cam); }, show(on) { root.visible = on; if (!on) P.show([]); }, HOLE, END };
 }

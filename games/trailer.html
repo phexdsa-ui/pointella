@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nothing personal · trailer</title>
+<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css">
+<style>
+html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+#wide { position: fixed; inset: 0; margin: auto; width: min(100vw, 239vh); aspect-ratio: 2.39; max-height: 100vh; overflow: hidden; } #view { width: 100%; height: 100%; display: block; }
+#dark { position: absolute; inset: 0; background: #000; }
+#card, #title { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; text-transform: uppercase; white-space: nowrap; font-family: 'Bungee', sans-serif; color: #f4d9b0; }
+#card { font-size: 3.5vw; text-shadow: 0 0 1.6vw #ff8a3c88; } #title { flex-direction: column; gap: 1.2vw; font-size: 6.4vw; line-height: 1; color: #e8f2ff; text-shadow: 0 0 2.4vw #4a8cff; } #title small { font: 500 1.35vw 'Fredoka', sans-serif; letter-spacing: .5em; margin-right: -.5em; color: #a9c4ee; text-shadow: none; }
+#say { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font: 500 1.7vw 'Fredoka', sans-serif; color: #fff; text-shadow: 0 1px 6px #000, 0 0 3px #000; }
+</style></head><body><div id="wide"><canvas id="view"></canvas><div id="dark"></div><div id="card"></div><div id="title"><span id="a">Nothing</span><span id="b">Personal</span><small id="c">Chapter one</small></div><div id="say"></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createIntro } from '../src/story/intro/film.js'; import { trailer } from '../src/story/intro/trailer.js'; import { createTalker } from '../src/chars/talk.js'; import { RIGGED } from '../src/chars/cast/rigged.js'; import { createStage } from '../src/engine/stage.js';
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), S = window.__cut = { ready: false }, T = { grimm: createTalker({ seed: 3 }), warrior: createTalker({ seed: 5 }) }, faces = {}, k01 = (x) => Math.max(0, Math.min(1, x));
+const stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false } }); stage.fit(); const intro = await createIntro(stage), cut = S.cut = trailer(intro); S.intro = intro;
+S.paint = (t, dt, voices = {}) => {
+  const { shot: s, at } = cut.show(t, faces), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[1]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
+  for (const [id, one] of Object.entries(T)) faces[id] = { ...one.update(dt || 0.016, { mood: 'anger', ...(L?.[1] === id && v ? { talking: !over, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) } : {}), tune: RIGGED[id].tune }) };
+  if (!s.black) intro.draw(); $('view').style.visibility = s.black ? 'hidden' : ''; $('view').style.filter = s.card ? 'blur(1.6vw) brightness(.42)' : s.filter ?? '';
+  $('dark').style.opacity = s.black ? 1 : Math.max(s.open ? 1 - at / s.open : 0, s.close ? 1 - left / s.close : 0, s.card ? 1 - Math.min(at, left) / 0.35 : 0, 0);
+  $('card').textContent = s.card ?? ''; $('card').style.letterSpacing = `${0.16 + 0.05 * at / s.secs}em`; $('card').style.opacity = k01(Math.min(at / 0.5, left / 0.4));
+  const t2 = s.title ? at : -1, burn = k01((t2 - 4.67) / 1.1); $('title').style.opacity = s.title ? k01((t2 - 1.33) / 0.7) * k01(left / 1.4) : 0; $('a').style.opacity = 1 - burn; $('a').style.filter = burn ? `blur(${burn * 1.4}vw) brightness(${1 + burn * 3})` : ''; $('a').style.letterSpacing = `${burn * 0.25}em`; $('b').style.transform = `translateY(${-3.4 * k01((t2 - 5.6) / 1.2) ** 0.5}vw)`; $('c').style.opacity = k01((t2 - 6.9) / 0.8);
+  $('say').textContent = L && age < (v?.dur ?? 2) + 0.4 ? L[2] : '';
+};
+S.ready = true;
+</script></body></html>

@@ -29,9 +29,12 @@ export async function createIntro(stage, { step = async () => {} } = {}) {
   const intro = {
     film, chapters: all, secs, people, sets, get last() { return last; },
     show(t, faces = {}) {
-      t = Math.max(0, Math.min(secs - 1e-4, t)); const c = all.findLast((x) => t >= x.from), at = t - c.from, S = sets[c.set], C = S.chapters[c.id];
-      if (now !== c.id) { sets[all.find((x) => x.id === now)?.set]?.chapters[now]?.leave?.(); for (const s of Object.values(sets)) s.show(s === S); C.enter(); now = c.id; }
-      const v = C.at(at, faces.grimm), wide = stage.width / Math.max(1, stage.height), tan = Math.tan(v.fov * Math.PI / 360);
+      t = Math.max(0, Math.min(secs - 1e-4, t)); const c = all.findLast((x) => t >= x.from); return intro.view(c, t - c.from, faces);
+    },
+    view(c, at, faces = {}, change = null) { // chapter c { id, set } at its second `at`; change(v, people): another camera or film for it (trailer.js)
+      const S = sets[c.set], C = S.chapters[c.id];
+      if (now !== C) { now?.leave?.(); for (const s of Object.values(sets)) s.show(s === S); C.enter(); now = C; }
+      let v = C.at(at, faces.grimm); if (change) v = { ...v, ...change(v, people) }; const wide = stage.width / Math.max(1, stage.height), tan = Math.tan(v.fov * Math.PI / 360);
       cam.near = c.set === 'hall' ? 0.4 : 1; cam.far = c.set === 'hall' ? 150 : 2400; cam.fov = Math.min(84, 2 * Math.atan(tan * Math.max(1, Math.min(2.1, 1.5 / wide))) * 180 / Math.PI); // an upright picture sees more above and below, so that the sides stay in it
       cam.updateProjectionMatrix(); cam.position.set(...v.eye); cam.lookAt(look.set(...v.look)); cam.updateMatrixWorld(); three.getDrawingBufferSize(size); SCALE.value = size.y / (2 * Math.tan(cam.fov * Math.PI / 360));
       sparks.show(at); S.flash(cam); film.set({ ...v.film, focus: v.focus });
