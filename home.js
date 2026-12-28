@@ -30,11 +30,6 @@ export const REPO = 'https://github.com/phexdsa-ui/pointella';
 export const FEATURED = [
   // ---- resources ----
   {
-    section: 'resources', kind: 'page', title: 'Nothing personal',
-    about: 'The intro of the pirates\' story as a live film: they break into the station, the crew fights them, the star core is gone.',
-    file: 'games/intro.html', card: 'thumbs/intro.jpg',
-  },
-  {
     section: 'resources', kind: 'page', title: 'Characters',
     about: 'The cast as whole 3D models on a skeleton, textured or in dots: idle, look around, swing, talk.',
     file: 'games/rigged.html', card: 'thumbs/cast.jpg', tour: 'games/rigged.html?tour=1',
@@ -93,6 +88,11 @@ export const FEATURED = [
     section: 'resources', kind: 'page', title: 'Lip tool',
     about: 'Play a character\'s line, find the sound where the mouth looks wrong, and fix its shape by hand.',
     file: 'games/lips.html', card: 'thumbs/lip-tool.jpg',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Nothing personal',
+    about: 'The intro of the pirates\' story as a live film: they break into the station, the crew fights them, the star core is gone.',
+    file: 'games/intro.html', card: 'thumbs/intro.jpg',
   },
   {
     section: 'resources', kind: 'page', title: 'Story scene',
