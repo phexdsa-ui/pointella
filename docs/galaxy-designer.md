@@ -62,4 +62,4 @@ A [studio file](studio.md), kind `pointella-galaxy`, `base: { seed, layout }`. U
 - A file from an older `LAYOUT` is refused: the numbers mean other systems there.
 
 Code: `games/lms/galaxy-shape.js` (no DOM), `games/galaxy-designer/scene.js` (the picture), `pictures.js` (shelf and cards).
-Tests: `tests/test-galaxy-designer.html`; the layout: `tests/test-viewers.html`; what it costs: `tests/test-speed.html`.
+Tests: `tests/test-galaxy-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

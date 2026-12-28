@@ -81,4 +81,4 @@ README and the design file in `source/`, an entry in `src/ships/ships.js` (`code
 - A colour for one part alone, own words on the hull.
 - Weapons that fire from their own barrels: in a fight the shots come from the bow, as with every ship.
 
-Test: `tests/test-ship-designer.html`; the layout: `tests/test-viewers.html`; what it costs: `tests/test-speed.html`.
+Test: `tests/test-ship-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

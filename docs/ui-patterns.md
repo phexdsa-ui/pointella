@@ -132,7 +132,7 @@ the [Character designer](designer.md) and the [Interior designer](interior-desig
 | Colours | A field of dots to slide a finger over, and Strength | `createColours()` |
 | Plan | A card for every part with a picture and its state, a line of dots to where it sits; free places are cards too | `tile('card', …)`, `cardLine()` |
 
-A new option goes on one of these, never in a row of keys. `tests/test-viewers.html` checks each view and each ring on six sizes.
+A new option goes on one of these, never in a row of keys. `tests/test-viewers-tools.html` checks each view and each ring on six sizes.
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
@@ -184,7 +184,7 @@ Now nothing is placed by hand:
 - The canvas takes its size from `onStage(el, size)`, never from the window.
 - Words over the picture go in one column, `.vw-over`.
 - How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input (the Face tool).
-- Add the page to the list in `tests/test-viewers.html`: it measures every
+- Add the page to the list in `tests/test-viewers.html` (a tool: `tests/test-viewers-tools.html`): it measures every
   control at six sizes (small phone to desktop, and a phone on its side): none
   on another, none cut off, none off the screen, big enough to tap.
 

@@ -54,4 +54,4 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 - Jade (drawn in dots, his gear is made anew with every change), and the four raiders, who have no gear.
 - Pieces against each other (a blade through a banner), hands and fingers.
 
-Test: `tests/test-designer.html`; the layout: `tests/test-viewers.html`; what it costs: `tests/test-speed.html`.
+Test: `tests/test-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.
