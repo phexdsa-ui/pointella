@@ -5,7 +5,7 @@ people and their way of telling.
 
 | Film | Length | When it plays | First load |
 | --- | --- | --- | --- |
-| `opening` | 3:08 | Last Man Standing's start screen offers it at the first visit, after the Pre-Alpha notice; again from How to play, "Watch the opening film" | 55 MB |
+| `opening` | 3:08 | by itself at every start of Last Man Standing, after the Pre-Alpha notice, until it is switched off; again from How to play, "Watch the opening film" | 55 MB |
 | `battle` | 0:51 | before the first match against other players (Battle or Rift Breach, online) | 4 MB |
 | `pirates` | 1:18 | nowhere yet: kept to be called when somebody first meets pirates | 34 MB |
 
@@ -40,7 +40,24 @@ through them and it flies with them. Then the game's name.
 - **Numbers, not words, for the battle**: how many ships are left on each side, 301 against 423 down to 1 against 217.
 
 Choices made while building, for Phex to confirm: the story between the scenes, the one ship we stay with, that the crew loses, the lines (Marek's call, Rook's answers, Bärchen's shout), the
-lengths, that the opening asks before it loads, that Rift Breach counts as a first fight against players too.
+lengths, that Rift Breach counts as a first fight against players too.
+
+## At every start
+
+Phex (2026-12-28): "you could make the intro start each time but make it skipable / turn off. but all who got already an account shall see it".
+The opening comes by itself on the plain start screen, for new and old players. It loads at once, with **Skip** and the switch **Play at every start** on the
+card; both stand beside the keys for its first eight seconds, and again after a tap. The switch is under How to play too. The logo's own film stays away
+when the opening comes, because that ends with the name.
+
+Choices made while building, for Phex to confirm:
+
+- Once a visit: loading the page again within half an hour is the same visit.
+- Not for somebody who follows a link into a match, a room or the galaxy, and not over the News tab.
+- A browser that allows no sound before a touch plays it silent, with "Tap for sound". Our app has sound at once.
+- It asks first (Watch or Skip) where data is saved, less motion is wanted, or the start screen's loading was not waited for.
+- When it cannot be loaded, it goes away by itself after a moment.
+
+Kept on the device: `lms.film.always` ('0' is off); for the visit `lms.film.visit`. Code: `start`, `comes`, `setAlways` in `games/lms/story-door.js`.
 
 ## Look around
 
@@ -59,6 +76,7 @@ A tap still shows the keys. `src/story/look.js`; the lengths and limits are choi
 - **The sound is one file a film**, `media/films/<name>.mp3`: voices, blows, alarms, whales and music, made by a script for exactly this cut. The film
   follows the sound's clock, so they stay together on a slow phone. **A changed shot list needs its sound made again** (`tests/test-film.html` sees a changed length only).
 - **Mouths** follow the lines' own voice files (`readVoice` in `src/chars/voice.js`).
+- **The released game** has its own copy of the sound under `/lms/` (`server/live-site.sh`).
 - **Over the game**: `games/lms/story-door.js`. `first('battle', then)` opens a film once on a device and runs `then` after it, watched, skipped or not wanted.
   To play the pirates' film: `storyDoor.first('pirates', then)`.
 - **The app** downloads what only the films show when one is watched (bundle `films`, [resources.md](resources.md)).

@@ -47,6 +47,11 @@ what is open, the link. Everyone sees them (a choice).
 A tool is one entry in `server/discord/tools.js`; another tool gets its pair with another entry. **A pull request that changes what a tool can
 do changes its entry too**, with the date; the bot then rewrites the post and rings nobody.
 
+**Google login** (Phex: "make on discord the 2 channel login section and post all those screenshots there") is such a pair too:
+`#google-login` to talk, `#google-login-state` with how it works in seven pictures, from Phex's phone. An entry's `pictures` are files in
+`server/discord/posts/`, squares of 1200 so that Discord cuts nothing off. **Email addresses, account names and sign-in numbers are covered
+before a picture goes into this repo**: it is public, and so is its history.
+
 ## Changing something, posting something
 
 - A channel, role, rule or fixed text: edit `server/discord/layout.js` and merge. `key` never changes, names may.
