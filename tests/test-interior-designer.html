@@ -16,7 +16,7 @@
 import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
 import { KINDS, PARTS } from '../src/station/parts.js';
 import { HUB, LEVELS, LIMITS, ROOMS, captainsAt, checkInterior, findPlace, footprint, meet, pipesOf, settle, tidyInterior } from '../src/station/rooms.js';
-import { dotsOf, placeSigns } from '../src/station/signs.js';
+import { SHAPES, dotsOf, placeSigns } from '../src/station/signs.js';
 import { INTERIORS } from '../src/station/interiors.js';
 import { open as openText } from '../src/studio/file.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), KEEP = 'pointella.interior-designer';
@@ -28,6 +28,7 @@ const send = (e, type, id, x, y) => e.dispatchEvent(new (W().PointerEvent)(type,
 const dialTo = async (f, from = 0.5) => { const r = $('ring').getBoundingClientRect(), at = (q) => { const a = (q - 0.5) * 300 * Math.PI / 180; return [r.left + Math.sin(a) * 60, r.top - Math.cos(a) * 60]; }; send($('dial'), 'pointerdown', 5, ...at(from)); for (let k = 1; k <= 8; k++) send($('dial'), 'pointermove', 5, ...at(from + (f - from) * k / 8)); send($('dial'), 'pointerup', 5, ...at(f)); await wait(60); };
 const kit = async (id) => { if (s().tab !== 'add') await go('add'); await tap(one(`[data-kind="${PARTS[id].kind}"]`)); await tap(one(`[data-kit="${id}"]`)); await wait(60); };
 const giveFile = async (text) => { const x = new (W().DataTransfer)(); x.items.add(new (W().File)([text], 'a.json', { type: 'application/json' })); $('file').files = x.files; $('file').dispatchEvent(new (W().Event)('change')); await wait(250); await until(() => !$('file').files.length, 4000); await wait(250); };
+const FLICKER = 0.018; // of all the light there is; with the faults of 2026-12-28 it was 0.023, now 0.014
 const START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
 
 try {
@@ -47,7 +48,7 @@ try {
   section('what an interior is');
   check('those to start from are whole and have nothing wrong', Object.values(START).every((x) => same(tidyInterior(x), x) && !checkInterior(x).length), Object.entries(START).map(([id, x]) => `${id}: ${checkInterior(x).map((f) => f.what)}`).join(' | '));
   check('no rooms, no interior; a missing room is there and empty', tidyInterior(null) === null && tidyInterior({}) === null && Object.keys(tidyInterior({ rooms: {} }).rooms).join() === Object.keys(ROOMS).join());
-  { const x = tidyInterior({ rooms: { bridge: { paint: { floor: '#FF0000', walls: 'red' }, items: [{ part: 'nothing' }, { part: 'chair', at: [99, 'x'], turn: -90, size: 9, level: 99, colour: 'pink', by: 'ai', note: 'mine' }] } } }).rooms.bridge; check('what cannot be is left out, what others wrote stays', same(x, { paint: { floor: '#ff0000' }, items: [{ note: 'mine', part: 'chair', at: [7.2, 0], turn: 270, size: 2, level: 14, by: 'ai' }] }), JSON.stringify(x)); }
+  { const x = tidyInterior({ rooms: { bridge: { paint: { floor: '#FF0000', walls: 'red' }, items: [{ part: 'nothing' }, { part: 'chair', at: [99, 'x'], turn: -90, size: 9, level: 99, colour: 'pink', by: 'ai', note: 'mine' }] } } }).rooms.bridge; check('what cannot be is left out, what others wrote stays', same(x, { paint: { floor: '#ff0000' }, items: [{ note: 'mine', part: 'chair', at: [7.2, 0], turn: 270, size: 2, level: 15, by: 'ai' }] }), JSON.stringify(x)); }
   check(`at most ${LIMITS.items} in a room`, tidyInterior({ rooms: { hangar: { items: Array(50).fill({ part: 'crate' }) } } }).rooms.hangar.items.length === LIMITS.items);
   const findings = (room, list) => checkInterior(tidyInterior({ rooms: { bridge: { items: [{ part: 'chair', at: [0, 0] }] }, [room]: { items: list } } })).map((f) => `${f.how}: ${f.what}`).join(' | ');
   check('found: one in another, in the door, through the wall', /wrong: Crates and Plant stand in each other/.test(findings('hangar', [{ part: 'crate', at: [0, 0] }, { part: 'plant', at: [0.4, 0] }])) && /wrong: Crates stands in the door/.test(findings('hangar', [{ part: 'crate', at: [-5.6, 0] }])) && /wrong: Tank sticks out/.test(findings('hangar', [{ part: 'tank', at: [6, 0] }])));
@@ -61,6 +62,7 @@ try {
   localStorage.removeItem(KEEP); check('it loads with the whole ship', await open('from=home') && s().room === null && $('tags').children.length === 5 && [...$('tags').children].every(shown), s()?.error);
   { const bad = [], all = []; for (const pitch of [0.7, 0.82, 1.1]) for (let k = 0; k < 120; k++) { const yaw = k / 120 * Math.PI * 2, o = placeSigns(yaw, pitch); for (const [id, q] of Object.entries(o)) { const off = Math.atan2(Math.sin(q.at - yaw), Math.cos(q.at - yaw)); all.push(Math.abs(off)); if (q.bad > 1 || q.signBad || Math.abs(off) > 0.75 || Math.hypot(...q.sign) < HUB.outer + 1) bad.push(`${id} ${k} ${pitch}: ${q.bad} ${q.signBad} ${off.toFixed(2)}`); } }
     check('from every side each name lies before its room, its sign beside it: on nothing, behind nothing, the corridor free', !bad.length, bad.slice(0, 6).join(' | ')); }
+  { const p = []; SHAPES.bridge((x, y) => p.push([x, y])); const turned = p.filter(([x, y]) => p.some(([u, w]) => Math.hypot(u + y, w - x) < 0.09)).length / p.length; check('the bridge\'s galaxy has two arms: a quarter turn does not lay it on itself', turned < 0.6, turned.toFixed(2)); }
   check('a room\'s name can be written in dots', Object.values(ROOMS).every((R) => [...(R.sign ?? R.title).toUpperCase()].every((c) => c === ' ' || dotsOf(c).p.length > 6)));
   await wait(600); const boxes = () => Object.fromEntries(Object.keys(ROOMS).map((id) => [id, s().boxesOf(id)])), mid = (r) => { const v = $('view').getBoundingClientRect(); return { x: v.left + r.x + r.w / 2, y: v.top + r.y + r.h / 2 }; };
   { const B = Object.entries(boxes()), flat = B.flatMap(([id, [n, g]]) => [[`${id} name`, n], [`${id} sign`, g]]), over = []; flat.forEach(([a, p], i) => flat.slice(i + 1).forEach(([b, q]) => { if (Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 3 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 3) over.push(`${a} on ${b}`); })); check('names and signs do not lie on each other in the picture', !over.length, over.join()); check('the keyboard finds each name where it is', [...$('tags').children].every((b) => { const n = boxes()[b.dataset.room][0], r = b.getBoundingClientRect(), v = $('view').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - v.left - n.x - n.w / 2) < 12 && r.width > 35 && r.height > 35 && b.textContent === ROOMS[b.dataset.room].title; })); }
@@ -76,6 +78,10 @@ try {
   section('levels');
   await settled(); s().go('bridge'); await settled(); await go('levels-key'); const level = async (n) => { $('level').value = n; $('level').dispatchEvent(new (W().Event)('input')); await wait(900); }, seated = () => five().length;
   { const got = []; for (const n of [1, 3, 6, 9, 14]) { await level(n); got.push(seated()); } check('sliding the level: 1, 2, 3, 4, 5 captains in the picture', got.join() === '1,2,3,4,5', got.join()); await level(3); check('it says so, and what is new', /^2 captains\. New at this level: Captain's chair\. More at level 6/.test($('opens').textContent), $('opens').textContent); await until(() => s().station.parts.rooms.bridge.items.some((T) => !T.meshes[0].visible), 6000); check('what opens later stands there in lines and dots only', s().station.parts.rooms.bridge.items.some((T) => T.group.visible && !T.meshes[0].visible)); await level(14); }
+
+  { const way = one('.lv-way'), r = $('level').getBoundingClientRect(), gifts = [...d().querySelectorAll('.lv-gift')], num = () => one('.lv-head b').textContent; check('fifteen levels, as in the plan', LEVELS === 15 && $('level').max === '15');
+    check('a picture hangs over each level where something opens', gifts.map((e) => +e.dataset.at).join() === [...new Set(Object.values(s().it.rooms).flatMap((R) => R.items.map((i) => i.level ?? 1)))].filter((l) => l > 1).sort((x, y) => x - y).join(), gifts.map((e) => e.dataset.at).join());
+    await level(9); check('at 9: the number says so, what is reached is lit, the rest is not', num() === '9' && gifts.every((e) => e.classList.contains('on') === (+e.dataset.at <= 9)), num()); check('the slider lies over the stops, big enough for a finger', r.height >= 44 && Math.abs(r.width - way.clientWidth) < 2 && d().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === $('level'), `${r.width} ${r.height}`); }
 
   section('furnishing by touch');
   s().go('observ'); await settled(); await go('add'); await kit('plant'); check('tap Plant: it finds a free place, and is kept', count() === 2 && items()[1].part === 'plant' && items()[1].by === 'person' && !s().finds.length && !!JSON.parse(localStorage.getItem(KEEP)).home, JSON.stringify(items()));
@@ -93,6 +99,15 @@ try {
   section('the file');
   { const f = openText(s().text(), 'interior'); check('Save keeps what others wrote in the file, and its id', !f.error && f.file.notes === 'keep me' && f.file.id === 'bad' && same(tidyInterior(f.content), s().it)); await giveFile('{"kind":"pointella-galaxy","form":1,"galaxy":{}}'); check('another tool\'s file is refused with a reason', await until(() => /galaxy tool/.test($('tip').textContent) && $('tip').classList.contains('bad'), 10000), $('tip').textContent); const was = s().it; check('opened anew: still there', await open('from=home') && same(s().it, was) && $('name').textContent === 'Bad one');
     await home(); await tap($('menu')); await wait(80); await tap($('reset')); check('Reset: as it was, nothing kept', same(s().it, START.home) && localStorage.getItem(KEEP) === null); await tap($('undo')); check('Undo brings mine back', same(s().it, was)); await tap(one('[data-start="lived"]')); check('another one to start from', s().id === 'lived' && same(s().it, START.lived)); }
+
+  section('a picture that does not flicker');
+  { // the ship turns by a hair a frame: light in each small block should change evenly. What jumps up and down between frames is flicker
+    await open('from=home&crew=0'); await settled(); await wait(1500); const { stage, orbit } = s(), cam = stage.cam, was = Object.getOwnPropertyDescriptor(orbit, 'yaw'); let yaw = orbit.yaw; Object.defineProperty(orbit, 'yaw', { configurable: true, enumerable: true, get: () => yaw, set() {} });
+    const c = $('view'), k = document.createElement('canvas'), B = 6, bw = Math.floor(c.width / B), bh = Math.floor(c.height / B), g = k.getContext('2d', { willReadFrequently: true }), L = []; k.width = c.width; k.height = c.height;
+    await new Promise((ok) => { let n = 0; const next = () => { if (n++ > 2) { g.drawImage(c, 0, 0); const px = g.getImageData(0, 0, k.width, k.height).data, m = new Float32Array(bw * bh); for (let y = 0; y < bh * B; y++) for (let x = 0; x < bw * B; x++) { const j = (y * k.width + x) * 4; m[(y / B | 0) * bw + (x / B | 0)] += (px[j] * 3 + px[j + 1] * 6 + px[j + 2]) / 10 / B / B; } L.push(m); } yaw += 0.001; if (L.length < 12) W().requestAnimationFrame(next); else ok(); }; W().requestAnimationFrame(next); });
+    if (was) Object.defineProperty(orbit, 'yaw', was); let sum = 0, light = 0; for (let i = 1; i < 11; i++) for (let j = 0; j < bw * bh; j++) { sum += Math.abs(2 * L[i][j] - L[i - 1][j] - L[i + 1][j]) / 2; light += L[i][j]; }
+    check('the whole ship turning: its light changes evenly', light > 0 && sum / light < FLICKER, (sum / light).toFixed(4));
+    const far = cam.position.length(), step = far * far / cam.near / 2 ** 24; check('things a hair apart keep their order, seen from out there', step < 0.004, `${step.toFixed(4)} at ${far.toFixed(0)}`); s().go('bridge'); await settled(); check('and in a room nothing near is cut off', cam.near < 1, `${cam.near}`); }
 
   section('a lost picture');
   { const g = s().stage.three.getContext(), x = g.getExtension('WEBGL_lose_context'); if (x) { x.loseContext(); await until(() => s().stage.lost, 3000); x.restoreContext(); check('the graphics memory taken and given back: it goes on', await until(() => !s().stage.lost, 5000) && await (async () => { const n = s().frames; return until(() => s().frames > n + 2, 8000); })()); } }

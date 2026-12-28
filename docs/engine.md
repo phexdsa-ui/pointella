@@ -82,6 +82,20 @@ For a dark scene that shines (first the [Interior designer](interior-designer.md
 - `createMirror(stage, { height, part })` in `src/engine/mirror.js`: the scene seen from under a flat floor, at half the size, as a picture the
   floor's own material reads (`uniforms`). It draws the scene a second time: only where it is seen near, else `mirror.off()`.
 
+## Nothing flickers
+
+Phex, 2026-12-28, on the Interior designer's whole ship: "the central view is flickering". Three faults, and what a page does about each:
+
+- **Surfaces that take turns in front.** From 200 away with the near plane at 0.1, things less than 0.03 apart have no fixed order.
+  `clearNear(cam, round)` in `orbit.js`, after the camera is placed: all there is lies within `round` of the middle, so the near plane moves up to it.
+  Lines and dots on a surface: the surface's material gets `polygonOffset`.
+- **A glow that flashes.** The library's own pass looked at one spot in every 4 x 4 pixels, and took its light whole or not at all. `glow.js` has its own
+  now: all 16 count, one very bright pixel only a little, and light comes in softly.
+- **Patterns finer than a pixel.** A shader's dots or seams grow fewer or fainter with `fwidth` before they get that small (`deck()` in `src/station/view.js`).
+
+To look for flicker, turn the view by a hair a frame and compare the light in small blocks over three frames: moving things change evenly, flicker jumps
+(`tests/test-interior-designer.html`, "a picture that does not flicker").
+
 ## Worlds
 
 `worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every

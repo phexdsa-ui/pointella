@@ -19,14 +19,15 @@
 <pre id="out">running…</pre>
 <div id="box"><canvas></canvas></div>
 <iframe id="stage" title="fighting game" hidden></iframe>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { createStage, MOST, LEAST } from '../src/engine/stage.js';
 import { createLoader, DOTS } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
-import { createOrbit, TILT } from '../src/engine/orbit.js';
+import { clearNear, createOrbit, TILT } from '../src/engine/orbit.js';
+import { createGlow } from '../src/engine/glow.js';
 import { light, LIGHTS } from '../src/engine/lights.js';
 import { ENGINE_VERSION } from '../src/engine/version.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, $ = (id) => document.getElementById(id);
@@ -97,6 +98,15 @@ try {
     put('pointerup', 1, 150); put('pointermove', 2, 20); check('one lifted: the other turns on from where it is', near(o.yaw, y - 0.2), o.yaw - y); put('pointerup', 2, 20); check('all lifted', !o.held);
     el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true })); check('the wheel: further off', near(o.zoom, 0.55)); o.free(); put('pointerdown', 1, 50); check('put away: it no longer listens', !o.held); el.remove(); }
   for (const k of Object.keys(LIGHTS)) { const s = light(new THREE.Scene(), k), suns = s.children.filter((l) => l.isDirectionalLight); check(`the light for ${k}: a sky and its suns, each with its place`, s.children.filter((l) => l.isHemisphereLight).length === 1 && suns.length === LIGHTS[k].suns.length && suns.every((l, i) => l.position.toArray().join() === LIGHTS[k].suns[i][2].join())); }
+
+  section('nothing flickers');
+  { const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 400); cam.position.set(0, 120, 160); clearNear(cam, 40); check('far away: nothing is drawn nearer than there is something', cam.near > 100 && cam.near < 160, `${cam.near}`); cam.position.set(0, 5, 10); clearNear(cam, 40); check('among the things: as near as before', cam.near === 0.1, `${cam.near}`); }
+  { // a bright line thinner than a pixel of the glow slides past: the glow must stay as strong
+    const host = document.createElement('div'), cv = document.createElement('canvas'); host.style.cssText = 'position:fixed;top:8px;right:8px;width:128px;height:128px'; host.append(cv); document.body.append(host);
+    const v = createStage({ canvas: cv, host, pixels: 1, scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.1, 10) }); v.fit(); v.cam.position.z = 1 / Math.tan(Math.PI / 12); v.scene.background = new THREE.Color('#000000');
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(1 / 64, 1.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) })); v.scene.add(line); const glow = createGlow(v, { strength: 1 }), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = []; c.width = c.height = 128;
+    for (let k = 0; k < 8; k++) { line.position.x = (k + 0.5) / 64; glow.draw(); g.drawImage(cv, 0, 0); const px = g.getImageData(0, 0, 128, 128).data; let sum = 0; for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (Math.abs(x - 64 - k) > 3) sum += px[(y * 128 + x) * 4]; got.push(sum); }
+    const low = Math.min(...got), high = Math.max(...got); check('a thin bright line glows', low > 0); check('and as strongly wherever it stands', low > high * 0.8, got.join()); glow.dispose(); v.dispose(); host.remove(); }
 
   section('loading');
   { const dots = document.createElement('div'), msg = document.createElement('p'), step = createLoader({ dots, msg }); await step(0.5, 'The ships'); check('half of the dots, and what is loading', dots.children.length === DOTS && dots.querySelectorAll('.on').length === DOTS / 2 && msg.textContent === 'The ships'); await step(1, 'Done'); check('all of them at the end', dots.querySelectorAll('.on').length === DOTS); }

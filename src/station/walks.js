@@ -10,7 +10,7 @@
 // A walk is planned whole, with its times, and only taken if nobody is met on it: everybody's way is known ahead, so nobody has to
 // stop for another or goes through one. In the ring they walk on the right.
 import { PARTS } from './parts.js';
-import { ROOMS, floorOf, layer, open } from './rooms.js';
+import { LEVELS, ROOMS, floorOf, layer, open } from './rooms.js';
 
 const RING_R = 9, LANE = 0.45, DOORSTEP = 0.75, TAU = Math.PI * 2, IDS = Object.keys(ROOMS), GAP = 0.12, STEP = 0.2;
 export const TURN = 0.35, SIT = 0.9; // seconds to turn round, to sit down
@@ -41,7 +41,7 @@ const soft = (pts, r = 0.45) => { // each corner cut a little: people do not tur
   if (pts.length > 1) out.push(pts[pts.length - 1]); return out;
 };
 
-export function spotsOf(room, items, level = 14) { // before each thing, looking at it; on each place of a sofa; at the far wall, looking out
+export function spotsOf(room, items, level = LEVELS) { // before each thing, looking at it; on each place of a sofa; at the far wall, looking out
   const out = [];
   items.forEach((it, i) => {
     const P = PARTS[it.part]; if (!open(it, level) || layer(it) !== 'floor' || P.seat || it.part === 'plant' || it.part === 'lamp') return;
