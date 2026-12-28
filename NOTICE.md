@@ -26,6 +26,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The battle simulator's app icon (Pointella Battle) and its generator | `android/sim/src/main/res/mipmap-*/ic_launcher*.png`, `android/tools/sim-icon.py` |
 | The mini-games' app icons (Pointella Brawl, Pointella Racer, Relic Dealer), Pointella Assets' and their generator | `android/games/src/*/res/mipmap-*/ic_launcher*.png`, `android/store/src/main/res/mipmap-*/ic_launcher*.png`, `thumbs/assets.jpg`, `android/tools/game-icons.py` |
 | The start page thumbnails | `thumbs/` |
+| The Discord server's picture and the pictures and clips of its news | `server/discord/icon.png`, `server/discord/posts/` |
 | The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `gravity-mothership/`, `gravity-dart/` |

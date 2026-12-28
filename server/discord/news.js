@@ -1,29 +1,52 @@
-// What goes into the news channel: the newest release (docs/release-notes.md as
-// it is on live) and the files in posts/.
-const NOTES = 'https://github.com/phexdsa-ui/pointella/blob/live/docs/release-notes.md';
-const PLAY = 'https://phexdsa-ui.github.io/pointella/lms/';
-const MOST = 14;
+// The posts for the news channel, from the files in posts/. Phex: "Post should be
+// usually: in game pictures, some clip, some short text".
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 
-// The newest release as a post: its bold leads as a list. Null when there is none.
-export function releasePost(notes) {
-  const m = notes.match(/^## (\d{4}-\d\d-\d\d), PR (\d+)[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
-  if (!m) return null;
-  const [, day, pr, body] = m;
-  const leads = [...body.replace(/\n +/g, ' ').matchAll(/^- \*\*(.+?)\*\*/gm)].map((l) => l[1].replace(/[.:]$/, ''));
-  if (!leads.length) return null;
-  const list = leads.slice(0, MOST).map((l) => `• ${l}`);
-  if (leads.length > MOST) list.push(`and ${leads.length - MOST} more.`);
-  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  return {
-    key: `release-${pr}`, title: `Last Man Standing: what is new, ${date}`, text: list.join('\n'),
-    links: [['Play', PLAY], ['Read all of it', `${NOTES}#${day}-pr-${pr}`]],
-  };
+export const MOST_TEXT = 600;            // short (choice)
+const MOST_BYTES = 20 * 1024 * 1024;     // Discord's limit for one file
+const KIND = { picture: /\.(jpe?g|png|webp|gif)$/, clip: /\.mp4$/ };
+
+// The releases players have: the pull request numbers in the release notes of live.
+export const released = (notes) => new Set([...notes.matchAll(/^## \d{4}-\d\d-\d\d, PR (\d+)/gm)].map((m) => m[1]));
+
+/**
+ * One post file:
+ *   # Title
+ *   picture: <file> | <what it shows>      up to ten pictures and clips
+ *   clip: <file.mp4> | <what it shows>
+ *   button: <label> | <https address>      up to five
+ *   (empty line)
+ *   Short text.
+ */
+export function readPost(dir, name) {
+  const bad = (why) => { throw new Error(`posts/${name}: ${why}`); };
+  const m = readFileSync(join(dir, name), 'utf8').replace(/\r/g, '').match(/^# (.+)\n((?:\w+: .+\n)*)\n([\s\S]+)$/);
+  if (!m) bad('needs "# Title", lines like "picture: ...", an empty line and a text');
+  const [title, text] = [m[1].trim(), m[3].trim()];
+  if (title.length > 100) bad('the title is longer than 100');
+  if (!text || text.length > MOST_TEXT) bad(`the text has ${text.length} letters, 1 to ${MOST_TEXT} are fine`);
+  const files = [], links = [];
+  for (const line of m[2].split('\n').filter(Boolean)) {
+    const [, what, value, more] = line.match(/^(\w+): ([^|]+?)(?: \| (.+))?$/) || [];
+    if (what === 'button' && /^https:\/\/\S+$/.test(more)) links.push([value, more]);
+    else if (KIND[what]?.test(value) && /^[\w.-]+$/.test(value) && more) {
+      const path = join(dir, value);
+      let size; try { size = statSync(path).size; } catch { bad(`there is no ${value}`); }
+      if (size > MOST_BYTES) bad(`${value} is over 20 MB`);
+      files.push({ name: value, about: more, path, clip: what === 'clip', sha: createHash('sha256').update(readFileSync(path)).digest('hex') });
+    } else bad(`do not understand "${line}"`);
+  }
+  if (files.length > 10 || links.length > 5) bad('too many files or buttons');
+  const key = name.replace(/\.md$/, '');
+  if (/^release-/.test(key) && (!files.some((f) => f.clip) || !files.some((f) => !f.clip))) bad('a release has pictures and a clip');
+  return { key, title, text, files, links };
 }
 
-// posts/<date>-<subject>.md: the first line is "# Title", the rest the text.
-export function filePost(name, source) {
-  const m = source.replace(/\r/g, '').match(/^# (.+)\n([\s\S]+)$/);
-  if (!m || !m[2].trim()) throw new Error(`${name}: needs "# Title" and a text under it`);
-  if (m[1].length > 200 || m[2].trim().length > 4000) throw new Error(`${name}: too long for Discord (200 for the title, 4000 for the text)`);
-  return { key: `post-${name.replace(/\.md$/, '')}`, title: m[1].trim(), text: m[2].trim() };
+// Every post. release-<number>.md can be looked at, but waits until players have that release.
+export function allPosts(dir, notes) {
+  const out = released(notes);
+  return readdirSync(dir).filter((n) => n.endsWith('.md')).sort()
+    .map((n) => { const pr = n.match(/^release-(\d+)\.md$/)?.[1]; return { ...readPost(dir, n), waits: !!pr && !out.has(pr) }; });
 }

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createGateway } from './gateway.js';
 import { botNeeds } from './perms.js';
 import { createRest } from './rest.js';
-import { planSync, runSteps } from './sync.js';
+import { planSync, publish, runSteps } from './sync.js';
 
 const HOUR = 3600000;
 const PRIVATE = 64; // only the one who asked sees the answer
@@ -30,8 +30,8 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
   tell({});
 
   const guilds = new Map(); // ours: id -> { size }
-  const keepOf = (id) => (state[id] ??= { approved: false, ids: {}, posts: {} });
-  const plan = (guildId, keep) => planSync({ rest, guildId, me, layout, news, keep, quiet: !keep.settled });
+  const keepOf = (id) => { const keep = (state[id] ??= { approved: false, ids: {}, posts: {} }); keep.drafts ??= {}; return keep; };
+  const plan = (guildId, keep) => planSync({ rest, guildId, me, layout, news, keep });
 
   async function apply(guildId, { steps, others }) {
     const keep = keepOf(guildId);
@@ -89,8 +89,18 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
       }
       return follow(i, { content: has ? `${role.emoji} You no longer have **${role.name}**.` : `${role.emoji} You have **${role.name}** now.` });
     }
-    if (what !== '/setup' && !what.startsWith('apply:')) return;
+    if (!/^(\/setup$|apply:|publish:)/.test(what)) return;
     if (i.member.user.id !== owner) return answer(i, 4, { flags: PRIVATE, content: 'Only the owner of this server can do that.' });
+    if (what.startsWith('publish:')) {
+      await answer(i, 5, { flags: PRIVATE });
+      let said;
+      try {
+        said = await inLine(async () => {
+          try { return await publish({ rest, layout, news, keep: keepOf(i.guild_id), hash: what.slice(8) }); } finally { write(file, state); }
+        });
+      } catch (e) { log(`publish: ${e.message}`); said = `That did not work: ${e.message}`.slice(0, 1900); }
+      return follow(i, { content: said });
+    }
     await answer(i, what === '/setup' ? 5 : 6, what === '/setup' ? { flags: PRIVATE } : undefined);
     try {
       await inLine(async () => {

@@ -55,9 +55,9 @@ export const RIGGED = {
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
 // (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
-// SMALL_TOO: a small model as well, but not of the crew: the two who stand behind Grimm in the live shot (src/story/pirates.js).
+// SMALL_TOO: a small model as well, but not of the crew: the pirates, seen from some way off in the live shot (src/story/pirates.js) and the intro (src/story/intro/).
 export const SMALL = ['captain', 'mechanic', 'raider', 'femme-fatale', 'warrior', 'delinda', 'punk-man', 'punk-woman', 'polar-bear', 'doge'];
-export const SMALL_TOO = ['echo', 'viktor'];
+export const SMALL_TOO = ['echo', 'viktor', 'grimm', 'rivet'];
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).

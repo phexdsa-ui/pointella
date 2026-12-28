@@ -1,9 +1,10 @@
 // Compares the server with layout.js and makes it the same. Nothing is ever
 // deleted, and what the layout does not name stays as it is.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { BOT_HERE, WRITE, bits } from './perms.js';
 
-const TYPE = { text: 0, voice: 2, category: 4 };
+const TYPE = { text: 0, voice: 2, category: 4, forum: 15 };
 const TRIGGER = { keywords: 1, spam: 3, preset: 4, mentions: 5 };
 const short = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -17,9 +18,9 @@ export function covers(have, want) {
 
 /**
  * What is to do on this server, as steps { text, run }.
- * keep: what we remember of it, { ids: { key: id }, posts: { key: { id, hash } } }; the steps fill it.
+ * keep: what we remember of it, { ids: { key: id }, posts: { key: { id, hash } }, drafts: the same for the preview }; the steps fill it.
  */
-export async function planSync({ rest, guildId, me, layout, news = [], keep, quiet = false }) {
+export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
   const G = `/guilds/${guildId}`;
   const [guild, channels, roles, rules] = [await rest.get(G), await rest.get(`${G}/channels`), await rest.get(`${G}/roles`), await rest.get(`${G}/auto-moderation/rules`)];
   const steps = [];
@@ -42,6 +43,8 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     if (now.length) step(`Change ${what}: ${now.join(', ').replaceAll('_', ' ')}`, () => rest.patch(one, differs()));
   };
 
+  const nameFor = (x, have) => (x.renamed && have ? have.name : x.name);
+
   // roles
   const everyone = roles.find((r) => r.id === guildId);
   const never = bits(layout.everyoneNever);
@@ -51,7 +54,7 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
   }
   for (const r of layout.roles) {
     const have = find(roles, r.key, [r.name], (x) => !x.managed && x.id !== guildId);
-    settle(`the role ${r.name}`, r.key, have, () => ({ name: r.name, permissions: String(bits(r.can || [])), color: r.color || 0, hoist: !!r.hoist, mentionable: false }), `${G}/roles`);
+    settle(`the role ${r.name}`, r.key, have, () => ({ name: nameFor(r, have), permissions: String(bits(r.can || [])), color: r.color || 0, hoist: !!r.hoist, mentionable: false }), `${G}/roles`);
   }
 
   // channels
@@ -59,7 +62,8 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     const own = [];
     const bot = { id: me, type: 1, allow: String(bits(BOT_HERE)), deny: '0' };
     if (c.access === 'read') own.push({ id: guildId, type: 0, allow: '0', deny: String(bits(WRITE)) }, bot);
-    if (c.access === 'staff') own.push({ id: guildId, type: 0, allow: '0', deny: String(bits(['VIEW_CHANNEL'])) }, { id: id('mod'), type: 0, allow: String(bits(['VIEW_CHANNEL'])), deny: '0' }, bot);
+    const who = c.access === 'staff' ? 'mod' : ['open', 'read', undefined].includes(c.access) ? null : c.access; // the one role that sees it
+    if (who) own.push({ id: guildId, type: 0, allow: '0', deny: String(bits(['VIEW_CHANNEL'])) }, { id: id(who), type: 0, allow: String(bits(['VIEW_CHANNEL'])), deny: '0' }, bot);
     const now = have?.permission_overwrites || [];
     if (own.every((o) => now.some((n) => n.id === o.id && String(n.allow) === o.allow && String(n.deny) === o.deny))) return now;
     return [...now.filter((n) => !own.some((o) => o.id === n.id)).map(({ id: i, type, allow, deny }) => ({ id: i, type, allow, deny })), ...own];
@@ -70,10 +74,10 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     const have = find(channels, c.key, [c.name, ...(c.was || [])], (x) => x.type === type || (type === 0 && x.type === 5));
     const label = c.type === 'category' ? `the group ${c.name}` : c.type === 'voice' ? `the voice channel ${c.name}` : `#${c.name}`;
     settle(label, c.key, have, () => ({
-      name: c.name, type,
+      name: nameFor(c, have), type,
       ...(have ? {} : { position }), // the order is set once; moving things by hand is fine
       ...(c.in ? { parent_id: id(c.in) } : {}),
-      ...(type === 0 ? { topic: c.topic || '', rate_limit_per_user: c.slow || 0 } : {}),
+      ...(type === 0 || type === 15 ? { topic: c.topic || '', rate_limit_per_user: c.slow || 0 } : {}),
       ...(type === 2 ? { user_limit: c.limit || 0 } : {}),
       permission_overwrites: overwrites(c, have),
     }), `${G}/channels`, `/channels/${have?.id}`);
@@ -81,6 +85,12 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
 
   // the server's own settings
   settle('the server settings', 'server', guild, () => ({ ...layout.server, system_channel_id: id(layout.greet) }), G, G);
+
+  // the server's picture, when its file changed; one set by hand after that stays
+  if (layout.icon) {
+    const png = readFileSync(new URL(layout.icon, import.meta.url)), sha = createHash('sha256').update(png).digest('hex');
+    if (keep.icon !== sha) step('Change the server picture', async () => { await rest.patch(G, { icon: `data:image/png;base64,${png.toString('base64')}` }); keep.icon = sha; });
+  }
 
   // AutoMod: of all kinds but keywords a server has only one, so an existing one is taken over
   for (const a of layout.automod) {
@@ -100,40 +110,75 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep, qui
     }), `${G}/auto-moderation/rules`);
   }
 
-  // posts: fixed ones are kept as written; news are posted once, edited when their text changes, and stay gone when deleted by hand
+  // fixed posts, kept as written
   const recent = {};
   const own = async (channel) => (recent[channel] ??= (await rest.get(`/channels/${channel}/messages?limit=100`)).filter((m) => m.author.id === me));
-  const post = async (p, fixed) => {
-    const where = keep.ids[p.in];
-    const name = layout.channels.find((c) => c.key === p.in).name;
-    const body = () => message(p, layout, id);
-    const hash = () => short(JSON.stringify(body()));
-    let old = keep.posts[p.key];
-    if (where && (fixed || !old)) {
-      const mine = await own(where);
-      const seen = mine.find((m) => m.id === old?.id) || mine.find((m) => m.embeds?.[0]?.title === p.title);
-      if (seen && !old) old = keep.posts[p.key] = { id: seen.id, hash: '' };
-      if (!seen && fixed) old = null;
-    }
-    if (old?.hash === hash()) return;
-    step(`${old ? 'Edit' : 'Post'} "${p.title}" in #${name}`, async () => {
-      const at = `/channels/${keep.ids[p.in]}/messages`;
-      if (old) {
-        try { await rest.patch(`${at}/${old.id}`, body()); } catch (e) { if (fixed || e.status !== 404) throw e; }
-        keep.posts[p.key] = { id: old.id, hash: hash() };
-        return;
-      }
-      const ring = !fixed && !quiet && keep.ids.news;
-      const sent = await rest.post(at, ring ? { ...body(), content: `<@&${ring}>`, allowed_mentions: { roles: [ring] } } : body());
-      keep.posts[p.key] = { id: sent.id, hash: hash() };
+  const titled = (list, p) => list.find((m) => m.embeds?.[0]?.title === p.title || m.content?.startsWith(`# ${p.title}\n`));
+  const nameOf = (key) => layout.channels.find((c) => c.key === key).name;
+  for (const p of layout.posts) {
+    const mine = keep.ids[p.in] ? await own(keep.ids[p.in]) : [];
+    const old = mine.find((m) => m.id === keep.posts[p.key]?.id) || titled(mine, p);
+    if (old && keep.posts[p.key]?.hash === hashOf(p, layout, id)) continue;
+    step(`${old ? 'Edit' : 'Post'} "${p.title}" in #${nameOf(p.in)}`, async () => {
+      const at = `/channels/${keep.ids[p.in]}/messages`, body = message(p, layout, id);
+      const m = old ? await rest.patch(`${at}/${old.id}`, body) : await rest.post(at, body);
+      keep.posts[p.key] = { id: m.id, hash: hashOf(p, layout, id) };
     });
-  };
-  for (const p of layout.posts) await post(p, true);
-  for (const p of news) await post({ ...p, in: layout.news }, false);
+  }
+
+  // news: shown to the staff first, with a button that publishes them. One deleted there by hand stays away until its file changes.
+  for (const p of news) {
+    const hash = hashOf(p, layout, id), body = message(p, layout, id);
+    if (!keep.posts[p.key] && keep.ids[layout.news]) {
+      const m = titled(await own(keep.ids[layout.news]), p);
+      if (m) keep.posts[p.key] = { id: m.id, hash: m.content?.startsWith(body.content) && (m.attachments || []).length === p.files.length ? hash : '' };
+    }
+    if (!keep.drafts[p.key] && keep.ids[layout.preview]) {
+      const m = titled(await own(keep.ids[layout.preview]), p);
+      if (m) keep.drafts[p.key] = { id: m.id, hash: '' };
+    }
+    if (keep.posts[p.key]?.hash === hash || keep.drafts[p.key]?.hash === hash) continue;
+    step(`Show "${p.title}" in #${nameOf(layout.preview)}`, async () => {
+      const at = `/channels/${keep.ids[layout.preview]}/messages`, now = hashOf(p, layout, id);
+      const draft = { ...message(p, layout, id) };
+      draft.components = [...draft.components, publishRow({ label: keep.posts[p.key] ? 'Change it in the news' : 'Publish', custom_id: `publish:${now}` })];
+      let m;
+      try { m = keep.drafts[p.key] && await rest.patch(`${at}/${keep.drafts[p.key].id}`, draft, p.files); } catch (e) { if (e.status !== 404) throw e; }
+      m ||= await rest.post(at, draft, p.files);
+      keep.drafts[p.key] = { id: m.id, hash: now };
+    });
+  }
 
   const known = new Set(Object.values(keep.ids));
   const others = channels.filter((c) => !known.has(c.id)).map((c) => c.name);
   return { steps, others, hash: short(steps.map((s) => s.text).join('\n')) };
+}
+
+const publishRow = (button) => ({ type: 1, components: [{ type: 2, style: 3, ...button }] });
+const hashOf = (p, layout, id) => short(JSON.stringify([message(p, layout, id), ...(p.files || []).map((f) => f.sha)]));
+
+/**
+ * The yes to a preview: puts exactly what it shows into the news and rings the News role, once a post.
+ * Returns what to tell the one who tapped.
+ */
+export async function publish({ rest, layout, news, keep, hash }) {
+  const id = (key) => keep.ids[key];
+  const p = news.find((n) => hashOf(n, layout, id) === hash);
+  if (!p) return 'This preview is out of date. A newer one is in this channel, or comes within the hour.';
+  if (p.waits) return 'Players do not have this release yet. Tap again after the release.';
+  const old = keep.posts[p.key], done = `"${p.title}" is in <#${id(layout.news)}>.`;
+  if (old?.hash === hash) return done;
+  const at = `/channels/${id(layout.news)}/messages`, body = message(p, layout, id);
+  let m;
+  try { m = old && await rest.patch(`${at}/${old.id}`, body, p.files); } catch (e) { if (e.status !== 404) throw e; }
+  if (!m) {
+    const ring = id('news');
+    m = await rest.post(at, { ...body, content: `${body.content}\n<@&${ring}>`, allowed_mentions: { roles: [ring] } }, p.files);
+  }
+  keep.posts[p.key] = { id: m.id, hash };
+  // the button goes off; if that fails the post is out all the same
+  await rest.patch(`/channels/${id(layout.preview)}/messages/${keep.drafts[p.key]?.id}`, { components: [...body.components, publishRow({ label: 'Published', custom_id: 'published', disabled: true })] }).catch(() => {});
+  return done;
 }
 
 // A post as Discord wants it: <#key> becomes the channel, links and role buttons go under it.
@@ -142,8 +187,11 @@ function message(p, layout, id) {
     ...(p.links || []).map(([label, url]) => ({ type: 2, style: 5, label, url })),
     ...(p.roleButtons ? layout.roles.filter((r) => r.self).map((r) => ({ type: 2, style: 2, label: r.name, custom_id: `role:${r.key}`, emoji: { name: r.emoji } })) : []),
   ];
+  const text = p.text.trim().replace(/<#([a-z][\w-]*)>/g, (_, k) => `<#${id(k)}>`);
   return {
-    embeds: [{ title: p.title, description: p.text.trim().replace(/<#([a-z][\w-]*)>/g, (_, k) => `<#${id(k)}>`), color: 0x5cc8ff }],
+    // fixed posts stand in a frame; news are open, so that pictures and clips show big under the text
+    ...(p.files ? { content: `# ${p.title}\n${text}`, embeds: [], attachments: p.files.map((f, i) => ({ id: i, filename: f.name, description: f.about })) }
+      : { embeds: [{ title: p.title, description: text, color: 0x5cc8ff }] }),
     components: buttons.length ? [{ type: 1, components: buttons }] : [],
     allowed_mentions: { parse: [] },
   };

@@ -236,7 +236,7 @@ yet. but how close can we get with rendering scenes like this in real?" Read as:
 - The line under the picture says how many pictures a second the phone draws. `?t=<seconds>` stands still there, `?film=0`, `?px=<n>`.
 
 What the Blender picture still has over it: light that bounces from thing to thing, light that goes a little way into the skin, softer shadows, and the exact poses.
-A scene with people walking and touching things needs its moves made first; that is the work, not the drawing.
+On Phex's phone: "60 fps all smooth" (2026-12-28). The whole story told this way is the intro: [intro.md](intro.md).
 
 Checked by `tests/test-pirates.html`.
 

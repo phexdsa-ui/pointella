@@ -90,6 +90,11 @@ export const FEATURED = [
     file: 'games/lips.html', card: 'thumbs/lip-tool.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Nothing personal',
+    about: 'The intro of the pirates\' story as a live film: they break into the station, the crew fights them, the star core is gone.',
+    file: 'games/intro.html', card: 'thumbs/intro.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Story scene',
     about: 'Two people talk, ships fly past behind, a boss wakes up. Best with the phone on its side.',
     file: 'games/scene.html', card: 'thumbs/vault.jpg',
@@ -250,6 +255,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   { date: '2026-12-28', title: 'A station that grows', pic: 'thumbs/interior-levels.jpg', text: 'Slide through 15 levels in the Interior designer: from a bare grey hull to gold, with rooms that open one by one and a shield that builds itself cell by cell.', page: 'games/interior-designer.html' },
+  { date: '2026-12-28', title: 'Nothing personal, the intro', pic: 'thumbs/intro.jpg', text: 'How the pirates\' story begins, played live: your station, the break-in, crew against pirates hand to hand, and the star core is gone. Turn the sound on.', page: 'games/intro.html' },
   { date: '2026-12-28', title: 'The pirates, live', pic: 'thumbs/pirates.jpg', text: 'A shot from the pirates\' storyboard drawn live: Grimm close up, Echo and Viktor soft behind him, lamps, haze and film light. Tap Talk to hear him, Blender to compare.', page: 'games/pirates.html' },
   { date: '2026-12-28', title: 'Names in light', pic: 'thumbs/interior-designer.jpg', text: 'On the whole station each room has its name in dots on the deck and a holo sign beside it. They keep out of the way as you turn the ship.', page: 'games/interior-designer.html' },
   { date: '2026-12-28', title: 'Sectors on the galaxy map', pic: 'thumbs/galaxy-tactical.jpg', text: 'Last Man Standing\'s galaxy map shows its sectors now, with a border round every system. Tap a letter to go in; Grid switches the lines off.', page: 'games/lms.html?galaxy' },
