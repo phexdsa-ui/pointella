@@ -12,8 +12,8 @@
 /* The Interior designer (docs/interior-designer.md): a workshop (ui/workshop.css). Here only the rooms' names, the deck plan and Levels. */
 #areas .pt-disc i { width: 32px; height: 32px; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 6px rgba(0, 0, 0, .5); } #areas .pt-disc.on { background: var(--night-600); }
 #field { width: 100%; height: 112px; display: block; touch-action: none; cursor: crosshair; } #paints, #levels { grid-template-columns: minmax(0, 1fr); }
-#tags button { position: absolute; left: 0; top: 0; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--rim-strong); background: rgba(10, 14, 31, .88); color: var(--ink); font: 500 14px/1 var(--font-text); white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 7px; }
-#tags i, #finds i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-soft); flex: none; } #tags .look i, #finds .look i { background: var(--mood-amber); } #tags .wrong i, #finds .wrong i { background: var(--mood-coral); }
+#tags button { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 14px; background: none; color: transparent; font: 500 1px/1 var(--font-text); overflow: hidden; pointer-events: none; } #tags button:focus-visible { outline: 3px dotted var(--dot-soft); } /* the names are in the picture (src/station/signs.js); these lie over them for the keyboard and a screen reader */
+#finds i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-soft); flex: none; } #finds .look i { background: var(--mood-amber); } #finds .wrong i { background: var(--mood-coral); }
 #deck { position: absolute; right: max(10px, var(--in-r)); top: calc(max(10px, var(--in-t)) + 60px); width: 104px; height: 104px; z-index: 2; border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1.5px solid var(--rim); cursor: pointer; touch-action: manipulation; padding: 0; } #deck canvas { width: 100%; height: 100%; display: block; }
 #finds { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; } #finds button, #finds p { margin: 0; display: flex; align-items: center; gap: 10px; text-align: left; min-height: 44px; padding: 6px 14px; border-radius: 16px; border: 0; background: var(--night-700); color: var(--ink); font: 400 14px/1.3 var(--font-text); } #finds button { cursor: pointer; } #finds em { color: var(--ink-muted); }
 #ring.plain .mid { top: 50px; } #opens { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-muted); min-height: 2.8em; } .vw.ringed #deck { display: none; }
@@ -51,6 +51,7 @@ import * as THREE from 'three';
 import { KINDS, PARTS } from '../src/station/parts.js';
 import { AREAS, HALL, LEVELS, LIMITS, ROOMS, captainsAt, checkInterior, findPlace, layer, open as isOpen, settle, tidyInterior } from '../src/station/rooms.js';
 import { INTERIORS } from '../src/station/interiors.js';
+import { createSigns } from '../src/station/signs.js';
 import { createStation, lightStation, stationSurroundings } from '../src/station/view.js';
 import { open as openFile, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
@@ -70,8 +71,8 @@ const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 6 }), css = 
 // ---- the picture
 let last = performance.now(), station = null; const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 400), HALF = Math.tan(19 * Math.PI / 180);
 const engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), cam, pixels: q.get('px'), onFrame: (now, gap) => { if (state.ready) engine.judge(gap); draw(now); },
-  onSize: (w, h, px) => { station?.scale(h * px / (2 * HALF), px); const k = Math.min(2, devicePixelRatio || 1); Object.assign($('marks'), { width: w * k, height: h * k }); marks.setTransform(k, 0, 0, k, 0, 0); }, onBack: () => { around.again([]); station?.around(mirrored()); } }), { scene } = engine;
-lightStation(scene); scene.background = new THREE.Color('#010207'); const glow = createGlow(engine), mirror = createMirror(engine), around = createSurroundings(engine), mirrored = () => around.get('room', stationSurroundings, 0), marks = $('marks').getContext('2d'), canvas = $('view');
+  onSize: (w, h, px) => { station?.scale(h * px / (2 * HALF), px); const k = Math.min(2, devicePixelRatio || 1); Object.assign($('marks'), { width: w * k, height: h * k }); marks.setTransform(k, 0, 0, k, 0, 0); if (state.ready && !fly) { raised = null; size = viewOf(state.room).size; } }, onBack: () => { around.again([]); station?.around(mirrored()); } }), { scene } = engine;
+lightStation(scene); scene.background = new THREE.Color('#010207'); const signs = state.signs = createSigns({ scene }); const glow = createGlow(engine), mirror = createMirror(engine), around = createSurroundings(engine), mirrored = () => around.get('room', stationSurroundings, 0), marks = $('marks').getContext('2d'), canvas = $('view');
 
 // ---- changes, kept on the device
 const undos = [], kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -85,8 +86,10 @@ function change(n, live) { const list = items().slice(); list[state.sel] = { ...
 function look() { state.finds = checkInterior(state.it); if (station) station.wrong = new Set(state.finds.filter((f) => f.how === 'wrong').map((f) => `${f.at.room} ${f.at.i}`)); }
 
 // ---- where the eye is: each room from the corridor's side, the whole ship from above
-const BASE = { room: 8.4, ship: 27 }, orbit = state.orbit = createOrbit(canvas, { yaw: 0, pitch: 0.45, nearest: 0.3, farthest: 1.8, low: 0.08, high: 1.5 }), at = new THREE.Vector3(), to = new THREE.Vector3(), slid = new THREE.Vector3(); let size = BASE.ship, idle = 0, fly = null;
-const viewOf = (room) => (room ? { yaw: Math.PI * 1.5 - ROOMS[room].ang + 0.55, pitch: 0.5, size: ROOMS[room].reach * (ROOMS[room].line.length < 20 ? 1.24 : 1.04) } : { yaw: orbit.yaw, pitch: 0.82, size: BASE.ship });
+const BASE = { room: 8.4, ship: 30.6 }, orbit = state.orbit = createOrbit(canvas, { yaw: 0, pitch: 0.45, nearest: 0.3, farthest: 1.8, low: 0.08, high: 1.5 }), at = new THREE.Vector3(), to = new THREE.Vector3(), slid = new THREE.Vector3(); let size = BASE.ship, idle = 0, fly = null;
+const viewOf = (room) => (room ? { yaw: Math.PI * 1.5 - ROOMS[room].ang + 0.55, pitch: 0.5, size: ROOMS[room].reach * (ROOMS[room].line.length < 20 ? 1.24 : 1.04) } : { yaw: orbit.yaw, pitch: 0.82, size: BASE.ship / shipFit().k });
+let raised = null; // the whole ship stands between the title and the hint, never under the keys: k smaller, up by so many px
+function shipFit() { const w = engine.width, h = engine.height, m = Math.min(w, h), top = 64, low = ($('tip').offsetTop || h) - 6, free = Math.max(60, low - top), k = Math.min(1, free / (0.75 * m)); return { k, up: Math.max(0, h / 2 + 0.435 * m * k - low) }; }
 const aim = () => (state.room ? to.set(ROOMS[state.room].x, state.tab === 'plan' ? 0 : state.tab === 'build' ? 0.2 : 1, ROOMS[state.room].z) : to.set(0, 0, 0)).add(slid);
 const side = new THREE.Vector3(), above = new THREE.Vector3();
 orbit.onSlide = (dx, dy) => { if (!state.ready || state.tab === 'plan') return; const by = 2 * cam.position.distanceTo(at) * HALF / engine.height; cam.matrixWorld.extractBasis(side, above, v); slid.addScaledVector(side, -dx * by).addScaledVector(above, dy * by).clampLength(0, state.room ? 7 : 24); at.copy(aim()); };
@@ -115,7 +118,7 @@ $('stage').addEventListener('pointermove', (e) => {
 for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => {
   if (!hand || hand.id !== e.pointerId) return; const h = hand; hand = null; state.carrying = false;
   if (h.moved) { if (h.carry && !same(h.was, state.it)) { remember(h.was); keep(); showAll(); const bad = wrongHere(state.sel); tip(bad?.what, !!bad); } return; }
-  if (end === 'pointercancel') return; if (!state.room) { const room = station.hit(aimRay(h.x, h.y))?.room; if (room) goTo(room); return; }
+  if (end === 'pointercancel') return; if (!state.room) { const room = signAt(h.x, h.y) ?? station.hit(aimRay(h.x, h.y))?.room; if (room) goTo(room); return; }
   const i = hitThing(h.x, h.y), now = performance.now(); if (i !== null) { tapped = null; return hold(i); }
   if (tapped && now - tapped.t < 320 && Math.hypot(h.x - tapped.x, h.y - tapped.y) < 26) { tapped = null; return goTo(null); } tapped = { t: now, x: h.x, y: h.y }; if (state.ring) { setRing(null); state.sel = null; station.hold(null); showKeys(); }
 }, true);
@@ -209,7 +212,7 @@ const word = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 function showKeys() {
   $('undo').disabled = !undos.length; showBar(); if (!state.it) return; $('reset').disabled = same(state.it, START[state.id]); const bad = state.finds.filter((f) => !state.room || f.at.room === state.room), spans = state.room ? [`${items().length} of ${LIMITS.items} things`] : [word(IDS.reduce((s, id) => s + items(id).length, 0), 'thing'), `level ${state.level}`]; if (bad.length) spans.push(`${bad.length} to look at`);
   $('name').textContent = state.room ? ROOMS[state.room].title : asFile().title; $('sum').replaceChildren(...spans.map((t, i) => Object.assign(document.createElement('span'), { textContent: i ? `\u00a0· ${t}` : t })));
-  for (const b of $('tags').children) { const f = state.finds.filter((x) => x.at.room === b.dataset.room); b.className = f.some((x) => x.how === 'wrong') ? 'wrong' : f.length ? 'look' : ''; }
+  for (const b of $('tags').children) { const f = state.finds.filter((x) => x.at.room === b.dataset.room); const how = f.some((x) => x.how === 'wrong') ? 'wrong' : f.length ? 'look' : ''; b.className = how; signs.mark(b.dataset.room, how); }
 }
 function showAll() { showKeys(); showShelf(); showAreas(); if (state.tab === 'paint') colours.show(); showLevel(); if (state.tab === 'check') showFinds(); showRing(); if (state.tab === 'menu' && state.ready) showStarts(); }
 const showStarts = () => { for (const b of $('starts').children) { const id = b.dataset.start; picture(b.firstChild, id, `${id} ${JSON.stringify(id === state.id ? state.it : kept()[id] ?? 0)}`); lit(b, id === state.id); } };
@@ -225,31 +228,29 @@ function take(t) { const r = openFile(t, 'interior'), it = r.error ? null : tidy
   ['copy', 'Copy', 'copy', async () => { try { await navigator.clipboard.writeText(text()); tip('Copied: paste it anywhere'); } catch { tip('This browser does not let me copy. Use Save', true); } }], ['reset', 'Reset', 'reset', () => { remember(); state.file = null; state.opened = false; state.ring = null; setIt(copyOf(START[state.id]), { sel: null }); tip('As it was at the start. Undo brings yours back'); }]]; $('files').append(...files.map((f) => disc(...f))); }
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) take(await f.text()); };
 for (const [id, T] of Object.entries(INTERIORS)) { const b = tile('tile', T.title, { start: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); $('starts').append(b); }
-for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.append(document.createElement('i'), R.title); b.onclick = () => { if (state.ready) goTo(id); }; $('tags').append(b); }
+for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.textContent = R.title; b.onclick = () => { if (state.ready) goTo(id); }; $('tags').append(b); }
 function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(state.it); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
 import { dotIcon } from '../games/lms/icons.js'; const makeIcon = (b, icon) => { if (b.dataset.shows === icon) return; b.dataset.shows = icon; b.querySelector('canvas')?.remove(); dotIcon(b, icon); };
 
 // ---- the deck plan: the ship as a small map
 const deck = $('deck').firstChild, BLUE = css.getPropertyValue('--dot').trim() || '#408cff', SOFT = css.getPropertyValue('--dot-soft').trim() || '#8fbaff';
-function drawDeck(t) { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 30, dot = (x, z, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + z * s, r, 0, 7); g.fill(); }; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
+function drawDeck(t) { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 33, dot = (x, z, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + z * s, r, 0, 7); g.fill(); }; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; dot(Math.cos(a) * 9, Math.sin(a) * 9, 0.8, SOFT, 0.5); } for (const id of IDS) { const R = ROOMS[id], on = id === state.room; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + (on && !still ? t * 0.8 : 0); dot(R.x + Math.cos(a) * R.reach, R.z + Math.sin(a) * R.reach, on ? 1.7 : 1.1, on ? SOFT : BLUE, on ? 1 : 0.65); } } for (const [x, , z] of station.people.dots()) dot(x, z, 1.2, '#eaf0ff', 0.95); g.globalAlpha = 1; }
-$('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 30, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) return goTo(IDS[(IDS.indexOf(state.room) + 1) % 5]); if (Math.hypot(x, z) < 9) return goTo(null); goTo(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
+$('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 33, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) return goTo(IDS[(IDS.indexOf(state.room) + 1) % 5]); if (Math.hypot(x, z) < 9) return goTo(null); goTo(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
 
 // ---- drawing
 let clock = 0; const ease = (u) => u * u * (3 - 2 * u);
-const flat = new THREE.Vector3(); // a room's name stands behind or before the room, never on it
-function placeTags() { cam.getWorldDirection(flat); flat.y = 0; flat.normalize(); for (const b of $('tags').children) { const R = ROOMS[b.dataset.room], p = toScreen(v.set(R.x, 0, R.z)), front = p.y > engine.height / 2, edge = toScreen(v.set(R.x, front ? 0 : R.high, R.z).addScaledVector(flat, front ? -R.reach : R.reach * 0.8)), w = b.offsetWidth / 2, h = b.offsetHeight / 2, x = Math.max(w + 6, Math.min(engine.width - w - 6, p.x)); b.style.transform = `translate(${Math.round(x - w)}px, ${Math.round(edge.y - (front ? 0 : 2 * h))}px)`; } spread(); }
-function spread() { // names never cover each other, nor what lies at the edges
-  const all = [...$('tags').children].map((b) => { const m = b.style.transform.match(/-?\d+/g).map(Number); return { b, x: m[0], y: m[1], w: b.offsetWidth, h: b.offsetHeight }; }).sort((a, b) => a.y - b.y), top = 62, low = engine.height - 150, D = $('deck'), d = { x: D.offsetLeft - 8, y: D.offsetTop, h: D.offsetHeight + 8 };
-  for (let n = 0; n < 4; n++) for (const [i, a] of all.entries()) { a.y = Math.max(top, Math.min(low, a.y)); if (a.x + a.w > d.x && a.y < d.y + d.h) { if (a.y + a.h / 2 > d.y + d.h * 0.7 || d.x - a.w < 6) a.y = d.y + d.h; else a.x = d.x - a.w; } for (const b of all.slice(i + 1)) if (a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && Math.abs(a.y - b.y) < a.h + 6) { if (b.y + 1 < low) b.y = a.y + a.h + 6; else a.y = b.y - a.h - 6; } }
-  for (const a of all) a.b.style.transform = `translate(${a.x}px, ${a.y}px)`;
-}
+const signScale = () => engine.height * engine.pixels / (2 * HALF), hull = (pts) => { const p = pts.map(toScreen), x = p.map((q) => q.x), y = p.map((q) => q.y), a = Math.min(...x), b = Math.min(...y); return { x: a, y: b, w: Math.max(...x) - a, h: Math.max(...y) - b }; };
+const boxesOf = (id) => signs.corners(id).map(hull); state.boxesOf = boxesOf; // its name and its sign on the page
+const FINGER = 36, wide = (r) => { const w = Math.max(FINGER, r.w), h = Math.max(FINGER, r.h); return { x: r.x - (w - r.w) / 2, y: r.y - (h - r.h) / 2, w, h }; }; // what a finger meets: never smaller than this
+const signAt = (x, y) => { let best = null; for (const id of IDS) for (const b of boxesOf(id)) { const r = wide(b), d = Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y); if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h && (!best || d < best.d)) best = { d, id }; } return best?.id ?? null; };
+function placeTags() { for (const b of $('tags').children) { const r = wide(boxesOf(b.dataset.room)[0]); b.style.transform = `translate(${Math.round(r.x)}px, ${Math.round(r.y)}px)`; b.style.width = `${Math.round(r.w)}px`; b.style.height = `${Math.round(r.h)}px`; } }
 function draw(now) {
   const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; if (!state.ready) { engine.three.clear(); return; } clock += dt; if (pics.waiting) pics.next(); idle = orbit.held || hand ? 0 : idle + dt;
   if (fly) { fly.t = Math.min(1, fly.t + gap / 1.3); const u = ease(fly.t); orbit.yaw = fly.yaw + fly.by * u; orbit.pitch = fly.pitch + (fly.up - fly.pitch) * u; size = fly.size + (fly.big - fly.size) * u; at.lerpVectors(fly.at, aim(), u); if (fly.t >= 1) fly = null; } else { const k = 1 - Math.exp(-dt * 8); at.lerp(aim(), k); size += (viewOf(state.room).size - size) * k; }
   if (!still && !fly && !state.room && idle > 2.5) orbit.yaw += dt * 0.06; const plan = state.tab === 'plan'; if (plan) { const wide = Math.max(120, engine.width - 2 * 100), high = engine.height - 200; orbit.zoom = Math.min(engine.width, engine.height) / Math.min(wide, high) * (ROOMS[state.room].reach * 2) / (viewOf(state.room).size * 2 * 1.15) * 1.02; }
-  orbit.place(cam, size * 2, { room: 1.15 }); cam.position.add(at); cam.updateMatrixWorld(); 
-  station.update(dt, clock); if (state.room || fly) mirror.draw(scene, cam); else mirror.off(); glow.draw(); if (plan) layCards(); drawMarks(now); if (!$('tags').hidden) placeTags(); if (!$('deck').hidden && state.frames % 3 === 0) drawDeck(clock);
+  orbit.place(cam, size * 2, { room: 1.15 }); cam.position.add(at); cam.updateMatrixWorld(); { const to = state.room ? 0 : shipFit().up; raised = raised === null || still ? to : raised + (to - raised) * (1 - Math.exp(-dt * 6)); if (raised > 0.5) { cam.matrixWorld.extractBasis(side, above, v); cam.position.addScaledVector(above, -raised * 2 * cam.position.distanceTo(at) * HALF / engine.height); cam.updateMatrixWorld(); } }
+  station.update(dt, clock); signs.update(cam, dt, clock, { shown: !state.room, scale: signScale() }); if (state.room || fly) mirror.draw(scene, cam); else mirror.off(); glow.draw(); if (plan) layCards(); drawMarks(now); if (!$('tags').hidden) placeTags(); if (!$('deck').hidden && state.frames % 3 === 0) drawDeck(clock);
   if (tools.shown) { const p = toScreen(station.middle({ room: state.room, i: state.sel }, v)); tools.draw(now, p, { w: engine.width, h: engine.height, away: !!hand?.moved || !!fly || (orbit.held && !hand) }); } state.frames++;
 }
 function drawMarks(now) {
