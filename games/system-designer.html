@@ -57,7 +57,6 @@ import { BELTS, BELT_FORM, COMETS, COMET_FORM, LAIRS, LIMITS, LOOKS, R, THINGS, 
 import { STARS, buildGalaxy } from './lms/galaxy.js';
 import { shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
 import { TEAMS } from './lms/rules.js';
-import { drawPlanet, drawSun, sunColour } from './lms/stars.js';
 import { drawMonster } from './lms/monsters.js';
 import { dotIcon, drawIcon } from './lms/icons.js';
 import { createSpace } from './lms/system-space.js';
@@ -87,7 +86,7 @@ const bySeed = (seed) => gal.systems.find((s) => s.added && s.seed === seed)?.id
 // ---- the picture
 const engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), cam: new THREE.PerspectiveCamera(32, 1, 0.1, 400), pixels: q.get('px'), onFrame: (now, gap) => { if (state.ready) engine.judge(gap); draw(now, gap); },
   onSize: (w, h, px) => { space.scale(h * px); const k = Math.min(2, devicePixelRatio || 1); Object.assign($('marks'), { width: w * k, height: h * k }); marks.setTransform(k, 0, 0, k, 0, 0); } }), { cam } = engine;
-const marks = $('marks').getContext('2d'), world = new THREE.Group(), space = createSpace(world, { unit: U }); engine.scene.add(world);
+const marks = $('marks').getContext('2d'), world = new THREE.Group(), space = state.space = createSpace(world, { unit: U }); engine.scene.add(world);
 const orbit = state.orbit = createMapView($('view'), { yaw: 0.35, pitch: 0.8, nearest: 0.03, farthest: 1.6, low: 0.12, high: 1.52, reach: SIZE }), { seen } = orbit, v = new THREE.Vector3(); // Phex: "same map navigation as in battlesim (maps like)"
 const whole = () => orbit.whole({ pitch: 0.8 });
 const toScreen = (p, y = 0) => { v.set(p.x * U - seen.x, y - seen.y, p.y * U - seen.z).project(cam); return { x: (v.x + 1) / 2 * engine.width, y: (1 - v.y) / 2 * engine.height, front: v.z < 1 }; };
@@ -166,12 +165,12 @@ function whereIs(id) {
   return o.on === 'belt' ? 'In the main belt, it turns with the rocks' : o.on === 'open' ? 'Out in the open, it stays where it is' : `At ${nameOf(state.design, o.on)}`;
 }
 
-// ---- pictures: the game's own drawings
+// ---- pictures: worlds and stars as the picture has them, the rest the game's own drawings
 const soft = (g, S) => { const f = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S / 2); f.addColorStop(0, '#000'); f.addColorStop(1, 'transparent'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = f; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'source-over'; }; // its glow ends before the picture does
 function picture(c, what, S = 184) {
   c.width = c.height = S; const g = c.getContext('2d'), m = S / 2, [kind, id] = what.split(' ');
-  if (kind === 'star') drawSun(g, m, m, S * (id === 'twin' ? 0.2 : id === 'hole' ? 0.15 : 0.24), 3, id), soft(g, S); else if (kind === 'world') drawPlanet(g, m, m, S * (id.endsWith('+') ? 0.24 : 0.34), 2, id.replace('+', ''), -0.7, -0.6, { ringed: id.endsWith('+') });
-  else if (kind === 'moon') drawPlanet(g, m, m, S * 0.17, 2, id, -0.7, -0.6); else if (LAIRS.includes(id)) drawMonster(g, id, m, m, S * 0.15, 2.2, m, S); else if (kind === 'belt') beltPicture(g, S, id); else if (kind === 'comet') cometPicture(g, S, id); else drawIcon(g, id === 'belt' ? 'belt' : THINGS[id]?.icon ?? id, m, m, S * 0.62, 1);
+  if (kind === 'star' || kind === 'world' || kind === 'moon') { g.drawImage(space.portrait(engine.three, what, S), 0, 0); if (kind === 'star') soft(g, S); }
+  else if (LAIRS.includes(id)) drawMonster(g, id, m, m, S * 0.15, 2.2, m, S); else if (kind === 'belt') beltPicture(g, S, id); else if (kind === 'comet') cometPicture(g, S, id); else drawIcon(g, id === 'belt' ? 'belt' : THINGS[id]?.icon ?? id, m, m, S * 0.62, 1);
 }
 // a piece of a belt, and a comet, in the colours the picture gives them
 const css3 = (c, a = 1) => `rgba(${c.map((x) => Math.round(x * 255)).join()},${a})`, chance = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };

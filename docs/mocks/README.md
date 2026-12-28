@@ -173,3 +173,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [looks.jpg](station/looks.jpg): three looks for a station's inside, A black glass, B dark metal, C a hologram
 - [room-names.jpg](station/room-names.jpg): the rooms' names on the whole ship: A holo signs, B written in the deck, C signs only; then signs round the lift with curved or straight names. Taken: curved names, each room's holo sign beside it
   ([../interior-designer.md](../interior-designer.md), "The look"). A with the dots of C. Built.
+
+## Systems
+
+- [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
+  C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.

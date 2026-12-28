@@ -1,6 +1,6 @@
-// The picture of a star system from all sides (games/system-designer.html, docs/system-designer.md): planets, moons and the
-// star as balls covered in dots, the rocks of the belts and the comet's core as solid lumps, everything else as one cloud of dots.
-// Seven draw calls, however much is in it: where each of them is, the graphics card works out from the clock, as the game does (system.js).
+// The picture of a star system from all sides (games/system-designer.html, docs/system-designer.md): planets, moons and the star
+// as the real things built out of dots (src/engine/worlds.js), the rocks of the belts and the comet's core as solid lumps, everything
+// else as one cloud of dots. Six draw calls, however much is in it: where each of them is, the graphics card works out from the clock, as the game does (system.js).
 //
 //   const space = createSpace(group, { unit })   unit: the picture's size of one world unit
 //   space.build(design, { wrong })               anew after every change; wrong: ids whose way round is drawn in coral
@@ -8,12 +8,15 @@
 //   space.move({ T, clock, cam, per })           every frame: the game's clock, the page's own, px a unit of the picture takes
 //   space.scale(px)                              the canvas' height in its own pixels
 //   space.beltLook(kind), space.cometLook(kind)  { a, b, haze, n }: their colours, for a picture on the shelf
+//   space.portrait(three, what, px)              a canvas with a world, moon or star alone, for the shelf: 'world mint', 'world peri+', 'moon ink', 'star red'
+//   space.balls                                  the star, planets and moons as they are drawn, the farthest first: { far, kind }
 //   space.grow(r, per)                           how many times larger a planet and its moons are drawn from far away (per: px a world unit)
 import * as THREE from 'three';
+import { KINDS, reachOf, worldLight } from '../../src/engine/worlds.js';
 import { BRAND } from '../../ui/brand.js';
 import { BELT, TAU } from './system.js';
 import { R, beltOf, cometAt, cometOf, sunOf } from './system-design.js';
-import { sunColour, LOOK } from './stars.js';
+import { LOOK } from './stars.js';
 
 const C = BRAND.color, MOST = 1.6, SMALL = 11, BALLS = 64;   // a planet under SMALL px is drawn up to MOST times larger
 const rgb = (c) => c.map((x) => x / 255), hex = (h) => { const v = parseInt(h.slice(1), 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; };
@@ -31,6 +34,10 @@ const COMET_LOOK = {
   twin: { n: 1, a: [0.72, 0.8, 0.9], b: [1, 1, 1], gas: [0.5, 0.6, 1], dust: [1, 0.85, 0.75], tail: [0.8, 1] }, stone: { n: 0, a: [0.6, 0.52, 0.42], b: [0.86, 0.68, 0.42], gas: [0.6, 0.55, 0.45], dust: [0.75, 0.62, 0.45], tail: [0, 0.22] }, iron: { n: 2, a: [0.42, 0.45, 0.52], b: [0.75, 0.5, 0.38], gas: [0.5, 0.5, 0.55], dust: [0.6, 0.5, 0.45], tail: [0, 0.12] },
   crystal: { n: 3, a: [0.72, 0.45, 1], b: [0.4, 0.9, 1], gas: [0.62, 0.4, 1], dust: [0.5, 0.85, 1], tail: [0.25, 0.3] },
 };
+// what each look of a planet is in the picture, and its colour; the colours of the stars
+const WORLD = { mint: ['earth', [0.16, 0.42, 0.24]], sky: ['ice', [0.42, 0.68, 0.86]], coral: ['lava', [0.76, 0.37, 0.22]], amber: ['rust', [0.85, 0.64, 0.38]], peri: ['giant', [0.32, 0.4, 0.86]], lilac: ['giant', [0.66, 0.5, 0.82]], rose: ['rust', [0.7, 0.42, 0.42]], ink: ['rock', [0.6, 0.62, 0.66]] };
+const SUNS = { yellow: [1, 0.8, 0.5], red: [1, 0.42, 0.22], blue: [0.58, 0.75, 1], twin: [1, 0.84, 0.6], pulsar: [0.78, 0.84, 1], hole: [1, 0.62, 0.32] };
+const starKind = (kind) => (kind === 'pulsar' || kind === 'hole' ? KINDS[kind] : KINDS.sun), RINGED = 5;   // RINGED: added to the seed of a planet with a ring
 const HERE = 99;   // a rock with this many turns a second belongs to the comet
 
 const WHERE = `uniform float uT, uClock, uPer; const float TAU = 6.2831853;
@@ -39,29 +46,30 @@ const WHERE = `uniform float uT, uClock, uPer; const float TAU = 6.2831853;
 
 export function createSpace(group, { unit }) {
   const uniforms = { uT: { value: 0 }, uClock: { value: 0 }, uPer: { value: 20 }, uScale: { value: 600 }, uHeld: { value: -1 }, uRockGrow: { value: 1 }, uComet: { value: new THREE.Vector3() }, uAway: { value: new THREE.Vector3(1, 0, 0) }, uBack: { value: new THREE.Vector3() }, uGas: { value: new THREE.Color() }, uDust: { value: new THREE.Color() }, uCore: { value: 0.1 }, uLong: { value: 1 }, uTail: { value: new THREE.Vector2(1, 1) } };
-  let ids = new Map(), rows = 0;   // ids: a thing's id -> its number in the shader
+  let ids = new Map();   // ids: a thing's id -> its number in the shader
   const number = (id) => { if (!ids.has(id)) ids.set(id, ids.size); return ids.get(id); };
 
   // ---- the balls: aBody (its planet's way: distance, start, turns a second), aOwn (its own round that), aLook (radius, kind, seed, planet's radius)
-  const ball = new THREE.InstancedBufferGeometry(), round = new THREE.SphereGeometry(1, 48, 32); ball.index = round.index; ball.setAttribute('position', round.attributes.position);
+  // Each is a square that faces the eye. They have no depth of their own, so the farthest is drawn first: `sorted` puts them in that order
+  const SQUARE = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), ball = new THREE.InstancedBufferGeometry(); ball.setIndex([0, 1, 2, 0, 2, 3]); ball.setAttribute('position', new THREE.BufferAttribute(SQUARE, 3));
   const field = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(BALLS * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; }, A = { aBody: field(3), aOwn: field(3), aLook: field(4), aCol: field(3) };
   for (const [k, a] of Object.entries(A)) ball.setAttribute(k, a);
-  const balls = new THREE.Mesh(ball, new THREE.ShaderMaterial({ uniforms,
-    vertexShader: `${WHERE} attribute vec3 aBody, aOwn, aCol; attribute vec4 aLook; varying vec3 vP, vN, vW, vC, vV; varying vec2 vL;
-      void main() { float g = grow(aLook.w), r = aLook.x * g, spin = uClock * (aLook.y > 0.5 ? 0.05 : 0.16) + aLook.z * 6.0, c = cos(spin), s = sin(spin);
-        vec2 at = on(aBody.x, aBody.y, aBody.z) + on(aOwn.x * g, aOwn.y, aOwn.z); if (aLook.y > 2.5) { float a = uClock * 0.3 + aLook.z; at = vec2(cos(a), sin(a)) * aOwn.x; }
-        vP = vec3(position.x * c + position.z * s, position.y, position.z * c - position.x * s); vN = position; vec4 w = vec4(position * r + vec3(at.x, 0.0, at.y), 1.0); vW = w.xyz; vC = aCol; vL = aLook.yz;
-        vec4 mv = modelViewMatrix * w; vV = normalize(transpose(mat3(viewMatrix)) * -mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uClock; varying vec3 vP, vN, vW, vC, vV; varying vec2 vL; const float PI = 3.14159265;
-      float wave(vec3 p, float s) { return sin(p.x * 3.1 + s) * sin(p.y * 4.3 + s * 1.7) + sin(p.z * 5.2 - s * 2.3 + p.x * 2.0) * 0.6 + sin(p.y * 9.0 + p.z * 7.0 + s) * 0.3; }
-      void main() {
-        vec3 p = normalize(vP), n = normalize(vN); float rows = 30.0, lat = asin(clamp(p.y, -1.0, 1.0)) / PI + 0.5, row = min(floor(lat * rows), rows - 1.0), mid = ((row + 0.5) / rows - 0.5) * PI, cells = max(4.0, floor(2.0 * rows * cos(mid)));
-        float lon = (atan(p.z, p.x) / (2.0 * PI) + 0.5) * cells + mod(row, 2.0) * 0.5; vec2 q = vec2(fract(lon) - 0.5, fract(lat * rows) - 0.5);
-        float fine = clamp(fwidth(lat * rows) * 1.4, 0.0, 1.0), d = mix(1.0 - smoothstep(0.26, 0.44, length(q)), 0.5, fine), edge = pow(1.0 - max(0.0, dot(n, normalize(vV))), 2.5);
-        if (vL.x > 1.5 && vL.x < 2.5) { gl_FragColor = vec4(mix(vec3(0.004, 0.004, 0.012), vC, pow(edge, 1.4)), 1.0); return; } // a black hole
-        if (vL.x > 0.5) { float f = wave(p * 1.4, uClock * 0.4); vec3 c = mix(vC, vec3(1.0), 0.35 + 0.25 * f); gl_FragColor = vec4(c * (0.5 + 0.75 * d) + vC * edge * 0.5, 1.0); return; } // a star
-        float land = vL.y > 5.0 ? sin(p.y * 16.0 + sin(p.x * 3.0 + vL.y) * 1.2) * 0.8 : wave(p, vL.y * 7.0), sun = max(0.0, dot(n, normalize(-vW))), lit = 0.3 + 1.15 * smoothstep(-0.25, 1.0, dot(n, normalize(-vW))); // over 5: bands of a giant
-        vec3 c = mix(vC * 0.5, mix(vC, vec3(1.0), 0.28), smoothstep(-0.5, 0.7, land)); c = c * (0.3 + 1.05 * d) * lit + vC * edge * (0.12 + 0.5 * sun); gl_FragColor = vec4(c, 1.0); }` })); balls.frustumCulled = false;
+  uniforms.uTime = uniforms.uClock; uniforms.uNeon = { value: 0 };
+  const balls = new THREE.Mesh(ball, new THREE.ShaderMaterial({ uniforms, transparent: true, premultipliedAlpha: true, depthWrite: false,
+    vertexShader: `${WHERE} attribute vec3 aBody, aOwn, aCol; attribute vec4 aLook; varying vec2 vQ; varying vec3 vR, vU, vF, vL, vC; varying vec4 vB, vA;
+      void main() { float g = grow(aLook.w), r = aLook.x * g, k = aLook.y, ring = step(${RINGED.toFixed(1)}, aLook.z), reach = k > 11.5 ? ${reachOf(12)}.0 : k > 9.5 ? ${reachOf(10)} : ring > 0.5 ? ${reachOf(0, 1)} : ${reachOf(0)};
+        vec2 q = on(aBody.x, aBody.y, aBody.z) + on(aOwn.x * g, aOwn.y, aOwn.z); if (aLook.w < -0.5) { float a = uClock * 0.3 + aOwn.y; q = vec2(cos(a), sin(a)) * aOwn.x; }   // one of twin suns
+        vec3 at = vec3(q.x, 0.0, q.y); vF = normalize(cameraPosition - (modelMatrix * vec4(at, 1.0)).xyz); vR = normalize(cross(vec3(0.0, 1.0, 0.0), vF)); vU = cross(vF, vR);
+        vL = normalize(vec3(0.0, 0.0001, 0.0) - at); vC = aCol; vB = vec4(r, k, aLook.z * 3.7, ring); vA = vec4(1.0, reach, 0.35, 0.0); vQ = position.xy * reach; gl_Position = projectionMatrix * modelViewMatrix * vec4(at + (vR * vQ.x + vU * vQ.y) * r, 1.0); }`,
+    fragmentShader: worldLight({ dots: true }) })); balls.frustumCulled = false; balls.renderOrder = 3;
+  let list = [], order = '';   // list: every ball as it was put in; order: how they lie on the graphics card now
+  const ways = new THREE.Vector3(), eye = new THREE.Vector3(), mid = new THREE.Vector3(), on = (d, at, rate, T) => { const a = TAU * (at + T * rate); return [Math.cos(a) * d, Math.sin(a) * d]; };
+  function sorted(T, clock, cam, per) {
+    cam.getWorldDirection(ways); cam.getWorldPosition(eye); group.getWorldPosition(mid);
+    for (const b of list) { const g = b.look[3] > 0 ? grow(b.look[3], per) : 1, p = on(...b.body, T), q = b.look[3] < 0 ? on(b.self[0], (clock * 0.3 + b.self[1]) / TAU, 0, 0) : on(b.self[0] * g, b.self[1], b.self[2], T); b.far = (p[0] + q[0] + mid.x - eye.x) * ways.x + (mid.y - eye.y) * ways.y + (p[1] + q[1] + mid.z - eye.z) * ways.z; }
+    list.sort((a, b) => b.far - a.far); const now = list.map((b) => b.n).join(); if (now === order) return; order = now;
+    list.forEach((b, i) => { A.aBody.setXYZ(i, ...b.body); A.aOwn.setXYZ(i, ...b.self); A.aLook.setXYZW(i, ...b.look); A.aCol.setXYZ(i, ...b.col); }); for (const a of Object.values(A)) { a.clearUpdateRanges(); a.addUpdateRange(0, list.length * a.itemSize); a.needsUpdate = true; }
+  }
 
   // ---- the dots: aBody as above, aOwn (distance, start, turns a second), aMore (turns a second on the page's clock, height, size, planet's radius), aTint (colour, strength), aId
   const DOTS = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -107,27 +115,20 @@ export function createSpace(group, { unit }) {
           at = uComet + uAway * len * s + (side * o.x + vec3(0.0, o.y, 0.0)) * wide; if (gas < 0.5) at += uBack * len * 0.55 * s * s; else at += side * sin(s * 14.0 - uClock * 2.0) * len * 0.012 * s;
           vC = vec4(mix(gas > 0.5 ? uGas : uDust, vec3(1.0), 0.45 * (1.0 - s) * (1.0 - s)), min(1.0, strong) * (gas > 0.5 ? 0.62 : 0.5) * pow(1.0 - s, 1.4)); size = (0.035 + 0.05 * s) * (1.0 + step(0.9, fract(aBit.x * 31.0))) + uCore * 0.25 * (1.0 - s); }
         vec4 mv = modelViewMatrix * vec4(at, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(size * uScale * 1.74 / -mv.z, 1.6, 160.0); }`, fragmentShader: DOTS.fragmentShader })); tail.frustumCulled = false; tail.renderOrder = 2;
-  // the star's glow, always facing the eye
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCol: { value: new THREE.Color() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 uCol; varying vec2 vQ; void main() { float d = length(vQ); if (d > 1.0) discard; float a = pow(1.0 - d, 2.4) * 0.8; gl_FragColor = vec4(uCol * a, a); }' })); glow.renderOrder = 1;
-  group.add(balls, ...rocks, dots, tail, glow); let comet = { at: 0, turn: 0 };
+  group.add(balls, ...rocks, dots, tail); let comet = { at: 0, turn: 0 };
 
   function build(d, { wrong = new Set() } = {}) {
-    const B = [], own = [], more = [], tint = [], id = []; ids = new Map(); rows = 0; const per = (lap) => 1 / (lap * 60), U = unit, K = R / 7590, none = [0, 0, 0];
-    const ballAt = (body, self, look, col) => { if (rows >= BALLS) return; A.aBody.setXYZ(rows, ...body); A.aOwn.setXYZ(rows, ...self); A.aLook.setXYZW(rows, ...look); A.aCol.setXYZ(rows, ...col); rows++; };
+    const B = [], own = [], more = [], tint = [], id = []; ids = new Map(); list = []; order = ''; const per = (lap) => 1 / (lap * 60), U = unit, K = R / 7590, none = [0, 0, 0];
+    const ballAt = (body, self, look, col) => { if (list.length < BALLS) list.push({ n: list.length, body, self, look, col }); };
     const put = (body, dist, at, { rate = 0, spin = 0, y = 0, size = 0.02, r = 0, col, a = 1, of = -1 }) => { B.push(...body); own.push(dist, at, rate); more.push(spin, y, size, r); tint.push(...col, a); id.push(of); };
-    const SOFT = hex(C['dot-soft']), CORAL = hex(C['mood-coral']), sun = sunOf(d), kind = d.star.kind, sr = sun.r * U, col = kind === 'hole' ? rgb(LOOK.rose) : rgb(sunColour(kind)), AMBER = hex(C['mood-amber']);
+    const SOFT = hex(C['dot-soft']), CORAL = hex(C['mood-coral']), sun = sunOf(d), kind = d.star.kind, sr = sun.r * U;
     // the star
-    if (kind === 'twin') { ballAt(none, [sr * 0.62, 0, 0], [sr * 0.75, 3, 0, 0], col); ballAt(none, [sr * 0.95, 0, 0], [sr * 0.5, 3, Math.PI, 0], rgb(sunColour('red'))); } else ballAt(none, none, [sr, kind === 'hole' ? 2 : 1, 0, 0], col);
-    glow.scale.setScalar(sun.corona * U * (kind === 'hole' ? 1.2 : 1.7)); glow.material.uniforms.uCol.value.setRGB(...col);
-    if (kind === 'hole') for (let i = 0; i < 900; i++) { const u = H(i); put(none, sr * (1.35 + u * 1.5), H(i * 3), { spin: 0.12 / (0.7 + u), y: (H(i * 5) - 0.5) * 0.02, size: 0.03, col: i % 3 ? col : AMBER, a: 0.9 - u * 0.5 }); }
-    if (kind === 'pulsar') for (const s of [0, 0.5]) for (let i = 0; i < 70; i++) put(none, sr * (1.1 + i * 0.13), s, { spin: 0.22, y: 0, size: 0.06 * (1 - i / 90), col, a: 1 - i / 72 });
-    for (let i = 0; i < 420; i++) { const u = Math.sqrt(H(i * 1.3)); put(none, sr + (sun.corona * U - sr) * u, H(i * 2.7), { spin: 0.008 * (1.4 - u), y: (H(i * 4.1) - 0.5) * sr * 0.7 * (1 - u), size: 0.035, col, a: 0.75 * (1 - u * 0.8), of: number('sun') }); }
+    if (kind === 'twin') { ballAt(none, [sr * 0.62, 0, 0], [sr * 0.75, KINDS.sun, 0, -1], SUNS.yellow); ballAt(none, [sr * 0.95, Math.PI, 0], [sr * 0.5, KINDS.sun, 1, -1], SUNS.red); } else ballAt(none, none, [sr * (kind === 'hole' ? 0.7 : 1), starKind(kind), 0, 0], SUNS[kind]);
     // each planet's way, its ring, its moons and their ways
     for (const p of d.planets) {
-      const body = [p.orb * R * U, p.at, per(p.lap)], r = p.r * K * U, bad = wrong.has(p.id), n = Math.round(90 + p.orb * 230), seed = 1 + H(p.id.charCodeAt(1) * 3.1 + p.r) * 3; ballAt(body, none, [r, 0, seed + (p.ringed ? 5 : 0), r], rgb(LOOK[p.look]));
+      const body = [p.orb * R * U, p.at, per(p.lap)], r = p.r * K * U, bad = wrong.has(p.id), n = Math.round(90 + p.orb * 230), seed = 1 + H(p.id.charCodeAt(1) * 3.1 + p.r) * 3; ballAt(body, none, [r, KINDS[WORLD[p.look][0]], seed + (p.ringed ? RINGED : 0), r], WORLD[p.look][1]);
       for (let i = 0; i < n; i++) put(none, body[0], i / n, { size: 0.028, col: bad ? CORAL : SOFT, a: bad ? 0.95 : 0.6, of: number(p.id) });
-      if (p.ringed) for (let i = 0; i < 520; i++) { const u = H(i * 1.9), gap = u > 0.55 && u < 0.66 ? 0.12 : 0; put(body, r * (1.32 + (u + gap) * 0.5), H(i * 3.7), { spin: 0.02 + 0.02 * (1 - u), y: 0, size: r * 0.05, r, col: i % 3 ? rgb(LOOK.lilac) : rgb(LOOK.ink), a: 0.75 }); }
-      for (const m of p.moons) { const mr = m.r * K * U, md = m.d * K * U; ballAt(body, [md, m.at, per(m.lap)], [mr, 0, 0.5 + H(m.d), r], rgb(LOOK[m.look])); for (let i = 0; i < 44; i++) put(body, md, i / 44, { size: 0.014, r, col: wrong.has(m.id) ? CORAL : SOFT, a: wrong.has(m.id) ? 0.9 : 0.3, of: number(m.id) }); }
+      for (const m of p.moons) { const mr = m.r * K * U, md = m.d * K * U; ballAt(body, [md, m.at, per(m.lap)], [mr, KINDS[WORLD[m.look][0]], 0.5 + H(m.d), r], WORLD[m.look][1]); for (let i = 0; i < 44; i++) put(body, md, i / 44, { size: 0.014, r, col: wrong.has(m.id) ? CORAL : SOFT, a: wrong.has(m.id) ? 0.9 : 0.3, of: number(m.id) }); }
     }
     // the belts. The main one is two bands with their gaps, as in the game; the others are loose rings. Each band: large rocks where the game
     // has them, two sizes of smaller ones, dust in lanes, and a haze over it
@@ -157,12 +158,27 @@ export function createSpace(group, { unit }) {
     for (let i = 0; i < 260; i++) put(none, R * U, i / 260, { size: 0.03, col: SOFT, a: 0.28 });
     if (d.nebula) for (let i = 0; i < 150; i++) put(none, Math.sqrt(H(i * 2.3)) * R * U * 0.95, H(i * 6.1), { spin: 0.0008, y: (H(i * 9) - 0.5) * 1.4, size: 0.9 + H(i * 4) * 1.5, col: rgb(i % 2 ? LOOK.lilac : LOOK.rose), a: 0.055 });
     for (let i = 0; i < 700; i++) { const y = H(i * 1.7) * 2 - 1, r = Math.sqrt(1 - y * y); put(none, r * 90, H(i * 3.9), { y: y * 90, size: 0.1 + H(i * 8) * 0.22, col: i % 7 ? [0.7, 0.8, 1] : [1, 0.85, 0.65], a: 0.35 + H(i * 5) * 0.5 }); }
-    for (const a of Object.values(A)) a.needsUpdate = true; ball.instanceCount = rows;
+    ball.instanceCount = list.length;
     const g = new THREE.BufferGeometry(), F = (l, n) => new THREE.Float32BufferAttribute(l, n); g.setAttribute('position', F(new Float32Array(id.length * 3), 3)); for (const [k, l, n] of [['aBody', B, 3], ['aOwn', own, 3], ['aMore', more, 4], ['aTint', tint, 4], ['aId', id, 1]]) g.setAttribute(k, F(l, n)); dots.geometry.dispose(); dots.geometry = g;
   }
+  // one world or star alone, lit from the upper left, as a canvas
+  const shots = new Map(); let studio = null;
+  function portrait(three, what, px) {
+    const key = `${what} ${px}`; if (shots.has(key)) return shots.get(key);
+    if (!studio) { const g = new THREE.InstancedBufferGeometry(); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('position', new THREE.BufferAttribute(SQUARE, 3)); for (const [k, n] of [['aBody', 3], ['aOwn', 3], ['aLook', 4], ['aCol', 3]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 2), n));
+      const m = new THREE.Mesh(g, balls.material.clone()), scene = new THREE.Scene(); m.material.uniforms = { ...uniforms, uT: { value: 0 }, uTime: { value: 3 }, uClock: { value: 3 }, uPer: { value: 1e6 } }; m.frustumCulled = false; scene.add(m); studio = { g, m, scene, cam: new THREE.PerspectiveCamera(4, 1, 1, 200) }; }
+    const { g, m, scene, cam } = studio, [type, id] = what.split(' '), look = id.replace('+', ''), star = type === 'star', ring = id.endsWith('+'), put = (i, own, l, col) => { g.attributes.aOwn.setXYZ(i, ...own); g.attributes.aLook.setXYZW(i, ...l); g.attributes.aCol.setXYZ(i, ...col); }, part = star ? (id === 'twin' ? 0.2 : id === 'hole' ? 0.11 : 0.24) : type === 'moon' ? 0.17 : ring ? 0.2 : 0.34;
+    if (id === 'twin') { put(0, [0.62, 0.6, 0], [0.75, KINDS.sun, 0, -1], SUNS.yellow); put(1, [0.95, 0.6 + Math.PI, 0], [0.5, KINDS.sun, 1, -1], SUNS.red); } else if (star) put(0, [0, 0, 0], [1, starKind(id), 0, 0], SUNS[id]); else put(0, [40, 0, 0], [1, KINDS[WORLD[look][0]], 1.3 + (ring ? RINGED : 0), 1e9], WORLD[look][1]);
+    for (const a of ['aOwn', 'aLook', 'aCol']) g.attributes[a].needsUpdate = true; g.instanceCount = id === 'twin' ? 2 : 1;
+    const x = star ? 0 : 40, far = 0.5 / part / Math.tan(cam.fov * Math.PI / 360), way = star ? [0, 0.4, 0.92] : [-0.62, 0.42, -0.66], l = Math.hypot(...way); cam.position.set(x + way[0] / l * far, way[1] / l * far, way[2] / l * far); cam.lookAt(x, 0, 0); cam.far = far + 50; cam.updateProjectionMatrix();
+    const target = new THREE.WebGLRenderTarget(px, px), was = three.getRenderTarget(), old = three.getClearColor(new THREE.Color()), oldA = three.getClearAlpha(), d = new Uint8Array(px * px * 4); three.setRenderTarget(target); three.setClearColor(0, 0); three.clear(); three.render(scene, cam); three.readRenderTargetPixels(target, 0, 0, px, px, d); three.setRenderTarget(was); three.setClearColor(old, oldA); target.dispose();
+    const c = document.createElement('canvas'); c.width = c.height = px; const pen = c.getContext('2d'), im = pen.createImageData(px, px); let seen = 0;
+    for (let y = 0; y < px; y++) for (let i = 0; i < px; i++) { const from = ((px - 1 - y) * px + i) * 4, to = (y * px + i) * 4, a = Math.max(d[from], d[from + 1], d[from + 2], d[from + 3]); seen += a; if (a) { for (let k = 0; k < 3; k++) im.data[to + k] = d[from + k] * 255 / a; im.data[to + 3] = a; } }   // light without cover becomes a see-through colour
+    pen.putImageData(im, 0, 0); if (seen) shots.set(key, c); return c;
+  }
   return {
-    build, grow, beltLook: (kind) => BELT_LOOK[kind], cometLook: (kind) => COMET_LOOK[kind], hold(id) { uniforms.uHeld.value = id && ids.has(id) ? ids.get(id) : -1; }, scale(px) { uniforms.uScale.value = px; },
-    move({ T, clock, cam, per }) { uniforms.uT.value = T; uniforms.uClock.value = clock; uniforms.uPer.value = per; glow.quaternion.copy(cam.quaternion);
+    build, portrait, grow, get balls() { return list.map((b) => ({ far: b.far, kind: b.look[1] })); }, beltLook: (kind) => BELT_LOOK[kind], cometLook: (kind) => COMET_LOOK[kind], hold(id) { uniforms.uHeld.value = id && ids.has(id) ? ids.get(id) : -1; }, scale(px) { uniforms.uScale.value = px; },
+    move({ T, clock, cam, per }) { uniforms.uT.value = T; uniforms.uClock.value = clock; uniforms.uPer.value = per; sorted(T, clock, cam, per);
       const p = cometAt(comet, T), n = cometAt(comet, T + 4), q = cometOf(comet), l = Math.hypot(p.x, p.y) || 1, v = Math.hypot(n.x - p.x, n.y - p.y) || 1; uniforms.uComet.value.set(p.x * unit, 0, p.y * unit); uniforms.uAway.value.set(p.x / l, 0, p.y / l); uniforms.uBack.value.set((p.x - n.x) / v, 0, (p.y - n.y) / v);
       uniforms.uLong.value = Math.max(500, Math.min(3000, 7e6 / l)) * unit * q.tail; uniforms.uRockGrow.value = grow(95 * R / 7590 * q.size * unit, per); },   // nearer to the star its tail is longer, as in the game
   };
