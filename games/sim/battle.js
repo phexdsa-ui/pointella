@@ -9,7 +9,7 @@
 //   apart(sides)               each side its own colour: one that has an earlier side's gets a free one
 //   MIXES                      what a side's fleets are made of: { id, name, icon, of: { dart, lance, ward } } shares
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
-//   HP, HP_MAX                 how many times the game's hit points a ship can have here: the slider's fixed points, and its end
+//   HP, HP_MAX, HP_FIRST       how many times the game's hit points a ship can have here: the slider's fixed points, its end, and what it starts with
 //   MATHS                      by which rules it is fought: 'today' the game's own, 'pools' the test for large battles (pools.js)
 //   CREWS                      how many ships a fleet has, by its type: 'even' 20 of each as in the game, 'size' many Darts and few Wards
 //   shipsOf(side, crew)        all its ships
@@ -38,7 +38,7 @@ export function mixed(n, { of }) {   // what does not divide goes to the first
   for (const t of TYPE_IDS) if (left > 0 && of[t]) { out[t]++; left--; }
   return out;
 }
-export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
+export const HP = Object.freeze([1, 3, 10, 30]), HP_MAX = 30, HP_FIRST = 3;   // Phex, 2026-12-25: "battle itself needs to last longer. can we have hitpoint multipliers set to 10x?"
 export const MATHS = Object.freeze(['today', 'pools']);
 // Phex, 2026-12-27: "some ratio between [Wards], lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically
 // less, basically setting the numbers of the darts higher and reducing the hit points based on it". So many ships stand for one of the

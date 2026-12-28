@@ -17,3 +17,18 @@ export function resultBoard({ rows, seconds, maths = 'today' }) {
   put('p', 'rs-f', `${n3(rows.reduce((a, r) => a + r.survivors + r.retreated + r.lost, 0))} ships fought for ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}${maths === 'pools' ? ' by pools' : ''}`);
   return el;
 }
+
+// How many fights of one setup went (many.js), in the same look: a row for each side, how often it won and where that truly lies.
+//   manyBoard({ rows: [{ name, color, you, wins, share, low, high, left }], sum }) -> element
+export function manyBoard({ rows, sum }) {
+  const el = document.createElement('div'), pc = (v) => `${Math.round(v * 100)}%`; el.className = 'rs';
+  const put = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; el.append(e); return e; };
+  put('span', ''); for (const word of ['Wins', 'Give or take', 'Ships left']) put('span', 'rs-h', word);
+  for (const r of rows) {
+    const name = put('b', 'rs-n', r.name); if (r.you) name.append(Object.assign(document.createElement('small'), { textContent: ' you' })); name.style.color = r.color;
+    put('b', 'rs-v wins', pc(r.share)); put('b', 'rs-v', `±${Math.round((r.high - r.low) * 50)}`); put('b', 'rs-v', pc(r.left));
+    const bar = put('div', 'rs-b'); bar.style.setProperty('--c', r.color); bar.style.animation = 'none'; for (const [cls, v] of [['live', r.share], ['lost', 1 - r.share]]) { const i = document.createElement('i'); i.className = cls; i.style.flexGrow = v; i.hidden = !v; bar.append(i); }
+  }
+  put('p', 'rs-f', `${sum.fights} fights of about ${Math.floor(sum.seconds / 60)}:${String(Math.floor(sum.seconds % 60)).padStart(2, '0')}${sum.draws ? `, ${sum.draws} without a winner` : ''}`);
+  return el;
+}
