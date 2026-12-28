@@ -1,6 +1,8 @@
 // Small pictures for the Galaxy designer's shelf, cards and menu, drawn once with plain dots (games/galaxy-designer.html).
 //
 //   systemPicture(canvas, { star, layout, special, seed })   a system from above: its star, what is inside (system-plan.js), its mark
+//   voidPicture(canvas, kind)            a thing for the void (galaxy-void.js)
+//   stylePicture(canvas, style)          a world as that style shows it (deep.js)
 //   mapPicture(canvas, gal, { region, colour })              the systems of a galaxy as dots, or of one region, which fills the picture
 import { BRAND } from '../../ui/brand.js';
 import { regionOf } from '../lms/galaxy-shape.js';
@@ -36,4 +38,24 @@ export function mapPicture(c, gal, { region = null } = {}) {
   const dot = start(c), all = region ? gal.systems.filter((s) => regionOf(s) === region) : gal.systems; if (!all.length) return;
   const xs = all.map((s) => s.x), ys = all.map((s) => s.y), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, k = 160 / Math.max(0.06, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   for (const s of all) { const x = (s.x - mx) * k, y = (s.y - my) * k, col = region ? STAR_COLOUR[s.star] : s.zone === 'core' ? '#cfd8ff' : s.zone === 'inner' ? C['mood-coral'] : TEAMS[s.arm].color, r = region ? 5 : 2.6; dot(x, y, r * 2, col, 0.18); dot(x, y, r, col); if (s.home != null) for (let i = 0; i < 10; i++) dot(x + Math.cos(i / 10 * TAU) * r * 2.6, y + Math.sin(i / 10 * TAU) * r * 2.6, 1.5, col); }
+}
+
+export function voidPicture(c, kind) {
+  const dot = start(c); let q = 5; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, bell = () => (r() + r() + r() - 1.5) / 1.5, L = C['mood-lilac'], P = C['mood-peri'], K = C['mood-sky'], A = C['mood-amber'], H = C['mood-coral']; for (let i = 0; i < 6; i++) r();
+  if (kind === 'cloud') for (let i = 0; i < 230; i++) { const k = i % 3; dot((k - 1) * 30 + bell() * 38, (k % 2 ? -10 : 8) + bell() * 34, 2 + r() * 5, k === 1 ? L : P, 0.3 + r() * 0.3); }
+  if (kind === 'remnant') { for (let i = 0; i < 210; i++) { const a = r() * TAU, d = 58 + Math.sin(a * 5) * 7 + bell() * 13; dot(Math.cos(a) * d, Math.sin(a) * d, 1.6 + r() * 2.6, i % 3 ? H : K, 0.75); } dot(0, 0, 5, '#fff'); }
+  if (kind === 'cluster') for (let i = 0; i < 120; i++) { const a = r() * TAU, d = Math.pow(r(), 1.6) * 76; dot(Math.cos(a) * d, Math.sin(a) * d, 1.3 + Math.pow(r(), 4) * 6, i % 4 ? '#dff4ff' : K, 0.9); }
+  if (kind === 'rocks') for (let i = 0; i < 70; i++) dot(bell() * 78, bell() * 44, 2 + Math.pow(r(), 3) * 11, i % 4 ? '#9aa3c7' : A, 0.9);
+  if (kind === 'comet') { for (let i = 0; i < 170; i++) { const d = Math.pow(r(), 1.4), b = bell() * (4 + d * 30); dot(-52 + d * 118 + b * 0.5, 40 - d * 88 + b, 3.4 - d * 2, K, 0.95 - d * 0.75); } dot(-54, 42, 11, '#fff'); }
+  if (kind === 'rogue') { for (let i = 0; i < 90; i++) { const a = i / 90 * TAU; if (Math.sin(a) < 0) dot(Math.cos(a) * 76, Math.sin(a) * 22, 2.4, '#e6dcc0', 0.8); } for (let y = -42; y <= 42; y += 6) for (let x = -42; x <= 42; x += 6) if (x * x + y * y < 1800) dot(x, y, 3, Math.sin(y * 0.24) > 0 ? A : H, 0.5 + 0.5 * (42 - x) / 84); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU; if (Math.sin(a) >= 0) dot(Math.cos(a) * 76, Math.sin(a) * 22, 2.4, '#e6dcc0', 0.95); } }
+  if (kind === 'hole') { for (let i = 0; i < 260; i++) { const a = r() * TAU, d = 34 + Math.pow(r(), 1.7) * 46; dot(Math.cos(a) * d, Math.sin(a) * d * 0.5, 1.5 + r() * 1.8, d < 46 ? '#ffe9c8' : A, 1.2 - d / 84); } dot(0, 0, 19, '#000'); for (let i = 0; i < 40; i++) dot(Math.cos(i / 40 * TAU) * 21, Math.sin(i / 40 * TAU) * 21, 1.8, '#ffe9c8'); }
+  if (kind === 'wreck') for (let i = 0; i < 150; i++) { const a = 0.5 + r() * 5, d = 60 + (i % 3 - 1) * 6; dot(Math.cos(a) * d, Math.sin(a) * d * 0.8, i % 15 ? 2.2 : 4.4, i % 15 ? '#9fb2dc' : A, 0.9); }
+}
+
+export function stylePicture(c, style) {
+  const dot = start(c), g = c.getContext('2d'), R = 66, m = S / 2; g.globalAlpha = 1;
+  if (style === 'dots') { for (let y = -R; y <= R; y += 11) for (let x = -R; x <= R; x += 11) if (x * x + y * y < R * R) dot(x, y, 4, Math.sin(x * 0.05 + Math.sin(y * 0.07) * 2) > 0 ? C['mood-mint'] : C['mood-sky'], 0.35 + 0.65 * (R - x) / 2 / R); return; }
+  const ball = () => { g.beginPath(); g.arc(m, m, R, 0, TAU); }, land = () => { g.beginPath(); g.ellipse(m - 22, m - 16, 30, 19, 0.5, 0, TAU); g.ellipse(m + 18, m + 24, 26, 15, -0.4, 0, TAU); g.ellipse(m + 26, m - 30, 14, 9, 0.2, 0, TAU); g.fill(); };
+  if (style === 'real') { g.shadowColor = '#5aa8ff'; g.shadowBlur = 18; g.fillStyle = '#0d3a63'; ball(); g.fill(); g.shadowBlur = 0; g.save(); ball(); g.clip(); g.fillStyle = '#4d7a4c'; g.filter = 'blur(2px)'; land(); g.filter = 'none'; const l = g.createRadialGradient(m - 34, m - 34, 6, m - 14, m - 14, R * 1.35); l.addColorStop(0, 'rgba(255,255,255,.5)'); l.addColorStop(0.4, 'rgba(120,170,230,.12)'); l.addColorStop(0.75, 'rgba(0,3,14,.78)'); l.addColorStop(1, 'rgba(0,2,10,.97)'); g.fillStyle = l; g.fillRect(0, 0, S, S); g.restore(); return; }
+  g.save(); ball(); g.clip(); g.fillStyle = '#2f8fb8'; g.fillRect(0, 0, S, S); g.fillStyle = '#7fbf62'; land(); g.globalAlpha = 0.45; g.fillStyle = '#2a2362'; for (const k of [34, 66]) { g.beginPath(); g.rect(0, 0, S, S); g.arc(m - k * 0.75, m - k * 0.75, R * 1.12, 0, TAU, true); g.fill(); } g.globalAlpha = 0.7; g.fillStyle = '#f4fbe8'; g.beginPath(); g.ellipse(m - 32, m - 34, 17, 9, -0.7, 0, TAU); g.fill(); g.restore();
 }

@@ -109,7 +109,7 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
 | Face tool | on it. The face is drawn only when something changed; the points' canvas is as sharp as the picture. Only Moods, where it moves, counts for the speed control |
 | Character designer ([designer.md](designer.md)) | on it since its first day, with `createOrbit`. Its check of all moves does not count for the speed control |
 | Ship designer ([ship-designer.md](ship-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
-| Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) | on it since its first day. Only dots, moved on the graphics card |
+| Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) | on it since its first day. Dots moved on the graphics card; in Realistic and Painted a sky baked into a cube, and suns and planets as balls worked out in the shader, one draw call |
 | Interior designer ([interior-designer.md](interior-designer.md)) | on it since its first day, with `createOrbit` and `createSurroundings` |
 | System designer ([system-designer.md](system-designer.md)) | on it since its first day, with `createOrbit`. The whole system is three draw calls |
 | Talking frame | on it, with its three looks; the dots as on the characters page |

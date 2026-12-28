@@ -66,7 +66,7 @@ export const FEATURED = [
   },
   {
     section: 'resources', kind: 'page', title: 'Galaxy designer',
-    about: 'Shape the galaxy of Last Man Standing: move systems, grow new arms, lay lanes, write their stories.',
+    about: 'Shape the galaxy of Last Man Standing: move systems, grow new arms, fill the void, write their stories. In dots, realistic or painted.',
     file: 'games/galaxy-designer.html', card: 'thumbs/galaxy-designer.jpg',
   },
   {
@@ -244,6 +244,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-28', title: 'The galaxy, realistic', pic: 'thumbs/galaxy-designer.jpg', text: 'The Galaxy designer has a sky now, gas clouds, comets and dark holes in the void, and two new styles: come close and see real suns and planets.', page: 'games/galaxy-designer.html?style=real' },
   { date: '2026-12-27', title: 'System designer', pic: 'thumbs/system-designer.jpg', text: 'Shape a star system by hand: drag its planets, add moons, mines and monsters, and see at once what flies into what.', page: 'games/system-designer.html' },
   { date: '2026-12-27', title: 'Galaxy designer', pic: 'thumbs/galaxy-designer.jpg', text: 'The whole galaxy in your hands: move systems, grow new arms, lay lanes, give places a name and a story, and see at once what would break the game.', page: 'games/galaxy-designer.html' },
   { date: '2026-12-27', title: 'Interior designer', pic: 'thumbs/interior-designer.jpg', text: 'Your station from inside, now in solid 3D: put chairs, consoles, ships and machines where you like them, paint the rooms, and see what each level adds.', page: 'games/interior-designer.html' },
