@@ -35,6 +35,18 @@ It is a workshop ([ui-patterns.md](ui-patterns.md)): the system has the whole sc
 spot between them; turned (past 9 degrees) they turn it, both up or down tilt it. Two taps fly there. Mouse: the wheel zooms to the pointer, the right button
 or Shift turns and tilts. It is `createMapView` of the engine ([engine.md](engine.md), "Moving over a map"); what is in hand still follows the finger.
 
+## Planets and suns
+
+**Phex** (2026-12-28): "think we need to upgrade the planets and suns to the style as in the others. realistic base + tron inspired dot style". Of three looks
+([mocks/systems/planets-suns.jpg](mocks/systems/planets-suns.jpg)) Phex picked **B**: real worlds, built out of dots.
+
+- Each look is a world of its own: Green has land, sea, clouds and ice at its poles, Ice has cracks, Lava glows in the dark, Desert and Rose have craters, the Storm giant and
+  the Violet world have bands, Pale rock is bare. Moons are the same. All of the surface is dots in rows; rings are dots in lanes.
+- A star's light is dots that get smaller further out. The pulsar has two beams, the black hole a disc of dots that is faster inside.
+- **Choices**: the star lights them, but a night side is never black, since you must see what it is; a hole is drawn at 0.7 of its size to leave room for its disc.
+- The pictures on the shelf and the cards are the same worlds (`space.portrait`).
+- The Galaxy designer has these worlds in its own styles, and some looks are another kind there (Lava world is rust, Ice world a giant).
+
 ## Belts and the comet
 
 **Phex** (2026-12-28): "nicer belts", "can you make me nicer and multiple belt object designs and add functionality to shape a belt?" and "the asteroid
@@ -97,7 +109,7 @@ so it stays the same when the game's generator changes.
 ## How it works
 
 - `systemFrom` asks the game's own rules for the system and reads what is there, so it can't drift from the game. `placesAt` says where everything stands at a time; the test compares it with the game, also a day later.
-- `games/lms/system-space.js` draws it in seven draw calls: planets, large rocks, small rocks and the comet's core as instanced meshes shaped and dotted in the shader, the comet's tails, the star's glow, and everything else as points moved on the graphics card. Small things are drawn larger from afar.
+- `games/lms/system-space.js` draws it in six draw calls: planets and stars (`src/engine/worlds.js`, [engine.md](engine.md), "Worlds"), large rocks, small rocks and the comet's core as instanced meshes shaped and dotted in the shader, the comet's tails, and everything else as points moved on the graphics card. Small things are drawn larger from afar.
 
 ## Not in it yet
 

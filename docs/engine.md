@@ -81,6 +81,12 @@ For a dark scene that shines (first the [Interior designer](interior-designer.md
 - `createMirror(stage, { height, part })` in `src/engine/mirror.js`: the scene seen from under a flat floor, at half the size, as a picture the
   floor's own material reads (`uniforms`). It draws the scene a second time: only where it is seen near, else `mirror.off()`.
 
+## Worlds
+
+`worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every
+dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
+What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer and the System designer use it.
+
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.

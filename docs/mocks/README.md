@@ -172,3 +172,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 - [looks.jpg](station/looks.jpg): three looks for a station's inside, A black glass, B dark metal, C a hologram
   ([../interior-designer.md](../interior-designer.md), "The look"). A with the dots of C. Built.
+
+## Systems
+
+- [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
+  C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.
