@@ -898,6 +898,7 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 /* coordinates (docs/lms/coordinates.md): a pill to tap, in a text, on a card, on the galaxy's board */
 .at { display: inline-block; max-width: 100%; margin: 1px 0; padding: 3px 9px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800); color: var(--dot-soft);
   font: 400 12px/1.2 var(--font-display); letter-spacing: .02em; text-align: center; vertical-align: baseline; cursor: pointer; }
+.gal-board[hidden] { display: none !important; }   /* nothing picked: it was left standing, its own display won */
 .gal-board .gb-at { align-self: flex-start; padding: 7px 12px; }
 #planet .pc-at { flex: none; padding: 9px 10px; }
 #chatBar .at { padding: 0; border: 0; background: none; }

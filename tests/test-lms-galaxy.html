@@ -29,6 +29,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
+import * as T from '../games/lms/galaxy-sectors.js';
 import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
 import { VERSION as GAME_VERSION } from '../games/lms/sync.js';
 import { VERSION as SITE } from '../version.js';
@@ -192,6 +193,18 @@ try {
     check('the home button goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
     const z1 = gv.cam.z; await tap($('gk-whole'));
     check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
+    // the tactical map (Phex: "in game this is the default galaxy map but the grid also can be switched off")
+    { const kept = w.localStorage.getItem('lms.galgrid'), b2 = cv.getBoundingClientRect(), px = (x, y, r = 6) => { const m = cv.width / cv.clientWidth, q = cx.getImageData(Math.round((x - r) * m), Math.round((y - r) * m), Math.round(2 * r * m), Math.round(2 * r * m)).data; let n = 0; for (let i = 0; i < q.length; i += 4) n += q[i] + q[i + 1] + q[i + 2]; return n / q.length * 4; };
+      const letter = (id) => { const o = T.wholeMap(gal).sectors.find((q) => q.id === id), v = gv.seen(); return [v.ox + (o.at[0] * v.sc - o.at[1] * v.ss) * v.k, v.oy + (o.at[0] * v.ss + o.at[1] * v.sc) * v.k]; }, rim = (n) => { const l = gv.sectors.rim('island0'), v = gv.seen(); let sum = 0; for (let i = 0; i < n; i++) { const [x, y] = l[Math.floor(i / n * l.length)]; sum += px(v.ox + (x * v.sc - y * v.ss) * v.k, v.oy + (x * v.ss + y * v.sc) * v.k, 3); } return sum / n; }, sum = () => { const q = cx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < q.length; i += 16) n += q[i] + q[i + 1] + q[i + 2]; return n; };
+      gv.pick(-1); await wait(150); check('nothing picked: the side board is gone', getComputedStyle(gv.board).display === 'none');
+      check('the galaxy map is the tactical map, with its grid', gv.layer === 'grid' && $('gk-grid').classList.contains('on') && $('gk-grid').textContent.includes('Grid'), gv.layer); const lit = rim(24), all = sum();
+      await tap($('gk-grid')); await wait(120); const less = sum(); check('a tap: the sectors only, the systems\' borders are gone', gv.layer === 'sectors' && $('gk-grid').textContent.includes('Sectors') && less < all * 0.99 && rim(24) > lit * 0.8, `${(less / all).toFixed(3)}`);
+      await tap($('gk-grid')); await wait(120); check('one more: the stars alone, no sectors', gv.layer === 'stars' && !$('gk-grid').classList.contains('on') && rim(24) < lit * 0.6 && gv.region === null, `${rim(24).toFixed(0)} of ${lit.toFixed(0)}`);
+      check('…the choice is kept', JSON.parse(w.localStorage.getItem('lms.galgrid') ?? 'null') === 'stars' || kept === null && !L.keeps); await tap($('gk-grid')); await wait(120); check('and all of it again', gv.layer === 'grid');
+      const [ax, ay] = letter('island2'); await tap(cv, { at: { x: b2.left + ax, y: b2.top + ay } }); await until(() => gv.region === 'island2' && gv.cam.z > 2.3, 3000); check('a tap on a sector\'s letter goes in, and picks nothing', gv.region === 'island2' && gv.picked === -1, `${gv.region} ${gv.cam.z.toFixed(1)}`); await wait(600);
+      const inside = gal.systems.filter((q) => q.own == null && q.arm === 2 && q.zone !== 'wild' && q.id !== gv.here).map((q) => q.id), one = inside.find((id) => { const [x, y] = gv.at(id); return x > 130 && x < b2.width - 60 && y > 170 && y < b2.height - 200; }); const [ox, oy] = gv.at(one); await tap(cv, { at: { x: b2.left + ox, y: b2.top + oy } }); check('in there a tap picks a system as ever', gv.picked >= 0 && gal.systems[gv.picked].arm === 2, String(gv.picked));
+      gv.pick(-1); await tap($('gk-whole')); await wait(150); check('Galaxy is the whole map again', gv.cam.z === 1 && gv.region === null); gv.setKnown(new Set(gal.systems.filter((q) => q.id % 2).map((q) => q.id))); await wait(100); check('with systems not found yet it still draws', gv.isOpen && gv.known.size > 200); gv.setKnown(null);
+      if (kept === null) w.localStorage.removeItem('lms.galgrid'); else w.localStorage.setItem('lms.galgrid', kept); gv.pick(home); }
     await tap($('cam-galaxy'));
     check('🌌 closes it: the game is there, with its own skills back', G.hidden && !gv.isOpen && shown($('sk-build')) && !shown($('gk-visit')) && shown($('side')));
     check('…and the minimap is back', getComputedStyle($('minimap')).visibility === 'visible');
