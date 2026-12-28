@@ -197,7 +197,7 @@ A standard feature of every page (Phex 2026-12-27: "full screen should be a stan
 fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
 our apps (full screen already) or where the browser has none. Where it sits (**choices**):
 
-- A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too.
+- A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too. It looks whether one is there first: right after a new build an old page can run the file twice ([fresh-files.md](fresh-files.md)), and Phex saw two keys.
 - A mini-game: in the game bar and on the card between games (`games/kit.js`); the bar's key goes where a small phone has no room for it beside the stats. The dice table: in its header.
 - A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
 - The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page
