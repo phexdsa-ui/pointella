@@ -3,7 +3,8 @@
 // drawn off the screen and coloured anew: blue what is ours, red what is lost.
 //   const holo = await createHolo(stage)      the film's stage: it borrows its renderer and leaves the picture as it was to be drawn next
 //     .draw(g, { x, y, r, t, state, turn })         live, r: half its width in px      state: as signs.plan
-//     .small(g, { x, y, r, state, k })        the one in the corner: a picture made once for each state, so it costs a film's frame nothing
+//     .small(g, { x, y, r, state })           the one in the corner: a picture made once for each state, so it costs a film's frame nothing
+//     .ready({ r, state })                    makes that picture: call it before the film's own is drawn, or its corner stays black for a frame
 //     .spot(a, d, h)                          where a place of the deck lies in the last picture drawn: [x, y] in px. a: its angle, d: 0 the lift, 1 the rim
 import * as THREE from 'three';
 import { createSurroundings } from '../engine/surroundings.js';
@@ -39,24 +40,28 @@ export async function createHolo(stage) {
   const flat = new THREE.Scene(), one = new THREE.Camera(); flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: GRADE, depthTest: false, depthWrite: false }))); flat.children[0].frustumCulled = false;
   const v = new THREE.Vector3(), place = { x: 0, y: 0, w: 1, h: 1 }, seat = (sway) => { const far = SPAN * RIM / Math.tan(FOV * Math.PI / 360) / (1 / TALL), yaw = YAW + sway; cam.position.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH)).multiplyScalar(far * 1.08); cam.lookAt(0, 1.5, 0); cam.updateMatrixWorld(); u.uBack.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); };
 
-  // drawn into a corner of the film's own canvas, taken from there at once; the film draws over it
+  // drawn into a corner of the film's own canvas, taken from there at once; the film draws over it: so only before the film's picture (ready)
   function shoot(g, { x, y, r, t, state: s, small = false, turn = 0 }) {
-    const el = three.domElement, w = Math.min(Math.round(r * 2), el.width), h = Math.min(Math.round(w * TALL), el.height), W = small ? w * 2 : w, H = small ? h * 2 : h, spread = s.spread ?? 0, old = { px: three.getPixelRatio(), target: three.getRenderTarget(), tone: three.toneMapping, auto: three.autoClear }, size = three.getSize(new THREE.Vector2());
+    const el = three.domElement, px = three.getPixelRatio(), w = Math.floor(Math.min(r * 2, el.width, el.height / TALL)), h = Math.floor(w * TALL), W = small ? w * 2 : w, H = small ? h * 2 : h, spread = s.spread ?? 0, old = { target: three.getRenderTarget(), tone: three.toneMapping, auto: three.autoClear }, size = three.getSize(new THREE.Vector2());
     if (pic.width !== W || pic.height !== H) pic.setSize(W, H); seat(small ? 0 : 0.3 * Math.sin(t * 0.4) - turn); const scale = H / (2 * Math.tan(FOV * Math.PI / 360));
     station.scale(scale, small ? 1.5 : Math.max(1, w / 900)); station.update(1, t); names.update(cam, 1, t, { shown: !small, scale }); look.uniforms.uTime.value = t; look.uniforms.uGrow.value = Math.max(0, s.shield ?? 0.66); look.uniforms.uShown.value = 1; shield.mesh.visible = (s.shield ?? 0.66) > 0; hole.value.z = spread ? Math.min(0.5, 0.16 + spread * 0.028) : 0;
     Object.assign(u.uSpread, { value: spread }); u.uNoise.value = s.noise ? 1 : 0; u.uCore.value = s.core ?? 1; u.uTime.value = t; u.uPower.value = 1; u.uSmall.value = small ? 1 : 0;
-    three.toneMapping = THREE.NoToneMapping; three.autoClear = true; three.setRenderTarget(pic); three.setClearColor(0, 1); three.render(scene, cam); three.setRenderTarget(null); three.setPixelRatio(1); three.setViewport(0, 0, w, h); three.setScissor(0, 0, w, h); three.setScissorTest(true); three.render(flat, one); three.setScissorTest(false);
+    three.toneMapping = THREE.NoToneMapping; three.autoClear = true; three.setRenderTarget(pic); three.setClearColor(0, 1); three.render(scene, cam); three.setRenderTarget(null); three.setViewport(0, 0, w / px, h / px); three.setScissor(0, 0, w / px, h / px); // never the pixel ratio: that makes the canvas anew, smaller and empty (half a hologram on a phone)
+    three.setScissorTest(true); three.render(flat, one); three.setScissorTest(false);
     g.drawImage(el, 0, el.height - h, w, h, x - r, y - r * TALL, r * 2, r * 2 * TALL);
-    three.setPixelRatio(old.px); three.setViewport(0, 0, size.x, size.y); three.setRenderTarget(old.target); three.toneMapping = old.tone; three.autoClear = old.auto;
+    three.setViewport(0, 0, size.x, size.y); three.setRenderTarget(old.target); three.toneMapping = old.tone; three.autoClear = old.auto;
   }
   const clear = (c) => { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) { const m = Math.max(p[i], p[i + 1], p[i + 2], 1); for (let k = 0; k < 3; k++) p[i + k] *= 255 / m; p[i + 3] = m; } g.putImageData(d, 0, 0); }; // dark is glass: the film shows through
   const lay = (g, f) => { const mode = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; f(); g.globalCompositeOperation = mode; }, now = (x, y, r) => Object.assign(place, { x, y, w: r, h: r * TALL });
   return {
     tall: TALL, station,
     draw(g, o) { lay(g, () => shoot(g, o)); now(o.x, o.y, o.r); },
-    small(g, { x, y, r, state: s }) {
+    ready({ r, state: s }) {
       const w = Math.ceil(r * 2), key = [w, s.spread ?? 0, s.core ?? 1, !!s.noise, s.shield ?? 0.66].join(); if (!kept.has(key)) { const c = document.createElement('canvas'); c.width = w; c.height = Math.ceil(w * TALL); shoot(c.getContext('2d'), { x: w / 2, y: c.height / 2, r: w / 2, t: 1, state: s, small: true }); clear(c); kept.set(key, c); }
-      seat(0); lay(g, () => g.drawImage(kept.get(key), x - r, y - r * TALL, r * 2, r * 2 * TALL)); now(x, y, r);
+      return kept.get(key);
+    },
+    small(g, { x, y, r, state }) {
+      const made = this.ready({ r, state }); seat(0); lay(g, () => g.drawImage(made, x - r, y - r * TALL, r * 2, r * 2 * TALL)); now(x, y, r);
     },
     spot(a, d, h = 1) { v.set(Math.cos(a) * d * RIM, h, Math.sin(a) * d * RIM).project(cam); return [place.x + v.x * place.w, place.y - v.y * place.h]; },
     again() { around.again([scene]); kept.clear(); },
