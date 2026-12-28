@@ -42,7 +42,7 @@ overlapping", then "curved. but the signs next to the room. the hallway got peop
 | View | What you do |
 | --- | --- |
 | The whole ship | Tap a room, its name or its sign to fly in. The small deck plan at the top right does the same from anywhere; its middle is the whole ship |
-| A room | Drag to turn, pinch to zoom, two fingers to move. Tap the floor twice for the whole ship. The rest of the ship goes, and a wall between you and the room lets go |
+| A room | Drag to turn, pinch to zoom, two fingers to move. The keys beneath it lead on ([From room to room](#from-room-to-room)); two taps on the floor go to the whole ship too. The rest of the ship goes, and a wall between you and the room lets go |
 | The ring | Tap a thing: **Turn**, **Size**, **Colour**, **From level**, **One more**, **Take out**. Drag the thing itself over the floor; it stops at the walls and glows red where it stands in something |
 | The shelf (Add a thing) | 23 things in five kinds: Seats, Desks, Dock, Machines, Extras. Tap one, it finds a free place; or drag it into the room |
 | The plan (Things) | The room from above with a card for each thing |
@@ -50,6 +50,14 @@ overlapping", then "curved. but the signs next to the room. the hallway got peop
 | Levels | The station as it is at ship level 1 to 15, on a level track, and what is new there. What is not open yet is grey ([Fifteen levels](#fifteen-levels)) |
 | Check | What stands in something else, in a door or through a wall (wrong), and what nobody can walk to, a tank with no smelter, a ring round nothing, no captain at the start (to look at). Tap one to go there |
 | Menu | Three interiors to start from: Home, Lived in, Empty. Save, Open, Copy, Reset |
+
+## From room to room
+
+Phex 2026-12-28, on a picture of a room: "guess that needs a fancy left, right, leave holo button style beneath". Three keys of light stand
+beneath a room (`src/station/holo-keys.js`): the next room to the left, Leave, the next room to the right, as seen from the lift. Each wears that
+room's own sign and colour; rooms that are not open are passed over. They are drawn in the scene like the holo signs, so they glow with it;
+real buttons lie over them. With a thing in hand, on the shelf, the plan and in Paint they are away. On a low screen (a phone on its side)
+they stand beside the room. The key "Whole ship" in the row at the bottom went, Leave does the same (a choice).
 
 ## The chairs
 
@@ -124,8 +132,8 @@ and each look are choices. The levels are only in this tool: the game has no shi
 ### The shield
 
 Phex 2026-12-28: "not active all the time, but a fancy animation where it activates and you see it grow till done. Also maybe a bit different
-looking. gimme ideas". Three were drawn ([shield.jpg](mocks/station/shield.jpg)): A honeycomb, B woven light, C poured from the top. Built is
-**A, a choice until Phex picks**: cells snap in from the rim to the top, it closes with a flash, calms down so the rooms stay easy to see, and
+looking. gimme ideas". Three were drawn ([shield.jpg](mocks/station/shield.jpg)): A honeycomb, B woven light, C poured from the top. Phex
+picked **A**: cells snap in from the rim to the top, it closes with a flash, calms down so the rooms stay easy to see, and
 after six seconds opens again. It comes up by itself when level 13 is reached, and by the key **Shield** in the whole ship view. `src/station/shield.js`.
 
 ## For an AI that makes one
