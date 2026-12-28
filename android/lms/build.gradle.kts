@@ -34,7 +34,7 @@ val copyWeb by tasks.registering(Sync::class) {
         include("games/brawl.html", "games/game-app.js", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
         // our films, played live over the game (games/lms/story-door.js, docs/opening-film.md); tests/test-film.html checks this list
-        include("games/film.html", "games/race/models.js", "media/films/*.mp3", "src/story/film.js", "src/story/shots.js", "src/story/signs.js", "src/story/intro/*.js", "src/story/battle/*.js",
+        include("games/film.html", "games/race/models.js", "media/films/*.mp3", "src/story/film.js", "src/story/film-lines.js", "src/story/shots.js", "src/story/signs.js", "src/story/intro/*.js", "src/story/battle/*.js",
                 "src/builds/builds.js", "src/builds/models/station/station.glb", "src/builds/models/station/station-low.glb",
                 "src/chars/voices/captain/7863f27f.ogg", "src/chars/voices/captain/7d9af800.ogg", "src/chars/voices/raider/b044176f.ogg", "src/chars/voices/raider/bdbc7aa1.ogg", "src/chars/voices/polar-bear/65efc65d.ogg", "src/chars/voices/echo/2eace55b.ogg", "src/chars/voices/grimm/f3327734.ogg",
                 "src/chars/voices/captain/mouth.json", "src/chars/voices/raider/mouth.json", "src/chars/voices/polar-bear/mouth.json", "src/chars/voices/echo/mouth.json", "src/chars/voices/grimm/mouth.json",
