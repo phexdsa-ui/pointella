@@ -9,8 +9,8 @@
   fonts load; the shared .pt-* pieces come out round, big enough to tap and
   lit the way the guide says (on = dot blue + glow, primary pill, dotted
   divider and grip, the face's paper bubble). Then the restyled places:
-  the speech bubble, the start page in a frame (fonts, ground, pills,
-  dot timeline, a tapped menu tab), and overlay.html's link to brand.css. Below the log the pieces are
+  the start page in a frame (fonts, ground, pills,
+  dot timeline, a tapped menu tab), and the apps' update bubble. Below the log the pieces are
   shown, to look at; they are removed again when the run ends unless ?keep.
 -->
 <style>
@@ -21,9 +21,8 @@
 <pre id="out">running…</pre>
 <div id="show"></div>
 <script type="module">
-import { createChecks, tap, wait, until, openOverlay, keepStorage } from './test-touch.js';
+import { createChecks, tap, wait, until } from './test-touch.js';
 import { createKit } from '../games/kit.js';
-import { createSpeechBubble } from '../ui/speech-bubble.js';
 import { BRAND, MOODS, addBrandStyle, contrast } from '../ui/brand.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -141,15 +140,6 @@ const row = add('<div class="pt-row"><span>🫧</span><div class="txt"><b>Float 
 check('a Setup row sits on night-700 with the medium radius', st(row).backgroundColor === rgb(c['night-700']) && parseFloat(st(row).borderTopLeftRadius) === BRAND.radius.md);
 check('its second line is ink-muted', st(row.querySelector('.txt span')).color === rgb(c['ink-muted']));
 
-section('the face\'s speech bubble');
-const sb = createSpeechBubble({ anchor: () => ({ x: 120, y: 200 }) });
-sb.say(['Now singing ', { text: 'Rain', href: 'https://example.com' }], { ms: 0 });
-await wait(300);
-check('the bubble speaks in Fredoka', st(sb.el).fontFamily.includes('Fredoka'));
-check('... on paper with an ink outline', st(sb.el).backgroundColor === rgb(c.paper) && st(sb.el).borderTopColor === rgb(c['paper-ink']));
-sb.dispose?.();
-sb.el.remove();
-
 section('the start page');
 const frame = document.createElement('iframe');
 frame.style.cssText = 'width:420px;height:800px;border:0';
@@ -188,36 +178,6 @@ if (home) {
     && lit.getBoundingClientRect().height > home.querySelector('#tabs a:not(.on)').getBoundingClientRect().height);
 }
 
-section('the floater');
-const restoreStorage = keepStorage();
-const fl = await openOverlay({ parent: show });
-const fw = fl.contentWindow, fd = fl.contentDocument;
-const fs = (el, pseudo) => fw.getComputedStyle(el, pseudo);
-// What the person does: holds the face; the ring opens.
-await tap(fd.getElementById('c'), { win: fw, hold: 800 });
-await until(() => fd.documentElement.classList.contains('open'), 3000);
-await wait(700);
-const discs = [...fd.querySelectorAll('#menu button')];
-check('holding the face opens the ring', discs.length > 4 && fd.documentElement.classList.contains('open'));
-const d0 = discs.find((b) => !b.classList.contains('lit')) ?? discs[0];
-check('ring discs are night-600 glass with a soft thin rim', fs(d0).backgroundColor === 'rgba(27, 38, 71, 0.88)'
-  && fs(d0).borderTopWidth === '1px' && fs(d0).boxShadow.includes('rgba(64, 140, 255, 0.18)'), `${fs(d0).backgroundColor} ${fs(d0).borderTopWidth}`);
-check('ring labels are Fredoka in ink', fs(d0).fontFamily.includes('Fredoka') && fs(d0).color === rgb(c.ink));
-d0.classList.add('lit');
-check('a lit disc is the face\'s blue and glows', fs(d0).backgroundColor === rgb(c.dot) && fs(d0).color === rgb(c['on-dot']) && fs(d0).boxShadow.includes('rgba(64, 140, 255, 0.45)'));
-d0.classList.remove('lit');
-const peek = fd.getElementById('peek');
-if (peek) check('the message peek is a night panel, no chat-app purple', fs(peek).backgroundColor === 'rgba(10, 14, 31, 0.94)' && fs(peek).borderTopColor === rgb(c.rim) && fs(peek).fontFamily.includes('Fredoka'));
-const qrow = fd.createElement('button');
-qrow.className = 'qrow';
-qrow.innerHTML = '<b>🔁</b><span>Switch</span>';
-fd.getElementById('qlist')?.append(qrow);
-check('a quick list row is a pill in Fredoka', parseFloat(fs(qrow).borderTopLeftRadius) >= 22 && fs(qrow).fontFamily.includes('Fredoka'));
-check('... its icon sits in a small disc', fs(qrow.querySelector('b')).borderTopLeftRadius === '50%' && fs(qrow.querySelector('b')).backgroundColor === rgb(c['night-600']));
-qrow.remove();
-fl.remove();
-restoreStorage();
-
 section('the mini-games');
 {
   const face = document.createElement('div');
@@ -252,13 +212,9 @@ section('the mini-games');
   localStorage.removeItem('dotface:best:zz-brand');
 }
 
-section('the floater page');
-const overlay = await (await fetch('../overlay.html')).text();
-check('overlay.html links ui/brand.css (fonts and tokens for its bubbles)', /href="ui\/brand\.css(\?v=\d+)?"/.test(overlay));
-// the bubble's look is shared with the standalone apps (ui/update-bubble.css)
-const bubbleCss = await (await fetch('../ui/update-bubble.css')).text();
-check('its update bubble speaks in the brand font (ui/update-bubble.css, linked)', /href="ui\/update-bubble\.css(\?v=\d+)?"/.test(overlay) && /\.ub \{[^}]*var\(--font-text/.test(bubbleCss));
-
+section('the update bubble');
+const dice = await (await fetch('../games/dice.html')).text(), bubbleCss = await (await fetch('../ui/update-bubble.css')).text();
+check('an app\'s update bubble speaks in the brand font (ui/update-bubble.css, linked)', /href="\.\.\/ui\/update-bubble\.css(\?v=\d+)?"/.test(dice) && /\.ub \{[^}]*var\(--font-text/.test(bubbleCss));
 
 const failed = t.done();
 if (!keep) {

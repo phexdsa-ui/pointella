@@ -2,7 +2,7 @@ plugins {
     id("com.android.library")
 }
 
-// What Pointella (android/app) and the game apps (android/dice) share: the
+// What our apps here (and Pointella, in pointella-floater) share: the
 // page server (WebAssets), the brand (Brand, BrandToast, Toasts), the dice
 // screen and the release check. Same Java package as the apps, so the
 // classes stay package-private.

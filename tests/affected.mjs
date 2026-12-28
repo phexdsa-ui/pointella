@@ -61,9 +61,7 @@ export function affected({ changed, pages, all, read }) {
       // the games hub's list likewise: its .html are links, a test that opens one names it itself
       const n = f === 'games/list.js' ? { files: [...names(f).files].filter((x) => !x.endsWith('.html')), folders: names(f).folders } : names(f);
       if (real.some((c) => [...n.folders].some((d) => c.startsWith(d)))) return true;
-      // test-touch.js opens the floater, only for the pages that ask it to
-      const skip = f === 'tests/test-touch.js' && !/openOverlay/.test(read(page) ?? '') ? 'overlay.html' : '';
-      for (const x of n.files) if (x !== skip && !seen.has(x)) { seen.add(x); queue.push(x); }
+      for (const x of n.files) if (!seen.has(x)) { seen.add(x); queue.push(x); }
     }
     return false;
   });

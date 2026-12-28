@@ -6,7 +6,7 @@
 <!--
   The apps can start on a downloaded set of pages (docs/resources.md, "Pages
   and scripts") and drop it when its start page never says window.__started:
-    1. the floater and Last Man Standing say it
+    1. Last Man Standing says it
     2. a page whose script fails to load does not
   The Android side (signature, unpacking, the way back) is WebSetTest.
 -->
@@ -29,7 +29,6 @@ const started = async (src, srcdoc, ms) => {
   return !!ok;
 };
 try {
-  check('the floater says it started', await started('../overlay.html', null, 20000));
   check('Last Man Standing says it started', await started('../games/lms.html', null, 25000));
   const broken = '<script type="module">import "./not-there.js"; window.__started = true;<' + '/script>';
   check('a page with a missing script does not', !await started(null, broken, 1500));
