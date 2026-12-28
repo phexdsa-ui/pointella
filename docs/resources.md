@@ -81,10 +81,12 @@ site load them from the repo's main branch (`REPO` in `src/res/keep.js`), kept i
   fleets (Gravity, Terran, alien, dice, Rim) stay on the site: the game's opening flies some of them;
 - `src/ships/game-high/`: the finer ships of the 3D fight, for its Details slider ([lms/battles.md](lms/battles.md#the-battle-simulator)); the apps get
   each from the release `res` when it is first asked for (the bundle `fine-ships`);
+- the big models of the monsters and the buildings (`src/beasts/models/`, `src/builds/models/`), since 2026-12-28, when the site had grown to
+  1,069 MB: only their own pages show those; the map's light ones stay;
 - everything in `models-full/`: full-quality models ([ships.md](ships.md), "Light copies and full models").
 
 The released game in `/lms/` loads the light ships of its map (`src/*/game/`) and four big models, the ships of its opening. The other
-models of ships, buildings and monsters are left out of that copy, so a viewer page opened under `/lms/` shows nothing; the ones on the site itself do.
+models of ships, buildings and monsters and the finer ships are left out of that copy; it asks the repo for the finer ones like the site does.
 
 A new fleet has nothing to do for it. The files lie in the repo as before, so tests, a local copy and the apps read them from disk. The
 workflow prints the site's size and warns from 900 MB. *Choices made while building.*

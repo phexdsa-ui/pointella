@@ -1,6 +1,7 @@
 // The checks every ship of the ships page gets, for a part of the list (test-ships-fleets.html: the fleets' ships,
 // test-ships-flagships.html: the flagships, each in PARTS pages), so no page takes too long. test-ships.html checks the page itself.
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { share } from './parts.js';
 import { SHIPS } from '../src/ships/ships.js';
 import { dotsMaterial, loadShip, mirror } from '../src/ships/load-ship.js';
 import * as THREE from 'three';
@@ -13,7 +14,8 @@ export function shipPart(flags, part) {
 }
 
 // ids: the ships to go through; the page (games/ships.html) plays in the frame #stage, the checks go to #out
-export async function checkEachShip(ids) {
+export async function checkEachShip(all) {
+  const ids = share(all); // on GitHub a page runs in parts (parts.js)
   const t = createChecks(document.getElementById('out')), { check, section } = t;
   const frame = document.getElementById('stage');
   const s = () => frame.contentWindow.__ships, d = () => frame.contentDocument;

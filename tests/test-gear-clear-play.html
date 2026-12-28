@@ -17,10 +17,12 @@
 <iframe id="stage" title="the page under test"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { mine } from './parts.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, d = () => frame.contentDocument;
 const IN = 0.15; // deeper than this is through it, not a touch (a character is about 10 tall)
 try {
+  if (mine(1)) {
   section('on the Characters page, by touch');
   const s = () => W().__rigged, open = async (query, who) => { frame.src = `../games/rigged.html?voice=0&${query}`; await wait(50); return until(() => s()?.who === who && !s().loading && s().frames > 3, 90000); };
   const watch = async (secs) => { let deep = 0, n = 0; const end = performance.now() + secs * 1000; while (performance.now() < end) { await new Promise((r) => W().requestAnimationFrame(r)); deep = Math.max(deep, s().wearing.clear.measure().head); n++; } return [deep, n]; };
@@ -31,7 +33,9 @@ try {
   check('Jade in dots with the light blade', await open('who=green-man&gear=blade&move=block', 'green-man') && await until(() => s().wearing?.worn.blade, 20000), s()?.error);
   await wait(400); [deep, n] = await watch(3); check('Block: out of his head too', deep < IN && s().wearing.clear.turned > 0, `${deep.toFixed(2)} in ${n} pictures`);
   check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join());
+  }
 
+  if (mine(2)) {
   section('in Brawl');
   localStorage.setItem('pointella-outfits', JSON.stringify({ 'punk-man': { gear: ['blade'] }, 'polar-bear': { gear: ['blade'] } })); localStorage.setItem('brawl.how', '1');
   frame.src = '../games/brawl.html?a=punk-man&b=polar-bear&voice=0&px=0.5&seed=5'; const b = () => W()?.__brawl;
@@ -41,6 +45,7 @@ try {
   check('six seconds of a fight: the blades stay out of both heads', now.every((x) => x < 0.02), now.map((x) => x.toFixed(3)).join());
   check('... which the moves alone do not do', was.some((x) => x > 0.1), was.map((x) => x.toFixed(3)).join());
   check('no errors in Brawl', frameErrors(frame).length === 0, frameErrors(frame).join());
+  }
 } catch (e) { check('no exception', false, e.stack || e.message); }
 restore(); t.done();
 </script>
