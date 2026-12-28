@@ -44,7 +44,7 @@ export function createLayout(frame, check) {
     }
     return { n: boxes.length, bad: [...new Set(bad)] };
   }
-  const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard ?? W().__interior ?? W().__galaxy, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
+  const settle = async () => { await new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60))); const s = W().__designer ?? W().__shipyard ?? W().__interior ?? W().__galaxy ?? W().__systems, n = s?.frames; if (s?.ready) await until(() => s.frames > n + 2, 5000); }; // a ring goes round its spot when the picture is drawn: slow without a graphics card
   async function sizes(what, also = () => null) {
     for (const [w, h] of SIZES) {
       frame.style.width = `${w}px`; frame.style.height = `${h}px`;

@@ -18,7 +18,7 @@ wheel, and the right mouse button). Come close and every system shows its planet
 
 | View | What you do |
 | --- | --- |
-| A system's ring | Tap a system. **Look**: its star, what is inside, a special place. **Lanes**: tap another system to join the two or cut the lane. **Grow**: draw a line, and new systems come along it, a lane from one to the next. **Side**: home side or gate side of its island. **Story**: its name and what happened there. **Take away** (a new one) or **As it was** (a generated one). Drag the system to move it |
+| A system's ring | Tap a system. **Look**: its star, what is inside, a special place. **Lanes**: tap another system to join the two or cut the lane. **Grow**: draw a line, and new systems come along it, a lane from one to the next. **Side**: home side or gate side of its island. **Story**: its name and what happened there. **Inside**: opens it in the [System designer](system-designer.md), out of this galaxy. **Take away** (a new one) or **As it was** (a generated one). Drag the system to move it |
 | Regions | From above, a card for each of the 13: four islands, four wilds, four battle zones, the core. A card's ring: **Turn**, **Size**, **Story**, **Ideas**, **As it was**; drag the region to move it with all its systems |
 | New system | Stars, insides and special places as pictures. Lift one off and let go: on free ground it is a new system with a lane to the nearest, on a system it changes that one |
 | All four | On (as it starts): what you change goes on all four sides, turned, so every team has the same. Names and stories always belong to one place |

@@ -50,6 +50,13 @@ try {
     if (tab === 'build' && room === 'bridge') for (const ring of ['tools', 'turn', 'level']) { W().__interior.openRing(3, ring); await wait(600); await sizes(`Interior designer, the ring: ${ring}`, wordsApart); }
   }
 
+  section('System designer');
+  for (const tab of ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));
+    await sizes(`System designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
+    if (tab === 'build') for (const ring of ['tools', 'size', 'way']) { W().__systems.openRing('p2', ring); await wait(600); await sizes(`System designer, the ring: ${ring}`, wordsApart); }
+  }
+
   section('Face tool');
   for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
     check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));
