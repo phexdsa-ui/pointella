@@ -9,7 +9,7 @@ the OVH server beside the game ([lms-vps.md](lms-vps.md)), needs no library and 
 ## What it does
 
 - **Sets the server up** as `server/discord/layout.js` says: groups, channels, who may read and write where, roles, the
-  server's safety settings, AutoMod rules, the fixed posts (Welcome, Rules, Pick your roles).
+  server's picture (`server/discord/icon.png`) and safety settings, AutoMod rules, the fixed posts (Welcome, Rules, Pick your roles).
 - **Keeps it that way.** Every hour and after every deploy it compares and puts back what differs. So a channel's name or topic
   is changed in the file, not in Discord. What the file does not name it leaves alone, and it never deletes anything. The order of
   the channels is set once; move them by hand as you like.

@@ -1,6 +1,7 @@
 // Compares the server with layout.js and makes it the same. Nothing is ever
 // deleted, and what the layout does not name stays as it is.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { BOT_HERE, WRITE, bits } from './perms.js';
 
 const TYPE = { text: 0, voice: 2, category: 4 };
@@ -81,6 +82,12 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
 
   // the server's own settings
   settle('the server settings', 'server', guild, () => ({ ...layout.server, system_channel_id: id(layout.greet) }), G, G);
+
+  // the server's picture, when its file changed; one set by hand after that stays
+  if (layout.icon) {
+    const png = readFileSync(new URL(layout.icon, import.meta.url)), sha = createHash('sha256').update(png).digest('hex');
+    if (keep.icon !== sha) step('Change the server picture', async () => { await rest.patch(G, { icon: `data:image/png;base64,${png.toString('base64')}` }); keep.icon = sha; });
+  }
 
   // AutoMod: of all kinds but keywords a server has only one, so an existing one is taken over
   for (const a of layout.automod) {
