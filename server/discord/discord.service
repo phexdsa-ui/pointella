@@ -1,0 +1,18 @@
+[Unit]
+Description=The Discord server's bot
+[Service]
+WorkingDirectory=%h/discord/app
+Environment=DATA_DIR=%h/discord/data
+EnvironmentFile=%h/discord/env
+# It may read only its own folder and write only its data: not the game's.
+ExecStart=/opt/node/bin/node --experimental-permission --allow-fs-read=%h/discord/ --allow-fs-write=%h/discord/data/ main.js
+Restart=always
+# Discord allows 1000 new sessions a day
+RestartSec=120
+RestartPreventExitStatus=78
+# The game comes first
+Nice=10
+CPUQuota=25%
+MemoryMax=200M
+[Install]
+WantedBy=default.target

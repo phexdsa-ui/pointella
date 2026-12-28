@@ -1,0 +1,58 @@
+# Our Discord server
+
+Phex: "I actually want the server be administrated and setup automated", and on where it runs: "we got a server rented so
+the 'runs somewhere' should be covered". So a bot of our own sets the server up from one file and looks after it. It runs on
+the OVH server beside the game ([lms-vps.md](lms-vps.md)), needs no library and no other company's service, and costs nothing more.
+
+(The floater's Discord ring is something else: [app/discord.md](app/discord.md).)
+
+## What it does
+
+- **Sets the server up** as `server/discord/layout.js` says: groups, channels, who may read and write where, roles, the
+  server's safety settings, AutoMod rules, the fixed posts (Welcome, Rules, Pick your roles).
+- **Keeps it that way.** Every hour and after every deploy it compares and puts back what differs. So a channel's name or topic
+  is changed in the file, not in Discord. What the file does not name it leaves alone, and it never deletes anything. The order of
+  the channels is set once; move them by hand as you like.
+- **Moderates** through Discord's own AutoMod, which works even when the bot is off: spam, slurs and sexual content, more than six
+  mentions (ten minutes of silence), invites to other servers. What was blocked is shown in `#alerts`.
+- **Gives roles** by a tap in `#pick-your-roles`: News, Looking for a team, Tester. Moderators are picked by Phex, by hand.
+- **Posts the news**: each release of Last Man Standing from the [release notes](release-notes.md) as they are on `live`, and every
+  file in `server/discord/posts/`. A post rings the News role once.
+- **Tells what it did** in `#bot-log`, which only moderators see.
+
+A new server (only Phex and the bot on it) is set up as soon as the bot joins. On a server with people nothing changes until Phex
+types `/setup` there, sees the plan and taps **Do it**. If the server changed in between, it shows the new plan instead. On a
+server that does not belong to the bot's owner it does nothing.
+
+All names, texts, limits and rules in the layout are choices made while building, for Phex to confirm.
+
+## Changing something, posting something
+
+- A channel, role, rule or fixed text: edit `server/discord/layout.js` and merge. `key` never changes, names may.
+- A message to everyone: `server/discord/posts/<date>-<subject>.md`, first line `# Title`, then the text (up to 4000 letters;
+  `<#lms>` links the channel with that key). Merging posts it, so only with Phex's word for that text. Changing the file edits the post.
+  Deleting the post in Discord keeps it away.
+
+## Setting it up, once
+
+1. Phex makes the Discord server (Create My Own), and an application with a bot at `discord.com/developers/applications`.
+   No privileged intents are needed. With two-factor login required for moderators, Phex's own account needs it too.
+2. The bot's token goes into the repo's secrets as `DISCORD_TOKEN`, never into a chat or a file.
+3. Run the workflow **Discord** (`discord.yml`). Its log ends with the link that adds the bot to a server.
+4. Phex opens that link and picks the server.
+
+The bot asks for what it uses and for what the Moderator role gets (Discord lets a bot hand out only rights it has), not for
+Administrator. That is also why Discord's "Community" features stay off: switching those on needs Administrator.
+
+## How it runs
+
+- `discord.yml` runs `server/discord-deploy.sh` after a change on `main` and after a release: the code goes to
+  `/home/lms/discord/app`, the token to `/home/lms/discord/env`, what it remembers stays in `/home/lms/discord/data`.
+- It is a service of its own (`server/discord/discord.service`): at most a quarter of one core and 200 MB, below the game's priority, and
+  Node lets it read only its own folder and write only its data. A deploy of the bot does not touch the game, nor the other way round.
+- The workflow's log is public, so it shows only numbers. Reasons: `#bot-log`, or
+  `ssh lms@158.69.0.205 journalctl --user -u discord -n 50`.
+- A wrong or changed token stops it for good; a new one goes into the secret, then run the workflow again.
+- To stop it: `ssh lms@158.69.0.205 systemctl --user disable --now discord`.
+
+Tests: `server/test/discord.test.js` runs the bot, also as the service starts it, against a pretend Discord (**Checks** on GitHub).
