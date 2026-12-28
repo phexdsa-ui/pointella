@@ -5,7 +5,7 @@ people and their way of telling.
 
 | Film | Length | When it plays | First load |
 | --- | --- | --- | --- |
-| `opening` | 3:08 | Last Man Standing's start screen offers it at the first visit; again from How to play, "Watch the opening film" | 55 MB |
+| `opening` | 3:08 | Last Man Standing's start screen offers it at the first visit, after the Pre-Alpha notice; again from How to play, "Watch the opening film" | 55 MB |
 | `battle` | 0:51 | before the first match against other players (Battle or Rift Breach, online) | 4 MB |
 | `pirates` | 1:18 | nowhere yet: kept to be called when somebody first meets pirates | 34 MB |
 

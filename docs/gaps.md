@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's Pre-Alpha notice and News ([lms/news.md](lms/news.md)): not tried on a phone. For Phex: the final words, and an invite link to our
+  Discord server for "Ideas and testing" (it leads to the project's page on GitHub until then).
 - Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
   Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
 - The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): smooth on Phex's phone (60 pictures a second, 2026-12-28). Confirm how Grimm says his line.

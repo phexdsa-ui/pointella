@@ -93,6 +93,8 @@ try {
     for (const k of Object.keys(FILMS)) localStorage.removeItem(storyKey(k)); frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; frame.src = '../games/lms.html?test&setup&story'; const G = () => W().__lms;
     check('the start screen offers the opening', await until(() => G()?.storyDoor?.isOpen && /film=opening/.test(G().storyDoor.frame.src), 60000)); const in_ = () => G().storyDoor.frame.contentDocument; await until(() => in_()?.getElementById('later')?.onclick, 20000); await tap(in_().getElementById('later'), { win: G().storyDoor.frame.contentWindow }); check('Not now leads to the start screen', await until(() => !G().storyDoor.isOpen, 3000) && !el('start').hidden);
     el('storyReplay').click(); check('How to play has it again', G().storyDoor.isOpen && /film=opening/.test(G().storyDoor.frame.src)); G().storyDoor.close();
+    localStorage.removeItem(storyKey('opening')); localStorage.removeItem('lms.news'); frame.src = '../games/lms.html?test&setup&story&notice&again'; await until(() => /again/.test(W().location.search) && G() && el('notice') && !el('notice').hidden, 60000); await wait(900);
+    check('a new player reads the notice first', !el('notice').hidden && !G().storyDoor.isOpen); await tap([...el('notice').querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)), { win: W() }); check('then the film is offered', await until(() => G().storyDoor.isOpen, 5000)); G().storyDoor.close();
   }
 } catch (e) { check('the checks ran to the end', false, e.stack); }
 finally { frame.src = 'about:blank'; await wait(100); back(); }

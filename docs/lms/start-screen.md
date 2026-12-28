@@ -26,7 +26,7 @@ promo player, and on test pages only with `?boot`.
 
 ## The tabs
 
-**Chill, Battle, Breach, How to play.** The game opens on Chill. A game's tab holds everything for it: your
+**Chill, Battle, Breach, How to play, News** ([news.md](news.md)). The game opens on Chill. A game's tab holds everything for it: your
 faction, your five fleets, and for the matches their size, rooms and open matches. The tester tab joins with the
 tester code. The menu keeps its place on every tab ([rules.md](rules.md), "Start screen").
 
