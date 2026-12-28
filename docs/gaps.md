@@ -13,6 +13,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
   Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+- The films ([opening-film.md](opening-film.md)): not tried on a phone: does the opening run smoothly in the battle, is the sound right (nobody but Phex can hear it)? The pirates' film is not called by the game yet:
+  pirates to meet are not there. Open for the film look: soft foreground, motion blur, a wet floor. Confirm the choices marked there.
 - The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.

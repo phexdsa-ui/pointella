@@ -23,6 +23,10 @@ for d in geometries math environments objects; do cp -r "vendor/tmp/three/packag
 mkdir -p "$t/examples/jsm/loaders" "$t/examples/jsm/utils" "$t/examples/jsm/libs"
 cp vendor/tmp/three/package/examples/jsm/loaders/GLTFLoader.js "$t/examples/jsm/loaders/"
 cp vendor/tmp/three/package/examples/jsm/utils/BufferGeometryUtils.js "$t/examples/jsm/utils/"
+# the film look (src/engine/film.js: Last Man Standing's films, games/film.html)
+mkdir -p "$t/examples/jsm/postprocessing" "$t/examples/jsm/shaders"
+for f in EffectComposer OutputPass RenderPass UnrealBloomPass Pass ShaderPass MaskPass; do cp "vendor/tmp/three/package/examples/jsm/postprocessing/$f.js" "$t/examples/jsm/postprocessing/"; done
+for f in CopyShader OutputShader LuminosityHighPassShader; do cp "vendor/tmp/three/package/examples/jsm/shaders/$f.js" "$t/examples/jsm/shaders/"; done
 cp vendor/tmp/three/package/examples/jsm/libs/meshopt_decoder.module.js "$t/examples/jsm/libs/"
 c="$out/cannon-es@0.20.0/dist"
 mkdir -p "$c"

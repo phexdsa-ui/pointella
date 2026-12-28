@@ -140,7 +140,12 @@ export const BATTLE = [
   { beats: 9, black: true, logo: true },
 ];
 
-export const FILMS = { opening: { shots: SHOTS, needs: ['intro', 'armada'] }, pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal' }, battle: { shots: BATTLE, needs: ['armada'] } };
+// needs: the sets it is made of    sound: media/films/<name>.mp3, all of it in one file    mb: what is loaded the first time (tests/test-film.html measures it)
+export const FILMS = {
+  opening: { shots: SHOTS, needs: ['intro', 'armada'], title: 'Last Man Standing', about: 'How it begins: the whales, the fleets, and the night the pirates came.', mb: 55 },
+  pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal', about: 'The pirates come aboard.', mb: 34 },
+  battle: { shots: BATTLE, needs: ['armada'], title: 'Fleet against fleet', about: 'Your first fight against other players.', mb: 4 },
+};
 
 export function cutOf(intro, list, F) {
   let from = 0; const shots = list.map((s) => { const secs = s.beats * BEAT, one = { ...s, from, secs, at: typeof s.at === 'function' ? s.at(F) : s.at }; from += secs; return one; });

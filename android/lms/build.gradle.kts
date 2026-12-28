@@ -33,6 +33,14 @@ val copyWeb by tasks.registering(Sync::class) {
         // Brawl, opened from the Aerie (games/lms/brawl-door.js, docs/brawl.md); its fighters, gear and ships are in the lists around this one
         include("games/brawl.html", "games/game-app.js", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
+        // our films, played live over the game (games/lms/story-door.js, docs/opening-film.md); tests/test-film.html checks this list
+        include("games/film.html", "games/race/models.js", "media/films/*.mp3", "src/story/film.js", "src/story/shots.js", "src/story/signs.js", "src/story/intro/*.js", "src/story/battle/*.js",
+                "src/builds/builds.js", "src/builds/models/station/station.glb", "src/builds/models/station/station-low.glb",
+                "src/chars/voices/captain/7863f27f.ogg", "src/chars/voices/echo/2eace55b.ogg", "src/chars/voices/grimm/f3327734.ogg",
+                "src/chars/voices/captain/mouth.json", "src/chars/voices/echo/mouth.json", "src/chars/voices/grimm/mouth.json",
+                "src/chars/cast/models/delinda/delinda-small.glb", "src/chars/cast/models/mechanic/mechanic-small.glb", "src/chars/cast/models/polar-bear/polar-bear-small.glb", "src/chars/cast/models/punk-man/punk-man-small.glb", "src/chars/cast/models/punk-woman/punk-woman-small.glb",
+                "src/chars/cast/models/grimm/grimm.glb", "src/chars/cast/models/grimm/grimm-low.glb", "src/chars/cast/models/grimm/grimm-tex.glb", "src/chars/cast/models/echo/echo.glb", "src/chars/cast/models/echo/echo-low.glb", "src/chars/cast/models/echo/echo-small.glb", "src/chars/cast/models/viktor/viktor.glb", "src/chars/cast/models/viktor/viktor-low.glb", "src/chars/cast/models/viktor/viktor-small.glb", "src/chars/cast/models/rivet/rivet.glb", "src/chars/cast/models/rivet/rivet-low.glb", "src/chars/cast/models/rivet/rivet-small.glb",
+                "src/chars/cast/models/grimm/views/face.json", "src/chars/cast/models/echo/views/face.json", "src/chars/cast/models/viktor/views/face.json", "src/chars/cast/models/rivet/views/face.json")
         // the battle simulator, opened from the Aerie (games/lms/sim-door.js, docs/lms/battles.md)
         include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "src/ships/game-high/*")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models

@@ -3,6 +3,8 @@
 `games/intro.html` plays "Nothing personal" live in our engine. Phex, 2026-12-28, after the live shot ran smoothly on the phone: "i am actually at the point where i
 want the whole video as intro scene directed. But a bit more guided with headlines. and explanations. and the fight crew vs pirates".
 
+Its scenes also play in the films ([opening-film.md](opening-film.md)).
+
 82 s, six chapters. It ends open: the pirates jump away with the core. Phex, 2026-12-28: "i actually dont want an end. pirates having taken it is fine. that would be the
 begin of a story". The rest of the storyboard (the invasion, the deal, the last fight) stays in the script as ideas for that story, with its voices; it is not played.
 

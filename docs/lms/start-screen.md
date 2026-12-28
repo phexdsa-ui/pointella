@@ -81,6 +81,11 @@ On the server: `galaxy { name, team }` asks for a team; a phone seen before gets
 the lobby's `teams` counts the people on each island. `VERSION`'s second number is 26. Moving is `turn` in
 `server/lms/galaxy.js`.
 
+## The opening film
+
+At the first visit, once the title has played, the start screen offers the opening film: Watch or Not now, and nothing is loaded before that
+([opening-film.md](../opening-film.md)). Asked once on a device; a friend's match link goes straight to the match. Test pages ask with `?story`.
+
 ## How to play
 
 A book for each game (`HOW` in `how.js`): chapters as keys, then pages with a live picture, a few words and steps.
