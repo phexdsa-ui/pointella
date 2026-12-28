@@ -187,7 +187,42 @@ words (a crew seeing unknown warships arrive); frames 40% of the stage's
 height; the side colours in the log; Auto on; the jaw as the only mouth
 move (no lip shapes yet).
 
+## The editor
+
+`games/scene-editor.html`. The generator only made scenes to look at; here people write them (Phex, 2026-12-27, "yes" to: "it would become
+a real editor for people, lines, moods and ships, which is where your story writing comes in"). What is not in quotes is a **choice**.
+
+It is a workshop ([ui-patterns.md](ui-patterns.md)) with two things on the screen: the scene as it plays, and its **script**. On a PC or a
+tablet they stand side by side, on a phone one above the other.
+
+| Where | What you do |
+| --- | --- |
+| The script | A line for each thing said, in its speaker's colour. Tap the words and write; Enter starts the next line, Backspace in an empty one takes it out |
+| The face of a line | Its ring: **Play here**, **Mood**, **Other one** (who says it), **Earlier**, **Later**, **Take out**. In a battle story a dial of dots sets the second it comes |
+| The mood at its end | The shelf of moods, as faces of dots. Pick one and the line is said in it. A line without its own mood has the one its words give |
+| Scene | Flyby, Boss fight (which monster), Core boss, Battle story (the two fleets' colours). People and words stay |
+| People | Who sits left and right. Tapping a person in the picture does the same |
+| Ships | The ships in the scene, and a shelf of all fleets. Tap one to add it. With one in hand another takes its place, and in a flyby its height, distance and speed change in the picture at once |
+| Play | From the first line to the last, then it stops |
+| Menu | Its name, what happens (the story), Save, Open, Copy for AI, Paste, New (another scene from the generator) |
+
+- **The check** runs after every change, and the line at the bottom and the lines themselves say what it finds: no words, longer than 120 letters,
+  somebody who never talks, the same person twice, in a battle a line that comes before the last one is said, and lines with **no voice
+  yet**. Voices are recorded once a line ([voices.md](voices.md)), so new words are typed without sound until then.
+- **AI makes, people check**: **Copy for AI** copies the scene with who the two are, how they sound, our rules for a line and, in a battle, its
+  clock. No AI is called from the page. **Paste** takes the answer, also with words round it. Its lines are marked **AI**; their ring has
+  **Keep** and **Not this** (the old words again, or the line goes). A line a person writes on is a person's.
+- The file is the studio's ([studio.md](studio.md)): `pointella-scene`, with the generator's `seed` in `base` and the whole scene under `scene`.
+  A battle story's clock and who is blasted are in it, but cannot be changed on the page yet.
+- `src/story/script.js`: what a scene may hold (`tidyScene`), the check, the file and the text for an AI. The scene is played by
+  `games/scene.html?edit=1` in a frame, so it looks as it will. The ships' pictures are drawn from their small copies for the battle map.
+
+Not in it yet: a scene kept in the repo and played by its name, its new lines recorded then; the battle's own clock; more than two people.
+
 ## Tests
+
+`tests/test-scene-editor.html`: the editor and `src/story/script.js`; its layout: `tests/test-viewers.html`.
+
 
 `tests/test-scene.html` (Games group): the generator on its own (same seed,
 two different people, ship counts and numbers, turns taking sides, fixed

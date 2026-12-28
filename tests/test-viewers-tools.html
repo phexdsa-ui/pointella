@@ -5,7 +5,7 @@
 <title>Pointella: nothing overlaps in the tools</title>
 <!--
   The tools' half of test-viewers.html (what is measured is written there): every view and every ring of the
-  designers, the Face tool and the Lip tool at six sizes, no control on another, all on screen, words whole.
+  designers, the scene editor, the Face tool and the Lip tool at six sizes, no control on another, all on screen, words whole.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -55,6 +55,12 @@ try {
     check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));
     await sizes(`System designer, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
     if (tab === 'build') for (const ring of ['tools', 'size', 'way']) { W().__systems.openRing('p2', ring); await wait(600); await sizes(`System designer, the ring: ${ring}`, wordsApart); }
+  }
+
+  section('Scene editor');
+  for (const tab of ['script', 'kind', 'people', 'ships', 'mood', 'menu']) {
+    check(`it loads on ${tab}`, await open(`games/scene-editor.html?mode=boss&seed=3&px=0.5&full=0&voice=0&tab=${tab}`, () => W().__editor?.ready && W().__editor.tab === tab, 120000));
+    await sizes(`Scene editor, ${tab}`, (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · '));
   }
 
   section('Face tool');
