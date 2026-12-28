@@ -21,12 +21,14 @@
 <iframe id="stage" title="page under test"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { mine } from './parts.js';
 import { createLayout } from './viewer-layout.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const restore = keepStorage(), frame = document.getElementById('stage');
 const { W, audit, settle, sizes, boxesApart, tabInView, open, d } = createLayout(frame, check);
 
 try {
+  if (mine(1)) {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', tabInView);
@@ -64,7 +66,9 @@ try {
     check('two quick taps: the last one is the one that shows', W().__ships.ship === 'alien-mothership' && b.classList.contains('on') && !a.classList.contains('on'), W().__ships.ship);
   }
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+  }
 
+  if (mine(2)) {
   section('buildings');
   check('it loads', await open('games/builds.html', () => W().__builds?.build));
   await sizes('buildings', boxesApart);
@@ -91,7 +95,9 @@ try {
   check('it loads', await open('games/beasts.html', () => W().__beasts?.beast));
   await sizes('monsters and whales', boxesApart);
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+  }
 
+  if (mine(3)) {
   section('rigged characters');
   check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
   await sizes('rigged characters', boxesApart);
@@ -119,7 +125,9 @@ try {
   section('story scene');
   check('it loads', await open('games/scene.html?fs=0&voice=0', () => W().__scene?.ready, 180000)); // ten models: without a graphics card their pictures alone take long to pack
   await sizes('story scene');
+  }
 
+  if (mine(2)) {
   section('the start page');
   localStorage.setItem('pointella-tests-tab', 'models');
   check('it loads', await open('index.html', () => d().querySelectorAll('#lists li').length > 10));
@@ -133,6 +141,7 @@ try {
     keys[1].style.marginLeft = '-40px'; await settle();
     check('a key pushed onto its neighbour is found', audit().bad.some((x) => / lies on /.test(x)), audit().bad.join(' · '));
     keys[1].style.marginLeft = '';
+  }
   }
 } catch (e) { check('the checks ran to the end', false, e.message); }
 frame.remove();

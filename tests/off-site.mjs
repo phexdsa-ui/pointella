@@ -1,12 +1,13 @@
 // Takes the models out of a site that its pages load from the repo instead (docs/resources.md, "Left in the repo"):
-// models-full/, the 3D fight's finer ships (src/ships/game-high/) and the .glb files of the ships that offSite() in src/ships/ships.js names. Run by the Pages workflow on
+// models-full/, the 3D fight's finer ships (src/ships/game-high/), the .glb files of the ships that offSite() in src/ships/ships.js names
+// and those of the monsters and buildings (src/beasts/, src/builds/). Run by the Pages workflow on
 // the copy it publishes, after res-list.mjs, never on the repo:
 //
 //   node tests/off-site.mjs <site folder> [<folder in it with a site of its own> ...]
 //
 // Each site goes by its own ships.js. A site of its own is the released game (/lms/): it keeps only the models of the ships
 // its opening flies (SHIPS_3D in games/lms/opening-3d.js), the only ones the game loads; its light ones for the map are in
-// src/*/game/. When those cannot be read, it keeps all it has.
+// src/*/game/, the finer ships of its 3D fight come from the repo too. When those cannot be read, it keeps all it has.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,7 +20,8 @@ export async function takeOut(root) {
   const { SHIPS = {}, offSite } = existsSync(list) ? await import(pathToFileURL(resolve(list))) : {};
   if (!offSite) return gone; // its pages know no other place
   if (existsSync(full)) { gone.push(['models-full', sizeOf(full)]); rmSync(full, { recursive: true }); }
-  const high = join(root, 'src/ships/game-high'); if (existsSync(high)) { gone.push(['src/ships/game-high', sizeOf(high)]); rmSync(high, { recursive: true }); }   // games/lms/ship-art.js loadHigh
+  gone.push(...finer(root));
+  for (const kind of ['beasts', 'builds']) if (asksRepo(join(root, `src/${kind}/${kind}.js`))) gone.push(...models(root, kind));
   for (const id of Object.keys(SHIPS).filter(offSite)) for (const f of [SHIPS[id].model, SHIPS[id].lines]) {
     const p = `src/ships/models/${id}/${f}`, at = join(root, p);
     if (existsSync(at)) { gone.push([p, sizeOf(at)]); rmSync(at); }
@@ -27,15 +29,26 @@ export async function takeOut(root) {
   return gone;
 }
 
+// does this script load from the repo what the site has not?
+const asksRepo = (file) => existsSync(file) && readFileSync(file, 'utf8').includes('${repoRoot(');
+const finer = (root) => { // the 3D fight's finer ships: games/lms/ship-art.js loadHigh
+  const high = join(root, 'src/ships/game-high'); if (!existsSync(high) || !asksRepo(join(root, 'games/lms/ship-art.js'))) return [];
+  const mb = sizeOf(high); rmSync(high, { recursive: true }); return [['src/ships/game-high', mb]];
+};
+const models = (root, kind, keep = []) => { // the .glb files of src/<kind>/models/<id>/
+  const gone = [], dir = join(root, `src/${kind}/models`); if (!existsSync(dir)) return gone;
+  for (const id of readdirSync(dir)) if (!keep.includes(id) && statSync(join(dir, id)).isDirectory()) for (const f of readdirSync(join(dir, id))) if (f.endsWith('.glb')) {
+    const at = join(dir, id, f); gone.push([`src/${kind}/models/${id}/${f}`, sizeOf(at)]); rmSync(at);
+  }
+  return gone;
+};
+
 export function takeOutOfGame(root) {
-  const gone = [], file = join(root, 'games/lms/opening-3d.js');
+  const gone = finer(root), file = join(root, 'games/lms/opening-3d.js');
   const line = existsSync(file) ? readFileSync(file, 'utf8').match(/^export const SHIPS_3D = .*?\}/m)?.[0] ?? '' : '';
   const flown = [...line.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]), ships = join(root, 'src/ships/models');
   if (!flown.length || flown.some((id) => !existsSync(join(ships, id)))) return gone;
-  for (const kind of ['ships', 'builds', 'beasts']) { const dir = join(root, `src/${kind}/models`); if (!existsSync(dir)) continue;
-    for (const id of readdirSync(dir)) if (!(kind === 'ships' && flown.includes(id)) && statSync(join(dir, id)).isDirectory()) for (const f of readdirSync(join(dir, id))) if (f.endsWith('.glb')) {
-      const at = join(dir, id, f); gone.push([`src/${kind}/models/${id}/${f}`, sizeOf(at)]); rmSync(at);
-    } }
+  for (const kind of ['ships', 'builds', 'beasts']) gone.push(...models(root, kind, kind === 'ships' ? flown : []));
   return gone;
 }
 

@@ -3,7 +3,8 @@
 //   PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a file name]
 //   SHOW_OUT=1 also prints each page's whole #out (every check line).
 //   PAGES=<file> only the pages in it, one a line (what tests/affected.mjs prints).
-//   SHARD=2/8 only that share of the pages, the long ones spread out (GitHub runs the shares side by side).
+//   SHARD=2/8 only that share of the pages, shared out by the time they take (tests/shares.mjs; GitHub runs the shares side by
+//   side). There a page with `parts` in tests.js runs in parts (tests/parts.js); without SHARD every page runs whole.
 //   RERUN=1 a page that failed runs once more, alone, at the end; passed then, it counts as "flaky", not failed.
 //   SLOW=3 every page gets three times its limit (no graphics card: the dice table with many dice is that slow).
 //   On GitHub the results also go to the run's summary page (.github/workflows/browser-tests.yml).
@@ -19,6 +20,7 @@
 // Verdicts as on the start page: pass, FAIL, look (no pass/fail: open it to look), and
 // timeout (still running at the page's limit). Exit code: 1 when a page failed or timed out.
 
+import { nameOf, shareOf, units } from './shares.mjs';
 import { createRequire } from 'node:module';
 import { appendFileSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -38,15 +40,9 @@ const ONLY = process.argv[3];
 const SLOW = Math.max(1, +(process.env.SLOW || 1));
 const PAGES = process.env.PAGES && new Set(readFileSync(process.env.PAGES, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean));
 const LIST = shard(TESTS.filter((t) => (!ONLY || t.file.includes(ONLY)) && (!PAGES || PAGES.has(t.file))), process.env.SHARD);
-// The pages of share i of n: the longest limits first, each to the share with the least so far.
-function shard(list, which) {
-  if (!which) return list;
-  const [i, n] = which.split('/').map(Number), sum = Array(n).fill(0), mine = [];
-  for (const t of [...list].sort((a, b) => (b.limit || 20000) - (a.limit || 20000))) {
-    const k = sum.indexOf(Math.min(...sum)); sum[k] += t.limit || 20000;
-    if (k === i - 1) mine.push(t);
-  }
-  return mine;
+function shard(list, which) { // { ...test, name }: name is its file, with ?part=1/3 for a part
+  if (!which) return list.map((t) => ({ ...t, name: t.file }));
+  return shareOf(units(list), ...which.split('/').map(Number)).map(({ t, part }) => ({ ...t, name: nameOf(t, part) }));
 }
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -91,7 +87,7 @@ async function run(browser, t) {
     complete: document.readyState === 'complete',
   })).catch(() => null);
   let last = null, steady = 0, finished = false, completeAt = null;
-  try { await page.goto(`http://${HOME}/${t.file}`, { timeout: limit, waitUntil: 'commit' }); } catch { /* judged below */ }
+  try { await page.goto(`http://${HOME}/${t.name}`, { timeout: limit, waitUntil: 'commit' }); } catch { /* judged below */ }
   await page.waitForTimeout(400);
   while (Date.now() - start < limit) {
     await page.waitForTimeout(250);
@@ -114,7 +110,7 @@ async function run(browser, t) {
   const fails = last?.box ? [last.box.split('\n').slice(1).join(' ')] : bad;
   const end = lines.at(-1) || '(no #out)';
   if (process.env.SHOW_OUT) console.log(last?.out ?? '');   // SHOW_OUT=1: every check line of the page
-  return { file: t.file, verdict, s: (Date.now() - start) / 1000, fails, last: end };
+  return { file: t.name, verdict, s: (Date.now() - start) / 1000, fails, last: end };
 }
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
@@ -129,7 +125,7 @@ await Promise.all(Array.from({ length: AT_ONCE }, async () => {
 if (process.env.RERUN) {
   for (const r of results.filter(broken)) {
     console.log(`again, alone: ${r.file}`);
-    const r2 = await run(browser, LIST.find((t) => t.file === r.file)); say(r2);
+    const r2 = await run(browser, LIST.find((t) => t.name === r.file)); say(r2);
     if (!broken(r2)) Object.assign(r, { verdict: 'flaky', last: `failed once, then passed: ${why(r)}`, fails: [] });
     else Object.assign(r, r2);
   }

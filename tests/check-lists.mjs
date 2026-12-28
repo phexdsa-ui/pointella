@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { selfTest as affectedTest } from './affected.mjs';
+import { selfTest as sharesTest } from './shares.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
@@ -340,17 +341,18 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   check('the ships the game itself flies are on its site', flown.length >= 4 && !flown.some(offSite), flown.filter(offSite).join('\n'));
   const site = mkdtempSync(join(tmpdir(), 'site-')), put = (f, s) => { mkdirSync(dirname(join(site, f)), { recursive: true }); writeFileSync(join(site, f), s); };
   try {
-    for (const f of ['src/ships/ships.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
+    for (const f of ['src/ships/ships.js', 'src/beasts/beasts.js', 'src/builds/builds.js', 'games/lms/ship-art.js', 'src/res/keep.js', 'src/res/steady.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
     for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
     put('models-full/ships/dusk-dart.glb', 'F'); put('src/ships/game-high/dart.bin', 'H'); put('src/ships/game/dart.bin', 'L');
+    put('src/beasts/models/maw/maw.glb', 'M'); put('src/builds/models/drill/drill.glb', 'M'); put('src/beasts/game/maw.bin', 'L');
     const gone = await takeOut(site), is = (f) => existsSync(join(site, f));
-    check('the Pages build leaves the newer fleets and the full models out, the fight\'s finer ships too, and nothing else', gone.length === 4 && !is('models-full') && !is('src/ships/game-high') && is('src/ships/game/dart.bin') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
+    check('the Pages build leaves the newer fleets and the full models out, the fight\'s finer ships, the monsters and the buildings too, and nothing else', gone.length === 6 && !is('src/beasts/models/maw/maw.glb') && !is('src/builds/models/drill/drill.glb') && is('src/beasts/game/maw.bin') && !is('models-full') && !is('src/ships/game-high') && is('src/ships/game/dart.bin') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
     const opening = readFileSync(join(ROOT, 'games/lms/opening-3d.js'), 'utf8'), game = join(site, 'lms');
     for (const id of [...flown, 'frigate']) put(`lms/src/ships/models/${id}/${id}.glb`, 'M');
-    put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M');
-    const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening);
+    put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M'); put('lms/src/ships/game-high/dart.bin', 'H');
+    const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening); put('lms/games/lms/ship-art.js', readFileSync(join(ROOT, 'games/lms/ship-art.js'), 'utf8'));
     const out = takeOutOfGame(game).map((g) => g[0]).sort().join();
-    check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
+    check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/game-high,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
   } finally { rmSync(site, { recursive: true, force: true }); }
 }
 
@@ -395,6 +397,15 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
     bad.slice(0, 12).join('\n') + (bad.length > 12 ? `\n... and ${bad.length - 12} more` : ''));
 }
 
+// ---- a long test page runs in parts on GitHub (tests/parts.js, docs/testing.md): one that did not split would run whole in every part ----
+{
+  const { TESTS } = await import('../tests.js'), long = TESTS.filter((t) => t.parts > 1), text = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const whole = long.filter((t) => !/\bmine\(|\bshare\(/.test(text(t.file)) && !/ships-each\.js/.test(text(t.file))).map((t) => t.file);
+  check('every test page with `parts` in tests.js is written in parts', long.length > 0 && !whole.length, whole.join('\n'));
+  const lost = TESTS.filter((t) => !(t.parts > 1) && /from '\.\/parts\.js'/.test(text(t.file))).map((t) => t.file);
+  check('every page written in parts has `parts` in tests.js', !lost.length, lost.join('\n'));
+}
+
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
 {
   const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
@@ -405,7 +416,7 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
-  for (const [name, ok] of affectedTest()) check(`self-test: ${name}`, ok);
+  for (const [name, ok] of [...affectedTest(), ...sharesTest()]) check(`self-test: ${name}`, ok);
   const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
   check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
   check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
