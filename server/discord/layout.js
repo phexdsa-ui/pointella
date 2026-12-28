@@ -6,6 +6,8 @@
 // `renamed`: its name is only the first one; one given by hand on the server stays.
 // `was`: names a new Discord server starts with, taken over instead of made twice.
 
+import { toolChannels, toolPosts } from './tools.js';
+
 const PLAY = 'https://phexdsa-ui.github.io/pointella/lms/';
 const APP = 'https://github.com/phexdsa-ui/pointella/releases/download/lms/pointella-lms.apk';
 const SITE = 'https://phexdsa-ui.github.io/';
@@ -49,6 +51,9 @@ export const LAYOUT = {
     { key: 'c-make', name: 'Help us make it better', type: 'category' },
     { key: 'bugs', name: 'bugs', type: 'text', in: 'c-make', topic: 'What happened, what you expected, which phone and browser. A picture helps.' },
     { key: 'ideas', name: 'ideas', type: 'text', in: 'c-make', topic: 'One idea a message, so people can react to it.' },
+
+    { key: 'c-test', name: 'Test section', type: 'category' },
+    ...toolChannels('c-test'),
 
     { key: 'c-talk', name: 'Hangout', type: 'category', was: ['Text Channels', 'Textkanäle'] },
     { key: 'general', name: 'general', type: 'text', in: 'c-talk', was: ['allgemein'], topic: 'Everything else.' },
@@ -96,6 +101,29 @@ This is the place for **Last Man Standing**, a space fleet game that runs in you
 **Want to play with others?** Say so in <#find>.
 **Found a bug or have an idea?** <#bugs> and <#ideas> are read.`,
       links: [['Play in the browser', PLAY], ['Android app', APP], ['All projects', SITE]] },
+    // Phex's own words, the same as in the game (ALPHA in games/lms/news-tab.js; a server test compares them)
+    { key: 'p-alpha', in: 'welcome', title: 'Pre-Alpha: everything is changing', text: `
+**Where we are**
+The game is in rapid development and all things are changing fast. We are in a Pre-Alpha stage. I have not even started on the overall concept yet, nor decided if I will take on the job.
+
+**The goal**
+A 4X strategy and MMO base-building game, away from the pay-to-win trash.
+
+**What may come**
+For sure it will contain progress. At some point, when I take on the real network stack, it may be split in two: a free-to-play offline story game, and an online hosted version with clear controls of how far the player base can drift apart.
+
+**Who I am looking for**
+For now: people with ideas, and testers who are interested in helping out.
+
+**If money ever comes into it**
+If this project ever enters a monetization phase, you can be sure: my heart was and always will be with the small players. Giving casuals a way to play in peace. Letting people catch up easily. Making everyone feel useful in organised teams, just because of their skills and attendance.
+
+**And the big guys**
+They get serious options to influence the game too, but my path is serious customization. The money would shape the game, in the form of assets that are bought and integrated: full custom fleet designs, and designing your own Wing ("Alliance / Team") systems. To ensure some quality, those would come with AI-based drafting help and real designers in the loop, who handle the full workflow and make the results a real unique experience.
+
+Phex
+
+Ideas go into <#ideas>, what is broken into <#bugs>.` },
     { key: 'p-rules', in: 'rules', title: 'Rules', text: `
 1. **Be kind.** No insults, no hate, no harassment. Losing a fleet is no excuse.
 2. **Keep it clean.** Nothing sexual, nothing cruel.
@@ -112,5 +140,6 @@ Tap to get a role, tap again to lose it.
 🚀 **Looking for a team** shows others you want to play together.
 🧪 **Tester** is for those who like to try things before they are finished.`,
       roleButtons: true },
+    ...toolPosts(),
   ],
 };

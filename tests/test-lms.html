@@ -1644,7 +1644,7 @@ try {
     // Phex: "can we make this a menu with tabs. setup and preview at front page. help and explanations on other tabs"
     const tabs = [...sd.querySelectorAll('#tabs .pt-tab:not([hidden])')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
     const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
-    check('the start menu has tabs: the three games, then How to play (Phex: "how to play needs to be per game mode")', tabs.map((b) => b.dataset.mode ?? b.dataset.tab).join() === 'chill,battle,rift,how' && tabs[1].classList.contains('on'));
+    check('the start menu has tabs: the three games, then How to play and News (Phex: "how to play needs to be per game mode")', tabs.map((b) => b.dataset.mode ?? b.dataset.tab).join() === 'chill,battle,rift,how,news' && tabs[1].classList.contains('on'));
     check('…a game shows your faction, the players a team, the fleets, the preview and Start', ['factions', 'teamPresets', 'setup', 'hero'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))) && shown(sd.getElementById('go')));
     // Phex: "can it be that the page takes the wrong size? (start button off screen)" (a phone upright, 412×780 with the browser's bar)
     {

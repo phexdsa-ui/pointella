@@ -39,6 +39,7 @@
   #devMark[hidden] { display: none; }
   #verMark { font-size: 12px; color: var(--ink-muted); }
   #verMark.preview { color: var(--mood-amber); }
+  #verMark::before { content: 'Pre-Alpha · '; color: var(--mood-amber); }
   /* the logo (docs/lms/logo.md): two lines where there is height for it, one line on small phones and on its side (there 40px to tap, reaching into the gaps round it) */
   #start h1 { margin: 0; line-height: 0; }
   #logo { --logo: stack; position: relative; display: block; width: 212px; height: 57px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -49,6 +50,7 @@
   #tabs { width: min(100%, 460px); flex: none; }
   #modePicks { display: contents; }
   #tabs .pt-tab { cursor: pointer; }
+  #tabs .pt-tab i { font-style: normal; } @media (max-width: 399px) { #tabs .pt-tab i { display: none; } } #tabs:has([data-tab="tester"]:not([hidden])) .pt-tab i { display: none; }   /* five or six tabs: "How to" where the row is narrow */
   #tabs .pt-tab.cur:not(.on) { color: var(--dot-soft); }   /* the game the other tabs tell about */
   /* Phex: "those scrollbars have to go": the tabs still scroll up and down by touch or wheel, but show no bar, and never sideways */
   #start .tab { overflow: hidden auto; margin-top: 8px; min-height: 0; flex: 1 1 auto; scrollbar-width: none; }
@@ -201,6 +203,20 @@
   /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
   #setupAbout { font-size: 12px !important; line-height: 1.35; color: var(--ink-muted); min-height: 4.1em; }
+  /* news (docs/lms/news.md): cards of text; a rose dot on the tab while something is unread */
+  #tabs .pt-tab.new::after { content: ''; position: absolute; right: 6px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--mood-rose); }
+  .nw-card { padding: 14px 16px; border-radius: 18px; border: 1px solid var(--rim); background: var(--night-900); text-align: left; user-select: text; -webkit-user-select: text; }
+  .nw-card + .nw-card { margin-top: 8px; }
+  .nw-card h2 { margin: 0; font: 400 18px/1.2 var(--font-display); color: var(--ink); }
+  .nw-alpha h2 { color: var(--mood-amber); }
+  .nw-card h3 { margin: 14px 0 0; font: 600 15px/1.25 var(--font-text); color: var(--dot-soft); }
+  .nw-card time { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-muted); }
+  .nw-card p, #notice p { color: var(--ink); line-height: 1.45; }
+  .nw-card .nw-by, #notice .nw-by { color: var(--ink-muted); }
+  .nw-card .pt-key { margin-top: 8px; text-decoration: none; }
+  #notice h1 { font-size: 24px; color: var(--mood-amber); text-align: left; }
+  .nw-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .nw-keys .pt-btn { height: 52px; justify-content: center; text-align: center; padding: 0 8px; }
   /* testers (docs/lms/testers.md) */
   #tsNote { width: 100%; box-sizing: border-box; resize: vertical; margin: 8px 0; padding: 8px 12px; border-radius: 16px; border: 1px solid var(--rim);
     background: var(--night-800); color: var(--ink); font: 400 14px/1.3 var(--font-text); }
@@ -291,7 +307,8 @@
       <nav id="tabs" class="pt-tabs stack" role="tablist">
         <span id="modePicks"><button class="pt-tab" role="tab" data-mode="chill" data-ic="galaxy" title="Chill: one galaxy for everybody. Gather, build, hunt monsters, no points"><span>Chill</span></button><button class="pt-tab" role="tab" data-mode="battle" data-ic="attack" title="Battle: four teams, a clock and points"><span>Battle</span></button><button class="pt-tab" role="tab" data-mode="rift" data-ic="rift" title="Rift Breach: two teams, left against right, take the other HQ"><span>Breach</span></button></span>
         <button class="pt-tab" role="tab" data-tab="who" data-ic="team" aria-selected="false" title="Who is in" hidden><span>Who's in</span></button>
-        <button class="pt-tab" role="tab" data-tab="how" data-ic="guide" aria-selected="false" title="How to play this game"><span>How to play</span></button>
+        <button class="pt-tab" role="tab" data-tab="how" data-ic="guide" aria-selected="false" title="How to play this game"><span>How to<i> play</i></span></button>
+        <button class="pt-tab" role="tab" data-tab="news" data-ic="news" aria-selected="false" title="News, and where the game stands: Pre-Alpha"><span>News</span></button>
         <button class="pt-tab" role="tab" data-tab="tester" data-ic="tester" aria-selected="false" title="Tester: report a bug, game speed" hidden><span>Tester</span></button>
       </nav>
     </div>
@@ -343,6 +360,8 @@
       </div>
       <p id="opReplayRow"><button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button></p>
     </section>
+    <!-- news and where the game stands (lms/news-tab.js, docs/lms/news.md) -->
+    <section class="tab" data-tab="news" role="tabpanel" hidden></section>
     <!-- testers (docs/lms/testers.md): only with the tester code -->
     <section class="tab" data-tab="tester" role="tabpanel" hidden>
       <div class="cols">
@@ -369,6 +388,8 @@
     <div class="foot two" id="menuFoot" hidden><button class="pt-disc musicBtn" id="musicMenu" type="button" data-ic="music"></button><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
   </div>
 </div>
+<!-- the Pre-Alpha notice, once, over the start screen (lms/news-tab.js) -->
+<div class="screen" id="notice" hidden></div>
 <div class="screen" id="pick" hidden>
   <div class="pt-panel">
     <h1 id="pickTitle" style="font-size: 22px">FLAGSHIP</h1>

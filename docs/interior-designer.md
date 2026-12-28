@@ -7,6 +7,8 @@ corridor, in solid 3D with the dots on them. It changes no rule of a game, and t
 design stays but I think we need a real 3D model for interior design. about same shapes with dot effects". So the rooms, their places, colours
 and the way you fly between them are the mock-up's; walls, floors and furniture are solid now. What is not in quotes is a **choice** made while building.
 
+Its state for testers is an entry in `server/discord/tools.js` ([discord-server.md](discord-server.md), "The test section"): change it with the tool.
+
 It is the first of the three [studio](studio.md) tools and saves in their file. It is a workshop ([ui-patterns.md](ui-patterns.md)): no rows of buttons.
 
 ## The look

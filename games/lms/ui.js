@@ -53,6 +53,8 @@ import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned,
 import { FLEETS, FLEET_ABOUT, TEAM_FLEETS, fleetOk, fleetPicture, loadPicks, savePicks } from './fleets.js';
 import { fleetThere, loadFleet, loadShipArt, shipArt } from './ship-art.js';
 import { bootScreen } from './boot.js';
+import { createNews } from './news-tab.js';
+import { NEWS } from './calendar.js';
 import { createCommanderCard } from './commander-card.js';
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, ownsGear, OWN } from './treasure.js';
@@ -1851,7 +1853,7 @@ $('menuLeave').addEventListener('click', () => {
 });
 
 // the start screen's tabs: the games (their faction, fleets and matches: 'setup'), 'who' is in, 'how' the picked game is
-// played, 'tester'. The old names still work.
+// played, 'news', 'tester'. The old names still work.
 let tabNow = 'setup';
 function showTab(id) {
   id = { online: 'who', play: 'how', help: 'how', guide: 'how' }[id] ?? id;
@@ -1863,6 +1865,7 @@ function showTab(id) {
   $('setupFoot').hidden = menuOpen;
   $('opReplay').hidden = !(menuOpen && g?.mode === 'chill');
   if (id === 'tester') testerTab.show();
+  if (id === 'news') news.show();
 }
 function tabsNow() {
   const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); };
@@ -1871,6 +1874,9 @@ function tabsNow() {
   document.querySelector('#tabs [data-tab="who"]').hidden = !net;
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+// news, and the Pre-Alpha notice (news-tab.js, docs/lms/news.md)
+const news = createNews({ tab: document.querySelector('#start .tab[data-tab="news"]'), notice: $('notice'), mark: document.querySelector('#tabs [data-tab="news"]'), news: NEWS,
+  read: () => kept('lms.news'), keep: (v) => keep('lms.news', v), open: () => showTab('news') });
 // how to play, a book for each game (how.js): the running one's, or the picked tab's
 let guide = null, howMode = '';
 function howFor(gm) { if (!guide || gm === howMode) return; howMode = gm; guide.set(HOW[gm]); openHow(false); }
@@ -2432,10 +2438,19 @@ logoStill.then(() => boot?.done).then((how) => {
   try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
   logoFilm();
 }).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
+// the notice comes up once everything is loaded and the film is over, only over the start screen: who goes straight into a game by a link
+// sees it the next time. Test pages only with ?notice, the promo's player never
+if (q.has('news')) showTab('news');   // ?news: a link straight to it
+(async () => {
+  if ((TEST && !q.has('notice')) || window.__clock) return;
+  await logoStill.catch(() => {}); await boot?.done;
+  do await new Promise((r) => setTimeout(r, 200)); while (logoPlaying());
+  if (!$('start').hidden && !menuOpen && !running && tabNow !== 'news' && !autoGalaxy && !autoMatch) news.ask();
+})();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
