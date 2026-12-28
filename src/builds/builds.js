@@ -7,6 +7,8 @@
 //   about   one short line under its name in Play all
 //   model, lines, angle, minLen, turn    as for a ship (src/ships/ships.js)
 //   paint   false: its own glow keeps its colours, only the highlights take the team colour
+import { repoRoot } from '../res/keep.js';
+
 export const BUILDS = {
   station: { title: 'Station', kind: 'station', icon: 'st-station', about: 'The heart of a team in a system', model: 'station.glb', lines: 'station-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   turret: { title: 'Turret', kind: 'turret', icon: 'st-turret', about: 'Fires at whoever comes near', model: 'turret.glb', lines: 'turret-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
@@ -27,8 +29,9 @@ export const BUILDS = {
   wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 
-// Where a building's files are, from a page one folder deep (games/, tests/).
+// Where a building's files are, from a page one folder deep (games/, tests/). The published site leaves these big models in the repo
+// (tests/off-site.mjs, docs/resources.md "Left in the repo"); a local copy and the apps have them on disk.
 export const buildFiles = (id, base = '../') => {
-  const m = `${base}src/builds/models/${id}`;
+  const m = `${repoRoot(base)}src/builds/models/${id}`;
   return { model: `${m}/${BUILDS[id].model}`, lines: `${m}/${BUILDS[id].lines}` };
 };

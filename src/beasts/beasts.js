@@ -12,6 +12,8 @@
 //            6 as 3, and now and then it lifts its head and looks round (the wyrm); 7 as 3, its eyes blink (EYES); 8 as 3, now
 //            and then it sinks into its hole and rises again (the kraken). 6 and 8 only as far as it is calm
 //   by       how much, in shares of half its length; speed: radians a second
+import { repoRoot } from '../res/keep.js';
+
 export const BEASTS = {
   kraken: { title: 'Kraken', monster: 'kraken', icon: 'monster', about: 'Eight arms lash at the ships round it', bend: 8, by: 0.3, speed: 1.6 },
   maw: { title: 'Void maw', monster: 'maw', icon: 'monster', about: 'Pulls fleets into its jaws', bend: 4, by: 0.05, speed: 2.6 },
@@ -25,9 +27,10 @@ export const BEASTS = {
 };
 for (const [id, b] of Object.entries(BEASTS)) Object.assign(b, { model: `${id}.glb`, lines: `${id}-low.glb`, turn: 0, angle: 0.7, minLen: 1.2 });
 
-// Where a beast's files are, from a page one folder deep (games/, tests/).
+// Where a beast's files are, from a page one folder deep (games/, tests/). The published site leaves these big models in the repo
+// (tests/off-site.mjs, docs/resources.md "Left in the repo"); a local copy and the apps have them on disk.
 export const beastFiles = (id, base = '../') => {
-  const m = `${base}src/beasts/models/${id}`;
+  const m = `${repoRoot(base)}src/beasts/models/${id}`;
   return { model: `${m}/${BEASTS[id].model}`, lines: `${m}/${BEASTS[id].lines}` };
 };
 

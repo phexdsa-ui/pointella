@@ -56,8 +56,7 @@ jobs:
             node -e "import('./tests.js').then(({ TESTS }) => console.log(TESTS.map((t) => t.file).join('\n')))" > pages.txt
           fi
           n=$(grep -c . pages.txt || true)
-          # about ten pages a machine, eight machines at most
-          s=$(( (n + 9) / 10 )); [ "$s" -gt 8 ] && s=8
+          s=$(node tests/shares.mjs < pages.txt)   # about eight minutes of pages a machine, sixteen machines at most
           echo "shards=$(node -p "JSON.stringify(Array.from({ length: $s }, (_, i) => (i + 1) + '/$s'))")" >> "$GITHUB_OUTPUT"
           { echo 'pages<<END_OF_PAGES'; cat pages.txt; echo END_OF_PAGES; } >> "$GITHUB_OUTPUT"
           echo "$n pages to run" | tee -a "$GITHUB_STEP_SUMMARY"
