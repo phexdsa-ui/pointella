@@ -32,6 +32,8 @@ overlapping", then "curved. but the signs next to the room. the hallway got peop
 - As the ship turns they go along and look for a free place: not on a room, a lamp, the corridor or each other, and not behind a wall. The signs
   keep off the ways to the doors too. The corridor stays free for the crew.
 - Tap a name or a sign to fly in. A sign turns amber or coral when Check has something to say about its room.
+- However small they are drawn, a finger meets at least 36 px. The whole ship stands between the title and the hint: on a phone held sideways it is
+  smaller and higher, so no name lies under the keys.
 - To make room (a choice): the rooms stand 2.5 m further out on a wider deck, the corridor is open with a low railing, the lamps at the rim are
   thin, and the engine room's sign says only "Engine".
 
