@@ -5,6 +5,46 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
+## 2026-12-28, PR 602
+
+Since the release of 27 December in the morning (PR 549); two smaller ones in between, PRs 556 and 565, are told here
+too. New rules (36): running matches end, and everybody **reloads the page once** or takes the app's update.
+
+**Last Man Standing**
+
+- **Sign in with Google**, if you like: the same player on every phone, and a way back if you lose one. We keep the number
+  Google has for your account, not your name or email. The start screen shows whether you are signed in (PRs 552, 555, 563).
+- **Switch between your players.** The You page shows who you are and whether you are safe, and beside it the players used on
+  this phone: one tap and you play as another one. A new one comes with another Google account. The key to switch no longer
+  disappears after the first use (PRs 563, 601).
+- **Sign out my other phones**, for a phone you lost or lent (PR 552).
+- **The galaxy map in sectors.** Every region has a glowing border in its team's colour, its letter, and how many systems it
+  has. Tap a region to go in. The key Grid takes the borders away, or brings back the plain stars. The map keeps clear of
+  the buttons and texts (PRs 582, 589, 597).
+- **Every planet has a way of its own.** In many systems planets flew through each other or through a belt. What you built
+  stays at its planet (PR 568).
+- **Fleets fight to their last ship.** They no longer go home when half are lost. A lost fight costs more, monsters are
+  easier for a fleet that stays (PR 557).
+- **3D fights no longer flicker**, the counters count ships and move all the time, and who joins shows as a number under the
+  ring of their side (PRs 551, 578).
+- **The battle simulator**: your own fleets at the side, fleets by size, joining and leaving a running fight, players who come late,
+  setups to keep, and up to 1,000 fights at once to see how even it is. Pools is a second kind of maths for very large battles.
+  The winners fly past at the end, and the flagship that beat the most ships gets an MVP badge
+  (PRs 547, 553, 554, 566, 571, 578).
+
+**On the site** (it follows `main`, no release needed)
+
+- **Four new designers**: the Galaxy designer with four styles, the System designer with planets, belts and comets, the Interior
+  designer with a station that grows through 15 levels, and the Scene editor for story scenes
+  (PRs 560 to 562, 567 to 569, 572, 574 to 577, 580, 584, 585).
+- **The pirates' intro**, played live (PRs 583, 586).
+- The Face tool is a workshop with pictures of the face. The camera sample editor has Undo and takes samples back in (PRs 570, 573).
+
+**Apps for Android**
+
+- The Pointella app with the floating head has moved to a home of its own. An installed one gets there by its normal update
+  (PRs 587, 590).
+
 ## 2026-12-27, PR 549
 
 Since the release of 25 December (PR 504). Same rules, so running matches go on.
