@@ -28,8 +28,7 @@ Choices made while building, for Phex to confirm:
 - The opening film ([opening-film.md](../opening-film.md)) waits until the notice is closed; who reads on in News sees it at the next start.
 - It shows once a phone. A new `ALPHA.id` shows it to everybody again; keep the id for a typing mistake.
 - A rose dot on the tab until News was opened after something new. Kept on the phone: `lms.news`.
-- "Ideas and testing" leads to the project's page on GitHub, as the privacy text does. An invite to our Discord server
-  would fit better: put it in `IDEAS_URL`.
+- "Ideas and testing on Discord" opens Phex's invite to our server (`IDEAS_URL`), in the browser or Discord's app. An invite that ran out needs a new one there.
 - "How to play" reads "How to" where the row of tabs is narrow.
 
 `?news` opens the tab by a link, without the notice. Test pages show the notice only with `?notice`.
