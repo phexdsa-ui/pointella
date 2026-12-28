@@ -47,7 +47,7 @@ overlapping", then "curved. but the signs next to the room. the hallway got peop
 | The shelf (Add a thing) | 23 things in five kinds: Seats, Desks, Dock, Machines, Extras. Tap one, it finds a free place; or drag it into the room |
 | The plan (Things) | The room from above with a card for each thing |
 | Paint | Floor, walls, trim and lights of a room; of the corridor and hull when the whole ship is shown |
-| Levels | The station as it is at ship level 1 to 15 (the plan's levels), on a level track, and what is new there. In the tool, what opens later stands there in lines and dots only |
+| Levels | The station as it is at ship level 1 to 15, on a level track, and what is new there. What is not open yet is grey ([Fifteen levels](#fifteen-levels)) |
 | Check | What stands in something else, in a door or through a wall (wrong), and what nobody can walk to, a tank with no smelter, a ring round nothing, no captain at the start (to look at). Tap one to go there |
 | Menu | Three interiors to start from: Home, Lived in, Empty. Save, Open, Copy, Reset |
 
@@ -88,6 +88,38 @@ down too. Jade is not there yet (he is dots, with no small model), and the space
   table, the melting ore, the reactor's glow, what the tanks hold. A light runs up through a room now and then.
 - A thing looks along its +x. A room's door is at -x, its middle is 0, 0. Pipes from tanks to the nearest smelter come by themselves.
 - At most 30 things a room. A thing is half to twice its size.
+
+## Fifteen levels
+
+Phex 2026-12-28: "i want every level to make it fancier. also some parts not accessible (maybe visualised in a deactivated color?)"; on the
+picture of the plan ([levels.jpg](mocks/station/levels.jpg)): "looks good. do it". What the ship itself gains is one list, `UPGRADES` in
+`src/station/upgrades.js`; rooms open by `opens` in `rooms.js`, things by their own `level`. Which room opens when, apart from the refinery,
+and each look are choices. The levels are only in this tool: the game has no ship levels yet.
+
+| Level | New on the ship | Opens |
+|---|---|---|
+| 1 | a bare grey hull, hardly any light | bridge, hangar, first captain |
+| 2 | lights along the deck | |
+| 3 | lit ways to the rooms | second captain |
+| 4 | | refinery |
+| 5 | the deck in full light | |
+| 6 | a glowing corridor | third captain |
+| 7 | armour round the hull | |
+| 8 | a light from the lift | engine room |
+| 9 | a power ring in the deck | fourth captain |
+| 10 | a second ring round the ship | |
+| 11 | a star over the dome | observatory |
+| 12 | relic inlays: amber dots, a line round each room | |
+| 13 | the shield | |
+| 14 | the crown deck on the lift (to look at, nothing can be put there) | fifth captain |
+| 15 | gold, and ten towers | |
+
+- **A room that is not open** is switched off: grey, its things in grey lines and dots, and its sign is a lock with the level's number. A tap
+  says when it opens and stays out; the crew does not go in, and whoever is in a room that shuts is somewhere else. Check still leads
+  into one (and raises the level to show it).
+- What is new grows in, softly, and goes the same way. Nothing of it is made before its level is first looked at.
+- The names must stay readable: lights on the deck keep away from the names' places, high things stand on the outer ring.
+- With the bigger hull the picture goes a little further out (`reachAt`), so all of the ship is in it.
 
 ## For an AI that makes one
 

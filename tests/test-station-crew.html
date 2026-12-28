@@ -47,6 +47,9 @@ try {
     const p = W.who.find((o) => o.spot && (!o.plan || W.at(o.id, 20).room)), a = W.at(p.id, 20), room = a.room; x.rooms[room].items.push({ part: 'crate', at: local(room, a.x, a.z) }); W.set(x, 14, 20); const b = W.at(p.id, 20), F = floorOf(room, x.rooms[room].items, 0.2);
     check('a crate put where one stands: they step aside', b.room !== room || F.clear(...local(room, b.x, b.z)), JSON.stringify([a.x, a.z, b.x, b.z])); }
 
+  { const bad = []; for (let seed = 1; seed <= 12; seed++) { const W = createWalks(CREW, { rnd: dice(seed) }), shut = Object.keys(ROOMS).filter((id) => ROOMS[id].opens > 3); W.set(START.home, 14); for (let k = 0; k < 600; k++) W.think(k / 20); W.set(START.home, 3, 30); for (let k = 600; k < 3000; k++) { W.think(k / 20); for (let n = 0; n < CREW.length; n++) { const a = W.at(n, k / 20); if (a && shut.includes(a.room)) bad.push(`${seed}: ${n} in ${a.room} at ${k / 20}`); } } }
+    check('the level drops to 3: whoever was in a room that shuts, or on the way there, is in none of them for two minutes', !bad.length, `${bad.length} ${bad.slice(0, 3).join(' | ')}`); }
+
   if (q.get('only') !== 'ways') {
     section('the ten');
     { const sizes = await Promise.all(SMALL.map(async (id) => (await (await fetch(filesOf(id).small)).arrayBuffer()).byteLength)); check('each has a small model, under a megabyte', sizes.every((n) => n > 1e5 && n < 1e6), sizes.map((n) => Math.round(n / 1000)).join()); }

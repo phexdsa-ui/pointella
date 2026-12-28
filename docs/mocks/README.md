@@ -173,6 +173,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 ## Station
 
 - [looks.jpg](station/looks.jpg): three looks for a station's inside, A black glass, B dark metal, C a hologram
+- [levels.jpg](station/levels.jpg): the ship at each of its fifteen levels, closed rooms grey. Taken
 - [room-names.jpg](station/room-names.jpg): the rooms' names on the whole ship: A holo signs, B written in the deck, C signs only; then signs round the lift with curved or straight names. Taken: curved names, each room's holo sign beside it
   ([../interior-designer.md](../interior-designer.md), "The look"). A with the dots of C. Built.
 
