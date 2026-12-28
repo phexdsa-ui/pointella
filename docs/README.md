@@ -75,6 +75,7 @@ request keeps these true and extends them: what to update is listed in
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |
 | [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |
 | [gaps.md](gaps.md) | The task list: open leftovers from finished work, and what was solved. |
+| [discord-server.md](discord-server.md) | Our Discord server: the bot that sets it up from one file, keeps it that way, moderates, hands out roles and posts the news; how to change it, post, and set it up. |
 | [release-notes.md](release-notes.md) | What players get with each Last Man Standing release, and what is ready for the next one. |
 
 Older docs: [app/](app/) has how-tos for Android features (Discord, the IG

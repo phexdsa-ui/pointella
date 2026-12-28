@@ -57,3 +57,10 @@ fails when an app in `android/settings.gradle.kts` has no restart.
 - `RestartAfterUpdateTest`: every app module restarts after its update.
 - `UpdaterTest`, `tests/test-update.html`, `tests/test-dice-update.html`:
   the check and the bubble.
+
+## The app that moved
+
+The Pointella app is built in [pointella-floater](https://github.com/phexdsa-ui/pointella-floater) since 2026-12-28 (Phex: "yes head out", and
+"works" after trying it on the phone). An installed one still asks this repo's release `app`, so that release holds the app from there, with its
+number (15000 and up; the last from here was 114xx). It installs as a normal update and asks its own repo from then on.
+`android/tools/moved-app.sh` does it once. Don't delete that release, or `packs` and `res`: apps not updated yet ask for them.

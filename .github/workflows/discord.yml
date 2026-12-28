@@ -1,0 +1,44 @@
+# The bot that sets up and looks after our Discord server (docs/discord-server.md).
+# A change to its layout, posts or code on main, or a release (its news), puts it
+# on the OVH server again. Without the secret DISCORD_TOKEN it does nothing.
+name: Discord
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/discord/**', 'server/discord-deploy.sh', '.github/workflows/discord.yml']
+  workflow_run:
+    workflows: [Live]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: discord
+
+jobs:
+  bot:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main, and live for its release notes (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 origin main:refs/remotes/origin/main live:refs/remotes/origin/live && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
+          git checkout -q origin/main
+
+      # The server's own host key, the same as in live.yml.
+      - name: Put the bot on the OVH server
+        env:
+          KEY: ${{ secrets.LMS_SSH_KEY }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          if [ -z "$DISCORD_TOKEN" ] || [ -z "$KEY" ]; then echo "no DISCORD_TOKEN or LMS_SSH_KEY secret: nothing to do"; exit 0; fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/lms && chmod 600 ~/.ssh/lms
+          echo '158.69.0.205 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID2w4RX+B11EmAtLkc5AGWrwB4vOJ2Zg+U/La6navxlH' > ~/.ssh/known_hosts
+          LMS_KEY=~/.ssh/lms server/discord-deploy.sh
