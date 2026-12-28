@@ -26,6 +26,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
+import { hudParts } from '../games/lms/hud.js';
 import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -281,6 +282,15 @@ try {
     { const b = fr.contentDocument.getElementById('cam-galaxy'); await size(fr, 360, 640); b.click(); await wait(700); const a = L.hudAudit(fr.contentDocument);
       check('360×640, from the galaxy map back into the system: the counters make room for ⌂ ⚡ All', !L.galView.isOpen && !a.overlap.length && !a.off.length, say(a)); b.click(); await wait(300); }
     await sweep(fr, 'galaxy');
+    // Phex, with two pictures of it on the phone: "i think ingame this needs a bit of a tuning": the map lay under the counters, the texts and the card, the card under the camera discs
+    { const G = L.galView, home = G.here, mail = fr.contentDocument.getElementById('cam-mail'), was = mail.hidden, ver = G.ver; mail.hidden = false; G.version('Preview · v36.31 · build 594 · bb9aec5 · 28 Dec 18:20');
+      G.setKnown(new Set([home, ...L.galaxy.near[home]])); G.setWar({ war: [0, 0, 0, 0], prizes: new Map() });
+      const under = () => { const v = G.seen(), pts = [...L.galaxy.systems.filter((q) => q.own == null).map((q) => G.at(q.id)), ...G.sectors.regions.flatMap((id) => G.sectors.rim(id)).map(([x, y]) => [v.ox + (x * v.sc - y * v.ss) * v.k, v.oy + (x * v.ss + y * v.sc) * v.k])];
+        const things = [...hudParts(fr.contentDocument).map((p) => ({ n: `${p.name} ${p.id}`, r: p.r })), ...G.room.notes.map((q) => ({ n: q.text, r: q }))]; const w = fr.contentWindow; if (pts.some(([x, y]) => x < 0 || y < 0 || x > w.innerWidth || y > w.innerHeight)) return 'the map leaves the screen';
+        const hit = things.filter(({ r }) => pts.some(([x, y]) => x > r.left && x < r.right && y > r.top && y < r.bottom)).map((q) => q.n); for (const q of G.room.notes) for (const p of things) if (p.r !== q && p.r.left < q.right && p.r.right > q.left && p.r.top < q.bottom - 1 && p.r.bottom > q.top + 1) hit.push(`${q.text} / ${p.n}`); return hit.join('; '); };
+      for (const [name, id] of [['nothing picked', -1], ['a system picked', home]]) for (const [W, H] of SIZES) { await size(fr, W, H); G.whole(); G.pick(id); await wait(900); const a = L.hudAudit(fr.contentDocument), u = under();
+        check(`the whole galaxy, ${name}, ${W}×${H}: the map lies under nothing, no part on another (${Math.round(G.room.k)} px)`, !u && !a.overlap.length && !a.off.length && G.room.k > Math.min(W, H) * 0.24, `${u} ${say(a)} ${Math.round(G.room.k)}`); }
+      mail.hidden = was; G.version(ver); G.setKnown(null); G.setWar(null); G.pick(-1); }
     const word = () => fr.contentDocument.querySelector('#cam-galaxy .lms-lbl').textContent, open0 = word();
     words(fr, 'galaxy', ['System', 'Home', 'Galaxy', 'Route', 'Jump']);
     fr.contentDocument.getElementById('cam-galaxy').click(); await wait(200);
