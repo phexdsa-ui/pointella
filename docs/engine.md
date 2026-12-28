@@ -14,6 +14,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `stage.js` | the 3D view: starts three.js, fits its element, runs the frames, fewer pixels on a slow phone, the picture back after lost graphics memory | new |
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
+| `slice.js` | long work in pieces, so the picture keeps moving meanwhile | the station's crew |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom (and move the picture, where the page says how: `onSlide`), the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
@@ -117,6 +118,14 @@ What the vertex shader hands it is at the top of the file. The squares have no d
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.
+
+**Loading while it runs** (Phex, 2026-12-28, on the Interior designer: "it just stutters at start a bit (probably loading something)"). What arrives while
+the picture is up must not hold it up:
+
+- Long work is a generator that says `yield` now and then; `await inSlices(work, 6)` in `src/engine/slice.js` does about 6 ms of it a frame, `inOne(work)`
+  all at once. `buildTextured(…, { gentle: 6 })` puts a character together that way (`tidying`, `binding`, `edging` are the pieces of `tidySkin`, `bindToSkin`, `edgeLines`).
+- `await glow.warm(objects)` makes the shaders of something new ready before it is shown.
+- The first picture takes longest: draw it before the loading row goes.
 
 ## What a page costs
 

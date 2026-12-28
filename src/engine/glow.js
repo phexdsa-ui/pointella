@@ -3,6 +3,7 @@
 //
 //   const glow = createGlow(stage, { strength: 0.32, spread: 0.5, from: 0.55, light: 1.15 })
 //     glow.draw(scene, cam)   instead of stage.draw(): give the scene a background, the canvas is not see-through then
+//     await glow.warm(objects)  their shaders made ready beforehand, as this draws them: a first look at something new holds nothing up
 //     glow.dispose()
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -33,6 +34,10 @@ export function createGlow(stage, { strength = 0.32, spread = 0.5, from = 0.55, 
     draw(scene = stage.scene, cam = stage.cam) {
       if (stage.lost) return; three.getDrawingBufferSize(size); if (size.x !== w || size.y !== h) { w = size.x; h = size.y; composer.setSize(w, h); bloom.setSize(w / 2, h / 2); pixel.value.set(1 / w, 1 / h); }
       picture.scene = scene; picture.camera = cam; const was = three.toneMapping, by = three.toneMappingExposure; three.toneMapping = THREE.ACESFilmicToneMapping; three.toneMappingExposure = light; composer.render(); three.toneMapping = was; three.toneMappingExposure = by;
+    },
+    async warm(objects, scene = stage.scene, cam = stage.cam) {
+      if (stage.lost) return; const was = three.getRenderTarget(), all = []; three.setRenderTarget(target); try { for (const o of objects) all.push(three.compileAsync(o, cam, scene)); } finally { three.setRenderTarget(was); } // the shaders of what goes into a texture are others than those for the screen
+      await Promise.race([Promise.all(all), new Promise((ok) => setTimeout(ok, 5000))]); // a view that is lost meanwhile would never say it is ready
     },
     dispose() { for (const p of [picture, bloom, out]) p.dispose(); composer.dispose(); target.dispose(); },
   };
