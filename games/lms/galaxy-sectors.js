@@ -6,6 +6,8 @@
 //       cells     rings x spokes numbers, from the middle out: the sector's place in the list, or -1 where nothing is
 //       sectors   { id, code, name, kind, k, ids, special, at }   ids: its systems; at: where its letter stands
 //   sectorAt(map, [x, y])       the sector there, or -1
+//   plotAt(map, gal, [x, y])    the system whose own ground that is: the nearest of the same sector, or -1
+//   plotLines(map, gal, gap)    the borders between those grounds inside each sector, as points gap apart: [x, y, x, y, ...]
 //
 // A map is cut like a dartboard: rings round its middle and spokes. Borders run along those, so they are arcs and rays with steps in them,
 // and a system always counts to the piece it lies in. Everything follows from where the systems are: a galaxy shaped by hand has its map too.
@@ -54,4 +56,17 @@ export function areaMap(gal, shape, id) {
   const reach = Math.max(step * 1.9, R * 0.2), fixed = new Uint8Array(map.cells.length); for (const s of S) { const [r, a] = polar(map, [s.x, s.y]); if (r < rings) fixed[r * spokes + a] = 1; }
   for (let r = 0; r < rings; r++) for (let a = 0; a < spokes; a++) { const c = r * spokes + a, [x, y] = middleOf(map, r, a); if (!fixed[c] && r >= 2 && !S.some((s) => Math.hypot(s.x - x, s.y - y) < reach)) continue; const t = ((a - start) % spokes + spokes) % spokes, o = part(B, t), edge = split + (inside && round > 2 ? [0, 1, 0, -1][o % 4] : 0); map.cells[c] = inside && r < edge ? part(A, t) : inside + o; }
   close(map); calm(map, fixed); return finish(map, gal, S);
+}
+
+// Inside a sector every system has its own ground: all that is nearer to it than to another system of that sector.
+export function plotAt(map, gal, p) { const o = map.sectors[sectorAt(map, p)]; let best = Infinity, id = -1; for (const i of o?.ids ?? []) { const s = gal.systems[i], d = (s.x - p[0]) ** 2 + (s.y - p[1]) ** 2; if (d < best) { best = d; id = i; } } return id; }
+export function plotLines(map, gal, gap) {
+  const out = [], R = map.rings * map.step;
+  map.sectors.forEach((o, k) => { const S = o.ids.map((id) => gal.systems[id]);
+    for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { // on the line between two, the stretch no third one is nearer to
+      const a = S[i], b = S[j], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, l = Math.hypot(b.x - a.x, b.y - a.y); if (!l) continue; const ux = (a.y - b.y) / l, uy = (b.x - a.x) / l; let lo = -2 * R, hi = 2 * R;
+      for (const c of S) { if (c === a || c === b) continue; const q = ((c.x - mx) ** 2 + (c.y - my) ** 2 - l * l / 4) / 2, w = (c.x - mx) * ux + (c.y - my) * uy; if (Math.abs(w) < 1e-9) { if (q < 0) lo = hi; } else if (w > 0) hi = Math.min(hi, q / w); else lo = Math.max(lo, q / w); if (lo >= hi) break; }
+      if (hi - lo < gap / 2) continue; const n = Math.max(1, Math.round((hi - lo) / gap)); for (let e = 0; e < n; e++) { const v = lo + (e + 0.5) * (hi - lo) / n, x = mx + ux * v, y = my + uy * v; if (sectorAt(map, [x, y]) === k) out.push(x, y); }
+    } });
+  return out;
 }

@@ -42,6 +42,12 @@ try {
     f.no(); await tap(b, { win: W() }); await wait(50); const e = frameErrors(frame); check('a no from the browser is fine', !b.classList.contains('on') && !e.length, e.join(' | '));
   }
 
+  section('a page with files of two builds'); // just after a new build: an old page whose files ask for the new viewer.js, so it runs twice
+  for (const [title, url] of [['Galaxy designer', 'games/galaxy-designer.html'], ['Ships', 'games/ships.html?px=0.5']]) {
+    await load(url); await until(() => seen(D().querySelector('#fullscreen')), 30000); const s = D().createElement('script'); s.type = 'module'; s.textContent = `import { lit } from '${new URL('../ui/viewer.js', location.href)}?v=other'; window.__twice = !!lit;`; D().head.append(s);
+    check(`${title}: still one key`, await until(() => W().__twice, 10000) && D().querySelectorAll('[aria-label="Fullscreen"]').length === 1, D().querySelectorAll('[aria-label="Fullscreen"]').length);
+  }
+
   section('a mini-game');
   { const { createKit } = await import('../games/kit.js'), root = document.documentElement, real = root.requestFullscreen; let asked = 0; root.requestFullscreen = () => { asked++; return Promise.reject(new Error('no')); };
     const host = document.body.appendChild(document.createElement('div')), kit = createKit({ host, face: null, name: 'test' }), hud = kit.hud({ icon: '★', title: 'Test', stats: [['score', 'Score']], buttons: [['✕', () => {}]] }), keys = [...hud.el.querySelectorAll('.dfg-btn')];

@@ -56,6 +56,8 @@ galaxy and island view. factored in the galaxy map like we do now in the interio
   dot for each special place. The stars and lanes stay, dimmed.
 - **One region** (Phex's island view): tap it and the map goes in, the rest steps back. It is cut into sectors of its own, A to G on an island (three inside, four round them), five in the core and
   a battle zone, three in the wilds. A tap on a sector says what is in it; a tap on a system brings its tools, as in every style.
+- **Each system's own ground**: Phex, 2026-12-28: "is it also possible to see each system in a territory (finer dotted line)?" Inside its sector a system has all that is nearer to it than to its
+  neighbours, with a fine dotted border. In the global view they are fainter, and on a phone the dots run together into fine lines. Phex chose that from pictures with and without: "i like the middle one".
 - **The small map** at the top right works like the deck plan of the [Interior designer](interior-designer.md): tap a region to go there, the one you are in to come
   back out. **Whole** and zooming far out do that too. It goes away while a ring is open.
 - The sectors follow from where the systems are, so a system that is moved, added or taken away moves the borders. They are no part of the file and no rule of the game.
