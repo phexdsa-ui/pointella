@@ -163,7 +163,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Not tried on a phone yet
 
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
-  loading from there on a phone; the released game does it after its next release.
+  and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
+- Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Idea, not built: a page whose files did not change keeps its pass.
 - The Moves key on the rigged characters page ([characters.md](characters.md#more-moves)): smoothness, and the row of names under the thumb.
 - Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
