@@ -87,3 +87,10 @@ test list (now the tabs), one row per page, the Games group, the game cards with
 apps, and News up to date. Kept on purpose: the build line under the name
 (Phex asked for it in PR 58) and Sing along's `tests/` address (moving the
 file touches the app's include list).
+
+## What moved to pointella-floater
+
+The floating head, the singer, their mini-games, the packs and the Pointella app live in [pointella-floater](https://github.com/phexdsa-ui/pointella-floater) since
+2026-12-28 (Phex: "yes head out"). Here **The face** has two cards that lead there (`url` and `repo` in `home.js`), and the games
+hub links the head's mini-games there (`games/list.js`). An old address, such as `overlay.html`, goes to the same page there through `404.html`.
+The parts of the face that the characters use stay here too: [gaps.md](gaps.md), "Smaller leftovers".

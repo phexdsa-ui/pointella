@@ -27,7 +27,7 @@ android {
         applicationId = "com.phex.pointella.dice"
         minSdk = 26
         targetSdk = 35
-        // Same numbering as Pointella (android/app), so both say the same build.
+        // One numbering for all the apps here.
         versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }

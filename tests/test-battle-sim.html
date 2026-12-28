@@ -323,7 +323,7 @@ slide(33); await until(() => f3.state.high > 0 && f3.state.high === f3.state.hig
   { const r = $('#upd').getBoundingClientRect(); check('a newer build: the bubble, on the screen', seen($('#upd')) && r.width > 100 && r.left >= 0 && r.right <= win.innerWidth && r.top >= 0, $('#upd').textContent); } await tap($('#upd'), { win }); check('a tap on it updates', calls.join() === 'update', calls.join());
   const text = async (f) => (await fetch(`../${f}`)).text(), [gradle, res, ci, sets] = await Promise.all(['android/sim/build.gradle.kts', 'android/sim/src/main/res/values/dice.xml', '.github/workflows/android-overlay.yml', 'android/settings.gradle.kts'].map(text));
   check('the app is its own module: this page, its own id and release', /":sim"/.test(sets) && gradle.includes('applicationId = "com.phex.pointella.sim"') && ['games/battle-sim.html', 'battle-sim', 'pointella-battle.apk', 'true'].every((x) => res.includes(`>${x}<`)));
-  check('…built, checked, signed and published', ['check-web.mjs android/sim/build/generated/web/web games/battle-sim.html', 'gh release create battle-sim pointella-battle.apk $WEB_SIM', 'android/sim/build/res-out', 'android/sim/build/web-out/web-sim.json packs-out'].every((x) => ci.includes(x)));
+  check('…built, checked, signed and published', ['check-web.mjs android/sim/build/generated/web/web games/battle-sim.html', 'gh release create battle-sim pointella-battle.apk $WEB_SIM', 'android/sim/build/res-out'].every((x) => ci.includes(x)) && /sign-sets\.mjs [^\n]*android\/sim\/build\/web-out\/web-sim\.json/.test(ci));
 
   section('from the Aerie');
   frame.remove(); frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&mode=chill'; document.body.append(frame);

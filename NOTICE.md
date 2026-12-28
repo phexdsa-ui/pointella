@@ -17,6 +17,9 @@ own projects and commercially, as long as you keep the copyright notice.
 
 These are **not** covered by the MIT licence. All rights reserved by Phex:
 
+Files of the floating head, its app and its mini-games that are named here live in phexdsa-ui/pointella-floater since 2026-12-28; they stay
+reserved there and in this repository's history.
+
 | What | Where |
 | --- | --- |
 | The name "Pointella" as the name of an app, site or product | everywhere |

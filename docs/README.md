@@ -15,7 +15,6 @@ request keeps these true and extends them: what to update is listed in
 | [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |
-| [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
 | [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked; models made with Tripo, the rigged characters page, the shared moves and the staged fight, the Face tool, the talking frame and faces that talk (the engine's face rig on the characters: jaw, mouth shapes, moods while talking) and the resource tests. |
 | [gear.md](gear.md) | What the characters can wear: five slots, 23 pieces, colour schemes, all built on the Characters page (Outfit key); your commander in Last Man Standing's Hangar, how gear is earned, how others see your commander; how a piece and a colour map are made. |
 | [designer.md](designer.md) | The Character designer: gear dragged, turned and resized on the body, how a hand holds a thing, all moves checked for what goes through the body; its settings file. |
@@ -35,13 +34,12 @@ request keeps these true and extends them: what to update is listed in
 | [beasts.md](beasts.md) | Monsters and space whales: nine moving 3D models, their page and how they swim and fight on the map. |
 | [builds.md](builds.md) | Buildings: station, turret, warp portal, drill and a wrecked ship as textured models with glowing dots, and their page. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key, viewer page); how to add a HUD part. Read before adding a control. |
-| [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
+| [rings.md](rings.md) | The ring menus, of the dice table and of the floater and singer (https://github.com/phexdsa-ui/pointella-floater): floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
 | [brawl.md](brawl.md) | Brawl, the 3D fighting game with taps and swipes: the steps to it, the controls, how one move goes into the next. Built: fights against the computer, hypers, ships, gear. |
 | [relic.md](relic.md) | Relic dealer: Ivan sells junk as treasure; the rules of a deal, the faces, the files; the workshop, where one makes junk and customers. Built: a day of five customers. |
 | [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
-| [mini-games.md](mini-games.md) | The floater's mini-games: shape of a game, controls Phex ruled out. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
 | [lms/logo.md](lms/logo.md) | Last Man Standing: the logo in the four team colours, its film, how it plays on the start screen and how to record it. |
@@ -78,6 +76,4 @@ request keeps these true and extends them: what to update is listed in
 | [discord-server.md](discord-server.md) | Our Discord server: the bot that sets it up from one file, keeps it that way, moderates, hands out roles and posts the news; how to change it, post, and set it up. |
 | [release-notes.md](release-notes.md) | What players get with each Last Man Standing release, and what is ready for the next one. |
 
-Older docs: [app/](app/) has how-tos for Android features (Discord, the IG
-event helper, the account switcher); [superpowers/](superpowers/) has the
-first plans and specs from 2026-12-07.
+Older docs: [superpowers/](superpowers/) has the first plans and specs from 2026-12-07.
