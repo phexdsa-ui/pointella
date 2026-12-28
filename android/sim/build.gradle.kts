@@ -72,7 +72,7 @@ android {
         applicationId = "com.phex.pointella.sim"
         minSdk = 26
         targetSdk = 35
-        // Same numbering as Pointella (android/app), so all the apps say the same build.
+        // One numbering for all the apps here.
         versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         manifestPlaceholders["appLabel"] = "Pointella Battle"

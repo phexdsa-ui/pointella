@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,9 +16,9 @@ import org.junit.Test;
 /**
  * Phex 2026-12-16: every APK restarts after its update, like Pointella does,
  * the same standard as the update check. Each app of android/settings.gradle.kts
- * must either be Pointella (Updater$Restarter in its manifest) or build on the
- * shell, whose manifest brings SelfUpdate$Restarter into the app; and every
- * app that updates itself through SelfUpdate must ask to come back.
+ * must build on the shell, whose manifest brings SelfUpdate$Restarter into the
+ * app; and the update through SelfUpdate must ask to come back. (Pointella's own
+ * is checked in phexdsa-ui/pointella-floater.)
  */
 public class RestartAfterUpdateTest {
     private static final Path ANDROID = Paths.get("..").toAbsolutePath().normalize();
@@ -50,22 +51,15 @@ public class RestartAfterUpdateTest {
 
     @Test public void everyApkComesBackAfterItsUpdate() throws IOException {
         List<String> apps = apps();
-        assertTrue("found the apps: " + apps, apps.contains("app") && apps.contains("dice") && apps.contains("lms"));
+        assertTrue("found the apps: " + apps, apps.containsAll(Arrays.asList("dice", "lms", "sim", "games", "store")));
         for (String app : apps) {
-            boolean onShell = read(app + "/build.gradle.kts").contains("project(\":shell\")");
-            boolean own = restarterFor(read(app + "/src/main/AndroidManifest.xml"), ".Updater$Restarter");
-            assertTrue(app + " restarts after its update (builds on the shell, or has its own Restarter)", onShell || own);
+            assertTrue(app + " restarts after its update (builds on the shell)", read(app + "/build.gradle.kts").contains("project(\":shell\")"));
         }
-        assertTrue("Pointella keeps its own Restarter",
-                restarterFor(read("app/src/main/AndroidManifest.xml"), ".Updater$Restarter"));
     }
 
     @Test public void theStandaloneUpdateAsksToComeBack() throws IOException {
         String src = read("shell/src/main/java/com/phex/dotface/SelfUpdate.java");
         assertTrue("SelfUpdate.run sets the flag just before Android installs",
                 src.contains("() -> restartAfterUpdate(ctx, true)"));
-        String updater = read("app/src/main/java/com/phex/dotface/Updater.java");
-        assertTrue("Pointella's Updater sets its flag just before Android installs",
-                updater.contains("restartAfterUpdate(true)"));
     }
 }
