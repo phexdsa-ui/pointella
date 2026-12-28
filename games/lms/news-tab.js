@@ -26,7 +26,7 @@ export const ALPHA = {
   ],
   by: 'Phex',
 };
-export const IDEAS_URL = 'https://github.com/phexdsa-ui/pointella/issues';   // where ideas go for now (choice): the project's page, as in the privacy text
+export const IDEAS_URL = 'https://discord.gg/yaKgKQb494';   // Phex's invite to our Discord server (#ideas, #bugs)
 
 export function createNews({ tab, notice, mark, news = [], read, keep, open }) {
   const doc = tab.ownerDocument, list = news.filter((x) => x.id !== 'pre-alpha' && x.at <= Date.now());
@@ -36,7 +36,7 @@ export function createNews({ tab, notice, mark, news = [], read, keep, open }) {
   const save = (more) => { seen = { ...seen, ...more }; keep(seen); paint(); };
   const paint = () => mark.classList.toggle('new', api.unread);
 
-  const ideas = el('a', 'pt-key main', 'Ideas and testing'); ideas.href = IDEAS_URL; ideas.target = '_blank'; ideas.rel = 'noopener';
+  const ideas = el('a', 'pt-key main', 'Ideas and testing on Discord'); ideas.href = IDEAS_URL; ideas.target = '_blank'; ideas.rel = 'noopener';
   const col = el('div', 'col'), all = el('article', 'nw-card nw-alpha');
   all.append(el('h2', '', ALPHA.title), ...ALPHA.parts.flatMap(([h, text]) => [el('h3', '', h), el('p', '', text)]), el('p', 'nw-by', ALPHA.by), ideas);
   for (const x of list) {

@@ -3,12 +3,13 @@
 //     P.who[id]                          { c (buildTextured), actor, size, eyes }
 //     P.put(id, { x, z, yaw, y })        where one stands      P.pose(id, pose, extra)    how; then its eyes follow
 //     P.walk(id, move, way)              the pose of a walk after `way` units: the feet stay where they touch the ground
+//     P.stood(move, t)  P.walked(id, move, way)      the same as poses, to go softly from one to the other: P.pose(id, mixPose(a, b, k))
 //     P.spot(id, bone)                   a bone in the world, [x, y, z]
 //     P.show(ids)                        only these are there     P.shadow(id)  who throws a real shadow (one at most: it is drawn twice)
 import * as THREE from 'three';
 import { buildTextured } from '../../chars/cast/build-textured.js';
 import { RIGGED } from '../../chars/cast/rigged.js';
-import { createActor, poseAt, clip } from '../../chars/moves/play.js';
+import { createActor, poseAt, clip, mixPose } from '../../chars/moves/play.js';
 import { loadMore } from '../../chars/moves/load-more.js';
 import { SIZES } from '../fight.js';
 
@@ -32,8 +33,10 @@ export async function createPeople(scene, { step = async () => {}, around, cast 
     shadow(id) { for (const [k, o] of Object.entries(who)) o.home.traverse((x) => { if (x.isMesh && x.visible) x.castShadow = k === id; }); },
     put(id, { x = 0, y = 0, z = 0, yaw = 0 }) { const o = who[id]; o.home.scale.setScalar(o.size); o.home.position.set(x, y - o.actor.floor * o.size, z); o.home.rotation.y = yaw; o.home.updateMatrixWorld(true); },
     pose(id, pose, extra) { const o = who[id]; o.actor.apply(pose, extra); },
-    stand(id, move, t, extra) { const p = poseAt(move, t % clip(move).secs); p.hip[0] = p.hip[2] = 0; P.pose(id, p, extra); },
-    walk(id, move, way, extra) { const o = who[id], w = clip(move), n = way / (w.stride * o.actor.leg * o.size), f = ((n % 1) + 1) % 1, p = poseAt(move, f * w.secs * 0.9999); p.hip[2] -= f * w.stride; P.pose(id, p, extra); },
+    stood(move, t) { const p = poseAt(move, t % clip(move).secs); p.hip[0] = p.hip[2] = 0; return p; },
+    stand(id, move, t, extra) { P.pose(id, P.stood(move, t), extra); },
+    walked(id, move, way) { const o = who[id], w = clip(move), n = way / (w.stride * o.actor.leg * o.size), f = ((n % 1) + 1) % 1, p = poseAt(move, f * w.secs * 0.9999); p.hip[2] -= f * w.stride; return p; },
+    walk(id, move, way, extra) { P.pose(id, P.walked(id, move, way), extra); },
     spot(id, bone) { const o = who[id]; return v.copy(o.actor.spot(bone)).applyMatrix4(o.home.matrixWorld).toArray(); },
     eyes(id) { const o = who[id]; if (!o.eyes || !o.home.visible) return []; o.head.updateWorldMatrix(true, false); return o.eyes.map((e) => v.copy(e).applyMatrix4(o.head.matrixWorld).toArray()); },
   };
