@@ -218,10 +218,24 @@ test('the test section: each tool has a channel to talk and one with its state a
     const [post, ...more] = d.posts(state.name);
     assert.equal(more.length, 0);
     assert.equal(post.components[0].components[0].url, t.link);
-    readFileSync(new URL(t.link.split('/pointella/')[1], ROOT)); // the page is there
-    for (const said of [...t.works, ...t.open, t.asOf, `<#${talk.id}>`]) assert.ok(post.embeds[0].description.includes(said), said);
+    readFileSync(new URL(t.link.split('/pointella/')[1].replace(/^lms\/$/, 'games/lms.html'), ROOT)); // the page is there; lms/ is the players' copy
+    const words = t.pictures ? post.content : post.embeds[0].description;
+    for (const said of [...t.works, ...t.open, t.asOf, `<#${talk.id}>`]) assert.ok(words.includes(said), said);
+    if (!t.pictures) continue;
+    assert.ok(words.length <= 2000 && t.pictures.length <= 10, 'Discord takes it');
+    assert.deepEqual(post.attachments.map((a) => a.description), t.pictures.map(([, about]) => about));
+    assert.deepEqual(post.files.map((f) => [f.name, f.type]), t.pictures.map(([name]) => [name, 'image/jpeg']), 'the pictures go along');
   }
-  // a new state changes the post in place
+  // nothing is sent again while nothing changed
+  const sent = d.writes().length;
+  await bot.look(GUILD);
+  assert.equal(d.writes().length, sent);
+  // a new state changes the post in place, a new picture too
+  const shown = LAYOUT.posts.find((x) => x.files), its = TOOLS.find((t) => `p-${t.key}` === shown.key), sha = shown.files[0].sha, first = d.posts(`${its.name}-state`)[0];
+  delete first.files;
+  try { shown.files[0].sha = 'new'; await bot.look(GUILD); } finally { shown.files[0].sha = sha; }
+  assert.equal(first.files.length, its.pictures.length);
+  assert.equal(d.posts(`${its.name}-state`).length, 1);
   const p = LAYOUT.posts.find((x) => x.key === `p-${TOOLS[0].key}`), was = p.text, at = `${TOOLS[0].name}-state`, id = d.posts(at)[0].id;
   try { p.text = `${was} New`; await bot.look(GUILD); } finally { p.text = was; }
   assert.deepEqual(d.posts(at).map((m) => [m.id, m.embeds[0].description.endsWith('New')]), [[id, true]]);
