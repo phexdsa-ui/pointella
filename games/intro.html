@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nothing personal · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* The pirates' story as an intro, played live (docs/intro.md). */
+html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+#stage { position: fixed; inset: 0; } #view { width: 100%; height: 100%; display: block; }
+#dark { position: absolute; inset: 0; background: #000; pointer-events: none; }
+#head { position: absolute; left: max(24px, env(safe-area-inset-left), 5vw); top: max(20px, env(safe-area-inset-top), 9vh); max-width: min(560px, 74vw); pointer-events: none; opacity: 0; text-shadow: 0 2px 14px #000c, 0 0 3px #000a; }
+#head h1 { margin: 0; font: 400 clamp(26px, 5.4vmin, 54px)/1.05 'Bungee', sans-serif; color: #fff; }
+#head p { margin: 10px 0 0; font: 500 clamp(16px, 2.7vmin, 24px)/1.35 'Fredoka', sans-serif; color: #dbe6ff; }
+#head .dots { display: flex; gap: 7px; margin: 0 0 12px; } #head .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--pt-blue, #7cc0ff); opacity: .28; } #head .dots i.on { opacity: 1; box-shadow: 0 0 9px var(--pt-blue, #7cc0ff); }
+#say { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom), 7vh); text-align: center; padding: 0 max(76px, 12vw); font: 500 clamp(17px, 2.9vmin, 26px)/1.35 'Fredoka', sans-serif; color: #fff; text-shadow: 0 1px 7px #000, 0 0 3px #000; pointer-events: none; }
+#say b { font-weight: 600; color: #9fd0ff; margin-right: .5em; } #say.them b { color: #ff9d6b; }
+#keys { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; } #keys.on { opacity: 1; pointer-events: auto; }
+#card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; background: radial-gradient(circle at 50% 45%, #10182ccc, #000e 75%); }
+#card[hidden] { display: none; } #card h2 { margin: 0; font: 400 clamp(28px, 7vmin, 64px)/1.1 'Bungee', sans-serif; color: #fff; } #card p { margin: 0; max-width: 34em; font: 500 17px/1.4 'Fredoka', sans-serif; color: #c9d6f2; min-height: 1.4em; } #card .bad { color: #ff9a8a; }
+#steps { display: flex; gap: 8px; } #steps i { width: 9px; height: 9px; border-radius: 50%; background: #7cc0ff; opacity: .2; } #steps i.on { opacity: 1; box-shadow: 0 0 10px #7cc0ff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view"></canvas><div id="dark"></div>
+  <div id="head"><div class="dots" id="dots"></div><h1 id="title"></h1><p id="text"></p></div>
+  <div id="say"></div>
+  <div id="keys"><button class="pt-disc sm" id="pause" type="button" aria-label="Pause">❚❚</button><button class="pt-disc sm" id="skip" type="button" aria-label="Next chapter">▶▏</button><button class="pt-disc sm" id="full" type="button" aria-label="Fullscreen">⛶</button></div>
+  <div id="card"><h2 id="name">Nothing personal</h2><p id="msg">Loading…</p><div id="steps"></div><button class="pt-btn" id="play" type="button" hidden>Play</button></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// ?t=<seconds> stands still there (pictures, tests); ?from=<chapter> begins there, &play=1 without a tap (then most browsers keep it silent); ?px=<n> pixels fixed; ?mute=1 no sound. Tests read window.__shot.
+import { createIntro } from '../src/story/intro/film.js';
+import { HEAD } from '../src/story/intro/cut.js';
+import { createTalker } from '../src/chars/talk.js';
+import { createVoice, VOICES } from '../src/chars/voice.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { createThuds } from '../src/story/thuds.js';
+import { createMusic } from '../src/audio/music.js';
+import { createStage } from '../src/engine/stage.js';
+import { fullKey, enterFull } from '../games/lms/fullscreen.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), THEM = ['grimm', 'echo', 'viktor', 'rivet'], STEPS = 12, TYPE = 14; // letters a second without a voice
+const state = window.__shot = { ready: false, error: null, playing: false, ended: false, t: 0, frames: 0, fps: 0, hits: 0, line: null, chapter: null };
+const voice = state.voice = createVoice(), thuds = createThuds(), music = createMusic({ base: '../' }), mute = q.get('mute') === '1';
+const talkers = { grimm: createTalker({ seed: 3 }), warrior: createTalker({ seed: 5 }) };
+for (let i = 0; i < STEPS; i++) $('steps').append(document.createElement('i'));
+const step = async (k, text) => { $('msg').textContent = text ?? 'Loading…'; [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < k * STEPS)); await new Promise((r) => setTimeout(r)); };
+let intro = null, said = null, since = 0, count = 0, from = 0, keysAt = 0;
+const stage = state.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, onSize: () => { if (intro && state.ready) { paint(0); intro.draw(); } }, onFrame: frame, onBack: () => { intro?.again(); if (intro) { paint(0); intro.draw(); } } });
+
+// ---- the words: everything follows from the film's time
+const lineAt = (c, at) => c.lines.findLast((l) => at >= l[0]) ?? null;
+function paint(dt) {
+  const t = state.t, r = intro.show(t, state.faces), { c, at } = r; state.chapter = c.id;
+  const h = at - (c.head ?? 0.5), k = Math.max(0, Math.min(1, h / 0.5, (HEAD - h) / 0.6)); if ($('title').textContent !== c.title) { $('title').textContent = c.title; $('text').textContent = c.text; [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i <= intro.chapters.findIndex((x) => x.id === c.id))); }
+  $('head').style.opacity = k; $('head').style.transform = `translateX(${(1 - Math.min(1, Math.max(0, h) / 0.5)) * -14}px)`;
+  const left = c.secs - at, end = c.id === intro.chapters.at(-1).id ? 1.4 : 0.25, next = intro.chapters[intro.chapters.indexOf(c) + 1]; $('dark').style.opacity = Math.max(c.dark ? 1 - at / c.dark : 0, !next || next.dark ? 1 - left / end : 0, 0);
+  const L = lineAt(c, at), key = L ? `${c.id}:${L[0]}` : null;
+  if (key !== state.line) { state.line = key; speak(L); }
+  const faces = {}; let shown = '';
+  if (L) { const [from_, who, text, mood] = L, age = at - from_, level = said ? said.level() : null, pos = said ? said.said() * text.length : age * TYPE, over = said ? said.done() : pos > text.length; shown = over && age > text.length / TYPE + 1.2 ? '' : text;
+    if (shown) { $('say').className = THEM.includes(who) ? 'them' : ''; if ($('say').dataset.key !== key) { $('say').dataset.key = key; $('say').replaceChildren(Object.assign(document.createElement('b'), { textContent: VOICES[who].name }), text); } } state.speaking = !over;
+    if (talkers[who]) faces[who] = { talking: !over, text, at: pos, level, mouth: said ? said.mouth() : null, mood }; } else state.speaking = false;
+  if (!shown && $('say').textContent) { $('say').replaceChildren(); $('say').dataset.key = ''; }
+  for (const [id, T] of Object.entries(talkers)) { const f = r.shot.faces?.[id]; state.faces[id] = { ...T.update(dt || 0.016, { mood: f?.mood ?? 'neutral', ...faces[id], tune: RIGGED[id].tune }) }; if (f?.pain) state.faces[id].lidL = state.faces[id].lidR = Math.max(f.pain, state.faces[id].lidL ?? 0); }
+}
+state.faces = {};
+async function speak(L) {
+  voice.stop(); said = null; if (!L || mute || !state.playing) return; const key = state.line, got = await voice.play(L[1], L[2]); if (state.line === key) said = got; else got?.stop?.();
+}
+function frame(now, gap) {
+  if (!intro || !state.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), was = state.t;
+  state.t = Math.min(intro.secs, was + dt); paint(dt); intro.draw(); state.frames++; for (const h of intro.hits(was, state.t)) { state.hits++; if (!mute) thuds.play(h); }
+  if (!mute) music.play(['fight', 'core', 'chase'].includes(state.chapter) ? 'fight' : 'boss', { duck: state.speaking });
+  count++; if (now - from > 1000) { state.fps = Math.round(count * 1000 / (now - from)); from = now; count = 0; }
+  if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
+  if (state.t >= intro.secs - 0.02) finish();
+}
+function finish() { state.playing = false; state.ended = true; stage.stop(); voice.stop(); music.play(null); $('name').textContent = 'Nothing personal'; $('msg').textContent = 'The pirates have the core. The story starts here.'; $('steps').hidden = true; $('play').textContent = 'Play again'; $('play').hidden = false; $('card').hidden = false; $('keys').classList.remove('on'); }
+const showKeys = () => { $('keys').classList.add('on'); keysAt = performance.now() + 3200; };
+function pause(on) { if (state.ended || !state.ready || !$('card').hidden) return; state.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { voice.stop(); said = null; music.play(null); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { stage.start(); showKeys(); } }
+function begin() { $('card').hidden = true; state.ended = false; state.t = intro.chapters.find((c) => c.id === q.get('from'))?.from ?? 0; state.line = null; state.playing = true; from = performance.now(); count = 0; stage.start(); }
+$('play').onclick = () => { voice.unlock(); thuds.unlock(); music.unlock(); enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); begin(); };
+$('pause').onclick = (e) => { e.stopPropagation(); pause(state.playing); };
+$('skip').onclick = (e) => { e.stopPropagation(); if (!state.ready || state.ended) return; const i = intro.chapters.findIndex((c) => c.id === state.chapter), n = intro.chapters[i + 1]; voice.stop(); said = null; state.t = n ? n.from : intro.secs; if (!state.playing) { paint(0); intro.draw(); if (!n) finish(); } else showKeys(); };
+$('view').onclick = () => { if (state.playing) showKeys(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && state.playing) pause(true); });
+fullKey($('full'), 'on');
+
+stage.fit();
+try {
+  intro = state.shot = await createIntro(stage, { step }); for (const _ of intro.chapters) $('dots').append(document.createElement('i'));
+  if (q.has('t')) { $('card').hidden = true; state.t = +q.get('t'); for (let i = 0; i < 20; i++) paint(0.05); intro.draw(); state.ready = true; }
+  else { await intro.warm((k) => step(0.93 + 0.07 * k, 'Lights, camera…')); state.t = 0; paint(0); state.ready = true; $('msg').textContent = 'The pirates\' story, with sound. A little over a minute.'; $('steps').hidden = true; $('play').hidden = false; if (q.get('play') === '1') begin(); }
+} catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not load: ${state.error}`; $('msg').classList.add('bad'); throw e; }
+</script>
+</body>
+</html>
