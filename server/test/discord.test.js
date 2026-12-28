@@ -13,6 +13,7 @@ import { ALPHA } from '../../games/lms/news-tab.js';
 import { LAYOUT } from '../discord/layout.js';
 import { allPosts, readPost } from '../discord/news.js';
 import { bits, botNeeds } from '../discord/perms.js';
+import { TOOLS } from '../discord/tools.js';
 import { createRest } from '../discord/rest.js';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -203,6 +204,27 @@ test('what was changed or deleted by hand comes back, what is not in the layout 
   assert.equal(d.channel('phex-only').topic, 'mine');
   assert.equal(d.guild.icon, 'by hand', 'a picture set by hand stays');
   assert.ok(!d.calls.some((c) => c.startsWith('DELETE')));
+}));
+
+test('the test section: each tool has a channel to talk and one with its state and link, kept as written', () => withBot({}, async ({ d, start, status }) => {
+  const bot = await start();
+  await ready(status);
+  assert.equal(status().failed, 0);
+  for (const t of TOOLS) {
+    const state = d.channel(`${t.name}-state`), talk = d.channel(t.name), group = d.channel('Test section').id;
+    assert.deepEqual([state.parent_id, talk.parent_id], [group, group]);
+    assert.ok(BigInt(state.permission_overwrites.find((o) => o.id === GUILD).deny) & bits(['SEND_MESSAGES']), 'only the bot writes the state');
+    assert.deepEqual(talk.permission_overwrites, [], 'everyone talks');
+    const [post, ...more] = d.posts(state.name);
+    assert.equal(more.length, 0);
+    assert.equal(post.components[0].components[0].url, t.link);
+    readFileSync(new URL(t.link.split('/pointella/')[1], ROOT)); // the page is there
+    for (const said of [...t.works, ...t.open, t.asOf, `<#${talk.id}>`]) assert.ok(post.embeds[0].description.includes(said), said);
+  }
+  // a new state changes the post in place
+  const p = LAYOUT.posts.find((x) => x.key === `p-${TOOLS[0].key}`), was = p.text, at = `${TOOLS[0].name}-state`, id = d.posts(at)[0].id;
+  try { p.text = `${was} New`; await bot.look(GUILD); } finally { p.text = was; }
+  assert.deepEqual(d.posts(at).map((m) => [m.id, m.embeds[0].description.endsWith('New')]), [[id, true]]);
 }));
 
 test('the friends\' group: only the Friends role sees it, ideas are a forum, names given by hand stay', () => withBot({}, async ({ d, start, status }) => {

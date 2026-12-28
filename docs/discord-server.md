@@ -38,6 +38,15 @@ player's name or tag can stand there without being in this public repo.
 If Discord refuses a forum because the server's Community features are off, `#bot-log` says so, the bot tries again every hour, and the
 forum appears once Phex switched them on (Server settings, Enable Community).
 
+## The test section
+
+Phex, on the Interior designer: "on discord test section the tool needs a channel to chat and one to post the actual state and link". So the group
+**Test section** has two channels a tool: `#interior-designer` to talk, and `#interior-designer-state` with one post by the bot: what works,
+what is open, the link. Everyone sees them (a choice).
+
+A tool is one entry in `server/discord/tools.js`; another tool gets its pair with another entry. **A pull request that changes what a tool can
+do changes its entry too**, with the date; the bot then rewrites the post and rings nobody.
+
 ## Changing something, posting something
 
 - A channel, role, rule or fixed text: edit `server/discord/layout.js` and merge. `key` never changes, names may.
