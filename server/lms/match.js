@@ -888,7 +888,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (people) ends.set(token, end);
         // a player the server knows already, for the start screen; a visitor who only looks is not written down
         const me = people?.of(token);
-        say({ t: 'welcome', token, ...(people && { who: me ? { name: me.name, no: me.no, code: !!me.code, google: !!me.google } : null, google: !!signs }) });
+        say({ t: 'welcome', token, ...(people && { who: me ? { id: me.id, name: me.name, no: me.no, code: !!me.code, google: !!me.google } : null, google: !!signs }) });
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);

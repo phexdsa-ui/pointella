@@ -60,19 +60,20 @@ try {
   check('a Player disc beside your others', vis($('mePlayer')) && $('mePlayer').textContent.includes('Player'));
   await tap($('mePlayer')); await tap(q('[data-tab="you"]'));
   check('the page has your name and number', await until(() => vis(q('.pp-name')) && /^#\d{4}$/.test(q('.pp-no').textContent), 3000), q('.pp-no').textContent);
-  check('no code yet', !vis(q('.pp-codebox')) && q('.pp-new').textContent === 'Make a code');
+  await tap(q('.pp-to-more')); if (!vis(q('.pp-new'))) await tap(q('.pp-f-code summary'));
+  check('no code yet', !vis(q('.pp-more .pp-codebox')) && q('.pp-new').textContent === 'Make a code');
   await tap(q('.pp-new'));
-  check('a code of 16', await until(() => vis(q('.pp-codebox')) && /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(q('.pp-code').textContent), 3000));
-  const first = q('.pp-code').textContent;
+  check('a code of 16', await until(() => vis(q('.pp-more .pp-codebox')) && /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(q('.pp-more .pp-code').textContent), 3000));
+  const first = q('.pp-more .pp-code').textContent;
   await tap(q('.pp-new')); await wait(80);
-  check('another one asks for a second tap', q('.pp-code').textContent === first && /old code stops/.test(q('.pp-say').textContent));
-  await tap(q('.pp-new')); await until(() => q('.pp-code').textContent !== first, 3000);
-  const code = q('.pp-code').textContent;
+  check('another one asks for a second tap', q('.pp-more .pp-code').textContent === first && /old code stops/.test(q('.pp-say').textContent));
+  await tap(q('.pp-new')); await until(() => q('.pp-more .pp-code').textContent !== first, 3000);
+  const code = q('.pp-more .pp-code').textContent;
   check('then the new one shows', code !== first);
   for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
   frame.style.width = ''; frame.style.height = '';
   await tap(q('.pp-close'));
-  check('closed: the code is gone from the page', !L.peopleView.isOpen && q('.pp-code').textContent === '');
+  check('closed: the code is gone from the page', !L.peopleView.isOpen && q('.pp-more .pp-code').textContent === '');
   const team = lobby.galaxy.people.get(token).team;
   lobby.galaxy.wings.act(token, team, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' });
 
@@ -82,7 +83,7 @@ try {
   check('the start screen has the key', await until(() => vis($('netPlayer')), 5000));
   await until(() => w.localStorage.getItem(KEY), 5000);
   check('a stranger so far', w.localStorage.getItem(KEY) !== token);
-  await tap($('netPlayer')); await until(() => vis(q('.pp-f-have summary')), 3000);
+  await tap($('netPlayer')); await until(() => vis(q('.pp-to-more')), 3000); await tap(q('.pp-to-more'));
   check('codes are folded away until tapped', !vis(q('.pp-in-code'))); await tap(q('.pp-f-have summary')); await until(() => vis(q('.pp-in-code')), 2000);
   q('.pp-in-code').value = 'abc'; await tap(q('.pp-use'));
   check('a short code is told at once', /16 letters/.test(q('.pp-say').textContent));
