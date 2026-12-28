@@ -130,9 +130,7 @@ function paintJoin() {
 }
 function joinMenu(open) { if (open) { options(false); effectsMenu(false); } $('joining').hidden = !open; document.querySelector('.fp-late')?.classList.toggle('lit', open); paintJoin(); dials(); }
 addEventListener('pointerdown', (e) => { if (!$('joining').hidden && !e.target.closest('#joining, .fp-late')) joinMenu(false); }, true);
-let told = 0;
-function watchLate(events) {   // who comes is said, but not one after the other
-  const e = events.find((q) => q.type === 'late'), now = performance.now(); if (e && now - told > 5000) { told = now; hint(`A player joins ${!e.side ? 'your side' : nameOf(b.sides[e.side])} with five fleets`); }
+function watchLate() {   // who comes shows under the ring of the side (fight-rings.js), the open menu counts them
   if ($('joining').hidden) return; if (b.g.battles.length) paintJoin(); else joinMenu(false);
 }
 function dials() { fp?.el.classList.toggle('dials', !$('effects').hidden || !$('joining').hidden || (!$('options').hidden && $('options').classList.contains('fight'))); document.querySelector('.fp-effects')?.classList.toggle('lit', !$('effects').hidden); }
@@ -263,7 +261,7 @@ function tick(now) {
   const t0 = performance.now();
   const ready = fp.f3 && !fp.el.querySelector('.fp-wait').textContent && fp.f3.state.k > 0.7;
   if (ready && !shots.still && !(TEST && window.__sim.hold)) for (bank += dt; bank >= STEP; bank -= STEP) b.step(STEP);   // it starts when the camera is there
-  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { const events = b.g.events.splice(0); fp.frame(dt, events, gap); watchLate(events); } shots.tick();
+  const t1 = performance.now(); if (shots.still) fp.frame(1e-4, [], gap, Math.min(0.1, gap / 1000)); else { fp.frame(dt, b.g.events.splice(0), gap); watchLate(); } shots.tick();
   if (!ready) { fps.pause(); return; } fps.add('rules', t1 - t0); fps.add('3D', performance.now() - t1); fps.frame(now);   // loading and flying in do not count
 }
 requestAnimationFrame(tick);

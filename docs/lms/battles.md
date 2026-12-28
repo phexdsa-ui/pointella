@@ -93,7 +93,7 @@ for each, and one slider for how strong all of them are. Kept on the device. Loo
 
 | Switch | What it does |
 | --- | --- |
-| Powers | What a flagship can do is seen: a Bulwark has a dome over its fleet, a Jammer sends rings and the lights of who is jammed flicker, a Burster's hit jumps on to a second fleet as lightning, a Piercer's beam goes through its target, violet lights run round a Shifter's fleet |
+| Powers | What a flagship can do is seen: a Bulwark has a dome over its fleet, a Jammer sends rings and the lights of who is jammed go low and swell, a Burster's hit jumps on to a second fleet as lightning, a Piercer's beam goes through its target, violet lights run round a Shifter's fleet |
 | Wrecks | The flagship of a beaten fleet stays behind: fires, it breaks in two, a flash, a shock wave |
 | Shields | A ripple where a shot lands |
 | Jump in | At the start the fleets drop in out of streaks of light, a mothership last |
@@ -228,8 +228,19 @@ idle icon) b) the buttons are ugly c) more action - fleets engaging each other".
   first (**Phex**, 2026-12-27, with 4 x 300: "the counters seem to update strange"): fleets all come level, so the
   numbers stood at 300 while the rings went down, then fell all at once. Its title still says how many fleets. A monster has its health as its
   ring, a besieged side its station's hull (choices). A side with no fleet left fades.
+  Who joins the running fight shows as **+ships** under the ring of the side, fading after two seconds (**Phex**, 2026-12-28, on the simulator's
+  line for it: "the join text is annoying", then "joins could be simple fading +numbers beneath the top signs"). Several at once are one number; it
+  is so in the game too (choice).
 
-Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone.
+Large fights use lighter copies of the ships (over 70 ships, over 160), and the engine takes pixels away on a slow phone. When the fight is
+over they come back: who is left is drawn sharp again.
+
+**Nothing flickers** (**Phex**, 2026-12-28, on 4 x 300 fleets: "something is flickering especially at battle start"). There were three causes. All
+lights (sparks, explosions, rings, debris) lie in lists with a fixed room, and a big battle made about 160,000 sparks a second for 9,000 places:
+each was overwritten after three frames. Now one that still shines keeps its place (`freePlace` in `fight-fx.js`), and far away in the crowd an
+explosion is a flash, a glow and four sparks, about a tenth of the lights. Beams and Ward shells have room for a few fleets only: who has one keeps
+it until it is over, before the nearest got them anew each frame. And the engine's step to fewer pixels showed an empty frame
+([engine.md](../engine.md), "Speed control"). A new effect in a list asks `next()` for its place and is left out at -1.
 The match goes on while you look.
 
 ## The battle simulator
@@ -271,7 +282,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
     leave again early, and nobody joins a side that is out. When and who is drawn by the fight's seed. Their number has an end, so a fight has one too.
   - **Account bonus**: None to 50%, on attack and hit points alike, for whoever joins from then on. There are no account bonuses in the game yet; it
     is kept as `{ attack: { level }, hull: { level } }`, the form the pools take ([pooled-battles.md](pooled-battles.md)), also for the gap simulator to come.
-  - The rings, your fleets at the side (Away) and the result count everybody who came. Both rules under Maths have it. For today's rules it needs
+  - Who comes shows as +ships under the ring of its side. The rings, your fleets at the side (Away) and the result count everybody who came. Both rules under Maths have it. For today's rules it needs
     `g.latecomer` and `g.testHull` in `rules.js`, which the game never uses.
 - **Two, three or four sides** (**Phex**, 2026-12-25: "can we rander 4 factions", then "go"): each its own team colour, so everybody
   fights everybody, as the game's rules have it. They stand round the middle, and over the fight each has its ring. A fleet shoots at the biggest

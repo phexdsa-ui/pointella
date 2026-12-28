@@ -35,13 +35,14 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
   const meter = createMeter(three), all = (globalThis.__stages ??= new Set());
   const fixed = Number(pixels) > 0, pace = createPace();
   let px = Math.max(0.5, Math.min(MOST, fixed ? Number(pixels) : globalThis.devicePixelRatio || 1));
-  let w = 0, h = 0, raf = 0, last = 0, lost = false, note = null, timers = [];
+  let w = 0, h = 0, raf = 0, last = 0, lost = false, note = null, timers = [], drawn = null;
 
   function size() {
     if (!w || !h) return;
     three.setPixelRatio(px); three.setSize(w, h, false);
     if (cam.isPerspectiveCamera) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
     onSize?.(w, h, px);
+    if (drawn && !lost) three.render(...drawn); // a new size empties the canvas: without this an empty frame flashes up (Phex, 2026-12-28: "something is flickering")
   }
   const measure = () => { if (host.clientWidth === w && host.clientHeight === h) return; w = host.clientWidth; h = host.clientHeight; size(); };
 
@@ -80,7 +81,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     fit() { eye.observe(host); measure(); },
     start() { stage.fit(); if (!raf) { last = 0; raf = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },
-    draw(world = scene, eyes = cam) { if (!lost) three.render(world, eyes); },
+    draw(world = scene, eyes = cam) { if (lost) return; drawn = [world, eyes]; three.render(world, eyes); },
     judge(gap) {
       if (fixed) return;
       const k = pace.step(gap);
@@ -88,7 +89,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     },
     size, get cost() { return { ...meter.last, ...meter.memory }; },
     dispose() {
-      stage.stop(); eye.disconnect(); tell(false);
+      stage.stop(); drawn = null; eye.disconnect(); tell(false);
       canvas.removeEventListener('webglcontextlost', gone); canvas.removeEventListener('webglcontextrestored', back);
       three.dispose(); all.delete(stage);
     },

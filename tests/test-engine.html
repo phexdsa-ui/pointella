@@ -49,6 +49,8 @@ try {
 
   section('fewer pixels on a slow phone');
   const slow = (stage, ms, n) => { for (let i = 0; i < n; i++) stage.judge(ms); };
+  v.stop(); { v.draw(); const full = lit(seen(canvas)), was = v.pixels; for (let i = 0; i < 200 && v.pixels === was; i++) v.judge(40); const then = lit(seen(canvas)); check('fewer pixels: the picture is there in the same frame, no empty one flashes up', v.pixels < was && full > 50 && Math.abs(then - full) < full * 0.2, `${full} -> ${then}`);
+    v.pixels = was; const back = lit(seen(canvas)); check('more again: the same', v.pixels === was && Math.abs(back - full) < full * 0.2, `${full} -> ${back}`); } v.start();
   slow(v, 12, 600); check('a fast phone keeps all', v.pixels === dpr, v.pixels);
   slow(v, 40, 600); check('a slow one gets fewer, down to the least and no further', v.pixels === LEAST && canvas.width === Math.floor(260 * LEAST) && sizes.at(-1)[2] === LEAST, `${v.pixels} ${canvas.width}`);
   { const c2 = document.createElement('canvas'), h2 = document.createElement('div'); h2.style.cssText = 'position:fixed;left:0;bottom:0;width:50px;height:50px'; h2.append(c2); document.body.append(h2);

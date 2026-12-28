@@ -56,9 +56,9 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
         if (kind < 0.5) a = (smoothstep(0.72, 0.97, r) * (1.0 - smoothstep(0.97, 1.0, r)) + 0.12 * r * r) * (1.0 - k) * (1.0 - k) * 1.8;
         else if (kind < 1.5) { float w = exp(-pow((r - k * 0.95) * 7.0, 2.0)); a = (w * (0.5 + 0.9 * (1.0 - smoothstep(0.04, 0.2, hex(q * 4.0)))) + exp(-r * r * 22.0) * (1.0 - k)) * (1.0 - k) * (1.0 - r * r) * 1.5; }
         else a = pow(0.5 + 0.5 * cos((r - 0.92) * 34.0), 8.0) * smoothstep(0.45, 0.9, r) * (1.0 - smoothstep(0.96, 1.0, r)) * (1.0 - k) * min(1.0, k * 8.0);
-        gl_FragColor = vec4(c * a, 1.0); }` }), 3);
+        gl_FragColor = vec4(c * a, 1.0); }` }), 3, time);
   const put3 = (a, i, v) => { a.array[i * 3] = v.x; a.array[i * 3 + 1] = v.y; a.array[i * 3 + 2] = v.z; }, put4 = (a, i, ...v) => a.array.set(v, i * 4);
-  function ring(kind, p, n, c, k, size, life, v = ZERO) { const i = rings.next(), R = rings.A; put3(R.aP, i, p); put3(R.aN, i, n); put3(R.aV, i, v); R.aC.array.set([c.r * k, c.g * k, c.b * k], i * 3); put4(R.aT, i, time.value, life, size, kind); state.rings++; }
+  function ring(kind, p, n, c, k, size, life, v = ZERO) { const i = rings.next(); if (i < 0) return; const R = rings.A; put3(R.aP, i, p); put3(R.aN, i, n); put3(R.aV, i, v); R.aC.array.set([c.r * k, c.g * k, c.b * k], i * 3); put4(R.aT, i, time.value, life, size, kind); state.rings++; }
 
   // ---------- a Bulwark's dome: half a shell with light that climbs it ----------
   const domeGeo = new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), domes = new THREE.InstancedMesh(domeGeo, additive({ uniforms: { uT: time },
@@ -73,18 +73,18 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
     vertexShader: `uniform float uT, uScale; attribute vec3 aP, aV, aC; attribute vec4 aT; varying vec2 q; varying vec3 c;   // aT: born, life, size, its own number
       void main() { float age = uT - aT.x, k = age / max(aT.y, 0.001); q = position.xy; vec4 m = viewMatrix * vec4(aP + aV * (1.0 - exp(-0.5 * age)) / 0.5, 1.0); m.xy += q * max(aT.z, 1.2 * -m.z / uScale);
         c = aC * min(1.0, age * 2.0) * (1.0 - k) * (aT.z > 1.5 ? 1.0 : 0.6 + 0.4 * sin(uT * (2.0 + aT.w) + aT.w * 9.0)); gl_Position = k >= 1.0 || age < 0.0 || aT.y <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m; }`,
-    fragmentShader: 'varying vec2 q; varying vec3 c; void main() { float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(c * exp(-d * 4.0) * (1.0 - d), 1.0); }' }), 2);
-  function ember(p, v, c, k, size, life) { const i = embers.next(), E = embers.A; put3(E.aP, i, p); put3(E.aV, i, v); E.aC.array.set([c.r * k, c.g * k, c.b * k], i * 3); put4(E.aT, i, time.value, life, size, rnd(3)); state.embers++; }
+    fragmentShader: 'varying vec2 q; varying vec3 c; void main() { float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(c * exp(-d * 4.0) * (1.0 - d), 1.0); }' }), 2, time);
+  function ember(p, v, c, k, size, life) { const i = embers.next(); if (i < 0) return; const E = embers.A; put3(E.aP, i, p); put3(E.aV, i, v); E.aC.array.set([c.r * k, c.g * k, c.b * k], i * 3); put4(E.aT, i, time.value, life, size, rnd(3)); state.embers++; }
   let cloudAt = 0;
   function lost(p, v, c) {
-    sound.play('boom', p); const k = amount('traces'); if (!k) return;
+    sound.play('boom', p); const k = amount('traces'); if (!k || Math.random() < 0.94 * crowd(p)) return;   // in the crowd one ship in many leaves something, so there is room for what is near
     if (Math.random() < 0.35 + 0.65 * k) old.wreck(p, a1.copy(v).multiplyScalar(0.8).add(a2.set(rnd(0.8), rnd(0.6), rnd(0.8))), 0.35 + Math.random() * 0.6, 25 + 40 * k * Math.random());
     for (let i = 0; i < 3 + 9 * k; i++) ember(p, a1.set(rnd(1.6), rnd(1), rnd(1.6)), i % 3 ? FIRE : c, 0.9, 0.09 + Math.random() * 0.12, 8 + Math.random() * 22 * k);
     if (time.value - cloudAt > 0.35 / k || time.value < cloudAt) { cloudAt = time.value; ember(p, a1.set(rnd(0.3), rnd(0.2), rnd(0.3)), col.copy(FIRE).lerp(c, 0.5), 0.07, 3 + Math.random() * 4, 12 + 10 * k); }   // a faint cloud; few, they are wide
   }
 
   // ---------- a shot on a shield ----------
-  function hit(p, from, c, size = 1) { const k = amount('shields'); if (!k || Math.random() < 0.6 * crowd(p)) return; const n = a1.subVectors(from, p); if (n.lengthSq() < 1e-6) n.copy(UP); n.normalize(); ring(1, a2.copy(p).addScaledVector(n, 0.75), n, c, 0.35 + 0.75 * k, (1 + 1.1 * k) * size, 0.55); sound.play('hit', p); }
+  function hit(p, from, c, size = 1) { const k = amount('shields'); if (!k || Math.random() < 0.94 * crowd(p)) return; const n = a1.subVectors(from, p); if (n.lengthSq() < 1e-6) n.copy(UP); n.normalize(); ring(1, a2.copy(p).addScaledVector(n, 0.75), n, c, 0.35 + 0.75 * k, (1 + 1.1 * k) * size, 0.55); sound.play('hit', p); }
 
   // ---------- what the flagships do ----------
   function bolt(a, b, c, k) {   // lightning: a jagged row of streaks
@@ -103,7 +103,7 @@ export function createFightExtra({ scene, cam, time, scale, dot, boom, put, fx, 
     else if (flag === 'jam') { const v = way.clone().multiplyScalar(far / 1.1); for (let i = 0; i < 1 + 2 * k; i++) ring(2, a2.copy(from).addScaledVector(way, 1.5 + i * 2.2), way, col.copy(c).lerp(VIOLET, 0.4), 0.5 + 0.5 * k, 3.5 + k * 2, 1.1, v); sound.play('jam', from); }
     else if (flag === 'burst') { const to = other(); if (to) { bolt(aim, to, c, k); ring(0, to, UP, c, 0.7 * k, 3, 0.45); sound.play('burst', aim); } }   // its hit jumps on to a second fleet
   }
-  const jammed = (c, until, T) => (amount('powers') && T < until ? dim.copy(c).multiplyScalar(Math.random() < 0.45 ? 0.12 : 0.9) : c);
+  const jammed = (c, until, T) => (amount('powers') && T < until ? dim.copy(c).multiplyScalar(0.4 + 0.25 * Math.sin(T * 9 + until * 5)) : c);   // its lights are low and swell; not on and off each frame, that is a flicker
 
   // ---------- a flagship goes down: fires along the hull, it breaks in two, a flash and a shock wave ----------
   let falling = [];
