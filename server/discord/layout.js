@@ -6,6 +6,7 @@
 // `renamed`: its name is only the first one; one given by hand on the server stays.
 // `was`: names a new Discord server starts with, taken over instead of made twice.
 
+import { CHANNEL } from './news.js';
 import { toolChannels, toolPosts } from './tools.js';
 
 const PLAY = 'https://phexdsa-ui.github.io/pointella/lms/';
@@ -100,7 +101,7 @@ This is the place for **Last Man Standing**, a space fleet game that runs in you
 **New here?** Read <#rules>, then pick what you want to hear about in <#pick>.
 **Want to play with others?** Say so in <#find>.
 **Found a bug or have an idea?** <#bugs> and <#ideas> are read.`,
-      links: [['Play in the browser', PLAY], ['Android app', APP], ['All projects', SITE]] },
+      links: [['Play in the browser', PLAY], ['Android app', APP], ['All projects', SITE], ['Our videos on YouTube', CHANNEL]] },
     // Phex's own words, the same as in the game (ALPHA in games/lms/news-tab.js; a server test compares them)
     { key: 'p-alpha', in: 'welcome', title: 'Pre-Alpha: everything is changing', text: `
 **Where we are**
