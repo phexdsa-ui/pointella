@@ -38,6 +38,7 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
     const { done, failed } = await runSteps(steps).finally(() => write(file, state));
     const first = !keep.settled;
     if (!failed.length) keep.settled = true;
+    write(file, state); // before anything else: a restart from here on must know it
     tell({ state: 'looking after the server', changed: done.length, failed: failed.length });
     log(`${done.length} changed, ${failed.length} failed`);
     // the same trouble every hour is told once
@@ -126,7 +127,7 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
     work?.(d).catch((e) => log(`${type}: ${e.message}`));
   } });
   const clock = setInterval(() => { for (const id of guilds.keys()) look(id); }, every);
-  return { look, stop() { clearInterval(clock); line2.stop(); } };
+  return { look, stop() { clearInterval(clock); line2.stop(); return line.catch(() => {}); } };
 }
 
 // Lines put together into messages Discord takes (2000 letters).
