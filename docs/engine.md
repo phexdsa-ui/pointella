@@ -122,8 +122,8 @@ What the vertex shader hands it is at the top of the file. The squares have no d
 **Loading while it runs** (Phex, 2026-12-28, on the Interior designer: "it just stutters at start a bit (probably loading something)"). What arrives while
 the picture is up must not hold it up:
 
-- Long work is a generator that says `yield` now and then; `await inSlices(work, 6)` in `src/engine/slice.js` does about 6 ms of it a frame, `inOne(work)`
-  all at once. `buildTextured(…, { gentle: 6 })` puts a character together that way (`tidying`, `binding`, `edging` are the pieces of `tidySkin`, `bindToSkin`, `edgeLines`).
+- Long work is a generator that says `yield` now and then; `await inSlices(work, 6)` in `src/engine/slice.js` does about 6 ms of it a frame (a third of the frame's time where
+  frames are slow anyway), `createSlices(6)` several works out of the same 6 ms, `inOne(work)` all at once. `buildTextured(…, { gentle: 6 })` puts a character together that way (`tidying`, `binding`, `edging` are the pieces of `tidySkin`, `bindToSkin`, `edgeLines`).
 - `await glow.warm(objects)` makes the shaders of something new ready before it is shown.
 - The first picture takes longest: draw it before the loading row goes.
 

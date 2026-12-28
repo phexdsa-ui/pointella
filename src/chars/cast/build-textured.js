@@ -20,12 +20,11 @@
 //     dotsNow(): where the highlights are now, world places, worked out on the CPU (tests, never per frame)
 import * as THREE from 'three';
 import { loadGlb, edging } from '../sample.js';
-import { inOne, inSlices } from '../../engine/slice.js';
+import { createSlices, inOne } from '../../engine/slice.js';
 import { binding, restOf, skinDots, tidying } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
-import { breath } from '../../engine/loader.js';
 import { squeeze } from '../../engine/squeeze.js';
 import { faceOf, rigMesh, smoothShade, splitFace } from '../face-rig.js';
 
@@ -89,7 +88,7 @@ export function highlightMaterial({ skin = false } = {}) {
 }
 
 export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, gentle = 0, pieces = null } = {}) {
-  const R = RIGGED[who], f = filesOf(who), work = async (w) => (gentle ? inSlices(w, gentle, pieces) : inOne(w)), pause = async () => { if (gentle) await breath(); };
+  const R = RIGGED[who], f = filesOf(who), work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
@@ -97,7 +96,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
   const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh));
-  const G = place(tex); await work(turnOnto(G, tex, RG, mesh)); await pause();
+  const G = place(tex); await work(turnOnto(G, tex, RG, mesh));
   // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
   // model x10, centred on its box (as the generator exports it). The textured model is the high one
   // textured (exported with another origin): carry the nose over from that box onto the textured
@@ -122,7 +121,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     v.fromBufferAttribute(P, i).applyMatrix4(src.matrixWorld); wp.set([v.x, v.y, v.z], i * 3);
     if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); wn.set([v.x, v.y, v.z], i * 3);
   } })());
-  const tb = await work(binding(mesh, wp, wn)); await pause();
+  const tb = await work(binding(mesh, wp, wn));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tb.rest, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(tb.restDir, 3));
@@ -151,7 +150,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   }
 
   await step(0.8, 'Drawing the highlight lines…');
-  await pause(); const E = await work(edging(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : [0.42, 0.75, 1]) }));
+  const E = await work(edging(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : [0.42, 0.75, 1]) }));
   const bound = await work(binding(mesh, E.pos, E.dir)), count = bound.count;
   const hg = new THREE.BufferGeometry();
   hg.setAttribute('position', new THREE.BufferAttribute(bound.rest, 3)); hg.setAttribute('skinIndex', new THREE.BufferAttribute(bound.index, 4)); hg.setAttribute('skinWeight', new THREE.BufferAttribute(bound.weight, 4)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
