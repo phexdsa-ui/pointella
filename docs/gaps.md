@@ -7,17 +7,13 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
-- The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
-- The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): smooth on Phex's phone (60 pictures a second, 2026-12-28). Confirm how Grimm says his line.
-- Our Discord server ([discord-server.md](discord-server.md)): the bot is built and tested against a pretend Discord only. It needs Phex's
-  bot token and the server itself. Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
 - Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
   Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
-- The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): not tried on a phone: how many pictures a second, does it stay smooth?
-  Confirm the choices: the light, the line and how Grimm says it, one lamp that flickers.
+- The pirates' live shot ([story-scene.md](story-scene.md), "A shot like the film's"): smooth on Phex's phone (60 pictures a second, 2026-12-28). Confirm how Grimm says his line.
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
   Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+- The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
