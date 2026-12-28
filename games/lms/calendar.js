@@ -9,6 +9,8 @@
 export const EVENTS = [
 ];
 export const NEWS = [
+  { id: 'pre-alpha', at: Date.UTC(2026, 11, 28, 19), title: 'Pre-Alpha: everything is changing',
+    text: 'The game is in rapid development and all things are changing fast. I have not even started on the overall concept yet, nor decided if I will take on the job. For now I am looking for ideas, and for testers who are interested in helping out. The whole of it is on the News tab: tap ? on your picture, then News.\n\nPhex' },
   { id: 'mail', at: Date.UTC(2026, 11, 25, 12), title: 'Mail and friends are here',
     text: 'You can write to each other now, add friends and block people. Hold a finger on the map to send someone a place. Make a recovery code under You: it brings you back on a new phone.' },
 ];
