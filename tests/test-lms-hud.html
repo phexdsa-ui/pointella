@@ -290,6 +290,7 @@ try {
         const hit = things.filter(({ r }) => pts.some(([x, y]) => x > r.left && x < r.right && y > r.top && y < r.bottom)).map((q) => q.n); for (const q of G.room.notes) for (const p of things) if (p.r !== q && p.r.left < q.right && p.r.right > q.left && p.r.top < q.bottom - 1 && p.r.bottom > q.top + 1) hit.push(`${q.text} / ${p.n}`); return hit.join('; '); };
       for (const [name, id] of [['nothing picked', -1], ['a system picked', home]]) for (const [W, H] of SIZES) { await size(fr, W, H); G.whole(); G.pick(id); await wait(900); const a = L.hudAudit(fr.contentDocument), u = under();
         check(`the whole galaxy, ${name}, ${W}×${H}: the map lies under nothing, no part on another (${Math.round(G.room.k)} px)`, !u && !a.overlap.length && !a.off.length && G.room.k > Math.min(W, H) * 0.24, `${u} ${say(a)} ${Math.round(G.room.k)}`); }
+      for (const [W, H] of [[500, 420], [480, 400], [420, 400]]) { await size(fr, W, H); G.whole(); G.pick(home); await wait(600); const a = L.hudAudit(fr.contentDocument); check(`a small window, ${W}×${H}, a system picked: its card on no button`, !a.overlap.length && !a.off.length, say(a)); }
       mail.hidden = was; G.version(ver); G.setKnown(null); G.setWar(null); G.pick(-1); }
     const word = () => fr.contentDocument.querySelector('#cam-galaxy .lms-lbl').textContent, open0 = word();
     words(fr, 'galaxy', ['System', 'Home', 'Galaxy', 'Route', 'Jump']);

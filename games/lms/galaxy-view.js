@@ -365,7 +365,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       Object.assign(board.style, { left: '8px', right: '8px', width: 'auto', top: 'auto', bottom: `${Math.round(H - bottom)}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gridTemplateColumns: `${H < 760 ? 84 : 112}px 44px minmax(0, 1fr)`,
         gridTemplateAreas: '"pre where head" "pre stats stats" "pre rows rows"' });
     } else {
-      const right = mm ? Math.max(8, W - mm.right) : 8, bw = Math.min(300, W - right - 8);
+      const right = mm ? Math.max(8, W - mm.right) : 8, clear = Math.max(0, ...['cam-me', 'cam-full', 'cam-help'].map((id) => rect(id)?.right ?? 0)) + 8, bw = Math.max(190, Math.min(300, W - right - clear));   // never on your frame and its buttons (a narrow window)
       top = mm ? mm.top : 10; if (gz && gz.right > W - right - bw) top = Math.max(top, gz.bottom + 6);   // below the counters where they reach over
       bottom = sk ? sk.top - 10 : H - 10;
       Object.assign(board.style, { left: 'auto', right: `${right}px`, width: `${bw}px`, top: `${top}px`, bottom: 'auto', maxHeight: `${Math.max(120, bottom - top)}px`,
