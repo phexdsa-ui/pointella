@@ -1,14 +1,14 @@
-// "Last man standing", the ship battle told as a film (docs/battle-film.md): two fleets, one small ship we stay with, until it is the last.
-//   const armada = await createArmada(stage, { step })
-//     .view({ id }, at, faces, change)   one of its moments at its second `at`; change(v): another camera or film      .draw()
-//     .sets.battle.chapters              fleet (ours, under way), arrive (theirs jump in), line (both face each other), clash, after (the wrecks)
+// The ship battle of the opening film (docs/opening-film.md): two fleets, one small ship we stay with, until it is the last.
+//   const armada = await createArmada(stage, { people, lights, film, step })   what the film (../film.js) already has
+//     .view({ id }, at, faces, change)   one of its moments at its second `at`; change(v): another camera or film      .hide()
+//     .sets.battle.chapters              fleet (ours, under way), arrive (theirs jump in), line (both face each other), clash, after (the wrecks), leave (theirs jump away); and those of scenes.js
 // Ours is Terran and blue and always flies to the right (+x), theirs is Thorn and red and flies to the left: so everybody knows who is who.
 // Everything follows from the time. Ships are the battle map's light models, one drawing for all of a kind; nose +x, half their length 1.
 import * as THREE from 'three';
 import { loadPiece } from '../../../games/race/models.js';
 import { readShip } from '../../../games/lms/ship-art.js';
-import { createFilm } from '../../engine/film.js';
 import { PLANET, heavens, sun, world } from '../intro/space.js';
+import { createScenes } from './scenes.js';
 import { bake, clamp, createFlashes, createSparks, ease, hold, mix, SCALE, seeded, span } from '../intro/kit.js';
 
 const OURS = [0.5, 1.5, 4.2], THEIRS = [4.6, 0.55, 0.16], SKY = 'vec4 paint(vec3 w) { float a = fbm(w * 1.7 + 11.0), b = fbm(w * 2.9 + a * 2.0 + 2.0), d = fbm(w * 6.0 + b * 2.0), k = smoothstep(0.38, 0.82, b), s = smoothstep(-0.55, 0.55, w.x + (a - 0.5) * 0.7); vec3 cold = vec3(0.03, 0.08, 0.26), hot = vec3(0.34, 0.045, 0.03); return vec4(vec3(0.0016, 0.002, 0.005) + mix(cold, hot, s) * (k * k * 0.8 + pow(k * smoothstep(0.42, 0.75, d), 3.0) * 1.6), 1.0); }';
@@ -21,16 +21,16 @@ const FS = `uniform sampler2D uMap; uniform vec3 uTeam, uSun, uRim, uKey; varyin
   float h3(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9, 78.2, 37.7))) * 43758.5); }
   void main() { vec3 s = texture2D(uMap, vUv).rgb, c = pow(s, vec3(2.2)), n = normalize(vN), e = normalize(cameraPosition - vW); if (dot(n, e) < 0.0) n = -n;
     float d = max(0.0, dot(n, uSun)), sp = pow(max(0.0, dot(n, normalize(uSun + e))), 36.0), side = pow(1.0 - max(0.0, dot(n, e)), 3.0), glow = smoothstep(0.42, 0.7, dot(s, vec3(0.3, 0.59, 0.11))) * smoothstep(0.07, 0.19, s.b - s.r);
-    vec3 r = uKey * (c * (0.07 + 2.1 * d) + sp * 0.35) + side * uRim; r = mix(r, uTeam * 2.4, glow * (1.0 - vHow.x)); r = mix(r, r * 0.3, vHow.x); r += vec3(3.0, 0.7, 0.12) * vHow.x * step(0.985, h3(vW * 2.6)) * 0.8; r += vec3(5.0, 2.4, 1.0) * vHow.y;
+    vec3 r = uKey * (c * (0.07 + 2.1 * d) + sp * 0.35) + side * uRim; r = mix(r, uTeam * 2.4, glow * (1.0 - vHow.x)); r = mix(r, r * 0.3, vHow.x); r += vec3(3.0, 0.7, 0.12) * vHow.x * step(0.992, h3(vW * 2.6)) * 0.8; r += vec3(5.0, 2.4, 1.0) * vHow.y;
     gl_FragColor = vec4(mix(r, vec3(0.006, 0.007, 0.012), 1.0 - exp(-length(cameraPosition - vW) * 0.0016)), 1.0); }`;
 
 async function light(id, lod) { // the model with fewer triangles for the crowd
   const p = await loadPiece(id); if (!lod) return p; const s = readShip(await (await fetch(new URL(`../../ships/game/${id}.bin`, import.meta.url))).arrayBuffer()), g = p.geometry.clone(), L = s.lods[lod]; g.setIndex(new THREE.BufferAttribute(s.index.slice(L.from, L.from + L.n), 1)); return { ...p, geometry: g };
 }
 
-export async function createArmada(stage, { step = async () => {} } = {}) {
-  const { scene, cam, three } = stage, root = new THREE.Group(), rnd = seeded(77); scene.add(root); scene.background = new THREE.Color(0, 0, 0);
-  const sparks = createSparks(scene, 2600), flashes = createFlashes(scene, 70), film = createFilm(stage, {}), look = new THREE.Vector3(), size = new THREE.Vector2();
+export async function createArmada(stage, { people, lights, film, step = async () => {} }) {
+  const { scene, cam, three } = stage, root = new THREE.Group(), rnd = seeded(77); scene.add(root);
+  const sparks = createSparks(scene, 2600), flashes = createFlashes(scene, 70), look = new THREE.Vector3(), size = new THREE.Vector2();
   await step(0.05); const sky = heavens(root, rnd), planet = world(bake(three, 4096, 2048, PLANET, THREE.UnsignedByteType).texture); sky.material.uniforms.tSky.value = bake(three, 1024, 512, SKY).texture; root.add(planet);
   const uKey = { value: new THREE.Vector3(1, 0.95, 0.88) }, uSun = { value: sun.clone() }, uTime = { value: 0 }, o = new THREE.Object3D(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3(), one = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), white = new THREE.Color(), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
   // ---- the fleets: every ship { side, kind, i, size, slot (its place in the formation), at (where it is now), way, on }
@@ -81,7 +81,7 @@ export async function createArmada(stage, { step = async () => {} } = {}) {
   // ---- theirs jump in, row by row
   const inAt = (s) => (s.size > 40 ? 2.0 + s.i * 0.35 : 0.25 + s.r[3] * 2.6 + (s.size > 4 ? 0.5 : 0));
   const arrive = { hits: [2, 2.35, 2.7].map((t) => ({ t, kind: 'land', power: 2 })), enter() { sparks.clear(); }, at(t) {
-    begin(t, 0.75); stream(t, 6, 0.6, 0.35); for (const s of all) { if (s.side === 'ours') { s.on = false; continue; } formed(s, t, -10); const u = t - inAt(s), k = clamp(u / 0.16); s.on = u > 0; s.at[0] += (1 - ease(k)) * 420; s.long = 1 + (1 - k) * 12; s.hot = Math.exp(-u * 5) * 0.8; if (u > 0 && u < 0.7 && (s.size > 4 || s.i % 6 === 0)) list.push({ p: s.at, size: s.size * 2.6 * Math.exp(-u * 3), k: Math.exp(-u * 6), colour: [6, 1.6, 0.8], hard: 1 }); }
+    begin(t, 0.75); stream(t, 6, 0.6, 0.35); for (const s of all) { if (s.side === 'ours') { s.on = false; continue; } formed(s, t, -10); const u = t - inAt(s), k = clamp(u / 0.16); s.on = u > 0; s.at[0] += (1 - ease(k)) * 420; s.long = 1 + (1 - k) * (s.size > 40 ? 1.5 : 12); s.hot = Math.exp(-u * 7) * 0.35; if (u > 0 && u < 0.7 && (s.size > 4 || s.i % 6 === 0)) list.push({ p: s.at, size: s.size * (s.size > 40 ? 1.1 : 2.6) * Math.exp(-u * 3), k: Math.exp(-u * 6), colour: [6, 1.6, 0.8], hard: 1 }); }
     const h = hold(t, 0.8 + 3 * Math.exp(-Math.max(0, t - 2) * 2) * (t > 2)); return { eye: [-58 + h[0], -13 + h[1], 34], look: [60, 6, -8], fov: 50, focus: 900, film: { ...FILM, glow: 0.13 }, faces: {} }; } };
 
   // ---- both, face to face
@@ -114,13 +114,15 @@ export async function createArmada(stage, { step = async () => {} } = {}) {
       hero.at = [go * go * 9, 0, 0]; hero.way = [1, 0.02, 0]; hero.roll = mix(0.7 + t * 0.05, 0, ease((t - WAKE) / 1.4)); hero.power = wake * (1 + 0.9 * Math.exp(-(t - WAKE) * 1.5)) + (t < WAKE && Math.sin(t * 23) * Math.sin(t * 7.1) > 0.72 && t > 2.6 ? 0.25 : 0); if (wake > 0) list.push({ p: [hero.at[0] - 1.5, 0, 0], size: 5 * Math.exp(-(t - WAKE) * 2) + 1, k: 0.7, colour: OURS, hard: 1 });
       const h = hold(t * 0.5, 0.6), k = ease(t / 9); return { eye: [mix(-3, -9, k) + h[0], mix(0.4, 2.2, k) + h[1], mix(9, 7, k)], look: [mix(0, 14, k), 0.2, mix(0, -1, k)], fov: 38, focus: 14, film: { ...FILM, light: 1.5, tint: [0.96, 1, 1.08], pale: 0.35 }, faces: {} }; } };
 
+  // ---- they have what they came for: one after the other they turn and jump away, and leave the last one where it is
+  const leave = { hits: [], enter() { after.enter(); }, at(t) { const v = after.at(Math.min(4.2, t * 0.5)); uTime.value = t; list.length = 0; for (const s of all) { if (s.side === 'ours' || s.burnt) continue; const u = t - (s.size > 40 ? 5 + s.i * 0.45 : 1.6 + s.r[0] * 3.2), k = clamp(u / 0.24); s.way = [1, 0, 0]; s.at[0] += ease(k) * 520; s.long = 1 + k * 12; s.hot = clamp(u * 6) * 0.8; s.on = k < 1; if (u > 0 && u < 0.6 && s.size > 4) list.push({ p: s.at, size: s.size * 1.6 * Math.exp(-u * 3), k: Math.exp(-u * 6), colour: [6, 1.6, 0.8], hard: 1 }); } return v; } };
   const rank = new Map(); for (const side of ['ours', 'theirs']) all.filter((s) => s.side === side).sort((a, b) => a.r[3] * 7 % 1 - b.r[3] * 7 % 1).forEach((s, i) => rank.set(s, i)); // who is gone first when a shot says how many are left
-  const chapters = { fleet, arrive, line, clash, after }; let now = null;
-  const A = { film, all, hero, sets: { battle: { chapters } }, FACTS: { BIG, WAKE }, draw() { film.draw(); },
+  const own = people ? await createScenes({ stage, scene, root, planet, sky, uKey, uSun, uTime, list, sparks, bolt, stream, boom, begin, FILM, flameGeo, flameMat, people, lights, step }) : { chapters: {}, skies: {}, FACTS: {}, show() {} }, chapters = { fleet, arrive, line, clash, after, leave, ...own.chapters }, skies = { war: sky.material.uniforms.tSky.value, ...own.skies }; let now = null;
+  const A = { all, hero, sets: { battle: { chapters } }, clock: null, FACTS: { BIG, WAKE, ...own.FACTS }, hide() { root.visible = sparks.mesh.visible = false; flashes.show([], cam); own.show(null); now = null; },
     view(c, at, faces = {}, change = null) {
-      const C = chapters[c.id]; if (now !== C) { C.enter(); now = C; } let v = C.at(at); if (c.id === 'clash' && c.count) for (const s of all) if (s !== hero && s !== MUM && rank.get(s) >= c.count[s.side === 'ours' ? 0 : 1]) s.on = false; if (change) v = { ...v, ...change(v, A) }; lay(); boltsDone();
+      const C = chapters[c.id]; root.visible = sparks.mesh.visible = true; if (now !== C) { C.enter(); now = C; for (const G of groups) G.mesh.visible = G.fire.visible = !C.group; own.show(C.group ?? null); } let v = C.at(at, A.clock ?? at, faces); if (c.id === 'clash' && c.count) for (const s of all) if (s !== hero && s !== MUM && rank.get(s) >= c.count[s.side === 'ours' ? 0 : 1]) s.on = false; if (change) v = { ...v, ...change(v, A) }; if (!C.group) lay(); boltsDone();
       const wide = stage.width / Math.max(1, stage.height), tan = Math.tan(v.fov * Math.PI / 360); cam.near = 0.5; cam.far = 2600; cam.fov = Math.min(84, 2 * Math.atan(tan * Math.max(1, Math.min(2.1, 1.5 / wide))) * 180 / Math.PI); cam.updateProjectionMatrix(); cam.position.set(...v.eye); cam.up.set(Math.sin(v.tilt ?? 0), Math.cos(v.tilt ?? 0), 0); cam.lookAt(look.set(...v.look)); cam.updateMatrixWorld(); three.getDrawingBufferSize(size); SCALE.value = size.y / (2 * Math.tan(cam.fov * Math.PI / 360));
-      sky.rotation.y = v.turn ?? 0; sparks.show(at); flashes.show(list, cam); film.set({ ...v.film, focus: v.focus }); return v;
+      sky.rotation.y = v.turn ?? 0; sky.material.uniforms.tSky.value = skies[v.sky ?? 'war']; sparks.show(at); flashes.show(list, cam); film.set({ ...v.film, focus: v.focus }); return v;
     } };
   return A;
 }
