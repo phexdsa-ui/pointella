@@ -33,6 +33,7 @@
 //   c.record(kind, fid)                 how it stands now as a sample's view, or null: that fleet is gone
 //   c.peek(sample, u, fid)              stands there at once, u: 0 its start .. 1 its end; false: that fleet is gone
 //   c.play(sample, fid, done)           flies it once, then it is yours again
+//   c.seen(sample)                      { of, free }: with so many of the fleets it could show now nothing is in the way
 //   c.fits(kind)                        a fleet such a sample would be shown with now, each time another, or null
 //   c.view, c.look, c.mode, c.flat, c.fid, c.shot, c.subject (the fleet it shows), c.target (where the one is it shoots at)   c.idle: seconds since the last touch; c.auto = false: no cinema (tests)
 import * as THREE from 'three';
@@ -255,6 +256,11 @@ export function createFightCamera({ cam, size, world }) {
     const d = p.dist * room(); t1.set(Math.cos(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), Math.sin(p.yaw) * Math.cos(p.pitch)); let n = 0;
     for (const f of world.fleets()) { if (f.fid === but) continue; t2.subVectors(f.pos, p.look); const l = t2.dot(t1); if (l > 3 && l < d + 6 && t2.addScaledVector(t1, -l).length() < 5) n++; } return n;
   }
+  function seen(sample) {
+    if (sample.kind === 'wide') return { of: 0, free: 0 }; const all = world.fleets().filter((f) => f.target).slice(0, 12), was = shot; let free = 0;
+    for (const f of all) { let n = 0; for (const u of [0, 0.5, 1]) { const q = asShot(sample, f.fid); shot = q; if (run(q, u) !== false) n += hidden(pose, f.fid); } if (!n) free++; }
+    shot = was; return { of: all.length, free };
+  }
   const HIGHER = 0.24;   // from which side, and how high: where the fewest are in the way
   function clear(to) {
     let best = null; for (const up of shot.own ? [0] : [0, HIGHER]) for (const side of [shot.side, -shot.side]) { const q = { ...shot, side, t: 0 }, was = shot; shot = q; const ok = run(q, 0.5); shot = was; if (ok === false) return; pose.pitch += up; const n = hidden(pose, to) + up; if (!best || n < best.n - 0.5) best = { n, side, up }; }
@@ -288,7 +294,7 @@ export function createFightCamera({ cam, size, world }) {
   const timed = () => mode === 'free' && style === 'free' && !resting && mark == null && c.auto && !still();
   const c = {
     view, look, auto: true, get mode() { return mode; }, get style() { return mode === 'free' ? style : mode; }, get left() { return timed() && !fingers ? Math.max(0, IDLE - idle) : null; }, get target() { return (mode === 'follow' ? F.prey : mode === 'cinema' ? shot?.prey : world.fleets().find((f) => f.fid === mark)?.target) ?? null; }, get flat() { return flat; }, get fid() { return F?.fid ?? null; }, get shot() { return shot?.name ?? null; }, get subject() { return mode === 'follow' ? F.fid : mode === 'cinema' && shot && shot.t > shot.fly ? shot.fid ?? world.groups().find((b) => b.id === shot.gid)?.fid ?? null : null; }, get idle() { return idle; }, set idle(v) { idle = v; },
-    get samples() { return samples; }, set samples(v) { samples = v; }, get sample() { return shot?.own ?? null; }, get mark() { return mark; }, set mark(v) { mark = v; }, record, peek, play, fits,
+    get samples() { return samples; }, set samples(v) { samples = v; }, get sample() { return shot?.own ?? null; }, get mark() { return mark; }, set mark(v) { mark = v; }, record, peek, play, fits, seen,
     start(o) { mark = null; home = { ...o }; Object.assign(view, o, { dist: o.want, drift: 1 }); mode = 'free'; F = shot = from = tilt = depth = null; tried = []; shown = []; resting = false; fingers = 0; first = true; idle = IDLE - 2; off.set(0, 0, 0); offTo.set(0, 0, 0); flat = style === 'flat'; if (flat) view.pitch = TOP; },
     move(dt, k = 1, spin = 0) {
       world.middle(t1); if (first) mid.copy(t1); else mid.lerp(t1, soft(dt, 1.5)); first = false;

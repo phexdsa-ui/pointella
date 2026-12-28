@@ -7,6 +7,7 @@
   Camera samples for the 3D fights (games/sim/shot-editor.js, games/lms/shots.js, games/lms/fight-camera.js, docs/lms/battles.md), with touches:
     - what a sample is: a broken one from storage or a text is left out
     - from the fight's camera menu: the battle stands still, the camera still moves; Start, End, seconds, Try, Save, New, Delete, Copy
+    - Undo; Files: copied, pasted, saved and opened
     - a view recorded with one fleet looks the same on another; the cinematic view shows what is saved; it is kept on the device
     - nothing overlaps at six sizes
 -->
@@ -19,6 +20,7 @@
 <script type="module">
 import { createChecks, drag, fire, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
 import { clean, KINDS, SAVED } from '../games/lms/shots.js';
+import { added, readShots, shotsFile } from '../games/sim/shots-file.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage(), KEEP = 'lms.sim.shots';
 let frame, win, doc, S, E;
@@ -37,6 +39,8 @@ try {
   check('a broken one is not', !clean(null) && !clean({ kind: 'attack', s: 5, a: V }) && !clean({ kind: 'nope', s: 5, a: V, b: W }) && !clean({ kind: 'fire', s: 5, a: V, b: { ...W, dist: 'x' } }) && !clean({ kind: 'fire', s: 5, a: V, b: { ...W, at: [1, 2] } }));
   check('those everybody has are whole', SAVED.every((q) => JSON.stringify(clean(q)) === JSON.stringify(q)));
 
+  { const list = [clean({ kind: 'attack', s: 7, a: V, b: W }), clean({ kind: 'wide', s: 9, a: W, b: V })], f = shotsFile(list), eq = (x, y) => JSON.stringify(x) === JSON.stringify(y); check('as a file and back, also from the bare list Copy gave before', f.kind === 'pointella-shots' && eq(readShots(JSON.stringify(f)).list, list) && eq(readShots(JSON.stringify(list)).list, list) && ['no', '[]', '[{"kind":"attack"}]', '{"kind":"pointella-ship","form":1,"ship":{}}'].every((x) => readShots(x).error)); check('what is there already does not come twice', added(list, [list[1], { ...list[0], s: 8 }]).length === 3); }
+
   section('the editor');
   localStorage.setItem(KEEP, '[{"kind":"attack"}]'); localStorage.setItem('lms-fight-touch', '1');
   await openSim(); check('a broken saved list is no trouble', E.list.length === 0);
@@ -45,10 +49,12 @@ try {
   await tap($('#fight .fp-view'), { win }); check('it is in the camera\'s menu', seen($('[data-more="shots"]'))); await tap($('[data-more="shots"]'), { win }); await wait(300);
   const T0 = S.b.g.T, p0 = new Map(f3.spots().map((q) => [q.fid, q])), moved = () => Math.max(...f3.spots().map((q) => Math.hypot(q.x - p0.get(q.fid).x, q.z - p0.get(q.fid).z))); await wait(700);
   check('the battle stands still, its keys are away', E.isOpen && E.still && S.b.g.T === T0 && moved() < 0.05 && !seen($('#fight .fp-keys')) && !seen($('#fight .fp-view')) && seen(key('a')), `${S.b.g.T - T0} s, ${moved().toFixed(3)} moved`);
-  check('a fleet is chosen, its name on the screen; Try and Save wait for a start and an end', E.fid != null && c.mark === E.fid && !!$('#fight .fp-names .on') && key('try').disabled && key('save').disabled && key('del').disabled && key('copy').disabled);
+  check('a fleet is chosen, its name on the screen; Try and Save wait for a start and an end', E.fid != null && c.mark === E.fid && !!$('#fight .fp-names .on') && key('try').disabled && key('save').disabled && key('del').disabled && key('copy').disabled && $('.se-undo').disabled);
   await wait(900); const y0 = f3.view.yaw, l0 = c.look.clone(); await press('a'); const cv = $('#fight .fp-3d'); await drag(cv, { x: 200, y: 250 }, { x: 120, y: 290 }, { win }); await wait(500); c.zoom(0.7); c.twist(-0.7, 206, 260); c.tilt(-14); await wait(1500); check('…the camera flies on meanwhile, and no shots begin', c.look.distanceTo(l0) > 0.3 && Math.abs(f3.view.yaw - y0) > 0.4 && c.mode === 'free' && c.left === null && S.b.g.T === T0, `${c.look.distanceTo(l0).toFixed(2)} ${(f3.view.yaw - y0).toFixed(2)}`);
   await press('b'); check('Start and End are set, not saved yet', !!E.draft.a && !!E.draft.b && !alike(E.draft.a, E.draft.b) && !key('try').disabled && $('.se-top small').textContent === 'not saved');
   { const z = $('.se-time input'); z.value = 100; z.dispatchEvent(new win.Event('input')); check('seconds by a slider', E.draft.s === 5 && $('.se-time b').textContent === '5 s', E.draft.s); }
+
+  { const a = E.draft.a, z = $('.se-time input'); z.value = 500; z.dispatchEvent(new win.Event('input')); z.value = 600; z.dispatchEvent(new win.Event('input')); const undo = () => tap($('.se-undo'), { win }); await undo(); check('Undo: the seconds as before the slider moved', E.draft.s === 9 || E.draft.s === 5, `${JSON.stringify(E.draft)} ${$('.se-undo').disabled}`); while (E.draft.b) await undo(); check('…again: no End any more, the Start stays', !E.draft.b && alike(E.draft.a, a, 1e-9)); c.twist(-0.7, 206, 260); c.zoom(0.7); await wait(900); await press('b'); z.value = 100; z.dispatchEvent(new win.Event('input')); }
 
   const d = JSON.parse(JSON.stringify(E.draft)), id0 = E.fid; c.peek(d, 0, id0); check('its start looks as it was recorded', alike(c.record('attack', id0), d.a), JSON.stringify([c.record('attack', id0), d.a])); c.peek(d, 1, id0); check('…and its end', alike(c.record('attack', id0), d.b));
   await press('other'); check('Other fleet: another one, seen the same way from the start', E.fid !== id0 && c.mark === E.fid && alike(c.record('attack', E.fid), d.a), `${id0} ${E.fid} ${JSON.stringify(c.record('attack', E.fid))}`);
@@ -62,9 +68,11 @@ try {
   await press('wide'); check('Overview is seen from the middle, so its views start anew', E.draft.kind === 'wide' && !E.draft.a && key('other').disabled); await press('new'); await press('wide'); c.zoom(1.4); await wait(900); await press('a'); c.twist(0.5, 206, 300); await wait(900); await press('b'); await press('save'); check('a second one', E.list.length === 2 && E.list[1].kind === 'wide' && E.list[0].kind === 'attack', E.list.map((q) => q.kind).join());
   c.peek(E.list[1], 0, null); check('an overview comes back as it was', alike(c.record('wide'), E.list[1].a), JSON.stringify([c.record('wide'), E.list[1].a]));
   await tap($('.se-go[data-go="1"]'), { win }); check('the arrows go through them and a new one', E.draft.a === null); await tap($('.se-go[data-go="1"]'), { win }); check('…round to the first', E.draft.kind === 'attack' && !!E.draft.a && $('.se-top b').textContent === 'Shot 1 of 2');
-  let text = ''; try { Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async (v) => { text = v; } } }); } catch { /* not here */ } await press('copy'); await wait(100); check('Copy: all of them as text that can be read back', !!text && JSON.parse(text).map(clean).every(Boolean) && JSON.parse(text).length === 2, text.slice(0, 60));
+  let text = ''; try { Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async (v) => { text = v; } } }); } catch { /* not here */ } await press('files'); check('Files: as text or a file, and back in', seen(key('copy')) && seen(key('paste')) && seen(key('up')) && !seen(key('save'))); await press('copy'); await wait(100); check('Copy: all of them as text that can be read back', readShots(text).list?.length === 2, text.slice(0, 60));
+  { const more = JSON.stringify(shotsFile([...E.list, { ...E.list[0], s: 12 }])), box = $('.se-text'), type = async (v) => { box.value = v; box.dispatchEvent(new win.Event('input', { bubbles: true })); await wait(80); }; await press('paste'); await until(() => seen(box), 3000); check('Paste: where the page may not read the copied text, a field for it', seen(box)); await type('hello'); check('…what is no sample changes nothing', E.list.length === 2 && seen(box)); await type(more); check('…the new one comes in, the two that are there do not come twice', E.list.length === 3 && E.draft.s === 12 && !seen(box) && seen(key('save')) && JSON.parse(localStorage.getItem(KEEP)).length === 3, E.list.length); await tap($('.se-undo'), { win }); check('Undo takes it out again, also from the device', E.list.length === 2 && JSON.parse(localStorage.getItem(KEEP)).length === 2);
+    await press('files'); const l = new win.DataTransfer(), pick = $('.se input[type=file]'); l.items.add(new win.File([more], 'x.json')); pick.files = l.files; pick.dispatchEvent(new win.Event('change')); await until(() => E.list.length === 3, 3000); check('Open: the same from a file', E.list.length === 3 && E.draft.s === 12); await press('del'); check('Delete, and Undo brings it back', E.list.length === 2); await tap($('.se-undo'), { win }); check('…with its place in the list', E.list.length === 3 && $('.se-top b').textContent === 'Shot 3 of 3'); await press('del'); { const q = c.seen(E.list[0]); check('it counts with how many fleets nothing is in the way', q.of > 0 && q.free >= 0 && q.free <= q.of, JSON.stringify(q)); } }
   const SEL = '#fight .fp-hide, #fight .fp-hide .lms-lbl, #fight .fp-full, #fight .fp-close, #fight .se, #fight .se .pt-disc, #fight .se .lms-lbl, #fight .se .sl, #fight .se-top b, #fight .se-go, #fight .fp-name, #hintLine';
-  for (const [w, h] of [[320, 568], [360, 640], [412, 915], [640, 360], [844, 390], [1280, 720]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(SEL); check(`${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200);
+  for (const [w, h] of [[320, 568], [360, 640], [412, 915], [640, 360], [844, 390], [1280, 720]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); let bad = clash(SEL); check(`${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); await press('files'); await press('paste'); await until(() => seen($('.se-text')), 3000); await wait(60); bad = clash(`${SEL}, .se-text`); check(`${w} x ${h}: Files and its field too`, !bad.length, bad.join(', ')); await press('back'); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200);
 
   section('Cinematic uses them');
   await press('close'); check('Finish: the battle goes on in Cinematic, its keys are back', !E.isOpen && c.mode === 'cinema' && c.mark === null && seen($('#fight .fp-keys')) && !seen($('.se')));
