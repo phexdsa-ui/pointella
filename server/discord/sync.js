@@ -121,7 +121,7 @@ export async function planSync({ rest, guildId, me, layout, news = [], keep }) {
     if (old && keep.posts[p.key]?.hash === hashOf(p, layout, id)) continue;
     step(`${old ? 'Edit' : 'Post'} "${p.title}" in #${nameOf(p.in)}`, async () => {
       const at = `/channels/${keep.ids[p.in]}/messages`, body = message(p, layout, id);
-      const m = old ? await rest.patch(`${at}/${old.id}`, body) : await rest.post(at, body);
+      const m = old ? await rest.patch(`${at}/${old.id}`, body, p.files) : await rest.post(at, body, p.files);
       keep.posts[p.key] = { id: m.id, hash: hashOf(p, layout, id) };
     });
   }
@@ -189,7 +189,7 @@ function message(p, layout, id) {
   ];
   const text = p.text.trim().replace(/<#([a-z][\w-]*)>/g, (_, k) => `<#${id(k)}>`);
   return {
-    // fixed posts stand in a frame; news are open, so that pictures and clips show big under the text
+    // fixed posts stand in a frame; news and posts with pictures are open, so that these show big under the text
     ...(p.files ? { content: `# ${p.title}\n${text}`, embeds: [], attachments: p.files.map((f, i) => ({ id: i, filename: f.name, description: f.about })) }
       : { embeds: [{ title: p.title, description: text, color: 0x5cc8ff }] }),
     components: buttons.length ? [{ type: 1, components: buttons }] : [],
