@@ -97,6 +97,11 @@ export const FEATURED = [
     apks: [{ label: 'Lip tool app', release: 'lip-tool', asset: 'pointella-lip-tool.apk' }],
   },
   {
+    section: 'resources', kind: 'page', title: 'The opening film',
+    about: 'How Last Man Standing begins, played live by our engine: the whales, the fleets, and the night the pirates came. Three minutes, with sound.',
+    file: 'games/film.html', card: 'thumbs/film.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Nothing personal',
     about: 'The intro of the pirates\' story as a live film: they break into the station, the crew fights them, the star core is gone.',
     file: 'games/intro.html', card: 'thumbs/intro.jpg',

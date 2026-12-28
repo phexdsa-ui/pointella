@@ -61,6 +61,7 @@ import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, 
 import { hallSite, nearHall } from './hall-site.js';
 import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
+import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
 import { createInsideDoor } from './inside-door.js';
 import { createWatchView } from './watch-view.js';
@@ -1344,6 +1345,8 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
 const insideDoor = createInsideDoor();   // your mothership's rooms, from your frame
+const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at the first visit, one before the first fight against players
+const storyAsks = !TEST || q.has('story');
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
@@ -1781,7 +1784,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
-  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
+  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
@@ -2248,8 +2251,8 @@ $('go').addEventListener('click', () => {
   if (net) { net.go(); return; }
   if (g.mode === 'chill') { takeSide('chill', g.P(ME).team); netName(); enterGalaxy({ tap: true, side: g.P(ME).team }); return; }
   if (isOffline()) { $('start').hidden = true; g.begin(); running = true; startTip(); return; }
-  autoMatch = teamSize; autoMode = g.mode;
-  if (lobby) { conn.quick(netName(), autoMatch, autoMode); autoMatch = 0; } else { openNet(); showLobby(true); }
+  const find = () => { autoMatch = teamSize; autoMode = g.mode; if (lobby) { conn.quick(netName(), autoMatch, autoMode); autoMatch = 0; } else { openNet(); showLobby(true); } };
+  if (storyAsks) storyDoor.first('battle', find); else find();
 });
 $('again').addEventListener('click', () => {
   enterFull();
@@ -2437,21 +2440,24 @@ logoStill.then(() => boot?.done).then((how) => {
   let seen = null; try { seen = sessionStorage.getItem('lms.logo'); } catch { /* no storage: play it */ }
   if (!alone || $('start').hidden || (seen && !q.has('logo')) || how === 'skipped' || how === 'late') return;   // still loading: it would stutter
   try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
-  logoFilm();
+  return logoFilm();
 }).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
 // the notice comes up once everything is loaded and the film is over, only over the start screen: who goes straight into a game by a link
 // sees it the next time. Test pages only with ?notice, the promo's player never
 if (q.has('news')) showTab('news');   // ?news: a link straight to it
-(async () => {
+const noticed = (async () => {
   if ((TEST && !q.has('notice')) || window.__clock) return;
   await logoStill.catch(() => {}); await boot?.done;
   do await new Promise((r) => setTimeout(r, 200)); while (logoPlaying());
   if (!$('start').hidden && !menuOpen && !running && tabNow !== 'news' && !autoGalaxy && !autoMatch) news.ask();
 })();
+// the opening film: asked once on a device, on the plain start screen (a friend's link goes straight to the friend), after the notice; again from How to play
+noticed.then(() => logoStill).then(() => boot?.done).then(() => new Promise((r) => setTimeout(r, TEST ? 0 : 400))).then(async () => { while (logoPlaying() || !$('notice').hidden) await new Promise((r) => setTimeout(r, 250)); if (storyAsks && !q.has('clock') && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k))) storyDoor.first('opening'); }).catch(() => {});
+$('storyReplay').addEventListener('click', () => { enterFull(); storyDoor.open('opening'); });
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

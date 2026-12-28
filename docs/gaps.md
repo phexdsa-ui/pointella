@@ -15,6 +15,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Pointella Assets ([assets-app.md](assets-app.md)): not tried on a phone: files moving over from an installed game, a second game starting without a
   download, removing the app and playing on. Some phones forbid one app to start another: there the games keep their own files. Last Man
   Standing's app uses it since the release of 2026-12-27. For Phex to confirm: optional, a week's rest before unused files go, name and icon.
+- The films ([opening-film.md](opening-film.md)): not tried on a phone: does the opening run smoothly in the battle, is the sound right (nobody but Phex can hear it)? The pirates' film is not called by the game yet:
+  pirates to meet are not there. Open for the film look: soft foreground, motion blur, a wet floor. Confirm the choices marked there.
 - The pirates' intro ([intro.md](intro.md)): not tried on a phone: does the fight run smoothly, do the voices come in time? For Phex to confirm: the words, who fights whom, that the crew loses, the lengths.
 - The mini-games' apps ([game-apps.md](game-apps.md)): not tried on a phone: the first start (58 to 93 MB, once), a start offline after it, the
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
@@ -31,9 +33,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
   address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): live since 2026-12-27. Not tried on a phone: the account page of 2026-12-28,
-  one tap between players, "Back to the game" from the browser.
-  The privacy page has no contact address of its own yet.
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): the privacy page has no contact address of its own yet. On Phex's phone it
+  works (2026-12-28: sign in, "Back to the game", a second Google account, the players' list).
+- `tests/test-scene-view.html`, "given back: it goes on from where it was", can fail on a slow GitHub machine (twice on 2026-12-28, then passed): it looks at
+  the letters only every 50 ms, so several slow frames can go by first. The scene itself is fine.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone. On the OVH server the disk is in use and a first

@@ -25,6 +25,7 @@ Choices made while building, for Phex to confirm:
 
 - The notice comes after loading and the logo's film, and never over a game: who goes straight in by a link sees it the
   next time the start screen opens.
+- The offer of the opening film ([opening-film.md](../opening-film.md)) waits until the notice is closed; who reads on in News is asked the next time.
 - It shows once a phone. A new `ALPHA.id` shows it to everybody again; keep the id for a typing mistake.
 - A rose dot on the tab until News was opened after something new. Kept on the phone: `lms.news`.
 - "Ideas and testing" leads to the project's page on GitHub, as the privacy text does. An invite to our Discord server

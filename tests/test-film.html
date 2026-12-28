@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: film test</title>
+<!--
+  Our films played live (games/film.html, docs/opening-film.md). The shot lists: whales first and last, on the beat, calm scenes long; sound as long
+  as the picture, a voice for every line. Each film: nothing loaded before the tap, every scene drawn, who must be seen, the same picture for the
+  same second; Watch, pause, skip, the end. Over the game (games/lms/story-door.js): asked once, what comes after it runs, the frame goes away.
+  The app's file list has everything a film loads. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 370px; height: 200px; border: 1px solid #345; }
+  .game-door { position: fixed; top: 8px; right: 8px; width: 370px; height: 200px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="film"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { drag, createChecks, tap, until, wait, frameErrors, safeCapture, keepStorage } from './test-touch.js';
+import { FILMS, BEAT } from '../src/story/shots.js';
+import { hasVoice, VOICES } from '../src/chars/voice.js';
+import { createStoryDoor, storyKey } from '../games/lms/story-door.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage();
+const W = () => frame.contentWindow, D = () => frame.contentDocument, S = () => W().__cut, el = (id) => D().getElementById(id);
+const grab = () => { const c = el('view'), k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, k.width, k.height).data; };
+const at = (sec) => { S().paint(sec, 0); S().intro.film.set({ grain: 0 }); S().intro.draw(); return grab(); };
+const mean = (p) => { let n = 0; for (let i = 0; i < p.length; i += 4) n += p[i] + p[i + 1] + p[i + 2]; return n / p.length * 4 / 3; };
+const top = (p) => { let n = 0; for (let i = 0; i < p.length; i += 4) n = Math.max(n, p[i] + p[i + 1] + p[i + 2]); return n / 3; };
+const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return n / a.length * 4 / 3; };
+const load = async (url) => { frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../games/film.html?px=0.5&${url}`; await until(() => S() && el('play')?.onclick, 20000); safeCapture(W()); };
+const length = (F) => F.shots.reduce((n, s) => n + s.beats, 0) * BEAT;
+const only = new URLSearchParams(location.search).get('only');
+try {
+  section('the shot lists');
+  const O = FILMS.opening.shots.filter((s) => !s.logo && !s.black); check('the opening begins and ends with the whales', O[0].id === 'whales' && O.at(-1).id === 'song', `${O[0].id}, ${O.at(-1).id}`);
+  check('calm scenes hold, the fight is quick', O[0].beats >= 8 && O.at(-1).beats >= 8 && Math.min(...O.map((s) => s.beats)) === 1, O.map((s) => s.beats).join(' '));
+  for (const [name, F] of Object.entries(FILMS)) {
+    const lines = F.shots.flatMap((s) => s.lines ?? []), secs = length(F);
+    check(`${name}: every line has its voice`, lines.every(([, who, text]) => VOICES[who] && hasVoice(who, text)));
+    const a = new Audio(`../media/films/${name}.mp3`); a.preload = 'metadata'; await until(() => a.duration > 0 || a.error, 15000); check(`${name}: its sound is as long as the picture`, Math.abs(a.duration - secs) < 1.5, `${a.duration} s, ${secs.toFixed(1)} s`);
+  }
+
+  const SEEN = { opening: [['bridge', 0.6, ['captain']], ['deck', 0.15, ['polar-bear', 'echo']], ['land', 0.8, ['polar-bear', 'echo', 'viktor']]], pirates: [], battle: [] }, asked = new Set(), addons = new Set();
+  for (const name of Object.keys(FILMS).filter((n) => !only || n === only)) {
+    section(name);
+    await load(`film=${name}&mute=1`); const F = FILMS[name]; check('it waits for a tap and says what it costs', !S().loading && /MB/.test(el('size').textContent) && el('later').hidden, el('size').textContent);
+    const files = () => W().performance.getEntriesByType('resource').filter((r) => /\.(glb|bin|mp3|ogg)$/.test(new URL(r.name).pathname)); check('nothing big is loaded before it', files().length === 0, files().map((r) => r.name).join());
+    W().performance.setResourceTimingBufferSize(2000); await tap(el('play'), { win: W() }); check('it loads and plays', await until(() => S().playing || S().error, 200000) && !S().error && el('card').hidden, S().error);
+    W().performance.getEntriesByType('resource').forEach((r) => { const m = r.name.match(/examples\/jsm\/([^/]+)\/(\w+)/); if (m) addons.add(`${m[1]} ${m[2]}`); }); const names = W().performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin); names.forEach((u) => asked.add(u.pathname.slice(new URL('..', location.href).pathname.length)));
+    const mb = W().performance.getEntriesByType('resource').reduce((n, r) => n + (new URL(r.name).origin === location.origin ? r.decodedBodySize : 0), 0) / 1e6 + (await (await fetch(`../media/films/${name}.mp3`)).blob()).size / 1e6; asked.add(`media/films/${name}.mp3`); check('about as big as it says', mb < F.mb + 4 && mb > F.mb * 0.6, `${mb.toFixed(1)} MB, says ${F.mb}`);
+    await until(() => S().frames > 2, 20000); await tap(el('wide'), { win: W() }); check('a tap shows the keys', el('keys').classList.contains('on')); await tap(el('pause'), { win: W() }); { const was = S().t; await wait(300); check('Pause holds it', !S().playing && S().t === was && was > 0); }
+
+    { // looking around: a drag turns the camera, on pause too; when the film plays on it glides back
+      const s = S().cut.shots.find((x) => x.set && x.secs > 3), way = () => S().stage.cam.getWorldDirection(S().stage.cam.position.clone()), L = S().look; S().t = s.from + 1; S().paint(S().t, 0.016); const from = way(), r = el('wide').getBoundingClientRect(), y = r.top + r.height * 0.55, keys = el('keys').classList.contains('on');
+      await drag(el('wide'), { x: r.left + r.width * 0.4, y }, { x: r.left + r.width * 0.65, y: y + 12 }, { win: W() }); const by = way().angleTo(from); check('a drag on pause turns the camera', by > 0.06 && L.used && L.yaw > 0.2, `${(by * 57.3).toFixed(1)} degrees`); check('a drag is no tap: the keys stay as they were', el('keys').classList.contains('on') === keys);
+      L.turn(50, 50); S().paint(S().t, 0.016); const eye = S().stage.cam.position; check('it goes only so far', way().angleTo(from) < 1.3 && Number.isFinite(eye.x + eye.y + eye.z), `${(way().angleTo(from) * 57.3).toFixed(0)} degrees`);
+      await tap(el('pause'), { win: W() }); check('let go, it glides back while the film plays', await until(() => Math.abs(L.yaw) < 0.05 && Math.abs(L.pitch) < 0.05, 15000) && S().playing, L.yaw.toFixed(2)); await tap(el('pause'), { win: W() }); L.reset();
+    }
+    const { cut } = S(), dark = []; for (const s of cut.shots) if (!s.black && !s.screen) { const p = at(s.from + s.secs * 0.6); if (top(p) < 60 || mean(p) > 170) dark.push(`${s.id} at ${s.from.toFixed(1)}: ${mean(p).toFixed(1)}`); } check('every shot is drawn, not black, not white', !dark.length, dark.join(', '));
+    for (const [id, k, who] of SEEN[name]) { const s = cut.shots.find((x) => x.id === id); S().paint(s.from + s.secs * k, 0.016); const cam = S().stage.cam, spots = who.map((w) => { const v = cam.position.clone().set(...S().intro.people.spot(w, 'Head')).project(cam); return [v.x, v.y, v.z]; }); check(`${id}: ${who.join(' and ')} in the picture`, spots.every(([x, y, z]) => Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1), spots.map((p) => p.map((n) => n.toFixed(2)).join()).join(' ')); }
+    if (F.shots.some((s) => s.screen)) { // the station as a hologram: blue what is ours, red what is lost
+      const s = cut.shots.find((x) => x.screen), inks = (t) => { S().paint(t, 0.016); const c = el('sign'), { width: w, height: h } = c, d = c.getContext('2d').getImageData(0, 0, w, Math.round(h * 0.76)).data; let red = 0, blue = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 90 && d[i] > d[i + 2] * 1.4) red++; if (d[i + 2] > 90 && d[i + 2] > d[i] * 1.4) blue++; } return { red: red / w / h, blue: blue / w / h }; }, a = inks(s.from + s.secs * 0.15), b = inks(s.from + s.secs * 0.95), say = (x) => `${(x.red * 100).toFixed(1)} % red, ${(x.blue * 100).toFixed(1)} % blue`;
+      check('the station stands there as a hologram, and red spreads over it', a.blue > 0.02 && b.red > a.red * 1.5 && b.blue < a.blue && b.blue > 0.002, `${say(a)}, then ${say(b)}`);
+      const q = cut.shots.find((x) => x.status && !x.screen); S().paint(q.from + q.secs / 2, 0.016); const c = el('sign'), h = Math.round(c.height * 0.2), d = c.getContext('2d').getImageData(0, 0, h, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 110 && d[i + 2] > d[i] * 1.3) n++; check('and small in the corner', n > h * h * 0.03, `${n} of ${h * h}`);
+    }
+    if (name === 'opening') { // what the scenes are about (Phex's notes on the first cut)
+      const A = S().intro.armada, by = (id, n) => cut.shots.filter((s) => s.id === id)[n], K = A.sets.battle.chapters.kraken, halves = () => { const o = K.group.children.filter((g) => g.children.some((m) => m.material.uniforms?.uCut?.value.x)); return o[0].position.distanceTo(o[1].position); };
+      const help = by('bridge', 1), call = by('kraken', 0), rip = by('kraken', 1); S().paint(help.from + 1, 0.016); check('first the station calls the explorers home', help.from < call.from && /^Station to all explorers/.test(el('say').textContent), el('say').textContent); S().paint(call.from + 1, 0.016); const before = halves(); check('the explorers answer over the radio, and meet the kraken', /Explorers, Rook: .*coming home.*Kraken/.test(el('say').textContent), el('say').textContent); S().paint(rip.from + rip.secs - 0.1, 0.016); check('the kraken rips the cruiser in two', halves() > before + 8, `${before.toFixed(1)}, then ${halves().toFixed(1)}`);
+      const go = by('leave', 0), theirs = () => A.all.filter((s) => s.side === 'theirs' && s.on && !s.burnt).length; S().paint(go.from + 0.5, 0.016); const all = theirs(); S().paint(go.from + (go.run[0] + go.run[1]) / 2, 0.016); const mid = theirs(); S().paint(go.from + go.run[1] + 0.1, 0.016); check('the enemy fleet jumps away, as many as the number says, until nobody is left', all === 217 && Math.abs(mid - 108) < 12 && theirs() === 0, `${all}, ${mid}, ${theirs()}`); check('it is empty some seconds before the end', go.secs - go.run[1] > 1.5);
+    }
+    { const k = cut.secs * 0.55, a = at(k); at(cut.secs * 0.2); at(cut.secs * 0.9); const b = at(k); check('the same second, the same picture', apart(a, b) < 1, apart(a, b).toFixed(2)); }
+    await tap(el('pause'), { win: W() }); check('it goes on', S().playing); S().t = cut.secs - 0.2; check('it ends on its card', await until(() => S().ended && !el('card').hidden && /again/.test(el('play').textContent), 20000));
+    await tap(el('play'), { win: W() }); await until(() => S().playing, 3000); await tap(el('wide'), { win: W() }); await tap(el('skip'), { win: W() }); check('Watch again, then Skip', !S().playing && S().ended && !el('card').hidden);
+    { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
+  frame.src = 'about:blank';
+
+  if (!only) {
+    section('the app has every file');
+    const gradle = await (await fetch('../android/lms/build.gradle.kts')).text(), list = [...gradle.matchAll(/"([^"\s]+\/[^"\s]*)"/g)].map((m) => new RegExp(`^${m[1].replace(/[.+]/g, '\\$&').replaceAll('*', '[^/]*')}$`)), off = [...asked].filter((f) => f && !/^(tests\/|test-errors|version)/.test(f) && !list.some((r) => r.test(f))); const vendor = await (await fetch('../android/tools/fetch-vendor.sh')).text(), gone = [...addons].filter((x) => { const [dir, f] = x.split(' '); return !new RegExp(`for d in[^;]*\\b${dir}\\b|\\b${f}\\b`).test(vendor); }); check('and the parts of three.js they use', addons.size > 5 && !gone.length, `${addons.size}, not there: ${gone.join(', ')}`); check('the files the films asked for are in it', asked.size > 60 && !off.length, off.join(', '));
+
+    section('over the game');
+    for (const k of Object.keys(FILMS)) localStorage.removeItem(storyKey(k)); let after = 0; const door = createStoryDoor();
+    check('the first time it opens', door.first('battle', () => after++) && door.isOpen && !after); await until(() => door.frame.contentDocument?.getElementById('later')?.onclick, 20000); const doc = door.frame.contentDocument;
+    check('it asks: Watch or Not now', !doc.getElementById('later').hidden && doc.getElementById('name').textContent === FILMS.battle.title, doc.getElementById('name').textContent); await tap(doc.getElementById('later'), { win: door.frame.contentWindow });
+    check('Not now: the frame is gone, the match goes on', await until(() => !door.isOpen && after === 1, 3000) && !document.getElementById('story')); check('never asked again, the match starts at once', !door.first('battle', () => after++) && after === 2 && !door.isOpen);
+    door.open('pirates', () => after++); check('the pirates can be called any time', door.isOpen && /film=pirates/.test(door.frame.src)); door.close(); check('closed from outside, what follows still runs', after === 3);
+
+    section('in the game');
+    for (const k of Object.keys(FILMS)) localStorage.removeItem(storyKey(k)); frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; frame.src = '../games/lms.html?test&setup&story'; const G = () => W().__lms;
+    check('the start screen offers the opening', await until(() => G()?.storyDoor?.isOpen && /film=opening/.test(G().storyDoor.frame.src), 60000)); const in_ = () => G().storyDoor.frame.contentDocument; await until(() => in_()?.getElementById('later')?.onclick, 20000); await tap(in_().getElementById('later'), { win: G().storyDoor.frame.contentWindow }); check('Not now leads to the start screen', await until(() => !G().storyDoor.isOpen, 3000) && !el('start').hidden);
+    el('storyReplay').click(); check('How to play has it again', G().storyDoor.isOpen && /film=opening/.test(G().storyDoor.frame.src)); G().storyDoor.close();
+    localStorage.removeItem(storyKey('opening')); localStorage.removeItem('lms.news'); frame.src = '../games/lms.html?test&setup&story&notice&again'; await until(() => /again/.test(W().location.search) && G() && el('notice') && !el('notice').hidden, 60000); await wait(900);
+    check('a new player reads the notice first', !el('notice').hidden && !G().storyDoor.isOpen); await tap([...el('notice').querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)), { win: W() }); check('then the film is offered', await until(() => G().storyDoor.isOpen, 5000)); G().storyDoor.close();
+  }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+finally { frame.src = 'about:blank'; await wait(100); back(); }
+t.done();
+</script>
