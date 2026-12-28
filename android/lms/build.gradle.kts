@@ -35,6 +35,12 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
         // the battle simulator, opened from the Aerie (games/lms/sim-door.js, docs/lms/battles.md)
         include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "src/ships/game-high/*")
+        // your mothership's rooms (games/lms/inside-door.js, docs/lms/inside.md) and the crew's small models
+        include("games/interior-designer.html", "src/station/*.js", "ui/level-track.js", "ui/workshop.js", "ui/viewer.css", "ui/workshop.css",
+                "src/chars/cast/models/captain/captain-small.glb", "src/chars/cast/models/mechanic/mechanic-small.glb", "src/chars/cast/models/raider/raider-small.glb",
+                "src/chars/cast/models/femme-fatale/femme-fatale-small.glb", "src/chars/cast/models/warrior/warrior-small.glb", "src/chars/cast/models/delinda/delinda-small.glb",
+                "src/chars/cast/models/punk-man/punk-man-small.glb", "src/chars/cast/models/punk-woman/punk-woman-small.glb", "src/chars/cast/models/polar-bear/polar-bear-small.glb",
+                "src/chars/cast/models/doge/doge-small.glb")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",

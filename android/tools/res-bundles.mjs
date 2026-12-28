@@ -16,6 +16,7 @@ export const BUNDLES = {
   lms: [
     // the Hangar's commander: only what is looked at (those the opening does not have, and the gear)
     { id: 'commander', title: '', each: true, files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png', ...['delinda', 'polar-bear', 'green-man', 'doge'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
+    { id: 'crew', title: 'your crew', files: ['src/chars/cast/models/*/*-small.glb'] }, // your mothership's rooms: only when they are opened
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
     // the fleets a player can pick besides each team's usual one (games/lms/fleets.js): only the ships that are drawn

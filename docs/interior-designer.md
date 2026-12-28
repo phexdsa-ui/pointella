@@ -88,7 +88,8 @@ down too. Jade is not there yet (he is dots, with no small model), and the space
 | `src/station/parts.js` | The things: shape, the floor each takes, what moves on it. A new thing is one entry here |
 | `src/station/rooms.js` | The rooms and the rules: `tidyInterior`, `checkInterior`, `findPlace`, who can walk where |
 | `src/station/interiors.js` | The interiors to start from |
-| `src/station/view.js` | `createStation`: draws an interior, for this page and for the game later |
+| `src/station/view.js` | `createStation`: draws an interior |
+| `games/lms/inside-door.js` | This page over the running game, as your own mothership (`?in=lms`, [lms/inside.md](lms/inside.md)) |
 | `src/station/signs.js` | The rooms' names and signs on the whole ship, and where they go |
 | `src/station/walks.js` | Who is where, and their ways. No three.js |
 | `src/station/people.js` | The characters on those ways and on the chairs |
