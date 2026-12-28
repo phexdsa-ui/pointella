@@ -28,6 +28,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   seven days. No push message when the game is shut. Confirm the choices marked there.
 - Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): live since 2026-12-27. The account page is version A of the
   mock-up (players as cards); Phex has not picked yet. Not tried on a phone: one tap between players, "Back to the game" from the browser.
+  The privacy page has no contact address of its own yet.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
   yet, and a player without a commander picture is found only through the chat, the Wing page or "Met lately". Confirm the choices marked there.
 - Last Man Standing's players on the server ([lms/people.md](lms/people.md)): not tried on a phone. On the OVH server the disk is in use and a first
