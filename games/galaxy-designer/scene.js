@@ -8,7 +8,7 @@
 //     sky.light({ region, lanes })   the region in hand glows; lanes: a Set of 'a b' to light
 //     sky.draw(t, dist, still)   before every picture: seconds, how far off the camera is, still: no movement
 //     sky.size(px)               the engine's height in real pixels, in its onSize
-//     sky.style(real, near, close)   real: the finer look the deep space styles need (deep.js); near: systems that stand there with their
+//     sky.style(real, near, close, floor)   real: the finer look the deep space styles need (deep.js), 2: Neon, over a glass floor that high; near: systems that stand there with their
 //                                planets, whose star gives way to them; close: how far they have come, 0..1
 //     sky.stats                  { dots, lanes, systems }
 import * as THREE from 'three';
@@ -42,7 +42,7 @@ export function createSky(engine, base) {
   const dust = points(cloth(`uniform float uScale, uTime, uReal; uniform vec4 uMid[${NREG}]; uniform vec2 uTurn[${NREG}]; uniform float uLit[${NREG}]; attribute vec3 aCol; attribute vec4 aLook; varying vec4 vC;
     void main() { int r = int(aLook.x + 0.5); vec2 p = position.xy - uMid[r].xy, t = uTurn[r]; p = uMid[r].zw + vec2(p.x * t.x - p.y * t.y, p.x * t.y + p.y * t.x);
       vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, position.z * ${UNIT}.0, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv; float w = 0.55 + 0.45 * pow(sin(aLook.w * 6.283 + uTime * 0.7), 2.0);
-      vC = vec4(aCol, aLook.z * (aLook.w > 0.0 ? w : 1.0) * (1.0 + 1.3 * uLit[r]) * (uReal < 0.5 ? 1.0 : aLook.w > 0.0 ? 0.45 : aLook.y > 0.3 ? 0.0 : 0.22)); ${dotSize('aLook.y * (uReal > 0.5 ? 0.7 : 1.0)', '1.3')} if (uReal > 0.5) gl_PointSize = min(gl_PointSize, 4.0); }`, ROUND, reg), 0);
+      vC = vec4(aCol, aLook.z * (aLook.w > 0.0 ? w : 1.0) * (1.0 + 1.3 * uLit[r]) * (uReal < 0.5 ? 1.0 : aLook.w > 0.0 ? (uReal > 1.5 ? 1.3 : 0.45) : aLook.y > 0.3 ? 0.0 : 0.22)); ${dotSize('aLook.y * (uReal > 0.5 ? 0.7 : 1.0)', '1.3')} if (uReal > 0.5) gl_PointSize = min(gl_PointSize, 4.0); }`, ROUND, reg), 0);
   { const pos = [], col = [], look = []; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() - 1.5) / 1.5, sh = base.shapes;
     const add = (id, x, y, h, c, size, a, walk = 0) => { pos.push(x, y, h); col.push(...rgb(c)); look.push(regionIndex[id], size, a, walk); };
     const at = ([x0, y0], a, u, v) => { const c = Math.cos(a + TAU / 2), n = Math.sin(a + TAU / 2); return [x0 + u * c - v * n, y0 + u * n + v * c]; }, inside = (u, v) => Math.hypot(u, v) <= 1.04 * ISLAND.size * shapeAt(sh.island, Math.atan2(v, u));
@@ -69,16 +69,16 @@ export function createSky(engine, base) {
   // ---- lanes: rows of dots between two systems
   const lanes = points(cloth(`${PLACE} uniform float uScale, uTime, uReal; attribute vec4 aLane; varying vec4 vC;
     void main() { vec2 p = mix(placeOf(aLane.x), placeOf(aLane.y), aLane.z); vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, 0.0, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv;
-      vec3 c = aLane.w > 1.5 ? vec3(${rgb(C.dot)}) : aLane.w > 0.5 ? vec3(${rgb(C['mood-mint'])}) : vec3(${rgb(C['dot-soft'])}); float run = aLane.w > 1.5 ? 0.6 + 0.4 * sin(aLane.z * 20.0 - uTime * 5.0) : 1.0;
-      vC = vec4(c, (aLane.w > 0.5 ? 1.0 : (uReal > 0.5 ? 0.45 : 0.8)) * run); ${dotSize('(aLane.w > 1.5 ? 0.05 : 0.026)', '(aLane.w > 1.5 ? 3.4 : 2.1)')} if (uReal > 0.5) gl_PointSize = min(gl_PointSize, aLane.w > 0.5 ? 6.0 : 3.6); }`), 1);
+      vec3 c = aLane.w > 1.5 ? vec3(${rgb(C.dot)}) : aLane.w > 0.5 ? vec3(${rgb(C['mood-mint'])}) : vec3(${rgb(C['dot-soft'])}); float run = aLane.w > 1.5 ? 0.6 + 0.4 * sin(aLane.z * 20.0 - uTime * 5.0) : uReal > 1.5 ? 1.1 + 2.2 * pow(fract(aLane.z - uTime * 0.12 + aLane.x * 0.37), 9.0) : 1.0; // in Neon a light runs along
+      vC = vec4(c, (aLane.w > 0.5 ? 1.0 : (uReal > 1.5 ? 0.75 : uReal > 0.5 ? 0.45 : 0.8)) * run); ${dotSize('(aLane.w > 1.5 ? 0.05 : 0.026)', '(aLane.w > 1.5 ? 3.4 : 2.1)')} if (uReal > 0.5) gl_PointSize = min(gl_PointSize, aLane.w > 0.5 ? 6.0 : 3.6); }`), 1);
 
-  // ---- the stars
-  const stars = points(cloth(`${PLACE} uniform float uScale, uReal; attribute vec4 aStar; attribute vec3 aCol; varying vec3 vCol; varying vec4 vS;
-    void main() { vec2 p = placeOf(aStar.x); vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, 0.0, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv; vCol = aCol; ${dotSize('aStar.z * 0.62', 'aStar.z * 22.0')} vS = vec4(aStar.y, aStar.w, smoothstep(24.0, 90.0, gl_PointSize), 1.0 - texelFetch(uPlaces, ivec2(int(aStar.x + 0.5) % ${W}, int(aStar.x + 0.5) / ${W}), 0).z); if (uReal > 0.5) gl_PointSize = min(gl_PointSize, uScale * 0.075); if (vS.w < 0.01) gl_Position = vec4(9.0, 9.0, 9.0, 1.0); }`,
+  // ---- the stars, and in Neon their light in the glass floor (uDrop: how far under them it lies)
+  const starry = cloth(`${PLACE} uniform float uScale, uReal, uDrop; attribute vec4 aStar; attribute vec3 aCol; varying vec3 vCol; varying vec4 vS;
+    void main() { vec2 p = placeOf(aStar.x); vec4 mv = modelViewMatrix * vec4(p.x * ${UNIT}.0, uDrop, p.y * ${UNIT}.0, 1.0); gl_Position = projectionMatrix * mv; vCol = aCol; ${dotSize('aStar.z * 0.62', 'aStar.z * 22.0')} vS = vec4(aStar.y, aStar.w, smoothstep(24.0, 90.0, gl_PointSize), 1.0 - texelFetch(uPlaces, ivec2(int(aStar.x + 0.5) % ${W}, int(aStar.x + 0.5) / ${W}), 0).z); if (uReal > 0.5) gl_PointSize = min(gl_PointSize, uScale * 0.075); if (uDrop < 0.0) vS.w *= 0.16; if (vS.w < 0.01) gl_Position = vec4(9.0, 9.0, 9.0, 1.0); }`,
   `${FALL} uniform float uTime, uReal; varying vec3 vCol; varying vec4 vS;
     float ball(vec2 q, float r) { return fall(r * 0.75, r, length(q)); }
     void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float l = length(q), k = vS.x, t = uTime + vS.y * 7.0; if (l > 1.0) discard;
-      if (uReal > 0.5) { float hot = exp(-l * l * 90.0) * 1.5 + exp(-l * 9.0) * 0.8, ray = (exp(-abs(q.x) * 42.0) + exp(-abs(q.y) * 42.0)) * pow(1.0 - l, 4.0) * 0.4 * (0.85 + 0.15 * sin(t * 2.3)), rim = k > 4.5 ? exp(-pow((length(vec2(q.x, q.y * 2.0)) - 0.3) * 12.0, 2.0)) : 0.0; vec3 c = (vCol * (hot + ray + rim + exp(-l * 4.0) * 0.16 * (1.0 - l)) + vec3(max(0.0, hot - 0.55)) * (k > 4.5 ? 0.0 : 1.0)) * vS.w; if (uReal > 1.5) { float s = pow(abs(q.x * q.y), 0.5); c = vCol * (step(l, 0.17) + 0.55 * step(s * 2.7 + l, 0.62) + 0.22 * step(l, 0.34)) * vS.w + vec3(0.5) * step(l, 0.1) * vS.w; } gl_FragColor = vec4(min(c, 1.0), 1.0); return; }
+      if (uReal > 0.5) { float hot = exp(-l * l * 90.0) * 1.5 + exp(-l * 9.0) * 0.8, ray = (exp(-abs(q.x) * 42.0) + exp(-abs(q.y) * 42.0)) * pow(1.0 - l, 4.0) * 0.4 * (0.85 + 0.15 * sin(t * 2.3)), rim = k > 4.5 ? exp(-pow((length(vec2(q.x, q.y * 2.0)) - 0.3) * 12.0, 2.0)) : 0.0; vec3 c = (vCol * (hot + ray + rim + exp(-l * 4.0) * 0.16 * (1.0 - l)) + vec3(max(0.0, hot - 0.55)) * (k > 4.5 ? 0.0 : 1.0)) * vS.w; if (uReal > 1.5) c += (vCol * 0.8 + 0.2) * vCol * exp(-pow((l - 0.42) * 15.0, 2.0)) * (0.12 + 0.6 * vS.z) * vS.w * (k > 4.5 ? 0.0 : 1.0); gl_FragColor = vec4(min(c, 1.0), 1.0); return; }
       float R = 0.2; vec3 c = vCol * exp(-l * 5.5) * 0.75 * (1.0 - l);
       if (k > 4.5) { float a = atan(q.y * 2.4, q.x), d = length(vec2(q.x, q.y * 2.4)); c += mix(vCol, vec3(1.0, 0.82, 0.45), 0.5 + 0.5 * sin(a * 2.0 + t)) * fall(0.5, 0.62, d) * smoothstep(0.26, 0.36, d) * (0.65 + 0.35 * sin(a * 9.0 - t * 2.0)); c *= 1.0 - ball(q, R * 0.95) * (q.y > 0.0 ? 0.55 : 1.0); }
       else { c += vCol * ball(q, R) + vec3(0.12 + 0.6 * vS.z) * ball(q, R * 0.62); float a = atan(q.y, q.x), n = mod(floor(a / 6.2832 * 10.0 + 0.5 + t * 0.12), 10.0); vec2 o = vec2(cos((n - t * 0.12) / 10.0 * 6.2832), sin((n - t * 0.12) / 10.0 * 6.2832)) * (0.36 + 0.05 * sin(t * 2.0 + n * 1.7)); c += vCol * ball(q - o, 0.05) * 0.9;
@@ -86,7 +86,7 @@ export function createSky(engine, base) {
         if (k > 2.5 && k < 3.5) { vec2 s = vec2(cos(t * 0.8), sin(t * 0.8)) * 0.36; c += vec3(1.0, 0.82, 0.45) * ball(q - s, 0.13) + vec3(0.5) * ball(q - s, 0.07); }
         if (k > 1.5 && k < 2.5) { float f = fract(t * 0.25), b = floor(t * 0.25) * 2.4; vec2 u = vec2(cos(b), sin(b)); float along = dot(q, u); c += vCol * fall(0.0, 0.05, abs(dot(q, vec2(-u.y, u.x)))) * step(0.0, along) * fall(0.2, 0.75, along) * max(0.0, 1.0 - f * 3.0); }
         if (k > 3.5 && k < 4.5) { vec2 u = vec2(cos(t * 1.6), sin(t * 1.6)); c += vCol * fall(0.0, 0.05, abs(dot(q, vec2(-u.y, u.x)))) * (1.0 - l) * 1.1; } }
-      gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }`), 3);
+      gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }`, { uDrop: { value: 0 } }), stars = points(starry, 3), image = points(cloth(starry.vertexShader, starry.fragmentShader, { uDrop: { value: -1 } }), -2); image.visible = false;
 
   // ---- what goes round a system: rings that say what it is (always there), planets, belts and orbits (only close)
   const round = `${PLACE} uniform float uScale, uTime, uClose, uReal, uNear; attribute vec4 aWay; attribute vec4 aHow; attribute vec3 aCol; varying vec4 vC;
@@ -115,7 +115,7 @@ export function createSky(engine, base) {
     for (const isl of gal.islands) for (const id of isl.gates) ring(id, 0.032, 20, 0.3, 0.036, 0.75, C['mood-amber']); // the Warden's gates
     for (const [p, B] of [[marks, M], [insides, I]]) fill(p, { position: [3, new Float32Array(B.c.length)], aWay: [4, B.w], aHow: [4, B.h], aCol: [3, B.c] });
     const st = [], col = []; for (const s of gal.systems) { st.push(s.id, KIND[s.star], (s.heart ? 2 : 1) * BIG[s.star] * (s.hall != null || s.own != null ? 0.75 : 1), (s.id * 0.618) % 1); col.push(...rgb(STAR_COLOUR[s.star])); }
-    fill(stars, { position: [3, new Float32Array(st.length / 4 * 3)], aStar: [4, st], aCol: [3, col] });
+    fill(stars, { position: [3, new Float32Array(st.length / 4 * 3)], aStar: [4, st], aCol: [3, col] }); image.geometry = stars.geometry;
   }
 
   let gal = null, shape = null, stood = '', looks = '', ways = '', lit = { region: null, lanes: new Set() };
@@ -133,7 +133,7 @@ export function createSky(engine, base) {
       const w = g.lanes.join('|'); if (w !== ways) { ways = w; layLanes(); }
     },
     light(what) { lit = { region: what.region ?? null, lanes: what.lanes ?? new Set() }; REGIONS.forEach((r, i) => { reg.uLit.value[i] = r.id === lit.region ? 1 : 0; }); layLanes(); },
-    style(real, near = [], close = 0) { flat.uReal.value = real; flat.uNear.value = real ? close : 0; const is = `${near.join()} ${close.toFixed(2)}`; if (is === stood) return; stood = is; const d = seat.image.data; for (let i = 2; i < d.length; i += 4) d[i] = 0; for (const id of near) d[id * 4 + 2] = close; seat.needsUpdate = true; },
+    style(real, near = [], close = 0, floor = -1) { flat.uReal.value = real; image.visible = real === 2; image.material.uniforms.uDrop.value = 2 * floor; flat.uNear.value = real ? close : 0; const is = `${near.join()} ${close.toFixed(2)}`; if (is === stood) return; stood = is; const d = seat.image.data; for (let i = 2; i < d.length; i += 4) d[i] = 0; for (const id of near) d[id * 4 + 2] = close; seat.needsUpdate = true; },
     draw(t, dist, still) { flat.uTime.value = still ? 3 : t; const c = Math.max(0, Math.min(1, (9 - dist) / 4)); flat.uClose.value = c; insides.visible = c > 0.01 && !flat.uReal.value; },
     size(px) { flat.uScale.value = px / (2 * Math.tan(engine.cam.fov * Math.PI / 360)) ; },
     get stats() { return { dots: [dust, lanes, stars, marks, insides].reduce((n, p) => n + (p.geometry.attributes.position?.count ?? 0), 0), lanes: gal?.lanes.length ?? 0, systems: gal?.systems.length ?? 0 }; },

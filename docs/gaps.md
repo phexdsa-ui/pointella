@@ -194,7 +194,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
-- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Painted styles: how smooth they are on a phone's graphics chip, whole and close.
+- The Galaxy designer ([galaxy-designer.md](galaxy-designer.md)) is not tried on a phone or a tablet: two fingers, dragging a system, a system off the shelf, the plan, Copy and Paste. Nor are its Realistic and Neon styles: how smooth they are on a phone's graphics chip, whole and close.
 
 ## Known failing or flaky checks
 
