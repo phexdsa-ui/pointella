@@ -12,6 +12,7 @@
 //   pv.code(text)         the new recovery code: shown until the page closes, the server does not know it any more
 //   pv.google(m)          the server's 'google' (docs/lms/google.md): { waiting } or { found: { name, no }, saved }
 //   pv.signed(code)       the app was opened again from the sign-in page, with its number; pv.arrived(): connected (again)
+//   players()             the other players of this phone, [{ id, name, no }]; onPlay(id) plays as one, onForget(id) takes one off
 //   onGoogle(ticket)      opens the sign-in page in the browser; false: it could not
 //   pv.take(m)            the server's 'people': { kept, friends, asks, sent, blocked, met, hide, said, done }
 //   pv.took(m)            its 'person': { who, person }
@@ -30,7 +31,7 @@ import { createEventList } from './event-list.js';
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
 const ago = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
 
-export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, doc = document }) {
+export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'people'; el.hidden = true;
   el.innerHTML = `<div class="pp-in pt-panel">
   <div class="pp-top"><i class="ti" data-ic="friend"></i><b class="pp-title">People</b><button class="pt-key pp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -65,13 +66,30 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   <div class="pp-pane pp-you">
     <p class="pp-off" hidden>This server keeps no players right now. Your game stays on this phone.</p>
     <div class="pp-kept" hidden>
-      <div class="pp-card"><b class="pp-name"></b><span class="pp-no"></span><button class="pt-key pp-copyme" data-ic="copy" title="Copy your name and number"><span>Copy</span></button></div>
-      <p class="pp-safe"></p>
-      <div class="pp-google" hidden>
-        <p class="pp-about pp-g-text"></p>
-        <div class="pp-row pp-g-type" hidden><input class="pp-g-code" maxlength="7" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" placeholder="123 456" aria-label="The number from the browser"><button class="pt-btn pp-g-ok">OK</button></div>
-        <button class="pt-btn primary pp-g-go"></button><button class="pt-btn pp-g-save" hidden>Make a recovery code first</button><button class="pt-btn pp-g-stay" hidden></button>
+      <div class="pp-self"><i class="pp-face"><i class="ti" data-ic="me"></i></i><b class="pp-name"></b><span class="pp-no"></span><span class="pp-safe"></span></div>
+      <div class="pp-others-here">
+        <h3 class="pp-h"></h3>
+        <div class="pp-list pp-players"></div>
+        <div class="pp-player pp-google" hidden><i class="ti" data-ic="plus"></i><span><b class="pp-g-name"></b><small class="pp-g-text"></small></span><button class="pt-key pp-g-go" title="Sign in with Google, in your browser"><span></span></button></div>
+        <button class="pt-key pp-g-num" data-ic="count" hidden><span>I have the number from the browser</span></button>
+        <button class="pt-key pp-to-more" data-ic="info" title="Recovery code, other phones, what is kept of you"><span>Codes, other phones, privacy</span></button>
       </div>
+    </div>
+  </div>
+  <div class="pp-pane pp-wait" hidden>
+    <b class="pp-lead"></b>
+    <p class="pp-about">When it says you are signed in, come back here. It shows a number? Type it:</p>
+    <label class="pp-num"><i></i><i></i><i></i><i></i><i></i><i></i><input class="pp-g-code" maxlength="7" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" aria-label="The number from the browser"></label>
+    <div class="pp-keys"><button class="pt-btn pp-w-stay"></button><button class="pt-btn pp-w-again">Open the browser again</button></div>
+  </div>
+  <div class="pp-pane pp-switch" hidden>
+    <b class="pp-lead"></b>
+    <div class="pp-two"><div class="pp-self pp-from"><i class="pp-face"><i class="ti" data-ic="me"></i></i><b></b><span class="pp-no"></span><span class="pp-safe"></span></div><i class="ti" data-ic="next"></i><div class="pp-self pp-into"><i class="pp-face"><i class="ti" data-ic="me"></i></i><b></b><span class="pp-no"></span></div></div>
+    <div class="pp-codebox" hidden><b class="pp-code"></b><button class="pt-key pp-copycode" data-ic="copy" title="Copy the code"><span>Copy</span></button></div>
+    <div class="pp-keys"><button class="pt-btn pp-g-stay"></button><button class="pt-btn pp-g-save" hidden>Make a recovery code first</button><button class="pt-btn primary pp-g-take"></button></div>
+  </div>
+  <div class="pp-pane pp-more" hidden>
+    <div class="pp-keys"><button class="pt-key pp-back-you" data-ic="back" title="Back"><span>Back</span></button><button class="pt-key pp-copyme" data-ic="copy" title="Copy your name and number"><span>Copy my name and number</span></button></div>
       <details class="pp-fold pp-f-code"><summary>Recovery code<small></small></summary>
         <p class="pp-about">Write it down. On a new phone it brings back your team, bank, Wing and looks. Whoever has the code can play as you.</p>
         <div class="pp-codebox" hidden><b class="pp-code"></b><button class="pt-key pp-copycode" data-ic="copy" title="Copy the code"><span>Copy</span></button></div>
@@ -87,10 +105,13 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
         <button class="pt-btn pp-g-off" hidden>Disconnect Google</button>
       </details>
       <details class="pp-fold pp-f-kept"><summary>What is kept of you</summary>
-        <p class="pp-about">On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, and your answers to events. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, and your answers to events. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
         <button class="pt-btn pp-erase">Delete my data</button>
       </details>
-    </div>
+      <details class="pp-fold pp-f-players"><summary>Players on this phone</summary>
+        <p class="pp-about">Whoever holds this phone can play as them. Forget one, and this phone needs its Google account or its recovery code again.</p>
+        <div class="pp-keys pp-forget"></div>
+      </details>
   </div>
   <p class="pp-say" role="status"></p></div>`;
   before.parentNode.insertBefore(el, before); dotIcons(el);
@@ -107,34 +128,47 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   function paint() {
     $('.pp-off').hidden = !me || me.kept; $('.pp-kept').hidden = !me?.kept;
     if (!me?.kept) return;
-    $('.pp-name').textContent = me.name; $('.pp-no').textContent = `#${me.no}`;
+    $('.pp-you .pp-name').textContent = me.name; $('.pp-you .pp-no').textContent = `#${me.no}`;
     $('.pp-new').textContent = me.code ? 'Make a new code' : 'Make a code';
     paintGoogle();
   }
   // ---------- Google (docs/lms/google.md) ----------
   const HANDED = 'lms.google', memory = () => { try { return doc.defaultView.localStorage; } catch { return null; } };
-  let ticket = '', found = null;   // ticket: of the sign-in under way; found: the Google account plays as somebody else, { name, no, saved }
-  let link = '', sent = false, shown = false;   // sent: a number went to the server, the next answer says how it went; link: the number that came back with the app's link; shown: the code part was opened for a server without Google
-  function paintGoogle() {
-    const G = me.google, typing = !!G && !found && (G.waiting || !!ticket), go = $('.pp-g-go'), safe = $('.pp-safe');
-    safe.dataset.safe = G?.linked ? 'google' : me.code ? 'code' : 'no';
-    safe.textContent = G?.linked ? 'Saved with Google. Sign in with the same account on any phone or browser, and you are this player there too.'
-      : me.code ? 'Saved with your recovery code.' : `Not saved yet. Lose this phone, and ${me.name} is gone.`;
-    $('.pp-f-code small').textContent = me.code ? 'You have one' : ''; $('.pp-g-off').hidden = !G?.linked;
-    if (!G && !shown) { shown = true; $('.pp-f-code').open = true; }
-    $('.pp-google').hidden = !G; if (!G) return;
-    const words = $('.pp-g-text'), stay = $('.pp-g-stay');
-    words.textContent = found?.neu ? `Nobody plays with this Google account yet. Start a new player with it? ${me.name} stays safe with the other one.`
-      : found ? `This Google account already plays as ${found.name} #${found.no}. Here you are ${me.name} #${me.no}.${found.saved || me.code ? '' : ` Without a recovery code nobody can play as ${me.name} again.`}`
-        : typing ? `${G.linked ? 'Pick your other Google account' : 'Sign in'} on the page in your browser, then come back here. Does it show a number? Type it:`
-          : 'One tap, and you are the same player on every phone. Played before? Sign in to come back.';
-    words.hidden = G.linked && !found && !typing; $('.pp-g-type').hidden = !typing;
-    go.textContent = found?.neu ? 'Start a new player' : found ? `Play as ${found.name}` : typing ? 'Start again' : G.linked ? 'Switch player' : 'Continue with Google';
-    go.classList.toggle('primary', !!found || (!typing && !G.linked));
-    $('.pp-g-save').hidden = !found || found.saved || me.code; stay.hidden = !found && !(typing && G.linked); stay.textContent = `Stay ${me.name}`;
+  let ticket = '', found = null, waits = false;   // ticket: of the sign-in under way; waits: its page is up; found: the Google account plays as somebody else, { name, no, saved }, or as nobody yet, { neu }
+  let link = '', sent = false;   // sent: a number went to the server, the next answer says how it went; link: the number that came back with the app's link
+  const safety = (box, words) => { const how = me.google?.linked ? 'google' : me.code ? 'code' : 'no'; box.dataset.safe = how; box.textContent = words ?? { google: 'Saved with Google', code: 'Saved with a recovery code', no: 'Only on this phone' }[how]; };
+  function player(p) {
+    const r = doc.createElement('div'), i = doc.createElement('i'), t = doc.createElement('span'), go = doc.createElement('button'); r.className = 'pp-player'; r.dataset.id = p.id; i.className = 'ti'; i.dataset.ic = 'me';
+    t.append(text('b', '', p.name), text('b', 'pp-no', ` #${p.no}`), text('small', '', 'Played on this phone')); go.type = 'button'; go.className = 'pt-key main'; go.title = `Play as ${p.name}`; go.append(text('span', '', 'Play')); go.addEventListener('click', () => onPlay(p.id));
+    r.append(i, t, go); dotIcons(r); return r;
   }
-  const typed = () => { const code = $('.pp-g-code').value.replace(/\D/g, ''); if (code.length !== 6) { say('The number has six digits'); return; } say(''); sendNumber(code); };
+  function paintGoogle() {
+    const G = me.google, here = players();
+    safety($('.pp-you .pp-safe')); $('.pp-you .pp-self').dataset.safe = $('.pp-you .pp-safe').dataset.safe;
+    $('.pp-f-code small').textContent = me.code ? 'You have one' : ''; $('.pp-g-off').hidden = !G?.linked;
+    $('.pp-h').textContent = G?.linked || here.length ? 'Switch player' : 'Keep your player'; $('.pp-h').hidden = !G && !here.length;
+    $('.pp-players').replaceChildren(...here.map(player)); $('.pp-f-players').hidden = !here.length;
+    $('.pp-forget').replaceChildren(...here.map((p) => key('takedown', `Forget ${p.name}`, `Forget ${p.name} #${p.no} on this phone`, () => twice(`forget ${p.id}`, `Without a Google account or a code nobody can play as ${p.name} again. Tap again to forget`, () => { onForget(p.id); paint(); }), 'danger')));
+    $('.pp-google').hidden = !G; $('.pp-g-num').hidden = !G?.waiting;
+    $('.pp-google').classList.toggle('first', !!G && !G.linked); $('.pp-g-go').classList.toggle('main', !!G && !G.linked);
+    $('.pp-g-name').textContent = G?.linked ? 'Another player' : 'Google';
+    $('.pp-g-text').textContent = G?.linked ? 'With another Google account' : 'The same player on every phone. Played before? Come back.';
+    $('.pp-g-go span').textContent = 'Sign in';
+    $('.pp-wait .pp-lead').textContent = G?.linked ? 'Pick your other Google account in the browser' : 'Sign in in your browser'; $('.pp-w-stay').textContent = G?.linked ? `Stay ${me.name}` : 'Not now';
+    if (!found) return;
+    const from = $('.pp-from'), into = $('.pp-into');
+    $('.pp-switch .pp-lead').textContent = found.neu ? 'Start a new player?' : `Switch to ${found.name}?`;
+    from.querySelector('b').textContent = me.name; from.querySelector('.pp-no').textContent = `#${me.no}`; safety(from.querySelector('.pp-safe'), G?.linked || me.code ? 'Stays safe' : 'Stays on this phone only');
+    into.querySelector('b').textContent = found.neu ? 'New player' : found.name; into.querySelector('.pp-no').textContent = found.neu ? 'with this Google account' : `#${found.no}`;
+    $('.pp-g-take').textContent = found.neu ? 'Start a new player' : `Play as ${found.name}`; $('.pp-g-stay').textContent = `Stay ${me.name}`; $('.pp-g-save').hidden = found.saved || me.code;
+  }
+  // which page the sign-in is on: the number, the question, or none (Phex: the key to switch "was there at start but not after")
+  const step = () => { const p = found ? 'switch' : waits ? 'wait' : 'you'; if (el.hidden) api.open('you'); if ($(`.pp-${p}`).hidden) show(p); };
+  const digits = () => $('.pp-g-code').value.replace(/\D/g, '').slice(0, 6);
+  function boxes() { const d = digits(); [...el.querySelectorAll('.pp-num i')].forEach((b, n) => { b.textContent = d[n] ?? ''; b.classList.toggle('now', n === d.length); }); }
+  const typed = () => { if (digits().length !== 6) { say('The number has six digits'); return; } say(''); sendNumber(digits()); };
   function sendNumber(code) { sent = true; ask({ t: 'google', do: 'code', code }); }
+  function done() { ticket = ''; found = null; waits = false; $('.pp-g-code').value = ''; boxes(); }
   // in a browser the sign-in page leaves the number where only this site can read it: nobody has to type
   function handed() {
     let x = null; try { x = JSON.parse(memory()?.getItem(HANDED) ?? 'null'); } catch { /* not ours */ }
@@ -142,17 +176,22 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     memory().removeItem(HANDED); sendNumber(x.code);
   }
   doc.defaultView.addEventListener('storage', (e) => { if (e.key === HANDED) handed(); });
-  $('.pp-g-go').addEventListener('click', () => {
-    if (found) { ticket = ''; ask({ t: 'google', do: 'take' }); return; }
+  function begin() {
     const t = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
     if (ask({ t: 'google', do: 'start', ticket: t }) === false) return;
-    ticket = t; me.google.waiting = false; $('.pp-g-code').value = ''; say(onGoogle(t) === false ? 'The browser did not open: allow new windows for this page' : ''); paintGoogle();
-  });
+    done(); ticket = t; waits = true; me.google.waiting = false; paintGoogle(); step(); say(onGoogle(t) === false ? 'The browser did not open: allow new windows for this page' : '');
+  }
+  const stay = () => { done(); me.google.waiting = false; paintGoogle(); step(); };
+  $('.pp-g-go').addEventListener('click', begin); $('.pp-w-again').addEventListener('click', begin);
+  $('.pp-g-num').addEventListener('click', () => { waits = true; step(); $('.pp-g-code').focus(); });
+  $('.pp-g-take').addEventListener('click', () => { ticket = ''; ask({ t: 'google', do: 'take' }); });
+  $('.pp-g-stay').addEventListener('click', stay); $('.pp-w-stay').addEventListener('click', stay);
+  $('.pp-to-more').addEventListener('click', () => { if (!me?.google && !me?.code) $('.pp-f-code').open = true; show('more'); });
+  $('.pp-back-you').addEventListener('click', () => show('you'));
   $('.pp-g-off').addEventListener('click', () => twice('g-off', me.code ? 'Your Google account will not open this player any more. Tap again to disconnect' : 'You have no recovery code: without Google only this phone can play as you. Tap again to disconnect', () => ask({ t: 'google', do: 'off' })));
-  $('.pp-g-ok').addEventListener('click', typed);
+  $('.pp-g-code').addEventListener('input', () => { boxes(); if (digits().length === 6) typed(); });
   $('.pp-g-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') typed(); });
   $('.pp-g-save').addEventListener('click', () => ask({ t: 'code' }));
-  $('.pp-g-stay').addEventListener('click', () => { found = null; ticket = ''; me.google.waiting = false; say(''); paintGoogle(); });
   $('.pp-others').addEventListener('click', () => twice('others', 'Tap again to sign out every other phone and browser', () => ask({ t: 'others' })));
   // ---------- mail ----------
   let post = { list: [], unread: 0, only: false }, letter = null, draft = null;   // letter: the n of the mail shown; draft: { who, name, re, wing }
@@ -257,13 +296,14 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   }
   const dates = createEventList({ list: $('.pp-events'), form: $('.pp-new-event'), ask, say, twice, key, text, pills, friends: () => state.friends, here, doc,
     onAerie: () => { api.close(); onAerie(); }, onPerson: (who, name) => api.person(who, name), onForm: (on) => show(on ? 'new-event' : 'events') });
-  const SUB = ['one', 'letter', 'new-mail', 'new-event'];   // pages under a tab
+  const SUB = ['one', 'letter', 'new-mail', 'new-event', 'more', 'wait', 'switch'], MINE = ['more', 'wait', 'switch'];   // pages under a tab
   function show(t) {
     if (!SUB.includes(t)) { tab = t; one = null; letter = null; }
     sure = ''; say('');
     for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const p of ['mail', 'events', 'you', 'friends', 'blocked', ...SUB]) $(`.pp-${p}`).hidden = p !== t;
-    if (SUB.includes(t) && t !== 'one') { const b = el.querySelector(`[data-tab="${t === 'new-event' ? 'events' : 'mail'}"]`); b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
+    $('.pp-in').classList.toggle('step', t === 'wait' || t === 'switch');
+    if (SUB.includes(t) && t !== 'one') { const b = el.querySelector(`[data-tab="${MINE.includes(t) ? 'you' : t === 'new-event' ? 'events' : 'mail'}"]`); b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
     if (!kept && t !== 'you') show('you');
   }
   for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) b.addEventListener('click', () => { show(b.dataset.tab); if (b.dataset.tab !== 'you') ask({ t: { mail: 'mail', events: 'calendar' }[b.dataset.tab] ?? 'people' }); });
@@ -273,7 +313,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   $('.pp-hide input').addEventListener('change', (e) => ask({ t: 'people', do: 'hide', on: e.target.checked }));
   $('.pp-close').addEventListener('click', () => api.close());
   $('.pp-copyme').addEventListener('click', () => onCopy(`${me.name} #${me.no}`));
-  $('.pp-copycode').addEventListener('click', () => onCopy($('.pp-code').textContent));
+  for (const b of el.querySelectorAll('.pp-copycode')) b.addEventListener('click', () => onCopy($('.pp-code').textContent));
   $('.pp-new').addEventListener('click', () => { if (me.code) twice('new', 'Your old code stops working. Tap again for a new one', () => ask({ t: 'code' })); else ask({ t: 'code' }); });
   const use = () => {
     const code = $('.pp-in-code').value.trim();
@@ -299,9 +339,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     me(m) {
       const joined = !!m.google?.linked && !!me?.google && !me.google.linked;
       const same = sent && !joined && !!m.google?.linked && !m.google.waiting;   // switching, with the account this player has
-      me = m; kept = !!m.kept; if (joined || same) { found = null; ticket = ''; } sent = false; paint();
-      if (same && !el.hidden) say(`That is ${m.name}'s own Google account: pick another one to switch`);
-      if (joined && !el.hidden) { sure = ''; say(`Done: ${m.name} is safe`); }
+      me = m; kept = !!m.kept; if (joined || same) done(); sent = false; paint();
+      if (joined || same) { step(); say(joined ? `Done: ${m.name} is saved with Google` : `That is ${m.name}'s own Google account: pick another one to switch`); }
       if (link && m.google) { const code = link; link = ''; if (m.google.waiting) sendNumber(code); }
     },
     // back from the browser with the number (the app's link): sent as soon as the server knows us again
@@ -309,7 +348,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     arrived() { if (link) ask({ t: 'me' }); },
     google(m) {
       if (m.found !== undefined) { sent = false; found = { ...(m.found ?? { neu: true }), saved: m.saved }; } else if (me?.google) { me.google.waiting = true; handed(); }
-      say(''); if (me?.kept) paintGoogle();
+      say(''); if (me?.kept) { paintGoogle(); if (found) step(); }
     },
     take(m) {
       kept = m.kept !== false; if (!kept) { if (!el.hidden) show('you'); return; }
@@ -323,12 +362,12 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     },
     took(m) { if (one?.who !== m.who) return; one.p = m.person; one.gone = !m.person; drawOne(); },
     person(who, name = '') { if (el.hidden) api.open('friends'); one = { who, name, p: null }; $('.pp-one').replaceChildren(); drawOne(); show('one'); ask({ t: 'people', do: 'look', who }); },
-    code(text) { $('.pp-code').textContent = text; $('.pp-codebox').hidden = false; $('.pp-f-code').open = true; me = { ...me, code: true }; paint(); say(''); },
+    code(text) { for (const b of el.querySelectorAll('.pp-code')) b.textContent = text; for (const b of el.querySelectorAll('.pp-codebox')) b.hidden = false; $('.pp-f-code').open = true; me = { ...me, code: true }; paint(); say(''); },
     open(t = 'mail') {
       el.hidden = false; show(t); paint(); lists(); mails(); ask({ t: 'me' }); ask({ t: 'people' }); ask({ t: 'mail' }); ask({ t: 'calendar' });
       clearInterval(timer); clearInterval(clock); clock = setInterval(dates.tick, 1000); timer = setInterval(() => { if (tab === 'friends' || one) ask({ t: 'people' }); }, EVERY_MS);
     },
-    close() { el.hidden = true; clearInterval(timer); clearInterval(clock); one = null; letter = null; $('.pp-code').textContent = ''; $('.pp-codebox').hidden = true; $('.pp-in-code').value = ''; found = null; $('.pp-g-code').value = ''; },
+    close() { el.hidden = true; clearInterval(timer); clearInterval(clock); one = null; letter = null; for (const b of el.querySelectorAll('.pp-code')) b.textContent = ''; for (const b of el.querySelectorAll('.pp-codebox')) b.hidden = true; $('.pp-in-code').value = ''; found = null; waits = false; $('.pp-g-code').value = ''; boxes(); },
   };
   return api;
 }

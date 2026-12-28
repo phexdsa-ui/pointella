@@ -22,7 +22,7 @@ import { createLobby } from '../server/lms/match.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const restore = keepStorage(), KEY = 'lms.token.game.test';
-const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test', 'lms.google', 'lms.name']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test', 'lms.google', 'lms.name', 'lms.players.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
 forget();
 const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
 const google = { client: 'test-client', verify: async (credential, nonce) => { const [sub, n] = credential.split('|'); return n === nonce ? sub : null; } };
@@ -73,15 +73,17 @@ async function openSign(as, apart = false) {   // apart: another browser than th
   return { address, setup };
 }
 const code = async () => { await tap(s$('g')); await until(() => vis(s$('done')), 5000); return s$('number').textContent; };
+const type = (v) => { q('.pp-g-code').value = v; q('.pp-g-code').dispatchEvent(new w.Event('input')); };
+const onScreen = (s) => { const r = q(s).getBoundingClientRect(); return vis(q(s)) && r.top >= 0 && r.bottom <= w.innerHeight; };
 const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button, #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
 try {
   section('an older app: the browser opens, the number is typed');
   await openGame(true, false);
   check('the start screen asks to sign in', pillWas === 'Sign in' && !pill().classList.contains('safe'), pillWas);
-  check('the page says the player is not saved yet', safe() === 'no' && /Not saved yet/.test(q('.pp-safe').textContent), q('.pp-safe').textContent);
-  check('the rest is folded away', !vis(q('.pp-new')) && !vis(q('.pp-in-code')) && !vis(q('.pp-others')) && !vis(q('.pp-erase')) && vis(q('.pp-f-code summary')));
+  check('the page says the player is not saved yet', safe() === 'no' && /Only on this phone/.test(q('.pp-safe').textContent), q('.pp-safe').textContent);
+  check('the rest is folded away', !vis(q('.pp-new')) && !vis(q('.pp-in-code')) && !vis(q('.pp-others')) && !vis(q('.pp-erase')) && vis(q('.pp-to-more')));
   const ann = w.localStorage.getItem(KEY), name = `${q('.pp-name').textContent} ${q('.pp-no').textContent}`;
-  check('Google stands on the You page', vis(q('.pp-g-go')) && q('.pp-g-go').textContent === 'Continue with Google' && !vis(q('.pp-g-code')));
+  check('Google stands on the You page', vis(q('.pp-g-go')) && q('.pp-g-go').textContent === 'Sign in' && q('.pp-g-go').classList.contains('main') && !vis(q('.pp-g-code')));
   await tap(q('.pp-g-go'));
   check('the released page opens in the phone\'s browser, with a ticket', opened.length === 1 && /^https:\/\/phexdsa-ui\.github\.io\/pointella\/lms\/games\/lms-signin\.html#[0-9a-f]{32}$/.test(opened[0]), opened[0]);
   check('the game waits for the number', vis(q('.pp-g-code')));
@@ -93,15 +95,16 @@ try {
   check('a number of six digits', /^\d{3} \d{3}$/.test(first), first);
   check('the page says it worked, and to type it', vis(s$('ok')) && !vis(s$('back')) && await until(() => vis(s$('number')), 6000));
   check('the game was not told it', safe() === 'no' && vis(q('.pp-g-code')));
-  q('.pp-g-code').value = '12'; await tap(q('.pp-g-ok'));
+  type('12'); q('.pp-g-code').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter' }));
   check('too short is told at once', /six digits/.test(q('.pp-say').textContent));
-  q('.pp-g-code').value = first === '000 000' ? '000001' : '000000'; await tap(q('.pp-g-ok'));
+  type(first === '000 000' ? '000001' : '000000');
+  check('the digits stand in their boxes', [...d.querySelectorAll('#people .pp-num i')].map((b) => b.textContent).join('') === q('.pp-g-code').value);
   check('a wrong number is told', await until(() => /not right/.test(q('.pp-say').textContent), 3000), `${q('.pp-g-code').value} ${q('.pp-say').textContent}`);
-  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { game.style.width = `${W}px`; game.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { game.style.width = `${W}px`; game.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); check(`${W}x${H}: the keys of the page are on the screen`, onScreen('.pp-w-stay') && onScreen('.pp-num') && [...d.querySelectorAll('#people .pp-num i')].every((b) => b.getBoundingClientRect().left >= 10 && b.getBoundingClientRect().right <= w.innerWidth - 10)); }
   game.style.width = ''; game.style.height = '';
-  q('.pp-g-code').value = first; await tap(q('.pp-g-ok'));
-  check('the right one connects', await until(() => safe() === 'google' && q('.pp-g-go').textContent === 'Switch player' && !vis(q('.pp-g-text')), 3000), q('.pp-safe').textContent);
-  check('and says it is done', /is safe/.test(q('.pp-say').textContent), q('.pp-say').textContent);
+  type(first);
+  check('the right one connects', await until(() => safe() === 'google' && vis(q('.pp-g-go')) && q('.pp-h').textContent === 'Switch player', 3000), q('.pp-safe').textContent);
+  check('and says it is done', /is saved with Google/.test(q('.pp-say').textContent), q('.pp-say').textContent);
   check('the start screen shows the name, with its dot', pill().classList.contains('safe') && name.startsWith(pill().textContent.trim()), pill().textContent);
   check('the same player as before', w.localStorage.getItem(KEY) === ann);
 
@@ -113,49 +116,75 @@ try {
   await tap(q('.pp-g-go'));
   check('the page beside the game opens', opened.length === 1 && new URL(opened[0]).origin === location.origin && /\/games\/lms-signin\.html#[0-9a-f]{32}$/.test(opened[0]), opened[0]);
   await openSign('111'); await code();
-  check('the game says whose Google account it is', await until(() => q('.pp-g-text').textContent.includes(`already plays as ${name}`), 5000), q('.pp-g-text').textContent);
-  check('and that the guest is not saved', /Without a recovery code/.test(q('.pp-g-text').textContent) && vis(q('.pp-g-save')) && vis(q('.pp-g-stay')));
+  check('the game says whose Google account it is', await until(() => vis(q('.pp-into')) && `${q('.pp-into b').textContent} ${q('.pp-into .pp-no').textContent}` === name, 5000), q('.pp-into').textContent);
+  check('and that the guest is not saved', /this phone only/.test(q('.pp-from').textContent) && vis(q('.pp-g-save')) && vis(q('.pp-g-stay')));
   check('the page in the browser is done, no number to type', await until(() => /can be closed/.test(s$('next').textContent), 5000) && !vis(s$('number')), s$('next').textContent);
   check('nothing changed yet', w.localStorage.getItem(KEY) === pip);
   await tap(q('.pp-g-save'));
-  check('a recovery code for the guest, the warning goes', await until(() => vis(q('.pp-code')) && !vis(q('.pp-g-save')) && !/Without a recovery code/.test(q('.pp-g-text').textContent), 3000));
-  await tap(q('.pp-g-go'));
+  check('a recovery code for the guest, the warning goes', await until(() => vis(q('.pp-switch .pp-code')) && !vis(q('.pp-g-save')) && /Stays safe/.test(q('.pp-from').textContent), 3000));
+  for (const [W, H] of [[320, 560], [780, 340]]) { game.style.width = `${W}px`; game.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits here too, on the screen`, fits() && onScreen('.pp-g-take') && onScreen('.pp-g-stay')); }
+  game.style.width = ''; game.style.height = '';
+  await tap(q('.pp-g-take'));
   check('then this phone is the same player', await until(() => w.localStorage.getItem(KEY) === ann && !L.peopleView.isOpen, 5000));
   check('nothing is left lying about', localStorage.getItem('lms.google') === null);
 
   section('switch player');
+  const row = (id) => [...d.querySelectorAll('#people .pp-player[data-id]')].find((x) => x.textContent.includes(id));
   const sw = async (as) => { opened = []; await tap(q('.pp-g-go')); await openSign(as); await code(); };
   await tap(pill()); await until(() => safe() === 'google', 5000);
   await sw('111');
-  check('the same account again: it says so', await until(() => /own Google account/.test(q('.pp-say').textContent), 5000) && q('.pp-g-go').textContent === 'Switch player', q('.pp-say').textContent);
+  check('the same account again: it says so', await until(() => /own Google account/.test(q('.pp-say').textContent), 5000) && vis(q('.pp-g-go')), q('.pp-say').textContent);
   opened = []; await tap(q('.pp-g-go'));
-  check('waiting for the other account, with a way to stay', vis(q('.pp-g-stay')) && /other Google account/.test(q('.pp-g-text').textContent));
-  await tap(q('.pp-g-stay')); check('stayed', q('.pp-g-go').textContent === 'Switch player' && !vis(q('.pp-g-code')));
+  check('waiting for the other account, with a way to stay', onScreen('.pp-w-stay') && /other Google account/.test(q('.pp-wait .pp-lead').textContent));
+  await tap(q('.pp-w-stay')); check('stayed', vis(q('.pp-g-go')) && !vis(q('.pp-g-code')));
+  await tap(q('.pp-g-go')); await tap(q('.pp-close')); await tap(pill());
+  check('closed while it waited: the key to switch is there again', await until(() => vis(q('.pp-g-go')) && !vis(q('.pp-g-code')), 3000));
+  await openSign('444', true); await code(); await until(() => vis(q('.pp-g-num')), 3000);
+  check('also when the browser has a number by now, with a key to type it', vis(q('.pp-g-go')) && vis(q('.pp-g-num')) && !vis(q('.pp-g-code')));
+  await tap(q('.pp-g-num')); check('which opens the boxes', vis(q('.pp-num'))); await tap(q('.pp-w-stay'));
   await sw('444');
-  check('an account without a player offers a new one', await until(() => q('.pp-g-go').textContent === 'Start a new player', 5000) && /stays safe/.test(q('.pp-g-text').textContent) && !vis(q('.pp-g-save')), q('.pp-g-text').textContent);
+  check('an account without a player offers a new one', await until(() => vis(q('.pp-g-take')) && q('.pp-g-take').textContent === 'Start a new player', 5000) && /Stays safe/.test(q('.pp-from').textContent) && !vis(q('.pp-g-save')), q('.pp-switch').textContent);
   check('nobody switched yet', w.localStorage.getItem(KEY) === ann);
-  await tap(q('.pp-g-go')); await until(() => w.localStorage.getItem(KEY) !== ann && !L.peopleView.isOpen, 5000);
+  await tap(q('.pp-g-take')); await until(() => w.localStorage.getItem(KEY) !== ann && !L.peopleView.isOpen, 5000);
   const second = w.localStorage.getItem(KEY); await tap(pill());
   check('a new player, safe from the start', second !== ann && await until(() => safe() === 'google' && `${q('.pp-name').textContent} ${q('.pp-no').textContent}` !== name, 5000), q('.pp-no').textContent);
   await sw('111');
-  check('and back: it says who', await until(() => q('.pp-g-go').textContent === `Play as ${name.split(' #')[0]}`, 5000), q('.pp-g-go').textContent);
-  await tap(q('.pp-g-go'));
-  check('the first player again', await until(() => w.localStorage.getItem(KEY) === ann && !L.peopleView.isOpen, 5000));
+  check('and back by Google: it says who', await until(() => vis(q('.pp-g-take')) && q('.pp-g-take').textContent === `Play as ${name.split(' #')[0]}`, 5000), q('.pp-g-take').textContent);
+  await tap(q('.pp-g-stay')); check('or stay', vis(q('.pp-g-go')) && w.localStorage.getItem(KEY) === second);
+
+  section('one tap between the players of this phone');
+  const annNo = name.split(' ').at(-1);
+  check('the first player is on the list, this one is not', vis(row(annNo)) && !row(q('.pp-you .pp-no').textContent));
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { game.style.width = `${W}px`; game.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); check(`${W}x${H}: the players to switch to are on the screen`, onScreen('.pp-player[data-id] .pt-key')); }
+  game.style.width = ''; game.style.height = '';
+  await tap(row(annNo).querySelector('.pt-key'));
+  check('a tap, and it is the first player, no browser', await until(() => w.localStorage.getItem(KEY) === ann && !L.peopleView.isOpen, 5000) && opened.length === 1);
+  await tap(pill()); await until(() => safe() === 'google' && row('#'), 5000);
+  const ids = JSON.parse(localStorage.getItem('lms.players.game.test')), gone = ids.list.find((p) => p.token === second);
+  check('the page never holds a key', !d.getElementById('people').innerHTML.includes(second));
+  lobby.people?.erase(second); ids.list.find((p) => p.token === second).token = 'e'.repeat(32); localStorage.setItem('lms.players.game.test', JSON.stringify(ids));
+  await tap(row(`#${gone.no}`).querySelector('.pt-key'));
+  check('a player whose key opens nothing any more: back to this one', await until(() => w.localStorage.getItem(KEY) === ann && !JSON.parse(localStorage.getItem('lms.players.game.test')).want && !JSON.parse(localStorage.getItem('lms.players.game.test')).list.some((p) => p.id === gone.id), 6000));
+  await until(() => vis(pill()), 3000); await tap(pill()); await until(() => safe() === 'google', 5000); await tap(q('.pp-to-more')); await tap(q('.pp-f-players summary'));
+  const rest = d.querySelectorAll('#people .pp-forget .pt-key').length;
+  await tap(q('.pp-forget .pt-key')); await tap(q('.pp-forget .pt-key'));
+  check('two taps forget one', rest > 0 && d.querySelectorAll('#people .pp-forget .pt-key').length === rest - 1, String(rest));
+  await tap(q('.pp-close'));
 
   section('sign out my other phones, and disconnect');
-  await tap(pill()); await until(() => vis(q('.pp-f-phones summary')), 5000);
+  await tap(pill()); await until(() => vis(q('.pp-to-more')), 5000);
   check('still connected', await until(() => safe() === 'google', 3000));
-  await tap(q('.pp-f-phones summary')); await until(() => vis(q('.pp-others')) && vis(q('.pp-g-off')), 2000);
+  await tap(q('.pp-to-more')); await tap(q('.pp-f-phones summary')); await until(() => vis(q('.pp-others')) && vis(q('.pp-g-off')), 2000);
   await tap(q('.pp-others')); await wait(80);
   check('it asks for a second tap', w.localStorage.getItem(KEY) === ann && /Tap again/.test(q('.pp-say').textContent));
   await tap(q('.pp-others'));
   check('this phone has a new key', await until(() => w.localStorage.getItem(KEY) !== ann && !L.peopleView.isOpen, 5000) && w.localStorage.getItem(`${KEY}.next`) === null);
   await tap(pill());
   check('and is the same player', await until(() => `${q('.pp-name').textContent} ${q('.pp-no').textContent}` === name && safe() === 'google', 5000));
-  await tap(q('.pp-g-off')); await wait(80);
+  await tap(q('.pp-to-more')); await tap(q('.pp-g-off')); await wait(80);
   check('disconnecting asks too, and says there is no code', safe() === 'google' && /no recovery code/.test(q('.pp-say').textContent), q('.pp-say').textContent);
   await tap(q('.pp-g-off'));
-  check('then it is off', await until(() => safe() === 'no' && !vis(q('.pp-g-off')) && q('.pp-g-go').textContent === 'Continue with Google', 3000));
+  check('then it is off', await until(() => safe() === 'no' && !vis(q('.pp-g-off')) && q('.pp-g-go').classList.contains('main'), 3000));
 
   section('the app: Back to the game brings the number along');
   forget(); opened = []; await openGame(true); await tap(q('.pp-g-go'));
@@ -181,7 +210,8 @@ try {
   forget(); lobby = createLobby({ seed: () => 5, disk: mapDisk() });
   await openGame();
   check('switched off: the start screen says Player', pillWas === 'Player', pillWas);
-  check('switched off: no Google on the page, the recovery code stays', !vis(q('.pp-google')) && vis(q('.pp-new')));
+  check('switched off: no Google on the page, the recovery code stays', !vis(q('.pp-google')) && vis(q('.pp-to-more')));
+  await tap(q('.pp-to-more')); check('and is open at once', vis(q('.pp-new')));
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 clearInterval(clock); game?.remove(); sign?.remove(); restore();
 t.done();

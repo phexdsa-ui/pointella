@@ -178,7 +178,7 @@ test('the welcome says who you are to the server, for the start screen', async (
   const lobby = createLobby({ seed: () => 5, disk: await openDisk(':memory:'), google: { client: CLIENT, verify } }), a = phone(lobby);
   assert.deepEqual([a.last('welcome').who, a.last('welcome').google], [null, true], 'a visitor is not written down');
   a.say({ t: 'me' }); const me = a.last('me'); a.close();
-  assert.deepEqual(phone(lobby, { token: a.token }).last('welcome').who, { name: me.name, no: me.no, code: false, google: false });
+  assert.deepEqual(phone(lobby, { token: a.token }).last('welcome').who, { id: me.id, name: me.name, no: me.no, code: false, google: false });
 });
 
 test('switching players: to the other account\'s player and back, or a new one with an account nobody plays with', async () => {
