@@ -158,6 +158,8 @@ test('a new server is set up at once, and a second look changes nothing', () => 
   assert.equal(d.channel('general').parent_id, d.channel('Hangout').id);
   assert.equal(d.channel('rules').parent_id, d.channel('Start here').id);
   assert.equal(d.guild.system_channel_id, '401');
+  const icon = Buffer.from(d.guild.icon.match(/^data:image\/png;base64,(.+)$/)[1], 'base64');
+  assert.deepEqual([icon.toString('latin1', 1, 4), icon.readUInt32BE(16), icon.readUInt32BE(20)], ['PNG', 512, 512]);
   assert.equal(BigInt(d.roles[0].permissions) & bits(['MENTION_EVERYONE']), 0n);
 
   const lock = (name, who) => d.channel(name).permission_overwrites.find((o) => o.id === who);
@@ -185,6 +187,7 @@ test('what was changed or deleted by hand comes back, what is not in the layout 
   await ready(status);
   d.channels.push({ id: '777', type: 0, name: 'phex-only', topic: 'mine', permission_overwrites: [] });
   d.channel('ideas').name = 'idea-box';
+  d.guild.icon = 'by hand';
   d.channel('rules').permission_overwrites = [{ id: '5', type: 0, allow: '1024', deny: '0' }];
   d.channels.splice(d.channels.indexOf(d.channel('bugs')), 1);
   d.messages[d.channel('rules').id] = [];
@@ -194,6 +197,7 @@ test('what was changed or deleted by hand comes back, what is not in the layout 
   assert.equal(d.posts('rules').length, 1);
   assert.ok(d.posts('welcome')[0].embeds[0].description.includes(`<#${d.channel('bugs').id}>`), 'links follow the new channel');
   assert.equal(d.channel('phex-only').topic, 'mine');
+  assert.equal(d.guild.icon, 'by hand', 'a picture set by hand stays');
   assert.ok(!d.calls.some((c) => c.startsWith('DELETE')));
 }));
 

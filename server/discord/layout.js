@@ -16,6 +16,8 @@ export const LAYOUT = {
     default_message_notifications: 1, // only mentions ring
   },
 
+  icon: './icon.png', // 512 x 512
+
   // what nobody but Phex may do, though Discord lets everyone at first
   everyoneNever: ['MENTION_EVERYONE'],
 
