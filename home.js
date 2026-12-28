@@ -58,36 +58,43 @@ export const FEATURED = [
     section: 'resources', kind: 'page', title: 'Character designer',
     about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.',
     file: 'games/designer.html', card: 'thumbs/designer.jpg',
+    apks: [{ label: 'Character designer app', release: 'character-designer', asset: 'pointella-character-designer.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Ship designer',
     about: 'Build a ship from parts that snap together, shape and paint it, then fly it and let it fight.',
     file: 'games/ship-designer.html', card: 'thumbs/ship-designer.jpg',
+    apks: [{ label: 'Ship designer app', release: 'ship-designer', asset: 'pointella-ship-designer.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Galaxy designer',
     about: 'Shape the galaxy of Last Man Standing: move systems, grow new arms, fill the void, write their stories. In dots, realistic, neon or as a tactical map.',
     file: 'games/galaxy-designer.html', card: 'thumbs/galaxy-designer.jpg',
+    apks: [{ label: 'Galaxy designer app', release: 'galaxy-designer', asset: 'pointella-galaxy-designer.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Interior designer',
     about: 'Furnish a station: five rooms in 3D, 23 things to place, turn and paint, and what opens at each level.',
     file: 'games/interior-designer.html', card: 'thumbs/interior-designer.jpg',
+    apks: [{ label: 'Interior designer app', release: 'interior-designer', asset: 'pointella-interior-designer.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'System designer',
     about: 'Open a star system of Last Man Standing, move its planets, put in moons, mines and monsters, and give it a story.',
     file: 'games/system-designer.html', card: 'thumbs/system-designer.jpg',
+    apks: [{ label: 'System designer app', release: 'system-designer', asset: 'pointella-system-designer.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Face tool',
     about: 'Drag a character\'s eyes, lips and chin into place, set how strong each mood is, and hear it talk.',
     file: 'games/face.html', card: 'thumbs/face-tool.jpg',
+    apks: [{ label: 'Face tool app', release: 'face-tool', asset: 'pointella-face-tool.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Lip tool',
     about: 'Play a character\'s line, find the sound where the mouth looks wrong, and fix its shape by hand.',
     file: 'games/lips.html', card: 'thumbs/lip-tool.jpg',
+    apks: [{ label: 'Lip tool app', release: 'lip-tool', asset: 'pointella-lip-tool.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Nothing personal',
@@ -103,6 +110,7 @@ export const FEATURED = [
     section: 'resources', kind: 'page', title: 'Scene editor',
     about: 'Write what two people say, pick who they are, their moods and the ships behind them, and play it.',
     file: 'games/scene-editor.html', card: 'thumbs/scene-editor.jpg',
+    apks: [{ label: 'Scene editor app', release: 'scene-editor', asset: 'pointella-scene-editor.apk' }],
   },
   {
     section: 'resources', kind: 'page', title: 'Staged fight',
@@ -255,6 +263,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   { date: '2026-12-28', title: 'Pre-Alpha: everything is changing', pic: 'thumbs/lms-logo.jpg', text: 'Where Last Man Standing stands, in Phex\'s own words: rapid development, no overall concept yet, the goal, and what it means if money ever comes into it. Ideas and testers are welcome.', page: 'games/lms.html?news' },
+  { date: '2026-12-28', title: 'Every tool is an app', pic: 'thumbs/ship-designer.jpg', text: 'The Ship, Character, Galaxy, System and Interior designer, the Scene editor, the Face tool and the Lip tool are Android apps of their own now. Get them under Resources; what you save lands in your downloads.' },
   { date: '2026-12-28', title: 'A station that grows', pic: 'thumbs/interior-levels.jpg', text: 'Slide through 15 levels in the Interior designer: from a bare grey hull to gold, with rooms that open one by one and a shield that builds itself cell by cell.', page: 'games/interior-designer.html' },
   { date: '2026-12-28', title: 'Nothing personal, the intro', pic: 'thumbs/intro.jpg', text: 'How the pirates\' story begins, played live: your station, the break-in, crew against pirates hand to hand, and the star core is gone. Turn the sound on.', page: 'games/intro.html' },
   { date: '2026-12-28', title: 'The pirates, live', pic: 'thumbs/pirates.jpg', text: 'A shot from the pirates\' storyboard drawn live: Grimm close up, Echo and Viktor soft behind him, lamps, haze and film light. Tap Talk to hear him, Blender to compare.', page: 'games/pirates.html' },

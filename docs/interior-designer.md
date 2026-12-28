@@ -77,7 +77,8 @@ down too. Jade is not there yet (he is dots, with no small model), and the space
 - **Nobody walks through anybody**: a walk is planned whole, with its times, against everyone else's, and only taken if nobody is met on it.
 - A thing put where someone stands: they step aside.
 - Walking goes by the metres walked, so the feet do not slide. On a seat the hips lie on the cushion (`src/station/people.js`).
-- They come one after the other once the rooms are there, about 13 MB the first time. `?crew=0` in the address leaves them out.
+- They come one after the other once the rooms are there, about 13 MB the first time, each put together in pieces of 6 ms a frame so the
+  picture keeps moving ([engine.md](engine.md), "Loading while it runs"). `?crew=0` in the address leaves them out.
 
 ## How it is made
 

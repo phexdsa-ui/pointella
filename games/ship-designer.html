@@ -66,6 +66,7 @@ import { createSurroundings } from '../src/engine/surroundings.js';
 import { light } from '../src/engine/lights.js';
 import { squeeze } from '../src/engine/squeeze.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 import { cardLine, createColours, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 import { dotIcon } from '../games/lms/icons.js';
 
@@ -425,6 +426,7 @@ engine.start();
     show(state.id); await step(1, 'Ready'); $('load').hidden = true; state.ready = true; if (state.tab !== 'build') setTab(state.tab); showAll(); if (q.has('fly') && state.tab === 'test') TRY.fly(); else tip();
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not load the ship's texture: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>

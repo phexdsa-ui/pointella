@@ -14,6 +14,7 @@
 #view { cursor: grab; }
 #say, #tip span { background: color-mix(in srgb, var(--night-800) 78%, transparent); border-radius: 12px; padding: 4px 12px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 #say:empty, #tip span:empty { display: none; }
+html.in-app #upd { top: calc(max(8px, var(--in-t)) + 96px); } @media (orientation: landscape) and (max-height: 560px) { html.in-app #upd { top: calc(max(8px, var(--in-t)) + 44px); } } /* as an app: the update bubble, under the line that is said */
 #say { font-size: 14px; line-height: 1.35; color: var(--ink-muted); }
 #say b { color: var(--ink); font-weight: 500; }
 #tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; padding: 0 14px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); pointer-events: none; }
@@ -82,6 +83,7 @@ import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+import { toolApp } from './game-app.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 // a shape's key: its sounds, and its colour by what the mouth does (open amber, wide mint, round lilac, shut coral ...)
@@ -308,6 +310,7 @@ const toKey = pickRow($('cast'));
 $('line').onchange = () => openLine($('line').value); $('before').onclick = () => stepLine(-1); $('after').onclick = () => stepLine(1);
 dressKeys(document); lit($('slow'), false); lit($('play'), false); lit($('around'), false); showKeys(); stage.start();
 show(RIGGED[q.get('who')]?.tune ? q.get('who') : 'mechanic', q.get('line'));
+(state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>
 </html>
