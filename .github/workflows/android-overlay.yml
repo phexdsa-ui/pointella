@@ -1,4 +1,4 @@
-# Builds the Android apps (android/: app = Pointella, dice = the dice app,
+# Builds the Android apps (android/: dice = the dice apps, lms, sim, games, store,
 # shell = what they share) and puts the APKs where a phone can download them:
 #   main     -> release "app": the last update of Pointella, which moved to phexdsa-ui/pointella-floater (moved-app.sh)
 #               and releases "dice" (pointella-dice.apk) and "dice-tower"
@@ -25,7 +25,6 @@ on:
       - '**.css'
       - 'src/**'
       - 'media/**'
-      - 'packs/**'
       - '.github/workflows/android-overlay.yml'
   workflow_dispatch:
     inputs:
@@ -66,29 +65,7 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      # Face tracking for "Me" in the overlay menu, bundled so it works offline.
-      # Same version as MEDIAPIPE in src/plugins/facetrack.js.
-      - name: Fetch MediaPipe
-        run: |
-          mkdir -p android/mediapipe && cd android/mediapipe
-          npm pack @mediapipe/tasks-vision@1.3.0 --silent
-          tar xzf mediapipe-tasks-vision-1.3.0.tgz
-          curl -fsSL -o face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
-          ls -la package/wasm face_landmarker.task
-
-      # The AI voice filter for Listen: Spleeter's vocals model (Deezer, MIT),
-      # 8-bit ONNX from sherpa-onnx (Apache-2.0), made to take short windows.
-      - name: Fetch AI voice model
-        run: |
-          mkdir -p android/models && cd android/models
-          curl -fsSL -o spleeter.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/sherpa-onnx-spleeter-2stems-int8.tar.bz2
-          tar xjf spleeter.tar.bz2 sherpa-onnx-spleeter-2stems-int8/vocals.int8.onnx
-          pip install --quiet onnx
-          python3 ../tools/free-frames.py sherpa-onnx-spleeter-2stems-int8/vocals.int8.onnx vocals.onnx
-          rm -rf spleeter.tar.bz2 sherpa-onnx-spleeter-2stems-int8
-          ls -la
-
-      # three.js and cannon-es for the dice table, inside both APKs (offline).
+      # three.js and cannon-es for the dice table, inside the dice APKs (offline).
       - name: Fetch dice libraries
         run: cd android && sh tools/fetch-vendor.sh
 
@@ -109,11 +86,7 @@ jobs:
       - name: Build APK
         run: gradle -p android assembleDebug --no-daemon
 
-      # Every file the app's pages load is in the APK (a copy rule once left out
-      # packs/list.js and the floater did not run: android/tools/check-web.mjs).
-      - name: Check the app's pages
-        run: node android/tools/check-web.mjs android/app/build/generated/web/web
-
+      # Every file an app's pages load is in its APK (a copy rule once left one out: android/tools/check-web.mjs).
       # The same for Last Man Standing's app (android/lms): its one page.
       - name: Check Last Man Standing's page
         run: node android/tools/check-web.mjs android/lms/build/generated/web/web games/lms.html
@@ -130,20 +103,15 @@ jobs:
       - name: Check Pointella Assets' page
         run: node android/tools/check-web.mjs android/store/build/generated/web/web games/assets.html
 
-      # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
-      - name: Build packs
-        run: python3 -I android/tools/build-packs.py packs packs-out
-
       # What the apps download as code is signed (docs/resources.md, "The key"): each app's pages and scripts as a
-      # set, and the packs' catalog. Without the secret nothing is signed and no set or new pack goes out.
-      - name: Sign the sets and the packs' catalog
+      # set. Without the secret nothing is signed and no set goes out.
+      - name: Sign the sets
         env:
           WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
-        run: node android/tools/sign-sets.mjs android/app/build/web-out/web-app.json android/lms/build/web-out/web-lms.json android/games/build/web-out/{brawl/web-brawl,race/web-race,relic/web-relic}.json android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json packs-out/packs.json
+        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json android/games/build/web-out/{brawl/web-brawl,race/web-race,relic/web-relic}.json android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json packs-out/packs.json
 
       - name: Name the APKs
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk pointella.apk
           cp android/dice/build/outputs/apk/crosses/debug/dice-crosses-debug.apk pointella-dice.apk
           cp android/dice/build/outputs/apk/tower/debug/dice-tower-debug.apk pointella-tower.apk
           cp android/lms/build/outputs/apk/debug/lms-debug.apk pointella-lms.apk
@@ -155,7 +123,6 @@ jobs:
         with:
           name: pointella
           path: |
-            pointella.apk
             pointella-dice.apk
             pointella-tower.apk
             pointella-lms.apk
@@ -164,7 +131,6 @@ jobs:
             pointella-racer.apk
             pointella-relic.apk
             pointella-assets.apk
-            packs-out/*
 
       # The big files kept out of the APKs, before an APK that asks for them is out (docs/resources.md).
       - name: Put the big files into the release "res"

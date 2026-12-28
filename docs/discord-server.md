@@ -4,7 +4,7 @@ Phex: "I actually want the server be administrated and setup automated", and on 
 the 'runs somewhere' should be covered". So a bot of our own sets the server up from one file and looks after it. It runs on
 the OVH server beside the game ([lms-vps.md](lms-vps.md)), needs no library and no other company's service, and costs nothing more.
 
-(The floater's Discord ring is something else: [app/discord.md](app/discord.md).)
+(The floater's Discord ring is something else: [discord.md](https://github.com/phexdsa-ui/pointella-floater/blob/main/docs/app/discord.md).)
 
 ## What it does
 

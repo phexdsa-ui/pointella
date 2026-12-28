@@ -50,8 +50,8 @@ export function parseError(source, module = true) {
   return at ? `${msg} (line ${at})` : msg;
 }
 
-// A page's own key, a viewer page's (viewer.js puts it in .vw-top), or a mini-game's (its page only opens overlay.html, the bar is games/kit.js).
-const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html) || /overlay\.html\?game=/.test(html);
+// A page's own key, a viewer page's (viewer.js puts it in .vw-top).
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.
@@ -299,23 +299,6 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
   check('the release "app" holds the app from pointella-floater, no build from here', ci.includes('android/tools/moved-app.sh') && !/TAG=app\b|release create (app|packs)\b|FILES="pointella\.apk/.test(ci));
 }
 
-// ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
-// (they made the app 359 MB, and nothing in it opened them: 2026-12-22)
-{
-  const files = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
-  const read = (f) => readFileSync(join(ROOT, f), 'utf8');
-  const left = [...read('android/app/build.gradle.kts').matchAll(/^\s*exclude\(([^)]*)\)/gm)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
-  const out = (f) => left.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\0').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*').replace(/\0/g, '(?:.*/)?') + '$').test(f));
-  const inApp = files('src').filter((f) => f.endsWith('.glb') && !out(f));
-  check('the Pointella app carries no 3D model (android/app/build.gradle.kts)', !inApp.length, inApp.join('\n'));
-  const java = ['android/app/src/main', 'android/shell/src/main'].flatMap(files).filter((f) => /\.(java|xml)$/.test(f)).map(read).join('\n');
-  const opened = [...java.matchAll(/(?:ROOT \+ "|name="dice_page"[^>]*>|assets\/web\/)([\w/-]+\.html)/g)].map((m) => m[1]);
-  const unknown = [...new Set(opened)].filter((p) => !APP_PAGES.includes(p));
-  check(`every page the app opens is one its files are checked for (${new Set(opened).size})`, opened.length >= 5 && !unknown.length, unknown.join('\n'));
-  const need = checkWeb(ROOT, APP_PAGES).files.filter((f) => out(f) || /\.glb\b/.test(read(f)));
-  check('no page the app opens loads a 3D model', !need.length, need.join('\n'));
-}
-
 // ---- the apps' big files are taken out of the APK, each into a bundle (docs/resources.md) ----
 {
   const res = Object.values(BUNDLES.lms).flatMap((b) => b.files.map(globRe));
@@ -387,7 +370,7 @@ export const xmlDashes = (text) => [...text.matchAll(/<!--([\s\S]*?)-->/g)].some
     let other = false; try { signFile(file, pem); } catch { other = true; }
     check('a list is signed, and only with the key the apps know', verify('sha256', readFileSync(file), publicKey, Buffer.from(readFileSync(`${file}.sig`, 'utf8'), 'base64')) && other && createPublicKey({ key: Buffer.from(appKey(), 'base64'), type: 'spki', format: 'der' }).asymmetricKeyType === 'ec');
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  const silent = ['overlay.html', 'games/lms/ui.js'].filter((f) => !/\nwindow\.__started = true;[^\n]*\n(<\/script>\s*)?$/.test(readFileSync(join(ROOT, f), 'utf8')));
+  const silent = ['games/lms/ui.js'].filter((f) => !/\nwindow\.__started = true;[^\n]*\n(<\/script>\s*)?$/.test(readFileSync(join(ROOT, f), 'utf8')));
   check('the pages the apps start on say so as their last line (else the app drops a new set)', !silent.length, silent.join('\n'));
 }
 

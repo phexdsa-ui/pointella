@@ -127,10 +127,16 @@ check('the battle film comes first; its card plays a light loop, not the whole f
 
 section('the face');
 const apk = find('Floating face for Android');
-check('the floating app to download, and the singer', /pointella\.apk$/.test(apk?.querySelector('.go a').getAttribute('href')) && opens(find('Sing along')) === 'tests/test-sing.html');
-const cards = [...doc.querySelectorAll('#cards .card')];
-check('then the pages to play with the face', cards.length > 0, `${cards.length}`);
-{ const none = await picturesLoad(cards); check('each with its picture', !none, none); }
+const FLOATER = 'https://phexdsa-ui.github.io/pointella-floater/';
+check('the floating app to download, from its own project', apk?.querySelector('.go a').getAttribute('href') === 'https://github.com/phexdsa-ui/pointella-floater/releases/download/app/pointella.apk');
+check('the singer opens there', find('Sing along')?.querySelector('.open').href === `${FLOATER}tests/test-sing.html` && main(find('Sing along')).href === `${FLOATER}tests/test-sing.html`);
+check('the project is linked', !!doc.querySelector(`#visuals a[href="${FLOATER}"]`));
+
+section('old addresses of what moved');
+{ const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:0;bottom:0;width:200px;height:120px'; f.src = '../404.html'; document.body.append(f);
+  await until(() => f.contentWindow.movedTo, 5000); const to = f.contentWindow.movedTo; f.remove();
+  check('the floater\'s pages lead to the same page in its project', to('/pointella/overlay.html', '?game=pool') === `${FLOATER}overlay.html?game=pool` && to('/pointella/tests/test-sing.html', '') === `${FLOATER}tests/test-sing.html` && to('/pointella/games/pool.html', '') === `${FLOATER}games/pool.html`);
+  check('others do not', to('/pointella/games/lms.html', '') === null && to('/pointella/nothing.html', '') === null); }
 
 section('no notes for authors');
 // The section intros, not a test's own about line (one is about tests.js).

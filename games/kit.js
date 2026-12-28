@@ -1,5 +1,5 @@
-// Small shared pieces for the floater's mini-games (games/*.js, started from
-// overlay.html's Games ring). Pool predates this and keeps its own.
+// Small shared pieces for the mini-games: Relic dealer here, and the floater's
+// (phexdsa-ui/pointella-floater has a copy, docs/gaps.md).
 //
 //   const kit = createKit({ host, face, name: 'memory' });
 //   kit.bar(['↺', restart], ['✕', exit]);   round buttons, top right
