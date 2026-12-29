@@ -16,7 +16,7 @@ nothing of Google; a server without a disk (Render, the dev server) shows nothin
 | In the game | the You tab of `games/lms/people-view.js`; `games/lms/sign-in.js` opens the browser |
 | The page in the browser | `games/lms-signin.html` |
 | Back into the app | `SignInLink.java` and `DiceActivity.java` in `android/shell`, the link in `android/lms`'s manifest; `lmsSignIn` in `games/lms/ui.js` |
-| What we keep, for everybody to read | `games/lms-privacy.html` |
+| What we keep, for everybody to read, and the address to write to | `games/lms-privacy.html` |
 | Tests | `server/test/google.test.js`, `tests/test-lms-google.html` (with a made-up Google) |
 
 ## The rules

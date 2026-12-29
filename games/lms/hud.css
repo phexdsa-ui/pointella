@@ -1125,6 +1125,7 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people .pp-item .pp-first { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-weight: 400; }
 #people .pp-item.new { border-color: var(--dot); }
 #people .pp-item.new .pp-first { color: var(--ink); }
+#people .pp-contact { color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #people .pp-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; user-select: text; -webkit-user-select: text; }
 #people .pp-body p { margin: 0 0 8px; }
 #people .pp-body small, #people .pp-re { color: var(--ink-muted); }

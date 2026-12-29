@@ -119,6 +119,10 @@ try {
 
   section('delete my data');
   await tap(q('[data-tab="you"]')); check('what is kept is told', /On the game's server/.test(q('.pp-more').textContent));
+  await tap(q('.pp-to-more')); await tap(q('.pp-f-kept summary')); const contact = q('.pp-contact');
+  check('it says who to write to, and the address can be marked', await until(() => vis(contact), 2000) && /^\S+@\S+\.\w+$/.test(contact.textContent) && w.getComputedStyle(contact).userSelect === 'text', contact.textContent);
+  const page = new DOMParser().parseFromString(await (await fetch('../games/lms-privacy.html')).text(), 'text/html').querySelector('a.contact');
+  check('the privacy page has the same address, as a mail link', page?.textContent === contact.textContent && page.getAttribute('href') === `mailto:${contact.textContent}`, page?.outerHTML);
   await tap(q('.pp-erase')); await wait(80); check('a second tap is needed', gx.people.has(token));
   await tap(q('.pp-erase'));
   check('gone from the server and the phone', await until(() => !gx.people.has(token) && gx.wings.of(token) === null && w.localStorage.getItem(KEY) !== token, 5000));

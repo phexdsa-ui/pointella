@@ -41,11 +41,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's events ([lms/events.md](lms/events.md)): not tried on a phone (the time picker there). No push message when the game is shut:
   who is not playing finds the mail later. The list for everybody is empty: Phex's first event goes in `games/lms/calendar.js`. Confirm the
   choices marked there.
-- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
-  address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
+- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. Nobody has checked what the law
+  asks of the text "What is kept of you". After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): the privacy page has no contact address of its own yet. On Phex's phone it
-  works (2026-12-28: sign in, "Back to the game", a second Google account, the players' list).
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): on Phex's phone it works
+  (2026-12-28: sign in, "Back to the game", a second Google account, the players' list).
 - `tests/test-scene-view.html`, "given back: it goes on from where it was", can fail on a slow GitHub machine (twice on 2026-12-28, then passed): it looks at
   the letters only every 50 ms, so several slow frames can go by first. The scene itself is fine.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
