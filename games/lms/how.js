@@ -77,7 +77,7 @@ const fight = (id) => (g, w, h, t) => {
 
 // ---------- pages every game has ----------
 const send = (once) => ({ id: 'send', name: once ? 'One tap sends them' : 'Tap twice to send', draw: (g, w, h, t) => { const u = (t % 4) / 4, x = w * (0.2 + 0.55 * u); way(g, w * 0.2, h * 0.6, w * 0.78, h * 0.4, C.dot, t); taps(g, w * 0.78, h * 0.4, t, !once); ship(g, x, h * 0.6 - h * 0.2 * u * 0.95, min(w, h) * 0.03, t, 'dart', -0.15); },
-  about: `Pick your fleets on the discs at the right edge, then ${once ? 'tap the map once' : 'tap the map twice, quickly: the first tap aims, the second sends'}.`,
+  about: `Pick your fleets on the discs at the right edge, then ${once ? 'tap the map once' : 'tap the map: a ring opens there. Its first disc sends them, and so does a second tap on the circle'}.`,
   steps: [['send', 'Tap a fleet disc to pick or unpick it. :all: picks all of them or none.'], ['all', 'Double tap a disc for only that fleet. Swipe along the discs for a group.'],
     ['attack', 'Crossed blades mark a fight. Tap them to join, or to see it in 3D.'],
     ['target', 'What you tap says what they do: fight an enemy or a monster, fetch a bonus, join a fight, or just fly there. Your mothership means home.'],
@@ -116,7 +116,7 @@ const chill = [
   ]),
   chapter('fleets', 'Your fleets', 'send', [send(false), ring, counters, losses('chill')]),
   chapter('gather', 'Gather', 'ore', [
-    { id: 'mine', name: 'Dig and carry', draw: mining('ice', 'sky', 'lance'), about: 'Double tap a deposit with fleets picked. They circle it, fill their holds and fly home alone.',
+    { id: 'mine', name: 'Dig and carry', draw: mining('ice', 'sky', 'lance'), about: 'Tap a deposit with fleets picked, then Mine. They circle it, fill their holds and fly home alone.',
       steps: [['ward', `A Ward carries ${ECO.hold.ward}, a Lance ${ECO.hold.lance}, a Dart ${ECO.hold.dart}: Wards are your miners, Darts are quick.`], ['ore', 'Ore: rich rocks along the belt.'], ['ice', 'Ice: moons and the ice planet.'], ['gas', 'Gas: the ring of the ringed planet.'], ['energy', 'Energy: close to the sun and in the comet\'s tail.'], ['time', 'A deposit runs low and fills up again by itself.']] },
     { id: 'bank', name: 'Your bank and your team\'s', draw: discs(['ore', 'ice', 'gas', 'energy']), about: `The counters at the top show what you have, and small under it what your team has. ${ECO.teamShare * 100}% of all you earn goes to the team.`,
       steps: [['me', 'You pay for what you build.'], ['team', 'The team bank pays for the station and everything on planets.'], ['jump', 'Your own bank travels with you, the team\'s stays in its system.']] },
@@ -127,7 +127,7 @@ const chill = [
     { id: 'energy', name: 'What energy is for', draw: model('solar'), about: `Your mothership makes a little by itself: ${ECO.trickle * 60} a minute. The rest you gather or produce.`,
       steps: [['teleport', `Teleport: ${ECO.tpBase} energy, ${ECO.tpPerK} more for each 1,000 of distance and ${ECO.tpFleet} for each fleet along. No waiting time.`], ['st-portal', `A fleet through a warp portal: ${S.portal.jump} energy.`], ['st-solar', `A solar array makes ${S.solar.energy} a second, a gas reactor ${S.reactor.energy} but burns gas.`], ['store', `You can hold ${ECO.energyMax.toLocaleString('en')}.`]] },
     { id: 'tp', name: 'Move your mothership', draw: (g, w, h, t) => { const s = min(w, h), u = (t % 4) / 4; g.globalAlpha = 1 - u; drawMothership(g, w * 0.25, h / 2, s * 0.15, t, MINT, { hull: 1 }); g.globalAlpha = u; drawMothership(g, w * 0.75, h / 2, s * 0.15, t, MINT, { hull: 1 }); g.globalAlpha = 1; dots(g, w * 0.75, h / 2, s * (0.4 - 0.12 * u), C.dot, 40, 1.8, t); way(g, w * 0.25, h / 2, w * 0.75, h / 2, C['mood-coral'], t * 3); },
-      about: 'Close to a deposit your fleets fly short ways. That is worth more than fast ships.', steps: [['teleport', `Tap :teleport:, then the map. It charges ${RULES.teleportDelay} s; tap it again to stop.`], ['group', 'Fleets at home and in your picked group come along, unless they fight.'], ['nope', 'Not in rocks, not in the sun, not on top of others.']] },
+      about: 'Close to a deposit your fleets fly short ways. That is worth more than fast ships.', steps: [['teleport', `Tap :teleport:, drag the see-through station where you want it and press Teleport. It charges ${RULES.teleportDelay} s; tap :teleport: again to stop.`], ['group', 'Fleets at home and in your picked group come along, unless they fight.'], ['nope', 'Not in rocks, not in the sun, not on top of others.']] },
   ]),
   chapter('build', 'Build', 'build', [
     { id: 'how', name: 'Place it, a convoy brings it', draw: (g, w, h, t) => { const s = min(w, h), u = (t % 5) / 5; drawMothership(g, w * 0.2, h * 0.5, s * 0.12, t, MINT, { hull: 1 }); way(g, w * 0.2, h * 0.5, w * 0.78, h * 0.5, C['mood-amber'], t); for (let i = 0; i < 3; i++) drawRimShip(g, 'hauler', w * (0.2 + 0.5 * u) - i * s * 0.11, h * 0.5 + sin(t + i) * 4, s * 0.05, MINT, 0); dots(g, w * 0.82, h * 0.5, s * 0.2, C.dot, 30, 1.8, t * 0.2, 0.8); icon(g, 'st-turret', w * 0.82, h * 0.5, s * 0.11, t); },

@@ -21,6 +21,7 @@ part with its own files and its own test.
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |
 | Rings | `games/lms/ring.js`, `.lms-ring` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
+| The move ring | `games/lms/aim-ring.js`: round the spot you tapped with fleets picked, and under the see-through station ([rules.md](rules.md#sending)); test `tests/test-lms-move-ring.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
 | What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
@@ -151,7 +152,7 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
   focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
   as whole like 3x").
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
-- The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
+- The ⚡ pills on flying fleets step aside while a fleet ring, the move ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
 ## Your marks on the map

@@ -173,6 +173,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked A ending in C. Built.
 - [hud-d2-upright.jpg](lms/hud-d2-upright.jpg), [hud-d2-chill.jpg](lms/hud-d2-chill.jpg), [hud-d2-battle.jpg](lms/hud-d2-battle.jpg): where the HUD's
   buttons stand, the fourth round ([../lms/hud.md](../lms/hud.md#every-side-has-its-job)). Phex: "do it all". The buttons are built; the thin tab on the left edge (Overview) is not yet.
+- [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
+  ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
 

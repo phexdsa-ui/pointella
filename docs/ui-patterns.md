@@ -102,6 +102,9 @@ middle with `ui/center-rings.js`: see [rings.md](rings.md). They are sized
 in `vw` round the face, not round a spot on a map, so they don't use
 `ring.js` (**choice**).
 
+A ring of a few discs with words, whose discs change while it is open: `createAimRing(box)` in `games/lms/aim-ring.js` (the move
+ring and the one under the see-through station; its discs stand at the angles given, the first choice on top and lit).
+
 Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `ring.js` adds only its places and halos): the
 [Ship designer](ship-designer.md)'s tools round a part, with a dial of dots inside the ring for "how much". The arc stays in the game until a second page needs it
 (Phex picked "Keep them in the game for now", 2026-12-18; the second page came 2026-12-27).

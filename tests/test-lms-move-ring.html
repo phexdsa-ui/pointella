@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the move ring</title>
+<!--
+  The move indicator opens a ring (docs/lms/rules.md, "Sending"; Phex: "can we open a circle with teleport button (not
+  executing but show the place in form of a transparent station and let the player adjust it and confirm) and a move button
+  (default action at top). 2nd tap on the blue circle triggers the default"). With touches: the first tap, its discs, the
+  second tap soon and late, Teleport's see-through station dragged, moved, confirmed and cancelled.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, drag } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+
+try {
+  const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), g = L.g, me = g.P(L.ME), map = $('map');
+  await until(() => g.mode === 'chill' && g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.bots.step = () => {}; await size(fr, 412, 915);
+  const key = (id) => d.querySelector(`#aring [data-id="${id}"]`), ring = () => ($('aring').hidden ? null : $('aring').dataset.kind), icon = (id) => key(id)?.dataset.icon, word = (id) => key(id)?.querySelector('.w').textContent.trim();
+  const home = () => { for (const f of me.fleets) { f.state = 'home'; f.order = null; f.path = null; f.x = me.x; f.y = me.y; } L.view.selected.clear(); for (const f of me.fleets.slice(0, 2)) L.view.selected.add(f.id); };
+  const flying = () => me.fleets.filter((f) => f.state === 'move').length, look = () => { L.view.cam.x = me.x; L.view.cam.y = me.y; };
+  const settle = () => until(() => $('aring').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 2000);
+  const free = (from) => { for (const [x, y] of from) { const q = L.view.toWorld(x, y); if (L.targetAt(q).kind === 'point' && !g.tpSpot(L.ME, q.x, q.y).moved && !g.tpSpot(L.ME, q.x, q.y).why) return { x, y }; } return null; };
+  look(); home(); await wait(200);
+  const A = free([[130, 330], [150, 300], [120, 380], [200, 280]]), B = free([[240, 560], [200, 600], [160, 620], [120, 520]]);
+  check('two free spots to try on', !!A && !!B, JSON.stringify([A, B]));
+
+  section('the first tap: a ring with Move on top');
+  await tap(map, { at: A }); await wait(1200);
+  check('it stays, however long you take; nothing is sent yet', ring() === 'aim' && !!L.view.aim && !flying(), ring());
+  check('Move on top and lit, Teleport and Close beside it, each with its word', icon('main') === 'send' && word('main') === 'Move' && word('tp') === 'Teleport' && word('close') === 'Close' && key('main').getBoundingClientRect().bottom < Math.min(key('tp').getBoundingClientRect().top, key('close').getBoundingClientRect().top) + 1, `${word('main')} ${word('tp')} ${word('close')}`);
+  await settle();
+  { const r = ['main', 'tp', 'close'].map((k) => key(k).getBoundingClientRect()); check('big enough for a finger, on the screen, off the fleets', r.every((q) => q.width >= 48 && q.left >= 0 && q.top >= 0 && q.right <= $('side').getBoundingClientRect().left), r.map((q) => `${q.left | 0}-${q.right | 0}`).join(' ')); }
+  check('the flight times step aside while it is open', getComputedStyle($('tracks')).visibility === 'hidden');
+  await tap(map, { at: { x: A.x + 14, y: A.y - 10 } }); await wait(80);
+  check('a second tap on the circle, late as it is, moves them (Phex: "2nd tap on the blue circle triggers the default")', flying() === 2 && !ring() && !L.view.aim, `${flying()}`);
+  home(); await tap(map, { at: A }); await tap(map, { at: A }); await wait(60); check('a quick double tap still sends', flying() === 2 && !ring());
+  home(); await tap(map, { at: A }); await wait(120); await settle(); await tap(key('main')); await wait(60); check('so does its first disc', flying() === 2 && !ring());
+  home(); await tap(map, { at: A }); await wait(120); await settle(); await tap(key('close')); await wait(60); check('Close: nothing sent, all gone', !flying() && !ring() && !L.view.aim && L.view.selected.size === 2);
+  await tap(map, { at: A }); await wait(100); await tap(map, { at: B }); await wait(100);
+  { const q = L.view.toScreen(L.view.aim.x, L.view.aim.y); check('a tap elsewhere moves the ring there', ring() === 'aim' && !flying() && Math.hypot(q.x - B.x, q.y - B.y) < 6); }
+  { const l0 = parseFloat($('aring').style.left); L.view.cam.x += 40 / L.view.cam.z; await wait(150); check('it goes with the map', Math.abs(parseFloat($('aring').style.left) - l0 + 40) < 3, `${l0} ${$('aring').style.left}`); }
+  L.view.selected.clear(); await wait(120); check('no fleet picked any more: the ring goes', !ring() && !L.view.aim);
+
+  section('what is under the finger names the first disc');
+  // the map is moved so the thing lies under A (it rides the system: moving the thing itself would not last)
+  const under = (o) => { L.view.cam.x = o.x - (A.x - w.innerWidth / 2) / L.view.cam.z; L.view.cam.y = o.y - (A.y - w.innerHeight / 2) / L.view.cam.z; };
+  const alone = (list, kind) => list.find((o) => L.targetAt({ x: o.x, y: o.y }).kind === kind);
+  { home(); const m = alone(g.monsters.filter((q) => q.alive), 'monster'), dep = alone(g.deposits, 'deposit');
+    under(m); await tap(map, { at: A }); await wait(100); check('a monster: Attack', icon('main') === 'attack' && word('main') === 'Attack', word('main')); L.closeAim();
+    under(dep); await tap(map, { at: A }); await wait(100); check('a deposit: Mine', icon('main') === 'mine' && word('main') === 'Mine', word('main')); L.closeAim();
+    look(); const h = L.view.toScreen(me.x, me.y); await tap(map, { at: { x: h.x, y: h.y } }); await wait(100); check('your mothership: Home', icon('main') === 'home' && word('main') === 'Home', word('main')); L.closeAim(); }
+
+  section('Teleport shows a see-through station, it does not jump');
+  me.energy = 500; home(); look(); await wait(100); await tap(map, { at: A }); await wait(120); await settle(); await tap(key('tp')); await wait(150);
+  const ghost = () => { const v = L.view.tpPreview; return v && L.view.toScreen(v.x, v.y); };
+  check('the station stands where you tapped, nothing jumps', ring() === 'tp' && !me.tpTo && Math.hypot(ghost().x - A.x, ghost().y - A.y) < 6 && L.mode === 'teleport', `${ring()} ${JSON.stringify(ghost())}`);
+  const cost = () => Math.ceil(g.eco.tpCost(me, L.view.tpPreview.x, L.view.tpPreview.y, 0));
+  check('Teleport says what it costs, with the energy icon; Cancel beside it', word('go').includes('Teleport') && word('go').includes(String(cost())) && !!key('go').querySelector('.w [data-ic="energy"]') && word('no') === 'Cancel', word('go'));
+  await settle(); await wait(700); check('it waits for you', !me.tpTo && ring() === 'tp');
+  { const c0 = cost(), cam = L.view.cam.x; await drag(map, A, B); await wait(120);
+    check('dragged: the station, its ring and its cost follow, the map stays', Math.hypot(ghost().x - B.x, ghost().y - B.y) < 10 && L.view.cam.x === cam && !me.tpTo && ring() === 'tp' && word('go').includes(String(cost())), `${JSON.stringify(ghost())} ${c0} ${word('go')}`); }
+  await tap(map, { at: A }); await wait(100); check('a tap elsewhere puts it there', Math.hypot(ghost().x - A.x, ghost().y - A.y) < 6 && !me.tpTo);
+  { const cam = L.view.cam.x; await drag(map, { x: 300, y: 700 }, { x: 260, y: 700 }); await wait(100); check('a drag beside it moves the map, the station stays on its spot', L.view.cam.x !== cam && ring() === 'tp'); look(); await wait(100); }
+  me.energy = 0; await wait(120); check('too little energy: the cost is crossed out and Teleport is off', key('go').disabled && !!key('go').querySelector('b.poor')); me.energy = 500; await wait(120);
+  await tap(key('no')); await wait(80); check('Cancel: the station goes, no jump', !ring() && !L.view.tpPreview && !me.tpTo && L.mode === null);
+  await tap($('sk-teleport')); await wait(150); check('Teleport on the left opens the same station at once, on the screen', ring() === 'tp' && !me.tpTo && ghost().x > 40 && ghost().x < 372 && ghost().y > 100 && ghost().y < 800, JSON.stringify(ghost()));
+  await tap($('sk-teleport')); await wait(80); check('…and a second tap on it puts it away', !ring() && L.mode === null);
+  { const r = g.rocks?.[0] ?? g.map?.rocks?.[0]; if (r) { L.view.cam.x = r.x; L.view.cam.y = r.y; await wait(100); await tap($('sk-teleport')); await wait(80); const p = L.view.toScreen(r.x, r.y); await tap(map, { at: { x: p.x, y: p.y } }); await wait(100);
+    const v = L.view.tpPreview; check('on a rock: it slips to the nearest free spot, or says no', v.why ? key('go').disabled : v.moved && !g.tpSpot(L.ME, v.x, v.y).moved, JSON.stringify(v)); await tap(key('no')); look(); await wait(100); } }
+  await tap(map, { at: A }); await wait(120); await settle(); await tap(key('tp')); await wait(120); await settle();
+  { const v = { ...L.view.tpPreview }; await tap(key('go')); await wait(80); check('Teleport: now it charges, to the spot shown', !!me.tpTo && Math.hypot(me.tpTo.x - v.x, me.tpTo.y - v.y) < 2 && !ring() && !L.view.tpPreview && L.mode === null, JSON.stringify(me.tpTo)); }
+  g.cancelTeleport(L.ME);
+
+  section('on a small phone and on its side');
+  for (const [W, H] of [[360, 640], [640, 360], [844, 390], [1280, 720]]) { await size(fr, W, H); home(); look(); await wait(150);
+    for (const [name, at] of [['near the left edge', { x: 90, y: H * 0.45 }], ['near the fleets', { x: W - 130, y: H * 0.5 }]]) { L.closeAim(); await tap(map, { at }); await wait(150); await settle(); if (ring() !== 'aim') { check(`${W}×${H}, ${name}: the ring opens`, false, String(ring())); continue; }
+      const r = ['main', 'tp', 'close'].map((k) => key(k).getBoundingClientRect()); check(`${W}×${H}, ${name}: its discs on the screen, apart`, r.every((q, i) => q.left >= 0 && q.top >= 0 && q.right <= W && q.bottom <= H && r.every((o, j) => i === j || Math.hypot((q.left + q.right - o.left - o.right) / 2, (q.top + q.bottom - o.top - o.bottom) / 2) > 54)), r.map((q) => `${q.left | 0},${q.top | 0}`).join(' ')); }
+    L.closeAim(); }
+  fr.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

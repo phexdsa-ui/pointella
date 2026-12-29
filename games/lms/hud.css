@@ -173,6 +173,14 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 .lms-ring > .pt-disc.outer { left: calc(var(--x) * var(--R2) - var(--s) / 2); top: calc(var(--y) * var(--R2) - var(--s) / 2); }
 #bfring { --R: 78px; --R2: 128px; --s: 50px; --S: 212px; --ring-bg: rgba(18, 24, 48, .92); }
 #bfring .pt-disc[data-id=fast] { border-color: var(--dot); box-shadow: var(--glow-dot); }
+/* the move indicator's ring (aim-ring.js): what the picked fleets do there on top, lit; under a see-through station Teleport and Cancel */
+#aring { --R: 66px; --s: 50px; --S: 212px; --ring-bg: rgba(10, 14, 31, .92); }
+#aring[data-kind=tp] { --R: 88px; }
+#aring .main { --s: 58px; border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+#aring .pt-disc > canvas.di { width: 30px; height: 30px; }
+#aring .pt-disc[disabled] { opacity: 1; } #aring .pt-disc[disabled] > canvas.di { opacity: .35; } #aring .main[disabled] { border-color: var(--rim-strong); box-shadow: none; }
+#aring .w { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1.1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
+#aring .w b { display: inline-flex; align-items: center; gap: 1px; font: 400 12px/1 var(--font-display); color: var(--mood-coral); } #aring .w b.poor { color: var(--bad); text-decoration: line-through; } #aring .w .ti, #aring .w .ti canvas.di { width: 15px; height: 15px; }
 #fring { --R: 66px; --R2: 128px; --s: 46px; --S: 212px; --ring-bg: rgba(27, 38, 71, .94); }
 #fring .outer { --ring-bg: rgba(10, 14, 31, .94); }
 #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
@@ -324,7 +332,7 @@ body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
