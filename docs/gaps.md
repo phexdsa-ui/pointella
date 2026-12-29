@@ -253,7 +253,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
   ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; since its front comes free above the belt (250 points) she shows through more for a moment in Turn and run and Sprint, less in most others; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
-  their second look; gunslinger, next: a sound for the shot, the spin over the palm, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
+  their second look; gunslinger, next: a sound for the shot, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
 - Still English in every language: the update bubble's error texts, which come from the app's own code, and the pages the game opens in a frame (interior designer, battle
   simulator, Brawl, the opening film). `WebAssets.mime` has no line for `.woff2`; browsers load the fonts all the same.
 - The studio ([studio.md](studio.md)): seven tools still have to move in; no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.

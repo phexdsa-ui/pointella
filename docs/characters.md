@@ -416,7 +416,7 @@ throws no shadow, so it shone into every fold), most on the inside. `tests/test-
 
 Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips and her hand throw the coat back
 behind the holster (Phex: "she got to move the coat back with a swing of her hips"), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
-on the trigger finger, back into the holster, a second swing of her hips that throws the coat closed, over and over.
+on the trigger finger, three more flat over her open palm the other way round (`PALM`), back into the holster, a second swing of her hips that throws the coat closed, over and over.
 Her hand opens the coat (Phex, on shapes worked out by hand: "it aint working. and now the hand is stuck at start. any idea how to approach that different?"):
 it takes the front edge, sweeps it back behind the holster and lets go; there the edge stays tucked in till the second hip swing (Phex: "let it stay there
 till end of the scene"), and the cloth folds by its own weight, lining out. `grip` in `swing.js` is the hand, `EDGE` in `gunplay.js` says where it takes hold
@@ -426,7 +426,7 @@ and the gun still aims straight ahead. `src/chars/gun/gunplay.js` leads the righ
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
 turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
 the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
-`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. The shot has no sound. Open: the spin over the open palm, walking with the holster.
+`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. The shot has no sound. Open: walking with the holster.
 
 #### The arms' space
 
