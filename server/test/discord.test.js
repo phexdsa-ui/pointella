@@ -180,6 +180,7 @@ test('a new server is set up at once, and a second look changes nothing', () => 
   assert.equal(d.posts('news').length, 0, 'news wait for a yes');
   assert.equal(d.posts('news-preview')[0].content, '# Release one\nFriends');
   await until('bot-log', () => d.posts('bot-log').length);
+  await bot.look(GUILD); // it may write more than one message there
 
   const before = d.writes().length;
   await bot.look(GUILD);
@@ -227,7 +228,7 @@ test('the test section: each tool has a channel to talk and one with its state a
     assert.deepEqual(post.files.map((f) => [f.name, f.type]), t.pictures.map(([name]) => [name, 'image/jpeg']), 'the pictures go along');
   }
   // nothing is sent again while nothing changed (what it did goes into #bot-log a moment after it says it is ready)
-  await until('bot-log', () => d.posts('bot-log').length);
+  await bot.look(GUILD); // looks run one after the other, so all of the first one's messages there are out
   const sent = d.writes().length;
   await bot.look(GUILD);
   assert.equal(d.writes().length, sent);
