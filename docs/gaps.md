@@ -15,6 +15,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server has it since the release of 2026-12-29 (PR 648) and says it is on.
   Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
+- Last Man Standing's flags ([lms/flags.md](lms/flags.md)): not tried on a phone: taking hold of the see-through flag, hitting a flag's cloth. Bots do not follow them yet. Together: is the wedge readable zoomed out. Rally: never flown with several people online; the leader's badge cannot be earned yet.
 - Last Man Standing's clock and racing time left ([lms/hud.md](lms/hud.md#the-time-of-day)): not tried on a phone: are the racing digits calm enough at the top.
 - Last Man Standing's chat panel ([lms/hud.md](lms/hud.md#the-chat)): not tried on a phone: does it end right at the keyboard, upright and on its side.
 - Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.

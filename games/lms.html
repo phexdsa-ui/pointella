@@ -250,13 +250,14 @@
   <!-- what looks round, beside the map (docs/lms/hud.md, "Every side has its job") -->
   <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
   <!-- the orders to your fleets, at their head -->
-  <div id="orders"><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
+  <div id="orders"><button id="formAll" class="pt-disc" aria-pressed="false" title="Together: your fleets fly in formation, all as fast as the slowest"></button><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
 <!-- what you do: a column at the lower left, over the chat line. On the galaxy map its own keys stand there -->
 <div id="skills">
   <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs"><small></small></button>
   <button class="pt-disc" id="sk-teleport" title="Teleport: a see-through station shows the place. Drag it where you want it, then press Teleport. It charges 3 s (tap it to stop); your group comes along"><small></small></button>
+  <button class="pt-disc" id="sk-flag" title="Flags: mark a place for yourself or your team"></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)"><small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership"><small></small></button>
   <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="well" aria-hidden="true"><i class="gold"></i></i><small>1x</small></button>
@@ -319,6 +320,7 @@
 <div id="tracks"></div>
 <div id="fring" class="lms-ring" hidden></div>
 <div id="aring" class="lms-ring" hidden></div>
+<div id="flring" class="lms-ring" hidden></div>
 <div id="bfring" class="lms-ring" hidden></div>
 <button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>

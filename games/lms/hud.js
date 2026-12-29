@@ -34,6 +34,8 @@ export const HUD_PARTS = [
   ['watch bar', '#watch .wv-bar'],
   ['system card', '.gal-board'],   // the picked system on the galaxy map (galaxy-view.js)
   ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
+  ['flag time', '#flWhen'],   // an event flag's time (marks-view.js), beside the flag
+  ['rally', '#rbar'],   // a rally you are in, its attack's count, its flight (rally-view.js)
   ['repair card', '#repairCard'],   // the start: the crew's line and task (repair-view.js)
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
@@ -87,7 +89,8 @@ export function createHud(doc = document) {
   // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else
   // over the fleets, and only where the window is too low for that a column left of them
   const fleets = () => { const l = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); return l.length ? { top: Math.min(...l.map((r) => r.top)), bottom: Math.max(...l.map((r) => r.bottom)), left: Math.min(...l.map((r) => r.left)), right: Math.max(...l.map((r) => r.right)) } : null; };
-  const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
+  const ROW = 200;   // how far the four orders in a row reach to the left, words and all
+  const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - ROW ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
   const SLOT = 38;   // what the slot beside each fleet needs, there or not: nothing jumps when a fleet sets off
   const ORDERS = 40 + LABEL, GAP = 8;   // the row with its words; the least room over and under the fleets (their number and sign reach out)
   let packed = false;   // on its side: the fleets made room for the row (packFleets)

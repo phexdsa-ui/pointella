@@ -1,0 +1,72 @@
+// Flags on the map (games/lms/marks.js, docs/lms/flags.md): the rules, the messages, a system that slept.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, defaultPlayers } from '../../games/lms/rules.js';
+import { createReplica, cleanArgs, sum, TICK } from '../../games/lms/sync.js';
+import { MARK, EVENT_AFTER, wakeMarks } from '../../games/lms/marks.js';
+
+const game = (o = {}) => createGame({ seed: 5, players: defaultPlayers(4), teamSize: 4, ...o });
+const run = (g, s) => { for (let i = 0; i < s / TICK; i++) g.step(TICK); };
+const mate = (g, p) => g.players.find((q) => q.team === g.P(p).team && q.id !== p).id;
+const foe = (g, p) => g.players.find((q) => q.team !== g.P(p).team).id;
+
+test('defend: the team sees it, on a mothership it moves along, its time runs out', () => {
+  const g = game(), r = g.plant(0, 'defend', 0, 0, { on: { kind: 'ms', id: mate(g, 0) } });
+  assert.ok(r.ok); const m = g.marks[0], p = g.P(mate(g, 0));
+  assert.deepEqual([m.x, m.y], [p.x, p.y]);
+  p.x += 500; run(g, 0.1); assert.equal(m.x, p.x);
+  assert.equal(g.marksFor(g.P(0).team).length, 1); assert.equal(g.marksFor(g.P(foe(g, 0)).team).length, 0);
+  run(g, MARK.defend.s); assert.equal(g.marks.length, 0);
+  assert.ok(g.events.some((e) => e.type === 'markGone' && e.why === 'time'));
+});
+test('the primary target: only on an enemy, one a team, gone with its target', () => {
+  const g = game(), a = foe(g, 0), b = g.players.filter((q) => q.team === g.P(a).team)[1].id;
+  assert.equal(g.plant(0, 'prime', 0, 0).ok, false);
+  assert.equal(g.plant(0, 'prime', 0, 0, { on: { kind: 'ms', id: mate(g, 0) } }).ok, false);
+  assert.ok(g.plant(0, 'prime', 0, 0, { on: { kind: 'ms', id: a } }).ok);
+  assert.ok(g.plant(mate(g, 0), 'prime', 0, 0, { on: { kind: 'ms', id: b } }).ok);
+  assert.deepEqual(g.marks.map((m) => m.on.id), [b]);
+  g.P(b).defeated = true; run(g, 0.1); assert.equal(g.marks.length, 0);
+});
+test('teleport here: numbers, one place a player, gone when they are there', () => {
+  const g = game(), q = mate(g, 0);
+  for (let i = 0; i < 3; i++) g.plant(0, 'tp', 3000 + i * 600, 0);
+  assert.deepEqual(g.marks.map((m) => m.n), [1, 2, 3]);
+  const [one, two] = g.marks;
+  assert.ok(g.claim(q, one.id).on); assert.equal(g.claim(0, one.id).ok, false);
+  g.claim(q, two.id); assert.equal(one.who, null); assert.equal(two.who, q);
+  assert.equal(g.claim(foe(g, 0), one.id).ok, false);
+  g.P(q).x = two.x; g.P(q).y = two.y; run(g, 0.1);
+  assert.deepEqual(g.marks.map((m) => m.n), [1, 3]);
+  g.plant(0, 'tp', 0, 3000); assert.equal(g.marks.at(-1).n, 2);   // the free number again
+  for (let i = 0; i < 9; i++) g.plant(0, 'tp', 0, i * 100); assert.equal(g.marks.length, MARK.tp.max);
+});
+test('taking one down: your own, or one whose planter is gone', () => {
+  const g = game(), q = mate(g, 0); g.P(0).bot = false;
+  const { id } = g.plant(0, 'defend', 100, 100);
+  assert.equal(g.unplant(q, id).ok, false); assert.equal(g.unplant(foe(g, 0), id).ok, false);
+  assert.ok(g.unplant(0, id).ok); assert.equal(g.marks.length, 0);
+  const b = g.plant(0, 'defend', 100, 100).id; g.P(0).defeated = true; assert.ok(g.unplant(q, b).ok);
+});
+test('events: Chill only, with a time ahead, and they outlive a sleep', () => {
+  assert.equal(game().plant(0, 'event', 0, 0, { at: Date.now() + 6e5, left: 600 }).ok, false);
+  const g = game({ mode: 'chill' }), at = Date.now() + 6e5;
+  assert.ok(g.plant(0, 'event', 0, 0, { at, left: 600, what: 'monster' }).ok);
+  assert.equal(g.plant(0, 'event', 0, 0, { at, left: -5 }).ok, false);
+  assert.equal(g.plant(0, 'event', 0, 0, { at, left: 8 * 86400 }).ok, false);
+  assert.equal(g.marksFor(g.P(0).team, at + EVENT_AFTER * 1000 + 1).length, 0);
+  const list = g.save().marks, w = wakeMarks(list, 50, at - 1000);
+  assert.equal(w[0].until, 51 + EVENT_AFTER); assert.equal(wakeMarks(list, 50, at + EVENT_AFTER * 1000 + 1).length, 0);
+});
+test('the network: arguments rebuilt, the start counted by the server, a copy stays the same', () => {
+  const a = game({ mode: 'chill' }), b = game({ mode: 'chill' }), at = Date.now() + 6e5;
+  assert.equal(cleanArgs(a, 'plant', ['mine', 1, 2]), null); assert.equal(cleanArgs(a, 'plant', ['tp', 'x', 2]), null);
+  const args = cleanArgs(a, 'plant', ['event', 10, 20, { at, left: 5, what: 'nonsense', x: 1 }]);
+  assert.equal(args[3].what, 'meet'); assert.ok(Math.abs(args[3].left - 600) < 2); assert.equal('x' in args[3], false);
+  const r = createReplica(b);
+  a.plant(0, ...args); a.plant(0, 'tp', 500, 500, { on: null }); a.claim(1, a.marks[1].id);
+  for (let i = 0; i < 40; i++) a.step(TICK);
+  r.take({ n: 40, c: [[0, 'plant', 0, ...args], [0, 'plant', 0, 'tp', 500, 500, { on: null }], [0, 'claim', 1, a.marks[1].id]], h: [40, sum(a)] });
+  while (r.step()); assert.equal(r.wrong, false); assert.equal(b.marks.length, 2);
+  const c = game({ mode: 'chill' }); c.load(JSON.parse(JSON.stringify(a.save()))); assert.equal(sum(c), sum(a));
+});
