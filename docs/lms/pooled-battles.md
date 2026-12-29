@@ -86,7 +86,16 @@ What it changes besides:
 
 **In the game too since rules 38** (**Phex**, 2026-12-29: "fleet changes and math should go live next release"), fleet by fleet instead of in pools
 ([rules.md](rules.md), "Who is shot at"). "Today" in the tables above is the rule before that. By rules 38, with 1x hit points: one type against another as before
-(12 of 12 each way); nine Lance fleets against a mix of nine win 7 of 12 (before 0), nine Ward fleets 0 of 12 (before 11), nine Dart fleets 0 (before 0). Bots alone,
+(12 of 12 each way). Nine fleets of one type against a mix of nine, 30 fights each (corrected 2026-12-29: a first count took ships refilled at home for survivors
+and said nine Ward fleets had won 11 of 12 before):
+
+| Against the mix | Rules 37: wins | Winner has left | Rules 38: wins | Winner has left | Lasts |
+| --- | --- | --- | --- | --- | --- |
+| Wards | 6 of 30 | 11 to 12% | 0 of 30 | the mix 27% | 39 s, now 27 s |
+| Lances | 0 | the mix 61% | 17 of 30 | 17% either way | 8 s, now 15 s |
+| Darts | 0 | the mix 47% | 0 | the mix 66% | 10 s, now 8 s |
+
+Bots alone,
 four ten-minute matches: 28 motherships and 60 monsters beaten (before 28 and 65), points a team much the same.
 
 ## Coming and going
