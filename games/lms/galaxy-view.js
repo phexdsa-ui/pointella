@@ -153,7 +153,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const detailOf = (s) => { let d = details.get(s.id); if (d) return d;
     const P = planOf(s);
     d = { ...P, planets: P.planets.map((p) => ({ ...p, col: LOOK_COL[p.look] ?? C.ink })) }; details.set(s.id, d); return d; };
-  function drawSystem(s, x, y, r, R, c, t) {
+  function drawSystem(s, x, y, r, R, c, t, calm = false) {
     const d = detailOf(s), close = R > 22, closer = R > 55, tw = (i) => 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.7 + s.id);
     layer = 0;
     // a nebula behind it
@@ -170,14 +170,14 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
           if (p.ringed) for (let i = 0; i < 18; i++) { const b = i / 18 * TAU; dot(px + Math.cos(b) * pr * 1.9, py + Math.sin(b) * pr * 0.55, 0.7, '#e6dcc0', 0.7 * fa); }
           for (let m = 0; m < p.moons; m++) { const b = t * (0.9 + m * 0.4) + m * 2.1, mr = pr * (1.8 + m * 0.7); dot(px + Math.cos(b) * mr, py + Math.sin(b) * mr * 0.7, Math.max(0.8, pr * 0.22), '#c9cfe6', 0.85 * fa); } } } }
     // the star, by kind
-    layer = 0; halo(x, y, r * 4.5, c, s.star === 'hole' ? 0.18 : 0.3); layer = 1;
+    layer = 0; halo(x, y, r * (calm ? 5.5 : 4.5), c, s.star === 'hole' ? 0.18 : calm ? 0.5 : 0.3); layer = 1;
     if (s.star === 'hole') {   // a dark heart with a turning disc of dots
       const n = closer ? 60 : close ? 36 : 14; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 1.2, rr = r * (1.6 + (i % 3) * 0.35); dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.38, i % 3 ? 0.8 : 1.2, i % 2 ? C['mood-rose'] : C['mood-amber'], 0.5 + 0.5 * tw(i)); }
       layer = 2; dot(x, y, r * 0.95, '#000', 1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; dot(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.7, C['mood-rose'], 0.9); }
     } else {
       dot(x, y, r, c, 1); layer = 2; dot(x - r * 0.25, y - r * 0.25, r * 0.45, '#fff', 0.55); layer = 1;   // a hot spot
       // its corona: twinkling dots round it, more when close
-      const n = closer ? 28 : close ? 16 : 8; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.15, rr = r * (1.5 + 0.5 * tw(i)); dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 0.7, c, 0.35 + 0.5 * tw(i + 3)); }
+      const n = closer ? 28 : close ? 16 : calm ? 0 : 8; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.15, rr = r * (1.5 + 0.5 * tw(i)); dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 0.7, c, 0.35 + 0.5 * tw(i + 3)); }
       if (s.star === 'twin') { const a = t * 0.8 + d.spin, o = r * 1.6; dot(x + Math.cos(a) * o, y + Math.sin(a) * o, r * 0.65, C['mood-amber'], 1); dot(x + Math.cos(a) * o, y + Math.sin(a) * o, r * 0.3, '#fff', 0.5); }
       if (s.star === 'blue') { const ph = t * 0.5 + s.id * 0.37, f = ph % 1; if (f < 0.4) { const a = d.spin + Math.floor(ph) * 2.4, g = f / 0.4; for (let i = 1; i < 7; i++) dot(x + Math.cos(a) * r * (1 + i * 0.55 * g), y + Math.sin(a) * r * (1 + i * 0.55 * g), 1.1 - i * 0.1, C['mood-sky'], (1 - g) * (1 - i / 8)); } }   // a flare now and then
       if (s.star === 'pulsar') { const a = t * 2.2 + d.spin, len = closer ? R * 0.9 : close ? R * 0.7 : r * 6; for (const sg of [1, -1]) for (let i = 2; i < 16; i++) { const l = r + (len - r) * i / 15; dot(x + Math.cos(a) * l * sg, y + Math.sin(a) * l * sg, 0.9, C['mood-lilac'], 0.85 * (1 - i / 17)); } }
@@ -235,7 +235,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     // systems: more dots and effects the closer you look (Phex: "using a bit more dots and effects", "getting more detailed when zooming in")
     const big = Math.max(1.4, Math.min(2.6, k / 200)) * (slabs ? 0.72 + 0.28 * Math.min(1, Math.max(0, (k - 200) / 400)) : 1);   // bigger on phones: Phex could not make out the systems
     const R = Math.min(0.035 * k, 130);                    // a system's own room on screen, in px
-    const starR = (s) => (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big * (R > 40 ? 1 + (R - 40) / 70 : 1);
+    // in the sectors a star is a small light, as in the designer, so every system's border shows; it grows to its size as you come close
+    const lite = slabs ? 0.45 + 0.55 * Math.max(0, Math.min(1, (R - 30) / 50)) : 1;
+    const starR = (s) => lite * (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big * (R > 40 ? 1 + (R - 40) / 70 : 1);
     for (const s of gal.systems) { if (s.own != null && s.own !== team) continue;   // another team's own-hall system: never shown
       const [u0, v0] = V(s.x, s.y), x = ox + u0 * k, y = oy + v0 * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
       const c = STAR_COLOUR[s.star], r = starR(s); dim = slabs && s.id !== here && s.id !== picked ? sectors.dim(s.id, cam.z) : 1;
@@ -243,7 +245,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       if (!isKnown(s.id)) { layer = 1; const near = sighted(s.id); dot(x, y, r * (near ? 0.85 : 0.65), near ? C['ink-muted'] : C['dot-soft'], near ? 0.85 : 0.45);
         layer = 2; if (s.id === picked) { const pr = Math.max(13 + 2 * big, R * 1.08); for (let i = 0, n = Math.round(16 + pr / 4); i < n; i++) { const a = i / n * TAU + t * 0.6; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.6, C.dot, 1); } }
         continue; }
-      drawSystem(s, x, y, r, R, c, t); layer = 2;
+      drawSystem(s, x, y, r, R, c, t, slabs && R < 30); layer = 2;
       const hr = Math.max(8 + 2 * big, R * 0.98), pr = Math.max(13 + 2 * big, R * 1.08);
       if (s.home != null) { const tc = TEAMS[s.home].color; for (let i = 0, n = Math.round(12 + hr / 4); i < n; i++) { const a = i / n * TAU - t * 0.4; dot(x + Math.cos(a) * hr, y + Math.sin(a) * hr, s.id === home ? 1.8 : 1.2, tc, s.id === home ? 1 : 0.6); } }
       // the Aerie (layout 5): a great ring station, two slow rings of the face's blue, wider than a home's (choice)
