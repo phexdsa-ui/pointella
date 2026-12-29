@@ -44,7 +44,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // the battle simulator, opened from the Aerie (games/lms/sim-door.js, docs/lms/battles.md)
         include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "src/ships/game-high/*")
         // your mothership's rooms (games/lms/inside-door.js, docs/lms/inside.md) and the crew's small models
-        include("games/interior-designer.html", "src/station/*.js", "ui/level-track.js", "ui/workshop.js", "ui/viewer.css", "ui/workshop.css",
+        include("games/interior-designer.html", "games/studio/interior.js", "src/station/*.js", "ui/level-track.js", "ui/workshop.js", "ui/viewer.css", "ui/workshop.css",
                 "src/chars/cast/models/captain/captain-small.glb", "src/chars/cast/models/mechanic/mechanic-small.glb", "src/chars/cast/models/raider/raider-small.glb",
                 "src/chars/cast/models/femme-fatale/femme-fatale-small.glb", "src/chars/cast/models/warrior/warrior-small.glb", "src/chars/cast/models/delinda/delinda-small.glb",
                 "src/chars/cast/models/punk-man/punk-man-small.glb", "src/chars/cast/models/punk-woman/punk-woman-small.glb", "src/chars/cast/models/polar-bear/polar-bear-small.glb",
