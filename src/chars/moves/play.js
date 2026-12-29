@@ -18,7 +18,7 @@
 //     .spot(bone)                    where a bone is now, in the character's own space (as built)
 //     .long(limb)                    how long the arm or the leg to 'L_Hand', 'R_Foot' is
 //     .front(x, y, { arms, r })      how far forward (z) the body reaches at that height, posed as it is now
-//     .leg, .floor
+//     .leg, .floor, .toe             how long a leg is, where the ground is, how high each toe joint stands over it
 // All in the character's own space: put its group in another one to stand and turn it somewhere.
 import * as THREE from 'three';
 import { CLIPS, FPS } from './clips.js';
@@ -27,12 +27,28 @@ import { BONES } from './bones.js';
 const NB = BONES.length, at = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, ready = new Map();
 function data(name) {
-  if (!ready.has(name)) { const c = CLIPS[name]; if (!c) throw new Error(`no move called ${name}`); ready.set(name, { ...c, q: new Int16Array(bytes(c.q)), hip: new Float32Array(bytes(c.hip)) }); }
+  if (!ready.has(name)) { const c = CLIPS[name]; if (!c) throw new Error(`no move called ${name}`); ready.set(name, closed({ ...c, q: new Int16Array(bytes(c.q)), hip: new Float32Array(bytes(c.hip)) })); }
   return ready.get(name);
+}
+// A move that goes round ends as it began, but some recordings only jump there in their last pose (the hips of Walk by 5 cm):
+// what is missing is spread over the poses before it
+const SEAM = 8;
+function closed(c) {
+  if (!c.loop || c.back || c.n < 3 * SEAM) return c;
+  const end = (c.n - 1) * 4, side = Math.abs(c.hip[end] - c.hip[0]) < 0.12 ? 0 : c.hip[end] - c.hip[0], on = c.stride && Math.abs(c.hip[2] + c.stride - c.hip[end + 2]) < 0.12 ? c.stride : c.hip[end + 2] - c.hip[2]; // (a walk to the side does go there)
+  const goal = { 0: c.hip[0] + side, 1: c.hip[1], 2: c.hip[2] + on };
+  const spread = (list, wide, i, turn) => {
+    const at = (f, a) => list[f * wide + i + a], last = c.n - 1, size = turn ? 4 : 1, sign = (f) => { if (!turn) return 1; let d = 0; for (let a = 0; a < 4; a++) d += at(f, a) * at(0, a); return d < 0 ? -1 : 1; };
+    const g0 = sign(last), off = Array.from({ length: size }, (_, a) => (turn ? at(0, a) - g0 * at(last, a) : goal[i] - at(last, a)));
+    for (let j = 0; j < SEAM; j++) { const k = 1 - j / SEAM, w = k * k * (3 - 2 * k), g = sign(last - j); for (let a = 0; a < size; a++) list[(last - j) * wide + i + a] += g * off[a] * w; }
+  };
+  for (const a of [0, 1, 2]) spread(c.hip, 4, a, false);
+  for (let b = 0; b < NB * 4; b += 4) spread(c.q, NB * 4, b, true);
+  return c;
 }
 export const MOVE_NAMES = Object.keys(CLIPS);
 /** Another move beside those of clips.js: { n, secs, loop, back, stride, q: Int16Array, hip: Float32Array } (load-more.js) */
-export function addClip(name, c) { if (name in CLIPS) throw new Error(`there is a move called ${name} already`); ready.set(name, c); }
+export function addClip(name, c) { if (name in CLIPS) throw new Error(`there is a move called ${name} already`); ready.set(name, closed(c)); }
 export function clip(name) { const c = data(name); return { ...c, secs: c.back ? c.secs * 2 : c.secs }; }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
@@ -47,12 +63,21 @@ export function poseAt(name, t, { amp = 1 } = {}) {
   if (c.back) { const w = c.loop ? ((t % (2 * c.secs)) + 2 * c.secs) % (2 * c.secs) : Math.max(0, Math.min(2 * c.secs, t)); t = w > c.secs ? 2 * c.secs - w : w; }
   else if (c.loop) { round = Math.floor(t / c.secs); t -= round * c.secs; }
   const f = Math.max(0, Math.min(c.n - 1, c.n > 1 ? t / c.secs * (c.n - 1) : 0)), i = Math.min(c.n - 1, Math.floor(f)), j = Math.min(c.n - 1, i + 1), k = f - i;
-  const q = new Float32Array(NB * 4), o = i * NB * 4, p = j * NB * 4;
+  // a curve through four recorded poses, not a straight line between two: at 60 and 120 frames a second the corners of 30 poses a
+  // second show. A move that goes round takes the outer ones from its other end (its last pose is its first, a stride further)
+  const near = [i - 1, i, j, j + 1], w = [((2 - k) * k - 1) * k / 2, ((3 * k - 5) * k * k + 2) / 2, ((4 - 3 * k) * k + 1) * k / 2, (k - 1) * k * k / 2], shift = [0, 0, 0, 0];
+  if (c.loop && !c.back) { if (near[0] < 0) { near[0] = c.n - 2; shift[0] = -1; } if (near[3] >= c.n) { near[3] = 1; shift[3] = 1; } }
+  for (const e of [0, 3]) near[e] = Math.max(0, Math.min(c.n - 1, near[e]));
+  const q = new Float32Array(NB * 4), hip = [0, 0, 0, 0], at0 = near[1] * NB * 4;
+  for (let e = 0; e < 4; e++) for (let a = 0; a < 4; a++) hip[a] += w[e] * (c.hip[near[e] * 4 + a] + (a === 2 || a === 0 ? shift[e] * (c.hip[(c.n - 1) * 4 + a] - c.hip[a]) : 0));
   for (let b = 0; b < NB * 4; b += 4) {
-    qa.set(c.q[o + b], c.q[o + b + 1], c.q[o + b + 2], c.q[o + b + 3]).normalize(); qb.set(c.q[p + b], c.q[p + b + 1], c.q[p + b + 2], c.q[p + b + 3]).normalize();
-    qa.slerp(qb, k).toArray(q, b);
+    let len = 0;
+    for (let e = 0; e < 4; e++) {
+      const o = near[e] * NB * 4 + b, d = c.q[o] * c.q[at0 + b] + c.q[o + 1] * c.q[at0 + b + 1] + c.q[o + 2] * c.q[at0 + b + 2] + c.q[o + 3] * c.q[at0 + b + 3], g = d < 0 ? -w[e] : w[e];
+      for (let a = 0; a < 4; a++) q[b + a] += g * c.q[o + a];
+    }
+    for (let a = 0; a < 4; a++) len += q[b + a] ** 2; len = Math.sqrt(len) || 1; for (let a = 0; a < 4; a++) q[b + a] /= len;
   }
-  const hip = [0, 1, 2, 3].map((a) => c.hip[i * 4 + a] * (1 - k) + c.hip[j * 4 + a] * k);
   hip[2] += round * (c.stride ?? 0);
   const pose = { q, hip };
   return amp === 1 ? pose : louder(pose, c, amp);
@@ -102,7 +127,7 @@ const shows = new Map();
 export function showPose(name, t) {
   if (!shows.has(name)) { const k = createTrack(); for (const [at, move, o] of SHOWS[name].moves) k.play(at, move, o); shows.set(name, k); }
   const { secs } = SHOWS[name], k = shows.get(name), at = secs ? t % secs : t, p = k.pose(at);
-  if (!secs) p.hip[2] = p.hip[0] = 0; // walks on the spot
+  if (!secs) { p.gone = [p.hip[0], p.hip[2]]; p.hip[2] = p.hip[0] = 0; } // walks on the spot; gone: how far it would be (flow.js)
   return { pose: p, fist: isGuard(k.move(at)) ? 1 : 0.25 };
 }
 export const isGuard = (move) => /guard|jab|cross|hook|kick|block/.test(move); // the fists are closed
@@ -157,7 +182,7 @@ export function createActor(c) {
   const goal = new THREE.Vector3(), v = new THREE.Vector3();
   const chain = (limb) => { const S = limb[0]; return (/Hand/.test(limb) ? [`${S}_Upperarm`, `${S}_Forearm`, limb] : [`${S}_Thigh`, `${S}_Calf`, `${S}_Foot`]).map((x) => named[x]); };
   const A = {
-    leg, floor,
+    leg, floor, toe,
     spot: (name) => P[named[name]].clone(),
     // how long an arm or a leg is, by its end ('L_Hand', 'R_Foot')
     long(limb) { const [a, b, e] = chain(limb); return P0[a].distanceTo(P0[b]) + P0[b].distanceTo(P0[e]); },

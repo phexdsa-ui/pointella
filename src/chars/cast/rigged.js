@@ -18,6 +18,8 @@
 //           talking frame (games/talk.html) until they are measured on it
 //   undead  grey, cold skin (the resource checks expect warm skin at the nose otherwise)
 //   guest   not one of the fighters in Brawl and on the fight page (Brawl's roster is ten and Random)
+//   twist   soft sleeves or gloves: the turn of the hand runs up the forearm (src/chars/twist.js). Not for hard arm guards,
+//           which would wind like cloth
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
 //           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
@@ -42,7 +44,7 @@ export const RIGGED = {
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
   'punk-woman': { title: 'Nyx', texture: 'punk-woman-tex.glb', tune: punkWoman, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'] },
-  'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, tint: ['190,40,60', '200,150,60'] },
+  'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'] },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },

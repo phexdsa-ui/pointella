@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { loadGlb, edging } from '../sample.js';
 import { createSlices, inOne } from '../../engine/slice.js';
 import { binding, restOf, skinDots, tidying } from '../skin.js';
+import { addTwist, turnTwist } from '../twist.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
@@ -95,7 +96,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
-  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh));
+  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh)); if (R.twist) addTwist(mesh);
   const G = place(tex); await work(turnOnto(G, tex, RG, mesh));
   // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
   // model x10, centred on its box (as the generator exports it). The textured model is the high one
@@ -157,7 +158,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
   function update() {
     const sk = mesh.skeleton, u = material.uniforms; if (!sk.boneTexture) sk.computeBoneTexture();
-    sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
+    turnTwist(mesh); sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
   }
   update();
   return {

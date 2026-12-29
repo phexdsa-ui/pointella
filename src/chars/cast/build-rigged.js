@@ -10,6 +10,7 @@
 //   returns { R, gl, mesh, bound, dots, rest, mid, h, nose, marks (faceOf), face (rigDots, with jaw), draw }
 import * as THREE from 'three';
 import { loadGlb, dotsOf, edgeLines } from '../sample.js';
+import { addTwist } from '../twist.js';
 import { loadViews, viewColour, bindToSkin, restOf, layFace, tidySkin } from '../skin.js';
 import { createRenderer } from '../render.js';
 import { RIGGED, filesOf } from './rigged.js';
@@ -66,7 +67,7 @@ export async function buildRigged(gl, who, { step = async () => {}, density = 18
   await step(0.75, 'Drawing the face…');
   layFace(G, { ...F, nose }, L);
   await step(0.85, 'Tying the dots to the skeleton…');
-  let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); tidySkin(mesh);
+  let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); tidySkin(mesh); if (R.twist) addTwist(mesh);
   const bound = bindToSkin(mesh, L.pos, L.dir), count = bound.count;
   const dots = { count, pos: new Float32Array(L.pos), dir: new Float32Array(L.dir), col: new Float32Array(L.col), kind: new Float32Array(L.kind), rig: new Float32Array(count * 4) };
   const marks = faceOf(F), face = jaw ? rigDots(dots, nose, marks) : null;

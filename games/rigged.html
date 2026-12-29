@@ -83,7 +83,7 @@ import { createView } from '../src/chars/character.js';
 import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import * as THREE from 'three';
-import { createActor, showPose, SHOWS } from '../src/chars/moves/play.js';
+import { createActor, showPose, poseAt, SHOWS } from '../src/chars/moves/play.js';
 import { MORE, MORE_GROUPS, loadMore, morePose } from '../src/chars/moves/load-more.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
@@ -92,7 +92,8 @@ import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { createStage } from '../src/engine/stage.js';
 import { createOrbit } from '../src/engine/orbit.js';
-import { light } from '../src/engine/lights.js';
+import { createStudio } from '../src/chars/studio.js';
+import { createFlow, turned } from '../src/chars/moves/flow.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const NAMES = { idle: ['Idle', 'idle'], look: ['Look around', 'look'], swing: ['Swing', 'swing'], walk: ['Walk', 'walk'], punch: ['Punch', 'punch'], kick: ['Kick', 'kick'], block: ['Block', 'block'], hit: ['Get hit', 'gethit'], fall: ['Fall', 'fall'] }; // a move's word and icon
@@ -143,11 +144,11 @@ async function step(at, text) {
 // texturized and our highlights. but no dot-face pixelation on the rest"); Dots switches back.
 const texCanvas = $('tex');
 // The engine's view (src/engine/stage.js, docs/engine.md) starts it, runs the frames of both, sizes both and gives a slow phone fewer pixels.
-const stage3 = state.stage = createStage({ canvas: texCanvas, host: $('stage'), pixels: q.get('px'), onFrame: frame, onSize: () => { canvas.width = texCanvas.width; canvas.height = texCanvas.height; } }), { three, scene: scene3, cam: cam3 } = stage3;
+const stage3 = state.stage = createStage({ canvas: texCanvas, host: $('stage'), pixels: q.get('px'), onFrame: frame, onBack: () => studio.again(), onSize: () => { canvas.width = texCanvas.width; canvas.height = texCanvas.height; } }), { three, scene: scene3, cam: cam3 } = stage3;
 // the dots' own canvas: its memory taken away, a character in dots is built again when it is back
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cur && !cur.model) { cur.outfit?.dispose(); cur.dispose?.(); cur = null; } });
 canvas.addEventListener('webglcontextrestored', () => { if (wantedWho && !textured(wantedWho)) show(wantedWho); });
-light(scene3, 'people');
+const studio = state.studio = createStudio(stage3);
 const textured = (who) => RIGGED[who].texture && state.look === 'textured';
 const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not talk yet
 const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
@@ -175,7 +176,7 @@ async function show(who) {
     if (c.outfit) await c.outfit.set(outfitOf(who)).catch((e) => { state.gearError = String(e?.message ?? e); });
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
   }
-  c.actor = createActor(c); // at rest still
+  c.actor = createActor(c); c.flow = createFlow(c.actor); studio.dress(c); // at rest still
   c.view = createView({ nose: [0, c.mid, 0], camera: { whole: true } }); c.whole = { dist: c.h * 2.35, y: c.mid + 0.4 }; headroom(c); // whole: the camera with all of it in the picture
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
@@ -310,9 +311,13 @@ function frame(_, gap) {
     state.params = params;
     state.jaw = params.jawOpen;
   }
-  const shared = state.move in SHOWS, turns = shared || state.move in MORE ? {} : MOVES[state.move](t);
+  const shared = state.move in SHOWS, more = state.move in MORE, turns = {};
   if (params) talkTurns(turns, t, params, !!state.line);
-  if (shared || state.move in MORE) { const S = shared ? showPose(state.move, t) : morePose(state.move, t); cur.actor.apply(S.pose, { turns, fist: S.fist }); } else { cur.actor.home(); poseBones(cur.rest, turns); }
+  if (cur.R.stiff) { cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
+    // Idle, Look around and Swing are turns on top of the calm standing move; every move goes over into the next (flow.js)
+    const at = shared ? (s) => showPose(state.move, s).pose : more ? (s) => morePose(state.move, s).pose : (s) => turned(poseAt('idle', s), MOVES[state.move](s));
+    state.flow = cur.flow; cur.flow.apply(at, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
+  }
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU
     cur.update(); if (params) cur.face.set(params);
@@ -321,6 +326,7 @@ function frame(_, gap) {
     cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view
     cur.outfit?.scale(v.focal);
     cur.highlights.material.uniforms.uScale.value = v.focal; // dot size in world units, as the dots renderer
+    studio.follow(cur); if (studio.shadows && stage3.pixels < 1 && !q.has('px')) studio.shadows = false; // a slow phone
     stage3.draw(); state.frames++; return;
   }
   skinDots(cur.mesh, cur.bound, d.pos, d.dir);

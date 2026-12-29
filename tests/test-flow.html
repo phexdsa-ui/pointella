@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: smooth moves and the studio's light</title>
+<!--
+  Moves that flow (src/chars/moves/flow.js, play.js), wrists that turn without pinching (src/chars/twist.js) and the light with
+  shadows (src/chars/studio.js): numbers on two skeletons, then the Characters page (games/rigged.html) with touches.
+  How it looks and how smooth it runs is for a phone. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="characters page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, tap, until, frameErrors } from './test-touch.js';
+import { filesOf } from '../src/chars/cast/rigged.js';
+import { loadGlb } from '../src/chars/sample.js';
+import { restOf, tidySkin, MOVES } from '../src/chars/skin.js';
+import { addTwist, turnTwist } from '../src/chars/twist.js';
+import { createActor, poseAt, clip, showPose } from '../src/chars/moves/play.js';
+import { createFlow, turned } from '../src/chars/moves/flow.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), s = () => frame.contentWindow.__rigged, d = () => frame.contentDocument;
+const STEP = 1 / 60;
+async function load(id, twist) {
+  const g = new THREE.Group(), scene = await loadGlb(filesOf(id).rigged); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(10); g.updateMatrixWorld(true);
+  let mesh = null; scene.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); tidySkin(mesh); const more = twist ? addTwist(mesh) : 0;
+  return { mesh, more, actor: createActor({ mesh, rest: restOf(mesh.skeleton.bones) }) };
+}
+const walk = (x) => showPose('walk', x).pose, guard = (x) => poseAt('guard', x);
+try {
+  section('the poses');
+  { // the fastest change of speed of any bone, round after round: the seam once hit six times as hard as the rest of the walk
+    const speed = (a, b) => { let m = 0; for (let i = 0; i < a.q.length; i++) m = Math.max(m, Math.abs(a.q[i] - b.q[i])); return m; };
+    const secs = clip('walk').secs, a = poseAt('walk', secs - 1e-4), b = poseAt('walk', secs + 1e-4);
+    check('Walk has no jump where it goes round', speed(a, b) < 0.01 && a.hip.every((x, i) => Math.abs(x - b.hip[i]) < 0.01), `${speed(a, b).toFixed(4)} ${a.hip.map((x, i) => (x - b.hip[i]).toFixed(3))}`);
+    let corner = 0; for (let i = 2; i < 38; i++) { const x = secs * i / 39, e = 1e-3, p = [-e, 0, e].map((o) => poseAt('walk', x + o).q), same = (q) => { for (let b = 0; b < q.length; b += 4) { let g = 0; for (let j = 0; j < 4; j++) g += q[b + j] * p[1][b + j]; if (g < 0) for (let j = 0; j < 4; j++) q[b + j] *= -1; } }; same(p[0]); same(p[2]); for (let k = 0; k < p[0].length; k++) corner = Math.max(corner, Math.abs(p[0][k] - 2 * p[1][k] + p[2][k]) / e); }
+    check('no corner at a recorded pose (a straight line between two has one)', corner < 0.12, corner.toFixed(3));
+  }
+  for (const id of ['mechanic', 'femme-fatale']) {
+    section(id);
+    const c = await load(id, id === 'femme-fatale'), A = c.actor, flow = createFlow(A), toe = (S) => A.spot(`${S}_ToeBase`);
+    let slid = 0, stood = 0, last = null;
+    for (let i = 0; i < 160; i++) { // two rounds of the walk, on ground that goes by
+      flow.apply(walk, i * STEP, STEP, 'walk'); const g = walk(i * STEP).gone[1] * A.leg, h = flow.held, now = { L: toe('L').z + g, R: toe('R').z + g };
+      for (const S of ['L', 'R']) if (last && h[S] && last.h[S]) { slid = Math.max(slid, Math.abs(now[S] - last.now[S])); stood++; }
+      last = { now, h };
+    }
+    check('Walk: each foot stands a good part of the time', stood > 80, stood);
+    check('and does not slide a hair while it does', slid < 0.02, slid.toFixed(4));
+    check('the foot is never far off the move', flow.off.L < 0.17 * A.leg && flow.off.R < 0.17 * A.leg, `${flow.off.L.toFixed(2)} ${flow.off.R.toFixed(2)}`);
+
+    // from the middle of a walk into the guard: how far the hand goes in the first picture, against cutting over
+    const T = 0.5, was = A.spot('R_Hand'); A.apply(guard(0)); const cut = A.spot('R_Hand').distanceTo(was);
+    flow.stop(); for (let i = 0; i <= 30; i++) flow.apply(walk, i * STEP, STEP, 'walk'); let hand = A.spot('R_Hand'), most = 0;
+    for (let i = 0; i < 60; i++) { flow.apply(guard, i * STEP, STEP, 'guard'); const h = A.spot('R_Hand'); most = Math.max(most, h.distanceTo(hand)); hand = h; }
+    check('another move does not cut in', cut > 1 && most < cut / 3, `${most.toFixed(2)} at most in a picture, a cut would be ${cut.toFixed(2)}`);
+    A.apply(guard(59 * STEP)); check('a second later it is wholly in the new one', A.spot('R_Hand').distanceTo(hand) < 0.02, A.spot('R_Hand').distanceTo(hand).toFixed(3));
+    { const p = turned(poseAt('idle', 0), MOVES.swing(0.9)); A.apply(p); const up = A.spot('L_Hand').clone(); A.apply(poseAt('idle', 0), { turns: MOVES.swing(0.9) }); check('turns laid into a pose stand as turns on top of it', up.distanceTo(A.spot('L_Hand')) < 0.02, up.distanceTo(A.spot('L_Hand')).toFixed(3)); }
+    check('no broken numbers', c.mesh.skeleton.bones.every((b) => Number.isFinite(b.quaternion.x + b.position.x)));
+    if (!c.more) continue;
+    // the wrist: how thick the glove stays where it turns, with the hand turned by a right angle
+    const bones = c.mesh.skeleton.bones, B = (n) => bones.find((b) => b.name === n), P = c.mesh.geometry.attributes.position, v = new THREE.Vector3();
+    A.home(); for (const b of bones) b.updateMatrixWorld(true); turnTwist(c.mesh);
+    const near = [], a = new THREE.Vector3(), e = new THREE.Vector3(), line = () => { a.setFromMatrixPosition(B('R_Forearm').matrixWorld); e.setFromMatrixPosition(B('R_Hand').matrixWorld).sub(a); return e.lengthSq(); };
+    const off = (i) => { c.mesh.getVertexPosition(i, v); v.applyMatrix4(c.mesh.matrixWorld).sub(a); const k = v.dot(e) / line(); return [k, v.addScaledVector(e, -k).length()]; };
+    c.mesh.skeleton.update(); line(); for (let i = 0; i < P.count; i++) { const [k, r] = off(i); if (k > 0.8 && k < 1 && r < 0.8) near.push([i, r]); }
+    const thin = () => { c.mesh.skeleton.update(); line(); return near.reduce((m, [i, r]) => m + off(i)[1] / r, 0) / near.length; }, T0 = c.mesh.userData.twist, H = B('R_Hand'), h0 = H.quaternion.clone();
+    H.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(T0.find((x) => x.of === H).axis, Math.PI / 2)); H.updateMatrixWorld(true);
+    const without = thin(); turnTwist(c.mesh); const withIt = thin(); H.quaternion.copy(h0);
+    check('the glove keeps its thickness when the hand turns by a right angle', near.length > 20 && withIt > 0.94 && withIt > without, `${(withIt * 100).toFixed(0)} %, without the extra bones ${(without * 100).toFixed(0)} % (${near.length} points)`);
+    { const W = c.mesh.geometry.attributes.skinWeight; let bad = 0; for (let i = 0; i < W.count; i++) { let x = 0; for (let k = 0; k < 4; k++) x += W.getComponent(i, k); if (Math.abs(x - 1) > 0.01) bad++; } check('every point still hangs on its bones in full', bad === 0, bad); }
+    check('a second time adds nothing', addTwist(c.mesh) === 0);
+  }
+
+  section('the page');
+  frame.src = '../games/rigged.html?who=femme-fatale&voice=0';
+  check('Vesper loads', await until(() => s()?.who === 'femme-fatale' && s().frames > 3, 90000), s()?.error);
+  const S = () => s().studio, three = () => s().stage.three;
+  check('something to mirror is round her, and the lamp throws shadows', !!s().stage.scene.environment && S().shadows && three().shadowMap.enabled);
+  { // the shadow is there: the same picture with and without
+    const cv = d().getElementById('tex'), shot = () => { s().stage.draw(); const x = document.createElement('canvas'); x.width = 90; x.height = 160; const g = x.getContext('2d'); g.drawImage(cv, 0, 0, 90, 160); return g.getImageData(0, 0, 90, 160).data; };
+    const a = shot(); S().shadows = false; const b = shot(); S().shadows = true; let darker = 0, lighter = 0; for (let i = 0; i < a.length; i += 4) { const k = a[i] + a[i + 1] + a[i + 2] - b[i] - b[i + 1] - b[i + 2]; if (k < -20) darker++; if (k > 20) lighter++; }
+    check('the shadow darkens a part of her', darker > 20 && lighter < darker / 4, `${darker} darker, ${lighter} lighter`);
+  }
+  await tap(d().querySelector('#fights [data-move="walk"]')); check('tap Walk: a foot stands', await until(() => s().move === 'walk' && (s().flow.held.L || s().flow.held.R), 8000));
+  await tap(d().querySelector('#bar [data-move="swing"]')); check('tap Swing: it goes on', await until(() => s().move === 'swing', 4000));
+  { const ext = three().getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => s().stage.lost, 5000); ext.restoreContext(); const f = s().frames; check('the graphics memory taken and given back: she is drawn again, with what she mirrors', await until(() => !s().stage.lost && s().frames > f + 3, 20000) && !!s().stage.scene.environment); }
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>
