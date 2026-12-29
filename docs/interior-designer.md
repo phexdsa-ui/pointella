@@ -82,6 +82,8 @@ down too. Jade is not there yet (he is dots, with no small model), and the space
 - They come one after the other once the rooms are there, about 13 MB the first time, each put together in pieces of 6 ms a frame so the
   picture keeps moving ([engine.md](engine.md), "Loading while it runs"). `?crew=0` in the address leaves them out.
 
+It is also the station in the [studio](studio.md) (`?in=studio`), with the studio's toolbars in place of its own keys. There things and rooms have a `story` too.
+
 ## How it is made
 
 | File | |

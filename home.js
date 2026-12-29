@@ -55,6 +55,11 @@ export const FEATURED = [
     file: 'games/talk.html?view=textured', card: 'thumbs/talk.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Pointella studio',
+    about: 'One place for all the tools: toolbars, a live preview, the world as a tree. On a PC with Claude working beside you.',
+    file: 'games/studio.html', card: 'thumbs/studio.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Character designer',
     about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.',
     file: 'games/designer.html', card: 'thumbs/designer.jpg',

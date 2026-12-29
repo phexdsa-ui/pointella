@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pointella studio</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="studio/studio.css">
+</head>
+<body>
+<div id="app">
+  <header id="head"><div class="tb" id="file"></div><div id="name"><b>Pointella studio</b><span></span></div><div class="tb" id="right"><button type="button" class="pc" id="alone" title="Only the preview" aria-label="Only the preview" aria-pressed="false" data-ic="closeup"></button><button type="button" id="full" aria-label="Fullscreen" data-ic="full"></button></div><input id="open" type="file" accept=".json,application/json" hidden></header>
+  <nav id="tools" aria-label="Tools"></nav>
+  <section id="tree" class="pane" aria-label="World"><h2>World</h2><div class="body"></div></section>
+  <main id="view"><div id="opts" class="tb" role="group" aria-label="For this piece"></div><div id="stage"><iframe id="frame" title="Preview"></iframe><div id="said" aria-live="polite" hidden></div><div id="mocks" class="tb" role="group" aria-label="Claude's mock-ups" hidden></div><div id="cam" class="tb" role="group" aria-label="How you look at it"></div></div><div id="shelf" hidden><div id="kinds" class="tb" role="group" aria-label="Kinds of things"></div><div id="kit" role="group" aria-label="Things to add"></div></div></main>
+  <section id="props" class="pane" aria-label="Values"><h2></h2><div class="body"></div></section>
+  <section id="con" aria-label="Claude"><header><h2>Claude</h2><span id="with"></span><div class="tb" id="conkeys"></div></header><div id="term" hidden></div><div id="none"></div></section>
+  <footer id="foot"></footer><nav id="dock" aria-label="Panels"></nav>
+</div>
+<div id="ghost" hidden><canvas></canvas></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="studio/studio.js"></script>
+</body>
+</html>

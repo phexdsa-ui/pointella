@@ -34,6 +34,9 @@ jobs:
       - name: Scripts parse, lists well formed
         run: node tests/check-lists.mjs --self-test
 
+      - name: The studio's program on the PC
+        run: node tests/studio-start.mjs
+
   server:
     runs-on: ubuntu-latest
     steps:
