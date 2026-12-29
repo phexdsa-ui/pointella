@@ -25,7 +25,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
         // the start's, repairing your ship (src/story/repair-lines.js, docs/lms/repair-start.md); tests/test-lms-repair.html checks this list
-        include("src/chars/voices/captain/90214d4f.ogg", "src/chars/voices/captain/b5115cea.ogg", "src/chars/voices/green-man/d5ac6610.ogg", "src/chars/voices/mechanic/67677816.ogg",
+        include("src/story/repair-lines.js", "src/chars/voices/captain/90214d4f.ogg", "src/chars/voices/captain/b5115cea.ogg", "src/chars/voices/green-man/d5ac6610.ogg", "src/chars/voices/mechanic/67677816.ogg",
                 "src/chars/voices/mechanic/78636d42.ogg", "src/chars/voices/punk-woman/6b4856c3.ogg", "src/chars/voices/raider/73583dba.ogg")
         // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all characters and what they wear
         include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
