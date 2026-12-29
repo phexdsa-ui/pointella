@@ -87,6 +87,7 @@ import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
+import { clock, countdown, far, t as words } from '../../ui/text.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -722,7 +723,7 @@ const hud = createHud(), gauges = hud.gauges;
 function updateTop() {
   if (avReady) showAvatar();
   const left = Math.max(0, g.gameS - g.T);
-  $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  $('clock').textContent = clock(left, { hours: false });
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
     const out = g.players.filter((p) => p.team === t.id).every((p) => p.defeated);
@@ -753,7 +754,6 @@ function atStake(h) {
   for (const p of g.players) if (g.hostile(p.id, h.from)) { const d = Math.hypot(p.x - h.x, p.y - h.y); if (d < bd) { bd = d; best = p; } }
   return best ?? g.P(h.from);
 }
-const farText = (d) => d < 1000 ? `${Math.round(d / 10) * 10}` : `${(d / 1000).toFixed(1)}k`;
 function markAsk(el, pid) {
   const on = view.target?.pid === pid && el.classList.contains('marked');
   for (const a of $('asks').querySelectorAll('.ask.marked')) a.classList.remove('marked');
@@ -796,7 +796,7 @@ function updateAsks() {
     if (c.width !== Math.round(w * dpr)) { c.width = c.height = Math.round(w * dpr); }
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, w);
     drawMothership(x, w / 2, w / 2, 6, g.T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, state: p.defeated ? 'burn' : 'ok', fleet: fleetOf(p.id) });
-    el.querySelector('.far').textContent = el.classList.contains('marked') ? farText(Math.hypot(p.x - me.x, p.y - me.y)) : '';
+    el.querySelector('.far').textContent = el.classList.contains('marked') ? far(Math.hypot(p.x - me.x, p.y - me.y)) : '';
   }
 }
 
@@ -1844,7 +1844,7 @@ function updateTracks() {
     b.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%)`;
     b.querySelector('b').textContent = f.idx + 1;
     const eta = g.eta(f);
-    b.querySelector('i').textContent = eta == null ? '' : eta < 60 ? `${Math.ceil(eta)}s` : `${Math.floor(eta / 60)}:${String(Math.ceil(eta % 60)).padStart(2, '0')}`;
+    b.querySelector('i').textContent = eta == null ? '' : eta < 60 ? words('{n}s', { n: Math.ceil(eta) }) : countdown(eta);
     const left = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
     b.querySelector('.cd').style.setProperty('--left', left.toFixed(3));
     b.classList.toggle('on', g.T < f.boostUntil);
@@ -2495,7 +2495,7 @@ function makeGalaxy() {
   galStatus = (st) => {
     const wait = st.state !== 'online';
     if (wait) b.dataset.net = 'wait'; else delete b.dataset.net;
-    galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = clock(s);
       return s < 120 ? `Offline · waking the galaxy server · ${t}` : `Offline · the galaxy server does not answer, still trying · ${t}`; } : null);
     b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 440 systems, four islands';
   };

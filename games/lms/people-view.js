@@ -30,9 +30,9 @@
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createEventList } from './event-list.js';
 import { createGroupList } from './group-list.js';
+import { ago } from '../../ui/text.js';
 
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
-const ago = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
 
 export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, dress = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'people'; el.hidden = true;
@@ -210,7 +210,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     $('.pp-only input').checked = post.only; $('.pp-towing').hidden = !leads();
     $('.pp-mail .pp-list').replaceChildren(...(chats.length ? [text('h3', '', 'Groups'), ...chats, text('h3', '', 'Letters')] : []), ...(post.list.length ? post.list.map((x) => {
       const b = doc.createElement('button'), i = doc.createElement('i'); b.type = 'button'; b.className = `pp-who pp-item${x.read ? '' : ' new'}`; b.dataset.n = x.n; i.className = 'ti'; i.dataset.ic = ICON[x.kind];
-      b.append(i, text('b', '', from(x)), text('small', '', `${ago(Date.now() - x.at)}${x.kept ? ' · kept' : ''}`), text('span', 'pp-first', first(x)));
+      b.append(i, text('b', '', from(x)), text('small', '', `${ago((Date.now() - x.at) / 1000)}${x.kept ? ' · kept' : ''}`), text('span', 'pp-first', first(x)));
       b.addEventListener('click', () => { letter = x.n; drawLetter(); show('letter'); if (!x.read) ask({ t: 'mail', do: 'read', n: x.n }); }); return b;
     }) : [text('p', 'pp-about', 'No mail yet.')]));
     dotIcons($('.pp-mail .pp-list'));
@@ -218,8 +218,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   function drawLetter() {
     const x = post.list.find((y) => y.n === letter); if (!x) { if (!$('.pp-letter').hidden) show('mail'); return; }
     const top = doc.createElement('div'), body = text('div', 'pp-body', ''), keys = doc.createElement('div'); top.className = 'pp-card'; keys.className = 'pp-keys';
-    top.append(text('b', 'pp-name', x.kind === 'news' ? x.title : from(x)), text('span', 'pp-no', ago(Date.now() - x.at)));
-    if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago(Date.now() - at)}`)); return r; }).reverse());
+    top.append(text('b', 'pp-name', x.kind === 'news' ? x.title : from(x)), text('span', 'pp-no', ago((Date.now() - x.at) / 1000)));
+    if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago((Date.now() - at) / 1000)}`)); return r; }).reverse());
     else body.textContent = x.text;
     pills(body);
     keys.append(key('back', 'Back', 'Back to the mail', () => show('mail')));
@@ -255,7 +255,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   const key = (ic, word, title, fn, cls = '') => { const b = doc.createElement('button'), s = doc.createElement('span'); b.type = 'button'; b.className = `pt-key ${cls}`; b.title = title; b.setAttribute('aria-label', title); s.textContent = word; b.append(s); dotIcon(b, ic); b.addEventListener('click', fn); return b; };
   const text = (tag, cls, s) => { const n = doc.createElement(tag); n.className = cls; n.textContent = s; return n; };
   const act = (what, who, more = {}) => ask({ t: 'people', do: what, who, ...more });
-  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? `online · ${sysText(p.sys)}` : 'online') : p.seen ? ago(Date.now() - p.seen) : 'offline');
+  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? `online · ${sysText(p.sys)}` : 'online') : p.seen ? ago((Date.now() - p.seen) / 1000) : 'offline');
   function row(p, ...keys) {
     const r = doc.createElement('div'), b = doc.createElement('button'), nm = text('b', '', `${p.tag ? `[${p.tag}] ` : ''}${p.name}`);
     r.className = 'pp-person'; r.dataset.who = p.id; b.type = 'button'; b.className = 'pp-who'; b.title = `${p.name}: more`; nm.style.color = colorOf(p.team);

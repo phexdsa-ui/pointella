@@ -15,6 +15,7 @@ import { dotIcons } from '../../ui/icons.js';
 import { nameOf, portraitOf } from './commander.js';
 import { SCHEMES } from '../../src/chars/gear/gear.js';
 import { RES_COLOUR } from './eco-view.js';
+import { wait } from '../../ui/text.js';
 
 const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
 const ROLE_WORD = { founder: 'Founder', steward: 'Steward', member: 'Member' };
@@ -146,7 +147,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
       const bank = $('.wg-bank'), ore = text('n', `${m.bank ?? 0}`); ore.style.color = RES_COLOUR.ore;
       bank.replaceChildren(icon('ore'), ore);
       if (onGive) bank.append(key('ore', 'Give 100 ore of yours to the Wing bank', () => onGive(100), 'wg-give'));
-      if (m.building) { const left = Math.max(0, m.building.at - Date.now()), h = Math.floor(left / 3600e3), mm = Math.ceil(left % 3600e3 / 60e3); bank.append(icon('build'), text('n', h ? `${h}h ${mm}m` : `${mm}m`)); }
+      if (m.building) { bank.append(icon('build'), text('n', wait((m.building.at - Date.now()) / 1000, { tight: true, seconds: false }))); }
       bank.title = `Wing bank: ${m.bank ?? 0} ore${m.building ? ', the hall is being built' : ''}`;
       dotIcons(bank);
       const apps = $('.wg-apps'); apps.replaceChildren(...(m.apps ?? []).map((a) => {

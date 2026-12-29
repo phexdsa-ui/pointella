@@ -14,7 +14,8 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { overviewRows, running, mmss } from '../games/lms/overview.js';
+import { overviewRows, running } from '../games/lms/overview.js';
+import { countdown } from '../ui/text.js';
 import { createChecks, wait, until, safeCapture, tap, drag } from './test-touch.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -51,7 +52,7 @@ try {
     check('the fleets at home share one row', of('Fleets').at(-1).text === 'Fleets 1, 4 at home' && of('Fleets').at(-1).act.pick.join() === '0,3', of('Fleets').at(-1).text);
     check('Mercs: on a mission Go, on a break its time, ready Call', of('Mercs').map((r) => r.key ?? '-').join() === 'Go,-,Call' && of('Mercs')[1].left === 60, JSON.stringify(of('Mercs')));
     check('the number counts what runs, not what waits', running(q) === 1 + 2 + 3 + 2, String(running(q)));
-    check('times read as a clock', mmss(5) === '0:05' && mmss(65.2) === '1:06' && mmss(3725) === '1:02:05'); }
+    check('times read as a clock', countdown(5) === '0:05' && countdown(65.2) === '1:06' && countdown(3725) === '1:02:05'); }
 
   section('the tab');
   check('all at home: no number on it', n() === 0 && $('overview').hidden);

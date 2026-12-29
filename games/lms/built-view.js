@@ -24,17 +24,16 @@ import { structModel, drawStruct } from './struct-art.js';
 import { dotIcons, ti, res } from '../../ui/icons.js';
 import { planOf } from './system-plan.js';
 import { glDots } from './gl-dots.js';
+import { esc, span } from '../../ui/text.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 const rgb = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // what mending costs now (the same sum as build.js repairCost)
 function repairCost(s) {
   const K = kOf(s), miss = Math.max(0, K.hp - s.hp) / K.hp;
   return Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
 }
 const n1 = (x) => (Math.round(x * 10) / 10).toString();
-const hrs = (s) => (s >= 3600 ? `${n1(s / 3600)} h` : `${Math.round(s / 60)} min`);
 
 // what a kind does, in numbers: [icon key, number, its word]; its words only in the sideboard
 export function statsOf(s, g = null) {
@@ -51,7 +50,7 @@ export function statsOf(s, g = null) {
   if (K.depMax) { const i = Math.min(3, s.lv ?? 1) - 1; out.push(['store', `×${K.depMax[i]}`, 'deposits on its planet hold this much more'], ['dig', `×${K.depFill[i]}`, 'and fill again this much faster']); }
   if (s.kind === 'dock') out.push(['logistics', 'dock', (s.lv ?? 1) >= 3 ? 'your fleets unload here, get lost ships back, and it is a warp portal' : (s.lv ?? 1) >= 2 ? 'your fleets unload here and get lost ships back' : 'your fleets unload here and mine on']);
   if (K.power) out.push(['energy', `−${K.power}/s`, s.dark ? 'team energy a second: none left, it is dark' : 'team energy a second']);
-  if (K.fix && !s.built && s.fixAt && g) out.push(['time', hrs(Math.max(0, s.fixAt - g.T)), 'until repaired']);
+  if (K.fix && !s.built && s.fixAt && g) out.push(['time', span(Math.max(0, s.fixAt - g.T)), 'until repaired']);
   if (levels(s.kind) > 1) out.push(['upgrade', `${s.lv ?? 1}/${levels(s.kind)}`, s.up ? 'level, the next on its way' : 'level']);   // levels.md
   return out;
 }
@@ -241,7 +240,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
       <p>${ti('defend')}<b>Defend</b>: your fleets at home fly to it.</p>
       ${upText(s)}
       ${isMine(s) && !K.ruin ? `<p>${ti('takedown')}<b>Take down</b> (tap twice): it goes, half of what was paid back: ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, Math.floor(n * REPAIR.back), true)).join(' ')}.</p>` : ''}`}
-      ${s.since != null ? `<p>${ti('time')}built ${hrs(Math.max(60, nowT() - s.since))} ago</p>` : ''}`);
+      ${s.since != null ? `<p>${ti('time')}built ${span(Math.max(60, nowT() - s.since))} ago</p>` : ''}`);
   }
   // the sideboard's words on the next level: what it costs and what it adds
   function upText(s) {

@@ -30,6 +30,7 @@ import { createRush, fightOf, freeFor, headed, nextAt, sidesOf, stillThere, targ
 import { BOSS } from './battle-fx.js';
 import { drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { xyText } from './places.js';
+import { t as words } from '../../ui/text.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
@@ -233,7 +234,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     while (box.children.length < list.length) { const row = doc.createElement('div'), sp = doc.createElement('button'), b = doc.createElement('button'); row.className = 'fp-row'; sp.className = 'pt-disc fp-sp'; dotIcon(sp, 'boost'); sp.append(doc.createElement('small')); sp.addEventListener('click', () => { if (performance.now() - Number(sp.dataset.since) < ACT_GUARD_MS) return; const id = Number(b.dataset.fid); if (sp.dataset.act === 'retreat') back(id); else speed(id); }); b.className = 'fp-fl'; b.innerHTML = '<span class="d"><span class="ic"></span><span class="n"></span><span class="no"></span><span class="fg"></span><span class="holo" hidden><b></b></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); row.append(sp, b); box.append(row); }
     list.forEach((q, i) => {
       const { f } = q, b = box.children[i].lastChild, sp = b.previousSibling, s = q.eta != null ? Math.max(1, Math.ceil(q.eta)) : 0, holo = b.querySelector('.holo'), put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
-      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(q.ships)); put('.holo b', !s ? '' : s < 100 ? String(s) : `${Math.ceil(s / 60)}m`); holo.hidden = !s; b.classList.toggle('flies', !!s);   // the seconds to its arrival stand on the state icon as a hologram (Phex: "a holo?")
+      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(q.ships)); put('.holo b', !s ? '' : s < 100 ? String(s) : words('{n}m', { n: Math.ceil(s / 60) })); holo.hidden = !s; b.classList.toggle('flies', !!s);   // the seconds to its arrival stand on the state icon as a hologram (Phex: "a holo?")
         // what it does is its icon (Phex: "the fleet state text can be removed"), the word is in its title
       dotIcon(b.querySelector('.ic'), f.type); const no = b.querySelector('.no'); if (no.dataset.i !== String(f.idx)) { no.dataset.i = f.idx; no.innerHTML = fleetPips(f.idx); } const fg = b.querySelector('.fg'); fg.hidden = !FLAGS[f.flag]; if (!fg.hidden) dotIcon(fg, f.flag);
       if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = q.title ?? `Fleet ${f.idx + 1}: ${q.ships} ships, ${q.word.toLowerCase()}${s ? ` in ${s} s` : ''}`;

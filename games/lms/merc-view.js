@@ -11,10 +11,11 @@
 //     goDock(): the hot link to the Merc dock (Phex: "mercs menu should get a hot link to the place"): your Aerie,
 //       its station in view and this page on its Dock tab; null hides the link
 //   mv.open(tab) ('mine' | 'dock') / mv.close() / mv.isOpen / mv.tab / mv.place(box) / mv.refresh()
-import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost, fmtLeft } from './mercs.js';
+import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost } from './mercs.js';
 import { dotIcons, res } from '../../ui/icons.js';
 import { drawMothership } from './looks.js';
 import { shipArt } from './ship-art.js';
+import { left as leftText } from '../../ui/text.js';
 
 export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
 
@@ -128,7 +129,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
       row.className = `mc-row ${st}`; row.dataset.crew = String(c.id);
       const rk = MERC.ranks[c.rank];
       row.innerHTML = `<span class="mc-chev">${'<i></i>'.repeat(rk.chev)}</span><span class="nm"></span>
-        <span class="mc-left" title="Rent left (play time)"><i class="ti" data-ic="time"></i>${fmtLeft(c.left)}</span>
+        <span class="mc-left" title="Rent left (play time)"><i class="ti" data-ic="time"></i>${leftText(c.left)}</span>
         <span class="mc-st"></span><span class="mc-keys"></span>`;
       row.querySelector('.nm').textContent = `${c.name} · ${rk.name}`;
       const stEl = row.querySelector('.mc-st'), keys = row.querySelector('.mc-keys');
@@ -136,7 +137,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
         stEl.innerHTML = `<i class="ti" data-ic="${MISSION_ICON[c.mission.kind]}"></i>${MISSION_NAMES[c.mission.kind]}`;
         keys.append(key('home', `Send ${c.name} home`, () => { const r = G.mercHome(pid(), c.id); why(r.ok ? '' : r.why); draw(true); }, 'mc-home'));
       } else if (st === 'break') {
-        stEl.innerHTML = `<i class="ti" data-ic="wait"></i>back in ${fmtLeft(c.breakUntil - G.T)}`;
+        stEl.innerHTML = `<i class="ti" data-ic="wait"></i>back in ${leftText(c.breakUntil - G.T)}`;
         stEl.classList.add('wait');
       } else {
         stEl.textContent = 'Ready';
