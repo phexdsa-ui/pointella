@@ -79,7 +79,7 @@ nothing in the game uses the new drawings yet.
 | `alone` | On its own | soft, sky | a page in a tab of its own |  |
 | `all` | All fleets | dot, mint, ink | select every fleet |  |
 | `home` | Home | mint, amber | ⌂ your home | ⌂ glyph |
-| `menu` | Menu | soft, dot, amber | ☰ | one pale colour |
+| `menu` | Menu | soft, dot, amber | the menu key by your frame (it wore `help`, the megaphone; Phex: "looks like a speaker") | one pale colour |
 | `close` | Close | coral, rose, ink | ✕ | grey |
 | `back` | Back | soft, dot | ‹ and ‹ previous |  |
 | `next` | Next | soft, dot | › open, next |  |

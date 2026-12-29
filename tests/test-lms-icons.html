@@ -134,6 +134,7 @@ try {
   await until(() => L.g.mode === 'chill' && L.g.T > 1, 8000); await wait(500);
   const hudLeft = texts($('hud')).filter((s) => GLYPH.test(s));
   check('the HUD shows no emoji or glyphs', !hudLeft.length, hudLeft.join(' | '));
+  check('the menu key shows the menu icon, not the megaphone of Ask help (Phex: "the menu button looks like a speaker")', $('cam-help').dataset.icon === 'menu' && $('sk-help').dataset.icon === 'help' && !!$('cam-help').querySelector('canvas.di'), $('cam-help').dataset.icon);
   await tap($('cam-help')); await until(() => !$('start').hidden, 2000);
   check('? opens the menu over the game', !$('start').hidden);
   L.showTab('how'); await wait(300);
