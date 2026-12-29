@@ -21,10 +21,10 @@ When a feature is started it gets its own doc; its entry here then keeps Phex's 
 | 0. Now | The next release, then a short round of trying it on the phone | |
 | 1. A good start | Languages first, because every later text then comes in all of them; repairing the mothership as the first guided steps | 1, 5 |
 | 2. Fighting together | Flags, your own formation flight, rally leaders. A mock-up comes first ("will need a mock for sure") | 3, 4, 2 |
-| 3. Growing | Level and power, stats and badges with their page, credits and the action points | 12, 13, 7 |
+| 3. Growing | Level and power, stats and badges with their page, Dot Coins and the action points | 12, 13, 7 |
 | 4. Reasons to come back | Progress missions, then daily and weekly ones; the weekday events with leaderboards (they need the flags, points and levels); Battle and Rift Breach as fights inside Chill | 10, 8, 9, 6, [Battle and Rift Breach](#battle-and-rift-breach) |
-| 5. Wings and rivals | Elite perks for credits, scouting and shields, combat logs | 11, 14, 15 |
-| Alongside | The Pointella studio ([studio.md](../studio.md)), which hardly touches the game; the standalone Battle and Rift Breach apps, which need no levels or credits | |
+| 5. Wings and rivals | Elite perks for Dot Coins, scouting and shields, combat logs | 11, 14, 15 |
+| Alongside | The Pointella studio ([studio.md](../studio.md)), which hardly touches the game; the standalone Battle and Rift Breach apps, which need no levels or Dot Coins | |
 
 ## The features
 
@@ -90,8 +90,7 @@ For all of them:
 
 "we need more counters"
 
-- **Credits**, name open: "&lt;insert name&gt; credits (earnable from treasures or by Ivans sales, ... we got the symbol there)".
-  **Proposed** name: **Pips**, the dots on dice.
+- **Dot Coins**, the credits (Phex named them on 2026-12-29): "&lt;insert name&gt; credits (earnable from treasures or by Ivans sales, ... we got the symbol there)".
 - **Action points** of different kinds:
 
 | Points | Start | Fill up to | Come back | For |
@@ -121,7 +120,7 @@ The progress missions that become repeatable end up here (10).
 "a list of tasks. they start easy to solve, get harder and harder. and at some point they are repeatable and become part of the weekly
 missions (1x solveable per week)"
 
-### 11. What credits are for: the Wing's elite badges
+### 11. What Dot Coins are for: the Wing's elite badges
 
 "an elite badge system for the wing. a wing has a limited number of points. those can be raised but last only some time. points can be
 used to purchase temporary elite perks."
@@ -186,7 +185,6 @@ there everything is active. With leaderboards and rewards"
 
 - Does the order of work fit?
 - Hero: only in PvE, very short, or as strong in PvP too?
-- The credits' name: Pips, or another?
 
 ## Later
 
