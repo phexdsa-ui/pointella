@@ -111,6 +111,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
       </details>
       <details class="pp-fold pp-f-kept"><summary>What is kept of you</summary>
         <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, your groups and what you write there, and your answers to events. When somebody reads the chat with Translate on, the lines they read, also yours, go to Microsoft Translator, without your name; it does not keep them. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <p class="pp-about">Questions about your data? Write to <b class="pp-contact">phex.dsa@gmail.com</b></p>
         <button class="pt-btn pp-erase">Delete my data</button>
       </details>
       <details class="pp-fold pp-f-players"><summary>Players on this phone</summary>

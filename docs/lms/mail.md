@@ -64,6 +64,9 @@ The You tab says it in plain words: name and number, team, Wing, bank, looks, bu
 and blocked list, mail, your groups and what you write in them, answers to events, and Google's number for a connected account ([google.md](google.md)). No email address, phone number or password. Mail is not encrypted against whoever runs the
 server. A change to what the server keeps changes that text and `games/lms-privacy.html` in the same pull request.
 
+Both name the address players write to about their data: phex.dsa@gmail.com (given by Phex for this, 2026-12-29). In the
+game it is text to mark and copy, no link: the apps' WebViews follow no mail links. A new address goes in both places.
+
 "Delete my data" takes a second tap. The server forgets the player, their mail, groups, friends, Wing seat, bank and looks; a
 founder's Wing goes to the next in line. Mails they sent and lines they wrote in groups stay with the people who got them, without the name ("Someone who
 left"). Buildings stay in the galaxy as the team's. The key opens nothing afterwards, also when an older copy of the
