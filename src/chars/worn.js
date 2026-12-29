@@ -22,8 +22,9 @@ export const BODY = [...['L', 'R'].flatMap((S) => [
 // strength. So a normal always leans back to the side one looks at (LEAN: how far, as a cosine),
 // and the rim light, which throws no shadow and so shines into every fold, is weaker on the coat and nearly off on its inside.
 export const LEAN = 0.3;
-function lined(m) {
-  m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.10, .02, .05) + diffuseColor.r * vec3(.05, .01, .03);')
+// plum: false: cloth with an inside of its own (Ivan's skirt and cape, outfit.mjs) keeps its colours
+function lined(m, plum = true) {
+  if (plum) m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', plum ? '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.10, .02, .05) + diffuseColor.r * vec3(.05, .01, .03);' : '$&')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n { vec3 eye = normalize(vViewPosition); float away = ${LEAN.toFixed(2)} - dot(normal, eye); if (away > 0.0) normal = normalize(normal + eye * away); }`)
     .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', '$& if (UNROLLED_LOOP_INDEX > 0) directLight.color *= gl_FrontFacing ? 0.35 : 0.1;')); }; return m;
 }
@@ -38,7 +39,7 @@ export async function wear(c, files, { body = BODY, floor = null, pack = false, 
     const G = src.geometry, J = G.attributes.skinIndex, to = s.userData.bones.map((n) => number.get(n) ?? 0), I = new Uint16Array(J.count * 4), P = new Float32Array(J.count * 3), N = new Float32Array(J.count * 3), W = new Float32Array(J.count * 4), v = new THREE.Vector3();
     for (let i = 0; i < J.count; i++) { v.fromBufferAttribute(G.attributes.position, i).applyMatrix4(src.matrixWorld).toArray(P, i * 3); v.fromBufferAttribute(G.attributes.normal, i).toArray(N, i * 3); let t = 0; for (let k = 0; k < 4; k++) { I[i * 4 + k] = to[J.getComponent(i, k)]; t += W[i * 4 + k] = G.attributes.skinWeight.getComponent(i, k); } for (let k = 0; k < 4; k++) W[i * 4 + k] /= t || 1; }
     G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
-    const m = new THREE.SkinnedMesh(G, s.userData.swing.name === 'coat' && !s.userData.layer ? lined(src.material) : src.material); m.name = s.userData.layer ?? s.userData.swing.name; /* a layer (outfit.mjs) has its own inside */ m.position.copy(c.mesh.position); m.quaternion.copy(c.mesh.quaternion); m.scale.copy(c.mesh.scale);
+    const m = new THREE.SkinnedMesh(G, /^(coat|cape)$/.test(s.userData.swing.name) ? lined(src.material, !s.userData.layer) : src.material); m.name = s.userData.layer ?? s.userData.swing.name; /* a layer (outfit.mjs) has its own inside */ m.position.copy(c.mesh.position); m.quaternion.copy(c.mesh.quaternion); m.scale.copy(c.mesh.scale);
     c.mesh.parent.add(m); m.bind(c.mesh.skeleton, c.mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = m.castShadow = true; return m;
   });
   c.mesh.parent.updateMatrixWorld(true); if (stop) for (const m of meshes) if (/^(coat|skirt|cape)$/.test(m.name)) { const cape = m.name === 'cape'; m.customDepthMaterial = createStop(c.mesh, m, { free: old.bones.length, bars: body.filter((x) => (cape ? /Hip|Thigh/ : /Thigh|Calf/).test(x.from) && (!x.for || x.for === (cape ? 'cape' : 'coat'))) }).shadow(m.material); }
