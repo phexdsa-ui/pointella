@@ -372,6 +372,11 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   lining away, closes holes, pushes the coat out of the body, and makes rows of swinging points from the waist down.
 - **`src/chars/swing.js`** moves those points (threads with a fixed length, held together like cloth, kept out of legs and trunk; about 1 ms a frame for
   the coat on a computer without a graphics card, not measured on a phone). Every point is a bone, so the graphics chip bends the cloth.
+- **`src/chars/backstop.js`** is a stop behind the cloth (Phex: "top engines must have some serious cloth movement routine which avoids such colissions
+  in the first place"). At rest each fitted point of the coat takes the spot of skin beneath it; in every pose the graphics chip compares the two and pushes
+  a point that has sunk in back out. What hangs free only keeps out of the legs' round bars there, at every point and not only at the swinging lines: a skin stop
+  on it tore the hem to rags. The numbers in `STOP` are choices, set with the green test and by eye. A material that draws the cloth otherwise asks
+  `mesh.userData.stop.into(material)` for it.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
 What went wrong, and what mends it:
@@ -391,7 +396,7 @@ worn in flat violet, its inside dark blue: green inside the violet is the body c
 the [Character designer](designer.md) under Check; it plays every move, one after the other, and a tap on a move (in the designer: Play) stays there.
 `src/chars/green.js` draws it; `tests/bleed.js` counts the pixels, and `tests/test-green.html` fails when they get many.
 
-Over all 97 moves the coat's faults went down by three quarters from the first round to the fourth (average pixels a move, two views). Left: the hip in deep
+Over all 97 moves the coat's faults went down by four fifths from the first round to the fifth, the one with the stop (average pixels a move, two views). A coat that is not drawn counts as no fault: look that there is cloth. Left: the hip in deep
 crouches, rolls and moves on the floor. The coat's top row gives way to a thigh that comes up (`giveWay` in `swing.js`), and hip and thigh are drawn in under it (`low`).
 
 Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.

@@ -57,6 +57,13 @@ try {
   await tap($('extras')); const LIMITS = { joy: 1500, happy: 1000, idle: 700, walk: 700, punch: 900, kick: 1100 }; // pixels of 400 x 640: about twice what it is, joy and happy spread her arms: her chest came through with 3000
   for (const [m, most] of Object.entries(LIMITS)) { if (m === 'idle') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); let bad = 0, cloth = 0; for (let i = 0; i < 6; i++) { await wait(260); const r = B.look(S.scene, S.cam, { body: model, cloth: [find('coat')], w: 400, h: 640 }); bad = Math.max(bad, r.bad); cloth = Math.max(cloth, r.cloth); } check(`${m}: her body stays under the coat`, bad < most && cloth > 5000, `${bad} of ${cloth} pixels`); }
 
+  section('the stop behind the coat (src/chars/backstop.js)');
+  { const coat = find('coat'), stop = coat.userData.stop, look = () => B.look(S.scene, S.cam, { body: model, cloth: [coat], w: 400, h: 640 }); let on = 0, off = 0, same = 0, cloth = 1e9;
+    check('the coat has one, on the page and in its shadow', stop?.count > 1000 && !!coat.customDepthMaterial, `${stop?.count} points`);
+    for (const m of ['punch', 'joy', 'happy']) { if (m === 'happy') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); for (let i = 0; i < 6; i++) { await wait(230); const a = look(); delete coat.userData.stop; const b = look(); coat.userData.stop = stop; on += a.bad; off += b.bad; same = Math.max(same, Math.abs(a.cloth - b.cloth) / b.cloth); cloth = Math.min(cloth, a.cloth); } }
+    check('in the same moments less of her comes through with it than without', cloth > 5000 && on < off * 0.95, `${on} with, ${off} without`);
+    check('and the coat keeps its size', same < 0.12, same.toFixed(3)); await tap($('extras')); }
+
   section('the Green test key');
   await tap(one('[data-move="idle"]')); await wait(200); const was = w.meshes[0].material;
   const plain = colours(S); await tap($('green')); await wait(400); const flat = colours(S);
