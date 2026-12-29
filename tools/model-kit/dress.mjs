@@ -27,6 +27,22 @@ const gltf = await new Promise((yes, no) => new GLTFLoader().setMeshoptDecoder(M
 G.add(gltf.scene); gltf.scene.rotation.y = -Math.PI / 2; G.scale.setScalar(10); G.updateMatrixWorld(true);
 let mesh; gltf.scene.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
 const bones = mesh.skeleton.bones, bone = (n) => bones.find((b) => b.name === n), names = bones.map((b) => b.name);
+// the bones' pull on her trunk and arms evened out, for her and for the coat alike: they must go the same way when an arm comes up,
+// or she comes through at the chest. Written to body-rigged.glb, which the page takes for this look (rigged.js looks). Hands and head stay
+if (C.coat && C.even !== 0) {
+  const { position: P, skinIndex: I, skinWeight: W } = mesh.geometry.attributes, n = P.count, met = new Map(), one = new Uint32Array(n), wide = bones.length;
+  for (let i = 0; i < n; i++) { const k = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`; if (!met.has(k)) met.set(k, met.size); one[i] = met.get(k); }
+  const D = new Float32Array(met.size * wide), hold = new Uint8Array(met.size); for (let i = 0; i < n; i++) { D.fill(0, one[i] * wide, one[i] * wide + wide); for (let k = 0; k < 4; k++) { const b = I.getComponent(i, k), w = W.getComponent(i, k); D[one[i] * wide + b] += w; if (w > 0.05 && /Hand|Thumb|Index|Mid|Ring|Pinky|Head|Neck|Foot|Toe/.test(names[b])) hold[one[i]] = 1; } }
+  const at = new Float32Array(met.size * 3), v = V(); for (let i = 0; i < n; i++) v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld).toArray(at, one[i] * 3);
+  // the automatic rig ties the side of her bust to the upper arm: what lies further from the arm's bone than the arm is thick goes to the spine
+  const spine = names.indexOf('Spine02'), away = V(), arm = new THREE.Line3(), [thick, fade] = C.armpit ?? [0.42, 0.3]; let freed = 0; for (const S of ['L', 'R']) { const u = names.indexOf(`${S}_Upperarm`); bones[u].getWorldPosition(arm.start); bones[names.indexOf(`${S}_Forearm`)].getWorldPosition(arm.end);
+    for (let i = 0; i < met.size; i++) { const w = D[i * wide + u]; if (!w) continue; v.fromArray(at, i * 3); const off = smooth(thick, thick + fade, arm.closestPointToPoint(v, true, away).distanceTo(v)); if (off > 0) { D[i * wide + u] -= w * off; D[i * wide + spine] += w * off; freed++; } } } console.log('freed from the arms', freed);
+  even(joined(beside(met.size, one, mesh.geometry.index.array), at, 0.08), D, wide, C.even ?? 25, hold);
+  const J = new Uint8Array(n * 4), w4 = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const l = Array.from(D.subarray(one[i] * wide, one[i] * wide + wide), (w, b) => [b, w]).sort((x, y) => y[1] - x[1]).slice(0, 4), t = l.reduce((x, y) => x + y[1], 0); l.forEach(([b, w], k) => { J[i * 4 + k] = w > 0 ? b : 0; w4[i * 4 + k] = w / t; }); }
+  mesh.geometry.setAttribute('skinIndex', new THREE.BufferAttribute(J, 4)); mesh.geometry.setAttribute('skinWeight', new THREE.BufferAttribute(w4, 4));
+  const d = await io.readBinary(new Uint8Array(raw)), R = d.getRoot(), p = R.listMeshes()[0].listPrimitives()[0], buf = R.listBuffers()[0], acc = (a) => d.createAccessor().setType('VEC4').setArray(a).setBuffer(buf);
+  p.setAttribute('JOINTS_0', acc(J)); p.setAttribute('WEIGHTS_0', acc(w4)); await io.write(`${C.out}/body-rigged.glb`, d);
+}
 const lift = (n, a) => { const b = bone(n), q = b.parent.getWorldQuaternion(new THREE.Quaternion()), t = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a * Math.PI / 180); b.quaternion.premultiply(q.clone().invert().multiply(t).multiply(q)); };
 lift('L_Upperarm', C.arm); lift('R_Upperarm', -C.arm); G.updateMatrixWorld(true); mesh.skeleton.update();
 const toMesh = mesh.matrixWorld.clone().invert(), M = bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, mesh.skeleton.boneInverses[i]).multiply(mesh.bindMatrix).multiply(toMesh)); // rest in the world -> posed in the world
@@ -38,6 +54,15 @@ for (let i = 0; i < n0; i++) { const k = key(...body.subarray(i * 3, i * 3 + 3))
 function nearest(p, skip) { let best = -1, bd = Infinity; const c = [p.x, p.y, p.z].map((x) => Math.floor(x / CELL));
   for (let r = 1; r < 24; r++) { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let e = -r; e <= r; e++) { if (r > 1 && Math.max(Math.abs(a), Math.abs(b), Math.abs(e)) < r) continue; for (const i of grid.get(`${c[0] + a},${c[1] + b},${c[2] + e}`) ?? []) { if (skip?.(i)) continue; const d = (body[i * 3] - p.x) ** 2 + (body[i * 3 + 1] - p.y) ** 2 + (body[i * 3 + 2] - p.z) ** 2; if (d < bd) { bd = d; best = i; } } } if (best >= 0 && Math.sqrt(bd) < r * CELL) break; }
   return [best, Math.sqrt(bd)]; }
+
+function even(near, D, wide, rounds, hold) { for (let r = 0; r < rounds; r++) { const N = D.slice(); for (let i = 0; i < near.length; i++) { const l = near[i]; if (!l.length || hold?.[i]) continue; for (let k = 0; k < wide; k++) { let s = 0; for (const j of l) s += D[j * wide + k]; N[i * wide + k] = 0.5 * D[i * wide + k] + 0.5 * s / l.length; } } D.set(N); } }
+
+// Her suit is panels that only lie side by side: what is evened out in each alone opens their seams. Points this close are neighbours too
+function joined(near, P, far) {
+  const cells = new Map(), key = (a, b, c) => (a + 500) * 1e6 + (b + 500) * 1e3 + c + 500, at = (i) => [0, 1, 2].map((k) => Math.floor(P[i * 3 + k] / far));
+  for (let i = 0; i < near.length; i++) if (near[i].length) { const k = key(...at(i)); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); }
+  return near.map((l, i) => { if (!l.length) return l; const own = new Set(l), c = at(i); let more = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) for (const j of cells.get(key(c[0] + a, c[1] + b, c[2] + e)) ?? []) { if (more > 11) break; if (j === i || own.has(j) || Math.hypot(P[i * 3] - P[j * 3], P[i * 3 + 1] - P[j * 3 + 1], P[i * 3 + 2] - P[j * 3 + 2]) > far) continue; own.add(j); more++; } return Uint32Array.from(own); });
+}
 
 function beside(m, one, I) { // each point's neighbours
   const near = Array.from({ length: m }, () => new Set()); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = one[I[t + k]], b = one[I[t + (k + 1) % 3]]; if (a !== b) { near[a].add(b); near[b].add(a); } } return near.map((x) => Uint32Array.from(x));
@@ -121,7 +146,6 @@ function finer(X, most) {
   const buf = X.d.getRoot().listBuffers()[0]; for (const { k, A, a } of more) X.p.setAttribute(k, X.d.createAccessor().setType(A.getType()).setArray(A.getArray().constructor.from(a, A.getNormalized() ? Math.round : (x) => x)).setNormalized(A.getNormalized()).setBuffer(buf));
   Object.assign(X, { P: Float32Array.from(P), one: Uint32Array.from(one), m: P.length / 3, I: Uint32Array.from(I) }); console.log('finer:', from, 'to', I.length / 3, 'triangles');
 }
-const even = (near, D, wide, rounds, hold) => { for (let r = 0; r < rounds; r++) { const N = D.slice(); for (let i = 0; i < near.length; i++) { const l = near[i]; if (!l.length || hold?.[i]) continue; for (let k = 0; k < wide; k++) { let s = 0; for (const j of l) s += D[j * wide + k]; N[i * wide + k] = 0.5 * D[i * wide + k] + 0.5 * s / l.length; } } D.set(N); } };
 
 async function write(X, W, swing, name, keep = null) { // W: for each point [[bone number, weight], ...]
   const { d, p, one, m, P } = X, R = d.getRoot(), n = one.length, pos = new Float32Array(n * 3), J = new Uint16Array(n * 4), w4 = new Float32Array(n * 4), rest = new Float32Array(m * 3), four = [];
@@ -161,9 +185,9 @@ async function under({ P, I, one }, s) {
       if (h && h.distance < 0.7) { off = 0.6; for (const j of rimAt(h.point)) off = Math.min(off, Math.hypot(P[j * 3] - h.point.x, P[j * 3 + 1] - h.point.y, P[j * 3 + 2] - h.point.z)); off *= smooth(s.waist[0], s.waist[0] + 0.5, rest[i * 3 + 1]) * (1 - smooth(s.collar - 0.4, s.collar, rest[i * 3 + 1])); } }
     deep[i] = off; like[i] = best; }
   // evened out over her skin, or it would come out in spikes
-  even(beside(n, name, K), deep, 1, 60);
+  const near = joined(beside(n, name, K), rest, 0.05); even(near, deep, 1, 60);
   // inwards by her own surface, evened out: the light model's directions jump at every hard edge
-  const near = beside(n, name, K), way = new Float32Array(n * 3), a = V(), b = V(), c = V(); for (let t = 0; t < K.length; t += 3) { const f = [name[K[t]], name[K[t + 1]], name[K[t + 2]]]; a.fromArray(rest, f[0] * 3); b.fromArray(rest, f[1] * 3).sub(a); c.fromArray(rest, f[2] * 3).sub(a); b.cross(c); for (const o of f) { way[o * 3] += b.x; way[o * 3 + 1] += b.y; way[o * 3 + 2] += b.z; } }
+  const way = new Float32Array(n * 3), a = V(), b = V(), c = V(); for (let t = 0; t < K.length; t += 3) { const f = [name[K[t]], name[K[t + 1]], name[K[t + 2]]]; a.fromArray(rest, f[0] * 3); b.fromArray(rest, f[1] * 3).sub(a); c.fromArray(rest, f[2] * 3).sub(a); b.cross(c); for (const o of f) { way[o * 3] += b.x; way[o * 3 + 1] += b.y; way[o * 3 + 2] += b.z; } }
   for (let i = 0; i < n; i++) a.fromArray(way, i * 3).normalize().toArray(way, i * 3); even(near, way, 3, 12);
   // her shape stays (the page ties her to the bones by it); how far each point is drawn in goes along as _TUCK, and the page moves it after the tying (src/chars/worn.js tuckIn)
   const tuck = new Float32Array(name.length * 3); for (let i = 0; i < name.length; i++) { const j = name[i], k = s.tuck * smooth(0, 0.3, deep[j]); if (k > 0.002) a.fromArray(way, j * 3).normalize().multiplyScalar(-k).toArray(tuck, i * 3); v.fromArray(rest, j * 3).applyMatrix4(back).toArray(moved, i * 3); }
@@ -171,7 +195,7 @@ async function under({ P, I, one }, s) {
 }
 
 if (C.coat) {
-  const s = { waist: [0.75, 1.35], soft: 12, columns: 14, rows: 6, margin: 0.1, collar: 3.0, fine: 0.2, holes: 2.5, tuck: 0.2, open: 0.52, lining: false, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
+  const s = { waist: [0.75, 1.35], soft: 5, columns: 14, rows: 6, margin: 0.1, collar: 3.0, fine: 0.2, holes: 2.5, tuck: 0.2, open: 0.52, lining: false, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
   X.I = outside(X, s); mend(X, s.holes); if (s.faces) light(X, s.faces); finer(X, s.fine); const { P, m } = X, near = X.around();
   // out of the body, evenly: what sticks in is pushed, and its neighbours a little with it
   // the coat has two layers, the leather and its lining: what moves one moves the other as far, or the lining would come through. So the
