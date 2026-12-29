@@ -35,7 +35,7 @@ export function armRoom(mesh, coat, opts = {}) {
         const need = x + r + s.room - v.x * s.sign; if (need <= 0) continue; const t = Math.max(0, Math.min(1, (need - S.cross[0]) / (S.cross[1] - S.cross[0]))); to = Math.max(to, need * (1 - t * t * (3 - 2 * t)) / Math.max(1.2, top - v.y)); }
       to = Math.min(S.most, to) * (1 - s.led); // led: 0 to 1, how much something else leads this arm (gun/gunplay.js)
       if (dt > 0) { const o = 2 / (to > s.turn ? S.out : S.back), e = Math.exp(-o * dt), d = s.turn - to, k = (s.speed + o * d) * dt; s.speed = (s.speed - o * k) * e; s.turn = Math.max(0, to + (d + k) * e); } else { s.turn = to; s.speed = 0; } if (s.turn < 1e-4) continue;
-      q.setFromAxisAngle(ax, s.turn * s.sign); s.up.parent.getWorldQuaternion(p); s.up.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); s.up.updateMatrixWorld(true);
+      q.setFromAxisAngle(ax, s.turn * (1 - s.led) * s.sign); /* at once: what is still on its way back would take the hand off the gun */ s.up.parent.getWorldQuaternion(p); s.up.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); s.up.updateMatrixWorld(true);
     }
     return sides.map((s) => s.turn);
   } };
