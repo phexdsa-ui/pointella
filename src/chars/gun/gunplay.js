@@ -7,17 +7,18 @@
 //                          which leaves the gun arm alone as long as it is led here
 //     .show(on, { arms })  the holster and the gun are there or not; off: the arm is free again
 //     .secs                how long one round is; .now: { hold, spin, k } at the last step: tests
-//     .gun, .holster       the objects; .dispose()
+//     .gun, .holster, .straps   the objects; .dispose()
 // Places are world units at rest (a character is 10 tall, facing +z, her right side -x), seen from the hip: they go along with it.
 import * as THREE from 'three';
 import { loadGlb } from '../sample.js';
 
 const V = (...a) => new THREE.Vector3(...a), RAD = Math.PI / 180;
 // the revolver's own places (lastword.glb: 1 long, the barrel up y, its sights towards -z)
-const GUN = { file: '../gear/models/lastword.glb', size: 1.9, grip: V(0, -0.38, 0.045), guard: V(0, -0.215, -0.012) };
-const HIP = { y: -0.28, z: 0.6, off: 0.13, tilt: -120 }; // the holster, on the outside of her right thigh, where red meets black (Phex: "aligning with the red/black line"), and under the coat: where the trigger guard is, how far off the leg, how the barrel hangs (back, so the grip is ahead, near her hand: Phex, "so the guns head is further ahead (turn by >30 degree)")
+const GUN = { file: '../gear/models/lastword.glb', size: 1.6, grip: V(0, -0.38, 0.045), guard: V(0, -0.215, -0.012) };
+const HIP = { y: -0.1, z: 0.43, off: 0.1, tilt: -90, lean: 0 }; // the holster as in Phex's picture ("seriously there it should be"): upright on the outside of her right thigh, the grip to the back. Where the trigger guard is, how far off the leg, how the barrel hangs, how much it follows the slant of her leg
+const BELT = 0.98; // how high the belt is
 const CANT = HIP.tilt + 86, hung = (up, share = 1) => up + CANT * share, out = (d, x = 0, z = 0) => [x, -Math.sin(HIP.tilt * Math.PI / 180) * d, -Math.cos(HIP.tilt * Math.PI / 180) * d + z]; // the hand turns with the holster (share: how much of it), and the gun comes out along its barrel
-const AHEAD = HIP.z - 0.06, free = (x, y, z, k = 1) => [x, y, z - AHEAD * k]; // places that belong to her body, not to the holster (k: how much)
+const AHEAD = HIP.z - 0.06, ABOVE = HIP.y + 0.28, free = (x, y, z, k = 1) => [x, y - ABOVE * k, z - AHEAD * k]; // places that belong to her body, not to the holster (k: how much)
 // The show: at a time, where the guard is (off the holster), where the barrel points (degrees up, and to her left), how closed the fingers and
 // the trigger finger are, and how much the arm is led (k). Times from films of trick shooters: a draw takes 0.15 s, a spin a third of one
 const KEYS = [
@@ -28,8 +29,8 @@ const KEYS = [
   { t: 0.74, k: 1, at: free(-0.55, 0.5, 0.75, 1), up: -50, side: 0, fist: 0.75, finger: 0.6 }, // round her hip
   { t: 0.95, k: 1, at: free(-0.55, 0.45, -0.45, 1), up: -65, side: -10, fist: 0.7, finger: 0.6 }, // behind the holster
   { t: 1.08, k: 1, at: free(-0.5, 0.42, -0.5, 1), up: -65, side: -10, fist: 0.2, finger: 0.2 }, // lets go
-  { t: 1.4, k: 1, at: [-0.14, 0.24, 0.26], up: hung(-62, 0.6), side: 4, fist: 0.12, finger: 0.05 }, // the hand hovers
-  { t: 1.9, k: 1, at: [-0.14, 0.22, 0.25], up: hung(-62, 0.6), side: 4, fist: 0.16, finger: 0.05 },
+  { t: 1.4, k: 1, at: [-0.14, 0.3, 0.34], up: hung(-62, 0.6), side: 4, fist: 0.12, finger: 0.05 }, // the hand hovers
+  { t: 1.9, k: 1, at: [-0.14, 0.27, 0.32], up: hung(-62, 0.6), side: 4, fist: 0.16, finger: 0.05 },
   { t: 1.98, k: 1, at: [0, 0, 0], up: HIP.tilt, side: 0, fist: 0.85, finger: 0.2 }, // the grip
   { t: 2.06, k: 1, at: out(0.85, -0.1), up: hung(-72), side: 0, fist: 0.95, finger: 0.3 }, // out
   { t: 2.15, k: 1, at: free(-0.2, 0.95, 1.35), up: 2, side: 0, fist: 1, finger: 0.55 }, // level
@@ -112,7 +113,7 @@ export async function createGunplay(c) {
   const legs = (() => { const I = skin.geometry.attributes.skinIndex, W = skin.geometry.attributes.skinWeight, is = mesh.skeleton.bones.map((b) => /Hip|Thigh|Calf|Waist/.test(b.name)), out = new Uint8Array(I.count); for (let i = 0; i < I.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (is[I.getComponent(i, k)]) w += W.getComponent(i, k); out[i] = w > 0.5 ? 1 : 0; } return out; })(); // not her hands, which hang beside them
   const side = (y, z = HIP.z, wide = 0.2, r = 0.12) => { let x = 0; for (let i = 0; i < pts.length; i += 3) if (legs[i / 3] && pts[i] < x && Math.abs(pts[i + 1] - y) < r && Math.abs(pts[i + 2] - z) < wide) x = pts[i]; return x; };
   const thigh = B.R_Thigh, thighRest = thigh.matrixWorld.clone(), way = { y: Math.sin(HIP.tilt * RAD), z: Math.cos(HIP.tilt * RAD) }, by = (d) => side(HIP.y + way.y * d, HIP.z + way.z * d), // her skin beside the barrel, d along it
-    lean = Math.atan2(by(1) - by(0), -way.y), home = V(Math.min(...[-0.2, 0, 0.25, 0.5, 0.75, 1, 1.15].map((d) => by(d) + way.y * d * Math.tan(lean))) - HIP.off, HIP.y, HIP.z), slant = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -lean);
+    lean = Math.atan2(by(1) - by(0), -way.y) * HIP.lean, home = V(Math.min(...[-0.2, 0, 0.25, 0.5, 0.75, 1, 1.15].map((d) => by(d) + way.y * d * Math.tan(lean))) - HIP.off, HIP.y, HIP.z), slant = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -lean);
   const aim = (up, side, out = new THREE.Quaternion()) => out.setFromEuler(new THREE.Euler(0, side * RAD, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), (90 - up) * RAD));
 
   // the hand at rest: the fingers' way, the line across the knuckles to the thumb, and the middle of the closed fist
@@ -124,10 +125,10 @@ export async function createGunplay(c) {
   const bend = along.clone().cross(palm).normalize(), fingers = FINGERS.flatMap((f) => [1, 2, 3].map((k) => { const b = B[`R_${f}${k}`]; return b && { b, f, k, rest: b.quaternion.clone(), axis: bend.clone().applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()) }; })).filter(Boolean);
   const long1 = P('R_Upperarm').distanceTo(P('R_Forearm')), long2 = P('R_Forearm').distanceTo(wrist);
 
-  const homeQ = slant.clone().multiply(aim(HIP.tilt, 0)), { belt, holster } = makeHolster(pts, home, homeQ, side); stage.attach(belt); hip.attach(belt); stage.attach(holster); thigh.attach(holster);
+  const homeQ = slant.clone().multiply(aim(HIP.tilt, 0)), { belt, holster, straps } = makeHolster(pts, home, homeQ, legs, skin, mesh.skeleton); stage.attach(belt); hip.attach(belt); stage.attach(holster); thigh.attach(holster); skin.parent.add(straps);
   // under the closed coat the holster is drawn as if it lay a little further in (only its depth): on a quick step its tip would show through for a picture
-  const behindCoat = { value: 0 }, sunk = new Map(); holster.traverse((o) => { if (!o.isMesh) return; if (!sunk.has(o.material)) { const m = o.material.clone(); m.onBeforeCompile = (s) => { s.uniforms.behindCoat = behindCoat; s.vertexShader = `uniform float behindCoat;\n${s.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 far = projectionMatrix * (mvPosition - vec4(0.0, 0.0, behindCoat, 0.0)); gl_Position.z = far.z / far.w * gl_Position.w; }'); }; sunk.set(o.material, m); } o.material = sunk.get(o.material); });
-  const along0 = V(0, 1, 0).applyQuaternion(homeQ), stopper = c.worn?.swing.stopper({ on: 'R_Thigh', a: home.clone().addScaledVector(along0, -0.45), b: home.clone().addScaledVector(along0, 1.55), r: 0, for: 'coat' }); // the coat hangs over it
+  const behindCoat = { value: 0 }, sunk = new Map(); for (const part of [holster, straps]) part.traverse((o) => { if (!o.isMesh) return; if (!sunk.has(o.material)) { const m = o.material.clone(); m.onBeforeCompile = (s) => { s.uniforms.behindCoat = behindCoat; s.vertexShader = `uniform float behindCoat;\n${s.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 far = projectionMatrix * (mvPosition - vec4(0.0, 0.0, behindCoat, 0.0)); gl_Position.z = far.z / far.w * gl_Position.w; }'); }; sunk.set(o.material, m); } o.material = sunk.get(o.material); });
+  const along0 = V(0, 1, 0).applyQuaternion(homeQ), stopper = c.worn?.swing.stopper({ on: 'R_Thigh', a: home.clone().addScaledVector(along0, -0.45), b: home.clone().addScaledVector(along0, 1.25), r: 0, for: 'coat' }); // the coat hangs over it
   stage.add(gun);
   // a fast spin smears: faint copies of the gun over the way it turned since the last picture
   const ghosts = [1, 2, 3, 4].map((i) => { const m = model.clone(); m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.42 - i * 0.08; o.material.depthWrite = false; o.castShadow = false; } }); const g = new THREE.Group(); g.add(m); g.visible = false; gun.add(g); return g; }); let last = 0;
@@ -161,11 +162,11 @@ export async function createGunplay(c) {
   }
 
   const G = {
-    gun, holster, shot, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, palm: 0, k: 0 }, KEYS,
+    gun, holster, straps, shot, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, palm: 0, k: 0 }, KEYS,
     body(t) { const h = hipsAt(((t % G.secs) + G.secs) % G.secs), leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
     step(t, { arms = null, swing = null } = {}) {
       t = ((t % G.secs) + G.secs) % G.secs; const s = keyAt(t), k = s.k, h = hipsAt(t); moveBy(); if (arms) arms.sides[1].led = k; { takes(t, swing); if (stopper) { // the coat's front edge says where the coat is: in front, it hangs over the holster, behind, it stays there, and in between the holster is not in its way (on a slow phone the coat comes later than the moment says)
-        const z = front(swing), before = z > 0.12 || t < OPENS || t > CLOSES, behind = !before && z < -0.12; stopper.r = STOPPER * (before ? 1 : behind ? 0.5 : 0); stopper.limb = !behind; behindCoat.value = t < OPENS || t > CLOSES + 0.3 ? 0.06 : 0; } }
+        const z = front(swing), before = z > 0.12 || t < OPENS || t > CLOSES, behind = !before && z < -0.12; stopper.r = STOPPER * (before ? 1 : 0); stopper.limb = !behind; behindCoat.value = t < OPENS || t > CLOSES + 0.3 ? 0.06 : 0; } }
       const by = 1 - ease(s.at.length() / 0.9), turn = hipQ.clone().multiply(aim(s.up, s.side - h.turn)).slerp(thighQ.clone().multiply(slant).multiply(aim(s.up, s.side)), by), rolled = turn.clone().multiply(q.setFromAxisAngle(V(0, 1, 0), s.roll * RAD)), palmQ = rolled.multiply(heldIn.clone().invert()), at = home.clone().add(s.at).applyMatrix4(M).lerp(home.clone().add(s.at).applyMatrix4(MT), by); // near the holster it goes with her thigh, else with her hips
       if (k > 0) lead(at.clone().sub(guardIn.clone().applyQuaternion(palmQ)), palmQ, k);
       for (const f of fingers) { const own = f.f === 'Index', to = own ? POINT[f.k - 1] * s.finger * 1.6 : CURL[f.k - 1] * s.fist * (f.f === 'Thumb' ? 0.45 : 1); q.setFromAxisAngle(f.axis, to); f.b.quaternion.copy(f.rest).multiply(q); } hand.updateMatrixWorld(true);
@@ -182,27 +183,49 @@ export async function createGunplay(c) {
       shot.step(t - SHOT, (from, way) => { gun.updateMatrix(); from.copy(muzzle).applyMatrix4(gun.matrix); way.set(0, 1, 0).applyQuaternion(gun.quaternion); });
       G.now = { hold, spin, palm: -flat, k };
     },
-    show(on, { arms = null, swing = null } = {}) { if (!on && hold) hold.k = 0; gun.visible = belt.visible = holster.visible = on; if (stopper) { stopper.r = on ? STOPPER : 0; stopper.limb = true; } last = 0; shot.step(-1); if (!on && arms) arms.sides[1].led = 0; G.now = { hold: false, spin: 0, palm: 0, k: 0 }; },
-    dispose() { shot.dispose(); if (stopper) stopper.r = 0; for (const o of [gun, belt, holster]) { o.removeFromParent(); o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); } },
+    show(on, { arms = null, swing = null } = {}) { if (!on && hold) hold.k = 0; gun.visible = belt.visible = holster.visible = straps.visible = on; if (stopper) { stopper.r = on ? STOPPER : 0; stopper.limb = true; } last = 0; shot.step(-1); if (!on && arms) arms.sides[1].led = 0; G.now = { hold: false, spin: 0, palm: 0, k: 0 }; },
+    dispose() { shot.dispose(); if (stopper) stopper.r = 0; for (const o of [gun, belt, holster, straps]) { o.removeFromParent(); o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); } },
   };
   moveBy(); inHolster(); return G;
 }
 
-// A belt round her hips and an open leather pouch round the barrel, made by code: dark leather, a gold rim
-function makeHolster(pts, home, turn, side) {
-  const belt = new THREE.Group(), holster = new THREE.Group(); let out = holster; belt.name = 'belt'; holster.name = 'holster'; const leather = new THREE.MeshStandardMaterial({ color: 0x4c261b, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide }), gold = new THREE.MeshStandardMaterial({ color: 0xb98a3c, roughness: 0.35, metalness: 0.9 });
-  const add = (g, m) => { g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; out.add(o); return o; }, K = GUN.size;
+// A belt round her hips, an open leather pouch round the barrel, a slim strap that holds it on the belt and one with a buckle round her thigh
+// (Phex's picture), made by code. The straps bend with her: their points hang on her hip and her thigh bone
+function makeHolster(pts, home, turn, legs, body, skeleton) {
+  const belt = new THREE.Group(), holster = new THREE.Group(), straps = new THREE.Group(), K = GUN.size; belt.name = 'belt'; holster.name = 'holster'; straps.name = 'straps'; straps.matrixAutoUpdate = false; body.updateMatrix(); straps.matrix.copy(body.matrix);
+  const mat = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide }), leather = mat(0x5f3019, 0.6), strapping = mat(0x542b18, 0.8), seam = mat(0x8a6038, 0.8), gold = mat(0xb98a3c, 0.35, 0.9), brass = mat(0xc9a878, 0.45, 0.7);
+  const add = (to, g, m) => { g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; to.add(o); return o; };
   const skin = (rings, round = true) => { const w = rings[0].length, p = rings.flat(2), I = []; for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < (round ? w : w - 1); j++) { const a = i * w + j, b = i * w + (j + 1) % w, c = a + w, d = b + w; I.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); return g; };
-  // the pouch, in the gun's own measure: along the barrel, round it
-  const N = 28, ring = (y, r = 0) => Array.from({ length: N }, (_, j) => { const w = j / N * 2 * Math.PI, u = Math.max(0, Math.min(1, (y + 0.13) / 0.68)), hx = 0.082 - 0.022 * u + r, z0 = -0.225 + 0.01 * u - r, z1 = 0.03 - 0.1 * Math.min(1, u * 2.2) + r, cx = Math.cos(w), cz = Math.sin(w), sq = (v) => Math.sign(v) * Math.abs(v) ** 0.7; return V(hx * sq(cx), y, (z0 + z1) / 2 + (z1 - z0) / 2 * sq(cz)).sub(GUN.guard).multiplyScalar(K).applyQuaternion(turn).add(home).toArray(); });
-  const ys = [-0.13, -0.05, 0.05, 0.18, 0.32, 0.46, 0.54]; add(skin([...ys.map((y) => ring(y)), ring(0.555, -0.04)]), leather); add(skin([ring(-0.135, 0.006), ring(-0.105, 0.012), ring(-0.1, 0.004)]), gold); add(skin([ring(0.5, 0.004), ring(0.51, 0.011), ring(0.545, 0.004)]), gold);
+  // the pouch, in the gun's own measure: along the barrel (u: 0 at its mouth, which is lower at the back, so the guard is free, 1 at its end), round it
+  const N = 32, END = 0.5, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.72, ring = (u, r = 0, dy = 0) => Array.from({ length: N }, (_, j) => { const w = j / N * 2 * Math.PI, cx = sq(Math.cos(w)), cz = sq(Math.sin(w)), top = -0.1 + 0.075 * cz, y = top + (END - top) * u + dy, n = Math.min(1, u * 1.3), hx = 0.115 - 0.035 * u + r, z0 = -0.285 + 0.05 * u - r, z1 = 0.09 - 0.12 * n + r;
+    return V(hx * cx, y, (z0 + z1) / 2 + (z1 - z0) / 2 * cz).sub(GUN.guard).multiplyScalar(K).applyQuaternion(turn).add(home).toArray(); });
+  add(holster, skin([...[0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 0.98].map((u) => ring(u)), ring(1, -0.012), ring(1.005, -0.05)]), leather);
+  add(holster, skin([ring(0, -0.006), ring(0, 0.004, -0.005), ring(0, 0.007, 0.006), ring(0, 0.002, 0.016)]), seam); add(holster, skin([ring(0.93, 0.001), ring(0.94, 0.005), ring(0.955, 0.001)]), seam);
   // the belt: just outside her, at each angle
-  out = belt;
-  const y0 = home.y + 1.26, SIDE = 48, far = new Float32Array(SIDE).fill(0.3); for (let i = 0; i < pts.length; i += 3) if (Math.abs(pts[i + 1] - y0) < 0.13 && Math.abs(pts[i]) < 1.2) { const s = Math.round((Math.atan2(pts[i], pts[i + 2]) / (2 * Math.PI) + 1) * SIDE) % SIDE; far[s] = Math.max(far[s], Math.hypot(pts[i], pts[i + 2])); }
+  const y0 = BELT, SIDE = 48, far = new Float32Array(SIDE).fill(0.3); for (let i = 0; i < pts.length; i += 3) if (Math.abs(pts[i + 1] - y0) < 0.13 && Math.abs(pts[i]) < 1.2) { const s = Math.round((Math.atan2(pts[i], pts[i + 2]) / (2 * Math.PI) + 1) * SIDE) % SIDE; far[s] = Math.max(far[s], Math.hypot(pts[i], pts[i + 2])); }
   const r = far.map((_, i) => Math.max(...[-1, 0, 1].map((k) => far[(i + k + SIDE) % SIDE])) + 0.03), band = (y, more) => Array.from(r, (l, i) => { const w = i / SIDE * 2 * Math.PI; return [Math.sin(w) * (l + more), y, Math.cos(w) * (l + more)]; });
-  add(skin([band(y0 - 0.11, 0), band(y0 - 0.1, 0.03), band(y0 + 0.1, 0.03), band(y0 + 0.11, 0)]), leather);
-  const buckle = add(new THREE.TorusGeometry(0.13, 0.025, 8, 4), gold); buckle.rotation.z = Math.PI / 4; buckle.position.set(0, y0, r[0] + 0.05);
-  // the strap from the belt down to the pouch, on the outside of her hip
-  out = holster; const strap = [[y0 + 0.1, 0.1, 0.16], [y0 - 0.12, 0.11, 0.17], [y0 - 0.3, 0.07, 0.16], [y0 - 0.5, 0.06, 0.15], [home.y + 0.5, 0.05, 0.15], [home.y + 0.3, 0.05, 0.15], [home.y - 0.05, 0.03, 0.14], [home.y - 0.5, 0.03, 0.12]].map(([y, off, w]) => [-1, 1].map((k) => { const z = home.z - 0.2 + k * w * 0.85; return [side(y, z, 0.15) - off, y, z]; })); const dull = leather.clone(); dull.roughness = 0.95; add(skin(strap, false), dull); // flat, so the blue light from behind would shine on all of it at once
-  return { belt, holster };
+  add(belt, skin([band(y0 - 0.11, 0), band(y0 - 0.1, 0.03), band(y0 + 0.1, 0.03), band(y0 + 0.11, 0)]), leather);
+  const buckle = add(belt, new THREE.TorusGeometry(0.13, 0.025, 8, 4), gold); buckle.rotation.z = Math.PI / 4; buckle.position.set(0, y0, r[0] + 0.05);
+
+  // a strap lies on her skin: the way out from a middle line at an angle (0 ahead, -90 to her right), as far as her skin goes there
+  const out = (y, w, cx, cz) => { let l = 0; const dx = Math.sin(w * RAD), dz = Math.cos(w * RAD); for (let i = 0; i < pts.length; i += 3) { if (!legs[i / 3] || Math.abs(pts[i + 1] - y) > 0.09 || pts[i] > 0.04) continue; const x = pts[i] - cx, z = pts[i + 2] - cz, d = x * dx + z * dz; if (d > l && Math.abs(x * dz - z * dx) < 0.09) l = d; } return l; };
+  const back = body.matrixWorld.clone().invert(), names = skeleton.bones.map((b) => b.name), HIPBONE = names.indexOf('Hip'), THIGH = names.indexOf('R_Thigh');
+  const soft = (g, m, share) => { // on her bones: share(y) is how much of a point goes with the thigh
+    const A = g.attributes.position, I = new Uint16Array(A.count * 4), W = new Float32Array(A.count * 4), v = V(); for (let i = 0; i < A.count; i++) { const k = share(A.getY(i)); I.set([HIPBONE, THIGH, 0, 0], i * 4); W.set([1 - k, k, 0, 0], i * 4); v.fromBufferAttribute(A, i).applyMatrix4(back); A.setXYZ(i, v.x, v.y, v.z); }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.computeVertexNormals(); const o = new THREE.SkinnedMesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; straps.add(o); o.updateMatrixWorld(true); o.bind(skeleton, body.bindMatrix); return o; };
+  // a strap along points { p, n: away from her, w: half as wide }, with a light seam on both edges; frame: a buckle on it
+  const strap = (P, share, round = false) => { const at = P.map((o, i) => { const a = P[round ? (i + P.length - 1) % P.length : Math.max(0, i - 1)].p, b = P[round ? (i + 1) % P.length : Math.min(P.length - 1, i + 1)].p, t = b.clone().sub(a).normalize(); return { ...o, t, s: t.clone().cross(o.n).normalize() }; }), put = (o, across, off) => o.p.clone().addScaledVector(o.s, across).addScaledVector(o.n, off).toArray(), rows = (f) => { const R = at.map(f); return round ? [...R, R[0]] : R; };
+    soft(skin(rows((o) => [put(o, -o.w, -0.02), put(o, -o.w, 0.02), put(o, 0, 0.03), put(o, o.w, 0.02), put(o, o.w, -0.02)]), false), strapping, share); for (const k of [-1, 1]) soft(skin(rows((o) => [put(o, k * o.w * 0.98, 0.015), put(o, k * (o.w * 0.98 - 0.008), 0.032), put(o, k * (o.w * 0.98 - 0.018), 0.026)]), false), seam, share);
+    return (i, long, wide, thick = 0.016) => { const o = at[i], g = new THREE.TorusGeometry(Math.SQRT1_2, thick / wide, 6, 4); g.rotateZ(Math.PI / 4); g.scale(wide, long, wide); g.applyMatrix4(new THREE.Matrix4().makeBasis(o.s, o.t, o.n).setPosition(o.p.clone().addScaledVector(o.n, 0.055))); soft(g, brass, share); }; };
+  // from the belt down to the front of the pouch's mouth
+  const mouth = V(0.05, -0.12, -0.2).sub(GUN.guard).multiplyScalar(K).applyQuaternion(turn).add(home), W0 = -50, top = y0 + 0.13, n0 = 15;
+  const belted = (w) => r[Math.round((w / 360 + 1) * SIDE) % SIDE] + 0.05, start = V(Math.sin(W0 * RAD), 0, Math.cos(W0 * RAD)).multiplyScalar(belted(W0));
+  const down = Array.from({ length: n0 }, (_, i) => { const y = top + (mouth.y - 0.12 - top) * i / (n0 - 1), k = Math.max(0, Math.min(1, (y0 - 0.12 - y) / (y0 - 0.12 - mouth.y))), p = V(start.x + (mouth.x - start.x) * k, y, start.z + (mouth.z - start.z) * k), w = Math.atan2(p.x, p.z) / RAD, n = V(Math.sin(w * RAD), 0, Math.cos(w * RAD)), l = Math.max(Math.hypot(p.x, p.z), k < 0.95 ? out(y, w, 0, 0) + 0.03 : 0); return { p: V(n.x * l, y, n.z * l), n, w: 0.075 }; }); // straight, and round her hip where that is in the way; its end is sewn to the pouch
+  for (let k = 0; k < 4; k++) for (let i = 4; i + 1 < n0; i++) { const a = down[i - 1].p, b = down[i + 1].p, o = down[i].p, m = a.clone().add(b).multiplyScalar(0.5); if (m.x ** 2 + m.z ** 2 > o.x ** 2 + o.z ** 2) { o.x = m.x; o.z = m.z; } } // pulled tight over the dents
+  const hang = (y) => ease((y0 - 0.15 - y) / (y0 - 0.15 - mouth.y)), clasp = strap(down, hang); clasp(3, 0.07, 0.15, 0.018); clasp(7, 0.08, 0.15, 0.014);
+  // round her thigh, a little lower in front
+  const yT = -0.86; let cx = 0, cz = 0, n = 0; for (let i = 0; i < pts.length; i += 3) if (legs[i / 3] && pts[i] < 0 && Math.abs(pts[i + 1] - yT) < 0.1) { cx += pts[i]; cz += pts[i + 2]; n++; } cx /= n; cz /= n;
+  const turns = Array.from({ length: 40 }, (_, i) => { const w = i * 9, y = yT - 0.06 * Math.cos(w * RAD), nn = V(Math.sin(w * RAD), 0, Math.cos(w * RAD)); return { l: out(y, w, cx, cz), y, n: nn }; }), round = turns.map((o, i) => { const l = Math.max(...[-1, 0, 1].map((k) => turns[(i + k + 40) % 40].l)) + 0.03; return { p: V(cx + o.n.x * l, o.y, cz + o.n.z * l), n: o.n, w: 0.095 }; });
+  strap(round, () => 1, true)(39, 0.16, 0.19, 0.02);
+  return { belt, holster, straps };
 }
