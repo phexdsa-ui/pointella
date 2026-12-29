@@ -52,7 +52,7 @@ export function parseError(source, module = true) {
 }
 
 // A page's own key, a viewer page's (viewer.js puts it in .vw-top).
-const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html);
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/(viewer|model-page)\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.

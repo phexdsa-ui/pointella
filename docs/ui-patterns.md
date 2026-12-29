@@ -183,6 +183,13 @@ Now nothing is placed by hand:
 The story scene keeps its own full-screen layout, with the same keys, and is in
 that test too.
 
+### 8a. A page of models (`ui/model-page.js`)
+
+For models shown one at a time, with Play all: `createModelPage` loads them, turns the one on show and runs the shared keys (Highlights, Turn,
+Play all). The page says only what is in its list, how a thing is dressed (`make`) and how it moves (`onFrame`). Monsters and Buildings are
+made so. Ships has a tour and battles of its own and takes the look (`.vw-sky`, `.vw-name`) and `teamKeys` from there. `tests/test-beasts.html`,
+`test-builds.html` and `test-ships.html` check them.
+
 ### 8b. A level track (`ui/level-track.js`, styles in `ui/workshop.css`)
 
 For levels, in place of a slider (Phex 2026-12-28: "that bar doesnt look really LMS"): the number in a ring of dots like the game's
