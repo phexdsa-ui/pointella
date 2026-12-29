@@ -92,7 +92,8 @@ brand.md says where they are. A new project's pieces get a row there.
 A tool's options never stand in rows of buttons (Phex: "that button stufd is
 horrible"): tools go on a ring round the thing in hand, what can be added on a
 shelf of pictures, what is there on a plan. That is a workshop, `ui/workshop.js`
-(docs/ui-patterns.md, "A workshop"); a new tool page starts from it.
+(docs/ui-patterns.md, "A workshop"); a new tool page starts from it. The studio (`games/studio.html`, [docs/studio.md](docs/studio.md)) is the exception:
+Phex wants "clear working tools presented as toolbars" there, the same nine for every piece. A tool joins it through `window.studioTool`.
 How the controls are built and how to add one (the layers, the shapes:
 disc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
 which side a button belongs to): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control

@@ -23,10 +23,12 @@
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
 import { glDots } from '../games/lms/gl-dots.js';
-import { BUILD_IDS, FACTIONS, buildModel, fleetShipOf, flagshipOf, rimShip, loadShipArt, lodFor, readShip, shipArt, shipOf, shipPainter, shipPicture } from '../games/lms/ship-art.js';
+import { BUILD_IDS, FACTIONS, PLACES, RIFT_PLACES, buildModel, riftArt, shipId, fleetShipOf, flagshipOf, rimShip, loadShipArt, lodFor, readShip, shipArt, shipOf, shipPainter, shipPicture } from '../games/lms/ship-art.js';
 import { drawFlagship, drawMothership, drawShipHD } from '../games/lms/looks.js';
 import { FLAG_IDS, TEAMS, TYPE_IDS } from '../games/lms/rules.js';
 import { BEASTS } from '../src/beasts/beasts.js';
+import { dome, drawRiftAnchor, drawRiftHq } from '../games/lms/rift-view.js';
+import { AERIE_DIR, AERIE_MODEL, drawAerie } from '../games/lms/aerie-art.js';
 import { STRUCT_IDS } from '../games/lms/build.js';
 import { drawHaulers, drawPirates, drawStructs } from '../games/lms/build-view.js';
 
@@ -41,7 +43,7 @@ try {
   const flags = TEAMS.flatMap((x) => FLAG_IDS.map((f) => flagshipOf(x.color, f)));
   check('…then twenty flagships, each its own model', flags.every((n) => n >= 4) && new Set(flags).size === 20 && flagshipOf('#123456', 'jam') === -1, flags.join());
   const small = [...TEAMS.flatMap((x) => TYPE_IDS.map((f) => fleetShipOf(x.color, f))), rimShip('hauler'), rimShip('raider')];
-  check('…and the fleets\' twelve, the hauler and the raider', small.length === 14 && small.every((n) => n >= 24) && new Set(small).size === 14 && shipArt.ships.length === 38 + BUILD_IDS.length + Object.keys(BEASTS).length && rimShip('dart') === -1 && small.every((n) => shipArt.ships[n].lods[0].n <= 7500), small.join());
+  check('…and the fleets\' twelve, the hauler and the raider', small.length === 14 && small.every((n) => n >= 24) && new Set(small).size === 14 && shipArt.ships.length === 38 + BUILD_IDS.length + PLACES.length + Object.keys(BEASTS).length && rimShip('dart') === -1 && small.every((n) => shipArt.ships[n].lods[0].n <= 7500), small.join());
   check('each three meshes, fewer triangles each, light enough for a phone', shipArt.ships.every(({ lods: [a, b, c] }) => a.n > b.n * 2 && b.n > c.n * 2 && c.n > 550 && a.n <= 120000) && shipArt.ships.slice(4, 38 + BUILD_IDS.length).every((s, i) => i + 4 === buildModel('station') || s.lods[0].n <= (i + 4 < 38 ? 24000 : 72000)), shipArt.ships.map((s) => s.lods.map((l) => l.n / 3).join('/')).join(' '));
   check('every triangle on corners that are there', shipArt.ships.every((s) => s.index.every((i) => i < s.corners)));
   check('big on screen the full mesh, small the light one', lodFor(200) === 0 && lodFor(50) === 1 && lodFor(12) === 2);
@@ -127,6 +129,22 @@ try {
   check('a turret turns to what it shoots at and stays that way', Math.abs(aim - Math.PI / 2) < 0.01 && at(2, st(50, 'turret')) === aim && at(2, st(51, 'turret')) !== aim, String(aim));
   let line = 0; { const arc = bg.arc; bg.arc = function (x, y, ...r) { if (y > 170) line++; return arc.call(this, x, y, ...r); }; const at60 = at(1, st(60, 'grid', { shot: 7 })); bg.arc = arc; line = [line, at60]; }
   check('a defence grid turns to it too, and its fire shows', line[0] > 2 && Math.abs(line[1] - Math.PI / 2) < 0.01, String(line));
+  // Rift Breach's anchor and headquarters: only fetched when they are to be drawn, the anchor's levels with one picture
+  const first = RIFT_PLACES.map((id) => riftArt(id)); for (const end = Date.now() + 20000; Date.now() < end && RIFT_PLACES.some((id) => riftArt(id) < 0);) await new Promise((r) => setTimeout(r, 50));
+  const rk = RIFT_PLACES.map((id) => riftArt(id)), rn = rk.map((k) => shipArt.ships[k]?.lods[0].n ?? 0);
+  check('Rift Breach\'s five: not there before they are asked for, then all, with their relief', first.every((k) => k === -1) && rk.every((k, i) => shipId(k) === RIFT_PLACES[i] && !!shipArt.ships[k].relief), `${first} ${rk}`);
+  check('…an anchor grows with its level', rn[0] < rn[1] && rn[1] < rn[2] && rn[2] < rn[3], rn.join());
+  { const reach = rk.map((k) => { const v = new DataView(shipArt.ships[k].mesh.buffer ?? shipArt.ships[k].mesh, shipArt.ships[k].mesh.byteOffset ?? 0); let lo = 0, hi = 0; for (let i = 0; i + 16 <= v.byteLength; i += 16) { lo = Math.min(lo, v.getInt16(i, true)); hi = Math.max(hi, v.getInt16(i, true)); } return [lo, hi]; });
+    check('…all its sides are there, all round (a part used many times stands in every place)', reach.every(([lo, hi]) => lo < -24000 && hi > 24000), JSON.stringify(reach)); }
+  { laid = []; drawRiftAnchor(bg, 2, 100, 100, 60, '#5ef0a0'); drawRiftHq(bg, 100, 100, 60, '#ff7ab0'); check('…drawn in 3D, raised so that their ground is in the middle of their ring', laid.length === 2 && laid[0].k === rk[2] && laid[1].k === rk[4] && laid.every((l) => l.y < 90), JSON.stringify(laid)); }
+  { const count = (broken) => { let n = 0; const g = { beginPath() {}, moveTo() {}, arc() { n++; }, fill() {} }; dome(g, 0, 0, 100, 1, 0, broken); return n; }, [whole, bits] = [count(false), count(true)];
+    check('…a whole shield of dots over it, a breached one in pieces', whole > 200 && bits > whole * 0.2 && bits < whole * 0.8, `${whole} ${bits}`); }
+  // the Aerie: one great model in its own light, with a relief
+  const home = (z, t) => { laid = []; drawAerie(bg, { station: { kind: 'aerie', team: 1, x: 100, y: 100, r: 520 } }, { ...seen(z), t }); return laid; }, ae = buildModel(AERIE_MODEL);
+  check('the Aerie has its model, with a relief and its three meshes', PLACES.includes(AERIE_MODEL) && ae >= 38 + BUILD_IDS.length && !!shipArt.ships[ae].relief && shipArt.ships[ae].lods[0].n > 30000, String(ae));
+  check('…drawn in 3D, as wide as its ring of dots, its pier always on the same side', home(0.3, 1).length === 1 && laid[0].k === ae && Math.abs(laid[0].half / (520 * 0.3) - 1.05) < 0.01 && laid[0].heading === AERIE_DIR && home(0.3, 9)[0].heading === AERIE_DIR, JSON.stringify(laid));
+  { const had = shipArt.ships[ae]; let dots = 0; const pic = bg.drawImage; bg.drawImage = () => dots++; shipArt.ships[ae] = undefined; const none = home(0.3, 1).length; shipArt.ships[ae] = had; bg.drawImage = pic;
+    check('…in dots while its model is not there, one disc far out', none === 0 && dots > 100 && home(0.01, 1).length === 0, `${none} ${dots}`); }
   pics = 0; drawFlagship(pg, 100, 100, 2, TEAMS[0].color, 0, 'shift', 1);
   check('…a tiny one is a bright dot, as at home', pics === 0);
   pics = 0; drawMothership(pg, 100, 100, 40, 1, '#123456', { look: 'bloom' });

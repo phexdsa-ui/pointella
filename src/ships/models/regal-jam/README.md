@@ -1,19 +1,25 @@
 # Regal Jammer
 
-A ship of the Regal faction ([docs/ships.md](../../../../docs/ships.md), "The fleet"): pearl-white plates, polished gold, black slots.
+A ship of the Regal fleet: smooth white shells, polished gold, blue gems. Built by code in Blender since 2026-12-29 ([docs/blender.md](../../../../docs/blender.md)), after its picture; before that it was a model made from the picture.
 
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from a sister ship's picture and words |
-| `regal-jam.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
-| `models-full/ships/regal-jam.glb` | the full model, about 700,000 faces, 4K texture: step 3 with `--texture 4096 --faces 700000` |
-| `regal-jam-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
+| `regal-jam.glb` | the ship: tiling plates with relief, shine and lights |
+| `regal-jam-light.glb` | the light copy for the map's pictures and the fights |
+| `regal-jam-low.glb` | the cut-down mesh the highlights sit on |
 
 ## Steps
 
-1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), 700 000 faces, 4K texture.
-2. The picture laid back onto the model, on both sides, and its gold made metal ([docs/model-kit.md](../../../../docs/model-kit.md), "Laying the picture back on").
-3. `tools/model-kit/finish.mjs --kind ship --gain 1 --maps --engines "0,-0.023,0.012"`: upright, nose to +z, brought down to 300 000 faces and 2K,
-   relief and metal kept; and the light copy for the highlights.
-
-Made from the picture of the dart, not of the destroyer, so the two do not share a hull.
+```
+python3 tools/blender/textures.py <tmp>
+python3 tools/blender/textures_builds.py <tmp>
+python3 tools/blender/textures_regal.py <tmp>
+python3 tools/blender/regal.py <tmp> <tmp> regal-jam
+python3 tools/blender/low.py <tmp>/regal-jam.blend hull:260,14000,.14,.05 <tmp>/regal-jam-light.glb 1024
+node tools/blender/pack.mjs <tmp>/regal-jam.glb src/ships/models/regal-jam/regal-jam.glb
+node tools/blender/pack.mjs <tmp>/regal-jam-light.glb src/ships/models/regal-jam/regal-jam-light.glb 1024
+node tools/blender/pack.mjs --lines <tmp>/regal-jam-light-lines.glb src/ships/models/regal-jam/regal-jam-low.glb
+node tools/model-kit/game.mjs src/ships/game 512 regal-jam
+node tools/model-kit/game.mjs --high src/ships/game-high 1024 regal-jam
+```

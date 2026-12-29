@@ -20,6 +20,8 @@ direction was found and typed by hand.
 | `tools/model-kit/geometry.mjs` | the maths; test: `tests/test-model-kit.html` |
 | `src/chars/gear/bake-piece.mjs` | the same step for a gear piece, which hangs on a body ([gear.md](gear.md)) |
 
+Hard, repeating things are built in Blender instead: [blender.md](blender.md).
+
 What each needs installed (outside the repo) and every option stands at its top.
 
 ## A character of your own

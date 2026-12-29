@@ -67,8 +67,8 @@ const nameOf = (c) => c.querySelector('b').textContent;
 
 section('resources');
 const res = [...doc.querySelectorAll('#resourceCards a:not(.pt-key)')];
-check('Characters, Ships, Buildings and Monsters lead, then the talking faces, the Character designer, the Ship designer, the Galaxy designer, the Interior designer, the System designer, the Face tool, the Lip tool, the opening film, the pirates\' intro, the scene, the scene editor, the staged fight, the dots and the promo', res.map((c) => c.dataset.open).join()
-  === 'games/rigged.html,games/ships.html,games/builds.html,games/beasts.html,games/talk.html?view=textured,games/designer.html,games/ship-designer.html,games/galaxy-designer.html,games/interior-designer.html,games/system-designer.html,games/face.html,games/lips.html,games/film.html,games/intro.html,games/scene.html,games/scene-editor.html,games/fight.html,games/characters.html,games/promo.html', res.map((c) => c.dataset.open).join());
+check('Characters, Ships, Buildings and Monsters lead, then the talking faces, the studio, the Character designer, the Ship designer, the Galaxy designer, the Interior designer, the System designer, the Face tool, the Lip tool, the opening film, the pirates\' intro, the scene, the scene editor, the staged fight, the dots and the promo', res.map((c) => c.dataset.open).join()
+  === 'games/rigged.html,games/ships.html,games/builds.html,games/beasts.html,games/talk.html?view=textured,games/studio.html,games/designer.html,games/ship-designer.html,games/galaxy-designer.html,games/interior-designer.html,games/system-designer.html,games/face.html,games/lips.html,games/film.html,games/intro.html,games/scene.html,games/scene-editor.html,games/fight.html,games/characters.html,games/promo.html', res.map((c) => c.dataset.open).join());
 { const none = await picturesLoad(res); check('each with its picture', !none, none); }
 const tours = [...doc.querySelectorAll('#resourceCards .pt-key[data-open]')], got = [...doc.querySelectorAll('#resourceCards .pt-key:not([data-open])')];
 { const want = FEATURED.filter((f) => f.section === 'resources').flatMap((f) => f.apks ?? []);

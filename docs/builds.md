@@ -1,7 +1,7 @@
 # Buildings
 
 What a team builds in Last Man Standing, as textured 3D models with glowing dot
-highlights, made with Sogni like the Rim ships ([ships.md](ships.md), "Made with
+highlights, made with Sogni like the Rim ships or built by code in Blender ([ships.md](ships.md), "Made with
 Sogni"). Phex picked "buildings" as the next set after the ships.
 
 - **Page**: `games/builds.html`. One key per building, the team colours,
@@ -31,7 +31,16 @@ Sogni"). Phex picked "buildings" as the next set after the ships.
 | Ancient forge | core ruin | stepped pyramid, a plasma sphere in claws |
 | Ancient beacon | core ruin | stone tower with an amber crystal |
 | Ancient bastion | core ruin | round stone fort, two bronze twin guns |
+| Aerie | your team's harbour | ring on eight spokes round a spire, a pier with six berths, a gate; built in Blender ([blender.md](blender.md)) |
+| Rift anchor | Rift Breach: hold it to push the front | a dark plate, three claws round a lilac crystal; here at level 3, with shield masts, gun, mending ring and crane; built in Blender |
+| Headquarters | Rift Breach: take the other team's | stepped slate roofs, six towers, three triple guns, an amber dome under an aerial; built in Blender |
+| The Vault | the core's boss | twenty plates in ivory, gold and black, a gold cage and a rose crystal inside, gold and rose lights running along its edges, light beams out of its gaps; built in Blender |
 | Wrecked ship | not one you build | our heavy cruiser, torn open, engines dead |
+
+Station, Turret, Warp portal, Drill, Solar array, Gas reactor, Shipyard, Suppression network, Orbital dock and Defence grid are built by code in Blender since 2026-12-29 (`tools/blender/builds.py`; Phex:
+"buildings and dice ships"), after the same design pictures: dark worn steel, thin lines of light in the team's colour, warm windows. On the page the portal's swirl and the network's plasma turn.
+
+A model whose file says what is metal (those built in Blender) mirrors a room on the page.
 
 All but the wreck follow the game's own designs (`games/lms/struct-art.js`), so they
 read as the same buildings. The map draws light
