@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: fingers over a map test</title>
+<!-- What fingers and a mouse mean over a 3D map (src/engine/map-fingers.js): the 3D fights and the studio's maps share it. -->
+<style>body { margin: 8px; background: #000; color: #cde; } #out { font: 12px monospace; white-space: pre-wrap; } canvas { position: fixed; right: 0; top: 0; width: 300px; height: 300px; opacity: 0.3; touch-action: none; }</style>
+<canvas id="c"></canvas><pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait } from './test-touch.js';
+import { mapFingers } from '../src/engine/map-fingers.js';
+const t = createChecks(document.getElementById('out')), { check } = t, c = document.getElementById('c');
+let log = [], how = {}; const names = ['hold', 'grab', 'pan', 'zoom', 'twist', 'tilt', 'orbit', 'glide', 'tap', 'twice', 'wheel'], to = { ready: () => how.ready ?? true, turns: () => !!how.turns, steady: () => !!how.steady, level: () => !!how.level };
+for (const n of names) to[n] = (...a) => log.push([n, ...a]);
+const f = mapFingers(c, to), seen = () => [...new Set(log.map((l) => l[0]))].filter((n) => n !== 'hold' && n !== 'grab').join(), all = (n) => log.filter((l) => l[0] === n), sum = (n, i) => all(n).reduce((a, l) => a + (typeof i === 'function' ? i(l) : l[i]), 0);
+const send = (type, id, x, y, more = {}) => { const r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true, ...more })); };
+const down = (...a) => send('pointerdown', ...a), move = (...a) => send('pointermove', ...a), up = (...a) => send('pointerup', ...a), fresh = async (h = {}) => { how = h; log = []; await wait(380); };
+await fresh(); down(1, 100, 100); move(1, 104, 103); up(1, 104, 103); check('a finger that trembles still taps', seen() === 'tap' && all('tap')[0].slice(1).join() === '100,100', JSON.stringify(log));
+down(1, 102, 100); up(1, 102, 100); check('the second tap at once is a double tap', all('twice').length === 1 && all('tap').length === 1);
+await fresh(); down(1, 100, 100); await wait(400); up(1, 100, 100); check('a long press is no tap', seen() === '');
+await fresh(); down(1, 100, 100); for (let x = 110; x <= 160; x += 10) move(1, x, 100); await wait(90); up(1, 160, 100); check('one finger moves the map by its way, and stops where it is let go', seen() === 'pan' && sum('pan', (l) => l[2].x) === 60, seen());
+await fresh(); down(1, 100, 100); for (let x = 110; x <= 200; x += 10) { move(1, x, 100); await wait(4); } up(1, 200, 100); check('let go while moving, it glides on that way', all('glide').length === 1 && all('glide')[0][1].x > 0.25 && Math.abs(all('glide')[0][1].y) < 0.01, JSON.stringify(all('glide')));
+await fresh({ turns: true }); down(1, 100, 100); move(1, 130, 110); up(1, 130, 110); check('one finger turns instead when the page says so', seen() === 'orbit' && all('orbit')[0].slice(1).join() === '30,10');
+await fresh(); down(1, 100, 100, { button: 2 }); move(1, 130, 100); up(1, 130, 100); check('so does the right button', seen() === 'orbit');
+const pinch = (way, n = 12) => { down(1, 100, 150); down(2, 200, 150); for (let i = 1; i <= n; i++) { const [a, b] = way(i / n); move(1, ...a); move(2, ...b); } up(1, 0, 0); up(2, 0, 0); };
+await fresh(); pinch((k) => [[100 - 50 * k, 150], [200 + 50 * k, 150]]); { const k = all('zoom').reduce((a, l) => a * l[1], 1); check('two fingers apart come nearer, by as much as they opened', seen().includes('zoom') && !seen().includes('t') && k < 0.56 && k > 0.44, `${seen()} ${k}`); }
+await fresh(); pinch((k) => [[100, 150 - 60 * k], [200, 150 - 60 * k]]); check('both the same way up tilt it', seen() === 'tilt' && sum('tilt', 1) < -40, `${seen()} ${sum('tilt', 1)}`);
+await fresh({ level: true }); pinch((k) => [[100, 150 - 60 * k], [200, 150 - 60 * k]]); check('... or move it where nothing tilts', seen().includes('pan') && !all('tilt').length, seen());
+const round = (k) => { const a = k * 1.2, x = Math.cos(a) * 50, y = Math.sin(a) * 50; return [[150 - x, 150 - y], [150 + x, 150 + y]]; };
+await fresh(); pinch(round, 24); check('turned, they turn it, but only after a clear start', sum('twist', 1) > 0.7 && sum('twist', 1) < 1.1, sum('twist', 1));
+await fresh({ steady: true }); pinch((k) => [[100 - 50 * k, 150 + 30 * k], [200 + 50 * k, 150 + 30 * k]]); check('following something, two fingers zoom but do not move it', all('zoom').length > 0 && !all('pan').length, seen());
+await fresh(); down(1, 100, 100); down(2, 200, 100); up(2, 200, 100); up(1, 100, 100); check('it knows how many fingers hold it; two are never a tap', all('hold').map((l) => l[1]).join() === '1,2,1,0' && f.held === 0 && !all('tap').length, seen());
+await fresh(); c.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: c.getBoundingClientRect().left + 40, clientY: 50, cancelable: true })); check('the wheel zooms to the pointer', all('zoom')[0]?.[1] > 1 && Math.abs(all('zoom')[0][2] - 40) < 1);
+await fresh({ ready: false }); down(1, 100, 100); move(1, 150, 100); up(1, 150, 100); check('nothing there yet: nothing moves', seen() === '', seen());
+await fresh(); down(1, 100, 100); f.drop(); move(1, 150, 100); up(1, 150, 100); check('left with a finger still on it: that finger does nothing any more', f.held === 0 && seen() === '', seen());
+await fresh(); f.free(); down(1, 100, 100); move(1, 150, 100); up(1, 150, 100); check('freed, it no longer listens', !log.length);
+c.remove(); t.done();
+</script>

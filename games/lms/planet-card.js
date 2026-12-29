@@ -15,10 +15,9 @@ import { MONSTERS, TEAMS } from './rules.js';
 import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
 import { dotIcons, ti, res } from '../../ui/icons.js';
 import { xyText } from './places.js';
+import { clock, esc } from '../../ui/text.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 // the body colours of the map (looks), for the card's orb
 const LOOK = { coral: C['mood-coral'], mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], lilac: C['mood-lilac'], rose: C['mood-rose'], ink: C['ink-muted'] };
 
@@ -91,7 +90,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     const gd = c.guard;
     put($('.pc-guard'), !gd ? `<span class="pc-free" title="No guard">${ti('monster')}${ti('ok')}</span>`
       : gd.alive ? `<span title="${esc(gd.name)} guards it">${ti('monster')}<b>${esc(gd.name)}</b></span><i class="pc-hp" style="--f:${Math.max(0.06, gd.f).toFixed(2)}" title="${Math.round(gd.f * 100)}% health"></i>`
-        : `<span title="${esc(gd.name)} is beaten">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="Back in">${ti('time')}<b>${mmss(gd.back)}</b></span>`);
+        : `<span title="${esc(gd.name)} is beaten">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="Back in">${ti('time')}<b>${clock(gd.back)}</b></span>`);
     put($('.pc-deps'), c.deps.length ? c.deps.map((d) => `<span class="pc-dep" title="${d.kind}: ${d.amt} of ${d.max}">${res(d.kind, `${d.amt}/${d.max}`)}</span>`).join('') : `<span class="pc-none" title="Nothing to mine">${ti('dig')}0</span>`);
     const nt = c.net, tc = nt ? TEAMS[nt.team]?.color ?? C.dot : null;
     put($('.pc-held'), !nt ? '' : `<span class="pc-net${nt.dark ? ' dark' : ''}" title="${nt.built ? `Held by ${c.mine ? 'your team' : 'another team'}: its suppression network${nt.dark ? ' has no power' : ''}` : 'A suppression network on its way'}">${ti(c.mine ? 'team' : 'danger')}<i class="pc-team" style="--c:${tc}"></i>${nt.built ? `${ti('health')}<b>${Math.ceil(nt.hp)}/${nt.max}</b>${nt.dark ? ti('alert') : res('energy', `−${STRUCT.network.power}/s`)}` : ti('wait')}</span>`);

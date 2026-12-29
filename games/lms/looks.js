@@ -23,25 +23,15 @@
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from '../../ui/icons.js';
 import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { dotP, fib, glow, H, hex, mix, rgba, TAU } from '../../src/core/paint2d.js';
 
 const C = BRAND.color;
-const TAU = Math.PI * 2;
 export const TEAM_LOOKS = Object.freeze(['bloom', 'mimic', 'clockwork', 'poison']);
 export const LOOK_NAMES = Object.freeze({ bloom: 'Bloom', mimic: 'Mimic', clockwork: 'Clockwork', poison: 'Poison cloud', frost: 'Frost', ember: 'Ember' });
 
-const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const NIGHT = hex(C['night-900']), WHITE = [255, 255, 255];
 const L = (() => { const v = [-0.55, -0.6, 0.58], l = Math.hypot(...v); return v.map((x) => x / l); })();
-const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 
-const fib = (n) => {
-  const out = [];
-  for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
-  return out;
-};
 const SPHERES = { 60: fib(60), 220: fib(220), 520: fib(520) };
 export const sphereFor = (R) => (R < 16 ? 60 : R < 42 ? 220 : 520);
 
@@ -76,12 +66,6 @@ export function dotsEnd(g) {
   fill('rgba(255,255,255,.95)', BATCH.glints);
   if (BUCKETS.size > 400) BUCKETS.clear();   // the colours change with the light: keep the map from growing
   BATCH = null;
-}
-function glow(g, x, y, r, col, a) {
-  if (!(r > 0)) return;
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0));
-  g.fillStyle = gr; g.beginPath(); dotP(g, x, y, r); g.fill();
 }
 const crack = (s) => Math.abs(Math.sin(s[0] * 9 + s[1] * 5) * Math.cos(s[2] * 7 - s[1] * 3)) < 0.12;
 

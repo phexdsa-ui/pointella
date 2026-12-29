@@ -1,0 +1,271 @@
+// The fleet sidebar and a fleet's ring: tap a disc to look at a fleet, hold or swipe for a group, the ring gives its orders.
+// A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { TYPES, TYPE_IDS, RULES, FLAGS } from './rules.js';
+import { dotIcon } from '../../ui/icons.js';
+import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO } from './ring.js';
+import { fleetState, fleetAct, fleetPips, ACT_GUARD_MS } from './fleet-state.js';
+
+export function createFleetBar(ui) {
+  const { $ } = ui;
+  // ---------- the sidebar ----------
+  let swipe = null;
+  function buildSide() {
+    const side = $('side');
+    side.querySelectorAll('.row').forEach((r) => r.remove());
+    for (const f of ui.g.P(ui.ME).fleets) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.fid = f.id;
+      row.innerHTML = `<button class="pt-disc fa" hidden><small></small></button><button class="fl" data-fid="${f.id}"><span class="no">${fleetPips(f.idx)}</span><span class="ic"></span><span class="n"></span><span class="fg"></span><span class="st"></span></button>`;
+      side.append(row);
+      const disc = row.querySelector('.fl');
+      row.querySelector('.fa').addEventListener('click', (e) => fleetDo(f.id, e.currentTarget));
+      let held = null;
+      // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
+      // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
+      // action / long tap while ring is open sends the fleet home or retreats when in combat"
+      // Phex (2026-12-22): "double tap on an already selected fleet (side bar) should toggle to select all"
+      disc.addEventListener('pointerdown', (e) => {
+        held = setTimeout(() => { held = 'done'; if (ringFid !== null) { closeRing(); homeOrRetreat(f); } else { focusFleet(f); openRing(f); } }, DISC_HOLD_MS);
+        swipe = { y: e.clientY, x: e.clientX, from: f, on: null, seen: new Set() };
+      });
+      let lastUp = 0, toAll = false;   // toAll: what a double tap does, settled before its first tap changes the group
+      const up = () => {
+        const swiped = swipe?.on !== null && swipe?.on !== undefined;
+        swipe = null;
+        if (held === 'done') { held = null; return; }
+        clearTimeout(held); held = null;
+        if (swiped) return;
+        const now = performance.now();
+        closeRing();
+        if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; if (toAll) { selectAll(); ui.hint(`All ${ui.view.selected.size} selected: tap the map`, 1600); } else selectOnly(f); return; }
+        lastUp = now;
+        toAll = ui.view.selected.has(f.id) && !allSelected();
+        toggle(f);
+        if (!ui.view.selected.has(f.id)) ui.hint(ui.view.selected.size ? `Fleet ${f.idx + 1} left the group · ${ui.view.selected.size} selected` : 'None selected', 1400);
+      };
+      disc.addEventListener('pointermove', (e) => {
+        // a swipe along the sidebar selects a group: every disc the finger crosses
+        // (unselects them when it starts on a selected one)
+        if (!swipe) return;
+        if (swipe.on === null && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) {
+          clearTimeout(held); held = null;
+          swipe.on = !ui.view.selected.has(swipe.from.id);
+          closeRing();
+        }
+        if (swipe.on === null) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#side .fl');
+        const fl = el && ui.g.F(Number(el.dataset.fid));
+        for (const x of [swipe.from, fl]) {
+          if (!x || swipe.seen.has(x.id)) continue;
+          swipe.seen.add(x.id);
+          if (swipe.on) ui.view.selected.add(x.id); else ui.view.selected.delete(x.id);
+        }
+        ui.hint(ui.view.selected.size ? `${ui.view.selected.size} selected: tap the map` : 'None selected', 1600);
+        updateSide();
+      });
+      disc.addEventListener('pointerup', up);
+      disc.addEventListener('pointercancel', () => { clearTimeout(held); held = null; swipe = null; });
+      disc.addEventListener('click', (e) => e.preventDefault());
+    }
+    updateSide();
+  }
+  const DISC_HOLD_MS = 550, DISC_DOUBLE_MS = 350;
+  // only this fleet in the group (a double tap on its disc)
+  function selectOnly(f) {
+    ui.view.selected.clear(); ui.view.selected.add(f.id);
+    closeRing(); updateSide();
+    ui.hint(`Only fleet ${f.idx + 1}`, 1400);
+  }
+  // a long tap on a disc while a ring is open: that fleet home, or out of its fight
+  function homeOrRetreat(f) {
+    if (f.battle) { const r = ui.g.retreat(ui.ME, f.id); ui.hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); }
+    else if (f.state === 'home') ui.hint(`Fleet ${f.idx + 1} is home`, 1400);
+    else { const r = ui.g.send(ui.ME, [f.id], { kind: 'home' }); ui.hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); }
+    updateSide();
+  }
+  // speed up these fleets, the ones that fly
+  function boostFleets(list) {
+    const flying = list.filter((f) => f.state === 'move' || f.state === 'hold');
+    if (!flying.length) { ui.hint('Speed up: no fleet is flying'); return 0; }
+    const ok = flying.filter((f) => ui.g.boost(ui.ME, f.id).ok);
+    if (ok.length) ui.hint(ok.length === 1 ? `Fleet ${ok[0].idx + 1}: speed up` : `${ok.length} fleets speed up`);
+    else { const f = flying[0]; ui.hint(`Speed up ready in ${Math.ceil(f.boostReady - ui.g.T)} s`); }
+    updateSide();
+    return ok.length;
+  }
+  // ⌂ under All: the selected fleets (or every one out) fly home (Phex: "fleets need also return to base buttons")
+  $('homeAll').addEventListener('click', () => {
+    const mine = ui.g.P(ui.ME).fleets, list = (ui.view.selected.size ? mine.filter((f) => ui.view.selected.has(f.id)) : mine).filter((f) => f.state !== 'home');
+    if (!list.length) { ui.hint('Every fleet is home'); return; }
+    const r = ui.g.send(ui.ME, list.map((f) => f.id), { kind: 'home' });
+    ui.hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} coming home` : r.why);
+    updateSide();
+  });
+  $('boostAll').addEventListener('click', () => {
+    const mine = ui.g.P(ui.ME).fleets;
+    boostFleets(ui.view.selected.size ? mine.filter((f) => ui.view.selected.has(f.id)) : mine);
+  });
+
+  function toggle(f) {
+    if (ui.view.selected.has(f.id)) ui.view.selected.delete(f.id); else ui.view.selected.add(f.id);
+    if (ui.view.selected.size) ui.hint(`${ui.view.selected.size} selected: tap the map`, 1600);
+    updateSide();
+  }
+  function updateSide() {
+    for (const f of ui.g.P(ui.ME).fleets) {
+      const row = document.querySelector(`#side .row[data-fid="${f.id}"]`);
+      if (!row) continue;
+      const disc = row.querySelector('.fl');
+      disc.classList.toggle('sel', ui.view.selected.has(f.id));
+      disc.classList.toggle('empty', f.ships <= 0);
+      disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
+      const ic = disc.querySelector('.ic');
+      dotIcon(ic, f.type);
+      disc.querySelector('.n').textContent = f.ships;
+      disc.classList.toggle('fast', ui.g.T < f.boostUntil);
+      const now = fleetState(ui.g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
+      if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
+      const flag = FLAGS[f.flag], fg = disc.querySelector('.fg'); fg.hidden = !flag; if (flag) dotIcon(fg, f.flag);
+      disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${flag ? `${flag.name} flagship, ` : ''}${word}`;
+      showAct(row.querySelector('.fa'), f);
+    }
+    $('all').classList.toggle('on', allSelected());
+  }
+  // the slot beside each fleet: Speed while it flies, Retreat while it fights, empty else (fleet-state.js)
+  function showAct(b, f) {
+    const a = fleetAct(ui.g, f), id = a?.id ?? '';
+    if ((b.dataset.act ?? '') !== id) { b.dataset.act = id; b.dataset.since = performance.now(); b.hidden = !a; if (a) { dotIcon(b, a.icon); b.title = `${a.word}: fleet ${f.idx + 1}`; b.setAttribute('aria-label', b.title); } }
+    if (!a) return;
+    b.classList.toggle('lit', a.on); b.classList.toggle('wait', a.wait > 0);
+    const n = b.querySelector('small'), s = a.wait > 0 ? String(a.wait) : ''; if (n.textContent !== s) n.textContent = s;
+  }
+  function fleetDo(id, b) {
+    const f = ui.g.F(id), a = f && fleetAct(ui.g, f); if (!a || a.id !== b.dataset.act || performance.now() - Number(b.dataset.since) < ACT_GUARD_MS) return;
+    if (a.id === 'boost') { boostFleets([f]); return; }
+    const r = ui.g.retreat(ui.ME, id); ui.hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide();
+  }
+  // every fleet with ships is in the group
+  function allSelected() {
+    const mine = ui.g.P(ui.ME).fleets;
+    return mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => ui.view.selected.has(f.id));
+  }
+  // Phex: "all fleets should be preselected": a new game starts with every fleet in the group
+  function selectAll() {
+    ui.view.selected.clear();
+    for (const f of ui.g.P(ui.ME).fleets) if (f.ships > 0) ui.view.selected.add(f.id);
+    updateSide();
+  }
+  $('all').addEventListener('click', () => {
+    const can = ui.g.P(ui.ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
+    const allOn = can.length && can.every((f) => ui.view.selected.has(f.id));
+    ui.view.selected.clear();
+    if (!allOn) for (const f of can) ui.view.selected.add(f.id);
+    ui.hint(allOn ? 'None selected' : `${ui.view.selected.size} selected: tap the map`, 1600);
+    updateSide();
+  });
+
+  // ---------- a fleet's ring (Phex: "can they get on click pointella style ring menus?") ----------
+  // Tap a fleet (its disc on the right, or the fleet on the map): the view goes
+  // to it and the brand's discs open round it on a halo of drifting dots:
+  // ✓ in the group (or not), 🎯 send just this one (then tap the map), ⌂ fly
+  // home, ⤺ retreat, ⚡ speed up, and at home the next ship type. A tap on the
+  // map closes it (and still gives the order). ✕ closes it too.
+  const RING_R = FLEET_HALO.r, OUTER_R = 128;   // hud.css #fring: --R, --R2
+  let ringFid = null, typesOpen = false;
+  // the outer ring of ship types, fanned out round the type disc; the fleet's own type lit
+  function toggleTypes(f) {
+    const box = $('fring');
+    box.querySelectorAll('.outer').forEach((b) => b.remove());
+    typesOpen = !typesOpen;
+    if (!typesOpen) return;
+    const tb = box.querySelector('[data-id="type"]');
+    const a0 = Math.atan2(Number(tb.style.getPropertyValue('--y')), Number(tb.style.getPropertyValue('--x')));
+    TYPE_IDS.forEach((id, i) => {
+      const a = a0 + (i - (TYPE_IDS.length - 1) / 2) * 0.44;
+      const b = ringDisc(i, TYPE_IDS.length, { a, cls: 'outer', step: 30 });
+      b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
+      b.innerHTML = `<span>${TYPES[id].name}</span>`;
+      b.classList.toggle('on', id === f.type);
+      dotIcon(b, id);
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fl = ui.g.F(ringFid);
+        if (fl && fl.type !== id) {
+          const r = ui.g.setType(ui.ME, fl.id, id);
+          ui.hint(r.ok ? `Fleet ${fl.idx + 1}: ${TYPES[id].name} · ${TYPES[id].about}` : `Fleet ${fl.idx + 1}: ${r.why}`, 3200);
+          updateSide();
+        }
+        toggleTypes(fl);
+        updateRing();
+      });
+      box.append(b);
+    });
+  }
+  function focusFleet(f) {
+    ui.view.cam.x = f.x; ui.view.cam.y = f.y;
+    ui.view.cam.z = Math.max(ui.view.cam.z, Math.min(ui.view.size.W, ui.view.size.H) / 1100);
+    ui.clampCam();
+  }
+  function ringItems(f) {
+    const flying = f.state === 'move' || f.state === 'hold';
+    return [
+      { id: 'sel', icon: ui.view.selected.has(f.id) ? 'group' : 'ungroup', label: ui.view.selected.has(f.id) ? 'In group' : 'Group', on: ui.view.selected.has(f.id),
+        run: () => { toggle(f); } },
+      { id: 'send', icon: 'send', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
+        run: () => { ui.view.selected.clear(); ui.view.selected.add(f.id); updateSide(); ui.hint(`Fleet ${f.idx + 1}: tap the map`, 1600); closeRing(); } },
+      { id: 'home', icon: 'home', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
+        run: () => { const r = ui.g.send(ui.ME, [f.id], { kind: 'home' }); ui.hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
+      { id: 'ret', icon: 'retreat', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
+        run: () => { const r = ui.g.retreat(ui.ME, f.id); ui.hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
+      { id: 'boost', icon: 'boost', label: ui.g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - ui.g.T)} s` : 'Speed', off: !flying || ui.g.T < f.boostReady,
+        run: () => boostFleets([f]) },
+      // Phex: "the fleet type toggle is confusing - show the actual selection there and
+      // when clicking do a pointella style outer ring"
+      { id: 'type', icon: f.type, label: TYPES[f.type].name, off: f.state !== 'home' || !!f.battle, on: typesOpen,
+        run: () => toggleTypes(f) },
+      { id: 'close', icon: 'close', label: 'Close', run: () => closeRing() },
+    ];
+  }
+  function openRing(f) {
+    ui.fightPage.close(); ui.closeAim();
+    ringFid = f.id; typesOpen = false;
+    const box = $('fring');
+    box.replaceChildren();
+    addHalo(box);
+    const mid = document.createElement('div'); mid.className = 'mid'; box.append(mid);
+    const items = ringItems(f);
+    items.forEach((it, i) => {
+      const b = ringDisc(i, items.length);
+      b.dataset.id = it.id;
+      b.innerHTML = '<span></span>';
+      b.addEventListener('click', (e) => { e.stopPropagation(); const now = ringItems(ui.g.F(ringFid)).find((x) => x.id === it.id); if (now && !now.off) now.run(); updateRing(); });
+      box.append(b);
+    });
+    box.hidden = false;
+    updateRing();
+  }
+  function closeRing() { ringFid = null; typesOpen = false; $('fring').hidden = true; $('fring').replaceChildren(); }
+  function updateRing(t = 0) {
+    if (ringFid === null) return;
+    const f = ui.g.F(ringFid), box = $('fring');
+    if (!f || ui.g.over) { closeRing(); return; }
+    for (const it of ringItems(f)) {
+      const b = box.querySelector(`[data-id="${it.id}"]`);
+      if (!b) continue;
+      dotIcon(b, it.icon);
+      b.querySelector('span').textContent = it.label;
+      b.disabled = !!it.off; b.classList.toggle('on', !!it.on);
+    }
+    box.querySelector('.mid').textContent = String(f.idx + 1);
+    // round the fleet, kept on the screen
+    if (typesOpen && (f.state !== 'home' || f.battle)) toggleTypes(f);
+    keepOn(box, ui.view.toScreen(f.x, f.y), { all: (typesOpen ? OUTER_R : RING_R) + 34, right: 70 });   // clear of the fleets
+    // the halo: a dark disc with dots drifting round, like the floater's
+    drawHalo(box.querySelector('.halo'), t, FLEET_HALO);
+  }
+
+  return {
+    buildSide, boostFleets, toggle, updateSide, selectAll, openRing, closeRing, updateRing, get ringFid() { return ringFid; },
+  };
+}

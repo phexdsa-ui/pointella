@@ -31,6 +31,7 @@ import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons, iconText } from '../../ui/icons.js';
 import { STRUCT } from './build.js';
 import { findPlaces, longText, shortText, xyText } from './places.js';
+import { clock } from '../../ui/text.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
@@ -154,7 +155,7 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     const row = document.createElement('div');
     const at = document.createElement('i'), dot = document.createElement('span'), body = document.createElement('span');
     const s = Math.floor(g.T);
-    at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    at.textContent = clock(s, { hours: false });
     dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
     if (name) { const b = document.createElement(who ? 'button' : 'b'); if (who) { b.type = 'button'; b.className = 'who'; b.title = 'Friend, block, report'; b.addEventListener('click', () => onWho(who, name.replace(/^\[[^\]]*\] /, ''))); } if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } const co = document.createElement('span'); co.className = 'co'; co.textContent = ': '; b.append(name, co); body.append(b); }
     const words = document.createElement('template');

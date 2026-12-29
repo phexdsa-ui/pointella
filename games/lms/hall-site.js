@@ -12,8 +12,8 @@ import { unpackRecipe, hallSpot, nearHall } from './hall.js';
 import { drawStruct } from './struct-art.js';
 import { TEAMS } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
+import { hex as rgbOf } from '../../src/core/paint2d.js';
 
-const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 
 export { hallSpot, nearHall };   // (in hall.js: the server checks them too)
 

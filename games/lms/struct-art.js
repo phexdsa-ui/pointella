@@ -11,9 +11,8 @@
 //   finishModel(builder)                     a builder's points as a model, not kept (hall-art.js)
 //
 // Art: its own colours and light (brand.md: art keeps its own); the team ring takes view.team.
+import { H, TAU } from '../../src/core/paint2d.js';
 
-const TAU = Math.PI * 2;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const PAL = {
   steel: [150, 170, 210], hull: [95, 115, 160], dark: [60, 75, 115], ink: [234, 240, 255],
   dot: [64, 140, 255], soft: [143, 186, 255], sky: [79, 209, 255], amber: [255, 209, 102],

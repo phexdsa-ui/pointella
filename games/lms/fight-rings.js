@@ -17,6 +17,7 @@ import { FLEETS, fleetOk, fleetPicture, TEAM_FLEETS } from './fleets.js';
 import { sidesOf } from './fights.js';
 import { dotIcon } from '../../ui/icons.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { num, short } from '../../ui/text.js';
 
 export function createFightRings({ fleetOf, doc = document }) {
   const el = doc.createElement('div'); el.className = 'fp-rings';
@@ -33,7 +34,7 @@ export function createFightRings({ fleetOf, doc = document }) {
   // the top signs"). More of them before it has faded: one number for all
   function plus(team, n) {
     const s = [...el.children].find((q) => Number(q.dataset.team) === team); if (!s || !(n > 0)) return; const old = s.querySelector('.plus'), e = doc.createElement('em'); e.className = 'plus';
-    e.dataset.n = n + Number(old?.dataset.n ?? 0); e.textContent = `+${Number(e.dataset.n).toLocaleString('en')}`; e.setAttribute('aria-hidden', 'true'); old?.remove(); s.append(e); e.addEventListener('animationend', () => e.remove());
+    e.dataset.n = n + Number(old?.dataset.n ?? 0); e.textContent = `+${num(Number(e.dataset.n))}`; e.setAttribute('aria-hidden', 'true'); old?.remove(); s.append(e); e.addEventListener('animationend', () => e.remove());
   }
   function rowsOf(g, fight, first) {
     const by = new Map(sidesOf(g, fight).map((s) => [s.team, { team: s.team, k: s.k, fight: 0, back: 0, lost: 0, n: 0, ships: 0, all: 0, owner: null, types: Object.fromEntries(TYPE_IDS.map((t) => [t, 0])) }]));
@@ -61,8 +62,8 @@ export function createFightRings({ fleetOf, doc = document }) {
       s.dataset.team = r.team; s.classList.toggle('gone', !beast && !r.n && !r.share); img.hidden = beast; d.children[1].hidden = !beast; s.children[1].hidden = beast;
       if (beast) dotIcon(d.children[1], 'monster');
       else { const id = r.owner == null ? null : fleetOf(r.owner), ships = fleetOk(r.team, id) ? id : TEAM_FLEETS[r.team][0], src = new URL(`./factions/${fleetPicture(r.team, ships)}`, import.meta.url).href; if (img.src !== src) img.src = src; img.title = FLEETS[ships].name; }
-      put(d.lastChild, r.share ? `${Math.ceil(r.fight * 100)}%` : r.ships.toLocaleString('en'));
-      for (const e of s.children[1].children) { const n = r.types[e.dataset.t]; put(e.lastChild, n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 9950 ? 1 : 0)}k`); e.classList.toggle('none', !n); }
+      put(d.lastChild, r.share ? `${Math.ceil(r.fight * 100)}%` : num(r.ships));
+      for (const e of s.children[1].children) { const n = r.types[e.dataset.t]; put(e.lastChild, short(n, { fine: 9.95 })); e.classList.toggle('none', !n); }
       const what = beast ? `${Math.ceil(r.fight * 100)}% health` : `${TEAMS[r.team].name}: ${r.share ? `station ${Math.ceil(r.fight * 100)}%, ` : ''}${r.ships} ships in ${r.n} fleet${r.n === 1 ? '' : 's'} fighting: ${TYPE_IDS.map((t) => `${r.types[t]} ${TYPES[t].name}`).join(', ')}`;
       if (s.title !== what) { s.title = what; s.setAttribute('role', 'img'); s.setAttribute('aria-label', what); }
     });

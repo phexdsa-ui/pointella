@@ -18,6 +18,7 @@
 //
 // The crew's brain is part of the rules (it sends fleets like a person, with the rules' own send), so every
 // copy of the game agrees on what it does without extra messages.
+import { left as leftText } from '../../ui/text.js';
 
 export const MERC = Object.freeze({
   crews: 3,             // a person (Phex: "up to 3")
@@ -58,7 +59,6 @@ export function rosterOf(seed, day) {
   for (let i = 0; i < 6; i++) { const k = Math.floor(next() * names.length); out.push({ name: names.splice(k, 1)[0], look: MERC_LOOKS[Math.floor(next() * MERC_LOOKS.length)] }); }
   return out;
 }
-export const fmtLeft = (s) => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')} h` : `${m}:${String(x).padStart(2, '0')}`; };
 
 export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   const m = { crews: {}, nextCrew: 1 };
@@ -155,7 +155,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
     if (!me || me.away || busySeat(me)) return no('no seat');
     if (!c) return no('no such crew');
     if (c.mission) return no(`${c.name} is on a mission`);
-    if (g.T < c.breakUntil) return no(`${c.name} is back in ${fmtLeft(c.breakUntil - g.T)}`);
+    if (g.T < c.breakUntil) return no(`${c.name} is back in ${leftText(c.breakUntil - g.T)}`);
     if (c.left <= 0) return no('the rent is over');
     if (!MISSIONS.includes(mission)) return no('no such mission');
     if (g.war?.zone) return no('mercs stay out of battle zones and the core');

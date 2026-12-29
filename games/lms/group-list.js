@@ -30,7 +30,7 @@ export function createGroupList({ page, form, ask, say, twice, key, text, pills,
     const name = el(x.who && !x.me ? 'button' : 'b', 'who', x.me ? 'You' : x.name), said = text('span', 'tx', x.text);
     if (x.who && !x.me) { name.type = 'button'; name.title = `${x.name}: friend, block, report`; name.addEventListener('click', () => onPerson(x.who, x.name)); }
     pills(said); if (!x.me) dress(said, x.text, pills, () => { if (stay) down(); });
-    const when = text('i', '', ago(Date.now() - x.at)); when.dataset.at = x.at;
+    const when = text('i', '', ago((Date.now() - x.at) / 1000)); when.dataset.at = x.at;
     return el('div', x.me ? 'msg mine' : 'msg', when, tile(x.name, x.team), el('span', '', name, said));
   }
   let stay = true; lines.addEventListener('scroll', () => { if (lines.clientHeight) stay = low(); });   // at the newest line: a translated one that needs more room keeps it there
@@ -80,7 +80,7 @@ export function createGroupList({ page, form, ask, say, twice, key, text, pills,
     get at() { return at; },
     get empty() { return !list?.length; },
     rows: () => (list ?? []).map((g) => {
-      const i = el('i', 'ti'), b = el('button', `pp-who pp-item${g.unread ? ' new' : ''}${g.id === at ? ' on' : ''}`, i, text('b', '', g.name), text('small', '', g.last ? ago(Date.now() - g.last.at) : `${g.n} people`));
+      const i = el('i', 'ti'), b = el('button', `pp-who pp-item${g.unread ? ' new' : ''}${g.id === at ? ' on' : ''}`, i, text('b', '', g.name), text('small', '', g.last ? ago((Date.now() - g.last.at) / 1000) : `${g.n} people`));
       i.dataset.ic = 'people'; b.type = 'button'; b.dataset.g = g.id; if (g.unread) b.append(text('span', 'gl-n', String(Math.min(99, g.unread))));
       b.append(text('span', 'pp-first', g.last ? `${g.last.name}: ${g.last.text}` : 'Nothing said yet')); b.addEventListener('click', () => api.open(g.id)); return b;
     }),
@@ -105,7 +105,7 @@ export function createGroupList({ page, form, ask, say, twice, key, text, pills,
       return !x.me && !seen && first ? g.name : null;
     },
     left() { at = null; group = null; input.value = ''; },
-    tick() { for (const i of lines.querySelectorAll('i[data-at]')) i.textContent = ago(Date.now() - Number(i.dataset.at)); },
+    tick() { for (const i of lines.querySelectorAll('i[data-at]')) i.textContent = ago((Date.now() - Number(i.dataset.at)) / 1000); },
     clear() { list = null; wing = []; at = null; group = null; wanted = false; },
   };
   return api;

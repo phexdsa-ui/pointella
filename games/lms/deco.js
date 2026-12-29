@@ -8,14 +8,11 @@
 //   drawGlow(g, x, y, s, dir, col)        a ship's engine glow
 //   DECO_RGB[key]                         the colours ([r, g, b]) the looks use
 import { BRAND } from '../../ui/brand.js';
+import { dot, H, hex, rgba } from '../../src/core/paint2d.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
-const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 export const DECO_RGB = Object.freeze({ soft: hex(C['dot-soft']), amber: hex(C['mood-amber']), lilac: hex(C['mood-lilac']), rose: hex(C['mood-rose']), mint: hex(C['mood-mint']),
   coral: hex(C['mood-coral']), sky: hex(C['mood-sky']), ink: hex(C.ink), steel: [150, 170, 210], gold: [255, 222, 140], white: [255, 255, 255] });
-const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const dot = (g, x, y, r, c, a) => { g.fillStyle = rgba(c, a); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
 
 export function drawMsDeco(g, x, y, R, t, d = {}) {
   const r0 = Math.max(0.8, R * 0.03);

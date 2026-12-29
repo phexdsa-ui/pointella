@@ -6,7 +6,7 @@ pull requests; this page says what each holds and what is still to come.
 Code so far: `games/lms/economy.js` (deposits, mining, the banks, the
 energy teleport) and `games/lms/build.js` (sites, convoys, structures,
 limits), both without DOM so the server runs them; `games/lms/eco-view.js`
-and `games/lms/build-view.js` (drawing; the build ring is in `ui.js`, its icons `st-*` in `icons.js`), `games/lms/gauges.js`
+and `games/lms/build-view.js` (drawing; the build ring is in `skills-view.js`, its icons `st-*` in `icons.js`), `games/lms/gauges.js`
 (the counters at the top);
 small hooks in `rules.js`, `view.js`, `ui.js` and `sync.js`. Tests:
 `tests/test-lms-economy.html`, `tests/test-lms-build.html`.

@@ -10,9 +10,9 @@
 import { BRAND } from '../../ui/brand.js';
 import { drawBeast } from './looks.js';
 import { BEASTS } from '../../src/beasts/beasts.js';
+import { H } from '../../src/core/paint2d.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 // half its length on the map (choice)
 const HALF = { 'whale-calf': 130, whale: 270, 'whale-elder': 400 };
 const SPEED = 34;   // world units a second: slower than any fleet
