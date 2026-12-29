@@ -31,6 +31,8 @@ import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { iconText } from './words.js';
 import { STRUCT } from './build.js';
+import { MARK_EVENTS } from './marks.js';
+import { startsAt } from './marks-view.js';
 import { findPlaces, longText, shortText, xyText } from './places.js';
 import { clock, t as txt, tn as txn, lower } from '../../ui/text.js';
 
@@ -38,11 +40,15 @@ const YOU = txt('You');
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
+const PLACED = new Set(['mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
 
 const STRIP = 300;      // px: a page this short on its side has the keyboard up
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
+
+// a flag a teammate planted (marks.js)
+const markLine = (who, e) => (e.kind === 'event' ? txt(':fl-event: {who} planted a flag: {name}, {time}', { who, name: MARK_EVENTS[e.what].name(), time: startsAt(e.at) })
+  : e.kind === 'rally' ? txt(':fl-rally: {who} planted a rally flag. Tap it to join', { who }) : e.kind === 'tp' ? txt(':fl-tp: {who}: teleport here, place {n}', { who, n: e.n }) : e.kind === 'prime' ? txt(':fl-prime: {who} marked the primary target', { who }) : txt(':fl-defend: {who}: defend this', { who }));
 
 // What an event is called in the chat; null: not worth a line. [text, team of the dot]
 export function eventLine(g, me, e) {
@@ -55,6 +61,8 @@ export function eventLine(g, me, e) {
     case 'beaten': return mine ? [e.ships ? txt('Your {fleet} is beaten: home with {ships} ships', { fleet: fleet(e.fid), ships: e.ships }) : txt('Your {fleet} is destroyed. New ships join it at your mothership', { fleet: fleet(e.fid) }), e.team] : null;
     case 'shieldDown': return mine ? [e.why === 'time' ? txt('Your shield has run out') : e.why === 'broken' ? txt('Your shield was broken') : txt('Your shield is down: you attacked'), e.team] : null;
     case 'help': return e.team === team && !mine ? [(e.kind === 'defend' ? txt('{who} asks for help: defend them', { who: who(e.from) }) : txt('{who} asks for help: attack with them', { who: who(e.from) })), e.team] : null;
+    case 'mark': return e.team === team && !mine && e.by !== me ? [markLine(who(e.by), e), e.team] : null;
+    case 'rallyAttack': return e.team === team ? [txt(':fl-rally: {who} ordered the rally\'s attack', { who: who(e.by) }), e.team] : null;
     case 'helpAnswer': return e.to === me ? [txn(e.n, '{who} sends you {n} fleet', '{who} sends you {n} fleets', { who: who(e.pid) }), team] : null;
     case 'ships': return mine ? [txt('{n} new ships in your reserve', { n: e.n }), e.team] : null;
     case 'pickup': {

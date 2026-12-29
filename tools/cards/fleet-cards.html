@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui/brand.css"><style>
+/* one 3 x 3 card per fleet: its nine ships, as the cards of collage.html */
+*{box-sizing:border-box;margin:0}body{width:1050px;background:#05070f}
+section{width:1050px;padding:30px 24px 24px;background:radial-gradient(70% 40% at 50% 0,color-mix(in srgb,var(--ink) 20%,transparent),transparent 75%),#05070f;font-family:var(--font-text)}
+header{display:flex;align-items:flex-end;justify-content:space-between;margin:0 4px 20px}
+h1{font:400 54px/1 var(--font-display);color:var(--ink)}header p{font:500 20px/1.2 var(--font-text);color:#a9b8dd}
+.g{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.c{background:#0a0e1f;border:1px solid #2a3d6b;border-radius:18px;overflow:hidden}
+.pic{height:190px;background:radial-gradient(70% 70% at 50% 55%,color-mix(in srgb,var(--ink) 15%,#03050c),#03050c 80%);padding:12px}
+.pic img{width:100%;height:100%;object-fit:contain;display:block}.old .pic img{filter:brightness(1.25) contrast(1.04)}
+.c b{display:block;font:400 25px/1 var(--font-display);color:#dfe8ff;margin:14px 15px 0;white-space:nowrap}
+.c span{display:block;font:400 17px/1.2 var(--font-text);color:#a9b8dd;margin:5px 15px 14px;white-space:nowrap}
+</style></head><body><script>
+const W=window.DATA.words;
+for(const F of W.fleets){const s=document.createElement('section');s.id=F.name.toLowerCase();s.className=F.new?'':'old';s.style.setProperty('--ink',F.ink);
+s.innerHTML=`<header><h1>${F.name} fleet</h1><p>Pointella · Last Man Standing</p></header><div class="g">`+W.roles.map((r,i)=>`<div class="c"><div class="pic"><img src="/__img/${F.new?`fleet-${F.new}-${r}`:`ship-${F.ids[i]}`}.png"></div><b>${F.names?.[r]??W.role[r]}</b><span>${F.about[i]}</span></div>`).join('')+'</div>';document.body.append(s);}
+window.wide=()=>[...document.querySelectorAll('.c b,.c span')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent);
+window.done=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]);
+</script></body></html>

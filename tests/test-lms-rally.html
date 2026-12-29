@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing rally test</title>
+<!--
+  A rally (docs/lms/flags.md; Phex: "players joining a rally flag will form fleets moving in formation. a player with a rally badge can issue
+  an attack. all will see it. fleets will start moving in 5s or when all have clicked"). The rules: server/test/rally.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, fire, keepStorage } from './test-touch.js';
+import { flagBox } from '../games/lms/marks-view.js';
+const back = keepStorage(), t = createChecks(document.getElementById('out')), { check, section } = t;
+localStorage.removeItem('lms.together'); localStorage.setItem('lms.tester', '1234');
+const f = document.createElement('iframe'); f.src = '../games/lms.html?test'; document.body.append(f);
+let L, D, $;
+const disc = (box, id) => D.querySelector(`#${box} [data-id="${id}"]`), hint = () => $('hintText').textContent, at = (o) => L.view.toScreen(o.x, o.y);
+const touch = async (x, y) => { fire(f.contentWindow, $('map'), 'pointerdown', x, y); fire(f.contentWindow, $('map'), 'pointerup', x, y); await wait(90); };
+const audit = (what) => { const a = L.hudAudit(D); check(`${what}: nothing on anything`, !a.overlap.length && !a.off.length, a.overlap.concat(a.off).join('; ')); };
+const SIZES = [[412, 780], [360, 640], [780, 360], [640, 360]];
+const sizes = async (what) => { for (const [w, h] of SIZES) { f.style.width = `${w}px`; f.style.height = `${h}px`; await wait(260); audit(`${what}, ${w} x ${h}`); } f.style.width = '412px'; f.style.height = '780px'; await wait(200); };
+try {
+  await until(() => f.contentWindow?.__lms?.g, 15000); L = f.contentWindow.__lms; D = f.contentDocument; $ = (id) => D.getElementById(id);
+  f.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  const g = L.g, me = g.P(0), team = g.players.filter((p) => p.team === me.team), foe = g.players.find((p) => p.team !== me.team), mate = team[1];
+  for (const p of g.players) p.bot = false;   // nobody moves by themselves
+  g.rocks.length = 0; g.monsters.length = 0; g.bonuses.length = 0;
+  const put = (p, x, y) => { p.x = x; p.y = y; for (const q of p.fleets) { q.x = x; q.y = y; } };
+  put(me, 0, 700); if (mate) put(mate, 500, 700); g.players.filter((p) => p.team !== me.team).forEach((p, i) => put(p, i * 900, -2600));
+  const look = (x, y, z) => { L.view.cam.x = x; L.view.cam.y = y; L.view.cam.z = z; return wait(80); };
+  await wait(100); check('a tester has the leader\'s badge', me.leader === true);
+
+  section('join');
+  await look(0, 300, 0.3); await tap($('sk-flag')); await wait(80); await tap(disc('flring', 'rally')); await wait(80);
+  { const s = at({ x: 0, y: 250 }); await touch(s.x, s.y); } await tap(disc('flring', 'go')); await wait(80);
+  const m = g.marks[0]; check('Flag, Rally, Plant it: it stands', m?.kind === 'rally' && /Tap it to join/.test(hint()), hint());
+  { const s = at(m), b = flagBox(s.x, s.y, { on: 0 }); await touch((b.left + b.right) / 2, b.top + 24); }
+  check('a tap on it: Join', !!disc('flring', 'join') && !disc('flring', 'fly')); await tap(disc('flring', 'join')); await wait(120);
+  check('your fleets fly there', me.fleets.every((q) => q.rally === m.id) && /5 fleets fly/.test(hint()), hint());
+  if (mate) g.join(mate.id, m.id); await wait(120);
+  const n = mate ? 2 : 1; check('the bar says who gathers, and its time races down', /^Rally 9:5\d \.\d\d$/.test($('rbar').querySelector('b').textContent.replace(/\s+/g, ' ')) && $('rbar').querySelector('small').textContent === `${n} player${n > 1 ? 's' : ''}, ${n * 5} fleets`, $('rbar').textContent);
+  await sizes('the bar');
+  await tap($('rbar').querySelector('.rb-head')); await wait(80);
+  const rows = [...D.querySelectorAll('#rbar .rb-who div')]; check('a tap on it: who is in, the leader named, who is still on the way', rows.length === n && /You, rally leader/.test(rows[0].textContent) && /s away/.test(rows[0].textContent), rows.map((r) => r.textContent).join('; '));
+  await tap($('rbar').querySelector('.rb-head')); check('and shut again', $('rbar').querySelector('.rb-who').hidden);
+
+  section('the order');
+  me.leader = false; L.view.selected.clear(); const aimFoe = async () => { await look(foe.x, foe.y, 0.3); const s = at(foe); await touch(s.x, s.y); };
+  check('no badge: no Rally attack', !L.rally.aims({ kind: 'ms', id: foe.id })); await wait(80);
+  check('(the page gives a tester\'s back)', me.leader); await aimFoe();
+  check('the leader taps an enemy: Rally attack on top, and Only me', /Rally attack/.test(disc('aring', 'rally')?.textContent ?? '') && disc('aring', 'main').disabled);
+  await tap(disc('aring', 'rally')); await wait(80);
+  check('the count is there, with Stop for who ordered it', m.attack?.by === 0 && /^[45]$/.test($('rbar').querySelector('.big').textContent) && /Stop/.test($('rbar').textContent) && $('rbar').querySelectorAll('.pips i.on').length === 1, $('rbar').textContent);
+  await tap($('rbar').querySelector('.pt-key')); await wait(120); check('Stop: it is off, the rally stands on', !m.attack && /stands on/.test(hint()), hint());
+  if (mate) { g.leader(mate.id, true); g.rallyAttack(mate.id, { kind: 'ms', id: foe.id }); await wait(100);
+    check('someone else orders it: Go for you', /Go/.test($('rbar').querySelector('.pt-key').textContent)); await sizes('the count'); if (!m.attack) g.rallyAttack(mate.id, { kind: 'ms', id: foe.id });
+    if (g.marks.length) { await wait(80); await tap($('rbar').querySelector('.pt-key')); }
+  } else g.rallyAttack(0, { kind: 'ms', id: foe.id });
+  await until(() => g.forms.length, 7000);
+  check('off they go, all in one formation', g.forms[0]?.rally === m.id && g.forms[0].at.length === n * 5 && !g.marks.length);
+
+  section('the flight');
+  await wait(150); check('the bar has the time and Break away', /\d:\d\d/.test($('rbar').querySelector('b').textContent) && $('rbar').querySelector('.ic').offsetWidth && !$('rbar').querySelector('.pips').offsetWidth && /Break away/.test($('rbar').textContent), $('rbar').textContent); await sizes('the flight');
+  await tap($('rbar').querySelector('.pt-key')); await wait(150);
+  check('Break away: yours at full speed, the bar is gone', me.fleets.every((q) => q.form == null) && $('rbar').hidden && /broke away/.test(hint()), hint());
+  if (mate) check('…the others fly on', mate.fleets.every((q) => q.form != null));
+} catch (e) { check(`the page ran through (${e.message})`, false); }
+f.remove(); back(); t.done();
+</script>

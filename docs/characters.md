@@ -385,6 +385,16 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
+**Clothes in layers: Ivan's skirt and cape** (key **Skirt and cape**, `?who=warrior&coat=1`; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
+Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
+
+- **`tools/model-kit/outfit.mjs`** puts on a skirt, a cape made of a sleeveless coat, and long hair. Each hangs on its own net of points.
+- **`over`** in `swing.js`: a part worn over another one names it, and each of its points stays on the outer side of the other's nearest point, `gap` off it.
+  The cape stays outside the skirt that way, waistband too. It gets a stop as well (hip and thighs, thicker than the skirt).
+- **`bars`** of a look in `rigged.js`: the round bars of that body. Ivan's hair stood on end with Vesper's, whose head is another size.
+- `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
+- Checks: `tests/test-outfit.html`.
+
 What went wrong, and what mends it:
 
 | Seen | Cause | Mended by |
@@ -406,7 +416,7 @@ the [Character designer](designer.md) under Check; it plays every move, one afte
 Over all 97 moves the coat's faults went down by four fifths from the first round to the fifth, the one with the stop (average pixels a move, two views). A coat that is not drawn counts as no fault: look that there is cloth. Left: the hip in deep
 crouches, rolls and moves on the floor. The coat's top row gives way to a thigh that comes up (`giveWay` in `swing.js`), and hip and thigh are drawn in under it (`low`).
 
-Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.
+Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`. The Lip tool takes the same `&look=coat`.
 
 **Blue patches in the folds** (Phex: "and can we fix that section?"): where a raised arm folds the coat, the bones turn its smooth normals away from
 the eye, and those catch the blue rim light at full strength. `lined()` in `worn.js` leans such normals back to the eye and weakens the rim light on the coat (it
@@ -453,6 +463,7 @@ our MIT licence ([NOTICE.md](../NOTICE.md)).
 | `more.js`, `more.bin` | the list and the poses (made, never edited; 1.8 MB, fetched when first wanted) |
 | `load-more.js` | `loadMore()`, then `poseAt`, `clip` and `createTrack` know them by their keys, for scenes too; `morePose` shows one over and over |
 | `bake-more.mjs` | makes the two files; `PICK` in it says which ones, in which tab, under which name |
+| `clips.py` | takes the moves out of Rodin's GLBs, as `bake-more.mjs` wants them |
 
 - A move that goes somewhere is shown on the spot when it goes round or would leave the picture.
   One that ends elsewhere (a fall) stays there for a moment and goes back to its beginning.
@@ -563,6 +574,11 @@ narrow and the look to the side bend the same patch. Each eye's corners and lids
 from the face lines for the dots and measured for the textured models.
 `lidSkin` in the marks (the Face tool: Skin over the eye) says how much of the skin over an eye comes down with it; low brows need less, or a shut eye pulls them
 along (Vesper's second head, 0.5).
+
+**The eyes** (Phex: "it looks like he didnt get the eye treatment"): every generator smears the eyes, a new character always gets them painted again.
+`tools/model-kit/eyes.mjs` does it, once the `eyes` marks in `face.js` are measured: each eye gets a finer spot of its own in a free corner of the texture (Ivan: about 100 dots
+wide, 45 before), and on it a white, an iris, a pupil and a lash line that fit the lids. `node eyes.mjs in.glb out.glb face.js <nose x,y> [r,g,b of the iris]`, before the clothes are put on.
+Then look at it with `tests/face-shots.mjs`: shut without white, half shut, aside, every mood. Marks moved afterwards: run it again on the file without eyes.
 
 **Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its
 own (`splitFace`), a small part of the body's points, on the same skeleton.

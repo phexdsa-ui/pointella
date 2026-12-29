@@ -74,7 +74,7 @@ export function createAsks(ui) {
   // ---------- the Overview: all that runs, from the tab on the left edge (overview.js) ----------
   const overview = createOverview({
     tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'),
-    rows: () => overviewRows(ui.g, ui.ME, { asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
+    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.rows(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
     act(a) {
       if (a.go) lookThere(a.go.x, a.go.y);
       else if (a.boost != null) { ui.boostFleets([ui.g.F(a.boost)]); return false; }   // the panel stays: there may be more to speed up

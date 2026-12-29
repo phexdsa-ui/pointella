@@ -69,6 +69,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/coordinates.md](lms/coordinates.md) | Last Man Standing: coordinates: every system's sector number, a spot's numbers, the card of a spot, coordinates in the chat that take you there, places you keep. |
 | [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator (two to four sides) in the Aerie and as its own app. |
 | [lms/pooled-battles.md](lms/pooled-battles.md) | Last Man Standing: a test of pooled maths for battles with thousands of fleets (join, tick, final transformation, leave), in the battle simulator only, and how it compares with today's rules. |
+| [lms/flags.md](lms/flags.md) | Last Man Standing: flags on the map: your own, events with their time, teleport places, the target, Defend; your fleets in formation; rallies and their leaders. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/inside.md](lms/inside.md) | Last Man Standing: the rooms of your mothership, opened from your frame over the running game, to walk through and furnish; your ship's level, 1 to 15, earned in Chill, which opens them. |
 | [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (three fleets a team to choose from), slanted over the flat map, turning. Built: motherships, flagships, fleets, convoys, pirates and buildings. |
@@ -76,6 +77,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |
 | [lms-vps.md](lms-vps.md) | Last Man Standing: the players' game server on OVH: setup, deploys on every release, what it measured. |
+| [names.md](names.md) | Real names stay out of the repos: the check before each commit and on GitHub, where the names come from, what to do when it stops one. |
 | [testing.md](testing.md) | Where the test pages run: on GitHub for every pull request and every night, on a computer, on the phone. |
 | [fresh-files.md](fresh-files.md) | The site always loads one build's files: the deploy stamps every code URL with the build, the start screens say Old files · reload. |
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |
