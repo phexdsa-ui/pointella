@@ -1,7 +1,8 @@
 // One character's face settings (docs/characters.md, "The Face tool"): src/chars/cast/models/<id>/face.js, written by
 // the Face tool (games/face.html), read through rigged.js (RIGGED[id].texFace, .tune).
 //   export default {
-//     marks: { seamLine, eyes, chin, eye, brow, jawWidth, depth, chinFade },  where the face is on the textured model (face-rig.js faceOf)
+//     marks: { seamLine, eyes, chin, eye, brow, jawWidth, depth, chinFade, lidSkin },  where the face is on the textured model (face-rig.js faceOf); lidSkin: how much
+//                                                      skin over an eye moves with its lid (shares of the eye's height, 1.15), less for low brows
 //     moods: { joy: { strength: 1.1, smile: 0.7 } },   how this face shows a mood: `strength` times the preset
 //                                                      (src/plugins/presets.js), a named part in place of the preset's
 //     talk: { jaw: 0.9, lips: 1.1 },                   how far the jaw opens and the lips shape while it talks (1: as everyone)

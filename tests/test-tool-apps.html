@@ -21,7 +21,7 @@ import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test
 import { share } from './parts.js';
 import { open as openFile } from '../src/studio/file.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage');
-const W = () => frame.contentWindow, D = () => frame.contentDocument, LONG = 120000; // GitHub's machines have no graphics chip
+const W = () => frame.contentWindow, D = () => frame.contentDocument, LONG = 240000; // GitHub's machines have no graphics chip: the Scene editor needs about two minutes there (20 s on a computer)
 const seen = (e) => !!e && e.getClientRects().length > 0 && W().getComputedStyle(e).visibility !== 'hidden';
 const key = (word) => [...D().querySelectorAll('button')].find((b) => seen(b) && (b.getAttribute('aria-label') ?? b.textContent).trim() === word);
 const press = async (word) => { await until(() => key(word), 5000); await tap(key(word), { win: W() }); };

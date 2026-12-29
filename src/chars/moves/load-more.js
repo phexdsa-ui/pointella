@@ -29,10 +29,13 @@ export function morePose(key, t) {
   const c = clip(key), last = (c.n - 1) * 4, gone = [c.hip[last], c.hip[last + 2]], far = Math.hypot(...gone) > 1.2;
   const at = (s) => {
     const p = poseAt(key, s), k = s / c.secs;
-    if (c.loop || far) { p.hip[0] -= gone[0] * k; p.hip[2] -= gone[1] * k; } // on the spot, else it leaves the picture
+    if (c.loop || far) { p.gone = [gone[0] * k, gone[1] * k]; p.hip[0] -= p.gone[0]; p.hip[2] -= p.gone[1]; } // on the spot, else it leaves the picture
     return p;
   };
-  if (c.loop) return { pose: at(t % c.secs), fist: c.group === 'fight' ? 1 : 0.25 };
+  if (c.loop) { // the ground goes on under it round after round
+    const pose = at(t % c.secs), n = Math.floor(t / c.secs); pose.gone = pose.gone.map((x, i) => x + n * gone[i]);
+    return { pose, fist: c.group === 'fight' ? 1 : 0.25 };
+  }
   const round = c.secs + REST + FADE, s = t % round, k = Math.max(0, (s - c.secs - REST) / FADE);
   return { pose: mixPose(at(Math.min(s, c.secs)), at(0), k * k * (3 - 2 * k)), fist: c.group === 'fight' ? 1 : 0.25 };
 }

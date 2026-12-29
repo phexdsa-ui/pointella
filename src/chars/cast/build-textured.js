@@ -11,6 +11,7 @@
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
 //     small  true: its small model where it has one (rigged.js SMALL): many people at once, seen from some way off
+//     look   another look of the character (rigged.js looks): its coat and hair are .worn (src/chars/worn.js), and update({ dt, gone, leg, move }) swings them
 //     gentle ms: it is put together in pieces of about so many ms a frame, so the picture that is up keeps moving (slice.js); pieces: { longest, all } is filled in
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
@@ -22,7 +23,8 @@ import * as THREE from 'three';
 import { loadGlb, edging } from '../sample.js';
 import { createSlices, inOne } from '../../engine/slice.js';
 import { binding, restOf, skinDots, tidying } from '../skin.js';
-import { RIGGED, filesOf } from './rigged.js';
+import { addTwist, turnTwist } from '../twist.js';
+import { lookOf, filesOf } from './rigged.js';
 import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
 import { squeeze } from '../../engine/squeeze.js';
@@ -87,15 +89,15 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, gentle = 0, pieces = null } = {}) {
-  const R = RIGGED[who], f = filesOf(who), work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null } = {}) {
+  const R = lookOf(who, look), f = filesOf(who, undefined, look), work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
-  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh));
+  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh)); if (R.twist) addTwist(mesh);
   const G = place(tex); await work(turnOnto(G, tex, RG, mesh));
   // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
   // model x10, centred on its box (as the generator exports it). The textured model is the high one
@@ -122,6 +124,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); wn.set([v.x, v.y, v.z], i * 3);
   } })());
   const tb = await work(binding(mesh, wp, wn));
+  if (sg.attributes._tuck) (await import('../worn.js')).tuckIn(tb.rest, sg.attributes._tuck, mesh);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tb.rest, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(tb.restDir, 3));
@@ -155,14 +158,17 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   const hg = new THREE.BufferGeometry();
   hg.setAttribute('position', new THREE.BufferAttribute(bound.rest, 3)); hg.setAttribute('skinIndex', new THREE.BufferAttribute(bound.index, 4)); hg.setAttribute('skinWeight', new THREE.BufferAttribute(bound.weight, 4)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
-  function update() {
+  let worn = null;
+  function update(air = null) {
     const sk = mesh.skeleton, u = material.uniforms; if (!sk.boneTexture) sk.computeBoneTexture();
-    sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
+    turnTwist(mesh); if (worn && air) worn.step(air.dt, { wind: worn.wind(air) }); sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
   }
+  const rest = restOf(mesh.skeleton.bones), made = { model, mesh };
+  if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true }); }
   update();
   return {
-    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
+    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
     update, dotsNow() { const pos = new Float32Array(count * 3); skinDots(mesh, bound, pos, new Float32Array(count * 3)); return pos; },
-    dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
+    dispose() { worn?.dispose(); scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };
 }
