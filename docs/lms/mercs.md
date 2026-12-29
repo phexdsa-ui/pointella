@@ -220,6 +220,7 @@ zones and the core. These crews stay out of them.
      dark empty build plates on the ring (for Wings and later), and the
      Merc dock as a pier off the ring with six berths, a small mothership
      at each; "MERC DOCK" under it in Bungee (**choice**: the looks).
+   - It is a textured 3D model since 2026-12-29 ([model-ships.md](model-ships.md), "The Aerie").
    - A tap on the station opens the Mercs page on its **Dock** tab (a tap
      on its middle even with fleets picked, **choice**, so fleets can
      still be sent round it). The Mercs page has two tabs in your Aerie:

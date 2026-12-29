@@ -2,15 +2,26 @@
 
 A flagship of Last Man Standing (`shift` in `FLAGS`, `games/lms/rules.js`), dice look.
 
+Built by code in Blender after its design picture, since 2026-12-29. Phex: "buildings and dice ships. but see that the dices have soft edges".
+Before that it was a Sogni model from the picture. How: [docs/blender.md](../../../../docs/blender.md).
+
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-22), made on Sogni with Qwen Image Edit 2511 from the picture of our own `src/ships/models/dice-dart/` |
-| `dice-shift.glb` | textured model from that one picture, about 296 000 faces, 2K texture |
-| `dice-shift-low.glb` | the same mesh cut to about 20 000 faces, for the highlights |
+| `dice-shift.glb` | the model, 51 000 faces as drawn |
+| `dice-shift-light.glb` | about 14 000 faces with one picture of its own (1024 px), baked from it: the map's and the fights' meshes come from this one |
+| `dice-shift-low.glb` | the large pieces, whose edges glow in the highlights |
 
-## Steps (Sogni, 2026-12-22)
+## Steps
 
-1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), shape resolution 1536, 300 000 faces, 2K texture.
-2. Levelled by its mirror plane, nose to +z (so `turn: 0`), colour texture only, brightened 1.2 times,
-   white parts made neutral so the team colour leaves them white, compressed. No glow added in the engines.
-3. Cut down for the highlights with meshoptimizer.
+```
+python3 tools/blender/textures.py <tmp>
+python3 tools/blender/textures_dice.py <tmp>
+python3 tools/blender/dice.py <tmp> <tmp> dice-shift
+python3 tools/blender/low.py <tmp>/dice-shift.blend hull:260,14000,.14,.05 <tmp>/dice-shift-light.glb 1024
+node tools/blender/pack.mjs <tmp>/dice-shift.glb src/ships/models/dice-shift/dice-shift.glb
+node tools/blender/pack.mjs <tmp>/dice-shift-light.glb src/ships/models/dice-shift/dice-shift-light.glb 1024
+node tools/blender/pack.mjs --lines <tmp>/dice-shift-light-lines.glb src/ships/models/dice-shift/dice-shift-low.glb
+node tools/model-kit/game.mjs src/ships/game 512 dice-shift
+node tools/model-kit/game.mjs --high src/ships/game-high 1024 dice-shift
+```
