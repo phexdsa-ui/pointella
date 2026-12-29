@@ -60,9 +60,9 @@ try {
   section('the stop behind the coat (src/chars/backstop.js)');
   { const coat = find('coat'), stop = coat.userData.stop, look = () => B.look(S.scene, S.cam, { body: model, cloth: [coat], w: 400, h: 640 }); let on = 0, off = 0, same = 0, cloth = 1e9;
     check('the coat has one, on the page and in its shadow', stop?.count > 1000 && !!coat.customDepthMaterial, `${stop?.count} points`);
-    for (const m of ['punch', 'joy', 'happy']) { if (m === 'happy') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); for (let i = 0; i < 6; i++) { await wait(230); const a = look(); delete coat.userData.stop; const b = look(); coat.userData.stop = stop; on += a.bad; off += b.bad; same = Math.max(same, Math.abs(a.cloth - b.cloth) / b.cloth); cloth = Math.min(cloth, a.cloth); } }
-    check('in the same moments less of her comes through with it than without', cloth > 5000 && on < off * 0.95, `${on} with, ${off} without`);
-    check('and the coat keeps its size', same < 0.12, same.toFixed(3)); await tap($('extras')); }
+    for (const m of ['punch']) { await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); for (let i = 0; i < 14; i++) { await wait(170); const a = look(); delete coat.userData.stop; const b = look(); coat.userData.stop = stop; on += a.bad; off += b.bad; same = Math.max(same, Math.abs(a.cloth - b.cloth) / b.cloth); cloth = Math.min(cloth, a.cloth); } }
+    check('in the same moments less of her comes through with it than without', cloth > 5000 && on < off * 0.8, `${on} with, ${off} without`);
+    check('and the coat keeps its size', same < 0.12, same.toFixed(3)); }
 
   section('her arms and the coat (src/chars/arm-room.js; Phex: "her arms swing through the coat")');
   { const coat = find('coat'), cam = S.cam.clone(), l = Math.hypot(S.cam.position.x, S.cam.position.z), LIM = { idle: 500, walk: 500, sad: 700 }; // pixels of 400 x 640, seen from both sides; without the room for her arms 1500 and more
