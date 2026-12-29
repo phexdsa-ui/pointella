@@ -26,6 +26,7 @@ import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
+import { LANGS, allProblems, textProblems } from './texts.mjs';
 import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
 import { FLEETS } from '../games/lms/fleets.js';
@@ -243,6 +244,11 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the dice apps carry every file games/dice.html imports (and the three.js addons it uses)', !miss.length, miss.join('\n'));
   const lms = diceApkMissing({ read: rd, start: 'games/lms.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
+  const words = allProblems();
+  check(`every text of Last Man Standing is in all its languages (${LANGS.join(', ')}; docs/lms/languages.md)`, LANGS.length >= 6 && !words.length, words.slice(0, 40).join('\n') + (words.length > 40 ? `\n... and ${words.length - 40} more: node tests/texts.mjs` : ''));
+  const lmsKts = rd('android/lms/build.gradle.kts') || '', langFiles = execFileSync('git', ['ls-files', 'games/lms/lang'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('/extra.js'));
+  const langMiss = diceApkMissing({ read: (f) => (f === 'x.html' ? langFiles.map((l) => `<script src="${l}"></script>`).join('') : rd(f)), start: 'x.html', gradle: lmsKts, gradlePath: 'android/lms/build.gradle.kts', tags: true });
+  check('the Last Man Standing app carries every language, with its letters', langFiles.length >= LANGS.length + 1 && !langMiss.length, langMiss.join('\n'));
   const brawl = diceApkMissing({ read: rd, start: 'games/brawl.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
@@ -458,6 +464,9 @@ if (process.argv.includes('--self-test')) {
   const lmsPage = { 'games/lms.html': '<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css"><script type="module" src="lms/ui.js"></script>', 'ui/brand.css': "src: url('../media/fonts/F.ttf')", 'games/lms/ui.js': "import { x } from './rules.js';" };
   check('self-test: a file the Last Man Standing app leaves out is caught (script, style, font, import)', diceApkMissing({ read: (f) => lmsPage[f] ?? '', start: 'games/lms.html', gradle: 'include("games/lms.html", "games/lms/ui.js")', gradlePath: 'L', tags: true }).sort().join() === 'games/lms/rules.js is not in L,media/fonts/F.ttf is not in L,test-errors.js is not in L,ui/brand.css is not in L');
   check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
+  { const all = new Map([['Fleet {n}', null], ['{n} ship', 2], ['Close', null]]), good = { 'Fleet {n}': 'Flota {n}', '{n} ship': { one: '{n} statek', few: '{n} statki', many: '{n} statków', other: '{n} statku' }, Close: 'Zamknij' };
+    const bad = (more, less) => { const w = { ...good, ...more }; if (less) delete w[less]; return textProblems('pl', w, all).length; };
+    check('self-test: a text a language misses, one too many, a lost gap and a missing plural form are caught', [bad(), bad({}, 'Close'), bad({ Old: 'Stary' }), bad({ 'Fleet {n}': 'Flota' }), bad({ '{n} ship': { one: '{n} statek' } })].join() === '0,1,1,1,3', [bad(), bad({}, 'Close'), bad({ Old: 'Stary' }), bad({ 'Fleet {n}': 'Flota' }), bad({ '{n} ship': { one: '{n} statek' } })].join()); }
   check('self-test: a gap, a doc and a news line in twice are caught', twins({ gaps: '- A b\n- A b\n- C', readme: '| [x.md](x.md) | a |\n| [x.md](x.md) | b |', news: [{ date: 'd', text: 't' }, { date: 'd', text: 't' }] }).length === 3);
   check('self-test: an open line under Solved is caught', twins({ gaps: '- A\n\n## Solved\n\n- 2026-12-22: b\n- C' }).length === 1);
   check('self-test: ... and different ones are not', !twins({ gaps: '- A\n- B', readme: '| [x.md](x.md) |\n| [y.md](y.md) |', news: [{ date: 'd', text: 't' }] }).length);

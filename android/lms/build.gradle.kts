@@ -9,8 +9,8 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/factions/*.webp", "games/playfield.js", "test-errors.js",
-                "ui/brand.js", "ui/icons.js", "ui/text.js", "ui/window.js", "ui/fullscreen.js", "ui/ring.js", "ui/desk.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf",
+        include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/lang/*.js", "games/lms/lang/*.css", "games/lms/factions/*.webp", "games/playfield.js", "test-errors.js",
+                "ui/brand.js", "ui/icons.js", "ui/text.js", "ui/window.js", "ui/fullscreen.js", "ui/ring.js", "ui/desk.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf", "media/fonts/*.woff2",
                 "src/promo/clock.js") // the promo player's clock (docs/promo.md): does nothing without ?clock
         // the update bubble, shared with the dice apps and Pointella's floater
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css", "ui/fresh.js")
@@ -24,6 +24,9 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/mechanic/52dfffd0.ogg", "src/chars/voices/raider/2d12dd63.ogg", "src/chars/voices/femme-fatale/96ccccb1.ogg",
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
+        // the start's, repairing your ship (src/story/repair-lines.js, docs/lms/repair-start.md); tests/test-lms-repair.html checks this list
+        include("src/story/repair-lines.js", "src/chars/voices/captain/90214d4f.ogg", "src/chars/voices/captain/b5115cea.ogg", "src/chars/voices/green-man/d5ac6610.ogg", "src/chars/voices/mechanic/67677816.ogg",
+                "src/chars/voices/mechanic/78636d42.ogg", "src/chars/voices/punk-woman/6b4856c3.ogg", "src/chars/voices/raider/73583dba.ogg")
         // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all characters and what they wear
         include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
                 "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",

@@ -15,6 +15,7 @@
 //   BOSS[kind]                                  { name, call, kin, down } the words for it; down: when it is beaten
 
 import { PARTS } from './monsters.js';
+import { t as txt } from '../../ui/text.js';
 
 const { ball, eye, limb, dot, glow, hex, mix, H, ship, maw, C, TAU } = PARTS;
 const W = [255, 255, 255];
@@ -24,12 +25,12 @@ const qp = (a, c, b, f) => [(1 - f) * (1 - f) * a[0] + 2 * (1 - f) * f * c[0] + 
 
 // the words (my picks, Phex can change them)
 export const BOSS = Object.freeze({
-  kraken: { name: 'THE ELDER KRAKEN', call: 'KRAKENLINGS!', kin: 'krakenlings', down: 'The kraken is slain' },
-  maw: { name: 'THE GREAT MAW', call: 'LITTLE MAWS!', kin: 'little maws', down: 'The void maw is shut' },
-  wyrm: { name: 'THE ELDER WYRM', call: 'WYRMLINGS!', kin: 'wyrmlings', down: 'The star wyrm has fallen' },
-  hive: { name: 'THE HIVE MOTHER', call: 'GUARDS!', kin: 'guards', down: 'The hive is silent' },
-  spider: { name: 'THE BROOD SPIDER', call: 'SPIDERLINGS!', kin: 'spiderlings', down: 'The crystal spider is shattered' },
-  watcher: { name: 'THE ALL-SEEING', call: 'EYES!', kin: 'floating eyes', down: 'The watcher is blind' },
+  kraken: { name: txt('THE ELDER KRAKEN'), call: 'KRAKENLINGS!', kin: 'krakenlings', down: txt('The kraken is slain') },
+  maw: { name: txt('THE GREAT MAW'), call: txt('LITTLE MAWS!'), kin: txt('little maws'), down: txt('The void maw is shut') },
+  wyrm: { name: txt('THE ELDER WYRM'), call: 'WYRMLINGS!', kin: 'wyrmlings', down: txt('The star wyrm has fallen') },
+  hive: { name: txt('THE HIVE MOTHER'), call: 'GUARDS!', kin: 'guards', down: txt('The hive is silent') },
+  spider: { name: txt('THE BROOD SPIDER'), call: 'SPIDERLINGS!', kin: 'spiderlings', down: txt('The crystal spider is shattered') },
+  watcher: { name: txt('THE ALL-SEEING'), call: 'EYES!', kin: txt('floating eyes'), down: txt('The watcher is blind') },
 });
 const KIN_COL = { kraken: C.lilac, maw: C.coral, wyrm: C.mint, hive: C.amber, spider: C.mint, watcher: C.rose };
 

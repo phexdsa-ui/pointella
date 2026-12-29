@@ -9,7 +9,7 @@
 <script type="module">
 import { createChecks } from './test-touch.js';
 import { createWindow } from '../ui/window.js';
-import { ago, clock, countdown, esc, far, language, left, num, onLanguage, setLanguage, short, span, t, tn, wait } from '../ui/text.js';
+import { ago, clock, countdown, esc, far, inLang, language, lower, left, num, onLanguage, setLanguage, short, span, t, tn, wait } from '../ui/text.js';
 const c = createChecks(document.getElementById('out')), is = (name, got, want) => c.check(name, String(got) === String(want), `${got} | wanted ${want}`);
 is('English needs no table', [t('Fleet {n}', { n: 2 }), t('Close'), t('{who} left')].join('; '), 'Fleet 2; Close; {who} left');
 is('one ship, two ships', [1, 2, 0, 12345].map((n) => tn(n, '{n} ship', '{n} ships')).join('; '), '1 ship; 2 ships; 0 ships; 12,345 ships');
@@ -42,6 +42,11 @@ is('its comma', short(1250), '1,3k'); is('what is not translated shows in Englis
   w.say('Try again'); const said = w.$('.why').textContent; w.say(''); is('one line of message, and none', [said, w.$('.why').textContent].join('|'), 'Spróbuj ponownie|');
   w.mark('b'); w.onTab((x) => taps.push(x)); w.$('[data-tab="a"]').click(); is('one tab is on; a tap on another tells which', [...w.el.querySelectorAll('.pt-tab')].map((b) => b.getAttribute('aria-selected')).concat(taps.at(-1)).join(), 'false,true,a');
   w.el.remove(); spot.remove(); }
-setLanguage(); stop(); setLanguage('en'); is('and back to English; who asked was told, until they stopped', [t('Close'), short(1250), told].join('; '), 'Close; 1.3k; plplen');
+// texts that arrive ready made (the server's), words inside a sentence, a word that falls away
+setLanguage('pl', { 'Fleet {n} is home': 'Flota {n} wróciła', 'That code is wrong': 'Zły kod', ' play': '' });
+is('a text the server made up in English: in the language, with what stood in its gaps', [inLang('That code is wrong'), inLang('Fleet 3 is home'), inLang('Hi Fleet 3')].join('; '), 'Zły kod; Flota 3 wróciła; Hi Fleet 3');
+is('a word the language does without', JSON.stringify(t(' play')), '""'); is('a word inside a sentence is small', lower('Zamknij'), 'zamknij');
+setLanguage('de', {}); is('... but not in German', lower('Flotte'), 'Flotte');
+setLanguage(); stop(); setLanguage('en'); is('and back to English; who asked was told, until they stopped', [t('Close'), short(1250), told].join('; '), 'Close; 1.3k; plplpldeen');
 c.done();
 </script>

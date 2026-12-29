@@ -36,6 +36,7 @@ import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
+import { createRepair, broken } from './repair.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
@@ -46,25 +47,28 @@ import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
 import { seeded } from '../../src/core/rng.js';
+import { t as txt } from '../../ui/text.js';
+
+const WHY = Object.freeze({ attack: txt('not while under attack'), rocks: txt('too close to rocks'), ms: txt('too close to another mothership') });   // why no teleport; compared below
 
 export const TYPES = Object.freeze({
-  dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.2, hp: 4, value: 1, beats: 'lance',
-    effect: 'Swarm', about: 'Fast. Every 4 s they swarm and dodge half the hits. Beat Lances, lose to Wards.' }),
-  lance: Object.freeze({ id: 'lance', name: 'Lances', icon: '⟰', speed: 100, atk: 1.6, hp: 4, value: 2, beats: 'ward',
-    effect: 'Charge', about: 'They charge up, then fire a volley that hits 2.4x. Beat Wards, lose to Darts.' }),
-  ward: Object.freeze({ id: 'ward', name: 'Wards', icon: '◎', speed: 70, atk: 0.7, hp: 8, value: 3, beats: 'dart',
-    effect: 'Pulse', about: 'Slow and tough. Their shield ring pulses and takes 60% less. Beat Darts, lose to Lances.' }),
+  dart: Object.freeze({ id: 'dart', name: txt('Darts'), icon: '➶', speed: 150, atk: 1.2, hp: 4, value: 1, beats: 'lance',
+    effect: txt('Swarm'), about: txt('Fast. Every 4 s they swarm and dodge half the hits. Beat Lances, lose to Wards.') }),
+  lance: Object.freeze({ id: 'lance', name: txt('Lances'), icon: '⟰', speed: 100, atk: 1.6, hp: 4, value: 2, beats: 'ward',
+    effect: txt('Charge'), about: txt('They charge up, then fire a volley that hits 2.4x. Beat Wards, lose to Darts.') }),
+  ward: Object.freeze({ id: 'ward', name: txt('Wards'), icon: '◎', speed: 70, atk: 0.7, hp: 8, value: 3, beats: 'dart',
+    effect: txt('Pulse'), about: txt('Slow and tough. Their shield ring pulses and takes 60% less. Beat Darts, lose to Lances.') }),
 });
 export const TYPE_IDS = ['dart', 'lance', 'ward'];
 
 // The flagships: one a fleet, its weapon modifier (Phex: "flagships to each
 // fleet, they represent the modifiers").
 export const FLAGS = Object.freeze({
-  shift: Object.freeze({ id: 'shift', name: 'Shifter', icon: '⇄', about: 'While its effect is on, it beats the type that beats it.' }),
-  pierce: Object.freeze({ id: 'pierce', name: 'Piercer', icon: '➹', about: 'No weak side: full damage even against its counter.' }),
-  guard: Object.freeze({ id: 'guard', name: 'Bulwark', icon: '⬣', about: 'Takes 25% less damage, flies 15% slower.' }),
-  jam: Object.freeze({ id: 'jam', name: 'Jammer', icon: '≋', about: 'The enemy fleet it aims at loses its effect (swarm, volley, pulse).' }),
-  burst: Object.freeze({ id: 'burst', name: 'Burster', icon: '✺', about: 'Hits harder against two or more enemy fleets: some of its damage splashes on.' }),
+  shift: Object.freeze({ id: 'shift', name: txt('Shifter'), icon: '⇄', about: txt('While its effect is on, it beats the type that beats it.') }),
+  pierce: Object.freeze({ id: 'pierce', name: txt('Piercer'), icon: '➹', about: txt('No weak side: full damage even against its counter.') }),
+  guard: Object.freeze({ id: 'guard', name: txt('Bulwark'), icon: '⬣', about: txt('Takes 25% less damage, flies 15% slower.') }),
+  jam: Object.freeze({ id: 'jam', name: txt('Jammer'), icon: '≋', about: txt('The enemy fleet it aims at loses its effect (swarm, volley, pulse).') }),
+  burst: Object.freeze({ id: 'burst', name: txt('Burster'), icon: '✺', about: txt('Hits harder against two or more enemy fleets: some of its damage splashes on.') }),
 });
 export const FLAG_IDS = Object.keys(FLAGS);
 export const DEFAULT_FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
@@ -77,31 +81,31 @@ export const TEAMS = Object.freeze([
 ]);
 
 export const BONUS_KINDS = Object.freeze({
-  ships: { icon: '✚', name: 'Ships', about: '+30 ships in reserve' },
-  repair: { icon: '♥', name: 'Repair', about: 'Mothership hull +80' },
-  recharge: { icon: '↻', name: 'Recharge', about: 'Teleport, shield and shieldbreaker ready now' },
-  overcharge: { icon: '✦', name: 'Overcharge', about: 'This fleet hits 1.5x for 60 s' },
+  ships: { icon: '✚', name: txt('Ships'), about: txt('+30 ships in reserve') },
+  repair: { icon: '♥', name: txt('Repair'), about: txt('Mothership hull +80') },
+  recharge: { icon: '↻', name: txt('Recharge'), about: txt('Teleport, shield and shieldbreaker ready now') },
+  overcharge: { icon: '✦', name: txt('Overcharge'), about: txt('This fleet hits 1.5x for 60 s') },
   // loose items, out in the open with no ring round them; they come back somewhere else
-  fortify: { icon: '⬢', name: 'Fortify', about: '+1 fortify charge', loose: true },
-  double: { icon: '×2', name: '2x points', about: '+1 double-points charge', loose: true },
-  mod: { icon: '✧', name: 'Modifier', about: 'A second flagship modifier for this fleet for 90 s', loose: true },
+  fortify: { icon: '⬢', name: txt('Fortify'), about: txt('+1 fortify charge'), loose: true },
+  double: { icon: '×2', name: txt('2x points'), about: txt('+1 double-points charge'), loose: true },
+  mod: { icon: '✧', name: txt('Modifier'), about: txt('A second flagship modifier for this fleet for 90 s'), loose: true },
 });
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 39;   // 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 40;   // 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
 // home (no losses)"). hp: damage to beat it; dps: the damage it does a second (in a
 // ship's hp); pts: the treasure; weak: the ship type that hits it 1.5x. My numbers.
 export const MONSTERS = Object.freeze({
-  kraken: Object.freeze({ id: 'kraken', name: 'Kraken', hp: 900, dps: 2.5, pts: 150, weak: 'lance', about: 'Tough. Eight arms lash at the ships round it.' }),
-  maw: Object.freeze({ id: 'maw', name: 'Void maw', hp: 450, dps: 5, pts: 120, weak: 'ward', about: 'Fierce: hits hard, but goes down quickly.' }),
-  wyrm: Object.freeze({ id: 'wyrm', name: 'Star wyrm', hp: 650, dps: 3, pts: 130, weak: 'dart', about: 'Coils round its hoard and breathes sparks. Darts catch it best.' }),
-  hive: Object.freeze({ id: 'hive', name: 'Hive queen', hp: 600, dps: 3.5, pts: 110, weak: 'lance', about: 'Sends her drones at whoever comes. Lances break the swarm.' }),
-  spider: Object.freeze({ id: 'spider', name: 'Crystal spider', hp: 750, dps: 2.8, pts: 140, weak: 'dart', about: 'Crystal legs and venom. Darts get under its guard.' }),
-  watcher: Object.freeze({ id: 'watcher', name: 'Watcher', hp: 800, dps: 4, pts: 160, weak: 'ward', about: 'Nine eyes and a beam. Wards stand up to it.' }),
+  kraken: Object.freeze({ id: 'kraken', name: txt('Kraken'), hp: 900, dps: 2.5, pts: 150, weak: 'lance', about: txt('Tough. Eight arms lash at the ships round it.') }),
+  maw: Object.freeze({ id: 'maw', name: txt('Void maw'), hp: 450, dps: 5, pts: 120, weak: 'ward', about: txt('Fierce: hits hard, but goes down quickly.') }),
+  wyrm: Object.freeze({ id: 'wyrm', name: txt('Star wyrm'), hp: 650, dps: 3, pts: 130, weak: 'dart', about: txt('Coils round its hoard and breathes sparks. Darts catch it best.') }),
+  hive: Object.freeze({ id: 'hive', name: txt('Hive queen'), hp: 600, dps: 3.5, pts: 110, weak: 'lance', about: txt('Sends her drones at whoever comes. Lances break the swarm.') }),
+  spider: Object.freeze({ id: 'spider', name: txt('Crystal spider'), hp: 750, dps: 2.8, pts: 140, weak: 'dart', about: txt('Crystal legs and venom. Darts get under its guard.') }),
+  watcher: Object.freeze({ id: 'watcher', name: txt('Watcher'), hp: 800, dps: 4, pts: 160, weak: 'ward', about: txt('Nine eyes and a beam. Wards stand up to it.') }),
 });
 export const MONSTER_IDS = Object.freeze(Object.keys(MONSTERS));
 
@@ -396,7 +400,7 @@ export function createGame(opts = {}) {
   g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
-      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0,
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0, fix: null,
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -472,6 +476,7 @@ export function createGame(opts = {}) {
     g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev, play });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
     g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES, play });
+    g.fix = createRepair(g, { ev, yes: (e) => yes(e), no: (w) => no(w), tpWhy: (p, x, y) => tpWhy(p, x, y), dockAll: (p) => dockAll(p) });   // the start: your ship is a wreck (repair.js)
     // mercs (mercs.js): crews rented at the Aerie and called for missions
     g.merc = createMercs(g, { ev, yes: (e) => yes(e), no: (w) => no(w), RULES, TYPES, R });
     ride(0);
@@ -520,16 +525,17 @@ export function createGame(opts = {}) {
   // carry (galaxy, travel.js): what the person brings from the system they jumped from
   g.seat = (pid, name, carry) => {
     const p = P(pid);
-    if (!chill || !p) return no('not a chill seat');
+    if (!chill || !p) return no(txt('not a chill seat'));
     p.away = false; p.merc = null; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
     if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found };
       p.comeback = (carry.comeback ?? []).map(([n, left]) => [n, g.T + left]); }   // ships lost in a battle zone: still on their way home
     g.merc?.arrive(pid, carry?.mercs);   // your crews come with you (mercs.js)
+    g.fix?.arrive(p);   // a repair under way goes on by an ore rock here (repair.js)
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -537,7 +543,7 @@ export function createGame(opts = {}) {
   // seat is taken the server adds one, on the team with the fewest, at a free spot. Empty until g.seat.
   // team: on that team (the galaxy keeps you on your arm's team), else the one with the fewest
   g.addSeat = (want) => {
-    if (!chill) return no('only the chill world grows');
+    if (!chill) return no(txt('only the chill world grows'));
     const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id && !p.merc).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
     const at = openSpot(900, R - 400, (x, y, k) => g.players.every((q) => Math.hypot(q.x - x, q.y - y) > (k < 400 ? RULES.spawnGap / 2 : RULES.spawnGap / 4)));
     const p = addPlayer({ team, away: true, name: `${TEAMS[team].name} ${n[team] + 1}` }, i, at);
@@ -550,7 +556,7 @@ export function createGame(opts = {}) {
   };
   // the server, when a prize changes hands anywhere in the galaxy: how many each team holds (not a phone's command)
   g.prizes = (counts) => {
-    if (!g.war || !Array.isArray(counts) || counts.length !== 4) return no('not in a galaxy');
+    if (!g.war || !Array.isArray(counts) || counts.length !== 4) return no(txt('not in a galaxy'));
     g.mineBoost = counts.map((n) => prizeBoost(n));
     return yes({});
   };
@@ -561,8 +567,9 @@ export function createGame(opts = {}) {
   };
   g.unseat = (pid) => {
     const p = P(pid);
-    if (!chill || !p) return no('not a chill seat');
+    if (!chill || !p) return no(txt('not a chill seat'));
     g.merc?.gone(pid);   // your crews' missions end here; they go with you in your carry
+    g.fix?.gone(p);
     p.away = true; p.tpTo = null;
     for (const f of p.fleets) {
       f.ships += f.monLost ?? 0; f.monLost = 0;
@@ -737,10 +744,10 @@ export function createGame(opts = {}) {
 
   g.send = (pid, ids, target) => {
     const p = P(pid);
-    if (g.over) return no('the game is over');
+    if (g.over) return no(txt('the game is over'));
     const fleets = ids.map(F).filter((f) => f && f.owner === pid);
-    if (!fleets.length) return no('no fleet');
-    if (!target) return no('no target');
+    if (!fleets.length) return no(txt('no fleet'));
+    if (!target) return no(txt('no target'));
     if (target.kind === 'point' && rm) target = { kind: 'point', ...g.rift.clamp(target.x, target.y) };
     else if (target.kind === 'point') {
       const r = Math.hypot(target.x, target.y);
@@ -748,15 +755,15 @@ export function createGame(opts = {}) {
     }
     if (target.kind === 'ms' && !hostile(pid, target.id) && target.id !== pid) target = { kind: 'ms', id: target.id };
     if (target.kind === 'ms' && target.id === pid) target = { kind: 'home' };
-    if (target.kind === 'home' && fleets.every((f) => f.state === 'home')) return no('already home');
+    if (target.kind === 'home' && fleets.every((f) => f.state === 'home')) return no(txt('already home'));
     let sent = 0;
     const why = [];
     for (const f of fleets) {
       if (f.retreat > 0) { why.push('retreating'); continue; }
-      if (f.state === 'battle') { why.push('in battle: retreat first'); continue; }
+      if (f.state === 'battle') { why.push(txt('in battle: retreat first')); continue; }
       if (f.state === 'home' && f.battle) { why.push('defending'); continue; }
       if (f.ships <= 0) { why.push('empty'); continue; }
-      if (target.kind === 'monster' && !g.M(target.id)?.alive) { why.push('that monster is gone'); continue; }
+      if (target.kind === 'monster' && !g.M(target.id)?.alive) { why.push(txt('that monster is gone')); continue; }
       if (target.kind === 'home' && f.state === 'home') continue;
       // chill: a fleet sent to mine with a full hold, or a load of another kind, docks at home first and then
       // goes (Phex: "when sending to mine, dont fly there with fully loaded fleets")
@@ -767,23 +774,23 @@ export function createGame(opts = {}) {
       f.path = null; f.repath = 0;
       sent++;
     }
-    if (!sent) return no(why[0] ?? 'nothing to send');
+    if (!sent) return no(why[0] ?? txt('nothing to send'));
     if (target.kind === 'fleet' || target.kind === 'ms') { const t = targetPos(fleets[0]); if (t) ev({ type: 'order', pid, x: t.x, y: t.y }); }
     return yes({ sent });
   };
 
   // chill: a build site (build.js); the team's bank pays, a convoy carries it there
-  g.build = (pid, kind, x, y) => (g.bld ? g.bld.build(pid, kind, x, y) : no('only in a chill world'));
+  g.build = (pid, kind, x, y) => (g.bld ? g.bld.build(pid, kind, x, y) : no(txt('only in a chill world')));
   // the 🏗 page's actions (built.md): mend a structure of your team, take your own down, and Defend:
   // your fleets at home fly to it
-  g.repair = (pid, sid) => (g.bld ? g.bld.repair(pid, sid) : no('only in a chill world'));
-  g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no('only in a chill world'));
-  g.upgrade = (pid, sid) => (g.bld ? g.bld.upgrade(pid, sid) : no('only in a chill world'));   // structure levels (levels.md)
+  g.repair = (pid, sid) => (g.bld ? g.bld.repair(pid, sid) : no(txt('only in a chill world')));
+  g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no(txt('only in a chill world')));
+  g.upgrade = (pid, sid) => (g.bld ? g.bld.upgrade(pid, sid) : no(txt('only in a chill world')));   // structure levels (levels.md)
   g.defend = (pid, sid) => {
     const p = P(pid), s = (g.structs ?? []).find((q) => q.id === sid);
-    if (!p || !s || s.team !== p.team) return no('not your team\'s');
+    if (!p || !s || s.team !== p.team) return no(txt('not your team\'s'));
     const ids = g.fleets.filter((f) => f.owner === pid && f.state === 'home' && f.ships > 0).map((f) => f.id);
-    if (!ids.length) return no('no fleet at home');
+    if (!ids.length) return no(txt('no fleet at home'));
     const r = g.send(pid, ids, { kind: 'point', x: s.x, y: s.y });
     return r.ok ? yes({ sent: r.sent }) : r;
   };
@@ -803,9 +810,9 @@ export function createGame(opts = {}) {
 
   g.boost = (pid, fid) => {
     const f = F(fid);
-    if (!f || f.owner !== pid) return no('no fleet');
-    if (f.state === 'home' || f.state === 'battle') return no('only while flying');
-    if (g.T < f.boostReady) return no(`ready in ${Math.ceil(f.boostReady - g.T)} s`);
+    if (!f || f.owner !== pid) return no(txt('no fleet'));
+    if (f.state === 'home' || f.state === 'battle') return no(txt('only while flying'));
+    if (g.T < f.boostReady) return no(txt('ready in {boostReady} s', { boostReady: Math.ceil(f.boostReady - g.T) }));
     f.boostUntil = g.T + RULES.boostS; f.boostReady = g.T + RULES.boostCd;
     ev({ type: 'boost', fid, x: f.x, y: f.y, team: P(pid).team });
     return yes();
@@ -813,9 +820,9 @@ export function createGame(opts = {}) {
 
   g.retreat = (pid, fid) => {
     const f = F(fid);
-    if (!f || f.owner !== pid) return no('no fleet');
-    if (f.state === 'home') return no('already home');
-    if (f.retreat > 0) return no('already retreating');
+    if (!f || f.owner !== pid) return no(txt('no fleet'));
+    if (f.state === 'home') return no(txt('already home'));
+    if (f.retreat > 0) return no(txt('already retreating'));
     f.retreat = RULES.retreatS;
     ev({ type: 'retreatStart', fid, x: f.x, y: f.y, team: P(pid).team });
     return yes();
@@ -823,9 +830,9 @@ export function createGame(opts = {}) {
 
   g.setType = (pid, fid, type) => {
     const f = F(fid);
-    if (!f || f.owner !== pid) return no('no fleet');
-    if (!TYPES[type]) return no('no such type');
-    if (f.state !== 'home' || f.battle) return no('only at home');
+    if (!f || f.owner !== pid) return no(txt('no fleet'));
+    if (!TYPES[type]) return no(txt('no such type'));
+    if (f.state !== 'home' || f.battle) return no(txt('only at home'));
     // as much as it was worth, in whole ships; what is over goes to the reserve
     const n = Math.floor(g.worth(f) * g.size[type]), turn = g.size[type] / g.size[f.type];
     P(pid).reserve += g.worth(f) - n / g.size[type];
@@ -836,16 +843,16 @@ export function createGame(opts = {}) {
 
   g.setFlag = (pid, fid, flag) => {
     const f = F(fid);
-    if (!f || f.owner !== pid) return no('no fleet');
-    if (!FLAGS[flag]) return no('no such flagship');
+    if (!f || f.owner !== pid) return no(txt('no fleet'));
+    if (!FLAGS[flag]) return no(txt('no such flagship'));
     // chill has no setup before a match (docs/lms/start-screen.md): there a flagship changes at home, like a type
-    if (g.phase !== 'setup' && !chill) return no('only in the setup');
-    if (f.state !== 'home' || f.battle) return no('only at home');
+    if (g.phase !== 'setup' && !chill) return no(txt('only in the setup'));
+    if (f.state !== 'home' || f.battle) return no(txt('only at home'));
     f.flag = flag;
     return yes();
   };
   g.begin = () => {
-    if (g.phase !== 'setup') return no('already playing');
+    if (g.phase !== 'setup') return no(txt('already playing'));
     g.phase = 'play';
     ev({ type: 'begin' });
     return yes();
@@ -858,23 +865,24 @@ export function createGame(opts = {}) {
   // no recharge, no move. Fleets fighting (a battle or a monster) or retreating stay.
   // landing: the rift's jump still lands on an anchor lost on the way (the danger of a slow jump)
   const tpWhy = (p, x, y, landing = false) => {
-    if (g.msUnderAttack(p.id)) return 'not while under attack';
-    if (rm && !landing) { const w = g.rift.tpWhy(p, x, y); if (w) return w; } else if (Math.hypot(x, y) > R - 200) return 'too close to the edge';
-    if (g.inZone(x, y)) return 'no teleport round a bonus';
-    if (g.inRock(x, y, 120)) return 'too close to rocks';
-    if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return 'too close to another mothership';
-    if (g.players.some((q) => q !== p && q.tpTo && Math.hypot(q.tpTo.x - x, q.tpTo.y - y) < 260)) return 'another mothership is going there';
+    if (g.msUnderAttack(p.id)) return WHY.attack;
+    if (rm && !landing) { const w = g.rift.tpWhy(p, x, y); if (w) return w; } else if (Math.hypot(x, y) > R - 200) return txt('too close to the edge');
+    if (g.inZone(x, y)) return txt('no teleport round a bonus');
+    if (g.inRock(x, y, 120)) return WHY.rocks;
+    if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return WHY.ms;
+    if (g.players.some((q) => q !== p && q.tpTo && Math.hypot(q.tpTo.x - x, q.tpTo.y - y) < 260)) return txt('another mothership is going there');
     return null;
   };
   g.teleport = (pid, x, y, fids = []) => {
     const p = P(pid);
-    if (p.tpTo) return no('already teleporting');
-    if (!g.eco && g.T < p.tpReady) return no(`ready in ${Math.ceil(p.tpReady - g.T)} s`);
+    if (p.tpTo) return no(txt('already teleporting'));
+    if (broken(p)) return no(txt('repair your ship first'));
+    if (!g.eco && g.T < p.tpReady) return no(txt('ready in {tpReady} s', { tpReady: Math.ceil(p.tpReady - g.T) }));
     const why = tpWhy(p, x, y);
     if (why) return no(why);
     // chill: no timer, it costs energy (Phex: "teleportation shouldnt be on a timer but needs energy")
     const cost = g.eco?.tpCost(p, x, y, fids.length) ?? 0;
-    if (g.eco && p.energy < cost) return no(`needs ${cost} energy (you have ${Math.floor(p.energy)})`);
+    if (g.eco && p.energy < cost) return no(txt('needs {cost} energy (you have {energy})', { cost, energy: Math.floor(p.energy) }));
     // the rift: the jump takes its time, by the way along the lanes (rift.js tpTime; Phex: "teleportations must take time")
     const wait = rm ? g.rift.tpTime(p, x, y, wayLen(p.x, p.y, x, y)) : RULES.teleportDelay;
     p.tpTo = { x, y, at: g.T + wait, from: g.T, fids: fids.filter((id) => F(id)?.owner === pid) };
@@ -883,7 +891,7 @@ export function createGame(opts = {}) {
   };
   g.cancelTeleport = (pid) => {
     const p = P(pid);
-    if (!p.tpTo) return no('not teleporting');
+    if (!p.tpTo) return no(txt('not teleporting'));
     const t = p.tpTo; p.tpTo = null;
     if (rm) p.tpReady = Math.max(p.tpReady, g.T + RIFT.tpCd / 2);   // the rift: a stopped jump still costs half the recharge (choice)
     leaveEnd(p, false);
@@ -899,11 +907,11 @@ export function createGame(opts = {}) {
   const TP_STEP = 60;
   g.tpSpot = (pid, x, y, { reach = 0, wait = false } = {}) => {
     const p = P(pid);
-    if (!p) return { why: 'no mothership' };
+    if (!p) return { why: txt('no mothership') };
     const done = (q, moved) => ({ x: q.x, y: q.y, moved, ...(wait && { wait: rm ? g.rift.tpTime(p, q.x, q.y, wayLen(p.x, p.y, q.x, q.y)) : RULES.teleportDelay }) });
     const first = tpWhy(p, x, y);
     if (!first) return done({ x, y }, false);
-    if (first === 'not while under attack') return { why: first };
+    if (first === WHY.attack) return { why: first };
     let c = { x, y }, maxR = RULES.tpSpotR, byTap = true;
     if (rm) {
       const held = (a) => { const s = g.rift.anchor(a.id); return s.own === p.team && !s.contested; };
@@ -925,7 +933,7 @@ export function createGame(opts = {}) {
       }
       if (best) return done(best, true);
     }
-    return { why: first === 'too close to rocks' || first === 'too close to another mothership' ? 'no free spot there' : first };
+    return { why: first === WHY.rocks || first === WHY.ms ? txt('no free spot there') : first };
   };
   // the length of the way a fleet would fly from a to b (round the rocks)
   function wayLen(ax, ay, bx, by) {
@@ -951,7 +959,7 @@ export function createGame(opts = {}) {
     if (why) { leaveEnd(p, false); ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why }); return; }
     if (g.eco) {
       const cost = g.eco.tpCost(p, t.x, t.y, t.fids.length);
-      if (p.energy < cost) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why: 'not enough energy' }); return; }
+      if (p.energy < cost) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why: txt('not enough energy') }); return; }
       p.energy -= cost;
     }
     const fx = p.x, fy = p.y;
@@ -970,11 +978,11 @@ export function createGame(opts = {}) {
   }
 
   g.shield = (pid) => {
-    if (chill) return no('not in chill mode');
+    if (chill) return no(txt('not in chill mode'));
     const p = P(pid);
-    if (p.shieldOn) return no('already up');
-    if (g.T < p.shieldReady) return no(`ready in ${Math.ceil(p.shieldReady - g.T)} s`);
-    if (g.msUnderAttack(pid)) return no('not while under attack');
+    if (p.shieldOn) return no(txt('already up'));
+    if (g.T < p.shieldReady) return no(txt('ready in {shieldReady} s', { shieldReady: Math.ceil(p.shieldReady - g.T) }));
+    if (g.msUnderAttack(pid)) return no(WHY.attack);
     p.shieldOn = true; p.shieldUntil = g.T + RULES.shieldS;
     ev({ type: 'shield', pid, x: p.x, y: p.y, team: p.team });
     return yes();
@@ -986,11 +994,11 @@ export function createGame(opts = {}) {
   }
 
   g.breaker = (pid, tid) => {
-    if (chill) return no('not in chill mode');
+    if (chill) return no(txt('not in chill mode'));
     const p = P(pid), t = P(tid);
-    if (!t || !hostile(pid, tid)) return no('pick an enemy mothership');
-    if (g.T < p.breakerReady) return no(`ready in ${Math.ceil(p.breakerReady - g.T)} s`);
-    if (!t.shieldOn) return no('it has no shield');
+    if (!t || !hostile(pid, tid)) return no(txt('pick an enemy mothership'));
+    if (g.T < p.breakerReady) return no(txt('ready in {breakerReady} s', { breakerReady: Math.ceil(p.breakerReady - g.T) }));
+    if (!t.shieldOn) return no(txt('it has no shield'));
     p.breakerReady = g.T + RULES.breakerCd;
     dropShield(t, 'broken');
     ev({ type: 'breaker', pid, tid, fx: p.x, fy: p.y, x: t.x, y: t.y, team: p.team });
@@ -999,8 +1007,8 @@ export function createGame(opts = {}) {
 
   g.fortify = (pid) => {
     const p = P(pid);
-    if (g.T < p.fortifyUntil) return no('already on');
-    if (p.fortifyN <= 0) return no('none left: pick up :fortify: on the map');
+    if (g.T < p.fortifyUntil) return no(txt('already on'));
+    if (p.fortifyN <= 0) return no(txt('none left: pick up :fortify: on the map'));
     p.fortifyN--; p.fortifyUntil = g.T + RULES.fortifyS;
     ev({ type: 'fortify', pid, x: p.x, y: p.y, team: p.team });
     return yes();
@@ -1008,11 +1016,11 @@ export function createGame(opts = {}) {
 
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
-    if (chill) return no('not in chill mode');
-    if (rm) return no('no points race in Rift Breach');
+    if (chill) return no(txt('not in chill mode'));
+    if (rm) return no(txt('no points race in Rift Breach'));
     const p = P(pid);
-    if (p.double) return no('already on');
-    if (p.doubleN <= 0) return no('none left: pick up :double: on the map');
+    if (p.double) return no(txt('already on'));
+    if (p.doubleN <= 0) return no(txt('none left: pick up :double: on the map'));
     p.doubleN--;
     const now = new Set(p.fleets.filter((f) => f.battle).map((f) => f.battle));
     for (const b of g.battles) if (b.ms === pid) now.add(b.id);
@@ -1022,7 +1030,7 @@ export function createGame(opts = {}) {
   };
 
   g.help = (pid, kind, x, y) => {
-    if (chill) return no('not in chill mode');
+    if (chill) return no(txt('not in chill mode'));
     const p = P(pid);
     const h = { id: nextId++, from: pid, team: p.team, kind, x: x ?? p.x, y: y ?? p.y, T: g.T };
     g.helps.push(h);
@@ -1476,6 +1484,7 @@ export function createGame(opts = {}) {
     g.eco?.tick(dt);
     g.bld?.tick(dt);
     g.pir?.tick(dt);
+    g.fix?.tick();
     g.merc?.tick(dt);
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {

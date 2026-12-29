@@ -21,11 +21,11 @@
 //   gauges.layout                     { lines, scale } after the last fit
 import { dotIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
-import { short } from '../../ui/text.js';
+import { short, t as txt } from '../../ui/text.js';
 
 const B = BRAND.color;
 export const GAUGE_COLOUR = Object.freeze({ ships: B['dot-soft'], treasure: B['mood-amber'], ore: B['mood-amber'], ice: B['mood-sky'], gas: B['mood-lilac'], energy: B['mood-coral'], crystal: B['mood-mint'], antimatter: B['mood-rose'] });
-const NAME = { ships: 'Ships in reserve', treasure: 'Treasures you found', ore: 'Ore', ice: 'Ice', gas: 'Gas', energy: 'Energy', crystal: 'Crystal', antimatter: 'Antimatter' };
+const NAME = { ships: txt('Ships in reserve'), treasure: txt('Treasures you found'), ore: txt('Ore'), ice: txt('Ice'), gas: txt('Gas'), energy: txt('Energy'), crystal: txt('Crystal'), antimatter: txt('Antimatter') };
 const KEYS = ['ships', 'treasure', 'ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 // the galaxy's rare resources show only once you or your team hold some (the galaxy thread's step 3a)
 const RARE = new Set(['crystal', 'antimatter']);
@@ -67,7 +67,7 @@ export function createGauges(box) {
     const a = short(me, { from: 10000 }), b = team == null ? '' : short(team, { from: 10000 });
     if (it.b.textContent !== a) it.b.textContent = a;
     if (it.small.textContent !== b) it.small.textContent = b;
-    it.el.title = `${NAME[k]}: ${Math.floor(me)}${team == null ? '' : `, your team's ${Math.floor(team)}`}`;
+    it.el.title = `${NAME[k]}: ${Math.floor(me)}${team == null ? '' : txt(', your team\'s {team}', { team: Math.floor(team) })}`;
     const f = Math.max(0, Math.min(1, fill ?? 1));
     if (Math.round(f * DOTS) !== Math.round(it.fill * DOTS)) { it.fill = f; ring(it); }
   }

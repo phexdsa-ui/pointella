@@ -21,6 +21,7 @@
 //   createTesterTab({ ... })    the Tester tab's wiring (ui.js)
 import { MERC, MERC_NAMES } from './mercs.js';
 import { xyText } from './places.js';
+import { t as txt, tn as txn } from '../../ui/text.js';
 
 export const TESTER_CODE = '1234';   // Phex: "We keep it simple for now 1234"
 export const TESTER_KEY = 'lms.tester';
@@ -66,7 +67,7 @@ export function reportText({ note = '', version = '', page = '', server = '', st
     `Page: ${page}`,
     `Server: ${server || 'none (a game of your own)'}${state ? ` · ${state}` : ''}`,
     g ? `Game: ${g.mode ?? 'battle'} · ${g.teamSize} a team · ${g.phase} · T ${Math.floor(g.T ?? 0)} s${seed !== null ? ` · seed ${seed}` : ''}${g.over ? ' · over' : ''}` : 'Game: none',
-    sys !== null && sys !== undefined ? `System: ${sysName || '?'} (#${sys})` : null,
+    sys !== null && sys !== undefined ? txt('System: {sysName} (#{sys})', { sysName: sysName || '?', sys }) : null,
     p ? `You: ${p.name} · team ${p.team} · seat ${me}${where ? ` · at ${where}` : ''}${p.defeated ? ' · beaten' : ''}` : null,
     screen ? `Screen: ${screen}` : null,
     `Time: ${new Date().toISOString()}`,
@@ -98,39 +99,39 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
   }
   for (const x of SPEEDS) {
     const b = document.createElement('button');
-    b.className = 'pt-chip'; b.dataset.x = String(x); b.textContent = `×${x}`; b.title = x === 1 ? 'The game at its own speed' : `The game ${x} times as fast`;
-    b.addEventListener('click', () => { if (!offline()) return; speed = x; setSpeed(x); showSpeed(); hint(x === 1 ? 'Normal speed' : `The game runs ${x}x as fast`, 1800); });
+    b.className = 'pt-chip'; b.dataset.x = String(x); b.textContent = `×${x}`; b.title = x === 1 ? txt('The game at its own speed') : txt('The game {n} times as fast', { n: x });
+    b.addEventListener('click', () => { if (!offline()) return; speed = x; setSpeed(x); showSpeed(); hint(x === 1 ? txt('Normal speed') : txt('The game runs {n}x as fast', { n: x }), 1800); });
     $('tsSpeed').append(b);
   }
   // the damage modifier: what your fleets and your mothership's guns do, on fleets, motherships and monsters
   for (const x of DAMAGES) {
     const b = document.createElement('button');
-    b.className = 'pt-chip'; b.dataset.x = String(x); b.textContent = `×${x}`; b.title = x === 1 ? 'Your damage as the game has it' : `Your fleets do ${x} times the damage`;
+    b.className = 'pt-chip'; b.dataset.x = String(x); b.textContent = `×${x}`; b.title = x === 1 ? txt('Your damage as the game has it') : txt('Your fleets do {n} times the damage', { n: x });
     b.addEventListener('click', () => {
       const { g, me } = info(); if (!offline() || !g?.testDmg) return;
       if (x === 1) delete g.testDmg[me]; else g.testDmg[me] = x;
-      showSpeed(); hint(x === 1 ? 'Normal damage' : `Your fleets do ${x}x the damage`, 1800);
+      showSpeed(); hint(x === 1 ? txt('Normal damage') : txt('Your fleets do {n}x the damage', { n: x }), 1800);
     });
     $('tsDmg').append(b);
   }
   $('tsAid').addEventListener('click', () => {
     const { g, me } = info(); if (!offline() || !g) return;
     const n = callBotAid(g, me);
-    hint(n ? `Bot aid: ${n} fleet${n === 1 ? '' : 's'} on the way to you` : 'No bot on your team has a free fleet', 2400);
+    hint(n ? txn(n, 'Bot aid: {n} fleet on the way to you', 'Bot aid: {n} fleets on the way to you') : txt('No bot on your team has a free fleet'), 2400);
   });
   // a test merc: a Veteran crew for an hour, free, without the Merc dock (docs/lms/mercs.md)
   $('tsMerc').addEventListener('click', () => {
     const { g, me } = info(); if (!offline() || !g?.merc) return;
     const have = new Set((g.merc.crews[me] ?? []).map((c) => c.name)), name = MERC_NAMES.find((n) => !have.has(n));
     const r = g.rentMerc(me, { test: true, name, rank: 'veteran', hours: 1 });
-    hint(r.ok ? `${name} is yours for an hour: your frame, the merc disc` : r.why, 2400); showSpeed();
+    hint(r.ok ? txt('{name} is yours for an hour: your frame, the merc disc', { name }) : r.why, 2400); showSpeed();
   });
   // a full bank: your own and your team's (the economy, chill and the galaxy)
   $('tsFill').addEventListener('click', () => {
     const { g, me } = info(); if (!offline() || !g?.banks) return;
     const p = g.P(me), bank = g.banks[p.team];
     for (const [k, n] of Object.entries(FILL)) { if (k in p) p[k] = Math.max(p[k] ?? 0, n); if (bank && k in bank) bank[k] = Math.max(bank[k] ?? 0, n); }
-    hint('Your bank and your team\'s are full', 2000);
+    hint(txt('Your bank and your team\'s are full'), 2000);
   });
   const text = () => {
     const { g, me, net, server, version, sysName, seed } = info();
@@ -138,32 +139,32 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
       g, me, sys: net?.sys ?? null, sysName, errors: win.__pageErrors ?? [], screen: `${win.innerWidth}x${win.innerHeight} @${win.devicePixelRatio || 1} · ${nav.userAgent}` });
   };
   async function copy(t) {
-    try { if (nav.share) { await nav.share({ title: 'Last Man Standing tester report', text: t }); return 'shared'; } } catch { /* closed or refused: copy instead */ }
-    try { await nav.clipboard.writeText(t); return 'copied'; } catch { return ''; }
+    try { if (nav.share) { await nav.share({ title: txt('Last Man Standing tester report'), text: t }); return txt('shared'); } } catch { /* closed or refused: copy instead */ }
+    try { await nav.clipboard.writeText(t); return txt('copied'); } catch { return ''; }
   }
   // Send: online to the server (and copied, to keep), offline shared or copied
   $('tsSend').addEventListener('click', async () => {
     const t = text(), { net } = info();
     const sent = !!net?.report?.(t);
     const how = sent ? '' : await copy(t);
-    hint(sent ? 'Report sent to the server: thank you' : how ? `No server: the report is ${how}, send it to Phex` : 'The report could not be sent or copied', 3000);
-    $('tsSay').textContent = sent ? 'Sent. It is also in the server\'s log.' : how ? `Not online: the report is ${how}.` : 'Could not send or copy it.';
+    hint(sent ? txt('Report sent to the server: thank you') : how ? txt('No server: the report is {how}, send it to Phex', { how }) : txt('The report could not be sent or copied'), 3000);
+    $('tsSay').textContent = sent ? txt('Sent. It is also in the server\'s log.') : how ? txt('Not online: the report is {how}.', { how }) : txt('Could not send or copy it.');
     if (sent || how) $('tsNote').value = '';
   });
-  $('tsCopy').addEventListener('click', async () => { const how = await copy(text()); hint(how ? `The report is ${how}` : 'This browser would not copy it', 2200); });
+  $('tsCopy').addEventListener('click', async () => { const how = await copy(text()); hint(how ? txt('The report is {how}', { how }) : txt('This browser would not copy it'), 2200); });
   // the other version: from the released game the preview (main's newest, on the dev server), else the released one
   const PREVIEW = 'https://phexdsa-ui.github.io/pointella/games/lms.html?dev';
   const RELEASED_PAGE = 'https://phexdsa-ui.github.io/pointella/lms/games/lms.html';
   $('tsOther').addEventListener('click', () => { const to = info().released ? PREVIEW : RELEASED_PAGE; try { loc.href = to; } catch { hint(to, 5000); } });
-  $('tsOff').addEventListener('click', () => { forget(); speed = 1; setSpeed(1); const { g, me } = info(); if (g?.testDmg) delete g.testDmg[me]; info().net?.tester?.(''); show(); onChange(false); hint('Tester badge off', 2000); });
+  $('tsOff').addEventListener('click', () => { forget(); speed = 1; setSpeed(1); const { g, me } = info(); if (g?.testDmg) delete g.testDmg[me]; info().net?.tester?.(''); show(); onChange(false); hint(txt('Tester badge off'), 2000); });
   function show() {
     const on = isTester(), t = tab();
     if (t) t.hidden = !on;
     if (!on) return;
     const { released, server, version } = info();
     $('tsOther').hidden = !!win.Android || /appassets/.test(loc.host);   // the app's WebView stays on its own pages
-    $('tsOther').textContent = released ? 'Play the preview (newest)' : 'Play the released game';
-    $('tsInfo').textContent = `${version || '?'} · ${server ? new URL(server).host : 'no server'}`;
+    $('tsOther').textContent = released ? txt('Play the preview (newest)') : txt('Play the released game');
+    $('tsInfo').textContent = `${version || '?'} · ${server ? new URL(server).host : txt('no server')}`;
     showSpeed();
   }
   return { show, get speed() { return speed; }, text };

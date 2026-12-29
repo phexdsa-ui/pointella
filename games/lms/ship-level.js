@@ -9,6 +9,7 @@
 import { levelNews } from './levels.js';
 import { ROOMS } from '../../src/station/rooms.js';
 import { BRAND } from '../../ui/brand.js';
+import { t as txt } from '../../ui/text.js';
 
 export const SHIP_KEY = 'lms.ship', DOTS = 16;
 export function createShipLevel({ el, store = localStorage, onRise = () => {} }) {
@@ -16,7 +17,7 @@ export function createShipLevel({ el, store = localStorage, onRise = () => {} })
   const cv = el.appendChild(el.ownerDocument.createElement('canvas')), num = el.appendChild(el.ownerDocument.createElement('b')); let said = '', was = null;
   function draw(n) {
     const lit = n.next === null ? DOTS : Math.floor(n.k * DOTS), is = `${n.level} ${lit}`; if (is === said) return; said = is; num.textContent = n.level;
-    el.title = n.next === null ? `Your ship: level ${n.level}, the highest` : `Your ship: level ${n.level}`;
+    el.title = n.next === null ? txt('Your ship: level {level}, the highest', { level: n.level }) : txt('Your ship: level {level}', { level: n.level });
     cv.width = cv.height = 68; const g = cv.getContext('2d'); for (let i = 0; i < DOTS; i++) { const a = i / DOTS * Math.PI * 2 - Math.PI / 2; g.fillStyle = i < lit ? BRAND.color['mood-amber'] : BRAND.color['rim-strong']; g.beginPath(); g.arc(34 + Math.cos(a) * 29, 34 + Math.sin(a) * 29, i < lit ? 3.6 : 2.4, 0, 7); g.fill(); }
   }
   return {

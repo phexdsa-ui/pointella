@@ -1,0 +1,9 @@
+/* Polish and Vietnamese (docs/lms/languages.md): Fredoka has not all their letters, so the whole text is in Baloo 2, under Fredoka's name
+   and at its size: style sheets and canvases stay as they are. Bungee has the letters itself.
+   The same weights as Fredoka in ui/brand.css (300 700): a browser only mixes fonts of one name when these are equal. */
+@font-face { font-family: 'Fredoka'; src: url('../../../media/fonts/Baloo2-latin.woff2') format('woff2'); font-weight: 300 700; font-display: swap; size-adjust: 107%; ascent-override: 91%; descent-override: 22%; line-gap-override: 0%;
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: 'Fredoka'; src: url('../../../media/fonts/Baloo2-latin-ext.woff2') format('woff2'); font-weight: 300 700; font-display: swap; size-adjust: 107%; ascent-override: 91%; descent-override: 22%; line-gap-override: 0%;
+  unicode-range: U+100-101, U+104-10F, U+112-127, U+12A-130, U+132-151, U+154-167, U+16A-17F; }
+@font-face { font-family: 'Fredoka'; src: url('../../../media/fonts/Baloo2-vietnamese.woff2') format('woff2'); font-weight: 300 700; font-display: swap; size-adjust: 107%; ascent-override: 91%; descent-override: 22%; line-gap-override: 0%;
+  unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-309, U+323, U+1EA0-1EF9, U+20AB; }

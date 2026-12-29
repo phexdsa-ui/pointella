@@ -17,42 +17,43 @@
 //   gearFor(who), slotsOf(who), canWear(who, id), cleanOutfit(who, outfit)
 import { BRAND } from '../../../ui/brand.js';
 import { PAINT } from './paint.js';
+import { t as txt } from '../../../ui/text.js';
 
 export const SLOTS = Object.freeze(['head', 'shoulders', 'back', 'hand', 'beside']);
-export const SLOT_TABS = Object.freeze({ head: ['Head', 'crown'], shoulders: ['Shoulders', 'steelpad'], back: ['Back', 'jetpack'], hand: ['Hand', 'lightblade'], beside: ['Beside', 'hivedrone'] }); // word and icon
+export const SLOT_TABS = Object.freeze({ head: [txt('Head'), 'crown'], shoulders: [txt('Shoulders'), 'steelpad'], back: [txt('Back'), 'jetpack'], hand: [txt('Hand'), 'lightblade'], beside: [txt('Beside'), 'hivedrone'] }); // word and icon
 const only = (...who) => Object.freeze(who), piece = (name, slot, icon, more = {}) => Object.freeze({ name, slot, icon, ...more });
 export const GEAR = Object.freeze({
   // for everyone
-  visor: piece('Dot visor', 'head', 'visor'),
-  crown: piece('Crystal crown', 'head', 'crown', { model: 'crown.glb', size: 1.5, at: [0, 0.75, -0.7], lean: 0.12, all: true }),
-  steel: piece('Steel pads', 'shoulders', 'steelpad', { model: 'steel.glb', size: 0.56, up: -0.2, out: 0.12 }),
-  scale: piece('Scale pads', 'shoulders', 'scalepad', { model: 'scale.glb', size: 0.56, up: -0.2, out: 0.12 }),
-  jaw: piece('Jaw pads', 'shoulders', 'jawpad', { size: 0.56, up: -0.2, out: 0.12 }),
-  jet: piece('Jetpack', 'back', 'jetpack', { model: 'jetpack.glb', size: 0.95, sink: 0.06 }),
-  kraken: piece('Kraken arms', 'back', 'krakenarms', { model: 'kraken.glb', size: 2.1, sink: 0.1, plate: 0.35, up: 0.1, lamp: Object.freeze([285, 335]) }),
-  banner: piece('Wing banner', 'back', 'wingbanner'),
-  blade: piece('Light blade', 'hand', 'lightblade', { size: 0.5, tilt: 50 }),
-  lantern: piece('Lantern', 'hand', 'lantern', { model: 'lantern.glb', size: 0.17, grip: 0.55, handle: Object.freeze([0.2, 0.35]), hang: true, lamp: 'white' }),
-  eye: piece('Watcher\'s eye', 'beside', 'watchereye', { size: 0.4 }),
-  bee: piece('Hive drone', 'beside', 'hivedrone', { model: 'bee.glb', size: 0.7, lens: Object.freeze([0.02, -0.03, 0.27, 0.08]) }),
+  visor: piece(txt('Dot visor'), 'head', 'visor'),
+  crown: piece(txt('Crystal crown'), 'head', 'crown', { model: 'crown.glb', size: 1.5, at: [0, 0.75, -0.7], lean: 0.12, all: true }),
+  steel: piece(txt('Steel pads'), 'shoulders', 'steelpad', { model: 'steel.glb', size: 0.56, up: -0.2, out: 0.12 }),
+  scale: piece(txt('Scale pads'), 'shoulders', 'scalepad', { model: 'scale.glb', size: 0.56, up: -0.2, out: 0.12 }),
+  jaw: piece(txt('Jaw pads'), 'shoulders', 'jawpad', { size: 0.56, up: -0.2, out: 0.12 }),
+  jet: piece(txt('Jetpack'), 'back', 'jetpack', { model: 'jetpack.glb', size: 0.95, sink: 0.06 }),
+  kraken: piece(txt('Kraken arms'), 'back', 'krakenarms', { model: 'kraken.glb', size: 2.1, sink: 0.1, plate: 0.35, up: 0.1, lamp: Object.freeze([285, 335]) }),
+  banner: piece(txt('Wing banner'), 'back', 'wingbanner'),
+  blade: piece(txt('Light blade'), 'hand', 'lightblade', { size: 0.5, tilt: 50 }),
+  lantern: piece(txt('Lantern'), 'hand', 'lantern', { model: 'lantern.glb', size: 0.17, grip: 0.55, handle: Object.freeze([0.2, 0.35]), hang: true, lamp: 'white' }),
+  eye: piece(txt('Watcher\'s eye'), 'beside', 'watchereye', { size: 0.4 }),
+  bee: piece(txt('Hive drone'), 'beside', 'hivedrone', { model: 'bee.glb', size: 0.7, lens: Object.freeze([0.02, -0.03, 0.27, 0.08]) }),
   // the Christmas set, for everyone (christmas.js)
-  santa: piece('Santa hat', 'head', 'santahat', { gift: true }),
-  fir: piece('Fir pads', 'shoulders', 'firpad', { gift: true, size: 0.56, up: -0.02, out: 0.1 }),
-  sack: piece('Sack of presents', 'back', 'giftsack', { gift: true, size: 1.05, sink: 0.1, plate: 0.6 }),
-  cane: piece('Candy cane', 'hand', 'candycane', { gift: true, size: 0.42, grip: -0.24, tilt: 40 }),
-  reindeer: piece('Little reindeer', 'beside', 'reindeer', { gift: true, size: 0.62 }),
+  santa: piece(txt('Santa hat'), 'head', 'santahat', { gift: true }),
+  fir: piece(txt('Fir pads'), 'shoulders', 'firpad', { gift: true, size: 0.56, up: -0.02, out: 0.1 }),
+  sack: piece(txt('Sack of presents'), 'back', 'giftsack', { gift: true, size: 1.05, sink: 0.1, plate: 0.6 }),
+  cane: piece(txt('Candy cane'), 'hand', 'candycane', { gift: true, size: 0.42, grip: -0.24, tilt: 40 }),
+  reindeer: piece(txt('Little reindeer'), 'beside', 'reindeer', { gift: true, size: 0.62 }),
   // one character's own
-  amp: piece('Loudmouth', 'back', 'amp', { only: only('punk-man'), model: 'amp.glb', size: 1.1, sink: 0.06 }),
-  torque: piece('Big Torque', 'hand', 'torque', { only: only('mechanic'), model: 'torque.glb', size: 0.6, grip: 0.12, tilt: 55 }),
-  boards: piece('Admiral\'s boards', 'shoulders', 'boards', { only: only('captain'), size: 0.5, up: -0.02, out: -0.02, lean: 0.34 }),
-  farsight: piece('Farsight', 'head', 'farsight', { only: only('raider'), model: 'farsight.glb', size: 0.42, at: [0.24, 0, -0.13] }),
-  spikes: piece('Keep Away', 'shoulders', 'spikes', { only: only('punk-woman'), model: 'spikes.glb', size: 0.7, up: -0.12, out: 0.08 }),
-  lastword: piece('Last Word', 'hand', 'lastword', { only: only('femme-fatale'), model: 'lastword.glb', size: 0.2, grip: -0.3, tilt: 90 }),
-  barrel: piece('Honigfass', 'back', 'barrel', { only: only('polar-bear'), model: 'barrel.glb', size: 1, sink: 0.1, lamp: 'none', lens: Object.freeze([0, 0.02, -0.56, 0.15]) }),
-  mindcrown: piece('Mindcrown', 'head', 'mindcrown', { only: only('delinda') }),
-  sunburst: piece('Sunburst', 'head', 'sunburst', { only: only('warrior') }),
-  moon: piece('To the Moon', 'back', 'tothemoon', { only: only('doge') }),
-  cell: piece('Failsafe cell', 'back', 'failsafe', { only: only('green-man'), model: 'cell.glb', size: 0.5, sink: 0.06, lamp: 'glass' }),
+  amp: piece(txt('Loudmouth'), 'back', 'amp', { only: only('punk-man'), model: 'amp.glb', size: 1.1, sink: 0.06 }),
+  torque: piece(txt('Big Torque'), 'hand', 'torque', { only: only('mechanic'), model: 'torque.glb', size: 0.6, grip: 0.12, tilt: 55 }),
+  boards: piece(txt('Admiral\'s boards'), 'shoulders', 'boards', { only: only('captain'), size: 0.5, up: -0.02, out: -0.02, lean: 0.34 }),
+  farsight: piece(txt('Farsight'), 'head', 'farsight', { only: only('raider'), model: 'farsight.glb', size: 0.42, at: [0.24, 0, -0.13] }),
+  spikes: piece(txt('Keep Away'), 'shoulders', 'spikes', { only: only('punk-woman'), model: 'spikes.glb', size: 0.7, up: -0.12, out: 0.08 }),
+  lastword: piece(txt('Last Word'), 'hand', 'lastword', { only: only('femme-fatale'), model: 'lastword.glb', size: 0.2, grip: -0.3, tilt: 90 }),
+  barrel: piece(txt('Honigfass'), 'back', 'barrel', { only: only('polar-bear'), model: 'barrel.glb', size: 1, sink: 0.1, lamp: 'none', lens: Object.freeze([0, 0.02, -0.56, 0.15]) }),
+  mindcrown: piece(txt('Mindcrown'), 'head', 'mindcrown', { only: only('delinda') }),
+  sunburst: piece(txt('Sunburst'), 'head', 'sunburst', { only: only('warrior') }),
+  moon: piece(txt('To the Moon'), 'back', 'tothemoon', { only: only('doge') }),
+  cell: piece(txt('Failsafe cell'), 'back', 'failsafe', { only: only('green-man'), model: 'cell.glb', size: 0.5, sink: 0.06, lamp: 'glass' }),
 });
 export const FIT = Object.freeze({
   mechanic: Object.freeze({ santa: Object.freeze({ size: 1.08 }) }), // over her curls
@@ -64,16 +65,16 @@ export const LIMITS = Object.freeze({ warrior: Object.freeze(['head', 'back', 'h
 
 const C = BRAND.color;
 export const SCHEMES = Object.freeze({
-  original: Object.freeze({ name: 'Original', dot: C['ink-muted'], suit: null, trim: null, glow: null }),
-  ember: Object.freeze({ name: 'Ember', dot: '#c8502a', suit: '#8a3a22', trim: '#a86a2c', glow: C['mood-amber'] }),
-  moss: Object.freeze({ name: 'Moss', dot: '#5f8a46', suit: '#46603a', trim: '#b8a468', glow: C['mood-mint'] }),
-  frost: Object.freeze({ name: 'Frost', dot: '#b4cbe6', suit: '#a9bfd8', trim: '#e6eef8', glow: C['mood-sky'] }),
-  royal: Object.freeze({ name: 'Royal', dot: '#7a4fc0', suit: '#50367c', trim: '#c9a24e', glow: C['mood-lilac'] }),
-  christmas: Object.freeze({ name: 'Christmas', dot: '#c4141f', suit: '#a3161f', trim: '#f2ece2', glow: C['mood-amber'] }),
+  original: Object.freeze({ name: txt('Original'), dot: C['ink-muted'], suit: null, trim: null, glow: null }),
+  ember: Object.freeze({ name: txt('Ember'), dot: '#c8502a', suit: '#8a3a22', trim: '#a86a2c', glow: C['mood-amber'] }),
+  moss: Object.freeze({ name: txt('Moss'), dot: '#5f8a46', suit: '#46603a', trim: '#b8a468', glow: C['mood-mint'] }),
+  frost: Object.freeze({ name: txt('Frost'), dot: '#b4cbe6', suit: '#a9bfd8', trim: '#e6eef8', glow: C['mood-sky'] }),
+  royal: Object.freeze({ name: txt('Royal'), dot: '#7a4fc0', suit: '#50367c', trim: '#c9a24e', glow: C['mood-lilac'] }),
+  christmas: Object.freeze({ name: txt('Christmas'), dot: '#c4141f', suit: '#a3161f', trim: '#f2ece2', glow: C['mood-amber'] }),
   rose: Object.freeze({ name: 'Rose', dot: '#c2457f', suit: '#8c3a5e', trim: '#e0aec0', glow: C['mood-rose'] }),
 });
 export const GLOWS = Object.freeze({
-  scheme: Object.freeze({ name: 'As the suit', dot: null }),
+  scheme: Object.freeze({ name: txt('As the suit'), dot: null }),
   ...Object.fromEntries(['rose', 'coral', 'amber', 'mint', 'sky', 'lilac'].map((k) => [k, Object.freeze({ name: k[0].toUpperCase() + k.slice(1), dot: C[`mood-${k}`] })])),
 });
 
