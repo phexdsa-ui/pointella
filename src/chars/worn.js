@@ -17,9 +17,15 @@ export const BODY = [...['L', 'R'].flatMap((S) => [
   { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.6, r2: 0.46 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.5, r2: 0.42 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
 { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.7 }, { from: 'Spine02', to: 'NeckTwist01', r: 0.7, r2: 0.36 }, { from: 'NeckTwist01', to: 'Head', r: 0.36, r2: 0.6 }];
 
-// the inside of a coat: darker, a plum lining (a choice)
+// the inside of a coat: darker, a plum lining (a choice). And no ragged blue patches where a raised arm folds the cloth (Phex: "can we fix
+// that section?"): the bones turn a fold's smooth normals away from the eye, and a normal seen from behind catches the blue rim light at full
+// strength. So a normal always leans back to the side one looks at (LEAN: how far, as a cosine),
+// and the rim light, which throws no shadow and so shines into every fold, is weaker on the coat and nearly off on its inside.
+export const LEAN = 0.3;
 function lined(m) {
-  m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.10, .02, .05) + diffuseColor.r * vec3(.05, .01, .03);'); }; return m;
+  m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.10, .02, .05) + diffuseColor.r * vec3(.05, .01, .03);')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n { vec3 eye = normalize(vViewPosition); float away = ${LEAN.toFixed(2)} - dot(normal, eye); if (away > 0.0) normal = normalize(normal + eye * away); }`)
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', '$& if (UNROLLED_LOOP_INDEX > 0) directLight.color *= gl_FrontFacing ? 0.35 : 0.1;')); }; return m;
 }
 
 export async function wear(c, files, { body = BODY, floor = null, pack = false, stop = true, room = true } = {}) {

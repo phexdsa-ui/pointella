@@ -408,15 +408,21 @@ crouches, rolls and moves on the floor. The coat's top row gives way to a thigh 
 
 Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.
 
+**Blue patches in the folds** (Phex: "and can we fix that section?"): where a raised arm folds the coat, the bones turn its smooth normals away from
+the eye, and those catch the blue rim light at full strength. `lined()` in `worn.js` leans such normals back to the eye and weakens the rim light on the coat (it
+throws no shadow, so it shone into every fold), most on the inside. `tests/test-green.html` counts the blue pixels.
+
 #### Gunslinger
 
 Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips throws the coat back
 behind the holster (Phex: "she got to move the coat back with a swing of her hips"; `sweep` in `swing.js`: it flies out, up and back over the holster by its own weight), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
-on the trigger finger, back into the holster, over and over. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
+on the trigger finger, back into the holster, a second swing of her hips that throws the coat closed, over and over. From the throw to that second swing the coat's
+right half keeps one shape (Phex: "Vespers coat reaches at 0:11 the perfect angle. let it stay there till end of the scene and then move it back with another hip
+move"): its points were read from that picture of the clip, `src/chars/gun/coat-back.js`. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
 turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
 the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
-`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies past. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. The shot has no sound. Open: the spin over the open palm, walking with the holster.
+`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. The shot has no sound. Open: the spin over the open palm, walking with the holster.
 
 #### The arms' space
 
