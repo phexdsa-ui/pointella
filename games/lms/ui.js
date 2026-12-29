@@ -367,8 +367,8 @@ function updateSide() {
     disc.classList.toggle('fast', g.T < f.boostUntil);
     const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
     if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
-    dotIcon(disc.querySelector('.fg'), f.flag);
-    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${FLAGS[f.flag].name} flagship, ${word}`;
+    const flag = FLAGS[f.flag], fg = disc.querySelector('.fg'); fg.hidden = !flag; if (flag) dotIcon(fg, f.flag);
+    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${flag ? `${flag.name} flagship, ` : ''}${word}`;
     showAct(row.querySelector('.fa'), f);
   }
   $('all').classList.toggle('on', allSelected());

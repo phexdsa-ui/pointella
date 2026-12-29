@@ -180,7 +180,7 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
 
 - **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon: Docked, Idle,
-  Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The words are gone (Phex, 2026-12-29: "the fleet state text can be removed"), the seconds stay. The same icons sit on the fleet discs of the map's HUD
+  Flying, Joining, Flying home, Fighting, Retreating, Mining, No ships. The words are gone (Phex, 2026-12-29: "the fleet state text can be removed"), the seconds to its arrival stand on the state icon as a hologram, in the flagship icon's place while it flies (Phex: "the state icon could get a topper? but maybe visually more appealing. a holo?", picked from three; [mock](../mocks/lms/fleet-holo.jpg)); from 100 s on in minutes. The same icons sit on the fleet discs of the map's HUD
   ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera follows it.
 - **Items** (**Phex**, 2026-12-26: "item activation like fortify has to be available"): Fortify at the left edge, with how many you have,
   golden while it runs, and then a golden shell round your fleets; Double where there are points. The same two as in the map's HUD.

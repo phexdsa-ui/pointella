@@ -175,6 +175,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   buttons stand, the fourth round ([../lms/hud.md](../lms/hud.md#every-side-has-its-job)). Phex: "do it all". The buttons are built; so is the thin tab on the left edge.
 - [hud-elements.jpg](lms/hud-elements.jpg): every bar of the HUD by its name ([../lms/hud.md](../lms/hud.md#hud-elements)). Built.
 - [fleet-number.jpg](lms/fleet-number.jpg): three ways to show a fleet's number with its icons on the right; Phex picked A, dots on the rim ([../lms/hud.md](../lms/hud.md)). Built.
+- [fleet-holo.jpg](lms/fleet-holo.jpg): the arrival time as a hologram on a fleet's state icon; Phex picked E, standing on top ([../lms/battles.md](../lms/battles.md)). Built.
 - [hud-compass.jpg](lms/hud-compass.jpg): the Compass on the map, the galaxy map, in your ship and in a 3D fight ([../lms/hud.md](../lms/hud.md#the-compass)). Built.
 - [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
 - [hud-chat.jpg](lms/hud-chat.jpg): the chat panel from the left ([../lms/hud.md](../lms/hud.md#the-chat)) and the group chats in the mail ([../lms/mail.md](../lms/mail.md#groups)). Built, without the translation.
