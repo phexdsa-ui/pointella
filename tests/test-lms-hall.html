@@ -19,6 +19,7 @@
 import { createChecks, until, tap, drag, wait, safeCapture, keepStorage } from './test-touch.js';
 import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, PRESETS, PRESET_IDS, worksMax, trophyMax, locked, cleanRecipe, rollRecipe, costOf, packRecipe, unpackRecipe } from '../games/lms/hall.js';
 import { hallModel, pieceModel } from '../games/lms/hall-art.js';
+import { PIECES, MOVES, drawHall, hallArt, readPiece } from '../games/lms/hall-models.js';
 import { hallSite, hallSpot, nearHall, drawHallSite } from '../games/lms/hall-site.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -72,6 +73,33 @@ try {
     check('drawn as dots up close, a small dot and its tag far out', near > 2000 && lit() > 0 && lit() < near, `${near} / ${lit()}`);
   }
 
+  section('the pieces as solid models (hall-models.js)');
+  {
+    const got = await Promise.all(PIECES.map((id) => hallArt.fetch(id)));
+    check('all 23 pieces load', PIECES.length === 23 && got.every(Boolean) && [...HEARTS.map((k) => `heart-${k}`), ...WORKS.map((k) => `work-${k}`), ...TROPHIES.map((k) => `trophy-${k}`)].every((id) => PIECES.includes(id)), PIECES.filter((_, i) => !got[i]).join());
+    const files = await Promise.all(PIECES.map(async (id) => [id, readPiece(await (await fetch(`../src/builds/hall/${id}.bin`)).arrayBuffer(), id)]));
+    const lost = files.flatMap(([id, s]) => Object.keys(MOVES[id] ?? {}).filter((k) => !s.parts.some((p) => p.name.startsWith(k))).map((k) => `${id} ${k}`));
+    check('every part that should turn is a part of its own in its file, 16 at most', !lost.length && files.every(([, s]) => s.parts.length <= 16), lost.join());
+    check('from far away a piece has a lighter mesh', files.every(([, s]) => s.far <= 2600 * 3 && s.far <= s.near));
+    let broken = false; try { readPiece(new ArrayBuffer(64), 'x'); } catch { broken = true; }
+    check('a file that is no piece is refused', broken);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 200; const cx = cv.getContext('2d', { willReadFrequently: true });
+    const shot = (m, time = 1, view = {}) => { cx.clearRect(0, 0, 200, 200); drawHall(cx, m, 200, 200, time, { yaw: 0.6, pitch: 0.4, zoom: 1.2, ...view }); return cx.getImageData(0, 0, 200, 200).data; };
+    const solid = (d) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 250) n++; return n; }, differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 24) n++; return n; };
+    const poor = PIECES.filter((id) => { const [k, n] = id.split('-'); return solid(shot(pieceModel(k, n))) < 800; });
+    check('each one is drawn solid', !poor.length, poor.join());
+    const sum = (d, c) => { let n = 0; for (let i = c; i < d.length; i += 4) n += d[i]; return n; };
+    const red = shot(pieceModel('heart', 'cage', { a: 'coral', b: 'amber', metal: 'steel' })), blue = shot(pieceModel('heart', 'cage', { a: 'sky', b: 'amber', metal: 'steel' }));
+    check('a heart burns in the Wing\'s colour', sum(red, 0) > sum(red, 2) * 1.2 && sum(blue, 2) > sum(blue, 0) * 1.2);
+    check('…and wears its metal', differ(shot(pieceModel('work', 'dish', { metal: 'gold' })), shot(pieceModel('work', 'dish', { metal: 'dark' }))) > 3000);
+    check('its parts turn (the clockwork\'s wheels)', differ(shot(pieceModel('heart', 'clock'), 1), shot(pieceModel('heart', 'clock'), 2)) > 1500);
+    const still = pieceModel('trophy', 'vault'); check('…what stands still stands still', differ(shot(still, 1), shot(still, 2)) < 200);
+    const full = hallModel({ ...PRESETS.bastion, trophies: ['banner', 'vault'] }, { tier: 4, members: 10, on: 10 });
+    check('a hall is its heart, works and trophies as pieces, its orbits and lights in dots', full.pieces.length === 1 + Math.min(10, PRESETS.bastion.works.length) + 2 && full.n > 300 && full.pieces.every((p) => p.a === PRESETS.bastion.a), `${full.pieces.length} ${full.n}`);
+    check('the pieces cover what is behind them', solid(shot(full)) > 1200, String(solid(shot(full))));
+    check('a hall made before a piece came is made again', hallSite({ id: 9, team: 0, tag: 'X', n: 3, tier: 2, recipe: packRecipe(cleanRecipe(PRESETS.garden, { tier: 2, level: 3 })) }).model.version === hallArt.version);
+  }
+
   section('the editor (?hall) with touches');
   frame = document.createElement('iframe');
   frame.src = '../games/lms.html?test&hall';
@@ -87,6 +115,7 @@ try {
   check('the presets: six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
   check('the hall is drawn in dots', await until(() => H.model?.n > 500, 3000));
   check('a preview: tier keys I to IV', qa('#hall .hl-tiers .pt-key').length === 4 && !q('#hall .hl-tiers').hidden);
+  check('…its pieces turn solid as they arrive', await until(() => H.model?.pieces?.length > 5, 20000), String(H.model?.pieces?.length));
   check('…it opens at tier IV, the whole hall', H.tier === 4);
   await tap(q('#hall .hl-tiers [data-tier="2"]')); await wait(50);
   check('tier II: smaller, fewer dots', H.tier === 2 && await until(() => H.model?.n > 0, 1000));
