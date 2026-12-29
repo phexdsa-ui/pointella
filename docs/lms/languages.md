@@ -27,6 +27,8 @@ Code: `games/lms/lang/pick.js` (a plain script in the page's head), `games/lms/l
 
 Rules for the texts:
 
+- Texts kept as data and shown with `t(line)` (the crew at the start, `src/story/repair-lines.js`) are named in `texts()` in `tests/texts.mjs`. A
+  spoken line stays word for word in English there: its voice file is found by those words.
 - Never glue a sentence together from pieces: other languages have another order. One text with gaps.
 - The server's texts stay English on the wire; the page shows them through `inLang`, which finds the text and what stood in its gaps.
 - Resources in small letters (`ore`) are the counted form (Polish and Russian: "5 rudy"), with a capital the name.

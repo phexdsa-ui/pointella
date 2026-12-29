@@ -20,6 +20,7 @@
 // jump go to any system and costs nothing. The server says which in every start message.
 
 import { XP_MAX } from './levels.js';
+import { FIX, STEP, broken } from './repair.js';
 import { MERC, RANK_IDS, MERC_LOOKS } from './mercs.js';
 import { t as txt } from '../../ui/text.js';
 
@@ -44,8 +45,10 @@ export const jumpCost = (gal, from, to, explore = false) => {
 };
 
 const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
+// the first solar array (repair.js) still with its convoy: what it cost comes along again
+const onTheWay = (p, k, g) => { const s = g?.fix?.starter(p.id); return s && !s.built ? FIX.array[k] ?? 0 : 0; };
 // T: the clock of the system they leave (ships lost in a battle zone take the time they still need along, war.js)
-export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) }, xp: p.xp ?? 0,
+export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor((p[k] ?? 0) + onTheWay(p, k, g))])), ...(p.fix != null && { fix: p.fix }), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) }, xp: p.xp ?? 0,
   ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }),
   ...(g?.merc?.crews[p.id]?.length && { mercs: g.merc.carry(p.id) }) });
 
@@ -61,7 +64,7 @@ export function cleanCarry(c) {
   const mercs = Array.isArray(c.mercs) ? c.mercs.filter((q) => q && typeof q === 'object' && RANK_IDS.includes(q.rank) && n(q.left) > 0).slice(0, MERC.crews).map((q) => ({
     name: typeof q.name === 'string' && q.name.trim() ? q.name.trim().slice(0, 24) : 'Merc', rank: q.rank, look: MERC_LOOKS.includes(q.look) ? q.look : 'clockwork',
     left: Math.min(n(q.left), 8 * 3600), paid: q.paid ? 1 : 0, rest: Math.min(n(q.rest), MERC.breakS) })) : [];
-  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), ...(c.fix != null && { fix: Math.min(n(c.fix), STEP.done) }), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
 }
 
 export function installJump(g, gal, here, explore = false) {
@@ -69,10 +72,11 @@ export function installJump(g, gal, here, explore = false) {
   g.jump = (pid, to) => {
     const p = g.P(pid);
     if (g.mode !== 'chill' || !p || p.away) return { ok: false, why: txt('not here') };
-    const cost = jumpCost(gal, here, to, explore);
+    if (broken(p) && p.fix !== STEP.jump) return { ok: false, why: txt('repair your ship first') };
+    const lane = jumpCost(gal, here, to, explore), cost = lane !== null && p.fix === STEP.jump ? 0 : lane;   // the first jump costs nothing (repair.js)
     if (cost === null) return { ok: false, why: to === here ? txt('you are there') : txt('no lane from here to there') };
     if ((p.energy ?? 0) < cost) return { ok: false, why: txt('the jump needs {cost} energy (you have {energy})', { cost, energy: Math.floor(p.energy ?? 0) }) };
-    p.energy -= cost;
+    p.energy -= cost; g.fix?.jumps(p);
     const carry = carryOf(p, g.T, g);
     g.unseat(pid);
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });

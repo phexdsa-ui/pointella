@@ -73,6 +73,8 @@ necessary to do as it should guide players"
 
 *There already:* the opening film ([opening-film.md](../opening-film.md)) and the Chill opening scene ([opening.md](opening.md)).
 
+*Built:* [repair-start.md](repair-start.md), eight guided steps from the wreck to ship level 2. Phex on the picture of them: "yes".
+
 ### 6. PvE events
 
 "we need next to the core other PvE events in an earlier phase."

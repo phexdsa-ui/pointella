@@ -78,6 +78,8 @@ import { stillLogo, playLogo, readyLogo, logoPlaying } from './logo.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
+import { createRepairView, roomOf } from './repair-view.js';
+import { broken } from './repair.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
 import { clock, inLang, language, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
@@ -483,7 +485,7 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
-const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; } });   // your mothership's rooms, from the left side, in Chill
+const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; }, onMend: () => repair.mend() });   // your mothership's rooms, from the left side, in Chill
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
 const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? txt('Ship level {level}: the {opens} opens. Tap Station, then Inside', { level, opens }) : txt('Ship level {level}', { level }), 5000) });
 let shipAt = 0;
@@ -503,7 +505,7 @@ function insideShow() {
   b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
   if (held) (on ? b : h).focus({ preventScroll: true });
 }
-function goInside() { insideDoor.tell(shipShow()); insideDoor.open(); document.body.dataset.inside = ''; }
+function goInside(room = roomOf(repair.scene)) { insideDoor.tell(shipShow()); insideDoor.open(typeof room === 'string' ? room : null); document.body.dataset.inside = ''; }
 $('cam-out').addEventListener('click', () => insideDoor.close());
 function toMap() { if (fightPage.isOpen) fightPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
@@ -707,6 +709,7 @@ function loop(now) {
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
+  repair.frame(now);   // the start, repairing your ship (repair-view.js)
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
@@ -1095,7 +1098,7 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
-for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: goInside, meFriends: () => peopleView.open('friends'),
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
   meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
@@ -1185,7 +1188,10 @@ $('again').addEventListener('click', () => {
 // opening scene") ----------
 // The first time you pick Chill on this device; the guide's Replay plays it again. With the galaxy (?galaxy, the
 // chill link) it starts on the galaxy map, without it (offline Chill) only the beats in your system play.
-let opening = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
+let opening = null, repairVoice = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
+const repair = createRepairView({ game: () => g, me: () => ME, view: () => view, running: () => running && $('start').hidden, gal: () => galView, here: () => (net?.gal ? net.sys : galHere), door: insideDoor,
+  building: () => ({ on: mode === 'build', open: !$('bring').hidden, kind: skills.buildKind }), openRoom: (room) => goInside(room), openGal: () => galShowFn?.(), closeGal: () => { if (galView?.isOpen) galCloseFn?.(); }, focusHome: () => focusHome(),
+  voice: () => (repairVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })), onChange: () => { hud.place(); updateSide(); updateSkills(); } });
 function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
@@ -1203,7 +1209,9 @@ function openingOf() {
 // fromTap: it starts from a tap (Start, Replay), which went full screen already; else (the chill link) it waits
 // behind a "Tap to begin" card, whose tap goes full screen and wakes the sound
 function maybeOpening(fromTap = false) {
-  if (g?.mode !== 'chill' || (TEST && !q.has('opening'))) return;
+  if (g?.mode !== 'chill' || (TEST && !q.has('opening') && !q.has('repair'))) return;
+  // a new player starts with the repair instead (docs/lms/repair-start.md); the scene stays under Replay. ?repair: on a test page too
+  if (!q.has('opening')) { if (repair.wanted()) repair.start(); return; }
   const op = openingOf();
   if (q.get('opening') === 'again' || op.shouldPlay()) op.start({ wait: !fromTap });
 }
@@ -1273,7 +1281,8 @@ function makeGalaxy() {
     if (net?.gal) { const shut = net.explore ? [] : [...border(galaxy, g.P(ME).team, s.id), ...crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w))];
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
       const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } closeGal(); hint(txt('Jumping to {place}…', { place: numbered(s) }), 3000); return; }
-    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
+    const me = g.P(ME); let bring = null; if (broken(me)) { const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } bring = r.carry; }   // the start's jump: what is yours comes along, offline too
+    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); if (bring) g.seat(ME, me.name, bring); running = true; updateTop(); updateSkills();
     hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.aerie != null ? txt('{name}\'s Aerie, the Merc dock', { name: TEAMS[s.aerie]?.name ?? txt('a team') }) : s.zone === 'core' ? txt('in the core') : s.zone === 'inner' ? txt('a battle zone') : s.zone === 'wild' ? txt('{name}\'s wilds', { name: TEAMS[s.arm]?.name ?? txt('a team') }) : txt('{name} island', { name: TEAMS[s.arm]?.name ?? '?' })}`); arrived(); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
@@ -1405,7 +1414,7 @@ if (TEST) {
     get galView() { return galView; },
     get galHere() { return galHere; },
     enterGalaxy, pickFaction, sides, get offline() { return isOffline(); }, get lobby() { return lobby; },
-    versionLine, showVersion,
+    versionLine, showVersion, repair,
     get opening() { return opening; }, openingOf, maybeOpening,
   };
 }

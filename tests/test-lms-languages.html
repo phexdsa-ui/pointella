@@ -73,6 +73,10 @@ try {
     fr.style.cssText = 'width:360px;height:640px'; await fits('a battle, on a small phone');
     $('cam-me').click(); await until(() => shown($('meWin'))); d.querySelector('[data-me="settings"][role="tab"]').click(); await until(() => shown($('meLang')));
     check('Settings names the language', $('meLang').textContent.includes(name), $('meLang').textContent); await fits('Settings');
+    // the first thing a new player reads: the crew's card at the start (docs/lms/repair-start.md)
+    await open(`&chill&repair&seed=5&lang=${id}`, [360, 640]);
+    const said = await until(() => shown($('repairCard')) && d.querySelector('#repairCard span').textContent, 15000);
+    check('the crew at the start speaks it', said === words["She's still here. Barely."] && d.querySelector('#repairCard em').textContent === words['Tap the core to wake it'], d.querySelector('#repairCard')?.textContent); await fits('the start');
   }
 } catch (e) { check('no error on the way', false, e.stack ?? e); }
 fr?.remove(); restore();

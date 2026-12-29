@@ -533,3 +533,29 @@ test('a woken system gives each person back the seat that built their structures
   run(lobby, 0.3);
   assert.ok(!w.g.structs.includes(t), 'so he may take it down');
 });
+
+test('the start, repairing your ship: the server counts the steps, they are kept while you are away, the jump takes them along', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby); run(lobby, 1);
+  const at = () => lobby.matches.find((m) => m.sys === ann.sys).g, me = () => at().P(ann.pid), cmd = (name, ...args) => { ann.say({ t: 'cmd', name, args }); run(lobby, 0.5); };
+  assert.equal(me().fix, null, 'nobody is a wreck by themselves');
+  cmd('wreck'); assert.equal(me().fix, 0); cmd('mend'); assert.equal(me().fix, 1);
+  cmd('mend'); assert.equal(me().fix, 1, 'the hangar costs ore');
+  me().ore = 95; cmd('mend'); assert.equal(me().fix, 2);
+  cmd('jump', gal.near[ann.sys][0]); assert.equal(at().P(ann.pid).fix, 2, 'a wreck does not jump');
+  const [x, y] = spotFor(at(), me(), 'solar'); ann.say({ t: 'cmd', name: 'build', args: ['solar', x, y] }); run(lobby, 0.3);
+  assert.ok(at().structs.some((s) => s.starter), 'the first array: 60 ore, no ice');
+  // gone while the convoy flies: the ore of the array is kept, the array does not stay in the shared system
+  const token = ann.token, home = ann.sys; ann.close(); run(lobby, CHILL_DROP_S + EMPTY_S + 2);
+  const kept = lobby.galaxy.people.get(token).carry; assert.ok(kept.fix === 2 ? kept.ore >= 60 : kept.fix === 3, 'the step is kept, and what the array cost');
+  assert.equal((lobby.galaxy.record(home)?.structs ?? []).filter((s) => s.owner === ann.pid && !kept).length, 0);
+  const again = phone(lobby, { token }); run(lobby, 1);
+  const g = lobby.matches[0].g, p = g.P(again.pid); assert.equal(p.fix, kept.fix, 'back at the same step');
+  assert.ok(!g.structs.some((s) => s.starter), 'no array left over');
+  p.fix = 5; const to = gal.near[again.sys][0], xp = p.xp; p.energy = 0;
+  again.say({ t: 'cmd', name: 'jump', args: [to] }); run(lobby, 1);
+  assert.equal(again.sys, to, 'the first jump costs nothing');
+  const q = lobby.matches.find((m) => m.sys === to).g.P(again.pid);
+  assert.equal(q.fix, 6); assert.ok(xp < 60 && q.xp >= 60, 'ship level 2');
+  again.catchUp(); same(again.g, lobby.matches.find((m) => m.sys === to).g);
+});

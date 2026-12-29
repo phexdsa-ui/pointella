@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EXTRA } from '../games/lms/lang/extra.js';
+import { REPAIR_LINES } from '../src/story/repair-lines.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = (f) => readFileSync(ROOT + f, 'utf8');
@@ -77,6 +78,7 @@ export function texts() {
   for (const k of inHtml(read('games/lms.html'))) add(k);
   for (const f of js('server/lms')) for (const k of inServer(read(f))) add(k);
   for (const k of EXTRA) add(k);
+  for (const [, line, task] of Object.values(REPAIR_LINES)) { add(line); add(task); }   // the crew at the start, shown with t(line)
   return { all, odd };
 }
 // a language's table, read as data

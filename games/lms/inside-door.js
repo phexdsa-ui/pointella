@@ -6,13 +6,14 @@
 import { createDoor } from './brawl-door.js';
 import { t as txt } from '../../ui/text.js';
 
-export function insideUrl(room = null, { level = 1, xp = 0, next = 0 } = {}) {
-  const q = new URLSearchParams({ in: 'lms', level, xp, next: next ?? 0 }); if (room) q.set('room', room);
+export function insideUrl(room = null, { level = 1, xp = 0, next = 0, fix = null } = {}) {
+  const q = new URLSearchParams({ in: 'lms', level, xp, next: next ?? 0 }); if (room) q.set('room', room); if (fix !== null) q.set('fix', fix);
   return `${new URL('../interior-designer.html', import.meta.url).href.split('?')[0]}?${q}`;
 }
-export function createInsideDoor({ onBusy = () => {}, ...more } = {}) {
-  let room = null, ship = {}; const door = createDoor({ id: 'inside', title: txt('Inside your mothership'), url: () => insideUrl(room, ship), said: 'inside', onSaid: (d) => { if (d.inside === 'busy') onBusy(!!d.on); }, ...more }), { open } = door;
+export function createInsideDoor({ onBusy = () => {}, onMend = () => {}, ...more } = {}) {
+  let room = null, ship = {}, fix = null; const door = createDoor({ id: 'inside', title: txt('Inside your mothership'), url: () => insideUrl(room, { ...ship, fix }), said: 'inside', onSaid: (d) => { if (d.inside === 'busy') onBusy(!!d.on); else if (d.inside === 'mend') onMend(); }, ...more }), { open } = door;
   door.open = (to = null) => { room = to; open(); };
   door.tell = (n) => { if (n.xp === ship.xp && n.level === ship.level) return; ship = n; door.frame?.contentWindow?.postMessage({ inside: 'level', level: n.level, xp: n.xp, next: n.next }, location.origin); };
+  door.fix = (step) => { if (step === fix) return; fix = step; door.frame?.contentWindow?.postMessage({ inside: 'fix', fix }, location.origin); };   // the start (repair-view.js): what is still broken, null: nothing
   return door;
 }

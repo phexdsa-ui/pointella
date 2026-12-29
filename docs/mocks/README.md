@@ -181,6 +181,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
 - [hud-chat.jpg](lms/hud-chat.jpg): the chat panel from the left ([../lms/hud.md](../lms/hud.md#the-chat)) and the group chats in the mail ([../lms/mail.md](../lms/mail.md#groups)). Built, without the translation.
 - [hud-own-window.jpg](lms/hud-own-window.jpg): one window for all about you, from your frame ([../lms/hud.md](../lms/hud.md#your-own-window)). Built.
+- [repair-start.jpg](lms/repair-start.jpg): the start, repairing your ship in eight steps
+  ([../lms/repair-start.md](../lms/repair-start.md)). Phex: "yes". Built.
 - [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
   ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
