@@ -29,7 +29,7 @@ The repo's text of a skill is the one that counts; it changes by pull request. T
   looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people), `eyes.mjs` (clean eyes),
   `dress.mjs`, `outfit.mjs` (coat, hair, layers that swing), `tripo-body.mjs`, `tripo-gold.mjs`, `tripo-hair.mjs`, `tone.mjs`, `slim.mjs` (a Tripo body made ready). By script in Blender: `tools/blender/` ([docs/blender.md](docs/blender.md)).
 - **Characters**: `tools/face-put.mjs`, `tools/character-fits.mjs` (what the Face tool and the Character designer saved), `src/chars/cast/bake.mjs`, `bake-small.mjs`,
-  `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
+  `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/kimodo/to-moves.py` (moves made from words), `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
 - **Voices** (`src/chars/voices/`, [docs/voices.md](docs/voices.md)): `render.mjs` (runs `qwen.py`), `visemes.mjs` (runs `visemes.py`), `fix-mouth.mjs`.
 - **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
   (promo), `tools/battle-film/film.mjs`, `shots.mjs`, `cut.py` (fights), `media/sounds/make.py` (effects), `tools/music/loop.py`, `seam.py`, `media/music/cut.py` (music).

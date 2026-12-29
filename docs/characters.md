@@ -474,6 +474,24 @@ our MIT licence ([NOTICE.md](../NOTICE.md)).
   moves, because nobody holds a gun yet, a second calm idle, and one that walks far out of the picture.
 - Tests: `tests/test-moves-more.html`.
 
+### Moves made from words
+
+Starting, turning, running and stopping in one go: the free recordings never stand still, so these are made from words with NVIDIA's
+Kimodo (Phex: "would Kamo help us for even better movements?", and yes on the card to building it). "Walk a path" is the first, in the
+Walk tab of Moves (`?move=path`), for every character that is not `stiff`: stand, walk, a curve to the left, run, stop. The next round goes on
+where the last one ended, facing the way it faced (`turn` in `made.js`), on the spot, while dots on the ground go by (`src/chars/ground.js`; a choice).
+
+| File | What |
+| --- | --- |
+| `src/chars/moves/made.js`, `made.bin` | the list and the poses (made, never edited), in the form of `more.bin`; loaded with it |
+| `tools/kimodo/to-moves.py` | turns Kimodo's output into both; the command is at its top |
+
+How one is made: build github.com/localai-org/kimodo.cpp (Release, without Vulkan; no graphics card needed), its models from LocalAI-io on
+huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both stay out of the repo), then `kmd-generate <motion> <text>
+--sequence 10 30 <seed> <out> <pictures> <words.txt> ...`, 30 pictures a second. Eleven seconds take about seven minutes on four cores. Learnt:
+with 12 steps instead of 30 the body floats off the ground; each seed walks differently, so make a few and look at them on a character; it
+goes faster than the words say.
+
 ### A staged fight
 
 `games/fight.html` (a card on the start page): two characters walk up, say a line each and fight

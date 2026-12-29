@@ -48,11 +48,11 @@ try {
   const away = keys.filter((k) => [0.25, 0.5, 0.75, 1].some((x) => { const h = morePose(k, clip(k).secs * x * 0.999).pose.hip; return Math.hypot(h[0], h[2]) > 3; }));
   check('none leaves the picture', !away.length, away.join());
   { // made from words (Kimodo): a path that goes on where it ended
-    const c = clip('path'), round = c.secs + 0.6, at = (t) => morePose('path', t).pose, far = (a, b) => Math.hypot(a.gone[0] - b.gone[0], a.gone[1] - b.gone[1]), fast = (t) => far(at(t), at(t + 0.1)) / 0.1, noToes = (p) => ({ q: p.q.filter((_, i) => !/Toe/.test(BONES[Math.floor(i / 4)])) });
-    let gap = 0, step = 0; for (let t = 0; t < round * 2.5; t += 1 / 30) { gap = Math.max(gap, angle(noToes(at(t)), noToes(at(t + 1 / 30)))); // toes snap down in a run step = Math.max(step, far(at(t), at(t + 1 / 30))); }
+    const c = clip('path'), round = c.secs + 0.6, at = (t) => morePose('path', t).pose, far = (a, b) => Math.hypot(a.gone[0] - b.gone[0], a.gone[1] - b.gone[1]), fast = (t) => far(at(t), at(t + 0.1)) / 0.1, /* they snap down in a run */ noToes = (p) => ({ q: p.q.filter((_, i) => !/Toe/.test(BONES[Math.floor(i / 4)])) });
+    let gap = 0, seam = 0, step = 0; for (let t = 0; t < round * 2.5; t += 1 / 30) { const a = angle(noToes(at(t)), noToes(at(t + 1 / 30))), late = t % round; gap = Math.max(gap, a); if (late > c.secs - 0.2 || late < 0.2) seam = Math.max(seam, a); step = Math.max(step, far(at(t), at(t + 1 / 30))); }
     let top = 0; for (let t = 0; t < c.secs; t += 0.1) top = Math.max(top, fast(t));
     check('the path: she stands, goes, and stands again', fast(0.3) < 0.15 && top > 1 && fast(c.secs - 0.15) < 0.4, `${fast(0.3).toFixed(2)}, ${top.toFixed(2)}, ${fast(c.secs - 0.15).toFixed(2)} leg lengths a second`);
-    check('it turns, and the next round goes on from there without a jump', Math.abs(c.turn) > 0.5 && gap < 0.6 && step < 0.25, `turn ${c.turn}, ${gap.toFixed(2)} radians, ${step.toFixed(2)} legs in a picture`);
+    check('it turns, and the next round goes on from there without a jump', Math.abs(c.turn) > 0.5 && seam < 0.1 && gap < 0.7 && step < 0.25, `turn ${c.turn}, ${seam.toFixed(2)} radians in a picture there, ${gap.toFixed(2)} in the run, ${step.toFixed(2)} legs in a picture`);
     const h = at(4).hip; check('on the spot all the while', h[0] === 0 && h[2] === 0);
   }
   { const a = poseAt('stroll', 0), b = poseAt('stroll', clip('stroll').secs); check('as a clip a walk goes on: a round later it is a stride further', b.hip[2] - a.hip[2] > 1, (b.hip[2] - a.hip[2]).toFixed(2)); }
