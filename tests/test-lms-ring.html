@@ -4,14 +4,13 @@
 <script src="../test-errors.js"></script>
 <title>Last Man Standing rings and arcs test</title>
 <!--
-  The two shared shapes of the game's controls (docs/ui-patterns.md):
+  The shared shape of the game's controls (docs/ui-patterns.md):
     - a ring of discs round a spot on the map (games/lms/ring.js, .lms-ring in
       games/lms/hud.css): the fleet's ring and its outer ring of types, the
       build ring. The first disc at the top, then clockwise, evenly spaced, on
       the box's --R; the box kept on the screen; the halos drawn as before the
       module (pixel for pixel against a copy of the old code)
-    - discs on an arc round a fixed round thing (.lms-arc): ⌂ ⚡ All round the
-      minimap, ⛶ ? round the avatar frame, the fan under it
+    - your own discs under the avatar frame
   Then the page, with touches: a tap on a fleet disc, on its type, on 🛠 and
   the map, on the frame.
 -->
@@ -177,28 +176,10 @@ try {
   check('✕ folds it: no ring, 🛠 off, no range on the map', br.hidden && !$('sk-build').classList.contains('on') && L.view.plan === null);
   check('keepOn keeps room at the bottom when asked', (() => { const d = doc.createElement('div'); const r = keepOn(d, { x: 200, y: 770 }, { all: 100, bottom: 40 }, 400, 780); return r.y === 640 && r.x === 200; })());
 
-  section('the page: discs on an arc');
-  const arcOk = (els, round, d) => {
-    const c = mid(round), bad = [];
-    for (const el of els) {
-      const m = mid(el), a = parseFloat(getComputedStyle(el).getPropertyValue('--a')) * Math.PI / 180;
-      const want = { x: c.x + Math.cos(a) * d, y: c.y - Math.sin(a) * d };
-      if (Math.hypot(m.x - want.x, m.y - want.y) > 0.8) bad.push(`${el.id} ${Math.round(m.x)},${Math.round(m.y)} not ${Math.round(want.x)},${Math.round(want.y)}`);
-    }
-    return bad;
-  };
-  const mm = $('sideTop').getBoundingClientRect().width, av = $('avatar').getBoundingClientRect().width;
-  const sideTop = ['homeAll', 'boostAll', 'all'].map($);
-  bad = arcOk(sideTop, $('sideTop'), mm / 2 + 25);   // #sideTop: the minimap's square, the arc's own box
-  check('⌂ ⚡ All: .lms-arc discs on an arc round the minimap, 34 px', sideTop.every((el) => el.classList.contains('lms-arc') && near(el.getBoundingClientRect().width, 34)) && !bad.length, bad.join(' '));
-  const avd = ['cam-full', 'cam-help'].map($);
-  bad = arcOk(avd, $('cam-me'), av / 2 + 30);
-  check('⛶ ?: on an arc round the avatar frame', avd.every((el) => el.classList.contains('lms-arc')) && !bad.length, bad.join(' '));
+  section('the page: your own discs');
   await tap($('cam-me'), { win }); await wait(400);
   const fan = [...doc.querySelectorAll('#meRing .pt-disc')].filter((el) => !el.hidden);
-  // three on the arc under it; from the fourth on (tester, Wing, merc) a second arc further out (ui.js placeMe)
-  bad = [...arcOk(fan.slice(0, 3), $('cam-me'), av / 2 + 114), ...arcOk(fan.slice(3), $('cam-me'), av / 2 + 168)];
-  check('a tap on the frame fans its discs on a wider arc under it (past three on a second arc), 44 px', fan.length >= 2 && fan.every((el) => near(el.getBoundingClientRect().width, 44)) && !bad.length, bad.join(' '));
+  check('a tap on the frame lines its discs up under it, 44 px', fan.length >= 2 && fan.every((el) => near(el.getBoundingClientRect().width, 44) && el.getBoundingClientRect().top > $('cam-me').getBoundingClientRect().bottom), fan.map((el) => Math.round(el.getBoundingClientRect().top)).join());
   await tap($('cam-me'), { win }); await wait(100);
   check('…a tap on the frame again folds it', $('meRing').hidden);
   const audit = L.hudAudit(doc);

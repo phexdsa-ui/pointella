@@ -161,7 +161,7 @@ zones and the core. These crews stay out of them.
    `view.js`: the contract band (steel dots, six amber ticks; amber for an
    Ace), the rank chevrons over it, "Kettle · your crew" under it, a tether
    of fading dots toward its renter past 600. The Mercs page
-   (`games/lms/merc-view.js`), opened by the merc disc round your frame:
+   (`games/lms/merc-view.js`), opened by the Mercs disc at the bottom:
    each crew with its chevrons, rank, rent left, what it does now; a ready
    crew's five mission keys, Send home, Dismiss (tap twice). The tester's
    **Hire a test merc** (a free Veteran for an hour) and Call bot aid

@@ -16,7 +16,7 @@ export const TOOLS = [
   { key: 'interior', name: 'interior-designer', title: 'Interior designer', link: `${GAMES}interior-designer.html`, asOf: '2026-12-28',
     what: 'Furnish the inside of a space station.',
     works: ['Five rooms to fly into', '23 things to place, turn, size and paint', '15 levels: rooms open one by one, and a shield closes at the top', 'A crew of ten that walks about'],
-    open: ['In the newest Last Man Standing, not in the released game yet: your own rooms, with Inside on the left side. They open with your ship\'s level, earned in Chill.'] },
+    open: ['In the newest Last Man Standing, not in the released game yet: your own rooms, with Inside at the bottom. They open with your ship\'s level, earned in Chill.'] },
   { key: 'login', name: 'google-login', title: 'Google login', link: 'https://phexdsa-ui.github.io/pointella/lms/', asOf: '2026-12-28, build 603',
     what: 'Keep your player in Last Man Standing on every phone. Tap your name on the start screen, then **Sign in**. The pictures show each step.',
     works: ['Sign in with Google and be the same player on every phone', 'A player for each Google account, and one tap to switch between those used on your phone',

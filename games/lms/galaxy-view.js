@@ -114,7 +114,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   function placeRoom(now, atOnce) {
     if (atOnce || now - lookedAt > 200) { lookedAt = now;
       if (shapeFor !== team) { shapeFor = team; shape = [...gal.systems.filter((q) => q.own == null || q.own === team).map((q) => V(q.x, q.y))]; for (const o of sectors.regions) sectors.rim(o).forEach(([x, y], i) => { if (i % 2 === 0) shape.push(V(x, y)); }); }
-      const over = ['open chat', 'planet card', 'place card', 'opening skip'], boxes = hudParts().filter((p) => !over.includes(p.name)).map((p) => p.r); const sk = document.getElementById('skills')?.getBoundingClientRect(); if (sk?.width && boxes.length) boxes.push(sk);
+      const over = ['open chat', 'planet card', 'place card', 'opening skip'], boxes = hudParts().filter((p) => !over.includes(p.name)).map((p) => p.r); const sk = document.getElementById('cams')?.getBoundingClientRect(); if (sk?.width && boxes.length) boxes.push(sk);
       notes = notesNow(); const tight = notes.some((n) => boxes.some((b) => b.left < n.right && b.right > n.left && b.top < n.bottom && b.bottom > n.top - 4));
       if (tight) notes = notes.filter((n) => !n.ver);   // no room on a small phone: the version steps aside (the start screen has it too)
       boxes.push(...notes);
@@ -357,15 +357,15 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     board.hidden = false;
     if (wasHidden || cells.some((c) => !c.painted)) for (const c of cells) if (c.isConnected) { c.paint(); c.painted = true; }
     const rect = (id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r?.width ? r : null; };
-    const mm = rect('minimap'), sk = rect('skills'), chat = rect('chatBar'), gz = counters(), up = H > W * 1.1;
+    const mm = rect('minimap'), row = ['cams', 'corner', 'camsFold'].map(rect).filter(Boolean), sk = row.length ? { top: Math.min(...row.map((r) => r.top)) } : null, keys = rect('skills'), chat = rect('chatBar'), gz = counters(), up = H > W * 1.1;
     let top, bottom;
     if (up) {
-      // upright: right over the chat, as tall as it has to be and never more than the lower half
-      top = Math.round(H / 2); bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
-      Object.assign(board.style, { left: '8px', right: '8px', width: 'auto', top: 'auto', bottom: `${Math.round(H - bottom)}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gridTemplateColumns: `${H < 760 ? 84 : 112}px 44px minmax(0, 1fr)`,
+      // upright: right over the row of places, beside the map's keys, as tall as it has to be and never more than the lower half
+      const left = keys ? Math.round(keys.right + 10) : 8; top = Math.round(H / 2); bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
+      Object.assign(board.style, { left: `${left}px`, right: '8px', width: 'auto', top: 'auto', bottom: `${Math.round(H - bottom)}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gridTemplateColumns: `${H < 760 ? 84 : 112}px 44px minmax(0, 1fr)`,
         gridTemplateAreas: '"pre where head" "pre stats stats" "pre rows rows"' });
     } else {
-      const right = mm ? Math.max(8, W - mm.right) : 8, clear = Math.max(0, ...['cam-me', 'cam-full', 'cam-help'].map((id) => rect(id)?.right ?? 0)) + 8, bw = Math.max(190, Math.min(300, W - right - clear));   // never on your frame and its buttons (a narrow window)
+      const right = mm ? Math.max(8, W - mm.right) : 8, clear = Math.max(0, ...['cam-me', 'cam-full', 'cam-help'].map((id) => rect(id)?.right ?? 0)) + 8, bw = Math.max(190, Math.min(300, W * 0.4, W - right - clear));   // never on your frame and its buttons (a narrow window)
       top = mm ? mm.top : 10; if (gz && gz.right > W - right - bw) top = Math.max(top, gz.bottom + 6);   // below the counters where they reach over
       bottom = sk ? sk.top - 10 : H - 10;
       Object.assign(board.style, { left: 'auto', right: `${right}px`, width: `${bw}px`, top: `${top}px`, bottom: 'auto', maxHeight: `${Math.max(120, bottom - top)}px`,
@@ -393,13 +393,13 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), bottom: Math.max(r.bottom, q.bottom) } : { left: q.left, right: q.right, bottom: q.bottom }; } return r; };
   // the lines of text and where they stand
   function notesNow() {
-    const out = [], says = status?.(), foot = Math.min(...['chatBar', 'chat'].map((id) => document.getElementById(id)?.getBoundingClientRect()).filter((r) => r?.width).map((r) => r.top), !board.hidden && H > W * 1.1 ? board.getBoundingClientRect().top : H, H);
+    const out = [], says = status?.(), foot = Math.min(...['chatBar', 'chat', ...(H > W ? ['cams', 'corner'] : ['skills'])].map((id) => document.getElementById(id)?.getBoundingClientRect()).filter((r) => r?.width).map((r) => r.top), !board.hidden && H > W * 1.1 ? board.getBoundingClientRect().top : H, H);
     let y = foot - 8; const line = (text, px, col, a, pill, isVer) => { main.font = `400 ${px}px ${BRAND.font.text}`; const h = pill ? 26 : px + 5, left = Math.max(12, notesLeft()); out.push({ text, px, col, a, pill, ver: isVer, left, right: left + main.measureText(text).width + (pill ? 24 : 0), top: y - h, bottom: y }); y -= h; };
     if (says) line(says, 13, C['mood-amber'], 0.95, true); else if (known) line(`Your team found ${known.size} of ${gal.systems.length}`, 12, C['ink-muted'], 0.95);
     if (ver) { const bits = ver.split(' · '), at = bits.length > 3 ? 3 : bits.length; if (bits.length > at) line(bits.slice(at).join(' · '), 10, C['mood-amber'], 0.6, false, true); line(bits.slice(0, at).join(' · '), 10, C['mood-amber'], 0.6, false, true); }
     return out;
   }
-  const notesLeft = () => (parseFloat(getComputedStyle(document.getElementById('hud') ?? document.body).paddingLeft) || 0) + 4;
+  const notesLeft = () => (H > W && document.getElementById('skills')?.getBoundingClientRect().right + 8 || parseFloat(getComputedStyle(document.getElementById('hud') ?? document.body).paddingLeft) || 0) + 4;
   // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
   const place = (s) => (s.arm >= 0 ? (s.zone === 'wild' ? `${TEAMS[s.arm].name} wilds` : `${TEAMS[s.arm].name} island`) : ZONE_NAME[s.zone]);
   const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie].name} Aerie · the Merc dock` : s.hall != null ? `Wing hall place ${s.hall}${halls.has(s.id) ? ` · ${halls.get(s.id).name}` : ' · empty'}` : s.own != null ? 'Your Wing\'s own hall' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');

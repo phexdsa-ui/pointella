@@ -71,6 +71,7 @@ nothing in the game uses the new drawings yet.
 | `whole` | Whole map | soft, amber, peri | zoom out to all | one pale colour |
 | `grid` | Map grid | peri, soft, amber | the galaxy map's sectors and borders, in the game and the Galaxy designer |  |
 | `me` | You | dot, ink, team | camera to your mothership |  |
+| `aerie` | The Aerie | steel, lilac, amber, rose, mint | your team's harbour: the Aerie disc | the station icon |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
 | `inside` | Inside | peri, sky, amber, ink | your mothership's rooms ([lms/inside.md](lms/inside.md)) |  |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |

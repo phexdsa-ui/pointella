@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing HUD: every side its job</title>
+<!--
+  Where the HUD's buttons stand (docs/lms/hud.md, "Every side has its job"): what you do at the lower left, your fleets
+  with their orders down the right edge, where you go at the bottom right, at eleven sizes; the thin strip that folds the
+  places away. Overlaps in all the other states: test-lms-hud.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]];
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+const say = (a) => [a.overlap.length ? `overlap: ${a.overlap.join('; ')}` : '', a.off.length ? `off screen: ${a.off.join('; ')}` : '', a.small.length ? `too small: ${a.small.join('; ')}` : ''].filter(Boolean).join(' | ');
+
+try {
+  section('every side has its job (Phex picked it from mocks: "do it all")');
+  { const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), box = (id) => $(id).getBoundingClientRect(), KEY = 'lms.placesFolded';
+    const keep = w.localStorage.getItem(KEY); await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
+    const ALL = ['cam-inside', 'cam-built', 'meWing', 'meMerc', 'cam-mail', 'cam-aerie'];
+    for (const id of ALL) { $(id).removeAttribute('hidden'); Object.defineProperty($(id), 'hidden', { configurable: true, get: () => false, set() {} }); }   // as online in your own Aerie: all six
+    if (L.hud.folded) L.hud.fold(false);
+    for (const [W, H] of SIZES) { await size(fr, W, H); await wait(200);
+      const up = H > W, chat = box('chatBar'), acts = ['sk-build', 'sk-teleport', 'sk-fortify'].map(box), pl = ALL.map(box), gal = box('cam-galaxy'), st = box('cam-home'), side = box('side'), all = box('all'), fl = [...d.querySelectorAll('#side .fl')].map((e) => e.getBoundingClientRect()), a = L.hudAudit(d);
+      check(`${W}×${H}, all six places: nothing overlaps, all on screen, big enough to tap`, !a.overlap.length && !a.off.length && !a.small.length, say(a));
+      check(`${W}×${H}: what you do at the lower left over the chat, where you go in one row at the bottom right, Inside first`, acts.every((r) => r.left < W * 0.35 && r.bottom < chat.top) && pl.every((r, i) => Math.abs(r.top - pl[0].top) < 1 && (!i || r.left > pl[i - 1].left)) && pl[0].top > H * 0.7 && pl[5].right > W * 0.5, `${pl[0].left | 0},${pl[0].top | 0} chat ${chat.top | 0}`);
+      if (up) check(`${W}×${H}, upright: the row right over the chat, no second lane in the middle: Galaxy and Station at the right edge (Phex)`, chat.top - pl[0].bottom < 40 && gal.left > W * 0.55 && st.right > W - 12 && gal.bottom < pl[0].top + 1, `${gal.left | 0} ${st.right | 0}`);
+      else check(`${W}×${H}, on its side: the row, Galaxy and Station in one line, left of the fleets where they reach down`, Math.abs((gal.top + gal.bottom) - (pl[0].top + pl[0].bottom)) < 4 && gal.left > pl[5].right && st.left > gal.right, `${gal.top | 0} ${pl[0].top | 0}`);
+      check(`${W}×${H}: the fleets stay down the right edge, All, Home and Speed at their head`, fl.every((r) => r.right > W - 14) && (all.bottom <= fl[0].top || (all.right < fl[0].left && Math.abs(all.top - fl[0].top) < 20)), `${all.right | 0},${all.top | 0} ${fl[0].left | 0},${fl[0].top | 0} ${side.width | 0}`); }
+    section('the thin strip folds the places away (Phex: "make it seriously thin")');
+    for (const [W, H] of [[412, 915], [360, 640], [844, 390], [1280, 720]]) { await size(fr, W, H); await wait(200);
+      const s = box('camsFold'), row = box('cams');
+      check(`${W}×${H}: 12 px thin, on the row's outer end`, s.width <= 12.5 && Math.abs(s.right - row.left) < 2 && s.height > 40, `${s.width} ${s.right | 0} ${row.left | 0}`);
+      check(`${W}×${H}: a finger beside it still hits it, the first place keeps its own taps`, d.elementFromPoint(s.left - 18, s.top + s.height / 2) === $('camsFold') && $('cam-inside').contains(d.elementFromPoint(box('cam-inside').left + 3, box('cam-inside').top + box('cam-inside').height / 2)));
+      const was = box('cam-home'); $('cam-mail').classList.add('new'); await tap($('camsFold'), { at: { x: s.left - 14, y: s.top + s.height / 2 } }); await wait(150);
+      const f = box('camsFold'), a = L.hudAudit(d);
+      check(`${W}×${H}: a tap folds the row, the strip stays with a dot for what is new, Galaxy and Station do not move`, !ALL.some((id) => box(id).width) && f.width <= 12.5 && $('camsFold').classList.contains('new') && Math.abs(box('cam-home').left - was.left) < 1 && Math.abs(box('cam-home').top - was.top) < 1 && !a.overlap.length && !a.off.length, say(a));
+      check(`${W}×${H}: kept on the phone, and told to a screen reader`, w.localStorage.getItem(KEY) === '1' && $('camsFold').getAttribute('aria-expanded') === 'false');
+      await tap($('camsFold')); await wait(150); check(`${W}×${H}: a tap brings it back`, ALL.every((id) => box(id).width > 30) && $('camsFold').getAttribute('aria-expanded') === 'true'); $('cam-mail').classList.remove('new'); }
+    await size(fr, 844, 390); await tap($('sk-build')); await wait(200); { const mp = box('map'); await tap($('map'), { at: { x: mp.left + 420, y: mp.top + 170 } }); } await wait(500);
+    check('building on a phone on its side: the row folds by itself and leaves the ring its room', !$('bring').hidden && !box('cam-inside').width && !L.hud.folded, `${$('bring').hidden}`);
+    L.closeBuild?.(); if (!$('bring').hidden) await tap($('sk-build')); await until(() => $('bring').hidden, 1500); await wait(250); check('…and is back after it', $('bring').hidden && box('cam-inside').width > 30);
+    if (keep === null) w.localStorage.removeItem(KEY); else w.localStorage.setItem(KEY, keep); fr.remove(); }
+  { const fr = await open(''), d = fr.contentDocument, $ = (id) => d.getElementById(id); await until(() => fr.contentWindow.__lms.g.T > 0.5, 8000); await size(fr, 412, 915);
+    check('a battle: the whole map takes the galaxy\'s place in the corner; no places, no strip', $('sk-view').parentElement === $('corner') && $('camsFold').hidden && !$('cams').getBoundingClientRect().width);
+    for (const [W, H] of [[412, 915], [820, 390], [640, 360]]) { await size(fr, W, H); { const g = fr.contentWindow.__lms.g; for (const i of [1, 2, 3]) g.help(i, 'defend', g.P(i).x, g.P(i).y); }
+      await until(() => d.querySelectorAll('#asks .ask').length === 3, 3000); await wait(200);
+      const o = fr.contentWindow.__lms.hudAudit(d).overlap.filter((x) => /\bask\b/.test(x)); check(`${W}×${H}: three asks for help at once lie on nothing`, d.querySelectorAll('#asks .ask').length === 3 && !o.length, o.join('; ')); }
+    fr.remove(); }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

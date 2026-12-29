@@ -214,7 +214,7 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   runs along the core's sector. Stars are a little smaller from afar, so the borders can be seen. From near no name lies on another one: come closer for the rest (**choices**).
 - **Between the buttons** (Phex, with two pictures of the phone: "i think ingame this needs a bit of a tuning"): the whole galaxy lies in the largest
   free room of the screen (`games/lms/galaxy-room.js`): under no counter, button, text or card, and it moves over softly when a card opens. Upright the card
-  stands right over the chat, only as tall as it has to be; System, Built and Mail stand under your frame. The version, how much your team has found and the
+  stands right over the chat, only as tall as it has to be; The map's keys stand at the lower left, the places and System at the bottom right ([hud.md](hud.md#every-side-has-its-job)). The version, how much your team has found and the
   connection are short lines at the bottom left. `tests/test-lms-hud.html` holds it at eleven sizes.
 - **Calm from afar** (**choices**): a region where your team has found nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
   name (it is on the card) are drawn from near only.

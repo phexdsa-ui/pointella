@@ -2,9 +2,9 @@
 
 **Phex** (2026-12-28), about the [Interior designer](../interior-designer.md)'s rooms: "oh yes i want them ingame".
 
-- **Inside** is a disc on the left side, right under Station: the two ways to your ship sit together. (It was under your own frame
+- **Inside** is the first of the places at the bottom right, beside Galaxy and Station ([hud.md](hud.md#every-side-has-its-job)). (It was under your own frame
   first. **Phex**, 2026-12-29: "an inside button behind the own frame is dumb. it belongs to the the bottom or the left side panel".) Only in Chill, and not over the galaxy map, where Station steps aside too: a battle has no
-  levels, and on small phones there is no room for one more (choices). It opens your mothership full screen over
+  levels (choice). It opens your mothership full screen over
   the game: the whole ship from above, the five rooms, your crew walking about. ✕ at the top goes back to the game.
 - It is the Interior designer's own page (`games/interior-designer.html?in=lms`) in a frame, opened by `games/lms/inside-door.js`
   the way the Aerie opens Brawl. The game goes on and you stay online; its map is not drawn meanwhile. A new thing or

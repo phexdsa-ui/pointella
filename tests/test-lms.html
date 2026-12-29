@@ -724,7 +724,7 @@ try {
   await until(() => frame.contentWindow?.__lms && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms;
   safeCapture(win);
-  check('the page opens with the map, five fleet discs and the skills', !!L && doc.querySelectorAll('#side .fl').length === 5 && doc.querySelectorAll('#skills .pt-disc').length === 8);   // 🛠 build is there too, hidden outside chill
+  check('the page opens with the map, five fleet discs and the skills', !!L && doc.querySelectorAll('#side .fl').length === 5 && doc.querySelectorAll('#skills .pt-disc').length === 7);   // Build is there too, hidden outside chill
   L.running = false;
   for (const p of L.g.players) p.bot = false;     // quiet bots: only we give orders
   L.g.events.length = 0;
@@ -1267,17 +1267,13 @@ try {
       const out = boxes.filter(([, r]) => r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1).map(([id]) => id);
       check(`HUD grid at ${w}×${h}: the ask, camera, fleets, skills, minimap and top bar never overlap, all on screen`, !clash.length && !out.length, clash.concat(out.map((x) => x + ' off screen')).join(' '));
       if (w > h) {
-        // Phex's sketch: minimap in the top right corner, ⌂ ⚡ All round its lower left, the fleets on the right edge
-        // under it, the skills moved right next to them, the chat line 2/5 wide at the bottom left
-        const r = Object.fromEntries(boxes), mc = { x: (r.minimap.left + r.minimap.right) / 2, y: (r.minimap.top + r.minimap.bottom) / 2 };
-        const round = ['homeAll', 'boostAll', 'all'].every((id) => { const b = r[id], x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
-          return x < mc.x && y > mc.y - 5 && Math.hypot(x - mc.x, y - mc.y) < r.minimap.width / 2 + 30; });
-        check(`${w}×${h}: the minimap sits in the top right corner, ⌂ ⚡ All round its lower left`, r.minimap.right > w - 12 && r.minimap.top < 12 && round,
+        // every side has its job (docs/lms/hud.md): the minimap in the top right corner, the fleets down the right edge with
+        // All, Home and Speed beside their head, what you do at the lower left right over the chat line
+        const r = Object.fromEntries(boxes);
+        check(`${w}×${h}: the minimap sits in the top right corner, All, Home and Speed beside the fleets`, r.minimap.right > w - 12 && r.minimap.top < 12 && ['homeAll', 'boostAll', 'all'].every((id) => r[id].right <= r.side.left && r[id].left > r.side.left - 80 && r[id].top >= r.minimap.bottom - 1),
           `map ${r.minimap.right | 0},${r.minimap.top | 0}`);
         check(`${w}×${h}: the fleets run down the right edge under it`, r.side.right > w - 12 && r.side.top >= r.minimap.bottom);
-        check(`${w}×${h}: the skills sit right, next to the fleets; the chat line takes 2/5 at the left`,
-          r.side.left - r.skills.right < 80 && r.chatBar.left < 12 && Math.abs(r.chatBar.width - w * 0.4) < 12 && r.chatBar.bottom > h - 14,
-          `gap ${r.side.left - r.skills.right | 0}, chat ${r.chatBar.width | 0}`);
+        check(`${w}×${h}: what you do sits at the lower left, right over the chat line`, r.skills.left < 14 && r.chatBar.left < 14 && r.skills.bottom <= r.chatBar.top && r.chatBar.top - r.skills.bottom < 40, `${r.skills.bottom | 0} ${r.chatBar.top | 0}`);
       }
     }
     frame.style.width = ''; frame.style.height = ''; win.dispatchEvent(new win.Event('resize')); await wait(150);

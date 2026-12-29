@@ -23,7 +23,7 @@ const MODE_WORD = { rift: 'Rift Breach', battle: 'Battle' };
 export function createAerieView({ before, send = () => {}, onTeleport = () => {}, hallName = () => '', onBrawl = () => {}, onSim = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'aerieBoard'; el.hidden = true;
   el.innerHTML = `<div class="wg-in pt-panel">
-  <div class="wg-top"><i class="ti" data-ic="station"></i><b class="wg-name">The Aerie</b><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+  <div class="wg-top"><i class="ti" data-ic="aerie"></i><b class="wg-name">The Aerie</b><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <div class="wg-rows ae-tele"></div>
   <div class="wg-rows ae-brawl"></div>
   <div class="wg-sum ae-head"><i class="ti" data-ic="play"></i><span class="n">Events</span></div>

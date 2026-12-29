@@ -354,7 +354,7 @@ it came from (`p.found[kind]`); they are carried on a jump.
    your Wing as a group; Wing members land on the same side, and the board
    shows the Wing points each event gives (**choice**: the Aerie, not one
    Wing's hall, because every team member passes through it). Needs step 3.
-   **Built**: in your own Aerie online a camera disc (the station icon)
+   **Built**: in your own Aerie online one of the places at the bottom (the Aerie icon)
    opens the board (`games/lms/aerie-view.js`): on top the teleporter key
    to your Wing's hall (its place, else your own-hall system), then the
    events: the quick ones (Rift Breach 5, 10 and 25 a side, a battle) and

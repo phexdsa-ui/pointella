@@ -112,7 +112,7 @@ const chill = [
   ]),
   chapter('ship', 'Your ship\'s level', 'inside', [
     { id: 'level', name: 'It grows with what you do', draw: discs(['inside', 'upgrade']), about: `${MAX_LEVEL} levels, about a week of playing. The number sits on your frame's corner, its dots show how near the next one is. You never lose a level.`,
-      steps: [['ore', 'Bring home ore, ice and gas: about a point for ten. Rare ones bring more.'], ['build', 'Build and raise: a fifth of what it cost.'], ['monster', `A monster beaten: ${XP.monster} points for everyone who fought it. A pirate: ${XP.pirate}.`], ['galaxy', `A system your team did not know: ${XP.found}.`], ['inside', 'Tap :inside: on the left. Rooms, chairs and docked ships open with your level, and you furnish them.']] },
+      steps: [['ore', 'Bring home ore, ice and gas: about a point for ten. Rare ones bring more.'], ['build', 'Build and raise: a fifth of what it cost.'], ['monster', `A monster beaten: ${XP.monster} points for everyone who fought it. A pirate: ${XP.pirate}.`], ['galaxy', `A system your team did not know: ${XP.found}.`], ['inside', 'Tap :inside: at the bottom. Rooms, chairs and docked ships open with your level, and you furnish them.']] },
   ]),
   chapter('fleets', 'Your fleets', 'send', [send(false), ring, counters, losses('chill')]),
   chapter('gather', 'Gather', 'ore', [
@@ -185,7 +185,7 @@ const chill = [
   chapter('ruins', 'Ruins', 'ruin', ['gateway', 'forge', 'beacon', 'bastion'].map((k) => ({ id: k, name: `:st-${k}: ${S[k].name}`, draw: model(k, { fix: 0.6 }), about: `${S[k].about[0].toUpperCase()}${S[k].about.slice(1)}.`, steps: [['repair', `${cost(S[k].cost)}, in the core, with :build: on the ruin.`], ['time', `It takes ${hours(S[k].fix)}. Guard it.`]] }))),
   chapter('wings', 'Wings', 'wing', [
     { id: 'wing', name: 'Fly in a Wing', draw: discs(['wing', 'chat', 'hall']), about: 'A Wing is your clan: up to 30 people of one colour, with a name, a tag, a crest and a chat of its own.',
-      steps: [['me', 'Tap your picture, then :wing: to found one or join one.'], ['count', 'Finding systems, building, prizes and beaten guards raise its level.']] },
+      steps: [['me', 'Tap :wing: at the bottom to found one or join one.'], ['count', 'Finding systems, building, prizes and beaten guards raise its level.']] },
     { id: 'hall', name: 'The hall', draw: (() => { let m = null; return (g, w, h, t) => drawStruct(g, (m ??= hallModel({ ...Object.values(PRESETS)[0], trophies: [] }, { tier: 2, members: 6, on: 6 })), w, h, t, { team: [111, 226, 184], zoom: 1.1 }); })(), about: 'Your Wing\'s own system, built from the Wing bank the way you want it. A show of what you did together, never strength.',
       steps: [['ore', 'Give ore to the Wing bank on the Wing page.'], ['outfit', 'Founder and stewards shape it: heart, orbits, works, light.'], ['treasure', 'It is where treasures are opened.']] },
   ]),
@@ -193,7 +193,7 @@ const chill = [
     { id: 'aerie', name: 'The Aerie', draw: (g, w, h, t) => drawStruct(g, structModel(AERIE_MODEL), w, h, t, { team: [111, 226, 184], zoom: 1.1 }), about: 'Your team\'s great station, one system south of home. Calm, and full of doors.',
       steps: [['merc-dock', 'The Merc dock.'], ['zone', 'The event board: battles and Rift Breaches you can join from here.'], ['teleport', 'A free teleporter to your Wing\'s hall and back.']] },
     { id: 'merc', name: 'Hire a crew', draw: (g, w, h, t) => { const s = min(w, h); drawMothership(g, w * 0.34, h / 2, s * 0.17, t, MINT, { hull: 1 }); drawMothership(g, w * 0.72, h / 2, s * 0.12, t, MINT, { look: 'clockwork', hull: 1 }); dots(g, w * 0.72, h / 2, s * 0.26, C['mood-amber'], 30, 1.8, t * 0.4); }, about: `Up to ${MERC.crews} crews fly for you. You rent them by the hour and call them for one mission at a time.`,
-      steps: [['merc', `A ${rents.rookie.name}: ${cost(rents.rookie.rent)} an hour. A ${rents.veteran.name} is as strong as you: ${cost(rents.veteran.rent)}.`], ['target', 'Missions: hunt a monster, guard a spot, escort, break a raid, or aid your fight. :merc: is under your picture.'], ['time', `After a mission they rest ${MERC.breakS / 60} minutes.`]] },
+      steps: [['merc', `A ${rents.rookie.name}: ${cost(rents.rookie.rent)} an hour. A ${rents.veteran.name} is as strong as you: ${cost(rents.veteran.rent)}.`], ['target', 'Missions: hunt a monster, guard a spot, escort, break a raid, or aid your fight. :merc: is at the bottom.'], ['time', `After a mission they rest ${MERC.breakS / 60} minutes.`]] },
   ]),
   flagsBook,
   chapter('people', 'People', 'team', [talk(true)]),

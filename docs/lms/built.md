@@ -220,8 +220,8 @@ page's big model turns live; the rows show still pictures drawn once
 - `games/lms/struct-art.js`: the twelve models of the mock (`structModel`,
   `drawStruct`); the team ring takes your team's colour.
 - `games/lms/built-view.js`: the page for **the system you are in** (offline
-  and online alike, from `g.structs`), opened by **🏗** (`#cam-built`, a
-  camera disc, only in a chill world: it takes the place of the battle's
+  and online alike, from `g.structs`), opened by **🏗** (`#cam-built`, one of
+  the places at the bottom, only in a chill world: it takes the place of the battle's
   🎯). The system bar (its name, ⌂ in your home system, people of your team
   in it), Mine / Team tabs with counts, built here and energy a second, the
   small map (tap a mark), a row a kind (still model, ×count, two numbers,

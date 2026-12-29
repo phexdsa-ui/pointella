@@ -86,7 +86,7 @@ export function createGauges(box) {
     const over = (q) => q && q.width && q.top < y1 && q.bottom > y0;
     let left = tile.right, right = mm.left;
     for (const id of ['cam-full', 'cam-help']) { const q = r(id); if (over(q)) left = Math.max(left, q.right); }
-    for (const id of ['homeAll', 'boostAll', 'all']) { const q = r(id); if (over(q)) right = Math.min(right, q.left); }
+    for (const id of ['sk-view', 'cam-target']) { const q = r(id); if (over(q)) right = Math.min(right, q.left); }
     return { x: left + 8, y: y0, w: right - left - 16, h: y1 - y0 };
   }
   function fit() {
