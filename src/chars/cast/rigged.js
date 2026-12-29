@@ -28,6 +28,7 @@ import raider from './models/raider/face.js';
 import punkMan from './models/punk-man/face.js';
 import punkWoman from './models/punk-woman/face.js';
 import femmeFatale from './models/femme-fatale/face.js';
+import femmeFataleCoat from './models/femme-fatale/coat/face.js';
 import polarBear from './models/polar-bear/face.js';
 import delinda from './models/delinda/face.js';
 import doge from './models/doge/face.js';
@@ -44,7 +45,8 @@ export const RIGGED = {
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
   'punk-woman': { title: 'Nyx', texture: 'punk-woman-tex.glb', tune: punkWoman, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'] },
-  'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'] },
+  'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'],
+    looks: { coat: { title: 'Long coat', made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
@@ -60,10 +62,14 @@ export const RIGGED = {
 // SMALL_TOO: a small model as well, but not of the crew: the pirates, seen from some way off in the live shot (src/story/pirates.js) and the intro (src/story/intro/).
 export const SMALL = ['captain', 'mechanic', 'raider', 'femme-fatale', 'warrior', 'delinda', 'punk-man', 'punk-woman', 'polar-bear', 'doge'];
 export const SMALL_TOO = ['echo', 'viktor', 'grimm', 'rivet'];
-for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
+for (const R of Object.values(RIGGED)) for (const X of [R, ...Object.values(R.looks ?? {})]) if (X.tune) X.texFace = X.tune.marks;
+// Another look of a character (docs/characters.md, "What swings"): its own models in models/<id>/<look>/, `worn` the pieces put on
+// over them (src/chars/worn.js). Everything it does not name is the character's own.
+export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?.[look]; return L ? { ...R, ...L, title: R.title, looks: R.looks, look } : R; };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
-export const filesOf = (id, base = '../') => {
+export const filesOf = (id, base = '../', look = null) => {
+  if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), at = `${base}src/chars/cast/models/${id}/${look}`; return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, worn: L.worn.map((x) => `${at}/${x}`), face: `${at}/views/face.json` }; }
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
   return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };

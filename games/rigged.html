@@ -59,6 +59,7 @@
     <div id="keys" class="vw-keys">
       <button id="dress" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Outfit</span></button>
       <button id="extras" class="pt-key" data-ic="moves" aria-pressed="false"><span>Moves</span></button>
+      <button id="coat" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Long coat</span></button>
       <button id="look" class="pt-key" data-ic="textured" hidden><span>Textured</span></button>
       <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
       <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
@@ -73,6 +74,7 @@
 // ?look=dots draws a textured character in dots too.
 // ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
+// ?coat=1 shows Vesper in her long coat, which swings (docs/characters.md, "What swings"); the Long coat key puts it on and off.
 // ?px=<n> draws n pixels a dot of the screen each way (else the screen's own, fewer on a slow phone).
 // ?outfit=1 opens the Outfit keys (docs/gear.md); ?gear=visor,jet&scheme=ember&glow=sky puts one on (else what was
 // worn last, kept in localStorage 'pointella-outfits'). Only textured characters with a colour map have an outfit.
@@ -151,7 +153,9 @@ canvas.addEventListener('webglcontextrestored', () => { if (wantedWho && !textur
 const studio = state.studio = createStudio(stage3);
 const textured = (who) => RIGGED[who].texture && state.look === 'textured';
 const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not talk yet
-const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
+state.coat = q.get('coat') === '1';
+const lookNow = (who) => (state.coat && RIGGED[who].looks?.coat ? 'coat' : null);
+const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who), look: lookNow(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
 
 let cur = null, t0 = performance.now();
 let wantedWho = null; // who shows, or is on the way
@@ -171,7 +175,7 @@ async function show(who) {
   }
   await step(1, 'Ready');
   if (mine !== asked) { c.dispose?.(); return; }
-  if (c.model || !c.R.texture) { // before anything moves it: the outfit is measured on the body at rest
+  if (!c.worn && (c.model || !c.R.texture)) { // (the gear is measured on the body without the coat) before anything moves it: the outfit is measured on the body at rest
     c.outfit = createOutfit(c, who);
     if (c.outfit) await c.outfit.set(outfitOf(who)).catch((e) => { state.gearError = String(e?.message ?? e); });
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
@@ -183,6 +187,7 @@ async function show(who) {
   cur = c; Object.assign(orbit, { yaw: 0.35, pitch: 0.08, zoom: 1 }); off.fill(0); aim(); Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
+  $('coat').hidden = !c.R.looks?.coat || !c.model; lit($('coat'), !!c.worn); state.worn = c.worn ?? null;
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   credit();
@@ -270,6 +275,7 @@ for (const [m, M] of Object.entries(MORE)) $('extra').append(viewKey(M.title, nu
 const toMove = pickRow($('extra'));
 dressKeys(document);
 $('look').onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); };
+$('coat').onclick = () => { state.coat = !state.coat; show(state.who); };
 $('tour').onclick = () => setTour(!state.tour);
 const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
 $('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };
@@ -311,16 +317,17 @@ function frame(_, gap) {
     state.params = params;
     state.jaw = params.jawOpen;
   }
-  const shared = state.move in SHOWS, more = state.move in MORE, turns = {};
+  let gone = null; const shared = state.move in SHOWS, more = state.move in MORE, turns = {};
   if (params) talkTurns(turns, t, params, !!state.line);
   if (cur.R.stiff) { cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
     // Idle, Look around and Swing are turns on top of the calm standing move; every move goes over into the next (flow.js)
     const at = shared ? (s) => showPose(state.move, s).pose : more ? (s) => morePose(state.move, s).pose : (s) => turned(poseAt('idle', s), MOVES[state.move](s));
+    if (cur.worn) gone = at(t).gone;
     state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(at, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
   }
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU
-    cur.update(); if (params) cur.face.set(params);
+    cur.update({ dt, gone, leg: cur.actor?.leg, move: state.move }); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);
     const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);
     cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view

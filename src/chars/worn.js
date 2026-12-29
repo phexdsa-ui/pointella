@@ -1,15 +1,17 @@
 // A coat, a ponytail: pieces of their own on a character, made by tools/model-kit/dress.mjs, that swing (docs/characters.md, "What swings").
 //   const w = await wear(c, ['…/coat.glb', '…/hair.glb'])     c: a character of buildTextured at rest, before its first pose
+//     .wind({ dt, gone, leg, move })   the air that goes by in a move, for step
 //     .step(dt, { wind })   after the pose, before the draw; .rest() after a jump; .swing: createSwing's; .meshes; .dispose()
 import * as THREE from 'three';
 import { loadGlb } from './sample.js';
 import { addSwing, createSwing } from './swing.js';
+import { squeeze } from '../engine/squeeze.js';
 
 // how each part hangs (choices, set by eye)
-const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.2 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16 } };
-// what hair and cloth can't go through: the limbs as round bars, thick at both ends; world units, a character is 10 tall
+const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16 } };
+// what hair and cloth can't go through: the limbs as round bars (Vesper's legs, measured at their thickest); world units, a character is 10 tall
 export const BODY = [...['L', 'R'].flatMap((S) => [
-  { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.46 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.46, r2: 0.3 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
+  { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.86, r2: 0.48 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.5, r2: 0.42 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
 { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.7 }, { from: 'Spine02', to: 'NeckTwist01', r: 0.7, r2: 0.36 }, { from: 'NeckTwist01', to: 'Head', r: 0.36, r2: 0.6 }];
 
 // the inside of a coat: darker, a plum lining (a choice)
@@ -17,8 +19,9 @@ function lined(m) {
   m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.10, .02, .05) + diffuseColor.r * vec3(.05, .01, .03);'); }; return m;
 }
 
-export async function wear(c, files, { body = BODY, floor = null } = {}) {
-  const scenes = await Promise.all(files.map((f) => loadGlb(f))), old = c.mesh.skeleton, holds = [c.model, ...(c.model?.parent?.children ?? [])].filter((o) => o?.isSkinnedMesh && o !== c.mesh);
+export async function wear(c, files, { body = BODY, floor = null, pack = false } = {}) {
+  const scenes = await Promise.all(files.map((f) => loadGlb(f))); if (pack) for (const s of scenes) await squeeze(s);
+  const old = c.mesh.skeleton, holds = [c.model, ...(c.model?.parent?.children ?? [])].filter((o) => o?.isSkinnedMesh && o !== c.mesh);
   const parts = addSwing(c.mesh, scenes.map((s) => ({ ...s.userData.swing, ...HANGS[s.userData.swing.name] }))), number = new Map(c.mesh.skeleton.bones.map((b, i) => [b.name, i]));
   for (const o of holds) if (o.skeleton === old) o.skeleton = c.mesh.skeleton; // the new bones stand behind the old ones, so the numbers hold
   const meshes = scenes.map((s) => {
@@ -30,5 +33,17 @@ export async function wear(c, files, { body = BODY, floor = null } = {}) {
     c.mesh.parent.add(m); m.bind(c.mesh.skeleton, c.mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = m.castShadow = true; return m;
   });
   c.mesh.parent.updateMatrixWorld(true); const swing = createSwing(c.mesh, parts, { body, floor });
-  return { swing, meshes, step: swing.step, rest: swing.rest, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } } };
+  // the air that goes by: a move shown on the spot says how far it would have gone (pose.gone, in leg lengths), so walking blows the coat back
+  let was = null; const blow = [0, 0, 0];
+  const wind = ({ dt, gone, leg = 1, move }) => { const on = gone && was?.move === move && dt > 0; for (const [i, k] of [[0, 0], [2, 1]]) { const w = on ? -(gone[k] - was.gone[k]) * leg / dt : 0; blow[i] += ((Math.abs(w) < 60 ? w : 0) - blow[i]) * Math.min(1, dt * 8); } was = gone ? { move, gone: [...gone] } : null; return blow; };
+  return { swing, meshes, wind, step: swing.step, rest: swing.rest, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } } };
+}
+
+// What lies under the clothes is drawn in a little, so it can't come through (tools/model-kit/dress.mjs measured
+// how far, _TUCK, in the placed model's units). After the tying: a body drawn in before it takes the wrong bones and stands on end in spikes.
+//   rest: its places in the skinned mesh's frame (binding), tuck: the attribute, mesh: the rigged mesh
+export function tuckIn(rest, tuck, mesh) {
+  const m = new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld.clone().invert()), v = new THREE.Vector3();
+  for (let i = 0; i < tuck.count; i++) { v.fromBufferAttribute(tuck, i).applyMatrix3(m); rest[i * 3] += v.x; rest[i * 3 + 1] += v.y; rest[i * 3 + 2] += v.z; }
+  return rest;
 }
