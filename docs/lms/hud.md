@@ -95,8 +95,8 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
   single fleet. those options are exclusive so need only one slot"): Speed while it flies, Retreat while it fights, empty else (`fleetAct` in `fleet-state.js`). It is for that
   fleet alone and leaves the group as it is. Speed counts down to its next use. For 0.45 s after it changes it takes no tap, so a Speed tapped as the fleet arrives is no Retreat (choice).
   Its place is always kept, so nothing moves when a fleet sets off. The same slot stands beside the fleets over a fight in 3D.
-- **A fleet's flagship** shows as its icon at the top left of the fleet, over the icon of what it does (Phex: "what I miss is an icon for the assigned flagship"); the same over a fight in 3D.
-- **A fleet's number** sits on its rim, right in the middle (Phex: "the fleet number can go to the right side center").
+- **A fleet's flagship** shows as its icon at the top right of the fleet, over the icon of what it does (Phex: "what I miss is an icon for the assigned flagship"); the same over a fight in 3D.
+- **A fleet's number** is one to five dots on its left rim, like on a die, on the map and over a fight in 3D (Phex: "we would probably save some space when we move the left side icons to the right and visualise the number different", and picked it from three; [mock](../mocks/lms/fleet-number.jpg)). The state and flagship icons stand on the right rim, so the fleet slot is 12 px closer.
 - **Station is Inside** while your mothership is in the middle of the screen (Phex: "the inside could be simply a toggle when the mothership is focused
   and centered"): a tap on Station flies there, the same key then opens the rooms ([inside.md](inside.md)). 36 px off the middle turn it on, 72 px off;
   far zoomed out it stays Station, and a double tap does not go in (choice). Only in Chill.

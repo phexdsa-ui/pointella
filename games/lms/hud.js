@@ -90,7 +90,7 @@ export function createHud(doc = document) {
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
     const W = window.innerWidth, over = underMap(f.right), row = f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 22 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
   }
   // upright the fleets stand in the middle between the orders and the corner under them (Phex: "centered between the top and bottom buttons")
   function placeFleets() {
@@ -121,7 +121,7 @@ export function createHud(doc = document) {
       else { at(go, right, y1); at(cams, bare ? right - (B - s) / 2 : right, bare ? foot : foot + 19); left = right - (bare ? s : away ? 0 : rowW); if (can) stripAt = away ? [W - (e.right > 8 ? e.right : 0) - 12, laneTop - 6] : [left - 12, laneTop - 6]; }
       if (stripAt) css(strip, { height: s + 24 });
     } else {
-      const foot = H - e.bottom - LABEL, clear = !side || side.bottom < foot - B - 6, right = clear ? W - e.right : side.left - 20 - SLOT;
+      const foot = H - e.bottom - LABEL, clear = !side || side.bottom < foot - B - 6, right = clear ? W - e.right : side.left - 8 - SLOT;
       at(go, right, foot); left = right - m * B - Math.max(0, m - 1) * 10; laneTop = foot - B;
       const mid = foot - (B - s) / 2;
       if (count) { at(cams, left - (bare ? 14 : 8), bare ? mid : mid + 19); if (!away) left -= bare ? 14 + s : 8 + rowW; }

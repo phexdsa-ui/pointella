@@ -28,3 +28,6 @@ export function fleetAct(g, f) {
   if (key === 'flying' || key === 'joining' || key === 'homing') return { id: 'boost', icon: 'boost', word: 'Speed up', wait: Math.max(0, Math.ceil(f.boostReady - g.T)), on: g.T < f.boostUntil };
   return null;
 }
+
+/** A fleet's number as one to five dots on its button's left rim, like on a die (Phex picked "dots on the rim"): idx counts from 0, anything else shows none. */
+export const fleetPips = (idx) => (idx >= 0 && idx < 5 ? Array.from({ length: idx + 1 }, (_, j) => `<i style="--a:${(idx / 2 - j) * 18}deg"></i>`).join('') : '');

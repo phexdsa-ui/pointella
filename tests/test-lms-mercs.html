@@ -227,6 +227,7 @@ try {
     check('three taps: three crews, the button then off', (L.g.merc.crews[L.ME] ?? []).length === 3 && $('tsMerc').disabled, $('hintText').textContent);
     check('Call bot aid is on in chill now (your ready crews)', !$('tsAid').disabled);
     L.closeMenu(); await wait(30);
+    if (!shown($('meMerc'))) { await tap($('camsFold')); await wait(60); }   // a small window starts with the places folded
     check('Mercs stands in the row of places, with its dot icon', shown($('meMerc')) && $('meMerc').dataset.icon === 'merc');
     await tap($('meMerc')); await wait(60);
     const page = $('mercs');

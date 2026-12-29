@@ -70,7 +70,7 @@ import { createSimDoor } from './sim-door.js';
 import { createInsideDoor } from './inside-door.js';
 import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
-import { fleetState, fleetAct, ACT_GUARD_MS } from './fleet-state.js';
+import { fleetState, fleetAct, fleetPips, ACT_GUARD_MS } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
 import { enterFull, fullKey } from './fullscreen.js';
 import { createPlaceCard } from './place-card.js';
@@ -257,7 +257,7 @@ function buildSide() {
     const row = document.createElement('div');
     row.className = 'row';
     row.dataset.fid = f.id;
-    row.innerHTML = `<button class="pt-disc fa" hidden><small></small></button><button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="fg"></span><span class="st"></span></button>`;
+    row.innerHTML = `<button class="pt-disc fa" hidden><small></small></button><button class="fl" data-fid="${f.id}"><span class="no">${fleetPips(f.idx)}</span><span class="ic"></span><span class="n"></span><span class="fg"></span><span class="st"></span></button>`;
     side.append(row);
     const disc = row.querySelector('.fl');
     row.querySelector('.fa').addEventListener('click', (e) => fleetDo(f.id, e.currentTarget));
