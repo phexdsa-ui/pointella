@@ -74,6 +74,11 @@ export function clock(s, { hours = true } = {}) {
   s = Math.max(0, Math.floor(s)); const h = hours ? Math.floor(s / 3600) : 0, m = Math.floor(s / 60) - h * 60;
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
+// a timer that races down (Phex: "do as timer showing milliseconds and moving rapid down"), so nobody reads it as a time of day:
+// its two halves, '7:40' and '.28'; the second is drawn small and changes every frame
+export function race(s, how) { s = Math.max(0, s); return [clock(s, how), `.${two(Math.floor(s * 100 + 1e-6) % 100)}`]; }
+// a time of day, always 24 hours: on this phone, or in UTC
+export function timeOfDay(at, { utc = false } = {}) { const d = new Date(at); return `${two(utc ? d.getUTCHours() : d.getHours())}:${two(utc ? d.getUTCMinutes() : d.getMinutes())}`; }
 export const countdown = (s, how) => clock(Math.ceil(s), how);
 export function left(s) { s = Math.max(0, Math.ceil(s)); return s >= 3600 ? t('{n} h', { n: `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}` }) : clock(s); }
 const unit = (n, u, tight) => t(tight ? `{n}${{ min: 'm' }[u] ?? u}` : `{n} ${u}`, { n });

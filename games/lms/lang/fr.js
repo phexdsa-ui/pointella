@@ -2171,5 +2171,7 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Repair the galaxy table on the bridge": "Répare la table galactique sur la passerelle",
 "They waited for us. Look.": "Elles nous ont attendus. Regarde.",
 "Open the galaxy and follow the whales": "Ouvre la galaxie et suis les baleines",
-"Ship level 2. Everything works again": "Vaisseau niveau 2. Tout marche à nouveau"
+"Ship level 2. Everything works again": "Vaisseau niveau 2. Tout marche à nouveau",
+"{time} UTC": "{time} UTC",
+"Your time, and under it UTC, the time of the events": "Ton heure, et dessous l'UTC, l'heure des événements"
 } };

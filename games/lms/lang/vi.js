@@ -2171,5 +2171,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Repair the galaxy table on the bridge": "Sửa bàn thiên hà trên đài chỉ huy",
 "They waited for us. Look.": "Chúng đã đợi ta. Nhìn kìa.",
 "Open the galaxy and follow the whales": "Mở thiên hà và đi theo đàn cá voi",
-"Ship level 2. Everything works again": "Tàu cấp 2. Mọi thứ hoạt động trở lại"
+"Ship level 2. Everything works again": "Tàu cấp 2. Mọi thứ hoạt động trở lại",
+"{time} UTC": "{time} UTC",
+"Your time, and under it UTC, the time of the events": "Giờ của bạn, bên dưới là UTC, giờ của sự kiện"
 } };

@@ -2171,5 +2171,7 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Repair the galaxy table on the bridge": "함교의 은하 테이블을 수리하세요",
 "They waited for us. Look.": "우릴 기다려 줬어. 봐.",
 "Open the galaxy and follow the whales": "은하를 열고 고래들을 따라가세요",
-"Ship level 2. Everything works again": "함선 레벨 2. 모두 다시 작동해요"
+"Ship level 2. Everything works again": "함선 레벨 2. 모두 다시 작동해요",
+"{time} UTC": "{time} UTC",
+"Your time, and under it UTC, the time of the events": "내 시간과 그 아래 이벤트 기준인 UTC"
 } };

@@ -82,7 +82,8 @@ import { createRepairView, roomOf } from './repair-view.js';
 import { broken } from './repair.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
-import { clock, inLang, language, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
+import { clock, inLang, language, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
+import { createDayClock } from './day-clock.js';
 import { createFleetBar } from './fleet-bar.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
@@ -279,10 +280,16 @@ const skills = createSkills(ui), { setMode, foldBuild, openBuild, updateBuild, o
 // ---------- top bar ----------
 let avReady = false;   // the avatar frame (below) is set up
 const hud = createHud(), gauges = hud.gauges;
+const dayClock = createDayClock($('dayClock'));
+// a battle's time left races down in hundredths, so it is never taken for the time of day under your frame (docs/lms/hud.md)
+const clockEl = $('clock'), [clockM, clockH] = [document.createTextNode(''), document.createElement('small')]; clockEl.replaceChildren(clockM, clockH);
+function updateClock() {
+  if (g.mode === 'chill') return;
+  const [m, h] = race(g.gameS - g.T - (running ? acc : 0), { hours: false }); if (clockM.data !== m) clockM.data = m; if (clockH.textContent !== h) clockH.textContent = h;
+}
 function updateTop() {
   if (avReady) showAvatar();
-  const left = Math.max(0, g.gameS - g.T);
-  $('clock').textContent = clock(left, { hours: false });
+  dayClock.tick(); updateClock();
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
     const out = g.players.filter((p) => p.team === t.id).every((p) => p.defeated);
@@ -360,7 +367,7 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
 function watchPlace() {   // the bar under the avatar and the minimap
   if (!watchView.isOn) return;
   const av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
+  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, $('dayClock').getBoundingClientRect().bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
@@ -703,6 +710,7 @@ function loop(now) {
     if (fps) { const t1 = performance.now(); fps.add('rules', t1 - t0); t0 = t1; }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
+    updateClock();
     fps?.add('hud', performance.now() - t0); fps?.add('icons', iconTime());
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
