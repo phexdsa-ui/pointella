@@ -8,4 +8,4 @@ Her second look ([what swings](../../../../../../docs/characters.md#what-swings)
 4. `node tools/model-kit/dress.mjs dress.json` (`<work>` in it is the folder with the light body and hair and the full coat): `body.glb`, `body-rigged.glb`, `coat.glb`, `hair.glb`.
 5. The green test through all moves, then the settings again.
 
-`body-low.glb` gives the highlight lines, `views/face.json` the nose, `face.js` the face's points (still the first look's).
+`body-low.glb` gives the highlight lines, `views/face.json` the nose, `face.js` the face's points, measured on this head.

@@ -391,8 +391,10 @@ worn in flat violet, its inside dark blue: green inside the violet is the body c
 the [Character designer](designer.md) under Check; it plays every move, one after the other, and a tap on a move (in the designer: Play) stays there.
 `src/chars/green.js` draws it; `tests/bleed.js` counts the pixels, and `tests/test-green.html` fails when they get many.
 
-Over all 97 moves the coat's faults went down by two thirds from the first round to the third (average pixels a move, two views). Left: the hip in deep
-crouches, rolls and moves on the floor.
+Over all 97 moves the coat's faults went down by three quarters from the first round to the fourth (average pixels a move, two views). Left: the hip in deep
+crouches, rolls and moves on the floor. The coat's top row gives way to a thigh that comes up (`giveWay` in `swing.js`), and hip and thigh are drawn in under it (`low`).
+
+Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.
 
 ### The studio
 
@@ -522,6 +524,8 @@ so no hairline opens beside the mouth, and the paint is read inside each triangl
 an eye the skin over it is drawn down to the lower lid and the eye pressed flat behind the line; wide,
 narrow and the look to the side bend the same patch. Each eye's corners and lids are marks (`eyes`),
 from the face lines for the dots and measured for the textured models.
+`lidSkin` in the marks (the Face tool: Skin over the eye) says how much of the skin over an eye comes down with it; low brows need less, or a shut eye pulls them
+along (Vesper's second head, 0.5).
 
 **Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its
 own (`splitFace`), a small part of the body's points, on the same skeleton.
