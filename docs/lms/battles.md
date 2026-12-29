@@ -274,6 +274,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   setup on the device (Keep, up to 20; a tap takes one, x forgets it), and saves, opens and copies it as a studio file
   ([../studio.md](../studio.md), kind `pointella-battle`, `games/sim/sim-file.js`): sides, hit points, maths, ships in a fleet, who joins late. Finer ships and
   effects are the device's and not in it. The apps have no Save and Open (no downloads there), only Keep and Copy.
+  In the [studio](../studio.md#a-battle-in-it) a setup has a name and a story too, and every change can be taken back.
 - **Many fights** (same): the key **Many** fights the setup 20, 100 or up to 1,000 times without pictures (`games/sim/many.js`), each with another seed, and
   shows for each side how often it won, how far that can be off (19 times out of 20), and how many of its ships are left. It says "even" only from
   50 fights on, and "not even" when a side's share lies outside what luck allows. A hundred skirmishes take a few seconds; a tap elsewhere or Stop

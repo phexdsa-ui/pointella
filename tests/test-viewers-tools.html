@@ -63,6 +63,11 @@ try {
     for (const s of sheets) { W().document.getElementById('app').classList.toggle('talk', s === 'con'); if (s === 'shelf') d().querySelector('#tools [data-key=add]').click(); else if (s) d().querySelector(`#dock [data-key=${s}]`).click(); await wait(400); await sizes(`The studio, ${room}${s ? `, ${s}` : ''}`, () => (s && !d().getElementById(s).getClientRects().length ? `${s} is not open` : null)); if (s && s !== 'shelf' && d().getElementById('app').dataset.sheet) d().querySelector(`#dock [data-key=${s}]`).click(); }
   }
 
+  for (const [at, sheets, piece = 'galaxy'] of [['system=60', [null, 'tree', 'props', 'shelf']], ['region=island0&style=tact', [null]], ['galaxy=1&system=60', [null, 'props', 'shelf'], 'system'], ['ship=warden', [null, 'tree', 'props', 'shelf'], 'ship'], ['mode=boss&seed=3&full=0&voice=0', [null, 'props', 'shelf'], 'scene'], ['seed=3', [null, 'tree', 'props', 'shelf'], 'battle']]) {
+    check(`the studio loads with the ${piece}, ${at}`, await open(`games/studio.html?piece=${piece}&px=0.5&${at}`, () => W().__studio?.tool && W().__studio.piece.id === piece));
+    for (const s of sheets) { if (s === 'shelf') d().querySelector('#tools [data-key=add]').click(); else if (s) d().querySelector(`#dock [data-key=${s}]`).click(); await wait(400); await sizes(`The studio, ${piece}, ${at}${s ? `, ${s}` : ''}`, () => (s && !d().getElementById(s).getClientRects().length ? `${s} is not open` : null)); if (s && s !== 'shelf' && d().getElementById('app').dataset.sheet) d().querySelector(`#dock [data-key=${s}]`).click(); }
+  }
+
   section('System designer');
   for (const tab of ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));

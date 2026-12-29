@@ -118,6 +118,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #you, #others { display: grid; grid-template-columns: repeat(3, 1fr); } #you .oh, #others .oh { grid-column: 1 / -1; } #you { grid-template-columns: repeat(2, 1fr); }
 #joining { width: min(360px, calc(100vw - 40px)); } #joining .oh b { font-size: 14px; } #joining .pick .pt-disc { width: 46px; height: 46px; } #joining .pick .ti { width: 27px; height: 27px; }
 @media (min-aspect-ratio: 1/1) { #joining { width: min(600px, calc(100vw - 132px)); grid-template-columns: 1fr 1.35fr 1.1fr; } #joining .oh { flex-wrap: wrap; align-content: start; min-height: 34px; gap: 2px 8px; } #joining .how { padding: 10px 8px 6px; } #joining .pick { min-width: 0; font-size: 12px; } #joining .pick .pt-disc { width: 42px; height: 42px; } }
+/* in the studio its own bars do this: the slots and the fight stay */
+.studio :is(.head, #all, #go, .slot .out, #fight .fp-top, #fight .fp-keys, #fight .fp-view, #fight .fp-views, #fight .fp-hide) { display: none !important; } .studio #main { display: flex; max-width: 1100px; padding: 12px; } .studio #slots { max-height: none; }
+.studio .slot .open { touch-action: none; } .studio[data-way=move] .slot .open { cursor: grab; } .studio[data-way=size] .slot .open { cursor: ns-resize; } .studio[data-way=turn] .slot .open { cursor: ew-resize; } .studio[data-way=paint] .slot .open { cursor: crosshair; }
+.studio .slot.on { border-color: var(--dot); box-shadow: var(--glow-dot); } .studio .slot.to { outline: 3px dotted var(--dot); outline-offset: -8px; } .studio .slot[style*=translate] { z-index: 2; pointer-events: none; opacity: .85; }
+.studio :is(#options, #effects, #joining, #many) { bottom: 66px !important; left: 50% !important; transform: translateX(-50%); }
 </style>
 </head>
 <body>

@@ -253,6 +253,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- The studio ([studio.md](studio.md)): two tools still have to move in (character, face); no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
   ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
   their second look; gunslinger, next: a sound for the shot, the spin over the palm, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.

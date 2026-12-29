@@ -3,13 +3,18 @@
 //
 //   plug(X)   X: what the page lends (games/interior-designer.html) -> window.studioTool:
 //     kind, title, story             what the open piece is
-//     tree()                         [{ id, title, icon, depth, on, shut?, how?, fresh? }]   what there is, the open place's things under it
-//     go(id)                         open that place, or take that thing in hand
-//     picked()                       { title, about, thing, values: [{ key, word, kind, value, ... }], story, checks }   kind: numbers, number, colour
+//     ready                          it can be used
+//     tree()                         [{ id, title, icon, depth, on, open?, place?, shut?, how?, fresh? }]   what there is, the open place's things under it
+//     go(id), let()                  open that place, or take that thing in hand; let go of it
+//     where()                        { here, picked, more? }   the same in words for Claude, with where it stands in the file
+//     picked()                       { title, about, thing, values: [{ key, word, kind, value, ... }], story, checks }   kind: numbers, number, colour, text, pick (with a list)
 //     set(key, value, live)          change one of those values (or 'story'); live: a finger still slides, one step to take back at the end
-//     way, setWay('move')            what a finger does with the thing in hand: pick, move, turn, size, paint;  brush: the colour Paint gives
+//     way, setWay('move')            what a finger does with the thing in hand: pick, move, turn, size, paint;  brush: the colour Paint gives, or one of brushes() [{ title, list }]
+//     can(id)                        whether Double and Remove have something to do
+//     hint                           what to tap with Paint, where it is a colour
+//     adding                         the studio says so: the shelf is open;  asks: 'add' opens it (a free spot was tapped)
 //     add(id), double(), remove()    lift(id, x, y) -> can it stand there, drop(id, good)     kinds(), kit(kind), picture(canvas, id)     the shelf
-//     options(), views()             the keys over and in the picture that are this tool's own
+//     options(), views()             the keys over and in the picture that are this tool's own; option(id, value) may return { piece, at }: open that one
 //     checks()                       [{ how, what, id }]
 //     text(), take(text, { by })     the piece as its file; by 'ai': what changed is marked fresh until somebody looks at it. take returns an error or null
 //     look(text)                     only show another version (a mock-up); look(null): the own one again
@@ -34,18 +39,19 @@ export function plug(X) {
   const see = () => { const it = item(); if (it && fresh.delete(sign(it))) tell(); };
   const T = {
     kind: 'interior', brush: '#408cff', way: 'move', said: null, tell,
-    get title() { return X.asFile().title; }, get story() { return X.asFile().story ?? ''; }, get steps() { return X.undos.length; }, get looking() { return !!own; },
+    get ready() { return state.ready; }, get title() { return X.asFile().title; }, get story() { return X.asFile().story ?? ''; }, get steps() { return X.undos.length; }, get looking() { return !!own; },
     on(fn) { heard.push(fn); }, say(text, bad) { T.said = text ? { text, bad } : null; tell(); },
     tree() {
       const f = (room, i) => worst(state.finds.filter((x) => x.at.room === room && (i === undefined || x.at.i === i)));
-      return [{ id: 'ship', title: T.title, icon: 'station', depth: 0, on: !state.room }, ...Object.entries(ROOMS).flatMap(([id, R]) => { const open = id === state.room;
-        return [{ id: `room ${id}`, title: R.title, icon: ICON[id], depth: 1, on: open && state.sel === null, open, shut: X.closed(id) ? R.opens : 0, how: f(id), fresh: !open && items(id).some((it) => fresh.has(sign(it))) },
+      return [{ id: 'ship', title: T.title, icon: 'station', depth: 0, on: !state.room, place: true }, ...Object.entries(ROOMS).flatMap(([id, R]) => { const open = id === state.room;
+        return [{ id: `room ${id}`, title: R.title, icon: ICON[id], depth: 1, on: open && state.sel === null, open, place: true, shut: X.closed(id) ? R.opens : 0, how: f(id), fresh: !open && items(id).some((it) => fresh.has(sign(it))) },
           ...(open ? items(id).map((it, i) => ({ id: `thing ${id} ${i}`, title: PARTS[it.part].title, icon: ICON[PARTS[it.part].kind], depth: 2, on: i === state.sel, how: f(id, i), fresh: fresh.has(sign(it)) })) : [])]; })];
     },
     go(id) {
       const { what, room, i } = at(id); if (what === 'ship') return state.room ? X.goTo(null) : T.let(); if (X.closed(room)) T.option('level', ROOMS[room].opens);
       if (state.room !== room) X.goTo(room); if (i === null) T.let(); else if (items(room)[i]) X.hold(i); see(); tell();
     },
+    where() { const it = item(), r = state.room; return { here: r ? `The person is in the ${ROOMS[r].title} (rooms.${r}).` : 'The person looks at the whole of it.', picked: it ? `${PARTS[it.part].title} (rooms.${r}.items[${state.sel}])` : null }; },
     let() { state.sel = null; X.setRing(null); X.showAll(); tell(); },
     picked() {
       const it = item(), checks = state.finds.filter((f) => (it ? f.at.room === state.room && f.at.i === state.sel : !state.room || f.at.room === state.room)).map((f) => ({ how: f.how, what: f.what, id: idOf(f) }));
@@ -68,7 +74,7 @@ export function plug(X) {
     add(id) { if (!T.looking) X.put(id); see(); tell(); },
     double() { const it = item(); if (!it || T.looking) return; if (items().length >= LIMITS.items) return T.say(`A room holds at most ${LIMITS.items} things`, true); const n = findPlace(state.room, items(), copyOf(it)); if (!n) return T.say('There is no room for one more', true); X.remember(); X.setItems([...items(), { ...n, by: 'person' }], { sel: items().length }); X.setRing('tools'); T.say('One more, beside it'); },
     remove() { const it = item(); if (!it || T.looking) return; const i = state.sel; X.remember(); state.sel = null; X.setRing(null); X.setItems(items().filter((_, k) => k !== i), { sel: null }); T.say(`${PARTS[it.part].title} is out. Undo brings it back`); },
-    canAdd: () => !!state.room, kinds: () => Object.entries(KINDS).map(([id, title]) => ({ id, title })), picture: X.picture,
+    can: () => !!item(), canAdd: () => !!state.room, kinds: () => Object.entries(KINDS).map(([id, title]) => ({ id, title })), picture: X.picture,
     kit: (kind) => Object.entries(PARTS).filter(([, P]) => P.kind === kind).map(([id, P]) => ({ id, title: P.title, about: P.about, n: state.room ? items().filter((it) => it.part === id).length : 0 })),
     lift: X.lift, drop: X.drop,
     options: () => [{ id: 'from', word: 'Interior', kind: 'pick', value: state.id, list: Object.entries(INTERIORS).map(([id, I]) => ({ id, title: I.title })) }, { id: 'level', word: 'Level', kind: 'steps', value: state.level, min: 1, max: LEVELS },

@@ -206,6 +206,11 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 - [pc-mock.jpg](studio/pc-mock.jpg): the studio as a PC program ([../studio.md](../studio.md)). Phex: "go"
 - [built-1.jpg](studio/built-1.jpg): its first step as built, with the station's rooms
+- [built-2.jpg](studio/built-2.jpg): the galaxy in it
+- [built-3.jpg](studio/built-3.jpg): a star system in it
+- [built-4.jpg](studio/built-4.jpg): a ship in it
+- [built-5.jpg](studio/built-5.jpg): a scene in it
+- [built-6.jpg](studio/built-6.jpg): a battle in it
 
 ## Systems
 
