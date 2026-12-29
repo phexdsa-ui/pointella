@@ -197,13 +197,13 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #bfring { --R: 78px; --R2: 128px; --s: 50px; --S: 212px; --ring-bg: rgba(18, 24, 48, .92); }
 #bfring .pt-disc[data-id=fast] { border-color: var(--dot); box-shadow: var(--glow-dot); }
 /* the move indicator's ring (aim-ring.js): what the picked fleets do there on top, lit; under a see-through station Teleport and Cancel */
-#aring { --R: 66px; --s: 50px; --S: 212px; --ring-bg: rgba(10, 14, 31, .92); }
-#aring[data-kind=tp] { --R: 88px; }
-#aring .main { --s: 58px; border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
-#aring .pt-disc > canvas.di { width: 30px; height: 30px; }
-#aring .pt-disc[disabled] { opacity: 1; } #aring .pt-disc[disabled] > canvas.di { opacity: .35; } #aring .main[disabled] { border-color: var(--rim-strong); box-shadow: none; }
-#aring .w { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1.1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
-#aring .w b { display: inline-flex; align-items: center; gap: 1px; font: 400 12px/1 var(--font-display); color: var(--mood-coral); } #aring .w b.poor { color: var(--bad); text-decoration: line-through; } #aring .w .ti, #aring .w .ti canvas.di { width: 15px; height: 15px; }
+:is(#aring, #flring) { --R: 66px; --s: 50px; --S: 212px; --ring-bg: rgba(10, 14, 31, .92); }
+#aring[data-kind=tp], #flring { --R: 88px; }
+:is(#aring, #flring) .main { --s: 58px; border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+:is(#aring, #flring) .pt-disc > canvas.di { width: 30px; height: 30px; }
+:is(#aring, #flring) .pt-disc[disabled] { opacity: 1; } :is(#aring, #flring) .pt-disc[disabled] > canvas.di { opacity: .35; } :is(#aring, #flring) .main[disabled] { border-color: var(--rim-strong); box-shadow: none; }
+:is(#aring, #flring) .w { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1.1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
+:is(#aring, #flring) .w b { display: inline-flex; align-items: center; gap: 1px; font: 400 12px/1 var(--font-display); color: var(--mood-coral); } :is(#aring, #flring) .w b.poor { color: var(--bad); text-decoration: line-through; } :is(#aring, #flring) .w .ti, :is(#aring, #flring) .w .ti canvas.di { width: 15px; height: 15px; }
 #fring { --R: 66px; --R2: 128px; --s: 46px; --S: 212px; --ring-bg: rgba(27, 38, 71, .94); }
 #fring .outer { --ring-bg: rgba(10, 14, 31, .94); }
 #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
@@ -392,7 +392,7 @@ body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#flring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
@@ -1004,7 +1004,7 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #place { position: fixed; left: 0; top: 0; z-index: 5; max-width: calc(100vw - 16px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; text-align: center; }
 #place[hidden], #place .pl-list[hidden], #placePin[hidden] { display: none; }
 #place .pl-name { font: 400 15px/1.2 var(--font-display); letter-spacing: .02em; user-select: text; -webkit-user-select: text; }
-#place .pl-keys { display: flex; gap: 6px; justify-content: center; }
+#place .pl-keys { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 210px; margin: 0 auto; }   /* four and three */
 #place .pl-keys .pt-key { width: 48px; height: 50px; padding: 0; flex-direction: column; gap: 2px; }
 #place .pl-keys .pt-key span { font: 500 10px/1 var(--font-text); }   /* a small word under each icon, as under the discs (Phex) */
 #place .pt-key:disabled { opacity: .4; }
@@ -1212,3 +1212,16 @@ body[data-fix]:not([data-fix=done])[data-inside] #compass { display: none !impor
 body[data-inside] #repairCard { width: min(320px, 100vw - 20px); }
 @media (max-height: 560px) { body:has(#bring:not([hidden])) #repairCard { visibility: hidden; } }   /* the build ring needs the room; the mark says what to tap */
 @media (max-width: 480px) { #repairCard { padding: 8px 10px; gap: 4px 10px; } #repairCard span { font-size: 14px; } }
+
+/* an event flag's time (marks-view.js): beside the see-through flag */
+#flWhen { position: fixed; left: 0; top: 0; z-index: 5; width: 300px; box-sizing: border-box; padding: 10px; border-radius: 18px; text-align: center; }
+#flWhen.narrow .fw-two { grid-template-columns: 1fr; gap: 4px; }
+#flWhen[hidden] { display: none; }
+#flWhen .fw-row { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; }
+#flWhen .fw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#flWhen .pt-key { height: 40px; padding: 0; font-size: 18px; }
+#flWhen b { font: 400 14px/1.1 var(--font-display); display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; }
+#flWhen b .ti, #flWhen b .ti canvas.di { width: 22px; height: 22px; }
+#flWhen .fw-at { display: block; margin: 6px 0 4px; font: 500 12px/1 var(--font-text); color: var(--ink-muted); }
+#flWhen small { display: block; margin-top: 8px; font: 500 12px/1.2 var(--font-text); color: var(--ink-muted); }
+body:has(#flWhen:not([hidden])) :is(#compass, #cams, #camsFold) { visibility: hidden; }   /* its time stands there on a small screen */

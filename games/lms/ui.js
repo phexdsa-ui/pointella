@@ -67,6 +67,8 @@ import { createWatchView } from './watch-view.js';
 import { createFightPage } from './fight-page.js';
 import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
+import { createDayClock } from './day-clock.js';
+import { createFlags } from './marks-view.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
 import { openSignIn } from './sign-in.js';
@@ -100,7 +102,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; },
+  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -199,6 +201,7 @@ function showGame() {
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
   view.fleetOf = fleetOf;   // the ships each player picked (fleets.js)
+  view.flags = (ctx, t) => flags.draw(ctx, t); if (flags?.isOpen) flags.close();   // flags on the map
   view.faceOf = faceOf;   // the commanders others show (docs/gear.md)
   view.hall = hallSite(net?.hall);
   setTimeout(aerieShow, 0);   // (after the page's set-up: showGame runs during it too)   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
@@ -227,11 +230,13 @@ function focusHome() {
 
 // ---------- hint pill ----------
 // the pill sits under the counters, never on them (Phex's phone: "Build: touch where it goes" lay over them)
-function dropHint() {
-  const h = $('hint'), gg = $('gauges'); h.style.marginTop = '';
-  if (!gg?.offsetParent && getComputedStyle(gg ?? h).position !== 'fixed') return;
-  const a = h.getBoundingClientRect(), b = gg.getBoundingClientRect();
-  if (b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) h.style.marginTop = `${Math.ceil(b.bottom - a.top + 6)}px`;
+function dropHint() {   // clear of the counters, the time of day and the orders: under what it would lie on
+  const h = $('hint'); h.style.marginTop = ''; let down = 0;
+  for (const el of [$('gauges'), $('dayClock'), $('orders')]) {
+    if (!el || (!el.offsetParent && getComputedStyle(el).position !== 'fixed')) continue;
+    const a = h.getBoundingClientRect(), b = el.getBoundingClientRect(), foot = b.bottom + (el.id === 'orders' ? 14 : 0);   // the words under its discs
+    if (b.height && a.left < b.right && a.right > b.left && a.top < foot && a.bottom > b.top) { down += Math.ceil(foot - a.top + 6); h.style.marginTop = `${down}px`; }
+  }
 }
 function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons (icons.js iconText)
   $('hintText').innerHTML = iconText(text); dotIcons($('hintText'));
@@ -243,11 +248,11 @@ function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons
 const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
-const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
+const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-flag': 'flag', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-out': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
-const HUD_WORDS = { 'sk-build': txt('Build'), 'sk-teleport': txt('Teleport'), 'sk-shield': txt('Shield'), 'sk-breaker': txt('Breaker'), 'sk-fortify': txt('Fortify'), 'sk-double': txt('Double'), 'sk-help': txt('Ask help'), 'sk-view': txt('Map'),
+const HUD_WORDS = { 'sk-build': txt('Build'), 'sk-teleport': txt('Teleport'), 'sk-flag': txt('Flag'), 'sk-shield': txt('Shield'), 'sk-breaker': txt('Breaker'), 'sk-fortify': txt('Fortify'), 'sk-double': txt('Double'), 'sk-help': txt('Ask help'), 'sk-view': txt('Map'),
   'cam-home': txt('Station'), 'cam-inside': txt('Inside'), 'cam-out': txt('Outside'), 'cam-target': txt('Last ask'), 'cam-built': txt('Built'), 'cam-aerie': txt('Aerie'), 'cam-mail': txt('Mail'), 'cam-full': txt('Full'), 'cam-help': txt('Menu'), homeAll: txt('Home'), boostAll: txt('Speed'), all: txt('All'),
   mePhoto: txt('Photo'), mePick: txt('Picture'), meNoPic: txt('Remove'), meShare: txt('Share'), meWing: txt('Wing'), meMerc: txt('Mercs') };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
@@ -411,7 +416,8 @@ function goPlace(p) {
   hint(txt(':teleport: Jump takes you to {place}', { place: longText(sysInfo(p.sys)) }), 3000);
 }
 function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
-const placeCard = createPlaceCard({ before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: createKept('lms.places', KEEPS ? localStorage : null), onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
+const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), flags = createFlags(ui, { kept: keptPlaces, here: hereSys });
+const placeCard = createPlaceCard({ onFlag: (p) => flags.open(p), before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: keptPlaces, onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
@@ -737,7 +743,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000); updateAim(now / 1000); overview.tick(now);
+      updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();
@@ -1399,7 +1405,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { flags, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

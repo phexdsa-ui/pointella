@@ -19,6 +19,7 @@
 // "exploration phase". meaning players can teleport anywhere as they like for free"): explore lets a
 // jump go to any system and costs nothing. The server says which in every start message.
 
+import { wakeMarks } from './marks.js';
 import { XP_MAX } from './levels.js';
 import { FIX, STEP, broken } from './repair.js';
 import { MERC, RANK_IDS, MERC_LOOKS } from './mercs.js';
@@ -109,7 +110,7 @@ export function installJump(g, gal, here, explore = false) {
 // back fresh from the seed; people bring their own bank along).
 export function systemRecord(g) {
   const s = g.save();
-  return { T: s.T, nextId: s.nextId, structs: s.structs, haulers: s.haulers, banks: s.banks, deposits: s.deposits.map((d) => [d.id, d.amt]), pirateAt: s.pirateAt };
+  return { T: s.T, nextId: s.nextId, structs: s.structs, haulers: s.haulers, banks: s.banks, deposits: s.deposits.map((d) => [d.id, d.amt]), pirateAt: s.pirateAt, marks: s.marks.filter((m) => m.kind === 'event') };
 }
 
 export function wakeSystem(g, rec) {
@@ -119,6 +120,7 @@ export function wakeSystem(g, rec) {
   s.structs = rec.structs ?? []; s.haulers = rec.haulers ?? []; if (rec.banks) s.banks = rec.banks;
   for (const d of s.deposits) if (amt.has(d.id)) d.amt = amt.get(d.id);
   if (rec.pirateAt !== undefined) s.pirateAt = Math.max(rec.pirateAt, rec.T + 90);   // no raid the moment it wakes (choice)
+  s.marks = wakeMarks(rec.marks, rec.T);   // what was planned here (marks.js)
   // seats waiting at home do not get piles of ships from the clock jumping ahead
   for (const p of s.players) p.nextShips += rec.T;
   g.load(s);

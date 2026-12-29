@@ -781,6 +781,7 @@ export function createView(canvas, g, opts = {}) {
     lap?.('chill');
     drawMarks(dt); drawFightMarks(); lap?.('marks');
     drawTarget();
+    view.flags?.(ctx, T);   // flags on the map (marks-view.js)
     drawAim();
     drawTpPreview();
     if (view.gl) gd.end();

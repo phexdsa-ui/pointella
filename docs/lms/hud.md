@@ -48,7 +48,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
 | **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
-| **Actions** | what you do: Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Actions** | what you do: Build, Teleport, Flag ([flags.md](flags.md)), Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
 | **Overview tab** | opens everything of yours that is running | `#ovTab` |
 | **Chat line** | opens the chat | `#chatBar` |
 

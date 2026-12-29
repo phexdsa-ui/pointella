@@ -3,6 +3,7 @@
 //
 //   overviewRows(g, me, { asks })   what is running now, no DOM: [{ title, icon, rows: [{ id, icon, text, left (s or null), key, act }] }]
 //        asks: [{ id, icon, text, left }]   the help asks on screen, newest first
+//        flags: the team's flags as rows (marks-view.js)
 //        act: { go: {x, y} } look there | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //   const ov = createOverview({ tab, panel, veil, rows, act })   rows(): the above; act(a): do it; ov.open / close / isOpen / tick(now)
 // A row's bar runs from the first time the page saw it: the rules keep no start time, so after a reload it starts again (choice).
@@ -13,9 +14,10 @@ import { ti, dotIcons } from '../../ui/icons.js';
 import { countdown, t as txt, lower, tn as txn } from '../../ui/text.js';
 
 
-export function overviewRows(g, me, { asks = [] } = {}) {
+export function overviewRows(g, me, { asks = [], flags = [] } = {}) {
   const p = g.P(me), out = [], add = (title, icon, rows) => { if (rows.length) out.push({ title, icon, rows }); };
   add(txt('Help asks'), 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, left: a.left, key: txt('Go'), act: { ask: a.id } })));
+  add(txt('Flags'), 'flag', flags);
   // your team's sites and next levels: the convoy's way there, or a ruin's repair
   add(txt('Building'), 'build', (g.structs ?? []).filter((s) => s.team === p.team && (!s.built || s.up)).map((s) => {
     const h = g.haulers.find((q) => q.kind === 'convoy' && q.to === s.id);

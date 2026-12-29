@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing flags test</title>
+<!--
+  Flags on the map (docs/lms/flags.md; Phex: "we need flags (positional marker) of different kinds"): the ring of kinds, the see-through
+  flag, planting, tapping one, an event's time, who sees what. The rules alone: server/test/flags.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, fire, keepStorage } from './test-touch.js';
+import { flagBox, eventLines, startsAt } from '../games/lms/marks-view.js';
+import { timeOfDay } from '../ui/text.js';
+
+const back = keepStorage(), t = createChecks(document.getElementById('out')), { check, section } = t;
+localStorage.removeItem('lms.places');
+let f, L, D, $;
+async function open(query, w = 412, h = 780) {
+  f?.remove(); f = document.createElement('iframe'); f.style.width = `${w}px`; f.style.height = `${h}px`; f.src = `../games/lms.html?test${query}`; document.body.append(f);
+  await until(() => f.contentWindow?.__lms?.g, 15000);
+  L = f.contentWindow.__lms; D = f.contentDocument; $ = (id) => D.getElementById(id);
+  f.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+}
+const disc = (id) => D.querySelector(`#flring [data-id="${id}"]`), ids = () => [...D.querySelectorAll('#flring [data-id]')].map((b) => b.dataset.id).join();
+const at = (o) => L.view.toScreen(o.x, o.y), hint = () => $('hintText').textContent;
+const cloth = async (m, on = 0) => { const s = at(m), b = flagBox(s.x, s.y, { on }); const x = (b.left + b.right) / 2, y = b.top + 24; fire(f.contentWindow, $('map'), 'pointerdown', x, y); fire(f.contentWindow, $('map'), 'pointerup', x, y); await wait(80); };
+const plant = async (kind) => { await tap($('sk-flag')); await wait(80); await tap(disc(kind)); await wait(80); };
+try {
+  section('the words');
+  const now = Date.UTC(2026, 11, 29, 12, 0), e = eventLines({ at: now + 760000 }, now);
+  check('an event says its time, UTC and the countdown', e.time[0] === timeOfDay(now + 760000) && e.line === '12:12 UTC, in 12:40', e.line);
+  check('…on another day the weekday too, and On now when it runs', startsAt(now + 2 * 864e5, now).length > 5 && eventLines({ at: now - 1 }, now).time[0] === 'On now');
+
+  section('in a battle');
+  await open(''); let g = L.g; const me = 0, P = g.P(me), mate = g.players.find((q) => q.team === P.team && q.id !== me), foe = g.players.find((q) => q.team !== P.team);
+  await tap($('sk-flag')); await wait(80);
+  check('the Flag key opens the kinds; no event in a battle', ids() === 'own,tp,defend,prime,close', ids());
+  await tap(disc('close')); check('Close shuts it', $('flring').hidden);
+  await plant('own');
+  check('a see-through flag, Plant it and Cancel under it', ids() === 'go,no' && L.flags.kind === 'own' && $('sk-flag').classList.contains('on'));
+  { const s = at(L.flags.spot), to = { x: s.x + 60, y: s.y + 50 }; await drag($('map'), s, to, { win: f.contentWindow }); await wait(60); const q = at(L.flags.spot); check('it goes with the finger', Math.hypot(q.x - to.x, q.y - to.y) < 4, `${q.x | 0},${q.y | 0}`); }
+  const spot = { ...L.flags.spot }; await tap(disc('go')); await wait(80);
+  check('your own flag stands there, and only on your phone', L.flags.list().length === 1 && Math.hypot(L.flags.list()[0].x - spot.x, L.flags.list()[0].y - spot.y) < 1 && !g.marks.length && L.flags.kind === null);
+  await cloth(spot); check('a tap on its cloth: fly there, take down, close', ids() === 'fly,down,close', ids());
+  await tap(disc('down')); check('Take down does', !L.flags.list().length && $('flring').hidden);
+
+  foe.x = P.x + 900; foe.y = P.y; await plant('prime'); check('a target needs an enemy under it', disc('go').disabled && /Not here/.test(disc('go').textContent));
+  L.view.cam.z = 0.17; await wait(60); { const s = at(foe); fire(f.contentWindow, $('map'), 'pointerdown', s.x, s.y); fire(f.contentWindow, $('map'), 'pointerup', s.x, s.y); } await wait(80);
+  check('put on one it can be planted', !disc('go').disabled); await tap(disc('go')); await wait(80);
+  check('the enemy is the primary target', g.marks[0]?.kind === 'prime' && g.marks[0].on.id === foe.id); foe.x += 200; await wait(200);
+  check('…and the flag goes with them', Math.abs(g.marks[0].x - foe.x) < 1);
+  const line = L.flags.list()[0]; check('its time races down', /^2:5\d$/.test(line.time[0]) && /^\.\d\d$/.test(line.time[1]), line.time.join(''));
+  g.unplant(me, g.marks[0].id); L.view.cam.z = 0.35;
+
+  g.plant(mate.id, 'tp', P.x + 200, P.y + 500); const m = g.marks[0]; await wait(120);
+  check('a teammate\'s flag shows, with its number and who has it', L.flags.list()[0].n === 1 && L.flags.list()[0].sub === 'free');
+  check('the chat says so', $('chat').textContent.includes('teleport here, place 1'));
+  await cloth(m); await tap(disc('claim')); await wait(80);
+  check('Take it: the place is yours', m.who === me && L.flags.list()[0].sub === 'You' && /Place 1 is yours/.test(hint()), hint());
+  check('not yours to take down', !disc('down')?.offsetParent || mate.bot);
+  await tap(disc('jump')); await wait(80); check('Teleport: the see-through station stands at the flag', L.view.tpPreview && Math.hypot(L.view.tpPreview.tx - m.x, L.view.tpPreview.ty - m.y) < 2);
+  $('sk-teleport').click(); await wait(50);
+  g.plant(foe.id, 'defend', foe.x, foe.y); check('another team\'s flags stay theirs', L.flags.list().length === 1);
+  await tap($('ovTab')); await wait(120); check('the Overview has them, with the way there', /Teleport place 1/.test($('overview').textContent)); L.flags.close(); await tap($('ovTab'));
+
+  section('in Chill');
+  await open('&chill&seed=4', 360, 640); g = L.g; await until(() => L.galView?.isOpen, 12000); $('cam-galaxy').click(); await until(() => !L.galView.isOpen, 6000); await wait(400);
+  await plant('event'); check('an event asks for its time', !$('flWhen').hidden && /Starts at/.test($('flWhen').textContent));
+  { const a = L.hudAudit(D); check('nothing lies on anything on a small phone', !a.overlap.length && !a.off.length, a.overlap.concat(a.off).join('; ')); }
+  const key = (row, d) => D.querySelector(`#flWhen [data-row=${row}] [data-d="${d}"]`), val = (row) => D.querySelector(`#flWhen [data-row=${row}] b`).textContent, was = val('time');
+  await tap(key('time', 1)); check('a quarter of an hour later', val('time') !== was); await tap(key('day', 1)); await tap(key('what', 1));
+  check('another day, another kind', val('day') !== 'Today' && /Monster Hunt/.test(val('what')), `${val('day')} ${val('what')}`); check('UTC and the countdown under it', /^\d\d:\d\d UTC, in \d/.test(D.querySelector('#flWhen small').textContent));
+  await tap(disc('go')); await wait(100); const ev = g.marks[0];
+  check('it stands, with its time', ev?.kind === 'event' && ev.what === 'monster' && timeOfDay(ev.at) === val('time') && $('flWhen').hidden, JSON.stringify(ev));
+  ev.at = Date.now() + 250; await until(() => /starts now/.test(hint()), 3000); check('when it starts, a word on the screen', /Monster Hunt starts now/.test(hint()), hint());
+  L.placeCard.open(L.view.cam.x + 100, L.view.cam.y + 100); await wait(80); const c = $('place').getBoundingClientRect(); check('the coordinates\' card has Flag, and fits', D.querySelector('#place [data-do=flag]').offsetParent && c.left >= 0 && c.right <= 360);
+  await tap(D.querySelector('#place [data-do=flag]')); await wait(80); check('…it opens the kinds right there, with Event', ids().startsWith('own,event,') && !$('place').offsetParent); await tap(disc('own')); await wait(80); await tap(disc('go')); await wait(80);
+  check('your own flag is a kept place: it stays in this system', JSON.parse(localStorage.getItem('lms.places') ?? '[]').length === 1 || L.flags.list().some((q) => q.kind === 'own'));
+} catch (e) { check(`the page ran through (${e.message})`, false); }
+f?.remove(); back(); t.done();
+</script>

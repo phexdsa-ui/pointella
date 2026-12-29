@@ -61,6 +61,19 @@ the menu, the guide and the chat). "Was" says what a control showed before: an e
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
 
+### Flags
+
+On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (Phex).
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `flag` | Flag | steel, soft, ink | the ring with all kinds |  |
+| `fl-own` | Mine | steel, mint, ink | only you see it |  |
+| `fl-event` | Event | steel, amber, ink | starts at a time |  |
+| `fl-tp` | Teleport here | sky, steel, ink | a numbered place |  |
+| `fl-prime` | Primary target | bad, amber, ink | all on this one |  |
+| `fl-defend` | Defend | dot, ink | hold this |  |
+
 ### Move round
 
 | Key | Icon | Colours | Used for | Was |

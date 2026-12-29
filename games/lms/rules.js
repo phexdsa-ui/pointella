@@ -47,6 +47,7 @@ import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
 import { seeded } from '../../src/core/rng.js';
+import { installMarks } from './marks.js';
 import { t as txt } from '../../ui/text.js';
 
 const WHY = Object.freeze({ attack: txt('not while under attack'), rocks: txt('too close to rocks'), ms: txt('too close to another mothership') });   // why no teleport; compared below
@@ -93,7 +94,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 40;   // 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 41;   // 41: flags on the map (marks.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -1039,6 +1040,12 @@ export function createGame(opts = {}) {
     return yes({ help: h });
   };
 
+  // flags on the map (marks.js, docs/lms/flags.md): g.plant, g.unplant, g.claim, g.marks
+  const marks = installMarks(g, { ev, yes, no, newId: () => nextId++, chill, clamp: (x, y) => {
+    if (rm) return g.rift.clamp(x, y);
+    const r = Math.hypot(x, y), k = r > R - 60 ? (R - 60) / r : 1; return { x: x * k, y: y * k };
+  } });
+
   // ---------- testers (docs/lms/testers.md) ----------
   // g.testDmg[pid]: a tester's damage modifier in a game of their own (Phex: "i would add a damage modifier"). Set
   // only by the page's Tester tab, never by the server, not saved: a game with people in it never has it.
@@ -1458,6 +1465,7 @@ export function createGame(opts = {}) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
     if (sys && ride(g.T)) beltMoved(true);
+    marks.tick();
     g.war?.step(dt);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
@@ -1551,6 +1559,7 @@ export function createGame(opts = {}) {
     ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
     ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
     ...(g.merc && { mercs: g.merc.save() }),
+    marks: marks.save(),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1572,6 +1581,7 @@ export function createGame(opts = {}) {
     s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
     if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
     if (g.merc) g.merc.load(s.mercs);
+    marks.load(s.marks);
     fleetById.clear(); for (const f of g.fleets) fleetById.set(f.id, f);   // a world that grew, ids from the save
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };

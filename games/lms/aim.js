@@ -133,6 +133,7 @@ export function createAim(ui) {
     ui.placeCard.close();
     if (ui.mode) ui.fightPage.close();
     if (ui.mode === 'build') { ui.openBuild(w); return; }
+    if (ui.mode === 'flag') { ui.flags.put(w); return; }
     if (ui.mode === 'teleport') { if (ui.g.rift) teleportAt(w); else tpPlace(w); return; }
     // the second tap on the blue circle, soon or late: its first disc (Phex: "2nd tap on the blue circle triggers the default")
     if (aimAt) {
@@ -153,6 +154,7 @@ export function createAim(ui) {
       return;
     }
     if (ui.fightPage.key) ui.fightPage.close();   // a touch elsewhere shuts a fight's ring, and does its own job
+    if (!ui.mode && ui.flags.tap(sx, sy)) return;
     if (!ui.mode && ui.fightTap(sx, sy)) return;
     // a shielded enemy mothership: ✸ comes up on it (see openBrk)
     const shielded = nearest(ui.g.players.filter((p) => ui.g.hostile(p.id, ui.ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / ui.view.cam.z));
@@ -218,7 +220,8 @@ export function createAim(ui) {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: ui.view.cam.x, cy: ui.view.cam.y, moved: false };
-    if (pts.size === 1 && ui.mode === 'teleport' && !ui.g.rift && !ui.g.over) {
+    if (pts.size === 1 && ui.flags.grab(e)) pan = null;
+    else if (pts.size === 1 && ui.mode === 'teleport' && !ui.g.rift && !ui.g.over) {
       const s = tpSpotNow(), p = s && ui.view.toScreen(s.x, s.y);   // a finger on the see-through station takes hold of it; elsewhere it moves the map
       if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < Math.max(TP_GRAB, 62 * ui.view.cam.z)) { tpDrag = { dx: p.x - e.clientX, dy: p.y - e.clientY, x: e.clientX, y: e.clientY, moved: false }; pan = null; }
     } else if (pts.size === 1 && ui.mode === 'teleport' && !ui.g.over) {
@@ -229,11 +232,12 @@ export function createAim(ui) {
       const p = pan; clearTimeout(placeHold);
       placeHold = setTimeout(() => { if (pan !== p || p.moved || ui.mode) return; p.moved = true; const w = ui.view.toWorld(p.x, p.y); ui.overview.close(); closeAim(); ui.closeRing(); ui.closeBrk(); ui.fightPage.close(); ui.planetOpen(-1); ui.placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
     } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; ui.view.tpPreview = null; }
-    if (pts.size === 2) { tpDrag = null; if (!$('bring').hidden) ui.foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: ui.view.cam.z }; pan = null; }
+    if (pts.size === 2) { tpDrag = null; ui.flags.drop(); if (!$('bring').hidden) ui.foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: ui.view.cam.z }; pan = null; }
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ui.flags.drag(e)) return;
     if (tpDrag) { tpDrag.moved ||= Math.hypot(e.clientX - tpDrag.x, e.clientY - tpDrag.y) > 6; if (tpDrag.moved) tpPlace(ui.view.toWorld(e.clientX + tpDrag.dx, e.clientY + tpDrag.dy)); return; }
     if (tpHold?.on) { tpPreview(ui.view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
     if (pinch && pts.size >= 2) {
@@ -249,6 +253,7 @@ export function createAim(ui) {
   const lift = (e) => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId); clearTimeout(placeHold);
+    if (ui.flags.drop()) { if (!pts.size) { pan = null; pinch = null; } return; }
     if (tpDrag) { tpDrag = null; if (!pts.size) { pan = null; pinch = null; } return; }
     if (tpHold) {
       const held = tpHold.on; clearTimeout(tpHold.timer); tpHold = null;
