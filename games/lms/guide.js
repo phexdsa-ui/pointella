@@ -23,7 +23,7 @@ import { drawMothership, drawShipHD, drawFlagship, drawRock, drawBonus, drawItem
 import { FLEETS, TEAM_FLEETS } from './fleets.js';
 import { FACTIONS, loadShipArt, shipArt } from './ship-art.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcons, iconText, BONUS_ICON } from './icons.js';
+import { dotIcons, iconText, BONUS_ICON } from '../../ui/icons.js';
 // the icon keys of the bonuses and orbs (docs/icons.md)
 const BONUS_IC = BONUS_ICON;   // icons.js: the same keys on the map
 

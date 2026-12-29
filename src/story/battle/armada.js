@@ -5,8 +5,8 @@
 // Ours is Terran and blue and always flies to the right (+x), theirs is Thorn and red and flies to the left: so everybody knows who is who.
 // Everything follows from the time. Ships are the battle map's light models, one drawing for all of a kind; nose +x, half their length 1.
 import * as THREE from 'three';
-import { loadPiece } from '../../../games/race/models.js';
-import { readShip } from '../../../games/lms/ship-art.js';
+import { loadPiece } from '../../ships/pieces.js';
+import { readLight as readShip } from '../../ships/light-mesh.js';
 import { PLANET, heavens, sun, world } from '../intro/space.js';
 import { createScenes } from './scenes.js';
 import { bake, clamp, createFlashes, createSparks, ease, hold, mix, SCALE, seeded, span } from '../intro/kit.js';

@@ -21,7 +21,7 @@
 // Units are the canvas's (CSS px). No state beyond caches of points.
 
 import { BRAND } from '../../ui/brand.js';
-import { drawIcon, SHAPES } from './icons.js';
+import { drawIcon, SHAPES } from '../../ui/icons.js';
 import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;

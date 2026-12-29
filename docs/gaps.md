@@ -244,7 +244,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
-- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
+- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
 - The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.

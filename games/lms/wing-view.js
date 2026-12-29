@@ -11,7 +11,7 @@
 // founder and stewards: name, tag and crest). Names come from people: they only ever go in as text.
 import { WING, CREST_COLOURS, CREST_SHAPES, crestFrom, crestBit, crestOk, wingName, wingTag, levelAt } from './wings.js';
 import { drawCrest, crestCanvas, crestColour } from './crest.js';
-import { dotIcons } from './icons.js';
+import { dotIcons } from '../../ui/icons.js';
 import { nameOf, portraitOf } from './commander.js';
 import { SCHEMES } from '../../src/chars/gear/gear.js';
 import { RES_COLOUR } from './eco-view.js';

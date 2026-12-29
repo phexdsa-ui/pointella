@@ -9,7 +9,7 @@
 import { fleetState } from './fleet-state.js';
 import { STRUCT, BUILD } from './build.js';
 import { MISSION_NAMES } from './mercs.js';
-import { ti, dotIcons } from './icons.js';
+import { ti, dotIcons } from '../../ui/icons.js';
 
 export const mmss = (s) => { const n = Math.max(0, Math.ceil(s)), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, two = (x) => String(x).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(n % 60)}` : `${m}:${two(n % 60)}`; };
 

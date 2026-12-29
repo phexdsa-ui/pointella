@@ -17,7 +17,7 @@ import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
 import { STRUCT, STRUCT_IDS, kOf } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
-import { ti, res } from './icons.js';
+import { ti, res } from '../../ui/icons.js';
 import { drawBuildModel, drawRimShip } from './looks.js';
 
 const C = BRAND.color;

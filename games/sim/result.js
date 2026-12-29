@@ -3,7 +3,7 @@
 //
 //   resultBoard({ rows, seconds, maths }) -> element      maths: which rules it was fought by (battle.js MATHS)
 //     rows: [{ name, color, you, won, survivors, retreated, lost }]   ships; the winner goes first, then who saved the most
-import { dotIcon } from '../lms/icons.js';
+import { dotIcon } from '../../ui/icons.js';
 const n3 = (n) => n.toLocaleString('en');
 export function resultBoard({ rows, seconds, maths = 'today' }) {
   const el = document.createElement('div'); el.className = 'rs';

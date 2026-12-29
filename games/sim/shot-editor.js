@@ -10,7 +10,7 @@
 //   e.list, e.draft                               the saved samples; the one on the table { kind, s, a, b }
 //   e.put(list)                                   other samples (tests)
 import { KINDS, SAVED, SECONDS, clean } from '../lms/shots.js';
-import { dotIcon } from '../lms/icons.js';
+import { dotIcon } from '../../ui/icons.js';
 import { discLabel } from '../lms/hud.js';
 import { createSlider } from './slider.js';
 import { added, readShots, shotsFile } from './shots-file.js';

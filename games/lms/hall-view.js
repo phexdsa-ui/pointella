@@ -23,7 +23,7 @@ import { drawMonster, drawTreasure } from './monsters.js';
 import { BRAND } from '../../ui/brand.js';
 import { drawStruct, ART_PAL } from './struct-art.js';
 import { crestCanvas } from './crest.js';
-import { dotIcons, ti } from './icons.js';
+import { dotIcons, ti } from '../../ui/icons.js';
 
 const TABS = ['open', 'preset', 'heart', 'frame', 'works', 'trophy', 'paint', 'sky'];
 const TAB_WORD = { open: 'OPEN', preset: 'START', heart: 'HEART', frame: 'FRAME', works: 'WORKS', trophy: 'TROPHY', paint: 'PAINT', sky: 'SKY' };

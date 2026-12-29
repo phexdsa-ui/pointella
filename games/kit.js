@@ -16,7 +16,7 @@
 //   kit.screen({ ... })                      the full-screen card between games
 
 import { BRAND } from '../ui/brand.js';
-import { canFull, fullKey } from './lms/fullscreen.js';
+import { canFull, fullKey } from '../ui/fullscreen.js';
 
 const FONT = new URL('../media/fonts/', import.meta.url);
 const C = BRAND.color; // the brand's night, ink and discs (docs/brand.md); the gradient stays the games' own

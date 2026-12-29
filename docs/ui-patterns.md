@@ -42,7 +42,7 @@ corner 56 px, beside the frame and the minimap 34 px, the fleets 48 px, the flee
 Anything you tap in the HUD is at least 30 px (the HUD test checks it).
 
 - **Icon:** a dot icon, not a text glyph: `dotIcon(button, 'home')`
-  (`games/lms/icons.js`). Write the glyph in the markup (`⌂`) so the page reads
+  (`ui/icons.js`). Write the glyph in the markup (`⌂`) so the page reads
   before the module runs; `dotIcon` replaces it. Calling `dotIcon` again with
   the same key does nothing, so an update loop may call it every frame.
 - **States are classes and attributes, never inline colours:** `.on` (lit, the
@@ -193,7 +193,7 @@ all work. First used in the [Interior designer](interior-designer.md). The look 
 ### 9. Full screen
 
 A standard feature of every page (Phex 2026-12-27: "full screen should be a standard feature for all views. web sites not being able going
-fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
+fullscreen are annoying"). `ui/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
 our apps (full screen already) or where the browser has none. Where it sits (**choices**):
 
 - A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too. It looks whether one is there first: right after a new build an old page can run the file twice ([fresh-files.md](fresh-files.md)), and Phex saw two keys.

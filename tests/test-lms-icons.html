@@ -8,7 +8,7 @@
   colorless and simple. we need a global list of all", "game only. but it
   needs also icons in texts, tabs, ... to be consistant", "resources got a
   color + icon. that should also match all texts"):
-    - every key of docs/icons.md is in games/lms/icons.js and draws, in two
+    - every key of docs/icons.md is in ui/icons.js and draws, in two
       colours or more
     - no emoji or glyph left in the game's HUD, menu tabs, How to play, Help,
       the guide, the chat and the hint
@@ -27,7 +27,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
-import { SHAPES, dotIcon, drawIcon, ti, res, iconText, __icons, frameOf } from '../games/lms/icons.js';
+import { SHAPES, dotIcon, drawIcon, ti, res, iconText, __icons, frameOf } from '../ui/icons.js';
 import { buildPills } from '../games/lms/build-view.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -182,7 +182,7 @@ try {
     const texts = [], drawn = [];
     const ctxP = w2.CanvasRenderingContext2D.prototype, ft = ctxP.fillText;
     ctxP.fillText = function (tx, ...a) { if (this.canvas.id === 'map') texts.push(String(tx)); return ft.call(this, tx, ...a); };
-    const icons = await import('../games/lms/icons.js');
+    const icons = await import('../ui/icons.js');
     const g2 = L2.g, me2 = g2.P(L2.ME), cam = L2.view.cam;
     const gem = g2.bonuses.find((b) => !b.loose && b.active), orb = g2.bonuses.find((b) => b.loose && b.active);
     const look = async (x, y) => { cam.x = x; cam.y = y; cam.z = 0.5; await wait(400); };

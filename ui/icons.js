@@ -22,7 +22,7 @@
 //
 // One loop draws every icon on the page at 15 frames a second, and skips the
 // ones that are hidden. A disabled or .used button draws its icon dim.
-import { BRAND } from '../../ui/brand.js';
+import { BRAND } from './brand.js';
 
 const TAU = Math.PI * 2;
 const B = BRAND.color;

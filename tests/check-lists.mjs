@@ -423,11 +423,21 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   check('every page written in parts has `parts` in tests.js', !lost.length, lost.join('\n'));
 }
 
+// ---- shared code reaches into no game (CLAUDE.md, "File layout"): the old ones that still do, by file. This list only gets shorter ----
+{
+  const OLD = { 'src/chars/gear/pieces.js': ['crest', 'wings'], 'src/chars/gear/portraits.mjs': ['commander'], 'src/chars/voices/lines.js': ['opening-lines', 'words'], 'src/chars/voices/render.mjs': ['rules'], 'src/chars/voices/visemes.mjs': ['rules'], 'src/station/view.js': ['galaxy'] };
+  const code = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'src', 'ui'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => /\.m?js$/.test(f) && !f.includes('/models/') && existsSync(join(ROOT, f)));
+  const seen = code.flatMap((f) => [...readFileSync(join(ROOT, f), 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"`][./]+\/games\/(?:[\w-]+\/)*([\w-]+)\.js/g)].map((m) => [f, m[1]]));
+  const bad = seen.filter(([f, n]) => !OLD[f]?.includes(n)).map((x) => x.join(' loads ')), gone = Object.entries(OLD).flatMap(([f, l]) => l.filter((n) => !seen.some(([a, b]) => a === f && b === n)).map((n) => `${f}: ${n}`));
+  check('src/ and ui/ load nothing out of a game, but for the old ones listed here', code.length > 100 && !bad.length, bad.join('\n'));
+  check('and that list names only what is still there', !gone.length, gone.join('\n'));
+}
+
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
 {
   const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
   const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
-  check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in games/lms/fullscreen.js)', !bad.length, bad.join(', '));
+  check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in ui/fullscreen.js)', !bad.length, bad.join(', '));
 }
 
 // ---- the checks catch what broke the start page (2026-12-14) ----
