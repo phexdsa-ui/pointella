@@ -38,7 +38,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The tools' apps ([game-apps.md](game-apps.md#the-tools)): not tried on a phone: Save into the downloads and Open again, Copy and Paste, the back key from a
   system to the galaxy, how smoothly they run. Confirm the choices: which eight, names, icons, people and ships one at a time. The Battle app still has no Save
-  to a file. The release `res` holds about 740 of the 1,000 files GitHub allows with them.
+  to a file.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
@@ -276,7 +276,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update.
 - Pages and scripts as a set ([resources.md](resources.md)): an update without an install works on Phex's
   phone (2026-12-22, 953 to 954). Not yet seen on a phone: the way back when a set does not start.
-- The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
+- The releases `res`, `res-2` and so on keep every version of every big file; `res` is full (1000 files), four in all are planned for. Not tried on a phone: a download from `res-2`.
 - Living dice at rest (plain numbers after landing, PR for Phex's tower
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),

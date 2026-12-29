@@ -159,7 +159,7 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - Big files (models, music) are not in the APKs: `android/tools/res-bundles.mjs`
   names them, the app downloads each once by its hash, the site loads them with
   `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
-  the release `res`.
+  the release `res` or the ones after it (`res-2` ...: GitHub allows 1000 files in each).
 - The mini-games' and tools' apps (`android/games`, [docs/game-apps.md](docs/game-apps.md)): a page that loads a new kind of file by a name built at run
   time gets it in `android/tools/game-apps.mjs`; imports, style sheets and fonts are found by themselves.
 - All our apps share their big files through Pointella Assets when it is installed (`android/store`, [docs/assets-app.md](docs/assets-app.md)): a big file
