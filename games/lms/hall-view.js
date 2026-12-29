@@ -24,21 +24,20 @@ import { BRAND } from '../../ui/brand.js';
 import { drawStruct, ART_PAL } from './struct-art.js';
 import { crestCanvas } from './crest.js';
 import { dotIcons, ti } from '../../ui/icons.js';
+import { short, span } from '../../ui/text.js';
+import { createWindow } from '../../ui/window.js';
 
 const TABS = ['open', 'preset', 'heart', 'frame', 'works', 'trophy', 'paint', 'sky'];
 const TAB_WORD = { open: 'OPEN', preset: 'START', heart: 'HEART', frame: 'FRAME', works: 'WORKS', trophy: 'TROPHY', paint: 'PAINT', sky: 'SKY' };
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const LEVEL_OF_TIER = [1, 1, 3, 6, 9];
 const css = (k) => `rgb(${(ART_PAL[k] ?? [110, 118, 140]).join(',')})`;
-const hrs = (s) => (s >= 3600 ? `${Math.round(s / 360) / 10}h` : `${Math.round(s / 60)}m`);
-const kOre = (n) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : `${n}`);
 
 const presets = new Map();
 const presetModel = (id) => presets.get(id) ?? presets.set(id, hallModel({ ...PRESETS[id], trophies: [] }, { tier: 2, members: 6, on: 6 })).get(id);
 
 export function createHallView({ before, onBuild = () => ({ ok: true }), wing = () => null, onHangar = () => {}, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'hall'; el.hidden = true;
-  el.innerHTML = `<div class="hl-view">
+  const win = createWindow({ id: 'hall', before, doc, say: '.hl-why', tabs: '.hl-tabs', html: `<div class="hl-view">
     <canvas class="hl-art" title="Drag to turn it"></canvas>
     <div class="hl-top"><span class="hl-crest"></span><b class="hl-name"></b><span class="hl-tier"></span></div>
     <div class="hl-tiers" hidden>${[1, 2, 3, 4].map((t) => `<button class="pt-key" data-tier="${t}" title="See it as tier ${ROMAN[t]}" aria-label="Tier ${ROMAN[t]}">${ROMAN[t]}</button>`).join('')}</div>
@@ -49,17 +48,14 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     <nav class="pt-tabs hl-tabs" role="tablist">${TABS.map((t) => `<button class="pt-tab" role="tab" data-tab="${t}">${TAB_WORD[t]}${t === 'open' ? '<b></b>' : ''}</button>`).join('')}</nav>
     <div class="hl-pane"><div class="hl-placed" hidden></div><div class="hl-opts"></div><div class="hl-sws"></div></div>
     <p class="hl-why" aria-live="polite"></p>
-  </div>`;
-  before.parentNode.insertBefore(el, before);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  dotIcons(el);
+  </div>` });
+  const { el, $ } = win;
 
   let open = false, tab = 'preset', recipe = null, built = null, tier = 1, level = 1, earned = [], preview = false, undo = [], seed = 1, model = null, why = '';
   let yaw = 0.6, pitch = 0.42, drag = null, spin = 0;
   let owned = [], treasures = {}, onAnalyse = null, onTake = () => {}, speed = 1, job = null, reveal = null, waiting = false;
   const limits = () => ({ tier, level, earned, owned });
-  const say = (s) => { why = s; $('.hl-why').textContent = s; };
+  const say = (s) => { why = s; win.say(s); };
 
   // ---------- changing the recipe (every change can be undone) ----------
   function set(next, keepWhy = false) {
@@ -83,7 +79,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     tier = Number(b.dataset.tier); level = LEVEL_OF_TIER[tier]; model = null;
     recipe = cleanRecipe(recipe, limits()); fill();
   });
-  for (const b of el.querySelectorAll('.hl-tabs .pt-tab')) b.addEventListener('click', () => show(b.dataset.tab));
+  win.onTab(show);
 
   // ---------- turning it by drag ----------
   const art = $('.hl-art');
@@ -98,7 +94,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     const b = doc.createElement('button'); b.className = `hl-opt${on ? ' on' : ''}${lock ? ' locked' : ''}`; b.dataset.key = key; b.title = title; b.setAttribute('aria-label', title);
     const cv = doc.createElement('canvas'); b.append(cv);
     if (lock) b.insertAdjacentHTML('beforeend', `<span class="lab lock">LV ${lock}</span>`);
-    else if (cost != null) b.insertAdjacentHTML('beforeend', `<span class="lab">${ti('ore')}${kOre(cost)}</span>`);
+    else if (cost != null) b.insertAdjacentHTML('beforeend', `<span class="lab">${ti('ore')}${short(cost)}</span>`);
     if (count != null) b.insertAdjacentHTML('beforeend', `<span class="cnt">${count}</span>`);
     b.addEventListener('click', () => { if (lock) { say(`Your Wing needs level ${lock}`); return; } onTap(); });
     tiles.push({ cv, model: kind === 'preset' ? presetModel(key) : pieceModel(kind, key, recipe), zoom: kind === 'preset' ? 1.2 : kind === 'frame' ? 0.8 : 1.35, live: kind === 'light' });
@@ -165,13 +161,13 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     $('.hl-tier').innerHTML = `<span class="k">${ROMAN[tier]}</span>${ti('people')}${w?.members ?? 8}`;
     $('.hl-tiers').hidden = !preview;
     for (const b of el.querySelectorAll('.hl-tiers .pt-key')) b.classList.toggle('main', Number(b.dataset.tier) === tier);
-    for (const b of el.querySelectorAll('.hl-tabs .pt-tab')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    win.mark(tab);
     const nTr = Object.values(treasures).reduce((a, n) => a + n, 0), ot = el.querySelector('.hl-tabs [data-tab="open"]');
     ot.hidden = !onAnalyse; ot.querySelector('b').textContent = nTr ? `${nTr}` : '';
     $('.hl-undo').disabled = !undo.length;
     const same = built && packRecipe(built) === packRecipe(recipe), c = costOf(built, recipe);
     $('.hl-build').disabled = !!same;
-    $('.hl-cost').innerHTML = same ? ti('ok') : c.ore ? `${ti('ore')}${kOre(c.ore)} ${ti('time')}${hrs(c.s)}` : ti('ok');
+    $('.hl-cost').innerHTML = same ? ti('ok') : c.ore ? `${ti('ore')}${short(c.ore)} ${ti('time')}${span(c.s, { tight: true })}` : ti('ok');
     dotIcons(el);
     fillPane();
   }

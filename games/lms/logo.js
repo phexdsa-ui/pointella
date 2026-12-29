@@ -15,6 +15,7 @@
 // readyLogo(): makes the film's pictures ahead, so playLogo starts without a hitch.
 import { TEAMS } from './rules.js';
 import { seeded } from '../../src/core/rng.js';
+import { hex as rgb } from '../../src/core/paint2d.js';
 
 export const END = 5.9;           // seconds: from here on the picture stands still
 export const HIT = 1.5;           // the clash
@@ -28,7 +29,6 @@ const CORNER = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const ss = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const mix = (a, b, k) => a + (b - a) * k;
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const tint = (h, to, k) => { const a = rgb(h), b = rgb(to); return `rgb(${a.map((v, i) => Math.round(mix(v, b[i], k))).join(',')})`; };
 const rgba = (h, a) => `rgba(${rgb(h).join(',')},${a})`;
 const flick = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };

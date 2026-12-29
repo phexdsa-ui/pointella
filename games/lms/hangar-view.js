@@ -20,6 +20,7 @@ import { drawStruct } from './struct-art.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, ti } from '../../ui/icons.js';
 import { createCommanderView } from './commander-view.js';
+import { createWindow } from '../../ui/window.js';
 
 const C = BRAND.color;
 const LOOK_TABS = ['mothership', 'flagship', 'fleet', 'wing'];
@@ -28,8 +29,7 @@ const css = (k) => `rgb(${(DECO_RGB[k] ?? [143, 186, 255]).join(',')})`;
 
 export function createHangarView({ before, team = () => C['mood-mint'], onChange = () => {}, onWear = () => {}, onBuy = () => {}, commander = null, ships = null, doc = document }) {
   const TABS = commander ? [...LOOK_TABS, 'commander'] : LOOK_TABS;
-  const el = doc.createElement('div'); el.id = 'hangar'; el.hidden = true;
-  el.innerHTML = `<div class="hg-view"><canvas class="hg-art"></canvas>
+  const win = createWindow({ id: 'hangar', before, doc, say: '.hg-why', tabs: '.hg-tabs', html: `<div class="hg-view"><canvas class="hg-art"></canvas>
     <div class="hg-top"><i class="ti" data-ic="treasure"></i><b class="hg-dust"></b></div>
     <div class="hg-keys"><button class="pt-key hg-close" data-ic="back" title="Back" aria-label="Back"></button></div></div>
   <div class="hg-side pt-panel">
@@ -37,16 +37,13 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     <div class="hg-ships" role="radiogroup" aria-label="Your ships"></div>
     <div class="hg-grid"></div>
     <p class="hg-why" aria-live="polite"></p>
-  </div>`;
-  before.parentNode.insertBefore(el, before);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
+  </div>` });
+  const { el, $, say } = win;
   const cmd = commander ? createCommanderView({ view: $('.hg-view'), keys: $('.hg-keys'), side: $('.hg-side'), before: $('.hg-why'), say: (x) => say(x), doc, ...commander, shop: {
     owns: (g) => (g === 'banner' ? !!commander.crest?.() : ownsGear(col, g)), dust: () => col.dust,
     buy(g) { const r = buyLoot(col, `gear-${g}`); if (r.ok) { onBuy(`gear-${g}`); onChange(col); head(); } return r.ok; } } }) : null;
   dotIcons(el);
   let open = false, tab = 'mothership', col = null, armed = null, raf = 0;
-  const say = (s) => { $('.hg-why').textContent = s; };
 
   function tap(id) {
     const L = LOOT[id];
@@ -117,7 +114,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
       else { g.fillStyle = tc; g.beginPath(); g.arc(x, y, s * 0.45, 0, Math.PI * 2); g.fill(); } }
   }
   const loop = (now) => { tick(now / 1000); if (open) drawShips(now / 1000); raf = open ? requestAnimationFrame(loop) : 0; };
-  for (const b of el.querySelectorAll('.hg-tabs .pt-tab')) b.addEventListener('click', () => show(b.dataset.tab));
+  win.onTab(show);
   $('.hg-close').addEventListener('click', () => api.close());
   function show(t) { tab = TABS.includes(t) ? t : 'mothership'; armed = null; say(''); fill(); }
 

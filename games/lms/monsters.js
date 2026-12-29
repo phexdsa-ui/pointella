@@ -13,17 +13,13 @@
 import { BRAND } from '../../ui/brand.js';
 import { drawBeast } from './looks.js';
 import { BEASTS } from '../../src/beasts/beasts.js';
+import { fib, H, hex, rgba, TAU } from '../../src/core/paint2d.js';
 
-const TAU = Math.PI * 2;
 const B = BRAND.color;
 const C = { night: B['night-900'], rim: '#2a3d6b', ink: '#eaf0ff', mute: '#9fb0d4', dot: B.dot, soft: B['dot-soft'],
   rose: B['mood-rose'], coral: B['mood-coral'], amber: B['mood-amber'], mint: B['mood-mint'], sky: B['mood-sky'], peri: B['mood-peri'], lilac: B['mood-lilac'], bad: B.bad };
-const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const mix = (a, b, k) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
-const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const W = [255, 255, 255];
-const fib = (n) => { const o = []; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; o.push([Math.cos(a) * r, y, Math.sin(a) * r]); } return o; };
 const rotY = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
 const L = [-0.55, -0.6, 0.58].map((v, _, a) => v / Math.hypot(...a));
 const dot = (g, x, y, r, c, a = 1) => { g.fillStyle = rgba(c, a); g.beginPath(); g.arc(x, y, Math.max(0.4, r), 0, TAU); g.fill(); };

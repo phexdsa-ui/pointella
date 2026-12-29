@@ -29,6 +29,7 @@ import { hallModel } from './hall-art.js';
 import { PRESETS } from './hall.js';
 import { drawIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
+import { span } from '../../ui/text.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, MINT = TEAMS[0].color, ROSE = TEAMS[1].color;
 const min = Math.min, cos = Math.cos, sin = Math.sin;
@@ -36,7 +37,6 @@ const chapter = (id, name, icon, items) => ({ id, name, icon, items });
 const from = (id) => GUIDE.find((x) => x.id === id).items;   // the pages that show one kind of thing each (guide.js)
 const only = (id, ...ids) => from(id).filter((x) => ids.includes(x.id));
 const cost = (c) => Object.entries(c).map(([k, n]) => `${n} ${k}`).join(', ');
-const hours = (s) => (s >= 3600 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
 
 // ---------- pictures ----------
 const dots = (g, x, y, r, col, n, size = 1.6, spin = 0, a = 1) => { g.fillStyle = col; g.globalAlpha = a; for (let i = 0; i < n; i++) { const q = i / n * TAU + spin; g.beginPath(); g.arc(x + cos(q) * r, y + sin(q) * r, size, 0, 7); g.fill(); } g.globalAlpha = 1; };
@@ -183,7 +183,7 @@ const chill = [
     { id: 'walls', name: 'Three walls to the middle', draw: model('anchor'), about: 'They stop nobody while we explore. You can open them already, and what your team opens stays open.',
       steps: [['st-anchor', `The ion veil, across your island: build a veil anchor in a gate system (${cost(S.anchor.cost)}).`], ['warden', 'The Warden line, on the way out: beat the Warden in a gate system. Every team that fought it may pass.'], ['st-gateway', 'The gravity rift, round the core: repair an ancient gate.']] },
   ]),
-  chapter('ruins', 'Ruins', 'ruin', ['gateway', 'forge', 'beacon', 'bastion'].map((k) => ({ id: k, name: `:st-${k}: ${S[k].name}`, draw: model(k, { fix: 0.6 }), about: `${S[k].about[0].toUpperCase()}${S[k].about.slice(1)}.`, steps: [['repair', `${cost(S[k].cost)}, in the core, with :build: on the ruin.`], ['time', `It takes ${hours(S[k].fix)}. Guard it.`]] }))),
+  chapter('ruins', 'Ruins', 'ruin', ['gateway', 'forge', 'beacon', 'bastion'].map((k) => ({ id: k, name: `:st-${k}: ${S[k].name}`, draw: model(k, { fix: 0.6 }), about: `${S[k].about[0].toUpperCase()}${S[k].about.slice(1)}.`, steps: [['repair', `${cost(S[k].cost)}, in the core, with :build: on the ruin.`], ['time', `It takes ${span(S[k].fix)}. Guard it.`]] }))),
   chapter('wings', 'Wings', 'wing', [
     { id: 'wing', name: 'Fly in a Wing', draw: discs(['wing', 'chat', 'hall']), about: 'A Wing is your clan: up to 30 people of one colour, with a name, a tag, a crest and a chat of its own.',
       steps: [['me', 'Tap :wing: at the bottom to found one or join one.'], ['count', 'Finding systems, building, prizes and beaten guards raise its level.']] },

@@ -72,6 +72,10 @@ has no zoom function") keeps what is between them in its place, so a pinch on th
 like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
 `view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. The System designer uses it; the fights still have their own, which also follow fleets.
 
+What the fingers mean is `mapFingers(canvas, to)` in `src/engine/map-fingers.js`: it only tells (pan, zoom, twist, tilt, orbit, glide, tap,
+double tap), the camera is the page's own. The 3D fights use it with `games/lms/fight-camera.js`, which also makes the shots, follows a
+fleet and flies to the end; `createMapView` uses it for the studio's maps. A page with a map in 3D takes one of the two.
+
 ## Light
 
 `light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
@@ -159,6 +163,13 @@ built by code and the story scenes. Its numbers never change: saved galaxies and
 (`tests/test-rng.html`). `createRng(seed)` gives the same numbers with ranges, picks and forks. Four older places count
 differently and stay as they are, because what they make would change: `games/lms/mercs.js`, `games/lms/hall.js`,
 `games/head-shapes.js` and `src/story/intro/kit.js`.
+
+## Dots on a flat canvas
+
+`src/core/paint2d.js` has what everything drawn as dots needs: colours (`hex`, `mix`, `rgba`), `dotP`, `dot`, `glow`, points on a ball
+(`fib`) and `H`, a rough number that is always the same for the same dot. The map's worlds, monsters, buildings and signs use it; a new
+sign (a flag, a formation) starts from it instead of its own copy. Monsters keep their own `mix`, `dot` and `glow`: they round and
+hold a smallest size.
 
 ## Which pages are on it
 

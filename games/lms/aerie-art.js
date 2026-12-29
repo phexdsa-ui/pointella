@@ -13,9 +13,8 @@
 import { dotBuilder as B, addModels, structModel, drawStruct } from './struct-art.js';
 import { TEAMS } from './rules.js';
 import { drawPlace } from './looks.js';
+import { dotP, H, TAU, hex as hexRgb } from '../../src/core/paint2d.js';
 
-const TAU = Math.PI * 2;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const AERIE_MODEL = 'aerie';
 export const AERIE_DIR = 2.2;   // in 3D it stands still (choice), its pier to the lower right, where the map writes MERC DOCK
 
@@ -54,8 +53,6 @@ function aerie() {
 }
 addModels({ [AERIE_MODEL]: aerie });
 
-const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 
 export function drawAerie(g, game, { S, z, t, W, H: Ht }) {
   const st = game.station; if (!st) return;

@@ -5,6 +5,40 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
+## 2026-12-29, PR 648
+
+Since the release of 28 December, late in the evening (PR 618). New rules (39): running matches end, and everybody **reloads
+the page once** or takes the app's update.
+
+**Last Man Standing**
+
+- **Inside your mothership.** Tap Inside while your mothership is in the middle of the screen, and you are in its rooms, with
+  the crew aboard. Furnish them as you like; the game goes on behind them (PRs 608, 622, 628).
+- **Your ship has levels**, 1 to 15. Mining, building, monsters, pirates, new systems and battle zones in Chill bring points, and
+  the level opens rooms, chairs and docked ships. It stands on the corner of your picture (PR 608).
+- **Real worlds out of dots.** Suns, planets, moons, belts and the comet are on the game's own map now (PR 613).
+- **Fleets by size**: 40 Darts, 20 Lances or 10 Wards, each worth what a fleet of that type was before. A side's fire goes to
+  all enemy fleets, split by the hit points they have left, so Darts no longer die out first in big battles. Darts got stronger
+  on top: attack 1.2 and hit points 4 for every two of them (PRs 631, 639).
+- **Every button has its place.** What you do is at the lower left, your fleets are at the right edge, where you go is at the
+  bottom right. Two keys, the Compass, stay at the same spot in every view (PRs 621, 623, 628, 629, 634).
+- **A tap on the map with fleets picked opens a ring**: move, attack, mine or go home, or teleport with a station you drag to its
+  place first (PR 624).
+- **The Overview** at the left edge shows everything that runs. A tap on your picture opens one window with you, your ship,
+  outfit, friends and settings (PR 624).
+- **Speed or Retreat right beside each fleet**, its flagship on its button, and its number as dots (PR 629).
+- **The chat is a panel** at the left edge, and there are **group chats** with friends and people of your Wing (PRs 624, 625).
+- **Chat in your language**: Translate, at the bottom of the chat's side, shows what others write in the language of your phone. A small
+  key brings back the words as they were written (PRs 626, 627).
+- **The galaxy map no longer flickers**, and each tap goes one step closer: a region, its sector, then the system
+  (PRs 630, 633, 635, 642).
+- **An address to write to**, phex.dsa@gmail.com, in the texts about your data (PR 636).
+- In the opening film no ship flies into a monster, and Spike and Nyx stay up until they are knocked out (PRs 619, 638).
+
+**On the site** (it follows `main`, no release needed)
+
+- The tools take back, keep, copy, save and open all in the same way. The Monsters, Buildings and Ships pages work alike (PRs 645, 646).
+
 ## 2026-12-28, PR 610
 
 Since the release earlier the same evening (PR 602). Same rules and same messages: running matches go on, nobody has to reload.

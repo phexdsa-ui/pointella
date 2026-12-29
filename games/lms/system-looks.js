@@ -1,6 +1,7 @@
 // What the bodies of a star system look like, for the game's map (stars.js, world-gl.js) and the System designer (system-space.js),
 // so both show the same worlds. The drawing itself: src/engine/worlds.js. No DOM, no three.js.
 import { KINDS } from '../../src/engine/worlds.js';
+import { H } from '../../src/core/paint2d.js';
 
 // what a belt is made of: a and b its two colours, haze the glow of its dust, n the number of its shape and light in ROCK, more: how many
 // rocks and how much dust against stone. A comet has two tails (gas straight from the star, dust that stays behind) of so much strength
@@ -17,7 +18,6 @@ export const COMET_LOOK = {
 export const WORLD = { mint: ['earth', [0.16, 0.42, 0.24]], sky: ['ice', [0.42, 0.68, 0.86]], coral: ['lava', [0.76, 0.37, 0.22]], amber: ['rust', [0.85, 0.64, 0.38]], peri: ['giant', [0.32, 0.4, 0.86]], lilac: ['giant', [0.66, 0.5, 0.82]], rose: ['rust', [0.7, 0.42, 0.42]], ink: ['rock', [0.6, 0.62, 0.66]] };
 export const SUNS = { yellow: [1, 0.8, 0.5], red: [1, 0.42, 0.22], blue: [0.58, 0.75, 1], twin: [1, 0.84, 0.6], pulsar: [0.78, 0.84, 1], hole: [1, 0.62, 0.32] };
 export const starKind = (kind) => (kind === 'pulsar' || kind === 'hole' ? KINDS[kind] : KINDS.sun);
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 // the number a world's surface comes from. n: the planet's place from the star, 1 the nearest; r, d: its size and a moon's distance in the game's units at REF_R
 export const planetSeed = (n, r) => 1 + H((48 + n) * 3.1 + Math.round(r)) * 3, moonSeed = (d) => 0.5 + H(Math.round(d));
 export const HOLE_SIZE = 0.7;   // a hole is drawn smaller than its place, to leave room for its disc
