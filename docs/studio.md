@@ -13,7 +13,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 | --- | --- |
 | Toolbar at the left | Nine tools, the same for every piece: Pick (V), Move (G), Turn (R), Size (S), Paint (P), Add (A), Double (D), Remove (Del), Story (T) |
 | World | Every kind of piece; the open one unfolds into its places and things. Coral or amber: something to look at. Lilac: new from Claude, nobody looked yet |
-| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside |
+| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix |
 | Preview | The tool itself, live. A tap takes a thing, a drag does what the tool in hand says, beside the thing it turns the view. Under it: turn round, from above, the whole |
 | Values | Place, turn, size, level and colour of what is picked, its story, and what the check finds. A room or the whole ship has colours and a story too |
 | Shelf | Comes with Add: pictures by kind, tap or drag one in |
@@ -24,7 +24,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 - Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
 - The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
 
-**Moved in: the station and the galaxy.** Star system, ship, character, face, scene and battle open in the preview too, with their own keys for now;
+**Moved in: the station, the galaxy and the star system.** Ship, character, face, scene and battle open in the preview too, with their own keys for now;
 the toolbars rest and Claude is not told about them. They move in one after the other.
 
 ## The galaxy in it
@@ -45,6 +45,25 @@ The [Galaxy designer](galaxy-designer.md) with the same nine tools. The world ha
 - Lilac marks what Claude changed until somebody picks it, a lane at both its ends.
 - Claude writes ideas in words, by the systems' names, and `check-galaxy.mjs --take` puts them into the piece or a mock-up.
 - A mock-up or a change that grew from another of the eight galaxies is refused, with a sentence that says so.
+
+## A star system in it
+
+The [System designer](system-designer.md) with the same nine tools. The world has the star, the planets with their moons and what sits on them, the belts, the
+comet and what lies in the open.
+
+| Tool | |
+| --- | --- |
+| Move | a planet onto another way round, a thing onto a planet, a moon, a belt, the comet |
+| Turn | a planet, a moon or a thing goes round on the way it has; the comet's way and a loose belt's lean turn |
+| Size | the star, a planet, a moon, the comet; a belt gets wider |
+| Paint | the brush is a list: a world, a star, what a belt or the comet is made of, a thing. It says so when it does not fit |
+| Double, Remove | a planet with its moons gets the nearest free way. The star, the main belt and the comet stay |
+
+- **System** over the picture takes a name or a number. **Galaxy** goes to where the system lies, **Inside** there comes back.
+- **Fix** moves what is picked to the nearest free place, when the check knows one. **Time** stands still, or runs 60 or 600 times as fast.
+- The arrow keys move what is picked, as in the tool itself. The rest of its form (gaps, lean, tail, a round's minutes) are values at the right.
+- A file from another system is refused when it comes from Claude; Open takes it and goes there.
+- `tools/studio/check-system.mjs` prints the check for Claude, `--brief` the rules and the form.
 
 ## On the PC
 
@@ -71,11 +90,11 @@ On the site there is no console: the panel says how to start one, and has Copy a
 | --- | --- |
 | `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
 | `games/studio/bridge.js` | Its line to the program |
-| `games/studio/interior.js`, `galaxy.js` | How the station and the galaxy moved in |
+| `games/studio/interior.js`, `galaxy.js`, `system.js` | How the station, the galaxy and the star system moved in |
 | `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
 | `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
 
-`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html` the galaxy in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html` and `tests/test-studio-system.html` those two in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
 `tests/test-viewers-tools.html` that nothing overlaps.
 
 ## How a tool moves in

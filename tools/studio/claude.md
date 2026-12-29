@@ -10,6 +10,8 @@ the human touch.
   shows them side by side to pick from. Do not change the piece until one is picked. For a small, clear change make it straight away.
 - Check what you made and mend what is wrong before you say it is there. A station's rooms: `node tools/station/check.mjs .studio/piece.json`
   (`--things` lists what can stand in a room). A galaxy: `node tools/studio/check-galaxy.mjs <file>`.
+- A star system's file is the whole system. `node tools/studio/check-system.mjs .studio/piece.json` checks it; `--brief` adds the rules, the limits and all
+  that can stand in one. Keep the ids of what stays.
 - A galaxy's file holds only what was changed, by numbers. Do not write those by hand: `node tools/studio/check-galaxy.mjs .studio/piece.json --brief
   [region]` shows the systems by name and how an idea is written; put your ideas in a file under `.studio/`, then `--take <that file>` puts them
   into the piece, or `--take <that file> .studio/mock-ups/a.json "<title>"` into a mock-up. The regions are island0 to 3, wild0 to 3, front0 to 3 and core.
