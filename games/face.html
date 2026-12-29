@@ -125,7 +125,7 @@ async function show(who) {
   Object.assign(state, { who, ready: false, error: null, tune: null, held: null });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
-  $('toLips').href = `lips.html?who=${who}`; $('toGear').href = `designer.html?who=${who}`; $('toTalk').href = `talk.html?who=${who}`; showKeys();
+  $('toLips').href = `lips.html?who=${who}${look ? `&look=${look}` : ''}`; $('toGear').href = `designer.html?who=${who}`; $('toTalk').href = `talk.html?who=${who}`; showKeys();
   try {
     const [tex, F] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, jaw: true, look }), fetch(filesOf(who, undefined, look).face).then((r) => r.json())]);
     if (mine !== asked) { tex.dispose(); return; }

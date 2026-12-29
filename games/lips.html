@@ -69,7 +69,7 @@ html.in-app #upd { top: calc(max(8px, var(--in-t)) + 96px); } @media (orientatio
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The Lip tool. ?who=<id>&line=<a line's key>&voice=0 (silent, by the clock); tests read window.__lips.
-import { RIGGED } from '../src/chars/cast/rigged.js';
+import { RIGGED, lookOf } from '../src/chars/cast/rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, MOVES } from '../src/chars/skin.js';
 import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
@@ -107,16 +107,17 @@ light(stage.scene, 'faces');
 
 // ---- who, and which line
 const bosses = MONSTER_IDS.map((id) => MONSTERS[id].name);
+let wanted = q.get('look'); // ?look=coat: another look of the one it opens with, as in the Face tool; the voice and its shapes are the same
 let asked = 0, askedLine = 0, mouths = {}, lines = [];
 async function show(who, key = null) {
-  const mine = ++asked; askedLine++;
+  const mine = ++asked, look = RIGGED[who].looks?.[wanted] ? wanted : null; askedLine++; wanted = null; state.lookIs = look;
   stop(); if (c) c.dispose(); c = null;
   Object.assign(state, { who, ready: false, error: null, key: null, blocks: [], text: '' });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('say').textContent = ''; tip('');
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
   toKey($('cast').querySelector('.on')); showKeys();
   try {
-    const [tex, M] = await Promise.all([buildTextured(stage.scene, who, { step: async (...a) => { if (mine === asked) await loading(...a); }, jaw: true }), steadyFetch(`../src/chars/voices/${who}/mouth.json`).then((r) => { if (!r.ok) throw new Error(`mouth.json ${r.status}`); return r.json(); })]);
+    const [tex, M] = await Promise.all([buildTextured(stage.scene, who, { step: async (...a) => { if (mine === asked) await loading(...a); }, jaw: true, look }), steadyFetch(`../src/chars/voices/${who}/mouth.json`).then((r) => { if (!r.ok) throw new Error(`mouth.json ${r.status}`); return r.json(); })]);
     if (mine !== asked) { tex.dispose(); return; }
     tex.highlights.visible = false; // only the face here
     c = tex; mouths = M; talker = createTalker();
@@ -157,6 +158,7 @@ async function openLine(key) {
   if (audio.src) URL.revokeObjectURL(audio.src);
   audio.src = blob; env = envelopeOf(buf.getChannelData(0), buf.sampleRate); spoken = spokenOf(env); undos.length = 0;
   Object.assign(state, { opening: false, key, text: line.text, recording, dur: buf.duration, pos: 0, blocks: blocksOf(state.fixes[key]?.[1] ?? mouths[key][1]) });
+  track = null; // the mouth follows this line's shapes from here
   $('strip').setAttribute('aria-valuemax', buf.duration.toFixed(2));
   if (recording !== mouths[key][0]) tip('This line was recorded again: its shapes have to be made anew first', true); else tip(known ? '' : TIP);
   pick(firstSound()); sayWords(true);
@@ -294,8 +296,8 @@ function frame(now, gap) {
   if (!c || !state.ready) { stage.three.clear(); return; }
   track ??= readShapes(textOf(state.blocks)) ?? [];
   // ahead of the sound while it plays, as in the games; exactly what lies under the middle while it stands
-  const params = state.params = talker.update(dt, { talking: !!state.key, tune: RIGGED[state.who].tune, text: state.text, at: 0, mood: moodOf(state.text), level: env ? env[Math.min(env.length - 1, Math.floor(state.pos * FPS))] ?? 0 : 0, mouth: mouthAt(track, state.pos + (state.playing ? LEAD : 0)) });
-  const M = RIGGED[state.who].tune.marks, n = c.nose, d = 2.05 * c.frame * (RIGGED[state.who].muzzle ? 1.5 : 1), y = n[1] + (M.eye + M.chin) / 2 + 0.03, cam = stage.cam;
+  const params = state.params = talker.update(dt, { talking: !!state.key, tune: lookOf(state.who, state.lookIs).tune, text: state.text, at: 0, mood: moodOf(state.text), level: env ? env[Math.min(env.length - 1, Math.floor(state.pos * FPS))] ?? 0 : 0, mouth: mouthAt(track, state.pos + (state.playing ? LEAD : 0)) });
+  const M = lookOf(state.who, state.lookIs).tune.marks, n = c.nose, d = 2.05 * c.frame * (RIGGED[state.who].muzzle ? 1.5 : 1), y = n[1] + (M.eye + M.chin) / 2 + 0.03, cam = stage.cam;
   poseBones(c.rest, talkTurns(MOVES.idle(now / 1000), now / 1000, params, state.playing)); c.face.set(params);
   cam.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 0.85 / cam.aspect)) * 180 / Math.PI; cam.near = 0.01; cam.updateProjectionMatrix();
   cam.position.set(n[0] + d * Math.sin(yaw), y + d * 0.04, n[2] - 0.2 + d * Math.cos(yaw)); cam.lookAt(n[0], y, n[2] - 0.2);
