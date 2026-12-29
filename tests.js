@@ -48,8 +48,6 @@ export const TESTS = [
     about: 'Your fleets in formation: the switch beside Speed and Home, the key on the move ring, and out of it with the next order' },
   { file: 'tests/test-lms-flags.html', title: 'Last Man Standing flags', group: 'lms', limit: 90000,
     about: 'Flags on the map: your own, an event with its time, teleport places, the target and Defend: planted, tapped, seen by the team' },
-  { file: 'tests/test-lms-clock.html', title: 'Last Man Standing clock', group: 'lms', limit: 60000,
-    about: 'Your time and UTC under your frame, and a battle\'s time left racing down in hundredths' },
   { file: 'tests/test-lms-languages.html', title: 'Languages', group: 'lms', limit: 120000, about: 'The game in German, French, Polish, Russian, Korean and Vietnamese: the key that picks one, its own letters, nothing left in English, and every word fits its button.' },
   { file: 'tests/test-lms-repair.html', title: 'Last Man Standing: repairing your ship', group: 'lms', limit: 240000, about: 'The start of Chill (games/lms/repair.js, repair-view.js, docs/lms/repair-start.md): the rules from the wreck to ship level 2 on ten maps, what leaving in the middle keeps, then all eight steps with touches on what the guide marks, nothing overlapping, Skip, and nobody who has played before gets it.' },
   { file: 'tests/test-lms-clock.html', title: 'Last Man Standing clock', group: 'lms', limit: 60000,

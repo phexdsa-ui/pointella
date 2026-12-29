@@ -86,7 +86,6 @@ import { broken } from './repair.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
 import { clock, inLang, language, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
-import { createDayClock } from './day-clock.js';
 import { createFleetBar } from './fleet-bar.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
