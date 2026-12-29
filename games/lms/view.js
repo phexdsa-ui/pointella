@@ -30,6 +30,7 @@ import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js
 import { drawRift, drawWormholes } from './rift-view.js';
 import { drawAerie } from './aerie-art.js';
 import { drawWhales } from './whales.js';
+import { broken } from './repair.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { fxPainter } from './fx-gl.js';
@@ -477,7 +478,7 @@ export function createView(canvas, g, opts = {}) {
       if (p.id === me) drawMark(ctx, sx, sy, shipMarkR(P.z), T, { waves: 6 });
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
       drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p),
-        state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
+        state: broken(p) && p.fix < 5 ? 'burn' : !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
       // looks out of treasures (treasure.js, deco.js; docs/lms/wings.md step 4): a halo, a pattern, sparks
       const deco = view.decoOf?.(p.id);
       if (deco?.mothership && !dead) drawMsDeco(ctx, sx, sy, r, T, deco.mothership);

@@ -24,7 +24,7 @@
 // Everything comes from the game clock and the commands, so every copy agrees.
 
 import { ECO } from './economy.js';
-import { FIX, isStarter } from './repair.js';
+import { isStarter, priceOf } from './repair.js';
 import { sin, cos } from './system.js';
 
 // my numbers (choice), for Phex to confirm
@@ -204,7 +204,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const at = b.spot(pid, kind, x, y);
       if (at.why) return no(at.why);
       // the start's first solar array (repair.js): one, cheaper, from your own ship, and beside the team's limits
-      const starter = isStarter(p, kind), cost = starter ? FIX.array : K.cost;
+      const starter = isStarter(p, kind), cost = priceOf(p, kind, K.cost);
       if (starter && g.fix.starter(pid)) return no('it is on its way');
       const L = starter ? { cmd: 1, cmdUsed: 0, log: 1, logUsed: 0 } : b.limits(p.team);
       if (L.cmdUsed >= L.cmd) return no(`command full: ${L.cmdUsed} of ${L.cmd} structures`);

@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-repair.html', title: 'Last Man Standing: repairing your ship', group: 'lms', limit: 240000, about: 'The start of Chill (games/lms/repair.js, repair-view.js, docs/lms/repair-start.md): the rules from the wreck to ship level 2 on ten maps, what leaving in the middle keeps, then all eight steps with touches on what the guide marks, nothing overlapping, Skip, and nobody who has played before gets it.' },
   { file: 'tests/test-map-fingers.html', title: 'Fingers over a map', group: 'resources', about: 'What fingers and a mouse mean over a 3D map (src/engine/map-fingers.js), shared by the 3D fights and the studio: tap, double tap, move, glide, zoom, turn, tilt.' },
   { file: 'tests/test-text.html', title: 'Words, times and numbers', group: 'lms', about: 'The text table of the game (ui/text.js, docs/lms/languages.md): gaps, plural forms, a text without a translation, clocks, waiting times and short numbers, in English and in Polish.' },
   { file: 'tests/test-rng.html', title: 'Seeded random and graphics programs', group: 'resources', about: 'The numbers every seeded galaxy, match and scene is made with stay the same; a wrong shader is named, lost graphics memory is no error.' },

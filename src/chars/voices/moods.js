@@ -334,4 +334,12 @@ export const LINE_MOODS = {
   'We could.': 'neutral',
   'So. Where were we?': 'joy',
   'Nothing personal.': 'neutral',
+  // the start, repairing your ship (src/story/repair-lines.js)
+  'She\'s still here. Barely.': 'sadness',
+  'Door\'s jammed. One fleet fits through. Bring me ore.': 'neutral',
+  'That will do. Stand back.': 'neutral',
+  'I can almost hear the engines. They want energy.': 'joy',
+  'Contacts! They came back for the scraps.': 'anger',
+  'I want to see where we are.': 'neutral',
+  'They waited for us. Look.': 'surprise',
 };

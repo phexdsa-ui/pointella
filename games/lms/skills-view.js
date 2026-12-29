@@ -1,5 +1,6 @@
 // The skills and what is built: the skill keys, the build ring at a spot, bringing resources home, fortify and double.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { isStarter, priceOf } from './repair.js';
 import { RULES } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcon, dotSign } from '../../ui/icons.js';
@@ -25,14 +26,15 @@ export function createSkills(ui) {
      RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
   let buildKind = null, buildAt = null;
   const payer = (kind) => (teamPays(kind) ? ui.g.eco.bank(ui.g.P(ui.ME)) : ui.g.P(ui.ME));
-  const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
+  const costOf = (kind) => priceOf(ui.g.P(ui.ME), kind, STRUCT[kind].cost), first = (kind) => isStarter(ui.g.P(ui.ME), kind);   // the start's first solar array (repair.js): cheaper, beside the limits
+  const canPay = (kind) => Object.entries(costOf(kind)).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
   // what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
   // left) or wait (every convoy and drone is out); why says it in words for the hint
   function buildState(k) {
     const L = ui.g.bld.limits(ui.g.P(ui.ME).team), spot = buildAt ? ui.g.bld.spot(ui.ME, k, buildAt.x, buildAt.y).why : null;
     if (spot) return { s: 'nope', why: `Not here: ${spot}` };
-    if (L.cmdUsed >= L.cmd) return { s: 'nope', why: `Command full: ${L.cmdUsed} of ${L.cmd} structures` };
-    if (L.logUsed >= L.log) return { s: 'wait', why: `Wait: ${L.logUsed} of ${L.log} convoys and drones are out` };
+    if (!first(k) && L.cmdUsed >= L.cmd) return { s: 'nope', why: `Command full: ${L.cmdUsed} of ${L.cmd} structures` };
+    if (!first(k) && L.logUsed >= L.log) return { s: 'wait', why: `Wait: ${L.logUsed} of ${L.log} convoys and drones are out` };
     if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
     return { s: 'go', why: '' };
   }
@@ -114,7 +116,7 @@ export function createSkills(ui) {
       // Phex: "resource + red costs what we miss / green costs if all is fine": all there, every number green; else
       // what you have in its resource's colour, what you miss red
       const all = canPay(k);
-      const h = Object.entries(STRUCT[k].cost).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
+      const h = Object.entries(costOf(k)).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
         return `<b class="${all ? 'ok' : have ? 'has' : 'no'}"${!all && have ? ` style="color:${RES_DOT[r]}"` : ''}><i style="background:${RES_DOT[r]}"></i>${n}</b>`; }).join('');
       if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
       // every disc carries its own state (Phex: "the forbidden signs are not shown"): ⊘ where it can't go here (or your
@@ -222,6 +224,6 @@ export function createSkills(ui) {
 
   return {
     setMode, foldBuild, openBuild, updateBuild, openBrk, closeBrk, updateBrk, fightItems, updateSkills,
-    get swallowTap() { return swallowTap; }, set swallowTap(v) { swallowTap = v; }, get brkPid() { return brkPid; },
+    get swallowTap() { return swallowTap; }, set swallowTap(v) { swallowTap = v; }, get brkPid() { return brkPid; }, get buildKind() { return buildKind; },
   };
 }

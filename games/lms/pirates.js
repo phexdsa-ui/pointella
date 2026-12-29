@@ -84,7 +84,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
     raiders(p, { raiders, from, hold }) {
       const r = Math.hypot(p.x, p.y) || 1, sx = -p.x / r, sy = -p.y / r, spots = (a) => {   // round the ship, from the sun's side on: the first side with no rock on the way
         const ux = sx * cos(a) - sy * sin(a), uy = sx * sin(a) + sy * cos(a);
-        return { ux, uy, at: Array.from({ length: raiders }, (_, k) => { const side = (k - (raiders - 1) / 2) * 130; return [p.x + ux * hold - uy * side, p.y + uy * hold + ux * side]; }) };
+        return { ux, uy, at: Array.from({ length: raiders }, (_, k) => { const side = (k - (raiders - 1) / 2) * 90; return [p.x + ux * hold - uy * side, p.y + uy * hold + ux * side]; }) };
       };
       const free = ({ at }) => at.every(([x, y]) => { for (let s = 0.3; s <= 1.2; s += 0.1) if (g.inRock(p.x + (x - p.x) * s, p.y + (y - p.y) * s, 90)) return false; return Math.hypot(x, y) < R - 200; });
       let S = spots(0); for (let k = 0; k < 24; k++) { const q = spots(k / 24 * Math.PI * 2); if (free(q)) { S = q; break; } }

@@ -22,6 +22,8 @@ export const FIX = Object.freeze({
   raiders: 3, hold: 640, from: 1300,             // they stop this far from your ship, outside its own guns
 });
 export const broken = (p) => p?.fix != null && p.fix < STEP.done;
+// what a structure costs you now
+export const priceOf = (p, kind, cost) => (isStarter(p, kind) ? FIX.array : cost);
 export const isStarter = (p, kind) => kind === 'solar' && p?.fix === STEP.power;
 
 export function createRepair(g, { ev, yes, no, tpWhy, dockAll }) {
