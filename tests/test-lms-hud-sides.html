@@ -63,7 +63,11 @@ try {
     L.closeBuild?.(); if (!$('bring').hidden) await tap($('sk-build')); await until(() => $('bring').hidden, 1500); await wait(250); check('…and is back after it', $('bring').hidden && box('cam-inside').width > 30);
     if (keep === null) w.localStorage.removeItem(KEY); else w.localStorage.setItem(KEY, keep); fr.remove(); }
   { const fr = await open(''), d = fr.contentDocument, $ = (id) => d.getElementById(id); await until(() => fr.contentWindow.__lms.g.T > 0.5, 8000); await size(fr, 412, 915);
-    check('a battle: the whole map takes the galaxy\'s place in the corner; no places, no strip', $('sk-view').parentElement === $('corner') && $('camsFold').hidden && !$('cams').getBoundingClientRect().width); fr.remove(); }
+    check('a battle: the whole map takes the galaxy\'s place in the corner; no places, no strip', $('sk-view').parentElement === $('corner') && $('camsFold').hidden && !$('cams').getBoundingClientRect().width);
+    for (const [W, H] of [[412, 915], [820, 390], [640, 360]]) { await size(fr, W, H); { const g = fr.contentWindow.__lms.g; for (const i of [1, 2, 3]) g.help(i, 'defend', g.P(i).x, g.P(i).y); }
+      await until(() => d.querySelectorAll('#asks .ask').length === 3, 3000); await wait(200);
+      const o = fr.contentWindow.__lms.hudAudit(d).overlap.filter((x) => /\bask\b/.test(x)); check(`${W}×${H}: three asks for help at once lie on nothing`, d.querySelectorAll('#asks .ask').length === 3 && !o.length, o.join('; ')); }
+    fr.remove(); }
 } catch (e) {
   check(`no error: ${e.message}`, false, e.stack);
 }

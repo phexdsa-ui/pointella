@@ -53,6 +53,7 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
   screen the row folds by itself while you build, the ring needs the room (choice).
 - A single place needs no row and no strip: in a battle online Mail stands alone (choice).
 - With the chat's second line a short phone moves the fleets up by a few pixels, off the corner (choice).
+- Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
 
 ## The rules the test holds

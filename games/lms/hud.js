@@ -134,8 +134,8 @@ export function createHud(doc = document) {
     const rows = !up && low() && n < 4 ? 1 : Math.max(1, Math.min(n || 1, low() ? 2 : 9, room));
     css(at, { '--s': s, '--b': H - foot, '--rows': String(rows), '--gx': narrow ? 12 : 18 });
     // your team's asks for help: under your frame, beside the column or over the rows
-    const asks = $('asks'), beside = rows > 2; css(asks, { 'margin-top': 0, 'margin-left': beside ? s + 14 : 0 });
-    const t = Math.max(0, under - asks.getBoundingClientRect().top), floor = beside ? laneTop - 8 : foot - rows * pitch;
+    const asks = $('asks'), beside = rows > 2; css(asks, { 'margin-top': 0, 'margin-left': beside ? s + 14 : 0, 'flex-direction': beside ? 'column' : 'row' });   // over the rows there is one line's room
+    const t = under - asks.getBoundingClientRect().top, floor = beside ? laneTop - 8 : foot - rows * pitch;
     css(asks, { 'margin-top': t, 'max-height': Math.max(44, floor - under) });
   }
   // every frame: a disc came or went, another mode, the chat line got its second row: place them again
