@@ -1188,7 +1188,7 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 body[data-fix]:not([data-fix=done]) :is(#camsFold, #ovTab, #chatBar, #chat, #asks, #sideTop, #cams, #avBadge, #upd),
 body[data-fix]:not([data-fix=done]) #skills > :not(#sk-build, #gk-visit), body[data-fix]:not([data-fix=done]):not([data-fix=jump]) #skills > #gk-visit,
 body[data-fix]:not([data-fix=done]) :is(#gk-home, .gal-board), body[data-fix=done] #hint, body[data-fix]:not([data-fix=done]) #aring[data-kind=aim] [data-id=tp],
-body:is([data-fix=raid], [data-fix=bridge], [data-fix=jump]) #sk-build, body:is([data-fix=core], [data-fix=ore], [data-fix=hangar]) :is(#sk-build, #minimap, #orders), body:is([data-fix=core], [data-fix=ore], [data-fix=hangar]) #side .row ~ .row,
+body:is([data-fix=raid], [data-fix=bridge], [data-fix=jump]) #sk-build, body:is([data-fix=core], [data-fix=ore], [data-fix=hangar]) :is(#sk-build, #minimap), body[data-fix]:not([data-fix=done]) #orders, body[data-fix]:not([data-fix=done]) #side .row ~ .row,
 body[data-fix=core] :is(#side, #gauges),
 body:is([data-fix=core], [data-fix=ore], [data-fix=hangar], [data-fix=power], [data-fix=raid], [data-fix=bridge]) #cam-galaxy,
 body[data-fix]:not([data-fix=done])[data-inside] #compass { display: none !important; }

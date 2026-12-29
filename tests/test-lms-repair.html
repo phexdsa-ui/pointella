@@ -16,7 +16,7 @@
 <script type="module">
 import { createChecks, until, tap, wait, safeCapture, keepStorage, fire } from './test-touch.js';
 import { createGame, defaultPlayers } from '../games/lms/rules.js';
-import { FIX, STEP } from '../games/lms/repair.js';
+import { FIX, STEP, fleetsNow, oreRock } from '../games/lms/repair.js';
 import { REPAIR_KEY, SCENES } from '../games/lms/repair-view.js';
 import { REPAIR_LINES } from '../src/story/repair-lines.js';
 import { SHIP_KEY } from '../games/lms/ship-level.js';
@@ -29,7 +29,7 @@ const t = createChecks(document.getElementById('out')), { check, section } = t, 
 for (const k of [REPAIR_KEY, SHIP_KEY, 'lms.opening']) localStorage.removeItem(k);
 const world = (seed) => createGame({ seed, mode: 'chill', teamSize: 4, players: defaultPlayers(4).map((p, i) => ({ ...p, away: i !== 0 })) });
 const go = (g, s, done) => { for (let i = 0; i < s * 20; i++) { g.step(0.05); if (done?.()) return i / 20; } return done ? -1 : s; };
-const rock = (g, p) => g.deposits.filter((d) => d.kind === 'ore').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+const rock = (g, p) => oreRock(g, p);
 const spot = (g, p) => { for (let r = 300; r < 900; r += 60) for (let k = 0; k < 24; k++) { const x = p.x + Math.cos(k / 24 * 6.283) * r, y = p.y + Math.sin(k / 24 * 6.283) * r; if (!g.bld.spot(p.id, 'solar', x, y).why) return [x, y]; } return null; };
 let frame = null, L, $, win;
 
@@ -39,27 +39,29 @@ try {
   for (let seed = 1; seed <= 10; seed++) {
     const g = world(seed), p = g.P(0); g.wreck(0); g.mend(0);
     g.send(0, [p.fleets[0].id], { kind: 'deposit', id: rock(g, p).id }); const a = go(g, 120, () => p.ore >= FIX.cost[STEP.hangar]); g.mend(0);
-    g.send(0, p.fleets.map((f) => f.id), { kind: 'deposit', id: rock(g, p).id }); const b = go(g, 120, () => p.ore >= FIX.array.ore);
+    g.send(0, p.fleets.map((f) => f.id), { kind: 'deposit', id: rock(g, p).id }); const more = p.fleets.slice(1).some((f) => f.state !== 'home'), b = go(g, 120, () => p.ore >= FIX.array.ore);
     const s = spot(g, p), r = s && g.build(0, 'solar', ...s); go(g, 30, () => p.fix === STEP.raid); go(g, 6); const hull = p.hull, q = g.pirates.find((x) => x.for === 0);
     if (q) g.send(0, p.fleets.map((f) => f.id), { kind: 'point', x: q.x, y: q.y }); const c = go(g, 90, () => p.fix === STEP.bridge); const m = g.mend(0);
-    if (a < 0 || b < 0 || !r?.ok || c < 0 || !m.ok || p.fix !== STEP.done || p.hull !== hull || p.xp < 60) bad.push(`${seed}: ${[a, b, r?.why, c, m.why, p.fix, p.xp]}`); if (a > 40) slow.push(`${seed}: ${a}`);
+    if (more || a < 0 || b < 0 || !r?.ok || c < 0 || !m.ok || p.fix !== STEP.done || p.hull !== hull || p.xp < 60) bad.push(`${seed}: ${[a, b, r?.why, c, m.why, p.fix, p.xp]}`); if (a > 40 || b > 40) slow.push(`${seed}: ${a} ${b}`);
   }
-  check('from the wreck to level 2 on every map, and the raiders hurt nobody', !bad.length, bad.join(' | '));
-  check('the first ore is home within 40 s everywhere', !slow.length, slow.join(', '));
+  check('one fleet does it all, from the wreck to level 2 on every map, and the raiders hurt nobody', !bad.length, bad.join(' | '));
+  check('each load of ore is home within 40 s everywhere', !slow.length, slow.join(', '));
 
   const g = world(3), p = g.P(0);
   check('nobody is a wreck without the start', p.fix === null && !g.mend(0).ok && !g.mendSkip(0).ok);
+  check('all fleets are yours before and after', fleetsNow(p).length === p.fleets.length);
   p.xp = 5; check('who has played before can not start again', !g.wreck(0).ok); p.xp = 0; g.wreck(0);
   check('a wreck does not teleport', /repair/.test(g.teleport(0, 0, 3000).why)); g.mend(0); check('the hangar waits for its ore', /30 ore/.test(g.mend(0).why)); p.ore = 200; g.mend(0);
   for (let i = 0; i < 3; i++) g.structs.push({ id: 9000 + i, kind: 'turret', team: 0, owner: 1, x: 9000 + i * 400, y: 0, hp: 300, built: true });
   const before = g.bld.limits(0), r = g.build(0, 'solar', ...spot(g, p)), L1 = g.bld.limits(0);
   check('the team\'s three structures are there already: the first array still goes up, and does not count', before.cmdUsed === before.cmd && r.ok && L1.cmdUsed === before.cmdUsed && L1.logUsed === before.logUsed, r.why);
-  check('it costs 60 ore and no ice, and there is one', p.ore === 110 && !g.build(0, 'solar', ...spot(g, p)).ok, p.ore);
+  check('it costs 30 ore and no ice, and there is one', p.ore === 140 && !g.build(0, 'solar', ...spot(g, p)).ok, p.ore);
+  check('the other fleets take no order while she is a wreck', !g.send(0, [p.fleets[1].id], { kind: 'point', x: p.x + 900, y: p.y }).ok && g.send(0, p.fleets.map((f) => f.id), { kind: 'point', x: p.x + 900, y: p.y }).sent === 1);
   const c = cleanCarry(JSON.parse(JSON.stringify(carryOf(p, g.T, g)))); check('leaving while its convoy flies: step and ore come along', c.fix === STEP.power && c.ore === 170, JSON.stringify(c));
   const copy = world(3); copy.load(JSON.parse(JSON.stringify(g.save()))); check('a saved game knows the step', copy.P(0).fix === STEP.power && copy.structs.some((s) => s.starter));
   g.unseat(0); check('gone: the array does not stay in the shared system', !g.structs.some((s) => s.starter) && !g.haulers.some((h) => h.starter));
   g.seat(0, 'You', { ...c, fix: STEP.raid }); check('back at the raiders: they come again', g.pirates.filter((x) => x.for === 0).length === FIX.raiders);
-  g.mendSkip(0); check('Skip: everything works, no gift, the raiders are gone', g.P(0).fix === STEP.done && g.P(0).ore === 170 && !g.pirates.some((x) => x.for === 0));
+  g.mendSkip(0); check('Skip: everything works, no gift, the raiders are gone', g.P(0).fix === STEP.done && g.P(0).ore === 170 && !g.pirates.some((x) => x.for === 0) && fleetsNow(g.P(0)).length === g.P(0).fleets.length && g.send(0, [g.P(0).fleets[1].id], { kind: 'point', x: p.x + 900, y: p.y }).ok);
   check('a phone may send only the names', ['wreck', 'mend', 'mendSkip'].every((n) => cleanArgs(g, n, [{ evil: 1 }])?.length === 0));
   check('every line has its voice', Object.values(REPAIR_LINES).every(([who, text]) => hasVoice(who, text)));
   const gradle = await (await fetch('../android/lms/build.gradle.kts')).text(); check('and the app carries them', Object.values(REPAIR_LINES).every(([who, text]) => gradle.includes(`"${voiceUrl(who, text, '')}"`)));
@@ -78,16 +80,20 @@ try {
   await until(() => !room.contentDocument.querySelector('#core').hidden, 5000); await tap(room.contentDocument.querySelector('#core')); check('a tap on the core wakes it', me().fix === STEP.hangar || await until(() => me().fix === STEP.hangar, 2000));
   await scene('ore'); check('one fleet, and nothing to press that is not needed', $$('#side .fl').filter((e) => e.getClientRects().length).length === 1 && !seen('#sk-build') && !seen('#cam-galaxy') && !seen('#minimap'));
   function $$(s) { return [...frame.contentDocument.querySelectorAll(s)]; }
+  function one(s) { check(`${s}: one fleet, in the list and in hand`, $$('#side .fl').filter((e) => e.getClientRects().length).length === 1 && L.view.selected.size === 1 && L.view.selected.has(me().fleets[0].id) && !seen('#orders')); }
   await marked(); await marked(); check('the ring leads the first fleet to the ore', me().fleets[0].order?.kind === 'deposit' || me().fleets[0].state === 'mine', me().fleets[0].state); await fast(() => L.repair.scene === 'hangar');
   await scene('hangar'); await marked(); if (!L.insideDoor.isOpen) await marked(); room = await inside(); check('it opens the broken hangar', R().room === 'hangar' && R().fix === 1);
   await until(() => seen('#repairGo'), 3000); await tap($('#repairGo')); await until(() => me().fix === STEP.power && R().fix === 2, 3000); check('Repair takes 30 ore', me().fix === STEP.power && R().fix === 2, me().ore);
-  await scene('power'); check('five fleets and Build are awake', $$('#side .fl').filter((e) => e.getClientRects().length).length === 5 && seen('#sk-build') && L.view.selected.size === 5);
-  await marked(); await marked(); await fast(() => me().ore >= FIX.array.ore); await wait(1200); await marked(); check('then the ring goes to Build', L.mode === 'build', L.mode); await marked(); await marked(); await marked();
+  await scene('power'); check('Build is awake', seen('#sk-build')); one('power');
+  await marked(); await marked(); await fast(() => me().ore >= FIX.array.ore); await until(() => L.repair.leading, 5000); { const z = L.view.cam.z, at = L.repair.leading; await wait(1700); const s = at && L.view.toScreen(at.x, at.y), W = L.view.size.W; check('enough ore: the camera flies to where the array goes and the ring marks it', !!at && L.view.cam.z > z * 1.3 && Math.abs(s.x - W / 2) < 20 && Math.abs(L.repair.target.x - s.x) < 3 && L.repair.target.icon === 'st-solar' && !L.g.bld.spot(L.ME, 'solar', at.x, at.y).why && /solar array goes here/.test($('#repairCard').textContent), JSON.stringify([at, s, L.view.cam.z, z]));
+    await until(() => !L.repair.leading, 5000); await wait(100); const b = at && L.view.toScreen(at.x, at.y), m = L.view.toScreen(me().x, me().y), on = (q) => q.x > 0 && q.x < W && q.y > 0 && q.y < L.view.size.H; check('then back: your ship and the place are both to be seen', on(b) && on(m) && L.view.cam.z < z * 1.6, JSON.stringify([b, m])); }
+  await marked(); check('then the ring goes to Build', L.mode === 'build', L.mode); await marked(); await marked(); await marked();
   check('spot, solar array, middle: a convoy is on its way', L.g.structs.some((s) => s.starter), L.g.structs.length); await fast(() => L.repair.scene === 'raid');
-  await scene('raid'); await wait(3000); await marked(); await marked(); check('the ring sends the fleets at the raiders', me().fleets.some((f) => f.state !== 'home')); await fast(() => L.repair.scene === 'bridge', 40000);
-  await scene('bridge'); await marked(); if (!L.insideDoor.isOpen) await marked(); room = await inside(); await until(() => seen('#repairGo'), 3000); await tap($('#repairGo'));
-  await scene('jump'); const home = L.galHere; await marked(); check('Galaxy is awake and opens', L.galView.isOpen); await wait(1800); await marked(); await wait(300); check('the marked system is picked', L.gal !== null && L.galView.picked >= 0 && L.galView.picked !== home && L.galaxy.near[home].includes(L.galView.picked), L.galView.picked); await marked();
+  await scene('raid'); one('raid'); await wait(3000); await marked(); await marked(); check('the ring sends the fleets at the raiders', me().fleets[0].state !== 'home' && me().fleets.slice(1).every((f) => f.state === 'home')); await fast(() => L.repair.scene === 'bridge', 40000);
+  await scene('bridge'); one('bridge'); await marked(); if (!L.insideDoor.isOpen) await marked(); room = await inside(); await until(() => seen('#repairGo'), 3000); await tap($('#repairGo'));
+  await scene('jump'); one('jump'); const home = L.galHere; await marked(); check('Galaxy is awake and opens', L.galView.isOpen); await wait(1800); await marked(); await wait(300); check('the marked system is picked', L.gal !== null && L.galView.picked >= 0 && L.galView.picked !== home && L.galaxy.near[home].includes(L.galView.picked), L.galView.picked); await marked();
   await scene('done'); check('another system, everything awake, ship level 2 and the gift', L.galHere !== home && me().fix === STEP.done && me().xp >= 60 && me().ore >= FIX.gift.ore && seen('#sk-build') && seen('#cam-galaxy') && seen('#minimap'), `${me().xp} ${me().ore}`);
+  check('and all your fleets', $$('#side .fl').filter((e) => e.getClientRects().length).length === me().fleets.length && L.view.selected.size === me().fleets.length && seen('#orders'));
   await tap($('#repairSkip')); await wait(300); check('Close: the card is gone, and it does not come again', !seen('#repairCard') && !frame.contentDocument.body.dataset.fix && localStorage.getItem(REPAIR_KEY) === '1' && !L.repair.wanted());
 
   section('Skip, and who does not get it');

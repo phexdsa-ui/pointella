@@ -19,6 +19,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom (and move the picture, where the page says how: `onSlide`), the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
+| `point-out.js` | a camera that points at a place: flies there, stays while a ring marks it, flies back; only the timing and the ring, for a flat map and a 3D scene | the start of Last Man Standing, the story scene |
 | `film.js` | the film look: soft behind the focus, glow, developed like film ("The film look") | new |
 | `program.js` | starts a program for the graphics card from its two shaders, for code that draws with WebGL2 itself; quiet while the graphics memory is gone | the map, the galaxy, the face's dots |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |

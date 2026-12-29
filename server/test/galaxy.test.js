@@ -544,10 +544,10 @@ test('the start, repairing your ship: the server counts the steps, they are kept
   me().ore = 95; cmd('mend'); assert.equal(me().fix, 2);
   cmd('jump', gal.near[ann.sys][0]); assert.equal(at().P(ann.pid).fix, 2, 'a wreck does not jump');
   const [x, y] = spotFor(at(), me(), 'solar'); ann.say({ t: 'cmd', name: 'build', args: ['solar', x, y] }); run(lobby, 0.3);
-  assert.ok(at().structs.some((s) => s.starter), 'the first array: 60 ore, no ice');
+  assert.ok(at().structs.some((s) => s.starter), 'the first array: 30 ore, no ice');
   // gone while the convoy flies: the ore of the array is kept, the array does not stay in the shared system
   const token = ann.token, home = ann.sys; ann.close(); run(lobby, CHILL_DROP_S + EMPTY_S + 2);
-  const kept = lobby.galaxy.people.get(token).carry; assert.ok(kept.fix === 2 ? kept.ore >= 60 : kept.fix === 3, 'the step is kept, and what the array cost');
+  const kept = lobby.galaxy.people.get(token).carry; assert.ok(kept.fix === 2 ? kept.ore >= 30 : kept.fix === 3, 'the step is kept, and what the array cost');
   assert.equal((lobby.galaxy.record(home)?.structs ?? []).filter((s) => s.owner === ann.pid && !kept).length, 0);
   const again = phone(lobby, { token }); run(lobby, 1);
   const g = lobby.matches[0].g, p = g.P(again.pid); assert.equal(p.fix, kept.fix, 'back at the same step');
