@@ -101,7 +101,8 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
 #top .pt-fresh { pointer-events: auto; height: 28px; margin: 0; }   /* Old files · reload (ui/fresh.js): a page from an old cached copy */
-#clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
+#clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; gap: 1px; }
+#clock small { width: 19px; font-size: 10px; color: var(--mood-amber); text-align: left; }   /* the racing digits: always as wide, so the bar holds still */
 /* the counters: gauge rings between the avatar frame and the minimap (Phex picked B); gauges.js places and scales them */
 #gauges { position: fixed; pointer-events: none; z-index: 1; overflow: visible; }
 #gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
@@ -286,6 +287,9 @@ body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { dis
 #avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
 @media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
 #avatar > * { pointer-events: auto; }
+/* what time it is, right under your frame in every view (Phex: "the game needs a UTC+local time clock too"; day-clock.js) */
+#avatar > #dayClock { position: absolute; left: 0; right: 0; top: calc(100% + 5px); display: grid; justify-items: center; gap: 2px; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; white-space: nowrap; }
+#dayClock b { font: 400 15px/1 var(--font-display); color: var(--ink); } #dayClock small { font: 500 11px/1 var(--font-text); color: var(--dot-soft); }
 #cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
 #cam-me img, #cam-me canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #cam-me img:not([src]), #cam-me img[src=""] { display: none; }
