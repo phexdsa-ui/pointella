@@ -414,12 +414,14 @@ throws no shadow, so it shone into every fold), most on the inside. `tests/test-
 
 #### Gunslinger
 
-Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips throws the coat back
-behind the holster (Phex: "she got to move the coat back with a swing of her hips"; `sweep` in `swing.js`: it flies out, up and back over the holster by its own weight), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
-on the trigger finger, back into the holster, a second swing of her hips that throws the coat closed, over and over. From the throw to that second swing the coat's
-right half keeps one shape (Phex: "let it stay there till end of the scene and then move it back with another hip move"), all of it behind her (Phex, with a line
-drawn from her belt over the gun to her hip: "it needs to go to the full backside and fold. the yellow line as top", then "it got to go a hand wide higher"). `src/chars/gun/coat-back.js` works it out:
-every row of points runs along that line (`LINE`) round her hip to the back and hangs down there in folds (`FOLD`). Her hips stay turned out meanwhile (a choice),
+Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips and her hand throw the coat back
+behind the holster (Phex: "she got to move the coat back with a swing of her hips"), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
+on the trigger finger, back into the holster, a second swing of her hips that throws the coat closed, over and over.
+Her hand opens the coat (Phex, on shapes worked out by hand: "it aint working. and now the hand is stuck at start. any idea how to approach that different?"):
+it takes the front edge, sweeps it back behind the holster and lets go; there the edge stays tucked in till the second hip swing (Phex: "let it stay there
+till end of the scene"), and the cloth folds by its own weight, lining out. `grip` in `swing.js` is the hand, `EDGE` in `gunplay.js` says where it takes hold
+and where it tucks the edge in. The coat hangs on 250 points (Phex: "try 250 points but place them where needed"): 17 of its 25 lines on her right, closest at
+the front edge, and there they begin above the belt (Phex, with dots drawn on a picture: "you need the points higher up"), so the fold starts there. Her hips stay turned out meanwhile (a choice),
 and the gun still aims straight ahead. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
 turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
