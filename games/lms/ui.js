@@ -70,7 +70,7 @@ import { createSimDoor } from './sim-door.js';
 import { createInsideDoor } from './inside-door.js';
 import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
-import { fleetState } from './fleet-state.js';
+import { fleetState, fleetAct, ACT_GUARD_MS } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
 import { enterFull, fullKey } from './fullscreen.js';
 import { createPlaceCard } from './place-card.js';
@@ -257,9 +257,10 @@ function buildSide() {
     const row = document.createElement('div');
     row.className = 'row';
     row.dataset.fid = f.id;
-    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>`;
+    row.innerHTML = `<button class="pt-disc fa" hidden><small></small></button><button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="fg"></span><span class="st"></span></button>`;
     side.append(row);
     const disc = row.querySelector('.fl');
+    row.querySelector('.fa').addEventListener('click', (e) => fleetDo(f.id, e.currentTarget));
     let held = null;
     // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
     // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
@@ -366,9 +367,24 @@ function updateSide() {
     disc.classList.toggle('fast', g.T < f.boostUntil);
     const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
     if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
-    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
+    dotIcon(disc.querySelector('.fg'), f.flag);
+    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${FLAGS[f.flag].name} flagship, ${word}`;
+    showAct(row.querySelector('.fa'), f);
   }
   $('all').classList.toggle('on', allSelected());
+}
+// the slot beside each fleet: Speed while it flies, Retreat while it fights, empty else (fleet-state.js)
+function showAct(b, f) {
+  const a = fleetAct(g, f), id = a?.id ?? '';
+  if ((b.dataset.act ?? '') !== id) { b.dataset.act = id; b.dataset.since = performance.now(); b.hidden = !a; if (a) { dotIcon(b, a.icon); b.title = `${a.word}: fleet ${f.idx + 1}`; b.setAttribute('aria-label', b.title); } }
+  if (!a) return;
+  b.classList.toggle('lit', a.on); b.classList.toggle('wait', a.wait > 0);
+  const n = b.querySelector('small'), s = a.wait > 0 ? String(a.wait) : ''; if (n.textContent !== s) n.textContent = s;
+}
+function fleetDo(id, b) {
+  const f = g.F(id), a = f && fleetAct(g, f); if (!a || a.id !== b.dataset.act || performance.now() - Number(b.dataset.since) < ACT_GUARD_MS) return;
+  if (a.id === 'boost') { boostFleets([f]); return; }
+  const r = g.retreat(ME, id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide();
 }
 // every fleet with ships is in the group
 function allSelected() {

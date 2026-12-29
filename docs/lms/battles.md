@@ -179,13 +179,13 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
 **Phex** (2026-12-25), after a first look: "a) sidebar showing own fleet state. also those flying (docked, joining, flying home,
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
 
-- **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon with its word: Docked, Idle,
-  Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The same icons sit on the fleet discs of the map's HUD
+- **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon: Docked, Idle,
+  Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The words are gone (Phex, 2026-12-29: "the fleet state text can be removed"), the seconds stay. The same icons sit on the fleet discs of the map's HUD
   ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera follows it.
 - **Items** (**Phex**, 2026-12-26: "item activation like fortify has to be available"): Fortify at the left edge, with how many you have,
   golden while it runs, and then a golden shell round your fleets; Double where there are points. The same two as in the map's HUD.
 - **Speed buttons** (**Phex**, 2026-12-26: "speed buttons to the fleets"): each fleet at the side that can use its speed-up has one. One that
-  flies goes faster; a free one is sent into the fight and goes faster (choice). It counts down until it is ready again.
+  flies goes faster; a free one is sent into the fight and goes faster (choice). It counts down until it is ready again. On one that fights the same button is **Retreat**, for that fleet alone ([hud.md](hud.md#every-side-has-its-job), "The fleet slot").
 - **It goes on without you** (**Phex**, 2026-12-26: "dont end the battle just cause the fleets are all gone, the player may want to
   reengage"): while the monster, the enemy's station or their fleets are still there, the page stays, says so, and Join and Speed join send
   new fleets (not the beaten ones on their way home). Once they meet it goes on on the same page. It is over when you win, or when the enemy

@@ -122,7 +122,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #gauges.under .gring { align-self: center; }
 
 /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
-   the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
+   the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ or ⤺ is in the slot beside it and in its ring. */
 #side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
 #side .row { position: relative; top: var(--dy, 0px); }   /* upright: in the middle between the orders and the corner (hud.js) */
 @media (orientation: portrait) and (max-height: 680px) { #side { gap: 5px; } }
@@ -132,18 +132,26 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
   background: rgba(18, 24, 48, .78); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; touch-action: none; }
 #side .fl .ic { font-size: 15px; line-height: 1; margin-top: -14px; }
 #side .fl .n { position: absolute; bottom: 7px; left: 0; right: 0; font: 400 12px/1 var(--font-display); }
-#side .fl .no { position: absolute; top: -3px; left: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--night-800);
-  border: 1px solid var(--rim-strong); font: 600 10px/14px var(--font-text); color: var(--ink-muted); }
+#side .fl .no { position: absolute; top: calc(50% - 9px); right: -9px; box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; background: var(--night-800);
+  border: 1px solid var(--rim-strong); font: 600 10px/16px var(--font-text); color: var(--ink-muted); }   /* on the rim, right in the middle (Phex: "the fleet number can go to the right side center") */
 #side .fl.sel { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 #side .fl[data-state=battle], #side .fl[data-state=monster] { border-color: var(--bad); }
 #side .fl.fast { box-shadow: 0 0 10px var(--mood-amber); }
 #side .fl.empty { opacity: .45; }
 /* what the fleet does, as a small icon on the rim (Phex: "docked, joining, flying home, idle icon"; fleet-state.js) */
 #side .st { position: absolute; bottom: -5px; left: -13px; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); display: grid; place-items: center; }
-#side .st canvas.di { width: 15px; height: 15px; }
+#side .fg { position: absolute; top: -5px; left: -13px; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); display: grid; place-items: center; }   /* its flagship (Phex: "what I miss is an icon for the assigned flagship"), over what it does */
+#side .st canvas.di, #side .fg canvas.di { width: 15px; height: 15px; }
 #side .st[data-k=fighting] { border-color: var(--bad); }
 #side .st[data-k=joining], #side .st[data-k=flying], #side .st[data-k=homing] { border-color: var(--dot); }
 #side .st[data-k=lost] { display: none; }
+/* the slot beside it: Speed or Retreat for this one fleet (Phex: "a smaller action button"), left of what it does; its place is always kept (hud.js SLOT) */
+#side .fa { position: absolute; right: calc(100% + 17px); top: 50%; width: 34px; height: 34px; margin-top: -17px; padding: 0; display: grid; place-items: center; background: rgba(18, 24, 48, .78); }
+#side .fa[hidden] { display: none; }
+#side .fa::after { content: ''; position: absolute; inset: -7px -3px -7px -9px; border-radius: 20px; }   /* a finger's room */
+#side .fa canvas.di { width: 21px; height: 21px; }
+#side .fa.lit { border-color: var(--mood-amber); box-shadow: 0 0 10px var(--mood-amber); } #side .fa[data-act=retreat] { border-color: var(--bad); }
+#side .fa.wait canvas.di { opacity: .35; } #side .fa small { position: absolute; inset: 0; display: grid; place-items: center; font: 400 12px/1 var(--font-display); color: var(--ink); text-shadow: 0 0 4px #000; } #side .fa small:empty { display: none; }
 /* what looks round: Map and Last ask, one over the other left of the minimap, as Menu and ⛶ right of your frame */
 #sideTop { position: absolute; top: 1px; right: calc(var(--mm) + 8px); width: 34px; display: grid; gap: 16px; pointer-events: none !important; }
 #sideTop .pt-disc { position: relative; width: 34px; height: 34px; padding: 0; background: rgba(18, 24, 48, .78); pointer-events: auto; }
@@ -911,18 +919,17 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-side { position: absolute; right: max(8px, var(--in-r)); top: calc(50% + 10px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 #fight .fp-fl { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 7px; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 12px/1.1 var(--font-text); text-align: right; pointer-events: auto; cursor: pointer; }
 #fight .fp-fl .tx { text-shadow: 0 0 4px #000, 0 1px 3px #000; white-space: nowrap; }
-#fight .fp-fl .tx small { display: block; font: 500 11px/1.1 var(--font-text); color: var(--ink-muted); }
-#fight .fp-fl .tx small:empty { display: none; }
 #fight .fp-fl .d { position: relative; flex: none; box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--rim-strong); background: rgba(18, 24, 48, .82); }
 #fight .fp-fl .ic { position: absolute; left: 11px; top: 3px; width: 20px; height: 20px; }
 #fight .fp-fl .ic canvas.di, #fight .fp-fl .sig canvas.di { width: 100%; height: 100%; }
 #fight .fp-fl .n { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font: 400 12px/1 var(--font-display); }
 #fight .fp-fl .sig { position: absolute; left: -13px; bottom: -4px; width: 14px; height: 14px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); }
+#fight .fp-fl .fg { position: absolute; left: -13px; top: -4px; box-sizing: border-box; width: 22px; height: 22px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); } #fight .fp-fl .fg canvas.di { width: 100%; height: 100%; display: block; }
 #fight .fp-fl[data-k=fighting] .d { border-color: var(--bad); }
 #fight .fp-fl[data-k=joining] .d { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #fight .fp-fl[data-k=lost] { opacity: .45; } #fight .fp-fl[data-k=away] .d { border-style: dotted; } #fight .fp-fl[data-k=away] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .d { border-style: dotted; border-color: var(--bad); } #fight .fp-fl[data-k=beaten] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .w { color: var(--bad); }
 /* each fleet's speed-up, left of what it does; what you can use, down the left edge (fight-page.js) */
-#fight .fp-row .tx { min-width: 64px; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#fight .fp-row .tx { min-width: 26px; margin-right: 10px; font-size: 11px; color: var(--ink-muted); } #fight .fp-row .fp-fl { gap: 0; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 #fight .fp-sp { width: 40px; height: 40px; flex: none; display: grid; place-items: center; } #fight .fp-sp canvas.di { width: 24px; height: 24px; } #fight .fp-sp.lit { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #fight .fp-sp small { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font: 400 10px/1 var(--font-display); } #fight .fp-sp small:empty { display: none; } #fight .fp-sp[disabled] { opacity: .65; }
 #fight .fp-items { position: absolute; left: max(8px, var(--in-l)); top: calc(50% + 10px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 24px; pointer-events: none; }

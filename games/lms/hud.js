@@ -22,7 +22,7 @@ export const HUD_PARTS = [
   ['avatar disc', '#cam-full, #cam-help'],
   ['own window', '#meWin'],   // a tap on your frame (own-window.js), over the rest; badge: testers (docs/lms/testers.md)
   ['minimap', '#minimap'], ['map disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
-  ['fleet', '#side .fl'],
+  ['fleet', '#side .fl'], ['fleet slot', '#side .fa'],   // Speed or Retreat beside it
   ['order', '#orders .pt-disc'],   // All, Home, Speed at the fleets' head
   ['skill', '#skills .pt-disc'],   // what you do, on the left
   ['place', '#cams .pt-disc'], ['fold strip', '#camsFold'], ['overview tab', '#ovTab'], ['compass', '#compass .pt-disc'],   // where you go, at the bottom right
@@ -38,7 +38,7 @@ export const HUD_PARTS = [
 const LAP = new Set(['avatar|badge']);   // the tester badge and your ship's level on its corners
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
 const OVER = new Set(['open chat', 'own window', 'planet card', 'place card']);
-const TAP = new Set(['avatar disc', 'map disc', 'fleet', 'order', 'skill', 'place', 'compass', 'avatar']);
+const TAP = new Set(['avatar disc', 'map disc', 'fleet', 'fleet slot', 'order', 'skill', 'place', 'compass', 'avatar']);
 
 // how far from each edge buttons and text stay, in px: the HUD's own edge, or the camera hole's strip where that is
 // wider (hud.css --in-*; #hud's padding is the same sum, worked out by the browser)
@@ -75,19 +75,22 @@ export function createHud(doc = document) {
   const building = () => !$('bring').hidden;
   const low = () => window.innerHeight <= 420;
   // on a low screen the build ring needs the row's room: it folds by itself while you build
-  const isFolded = () => folded || (building() && !upright() && window.innerHeight <= 500);
+  // and in a small window that is no phone's: the row would lie on the chat; there a tap on the strip opens it for the moment (choice)
+  let opened = false; const tight = () => !upright() && window.innerWidth < 560;
+  const isFolded = () => (tight() ? !opened : folded) || (building() && !upright() && window.innerHeight <= 500);
   function fold(on = !folded) { folded = on; try { localStorage.setItem(FOLD_KEY, on ? '1' : '0'); } catch { /* private mode */ } place(); }
-  strip.addEventListener('click', () => { if (isFolded() && !folded) return; fold(); });
+  strip.addEventListener('click', () => { if (tight() && !building()) { opened = !opened; place(); return; } if (isFolded() && !folded) return; fold(); });
 
   // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else, or where the
   // fleets leave no room for that, a row over the fleets or a column left of them
   const fleets = () => { const l = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); return l.length ? { top: Math.min(...l.map((r) => r.top)), bottom: Math.max(...l.map((r) => r.bottom)), left: Math.min(...l.map((r) => r.left)), right: Math.max(...l.map((r) => r.right)) } : null; };
   const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
+  const SLOT = 38;   // what the slot beside each fleet needs, there or not: nothing jumps when a fleet sets off
   const ORDERS = 40 + LABEL, GAP = 8;   // the row with its words; the least room over and under the fleets (their number and sign reach out)
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
     const W = window.innerWidth, over = underMap(f.right), row = f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 22, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 22 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
   }
   // upright the fleets stand in the middle between the orders and the corner under them (Phex: "centered between the top and bottom buttons")
   function placeFleets() {
@@ -118,7 +121,7 @@ export function createHud(doc = document) {
       else { at(go, right, y1); at(cams, bare ? right - (B - s) / 2 : right, bare ? foot : foot + 19); left = right - (bare ? s : away ? 0 : rowW); if (can) stripAt = away ? [W - (e.right > 8 ? e.right : 0) - 12, laneTop - 6] : [left - 12, laneTop - 6]; }
       if (stripAt) css(strip, { height: s + 24 });
     } else {
-      const foot = H - e.bottom - LABEL, clear = !side || side.bottom < foot - B - 6, right = clear ? W - e.right : side.left - 20;
+      const foot = H - e.bottom - LABEL, clear = !side || side.bottom < foot - B - 6, right = clear ? W - e.right : side.left - 20 - SLOT;
       at(go, right, foot); left = right - m * B - Math.max(0, m - 1) * 10; laneTop = foot - B;
       const mid = foot - (B - s) / 2;
       if (count) { at(cams, left - (bare ? 14 : 8), bare ? mid : mid + 19); if (!away) left -= bare ? 14 + s : 8 + rowW; }

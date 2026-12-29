@@ -3,7 +3,11 @@
 // and by the sidebar over a fight in 3D (fight-page.js). No DOM, no rule of its own. docs/lms/hud.md, "What a fleet does".
 //
 //   fleetState(g, f)    { key, word, icon, eta }   key: one of FLEET_STATES; eta: seconds until it is there, or null
+//   fleetAct(g, f)      the one thing to do with it right now (Phex: "speedup or retreat of that single fleet. those options are exclusive"):
+//                       { id: 'boost' | 'retreat', icon, word, wait, on } or null; wait: seconds until it can again; on: it is speeding
+//   ACT_GUARD_MS        a slot that has just changed what it does takes no tap for so long: a Speed tapped as the fleet arrives is no Retreat
 
+export const ACT_GUARD_MS = 450;
 export const FLEET_STATES = Object.freeze({
   docked: { word: 'Docked', icon: 'docked' }, idle: { word: 'Idle', icon: 'waiting' }, flying: { word: 'Flying', icon: 'send' },
   joining: { word: 'Joining', icon: 'joining' }, homing: { word: 'Flying home', icon: 'homing' }, fighting: { word: 'Fighting', icon: 'attack' },
@@ -16,4 +20,11 @@ export function fleetState(g, f) {
   const key = f.ships <= 0 ? 'lost' : f.retreat > 0 ? 'retreating' : f.battle || f.state === 'monster' || f.state === 'battle' ? 'fighting' : f.state === 'home' ? 'docked'
     : f.state === 'mine' ? 'mining' : f.state !== 'move' ? 'idle' : o?.kind === 'home' ? 'homing' : JOINS.has(o?.kind) && !own ? 'joining' : 'flying';
   return { key, ...FLEET_STATES[key], eta: f.state === 'move' && !f.battle ? g.eta(f) : null };
+}
+
+export function fleetAct(g, f) {
+  const { key } = fleetState(g, f);
+  if (key === 'fighting') return { id: 'retreat', icon: 'retreat', word: 'Retreat', wait: 0, on: false };
+  if (key === 'flying' || key === 'joining' || key === 'homing') return { id: 'boost', icon: 'boost', word: 'Speed up', wait: Math.max(0, Math.ceil(f.boostReady - g.T)), on: g.T < f.boostUntil };
+  return null;
 }

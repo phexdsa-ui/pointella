@@ -19,12 +19,12 @@
 //   fp.bare               Hide is on: only the battle and the eye that brings the rest back
 //   fp.reset()            another game: all of it shut
 //   fp.f3                 the 3D view, for tests
-import { MONSTERS, RULES, TEAMS, TYPES } from './rules.js';
+import { FLAGS, MONSTERS, RULES, TEAMS, TYPES } from './rules.js';
 import { dotIcon, dotIcons } from './icons.js';
 import { addHalo, drawHalo, keepOn, ringDisc, FLEET_HALO } from './ring.js';
 import { discLabel } from './hud.js';
 import { fullKey } from './fullscreen.js';
-import { fleetState } from './fleet-state.js';
+import { fleetState, fleetAct, ACT_GUARD_MS } from './fleet-state.js';
 import { createFightRings } from './fight-rings.js';
 import { createRush, fightOf, freeFor, headed, nextAt, sidesOf, stillThere, targetOf } from './fights.js';
 import { BOSS } from './battle-fx.js';
@@ -230,17 +230,21 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   function side() {
     const g = game(), fight = at(open), box = $('.fp-side'), list = keys ? own() : mine().map((f) => ({ f, ships: f.ships, ...fleetState(g, f) }));   // in the simulator nobody comes back: no orders there
     while (box.children.length > list.length) box.lastChild.remove();
-    while (box.children.length < list.length) { const row = doc.createElement('div'), sp = doc.createElement('button'), b = doc.createElement('button'); row.className = 'fp-row'; sp.className = 'pt-disc fp-sp'; dotIcon(sp, 'boost'); sp.append(doc.createElement('small')); sp.addEventListener('click', () => speed(Number(b.dataset.fid))); b.className = 'fp-fl'; b.innerHTML = '<span class="tx"><span class="w"></span><small></small></span><span class="d"><span class="ic"></span><span class="n"></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); row.append(sp, b); box.append(row); }
+    while (box.children.length < list.length) { const row = doc.createElement('div'), sp = doc.createElement('button'), b = doc.createElement('button'); row.className = 'fp-row'; sp.className = 'pt-disc fp-sp'; dotIcon(sp, 'boost'); sp.append(doc.createElement('small')); sp.addEventListener('click', () => { if (performance.now() - Number(sp.dataset.since) < ACT_GUARD_MS) return; const id = Number(b.dataset.fid); if (sp.dataset.act === 'retreat') back(id); else speed(id); }); b.className = 'fp-fl'; b.innerHTML = '<small class="tx"></small><span class="d"><span class="ic"></span><span class="n"></span><span class="fg"></span><span class="sig"></span></span>'; b.addEventListener('click', () => sideTap(Number(b.dataset.fid))); row.append(sp, b); box.append(row); }
     list.forEach((q, i) => {
       const { f } = q, b = box.children[i].lastChild, sp = b.previousSibling, far = q.eta != null ? `${Math.max(1, Math.ceil(q.eta))} s` : '', put = (sel, text) => { const e = b.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
-      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(q.ships)); put('.w', q.word); put('small', far); dotIcon(b.querySelector('.ic'), f.type);
+      b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(q.ships)); put('.tx', far);   // what it does is its icon (Phex: "the fleet state text can be removed"), the word is in its title
+      dotIcon(b.querySelector('.ic'), f.type); const fg = b.querySelector('.fg'); fg.hidden = !FLAGS[f.flag]; if (!fg.hidden) dotIcon(fg, f.flag);
       if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = q.title ?? `Fleet ${f.idx + 1}: ${q.ships} ships, ${q.word.toLowerCase()}`;
       // its speed-up: one that flies goes faster, a free one is sent into the fight and goes faster
       const wait = Math.ceil(f.boostReady - g.T), on = g.T < f.boostUntil, there = !fight || keys ? false : f.state === 'move' && f.retreat <= 0 ? true : freeFor(g, fight, [f]).length > 0;
+      const act = fight && !keys ? fleetAct(g, f) : null, out = act?.id === 'retreat', does = out ? 'retreat' : 'boost'; if (sp.dataset.act !== does) { sp.dataset.act = does; sp.dataset.since = performance.now(); dotIcon(sp, does); }   // in a fight: out of it, this one alone
+      if (out) { sp.hidden = sp.disabled = false; sp.classList.remove('lit'); sp.lastChild.textContent = ''; sp.title = `Retreat: fleet ${f.idx + 1}`; sp.setAttribute('aria-label', sp.title); return; }
       sp.hidden = !there; sp.disabled = wait > 0; sp.classList.toggle('lit', on); const n = wait > 0 ? String(wait) : ''; if (sp.lastChild.textContent !== n) sp.lastChild.textContent = n; sp.title = f.state === 'move' ? `Speed up fleet ${f.idx + 1}` : `Send fleet ${f.idx + 1} at full speed`; sp.setAttribute('aria-label', sp.title);
     });
     use();
   }
+  function back(id) { const f = game().F(id), r = f && game().retreat(me(), id); if (!r) return; hint(r.ok ? `Fleet ${f.idx + 1} retreats` : r.why, 1800); sent(); side(); }
   function speed(id) {   // Phex: "speed buttons to the fleets"
     const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
     if (f.state === 'move') { const r = g.boost(me(), id); hint(r.ok ? `Fleet ${f.idx + 1} speeds up` : r.why, 1800); }

@@ -208,9 +208,10 @@ try {
   const clash = () => { const list = [...doc.querySelectorAll('#fight .fp-name, #fight .fp-close, #fight .fp-score, #fight .fp-keys .pt-disc, #fight .fp-side .d, #fight .fp-sp, #fight .fp-items .pt-disc, #fight .fp-items .lms-lbl, #fight .fp-view, #fight .fp-view .lms-lbl, #fight .fp-views .pt-disc, #fight .fp-views .lms-lbl, #fight .fp-card, #fight .fp-hide, #fight .fp-hide .lms-lbl, #fight .fp-full, #fight .fp-end')].filter(seen), out = [];
     list.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < 0 || r.right > win.innerWidth + 0.5 || r.top < 0 || r.bottom > win.innerHeight + 0.5) out.push(`${a.className} off`); for (const b of list.slice(i + 1)) { const s = b.getBoundingClientRect(); if (r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a.className} x ${b.className}`); } }); return out; };
   const sizes = sizes3 = async (what) => { for (const [w, h] of [[360, 640], [412, 780], [640, 360], [844, 390], [320, 568]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(200); const bad = clash(); check(`${what}, ${w} x ${h}: nothing overlaps or is cut off`, !bad.length, bad.join(', ')); } frame.style.width = '412px'; frame.style.height = '780px'; await wait(200); };
-  const rows = [...doc.querySelectorAll('#fight .fp-fl')], word = (i) => rows[i].querySelector('.w').textContent, want5 = me.fleets.map((u) => u.ships);
+  const rows = [...doc.querySelectorAll('#fight .fp-fl')], word = (i) => { const w = rows[i].title.split(', ').pop(); return w[0].toUpperCase() + w.slice(1); }, want5 = me.fleets.map((u) => u.ships);
   check('the sidebar has my five fleets with their ships', rows.length === 5 && rows.every((r, i) => Number(r.querySelector('.n').textContent) === want5[i]), rows.map((r) => r.textContent).join());
   check('…those in it are Fighting, those at home Docked, each with its icon', word(0) === 'Fighting' && word(4) === 'Docked' && rows.every((r) => r.querySelector('.sig canvas.di')));
+  check('…no words beside them, the icon says it (Phex: "the fleet state text can be removed")', rows.every((r) => !/[A-Za-z]{3}/.test(r.textContent)), rows.map((r) => r.textContent).join('|'));
   // they fly at each other: the map holds them still, here they move, pass the middle and come near the enemy
   const seenAt = new Map(); let nearest = 1e9, far = 0; const side3 = (id) => g.P(g.F(id).owner).team; const spots = f3.spots();
   for (const q of spots) seenAt.set(q.fid, q);
@@ -226,12 +227,13 @@ try {
     await tap(item('fortify'), { win }); await settle(); check('a tap on Fortify uses one: it runs, gold, with its seconds', me.fortifyN === had - 1 && me.fortifyUntil > g.T && /^\d+ s$/.test(item('fortify').querySelector('small').textContent) && item('fortify').classList.contains('live') && fp.isOpen, item('fortify').textContent);
     await tap(item('double'), { win }); await settle(); check('Double too', !!me.double && item('double').classList.contains('live'));
     put(me.fleets[3], f.x - 800, f.y, { state: 'hold', order: null }); put(me.fleets[4], f.x - 800, f.y, { order: { kind: 'battle', id: f.id } }); await settle();
-    check('a speed button on fleets that can use it, none on those in the fight', !seen(sp(0)) && seen(sp(3)) && seen(sp(4))); await sizes('the fight with speed buttons');
+    check('one small button beside each: Speed on fleets that can use it, Retreat on those in the fight', sp(0).dataset.act === 'retreat' && seen(sp(0)) && sp(3).dataset.act === 'boost' && seen(sp(3)) && sp(4).dataset.act === 'boost' && seen(sp(4)));
+    await tap(sp(2), { win }); check('a tap on Retreat: that fleet alone leaves the fight', me.fleets[2].retreat > 0 && me.fleets[0].retreat === 0 && me.fleets[1].retreat === 0 && fp.isOpen); me.fleets[2].retreat = 0; await settle(); await sizes('the fight with speed buttons');
     await tap(sp(4), { win }); check('one on its way: faster', me.fleets[4].boostUntil > g.T); await tap(sp(3), { win }); await settle(); check('a free one: into the fight, and faster', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && sp(3).disabled && /\d/.test(sp(3).textContent), sp(3).textContent);
     Object.assign(me.fleets[4], { state: 'home', order: null, x: me.x, y: me.y, boostUntil: 0, boostReady: 0 }); await settle(); }
   put(me.fleets[3], f.x - 800, f.y); await wait(350); L.view.selected.clear(); await tap($('#fight .fp-fast'), { win }); await settle();
   check('Speed join works from in there', headed(fightOf(g, f.key), me.fleets[3]) && me.fleets[3].boostUntil > g.T && fp.isOpen);
-  await until(() => word(3) === 'Joining', 2000); check('…the sidebar says Joining, with the seconds', word(3) === 'Joining' && /^\d+ s$/.test(rows[3].querySelector('small').textContent), rows[3].textContent);
+  await until(() => word(3) === 'Joining', 2000); check('…the sidebar says Joining, with the seconds', word(3) === 'Joining' && /^\d+ s$/.test(rows[3].querySelector('.tx').textContent), rows[3].textContent);
   await tap(rows[3], { win }); await settle(); check('a tap on it there turns it back: Flying home', me.fleets[3].order?.kind === 'home' && word(3) === 'Flying home', word(3));
   me.fleets[3].state = 'hold'; me.fleets[3].order = null; await settle(); check('one that waits is Idle', word(3) === 'Idle'); await tap(rows[3], { win }); await settle();
   check('…and a tap sends it into the fight', headed(fightOf(g, f.key), me.fleets[3]));

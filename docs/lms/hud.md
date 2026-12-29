@@ -43,7 +43,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
 | **Orders** | Speed, Home, All: for your fleets | `#orders` |
-| **Fleets** | your five fleets | `#side` |
+| **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
 | **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
@@ -91,6 +91,12 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
   (Phex: "so there is no 2nd deep lane mid screen"). A short phone has no room for that: there Galaxy and Station stand side by side over the row (choice).
 - **Upright** All, Home and Speed stand right beneath the minimap and the fleets in the middle between them and the corner (Phex: "red section should
   stick at the top beneath the minimap. yellow section should be centered between the top and bottom buttons").
+- **The fleet slot** beside each fleet (Phex, 2026-12-29: "next to each fleet button in a general slot an smaller action button containing speedup or retreat of that
+  single fleet. those options are exclusive so need only one slot"): Speed while it flies, Retreat while it fights, empty else (`fleetAct` in `fleet-state.js`). It is for that
+  fleet alone and leaves the group as it is. Speed counts down to its next use. For 0.45 s after it changes it takes no tap, so a Speed tapped as the fleet arrives is no Retreat (choice).
+  Its place is always kept, so nothing moves when a fleet sets off. The same slot stands beside the fleets over a fight in 3D.
+- **A fleet's flagship** shows as its icon at the top left of the fleet, over the icon of what it does (Phex: "what I miss is an icon for the assigned flagship"); the same over a fight in 3D.
+- **A fleet's number** sits on its rim, right in the middle (Phex: "the fleet number can go to the right side center").
 - **Station is Inside** while your mothership is in the middle of the screen (Phex: "the inside could be simply a toggle when the mothership is focused
   and centered"): a tap on Station flies there, the same key then opens the rooms ([inside.md](inside.md)). 36 px off the middle turn it on, 72 px off;
   far zoomed out it stays Station, and a double tap does not go in (choice). Only in Chill.
@@ -98,7 +104,7 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
   what you do lies in rows and the orders stand left of the fleets.
 - **The strip** at the row's outer end folds the places away and back (Phex: "make it seriously thin"): 12 px, a finger's room beside
   it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
-  screen the row folds by itself while you build, the ring needs the room (choice).
+  screen the row folds by itself while you build, the ring needs the room (choice). In a small window (under 560 px wide, not upright) it starts folded and a tap opens it for the moment (choice).
 - A single place needs no row and no strip: in a battle online Mail stands alone (choice).
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
