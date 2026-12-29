@@ -89,6 +89,20 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 - The game goes on behind it. Enter in the name, the ✕, a tap beside it or Escape closes it and keeps the name typed.
 - Upright only the open tab has its word, the others their icon (as in the mock-up).
 
+## The chat
+
+Shut it is the chat line at the bottom, two lines. A tap opens **a panel from the left edge** (Phex, on pictures of the game their
+players know: "and thats the chat system"; [mock-up](../mocks/lms/hud-chat.jpg), "do it all"). `games/lms/chat.js`, markup `#chat`;
+test `tests/test-lms-chat-panel.html`.
+
+- Its channels stand down the side: **Everyone** (the match, online), **Team**, **Wing**. A rose number says what people wrote in a
+  channel you do not look at; what happens to your team is not counted (choice). Opening the chat clears only the open one.
+- A person's line is a bubble with their name and the time over it and a tile with their first letter in their team's colour; yours stand at the
+  right in blue. What happens stays a plain line.
+- The ✕ tab on its edge, or a touch anywhere else, shuts it. A text not sent yet stays as a small box in the chat line's place.
+- It leaves the fleets and the minimap free on a phone on its side; upright it covers four fifths of the width (choice).
+- Not in it: gifts (Phex: "ignore").
+
 ## The rules the test holds
 
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
@@ -152,8 +166,8 @@ Its list stays at the newest line when the keyboard makes it shorter (Phex: "had
 unless you scrolled up yourself. The test makes the page shorter for this, both ways.
 
 The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
-must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
-bottom left with nothing overlapping.
+must sit above it with the whole chat in the strip, and after the keyboard the panel must be whole again
+with nothing overlapping.
 
 ## Pictures
 

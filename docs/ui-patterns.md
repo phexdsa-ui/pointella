@@ -127,7 +127,7 @@ A new option goes on one of these, never in a row of keys. `tests/test-viewers-t
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
-Words that belong to a control: the chat's tabs and Send (`.pt-chip`), the
+Words that belong to a control: the
 top bar's teams, the hint (`#hint.pt-toast`: a mood dot and one short line,
 `hint(text, ms)` in `ui.js`). The hint is where a control says what just
 happened or what to do next, so the controls themselves stay without words.
@@ -143,7 +143,7 @@ reach for a ring first. Two panels Phex picked from mock-ups since: the Overview
 
 For picking between views of one panel: Mine / Team, filters, a picker of
 kinds. Never pills for this. Shape and states in [brand.md](brand.md)
-(Components); first use: the game's menu and chat tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
+(Components); first use: the game's menu tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
 
 ### 7. Keys (`.pt-key`, `ui/brand.css`)
 

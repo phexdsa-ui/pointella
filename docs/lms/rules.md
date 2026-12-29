@@ -209,14 +209,9 @@ while building, open to change; Phex has not confirmed these).
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
   192 px square kept on this phone only (**choice**). It can also be your commander, dressed in the Hangar:
   the shirt disc ([../gear.md](../gear.md)).
-- The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
-  on the bottom? portrait make it full width. landscape its also looking
-  strange"): on an upright phone full width in the chat line's row, the
-  HUD above makes room (on short phones, under 700 px, it is lower: **choice**);
-  on its side in the bottom left corner, where the shut chat is.
-- **Shut and open are one box** (Phex: "it should be the same element in two different states"): shut, it
-  shows the last two lines ("maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed");
-  open, it grows up from the same place, as wide, and may lie over the buttons and what else is above.
+- The **chat** shut is a line at the bottom left that shows the last two lines (Phex: "maybe always show 2 lines in
+  collapsed. either last 2 or 1 + actual typed"). **Since 2026-12-29** it opens as a panel from the left edge, with its
+  channels down the side ([hud.md](hud.md#the-chat)); before that it grew up from the line's own place.
 - A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
   clicks / touches elsewhere"); the touch still does its own job there.
 - **A text not sent yet** stays when the chat closes: the text field with Send and the newest chat line
@@ -225,7 +220,6 @@ while building, open to change; Phex has not confirmed these).
   back to the one line bar.
 - **Typing on its side**: the keyboard leaves a strip, and the whole chat fills it, over the rest of the HUD,
   its text field just above the keyboard (Phex: "the open chat window can overlay things and be larger").
-  The open chat is also taller on its side now (up to 60% of the height, 360 px).
 - 🛰 flies the camera to your mothership with no "Your mothership" pop-up (Phex: "useless").
 - Fleet discs (Phex, 2026-12-20): "default: all selected / single tap on fleet: select or unselect /
   double tap: select this fleet only / long tap: focus view on fleet. show menu / single or double tap
@@ -259,7 +253,7 @@ while building, open to change; Phex has not confirmed these).
   there. It shows teammates as dots, enemy teams as solid shapes, your own
   fights, and monsters near you (Phex picked B). Full screen in the browser;
   Android bars hidden in the app.
-- **Chat**, one line at the bottom left; open, it stays in that corner. Phex:
+- **Chat**, one line at the bottom left; open, a panel from the left edge. Phex:
   "event chat is meant to be match chat", "no events there. just human
   chat".
   - **Team**: your team's talk plus what happens to your team (Phex picked

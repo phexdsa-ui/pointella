@@ -131,7 +131,7 @@ try {
         check(`${name}: the map fills the whole screen, under the hole too`, m.left === 0 && m.top === 0 && m.right === sw && m.bottom === sh);
         check(`${name}: no HUD part in its strip, no overlaps`, !a.hole.length && !a.overlap.length && !a.off.length, `${a.hole.join('; ')} | ${say(a)}`);
         const clear = (e) => box(e).left >= l && box(e).right <= sw - r && box(e).top >= t, bad = [];
-        L.chat.toggle(true); await wait(150); if (!clear($('chat'))) bad.push('chat'); L.chat.toggle(false);
+        L.chat.toggle(true); await wait(150); for (const s of ['#chat .bar .pt-tab:not([hidden])', '#chat .title', '#chat .lines.team', '#chat form']) if (!clear(d.querySelector(s))) bad.push(s); if (box($('chat')).left !== 0) bad.push('chat: its ground stops short'); L.chat.toggle(false);
         for (const [n, open, sel] of [['buildings', (on) => L.builtToggle(on), '#built .bv-in'], ['wings', (on) => L.wingToggle(on), '#wings .wg-in'], ['mercs', (on) => L.mercToggle(on), '#mercs .mc-in'], ['hall', (on) => (on ? L.hallOpen() : L.hallView.close()), '#hall .hl-view']]) {
           open(true); await wait(150); const p = d.querySelector(sel); if (!clear(p)) bad.push(n); if (box(p.parentElement).width !== sw) bad.push(`${n}: its ground stops short`); open(false); await wait(50); }
         for (const b of d.querySelectorAll('.screen')) { const was = b.hidden; b.hidden = false; const p = b.querySelector('.pt-panel'); if (p && !clear(p)) bad.push(b.id); b.hidden = was; }
@@ -173,15 +173,15 @@ try {
       const a = L.hudAudit(d);
       check('after the keyboard: nothing overlaps, all on screen', !a.overlap.length && !a.off.length, say(a));
     }
-    section('the chat shut and open: one box in two states (Phex: "it should be the same element in two different states")');
+    section('the chat shut: two lines; open: the panel from the left (Phex, on what their players know: "and thats the chat system")');
     { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), team = L.g.P(L.ME).team;
       L.chat.toggle(false); L.chat.news('the line before', team); L.chat.news('the newest line', team); await wait(100);
       const rows = [...bar.querySelectorAll('.bl')].map((x) => x.textContent);
       check('shut, it shows the last two lines (Phex: "maybe always show 2 lines in collapsed")', rows.length === 2 && /the line before/.test(rows[0]) && /the newest line/.test(rows[1]), rows.join(' | '));
       for (const [W, H] of [[412, 915], [412, 640], [360, 640], [844, 390], [1280, 720]]) {
         await size(fr, W, H); L.chat.toggle(false); await wait(150);
-        const b = bar.getBoundingClientRect(); L.chat.toggle(true); await wait(150); const c = chat.getBoundingClientRect(); L.chat.toggle(false);
-        check(`${W}×${H}: open, it is as wide as shut and starts where it does (Phex: "why is the window not as wide as the collapsed one?")`, Math.abs(c.width - b.width) < 2 && Math.abs(c.left - b.left) < 2 && Math.abs(c.bottom - b.bottom) < 3, `open ${c.left | 0}+${c.width | 0} shut ${b.left | 0}+${b.width | 0}, bottoms ${c.bottom | 0}/${b.bottom | 0}`);
+        L.chat.toggle(true); await wait(150); const c = chat.getBoundingClientRect(), x = d.getElementById('chatClose').getBoundingClientRect(); L.chat.toggle(false);
+        check(`${W}×${H}: open, it fills the left side from top to bottom, its ✕ tab whole on the screen`, c.left === 0 && c.top === 0 && Math.abs(c.bottom - H) < 1 && c.width < W * 0.86 && c.width > 280 && x.right <= W && x.width >= 30 && x.height >= 44, `${c.left | 0}+${c.width | 0}, ${c.top | 0}-${c.bottom | 0}, tab ${x.left | 0}-${x.right | 0}`);
       }
     }
     section('the chat: a text not sent yet stays, with Send and one line (Phex)');
@@ -225,7 +225,7 @@ try {
         if (real) Object.defineProperty(w, 'visualViewport', real); else delete w.visualViewport;
         input.blur(); w.dispatchEvent(new w.Event('resize')); await wait(900);
         const a = L.hudAudit(d), c2 = box('chat');
-        check(`round ${round}, keyboard down: the whole chat back at the bottom left, nothing overlaps`, !chat.hidden && !chat.classList.contains('typing') && !!chat.querySelector('.bar').offsetParent && c2.bottom > 390 - 20 && !a.overlap.length && !a.off.length, `${c2.top | 0}-${c2.bottom | 0} ${say(a)}`);
+        check(`round ${round}, keyboard down: the whole panel back, nothing overlaps`, !chat.hidden && !chat.classList.contains('typing') && !!chat.querySelector('.bar').offsetParent && c2.bottom > 390 - 20 && !a.overlap.length && !a.off.length, `${c2.top | 0}-${c2.bottom | 0} ${say(a)}`);
         L.chat.toggle(false); await wait(100);
       }
     }
@@ -239,7 +239,7 @@ try {
       for (const [name, W, H, kw, kh] of [['upright', 400, 860, 400, 477], ['on its side', 860, 400, 808, 178]]) {
         await size(fr, W, H);
         L.chat.toggle(true); L.chat.show('team');
-        for (const x of ['one', 'two', 'three', 'four', 'five', 'six']) L.chat.news(x, 0);
+        for (let i = 0; i < 24; i++) L.chat.news(`line ${i}`, 0);
         await wait(100); input.focus();
         await size(fr, kw, kh);
         check(`${name}, keyboard up: the newest line, the text field whole and above the keyboard`, d.activeElement === input && !sees().length, sees().join('; '));

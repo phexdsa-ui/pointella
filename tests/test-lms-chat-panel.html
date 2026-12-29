@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the chat panel</title>
+<!--
+  The chat panel from the left (docs/lms/hud.md, "The chat"; Phex: "and thats the chat system"), with touches: the chat line
+  opens it, channels down the side with what you have not read, people's lines as bubbles with a tile, yours at the right,
+  what happens as plain lines, the ✕ tab, and the panel over a phone's keyboard.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+
+try {
+  const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), c = L.chat;
+  await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.bots.step = () => {}; await size(fr, 412, 915);
+  const team = L.g.P(L.ME).team, box = (e) => e.getBoundingClientRect(), tab = (k) => q(`#chat [data-chat="${k}"]`), n = (k) => tab(k).querySelector('b').textContent;
+  const say = (name, text, to, pid = 999) => c.message({ pid, name, text, to, tag: pid === L.ME ? '' : 'SKYT', who: pid === L.ME ? undefined : 'p1' }), last = (k) => q(`#chat .lines.${k}`).lastElementChild;
+  tab('match').hidden = false; c.wing(true);
+
+  section('open and shut');
+  await tap($('chatBar')); await wait(150);
+  check('a tap on the chat line opens the panel at the left edge, from top to bottom', !$('chat').hidden && box($('chat')).left === 0 && box($('chat')).top === 0 && box($('chat')).bottom === 915);
+  check('Everyone, Team and Wing stand under each other down its left side, icon over word, big enough to tap', ['match', 'team', 'wing'].map((k) => box(tab(k))).every((r, i, a) => r.width >= 44 && r.height >= 44 && r.right <= box($('chat').querySelector('.lines.team')).left && (!i || r.top >= a[i - 1].bottom)) && ['match', 'team', 'wing'].map((k) => tab(k).querySelector('span').textContent).join() === 'Everyone,Team,Wing' && !!tab('team').querySelector('canvas.di'));
+  check('the head says where you write', q('#chat .title').textContent === 'Your team' && /team/i.test(q('#chat input').placeholder));
+  await tap($('chatClose')); await wait(100);
+  check('✕ on its edge shuts it', $('chat').hidden && !$('chatBar').hidden);
+
+  section('what you have not read');
+  await tap($('chatBar')); await wait(100);
+  say('Kiro', 'hi', 'wing'); say('Mila', 'the whale is back', 'wing'); say('Bo', 'I come too', 'team');
+  check('two lines in the Wing: a 2 on its tab, none on the open one', n('wing') === '2' && n('team') === '' && n('match') === '', `${n('wing')}|${n('team')}|${n('match')}`);
+  c.news('Your turret stands', team); check('what happens to your team is not counted', n('team') === '');
+  await tap(tab('wing')); await wait(80);
+  check('a tap on Wing shows its lines, its head, and the number goes', n('wing') === '' && !q('#chat .lines.wing').hidden && q('#chat .lines.team').hidden && q('#chat .title').textContent === 'Your Wing');
+  await tap(tab('team')); await wait(80);
+  c.toggle(false); say('Kiro', 'again', 'wing'); check('shut, the chat line says something is new', $('chatBar').classList.contains('new'));
+
+  section('the lines');
+  c.toggle(true); c.show('team'); say('Bo', 'wait for me', 'team'); await wait(80);
+  { const r = last('team'), tile = r.querySelector('.pt-mood'), tx = r.querySelector('.tx');
+    check('a person: a tile with their first letter (not the Wing\'s), the name over the bubble', tile.dataset.ini === 'B' && box(tile).width >= 30 && box(tile).right <= box(tx).left && box(r.querySelector('.who, b')).bottom <= box(tx).top + 1 && tx.textContent === 'wait for me', `${tile.dataset.ini} "${tx.textContent}"`); }
+  say('Ann', 'on my way', 'team', L.ME); await wait(80);
+  { const r = last('team'), tx = r.querySelector('.tx'), l = box(q('#chat .lines.team'));
+    check('yours: at the right, no tile', r.classList.contains('mine') && l.right - box(tx).right < 20 && !r.querySelector('.pt-mood').offsetParent && /^\d+:\d\dYou: on my way$/.test(r.textContent), r.textContent); }
+  c.news('Your station stands', team); check('what happens is a plain line, no bubble', !last('team').querySelector('.tx') && !last('team').classList.contains('msg'));
+  say('Bo', '<b>x</b> '.repeat(30), 'team'); await wait(80);
+  check('a long line wraps inside the panel, typed signs stay signs', box(last('team').querySelector('.tx')).right <= box($('chat')).right && !last('team').querySelector('.tx b') && q('#chat .lines.team').scrollWidth <= q('#chat .lines.team').clientWidth);
+
+  section('a phone\'s keyboard, upright: it lies over the page');
+  { const real = Object.getOwnPropertyDescriptor(w, 'visualViewport');
+    Object.defineProperty(w, 'visualViewport', { configurable: true, value: { width: 412, height: 560, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener() {}, removeEventListener() {} } });
+    q('#chat input').focus(); w.dispatchEvent(new w.Event('resize')); await wait(120);
+    check('the panel ends at the keyboard: title at the top, text field over it', box($('chat')).top >= 0 && box(q('#chat .title')).top >= 0 && box(q('#chat form')).bottom <= 561 && box(q('#chat input')).bottom > 500, `${box($('chat')).top | 0}-${box($('chat')).bottom | 0}`);
+    if (real) Object.defineProperty(w, 'visualViewport', real); else delete w.visualViewport;
+    q('#chat input').blur(); w.dispatchEvent(new w.Event('resize')); await wait(120);
+    check('…and it is whole again after', box($('chat')).bottom === 915 && box($('chat')).top === 0, `${box($('chat')).bottom}`); }
+
+  section('every size');
+  for (const [W, H] of [[360, 640], [640, 360], [844, 390], [1280, 720]]) { await size(fr, W, H); c.toggle(true); await wait(80);
+    const r = ['match', 'team', 'wing'].map((k) => box(tab(k)));
+    check(`${W}×${H}: every channel, the lines and the field on the screen`, r.every((b) => b.top >= 0 && b.bottom <= H) && box(q('#chat .lines.team')).height > 100 && box(q('#chat form')).bottom <= H && box($('chatClose')).right <= W); }
+  c.toggle(false); fr.remove();
+} catch (e) { check(`no error (${e.message})`, false, e.stack); }
+t.done();
+</script>

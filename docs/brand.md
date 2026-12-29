@@ -187,7 +187,7 @@ below and reuse it; how the controls are put together is in
 | Mini-games | The shared game bar, stats that pop, the full-screen card, the leaderboard, the games gradient | `games/kit.js`, [mini-games.md](https://github.com/phexdsa-ui/pointella-floater/blob/main/docs/mini-games.md) (Pool keeps its own) |
 | Dot ground | A field of dots that reacts to what happens on it | `games/playfield.js`, [playfield.md](playfield.md) |
 | Dice table | Workshop and add/remove rings, dot themes, the tower head | `games/dice.html` (`#ringIn`, `#ringOut`), [dice-table.md](dice-table.md) |
-| Last Man Standing | Dot icons ("Constellation", `dotIcon`), rings round a spot on the map, every side of the screen its job, gauge rings for counters, avatar frame and your own window, chat as one line | `games/lms/icons.js`, `ring.js`, `gauges.js`, `chat.js`, `hud.css`, [lms/hud.md](lms/hud.md), [ui-patterns.md](ui-patterns.md) |
+| Last Man Standing | Dot icons ("Constellation", `dotIcon`), rings round a spot on the map, every side of the screen its job, gauge rings for counters, avatar frame and your own window, chat as one line that opens a panel from the left | `games/lms/icons.js`, `ring.js`, `gauges.js`, `chat.js`, `hud.css`, [lms/hud.md](lms/hud.md), [ui-patterns.md](ui-patterns.md) |
 | Last Man Standing's logo | Four blocks of letters in the team colours with their glows, the last man in a ring of dots; its film. No gradient over the name | `games/lms/logo.js`, [lms/logo.md](lms/logo.md) |
 | IG event helper | A page on the brand | `ig/event.html` |
 | Android app | Colours, type, discs, toasts, the Setup screen | `Brand.java`, `BrandToast.java`, `Toasts` (above) |

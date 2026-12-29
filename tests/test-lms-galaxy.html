@@ -343,19 +343,19 @@ try {
     const barR = $('chatBar').getBoundingClientRect();
     $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect();
-    check('the open chat sits at the bottom, full width (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - 8) < 2 && Math.abs(cr.width - (412 - 16)) < 3, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
+    check('the open chat is the panel at the left, top to bottom', cr.left === 0 && cr.top === 0 && cr.bottom >= barR.bottom && cr.width < 412 * 0.86, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
     L.closeMenu(); await wait(60); if ($('chat').hidden) $('chatBar').click(); await wait(100);
     { const r = $('corner').getBoundingClientRect(), t = d.elementFromPoint(cr.left + cr.width / 2, cr.bottom - 20);
-      check('chat open: it lies over the row of places, not under it (Phex: "the open chat window can overlay things")', $('chat').contains(t) && r.width > 0, t?.id); }
+      check('chat open: it lies over the buttons, not under them (Phex: "the open chat window can overlay things")', $('chat').contains(t) && r.width > 0, t?.id); }
     fr.remove();
   }
-  section('a phone on its side: the open chat at the bottom left, beside the buttons ("landscape its also looking strange")');
+  section('a phone on its side: the open chat, beside the buttons ("landscape its also looking strange")');
   {
     const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
     fr.style.width = '915px'; fr.style.height = '412px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
     const barR = $('chatBar').getBoundingClientRect(); $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
-    check('the open chat grows up from the chat line, as wide as it (Phex: "the same element in two different states")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - barR.left) < 2 && Math.abs(cr.width - barR.width) < 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
+    check('the open chat fills the left side, half the map stays free', cr.left === 0 && cr.top === 0 && cr.bottom >= barR.bottom && cr.right <= 915 / 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
     fr.remove();
   }
   section('the free room for the map (galaxy-room.js)');
