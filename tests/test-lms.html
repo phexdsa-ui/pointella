@@ -759,7 +759,7 @@ try {
   // Phex: "that sideframe ... needs a solution": no panel, just discs on the edge
   const sideEl = doc.getElementById('side'), sideR = sideEl.getBoundingClientRect();
   check('the sidebar has no frame: no panel colour, no border, and slim', win.getComputedStyle(sideEl).backgroundColor === 'rgba(0, 0, 0, 0)' && win.getComputedStyle(sideEl).borderTopWidth === '0px' && sideR.width <= 130);
-  check('…one disc a fleet, no extra ⚡ and ⤺ beside each', doc.querySelectorAll('#side .row').length === 5 && [...doc.querySelectorAll('#side .row')].every((r) => r.querySelectorAll('button').length === 1));
+  check('…one disc a fleet, and one slot beside it for Speed or Retreat, empty at home', doc.querySelectorAll('#side .row').length === 5 && [...doc.querySelectorAll('#side .row')].every((r) => r.querySelectorAll('.fl').length === 1 && r.querySelectorAll('button').length === 2 && r.querySelector('.fa').hidden));
   check('…a home fleet wears the Docked icon', disc(0).querySelector('.st').dataset.k === 'docked' && disc(0).querySelector('.st canvas.di')?.getBoundingClientRect().width > 8);
   L.view.selected.clear(); refresh();
 
@@ -1272,7 +1272,7 @@ try {
         // every side has its job (docs/lms/hud.md): the minimap in the top right corner, the fleets down the right edge with
         // All, Home and Speed beside their head, what you do at the lower left right over the chat line
         const r = Object.fromEntries(boxes);
-        check(`${w}×${h}: the minimap sits in the top right corner, All, Home and Speed beside the fleets`, r.minimap.right > w - 12 && r.minimap.top < 12 && ['homeAll', 'boostAll', 'all'].every((id) => r[id].right <= r.side.left && r[id].left > r.side.left - 80 && r[id].top >= r.minimap.bottom - 1),
+        check(`${w}×${h}: the minimap sits in the top right corner, All, Home and Speed beside the fleets`, r.minimap.right > w - 12 && r.minimap.top < 12 && ['homeAll', 'boostAll', 'all'].every((id) => r[id].right <= r.side.left && r[id].left > r.side.left - 100 && r[id].top >= r.minimap.bottom - 1),
           `map ${r.minimap.right | 0},${r.minimap.top | 0}`);
         check(`${w}×${h}: the fleets run down the right edge under it`, r.side.right > w - 12 && r.side.top >= r.minimap.bottom);
         check(`${w}×${h}: what you do sits at the lower left, right over the chat line`, r.skills.left < 14 && r.chatBar.left < 14 && r.skills.bottom <= r.chatBar.top && r.chatBar.top - r.skills.bottom < 40, `${r.skills.bottom | 0} ${r.chatBar.top | 0}`);
