@@ -1,14 +1,14 @@
-// Gate Racer's ships and what stands along the way: the light models of the battle map (src/ships/game/, docs/lms/model-ships.md)
+// Ships, monsters and what stands along the way, for Gate Racer and our films: the light models of the battle map (src/ships/game/, docs/lms/model-ships.md)
 // as three.js meshes. Nose to +x, up +y, right-hand side +z, half its length 1.
 //   await loadPiece(id)               its geometry and picture, once (a beast bends as on the map)
 //   pieceMesh(piece, { colour, beast, fade }) a mesh of it in a team colour (glowing parts); mesh.uniforms.uPhase: how far through its movement
 //   lampDir                           where the light comes from, in the world
 import * as THREE from 'three';
-import { pack } from '../../src/engine/squeeze.js';
-import { readShip } from '../lms/ship-art.js';
-import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
+import { pack } from '../engine/squeeze.js';
+import { readLight as readShip } from './light-mesh.js';
+import { BEASTS, movedGLSL } from '../beasts/beasts.js';
 
-const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href, had = new Map();
+const file = (n) => new URL(`./game/${n}`, import.meta.url).href, had = new Map();
 export const lampDir = new THREE.Vector3(-0.45, 0.75, 0.5).normalize();
 
 export function loadPiece(id) {

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { BUILDS, buildFiles } from '../../builds/builds.js';
 import { BEASTS, movedGLSL } from '../../beasts/beasts.js';
 import { loadModel, dotsMaterial } from '../../ships/load-ship.js';
-import { loadPiece } from '../../../games/race/models.js';
+import { loadPiece } from '../../ships/pieces.js';
 import { bake, dots, ease, hold, mix, seeded, span } from './kit.js';
 
 const SKIES = { // what the sky is painted with: two clouds of colour over the dark

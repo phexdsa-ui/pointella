@@ -8,7 +8,7 @@
 //   view.size(w, h, px), view.scene, view.camera, view.uScale, view.uT (what dots need: how big, and the time), view.seen (tests)
 import * as THREE from 'three';
 import { FIELD, seeded } from './course.js';
-import { loadPiece, pieceMesh, lampDir } from './models.js';
+import { loadPiece, pieceMesh, lampDir } from '../../src/ships/pieces.js';
 
 const C = (h) => { const c = new THREE.Color().setStyle(h, THREE.LinearSRGBColorSpace); return [c.r, c.g, c.b]; };
 const SKY = C('#4fd1ff'), MINT = C('#5ef0a0'), AMBER = C('#ffd166'), LILAC = C('#b388eb'), ROSE = C('#ff4fa3'), CORAL = C('#ff7b54'), DOT = C('#408cff');

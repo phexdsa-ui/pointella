@@ -8,7 +8,7 @@
 //   ev.open                 how many still wait for your yes, maybe or no
 //   ev.tick()               the countdowns
 // Titles and texts come from people: they only ever go in as text.
-import { dotIcons } from './icons.js';
+import { dotIcons } from '../../ui/icons.js';
 
 const ANSWERS = [['yes', 'ok', 'Yes'], ['maybe', 'time', 'Maybe'], ['no', 'nope', 'No']];
 // how long until then: '2 d 3 h', '3 h 5 min', '4 min 10 s'

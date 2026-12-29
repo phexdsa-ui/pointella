@@ -3,7 +3,7 @@
 // { sim: 'leave' }), ?team=0..3 &ships=<fleet> (yours), ?seed=, ?test (window.__sim, and the clock waits for it).
 import { FLAGS, RULES, TEAMS, TYPES } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
-import { dotIcons } from '../lms/icons.js';
+import { dotIcons } from '../../ui/icons.js';
 import { createFps } from '../../ui/fps.js';
 import { costText } from './cost.js';
 import { LATE } from './late.js';
@@ -12,7 +12,7 @@ import { VERSION } from '../../version.js';
 import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
-import { fullKey } from '../lms/fullscreen.js';
+import { fullKey } from '../../ui/fullscreen.js';
 import { apart, clean, count, createBattle, CREWS, FLAG_CHOICES, HP, HP_FIRST, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, shipsOf, SIZES } from './battle.js';
 import { createShotEditor } from './shot-editor.js';
 import { manyBoard, mvpBadge, resultBoard } from './result.js';

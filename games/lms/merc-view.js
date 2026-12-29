@@ -12,7 +12,7 @@
 //       its station in view and this page on its Dock tab; null hides the link
 //   mv.open(tab) ('mine' | 'dock') / mv.close() / mv.isOpen / mv.tab / mv.place(box) / mv.refresh()
 import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost, fmtLeft } from './mercs.js';
-import { dotIcons, res } from './icons.js';
+import { dotIcons, res } from '../../ui/icons.js';
 import { drawMothership } from './looks.js';
 import { shipArt } from './ship-art.js';
 

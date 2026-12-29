@@ -27,7 +27,7 @@
 //   pv.say(text)          a line under the page
 //   pv.open(tab) / pv.close() / pv.isOpen
 // Names come from people: they only ever go in as text.
-import { dotIcon, dotIcons } from './icons.js';
+import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createEventList } from './event-list.js';
 import { createGroupList } from './group-list.js';
 

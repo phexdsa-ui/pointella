@@ -7,7 +7,7 @@
 //   wv.start(watched, { name, team, x, y })   watched: net.watched; the camera on x, y
 //   wv.frame(dt)   every frame while on;  wv.stop();  wv.isOn;  wv.place(box): the bar's room
 import { createView } from './view.js';
-import { dotIcons } from './icons.js';
+import { dotIcons } from '../../ui/icons.js';
 
 export function createWatchView({ before, onClose = () => {}, gl = () => true, doc = document }) {
   const el = doc.createElement('div'); el.id = 'watch'; el.hidden = true;

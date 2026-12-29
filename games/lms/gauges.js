@@ -19,7 +19,7 @@
 //   gauges.check()                    after the sets: lays out again when the sizes changed
 //   gauges.fit()                      lay out again (resize, HUD moved)
 //   gauges.layout                     { lines, scale } after the last fit
-import { dotIcon } from './icons.js';
+import { dotIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
 
 const B = BRAND.color;

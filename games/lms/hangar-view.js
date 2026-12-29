@@ -18,7 +18,7 @@ import { drawMsDeco, drawCrown, drawTrail, drawGlow, DECO_RGB } from './deco.js'
 import { pieceModel } from './hall-art.js';
 import { drawStruct } from './struct-art.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcons, ti } from './icons.js';
+import { dotIcons, ti } from '../../ui/icons.js';
 import { createCommanderView } from './commander-view.js';
 
 const C = BRAND.color;

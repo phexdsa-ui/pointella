@@ -25,7 +25,7 @@ import { GEAR, SLOTS, SLOT_TABS, SCHEMES, GLOWS, canDress, gearFor, slotsOf, cle
 import { PAINT } from '../src/chars/gear/paint.js';
 import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 import { loadGlb } from '../src/chars/sample.js';
-import { SHAPES } from '../games/lms/icons.js';
+import { SHAPES } from '../ui/icons.js';
 import { ownsGear, newCollection, LOOT } from '../games/lms/treasure.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), w = () => frame.contentWindow, s = () => w().__rigged, d = () => frame.contentDocument, $ = (q) => d().querySelector(q);

@@ -18,7 +18,7 @@
 //     get() -> '#rrggbb'   set(hex)   grab() before the first change of a finger, drop() after its last     .show() draws it, .forget() when another thing is painted
 //   cardLine(dot, stage, card, side, ends, on)   the plan's line of dots from a card to the nearest of `ends` on its side; dot(x, y, r, alpha)
 import * as THREE from 'three';
-import { dotIcon } from '../games/lms/icons.js';
+import { dotIcon } from './icons.js';
 import { BRAND } from './brand.js';
 import { addHalo, drawHalo, ringAngle, ringAt, ringDisc } from './ring.js';
 import { lit } from './viewer.js';

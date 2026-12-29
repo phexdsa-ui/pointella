@@ -167,7 +167,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 /* the small word under an icon disc (Phex: "need a small font description beneath game icons"; discLabel in hud.js) */
 .lms-lbl { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); z-index: 1; white-space: nowrap;   /* a tap on the word is a tap on its disc, not on the map under it */
   font: 500 10px/10px var(--font-text); letter-spacing: 0; color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f, 0 1px 2px #05070f; }
-/* dot icons on the buttons (games/lms/icons.js) */
+/* dot icons on the buttons (ui/icons.js) */
 canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #compass .pt-disc, #orders .pt-disc { display: grid; place-items: center; }
 #skills .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -6px; }

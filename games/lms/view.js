@@ -37,7 +37,7 @@ import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace,
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
-import { drawIcon, BONUS_ICON } from './icons.js';
+import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
 import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
 import { fightsOf, sidesOf } from './fights.js';
 import { xyText } from './places.js';

@@ -13,7 +13,7 @@
 import { BRAND } from '../../ui/brand.js';
 import { MONSTERS, TEAMS } from './rules.js';
 import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
-import { dotIcons, ti, res } from './icons.js';
+import { dotIcons, ti, res } from '../../ui/icons.js';
 import { xyText } from './places.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
