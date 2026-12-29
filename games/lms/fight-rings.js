@@ -17,7 +17,7 @@ import { FLEETS, fleetOk, fleetPicture, TEAM_FLEETS } from './fleets.js';
 import { sidesOf } from './fights.js';
 import { dotIcon } from '../../ui/icons.js';
 import { MONSTER_COLOUR } from './monsters.js';
-import { num, short } from '../../ui/text.js';
+import { num, short, t as txt, tn as txn } from '../../ui/text.js';
 
 export function createFightRings({ fleetOf, doc = document }) {
   const el = doc.createElement('div'); el.className = 'fp-rings';
@@ -64,7 +64,7 @@ export function createFightRings({ fleetOf, doc = document }) {
       else { const id = r.owner == null ? null : fleetOf(r.owner), ships = fleetOk(r.team, id) ? id : TEAM_FLEETS[r.team][0], src = new URL(`./factions/${fleetPicture(r.team, ships)}`, import.meta.url).href; if (img.src !== src) img.src = src; img.title = FLEETS[ships].name; }
       put(d.lastChild, r.share ? `${Math.ceil(r.fight * 100)}%` : num(r.ships));
       for (const e of s.children[1].children) { const n = r.types[e.dataset.t]; put(e.lastChild, short(n, { fine: 9.95 })); e.classList.toggle('none', !n); }
-      const what = beast ? `${Math.ceil(r.fight * 100)}% health` : `${TEAMS[r.team].name}: ${r.share ? `station ${Math.ceil(r.fight * 100)}%, ` : ''}${r.ships} ships in ${r.n} fleet${r.n === 1 ? '' : 's'} fighting: ${TYPE_IDS.map((t) => `${r.types[t]} ${TYPES[t].name}`).join(', ')}`;
+      const what = beast ? txt('{fight}% health', { fight: Math.ceil(r.fight * 100) }) : txn(r.n, '{name}: {more}{ships} ships in {n} fleet fighting: {list}', '{name}: {more}{ships} ships in {n} fleets fighting: {list}', { name: TEAMS[r.team].name, more: r.share ? txt('station {fight}%, ', { fight: Math.ceil(r.fight * 100) }) : '', ships: r.ships, list: TYPE_IDS.map((t) => `${r.types[t]} ${TYPES[t].name}`).join(', ') });
       if (s.title !== what) { s.title = what; s.setAttribute('role', 'img'); s.setAttribute('aria-label', what); }
     });
   }

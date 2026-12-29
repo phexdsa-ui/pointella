@@ -30,6 +30,7 @@
 
 import { sin, cos, TAU } from './system.js';
 import { seeded } from '../../src/core/rng.js';
+import { t as txt } from '../../ui/text.js';
 
 export const LAYOUT = 6;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
                            // 4: and each team's wilds on its way in, 5: and each team's Aerie behind its home (ids 0..439 as in 4),
@@ -37,30 +38,30 @@ export const LAYOUT = 6;   // 1: four spiral arms (PR 206), 2: four islands and 
 
 // The zones (choice, Phex: "yes" to the numbers, 2026-12-17; their places since the islands)
 export const ZONES = Object.freeze([
-  { id: 'core', name: 'Core', n: 40 },
-  { id: 'inner', name: 'Battle zone', n: 100 },
+  { id: 'core', name: txt('Core'), n: 40 },
+  { id: 'inner', name: txt('Battle zone'), n: 100 },
   // each team's own danger zone on its direct way in (Phex: "a small endangered but non battle zone between island and
   // center so people can get the same as in the battle zones. but less rewarding"; picked "Added, 440 in all")
-  { id: 'wild', name: 'Wilds', n: 40 },
-  { id: 'outer', name: 'Gate side', n: 140 },
-  { id: 'rim', name: 'Home side', n: 120 },
+  { id: 'wild', name: txt('Wilds'), n: 40 },
+  { id: 'outer', name: txt('Gate side'), n: 140 },
+  { id: 'rim', name: txt('Home side'), n: 120 },
 ]);
 // The walls (Phex: "serious barriers"): the veil across each island, the Warden line at its gates, the rift round the core
 export const BARRIERS = Object.freeze([
-  { id: 'veil', name: 'Ion veil', between: ['rim', 'outer'] },
-  { id: 'warden', name: 'Warden line', between: ['outer', 'inner'] },
-  { id: 'rift', name: 'Gravity rift', between: ['inner', 'core'] },
+  { id: 'veil', name: txt('Ion veil'), between: ['rim', 'outer'] },
+  { id: 'warden', name: txt('Warden line'), between: ['outer', 'inner'] },
+  { id: 'rift', name: txt('Gravity rift'), between: ['inner', 'core'] },
 ]);
 export const ARMS = 4;   // teams: one island each
 // the Aerie (docs/lms/wings.md, Phex: "blue a huge system intended for more in the future"): one a team, "south" of
 // its home: one lane, beyond it, away from the middle (choice: out = how far past home). Mercs bring it in
 // (docs/lms/mercs.md, Phex's card "Mercs bring the Aerie"): its first build plate is the Merc dock.
-export const AERIE = Object.freeze({ out: 0.065, name: 'The Aerie', star: 'blue', layout: 'lonely' });
+export const AERIE = Object.freeze({ out: 0.065, name: txt('The Aerie'), star: 'blue', layout: 'lonely' });
 // the Wings' halls (docs/lms/wings.md step 3, Phex's sketch: "red the top 3. rest behind. number you calculate ... south of
 // blue will be a dynamic one. you only see your own there if you got no other"): 15 places a team, the top 3 by the
 // way in (rank 1 at the wilds' end by the door, 2 and 3 either side of the tip gate), 12 on an arc round the island's
 // back (choice: 12, arc radius r from the island's middle), and below the Aerie one system where each sees their Wing's hall
-export const HALLS = Object.freeze({ places: 15, top: 3, back: 12, r: 0.3, own: 0.065, name: 'Wing halls' });
+export const HALLS = Object.freeze({ places: 15, top: 3, back: 12, r: 0.3, own: 0.065, name: txt('Wing halls') });
 export const SIZE = ZONES.reduce((n, z) => n + z.n, 0) + ARMS + ARMS * (HALLS.places + 1);   // 440 + 4 Aeries + 64 hall systems
 // where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle.
 // size: the farthest a system lies from the centre; the shapes (gal.shapes) are lumpy and thin out at the edge
@@ -102,31 +103,31 @@ export const frontAt = (k) => at(frontAngle(k), FRONT.r);
 // Variety (Phex: "i hope you plan some variety for systems"). Weights by zone: rim, outer, inner, core.
 // The galaxy view shows them now; the systems take them on in a later step (choice).
 export const STARS = Object.freeze({
-  yellow: { name: 'Yellow sun', w: [6, 5, 3, 1] },
-  red: { name: 'Red dwarf', w: [4, 4, 3, 1] },
-  blue: { name: 'Blue giant', w: [1, 2, 3, 3] },
-  twin: { name: 'Twin suns', w: [1, 1, 2, 2] },
-  pulsar: { name: 'Pulsar', w: [0, .5, 1.5, 2] },
-  hole: { name: 'Black hole', w: [0, 0, .5, 1.5] },
+  yellow: { name: txt('Yellow sun'), w: [6, 5, 3, 1] },
+  red: { name: txt('Red dwarf'), w: [4, 4, 3, 1] },
+  blue: { name: txt('Blue giant'), w: [1, 2, 3, 3] },
+  twin: { name: txt('Twin suns'), w: [1, 1, 2, 2] },
+  pulsar: { name: txt('Pulsar'), w: [0, .5, 1.5, 2] },
+  hole: { name: txt('Black hole'), w: [0, 0, .5, 1.5] },
 });
 export const LAYOUTS = Object.freeze({
-  classic: { name: 'Classic', w: [6, 5, 3, 2] },
-  crowded: { name: 'Crowded', w: [2, 2, 2, 2] },
-  lonely: { name: 'Lonely giant', w: [1, 1.5, 2, 2] },
-  rubble: { name: 'Rubble', w: [1, 1.5, 2, 3] },
-  double: { name: 'Double belt', w: [1, 1.5, 1.5, 1] },
-  nebula: { name: 'Nebula', w: [.5, 1, 2, 2] },
-  frozen: { name: 'Frozen', w: [1, 1, 1, .5] },
-  molten: { name: 'Molten', w: [.5, 1, 1.5, 2] },
+  classic: { name: txt('Classic'), w: [6, 5, 3, 2] },
+  crowded: { name: txt('Crowded'), w: [2, 2, 2, 2] },
+  lonely: { name: txt('Lonely giant'), w: [1, 1.5, 2, 2] },
+  rubble: { name: txt('Rubble'), w: [1, 1.5, 2, 3] },
+  double: { name: txt('Double belt'), w: [1, 1.5, 1.5, 1] },
+  nebula: { name: txt('Nebula'), w: [.5, 1, 2, 2] },
+  frozen: { name: txt('Frozen'), w: [1, 1, 1, .5] },
+  molten: { name: txt('Molten'), w: [.5, 1, 1.5, 2] },
 });
 // about 1 in 10 systems is special; no pirates on the rim (choice)
 export const SPECIALS = Object.freeze({
-  haven: { name: 'Pirate haven', w: [0, 2, 3, 2] },
-  nest: { name: 'Monster nest', w: [1, 2, 3, 2] },
-  graveyard: { name: 'Ship graveyard', w: [1, 1, 2, 3] },
-  wormhole: { name: 'Wormhole', w: [1, 1, 1, 0] },
-  comets: { name: 'Comet storm', w: [2, 2, 1, 0] },
-  ruin: { name: 'Ancient ruin', w: [0, 1, 2, 4] },
+  haven: { name: txt('Pirate haven'), w: [0, 2, 3, 2] },
+  nest: { name: txt('Monster nest'), w: [1, 2, 3, 2] },
+  graveyard: { name: txt('Ship graveyard'), w: [1, 1, 2, 3] },
+  wormhole: { name: txt('Wormhole'), w: [1, 1, 1, 0] },
+  comets: { name: txt('Comet storm'), w: [2, 2, 1, 0] },
+  ruin: { name: txt('Ancient ruin'), w: [0, 1, 2, 4] },
 });
 const SPECIAL_ODDS = [0.06, 0.1, 0.13, 0.2];   // rim, outer, inner, core (choice)
 
@@ -224,7 +225,7 @@ export function buildGalaxy(seed = 1) {
   const place = (p, a, cx0, cy0) => { const c = cos(a + TAU / 2), s0 = sin(a + TAU / 2); return [cx0 + p.x * c - p.y * s0, cy0 + p.x * s0 + p.y * c]; };
   // the core: the Heart in the middle, a landing towards each battle zone and one towards each island (the direct
   // way in), the ruin field between
-  add({ x: 0, y: 0, zone: 'core', heart: true, name: 'The Heart', star: 'hole', layout: 'rubble', special: null });
+  add({ x: 0, y: 0, zone: 'core', heart: true, name: txt('The Heart'), star: 'hole', layout: 'rubble', special: null });
   // the core is built as one quarter (a door, a landing, 7 ruin systems), turned four times: every team is as many
   // lanes from the Heart as the others. Three more ruin systems sit on lanes between two systems equally far from
   // the Heart (no way gets shorter). Turned by a quarter exactly: (x, y) -> (-y, x)
@@ -321,7 +322,7 @@ export function buildGalaxy(seed = 1) {
     halls.push(ids);
     // your own hall: below the Aerie, one more step out
     const ae = systems[aeries[k]], h = systems[homes[k]], dx = ae.x - h.x, dy = ae.y - h.y, dl = Math.sqrt(dx * dx + dy * dy);
-    const own = add({ x: ae.x + dx / dl * HALLS.own, y: ae.y + dy / dl * HALLS.own, zone: 'rim', arm: k, own: k, name: 'Your hall', star: 'yellow', layout: 'lonely', special: null });
+    const own = add({ x: ae.x + dx / dl * HALLS.own, y: ae.y + dy / dl * HALLS.own, zone: 'rim', arm: k, own: k, name: txt('Your hall'), star: 'yellow', layout: 'lonely', special: null });
     own.seed = 1 + Math.floor(rand() * 2147483646); lane(ae.id, own.id); owns.push(own.id);
   }
   lanes.sort((p, q) => p[0] - q[0] || p[1] - q[1]);

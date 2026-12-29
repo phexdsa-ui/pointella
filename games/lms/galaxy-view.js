@@ -32,6 +32,7 @@ import { teleportOf } from './travel.js';
 import { sectorCodes } from './places.js';
 import { createSectorBoard, zoomFor } from './galaxy-tactical.js';
 import { glDots, parseColour } from './gl-dots.js';
+import { t as txt, tn as txn, lower, translate } from '../../ui/text.js';
 
 export const LAYERS = ['grid', 'sectors', 'stars'];   // the tactical map with every system's border, with its sectors only, the galaxy's stars alone
 
@@ -64,7 +65,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // in one short line, then pictures and numbers: lanes, monsters, pirates, deposits, its wall's gate, its ruins.
   // Words only in each picture's title. On its side it stands at the right, upright it is the bottom half (built.md).
   const board = document.createElement('div'); board.className = 'pt-panel gal-board'; board.hidden = true;
-  board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><button class="at gb-at" title="Put it in the chat"></button><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>';
+  board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><button class="at gb-at" title="Put it in the chat"></button><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>'; translate(board);
   Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gap: '8px 10px', alignContent: 'start', overflow: 'hidden auto', touchAction: 'pan-y' });
   el.append(board);
   const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d', { willReadFrequently: true }), where = board.querySelector('.gb-where'), wx = where.getContext('2d', { willReadFrequently: true });
@@ -278,7 +279,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     cx.globalAlpha = 1; cx.textAlign = 'center';
     for (const [id, n] of people) { if (id === here) continue; const [x, y] = at(id); cx.font = `400 11px ${BRAND.font.display}`; cx.fillStyle = C['mood-mint']; cx.fillText(String(n), x, y - Math.max(14 + 2 * big, R + 6)); }
     cx.font = `400 ${12}px ${BRAND.font.text}`;
-    const [hx, hy] = at(here), you = people.get(here) > 1 ? `You +${people.get(here) - 1}` : 'You', yy = hy - Math.max(16 + 2 * big, R + 8); if (slabs) { cx.strokeStyle = C['night-900']; cx.lineWidth = 3; cx.strokeText(you, hx, yy); } cx.fillStyle = TEAMS[team].color; cx.fillText(you, hx, yy);
+    const [hx, hy] = at(here), you = people.get(here) > 1 ? txt('You +{n}', { n: people.get(here) - 1 }) : txt('You'), yy = hy - Math.max(16 + 2 * big, R + 8); if (slabs) { cx.strokeStyle = C['night-900']; cx.lineWidth = 3; cx.strokeText(you, hx, yy); } cx.fillStyle = TEAMS[team].color; cx.fillText(you, hx, yy);
     if (picked >= 0 && !afar) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(`${nameOf(gal.systems[picked])} ${codes[picked]}`, px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name and number only: the rest is on the side board
     drawBoard(t);
     // the version, how much your team has found, the connection: short lines at the bottom left, over the chat or the card, clear of the map
@@ -309,44 +310,44 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const put = (box, c) => { box.append(c); made.push(c); return c; };
     // where you stand to it
     if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
-    else if (teleportOf(gal, here, picked)) put(stats, cell('teleport', '0', C.dot, 'The Aerie\'s teleporter: there at once, for nothing'));
+    else if (teleportOf(gal, here, picked)) put(stats, cell('teleport', '0', C.dot, txt('The Aerie\'s teleporter: there at once, for nothing')));
     else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
-    if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
-    if (s.aerie === team) put(stats, cell('merc', '', C.dot, 'Your Aerie: rent mercs at its Merc dock'));
-    if (s.hall != null) { const h = halls.get(s.id); put(stats, cell('hall', `#${s.hall}`, s.hall <= 3 ? C['mood-amber'] : TEAMS[s.arm].color, h ? `Place ${s.hall}: [${h.tag}] ${h.name}` : `Place ${s.hall}: empty. The ${15} Wings with the most points have their halls on these places`)); }
-    if (s.own != null) put(stats, cell('hall', '', TEAMS[s.arm].color, 'Your Wing\'s hall stands here when it has no place in the top 15'));
-    if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, `${TEAMS[s.arm].name}'s island: no jumping in, meet them in a battle zone`, 'nope'));
+    if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, txt('Your home')));
+    if (s.aerie === team) put(stats, cell('merc', '', C.dot, txt('Your Aerie: rent mercs at its Merc dock')));
+    if (s.hall != null) { const h = halls.get(s.id); put(stats, cell('hall', `#${s.hall}`, s.hall <= 3 ? C['mood-amber'] : TEAMS[s.arm].color, h ? txt('Place {hall}: [{tag}] {name}', { hall: s.hall, tag: h.tag, name: h.name }) : txt('Place {hall}: empty. The {n} Wings with the most points have their halls on these places', { hall: s.hall, n: 15 }))); }
+    if (s.own != null) put(stats, cell('hall', '', TEAMS[s.arm].color, txt('Your Wing\'s hall stands here when it has no place in the top 15')));
+    if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, txt('{name}\'s island: no jumping in, meet them in a battle zone', { name: TEAMS[s.arm].name }), 'nope'));
     // step 4b (war.js): where people fight, who holds a prize
-    if (s.zone === 'inner' || s.zone === 'core') put(stats, cell('attack', '', C['mood-coral'], s.zone === 'core' ? 'Battles between teams: ships lost here are gone for good' : 'Battles between teams: ships lost here come home in 10 minutes'));
+    if (s.zone === 'inner' || s.zone === 'core') put(stats, cell('attack', '', C['mood-coral'], s.zone === 'core' ? txt('Battles between teams: ships lost here are gone for good') : txt('Battles between teams: ships lost here come home in 10 minutes')));
     if (kn && s.prize) { const h = war?.prizes.get(s.id) ?? -1;
-      put(stats, h >= 0 ? cell('treasure', '+10%', TEAMS[h].color, `Held by ${TEAMS[h].name}: +10% mining for them. A team alone here for 3 minutes takes it`)
-        : cell('treasure', '+10%', C['mood-amber'], 'Nobody holds it: a team alone here for 3 minutes takes it, +10% mining for that team')); }
-    const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], `${pn} ${pn === 1 ? 'player' : 'players'} here`));
+      put(stats, h >= 0 ? cell('treasure', '+10%', TEAMS[h].color, txt('Held by {name}: +10% mining for them. A team alone here for 3 minutes takes it', { name: TEAMS[h].name }))
+        : cell('treasure', '+10%', C['mood-amber'], txt('Nobody holds it: a team alone here for 3 minutes takes it, +10% mining for that team'))); }
+    const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], txn(pn, '{n} player here', '{n} players here')));
     if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
       const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
-      put(stats, p.monN ? cell('monster', `×${p.monHp}${more}`, C['mood-coral'], `Monsters ${p.monHp}x as tough${more ? `, ${more.trim()} more of them` : ''}`)
-        : cell('monster', '', C['ink-muted'], 'Calm: no monsters', 'nope'));   // the Aerie
-      put(stats, p.pirates ? cell('pirates', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], `Pirates raid ${p.pirates}x as often${p.raidN ? `, ${p.raidN} more in each raid` : ''}`)
-        : cell('pirates', '', C['ink-muted'], 'Safe: no pirates', 'nope'));
-      for (const [k, n] of Object.entries(p.deposits)) put(stats, cell(k, `+${n}`, RES_COLOUR[k], `${n} more ${k} deposit${n > 1 ? 's' : ''}`));
+      put(stats, p.monN ? cell('monster', `×${p.monHp}${more}`, C['mood-coral'], txt('Monsters {monHp}x as tough{more}', { monHp: p.monHp, more: more ? txt(', {list} more of them', { list: more.trim() }) : '' }))
+        : cell('monster', '', C['ink-muted'], txt('Calm: no monsters'), 'nope'));   // the Aerie
+      put(stats, p.pirates ? cell('pirates', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], txt('Pirates raid {pirates}x as often{more}', { pirates: p.pirates, more: p.raidN ? txt(', {raidN} more in each raid', { raidN: p.raidN }) : '' }))
+        : cell('pirates', '', C['ink-muted'], txt('Safe: no pirates'), 'nope'));
+      for (const [k, n] of Object.entries(p.deposits)) put(stats, cell(k, `+${n}`, RES_COLOUR[k], txn(n, '{n} more {k} deposit', '{n} more {k} deposits', { k: txt(k) })));
     }
     const line = () => { const r = document.createElement('div'); r.className = 'gb-row'; Object.assign(r.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 9px' }); rows.append(r); return r; };
     const w = kn ? gateOf(gal, picked) : null;
     if (w) {   // a gate of a wall: which wall, open for your team or what opens it
       const r = line(); r.title = gateText(picked);
       const wc = put(r, cell('gate', WALLS[w].name, WALL_COLOUR[w], gateText(picked))); wc.style.font = `500 14px/1 ${BRAND.font.text}`;
-      put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], 'Open for your team') : cell(opener[w], '', C['mood-amber'], gateText(picked)));
+      put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], txt('Open for your team')) : cell(opener[w], '', C['mood-amber'], gateText(picked)));
     }
     const ru = kn ? ruinsOf(gal, picked) : [];
     if (ru.length) {   // the core's ruins (ancients.js): each kind with how many, then what their repair costs in rare resources
       const r = line(); r.title = ruinText(picked); const n = {}, cost = {};
       for (const k of ru) { n[k] = (n[k] ?? 0) + 1; for (const [res, v] of Object.entries(STRUCT[k].cost)) cost[res] = (cost[res] ?? 0) + v; }
       for (const [k, m] of Object.entries(n)) put(r, cell(`st-${k}`, m > 1 ? `×${m}` : '', C['mood-lilac'], `${STRUCT[k].name}: ${STRUCT[k].about}`));
-      for (const res of ['crystal', 'antimatter']) if (cost[res]) put(r, cell(res, String(cost[res]), RES_COLOUR[res], `${cost[res]} ${res} to repair them all`));
+      for (const res of ['crystal', 'antimatter']) if (cost[res]) put(r, cell(res, String(cost[res]), RES_COLOUR[res], txt('{cost} {what} to repair them all', { cost: cost[res], what: txt(res) })));
     }
     if (war) {   // the war score, every team (step 4b)
-      const r = line(); r.title = 'War score: 1 a prize held an hour, 5 a mothership beaten in a battle zone, 10 in the core';
-      for (const t of TEAMS) put(r, cell('attack', String(war.war[t.id] ?? 0), t.color, `${t.name}: war score ${war.war[t.id] ?? 0}`)).dataset.war = t.id;
+      const r = line(); r.title = txt('War score: 1 a prize held an hour, 5 a mothership beaten in a battle zone, 10 in the core');
+      for (const t of TEAMS) put(r, cell('attack', String(war.war[t.id] ?? 0), t.color, txt('{name}: war score {war}', { name: t.name, war: war.war[t.id] ?? 0 }))).dataset.war = t.id;
     }
     rows.hidden = !rows.children.length;
     return made;
@@ -411,10 +412,10 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
   // what a system is, for the line under its name on the map
   // a gate system: which wall, and how it opens (walls.js)
-  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? `${WALLS[w].name} gate · open for your team` : `${WALLS[w].name} gate · ${w === 'veil' ? 'build a veil anchor here' : w === 'warden' ? 'beat its Warden' : 'repair its ancient gate'}`; };
+  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? txt('{name} gate · open for your team', { name: WALLS[w].name }) : txt('{name} gate · {more}', { name: WALLS[w].name, more: w === 'veil' ? txt('build a veil anchor here') : w === 'warden' ? txt('beat its Warden') : txt('repair its ancient gate') }); };
   // the core's ruins (ancients.js), step 4a
-  const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? `Ruins: ${r.map((k) => STRUCT[k].name.toLowerCase()).join(', ')} · repair them with crystal and antimatter` : ''; };
-  const nameOf = (s) => (!isKnown(s.id) ? 'Unknown system' : s.own != null ? 'Your hall' : s.hall != null ? (halls.has(s.id) ? `[${halls.get(s.id).tag}]` : `Hall place ${s.hall}`) : s.name);
+  const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? txt('Ruins: {list} · repair them with crystal and antimatter', { list: r.map((k) => lower(STRUCT[k].name)).join(', ') }) : ''; };
+  const nameOf = (s) => (!isKnown(s.id) ? txt('Unknown system') : s.own != null ? txt('Your hall') : s.hall != null ? (halls.has(s.id) ? `[${halls.get(s.id).tag}]` : txt('Hall place {hall}', { hall: s.hall })) : s.name);
   // the counters as drawn (their box is taller than the rings that show)
   const counters = () => { let r = null; for (const e of document.querySelectorAll('#gauges [data-res]:not([hidden])')) { const q = e.getBoundingClientRect(); if (!q.width) continue;
     r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), bottom: Math.max(r.bottom, q.bottom) } : { left: q.left, right: q.right, bottom: q.bottom }; } return r; };
@@ -422,15 +423,15 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   function notesNow() {
     const out = [], says = status?.(), foot = Math.min(...['chatBar', 'chat', ...(H > W ? ['cams', 'compass'] : ['skills'])].map((id) => [id, document.getElementById(id)?.getBoundingClientRect()]).filter(([id, r]) => r?.width && (id !== 'compass' || r.width > 80)).map(([, r]) => r).map((r) => r.top), !board.hidden && H > W * 1.1 ? board.getBoundingClientRect().top : H, H);
     let y = foot - 8; const line = (text, px, col, a, pill, isVer) => { main.font = `400 ${px}px ${BRAND.font.text}`; const h = pill ? 26 : px + 5, left = Math.max(12, notesLeft()); out.push({ text, px, col, a, pill, ver: isVer, left, right: left + main.measureText(text).width + (pill ? 24 : 0), top: y - h, bottom: y }); y -= h; };
-    if (says) line(says, 13, C['mood-amber'], 0.95, true); else if (known) line(`Your team found ${known.size} of ${gal.systems.length}`, 12, C['ink-muted'], 0.95);
+    if (says) line(says, 13, C['mood-amber'], 0.95, true); else if (known) line(txt('Your team found {n} of {n2}', { n: known.size, n2: gal.systems.length }), 12, C['ink-muted'], 0.95);
     if (ver) { const bits = ver.split(' · '), at = bits.length > 3 ? 3 : bits.length; if (bits.length > at) line(bits.slice(at).join(' · '), 10, C['mood-amber'], 0.6, false, true); line(bits.slice(0, at).join(' · '), 10, C['mood-amber'], 0.6, false, true); }
     return out;
   }
   const notesLeft = () => (H > W && document.getElementById('skills')?.getBoundingClientRect().right + 8 || parseFloat(getComputedStyle(document.getElementById('hud') ?? document.body).paddingLeft) || 0) + 4;
   // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
-  const place = (s) => (s.arm >= 0 ? (s.zone === 'wild' ? `${TEAMS[s.arm].name} wilds` : `${TEAMS[s.arm].name} island`) : ZONE_NAME[s.zone]);
-  const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie].name} Aerie · the Merc dock` : s.hall != null ? `Wing hall place ${s.hall}${halls.has(s.id) ? ` · ${halls.get(s.id).name}` : ' · empty'}` : s.own != null ? 'Your Wing\'s own hall' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
-  const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
+  const place = (s) => (s.arm >= 0 ? (s.zone === 'wild' ? txt('{name} wilds', { name: TEAMS[s.arm].name }) : txt('{name} island', { name: TEAMS[s.arm].name })) : ZONE_NAME[s.zone]);
+  const about = (s) => !isKnown(s.id) ? txt('{place} · not found yet', { place: place(s) }) : s.heart ? txt('The middle of the galaxy') : s.aerie != null ? txt('{name} Aerie · the Merc dock', { name: TEAMS[s.aerie].name }) : s.hall != null ? txt('Wing hall place {hall}{more}', { hall: s.hall, more: halls.has(s.id) ? ` · ${halls.get(s.id).name}` : txt(' · empty') }) : s.own != null ? txt('Your Wing\'s own hall') : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && txt('Landing'), s.prize && txt('Prize')].filter(Boolean).join(' · ');
+  const lanesFromHome = (i) => (i === here ? (i === home ? txt('Your home') : txt('You are here')) : here === home ? txt('{n} lanes from home', { n: gal.path(home, i).length - 1 }) : txt('{n} lanes from here', { n: gal.path(here, i).length - 1 }));
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, a tap goes one step closer
   const AFAR = 1.7, CLOSE = 14, DEEPER = 1.15;   // CLOSE: a system with its planets

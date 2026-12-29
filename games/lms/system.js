@@ -17,6 +17,7 @@
 // below): Math.sin may differ in the last bit between engines (the server's Node and a
 // phone's browser), these do not.
 
+import { t as txt } from '../../ui/text.js';
 export const TAU = Math.PI * 2;
 export const STEP_S = 5;          // the belt's rocks move in steps this long (the path grid follows)
 export const REF_R = 7590;               // sizes below are for this radius (the chill world at 10 a team)
@@ -91,13 +92,13 @@ export function buildSystem(R, rand, plan = null, name = '') {
     if (p.cache) sys.items.push({ on: i, off: p.r * k + 70, kind: 'mod' });
     for (const m of p.moons ?? []) {
       const j = B.length;
-      B.push({ kind: 'moon', name: `${p.name} moon`, look: m.look, r: m.r * k, orb: m.d * k, lapS: m.lap * 60, a0: rand() * TAU, zone: 0, parent: i });
+      B.push({ kind: 'moon', name: txt('{name} moon', { name: p.name }), look: m.look, r: m.r * k, orb: m.d * k, lapS: m.lap * 60, a0: rand() * TAU, zone: 0, parent: i });
       if (m.lair) sys.lairs.push({ on: j, off: 0, kind: m.lair });
       if (m.item) sys.items.push({ on: j, off: m.r * k + 60, kind: m.item });
     }
   }
   sys.comet = B.length;
-  B.push({ kind: 'comet', name: 'Comet', look: 'ink', r: 60 * k, a: COMET.a * R, e: COMET.e, lapS: COMET.lap * 60, a0: rand() * TAU, rot: rand() * TAU, parent: -1 });
+  B.push({ kind: 'comet', name: txt('Comet'), look: 'ink', r: 60 * k, a: COMET.a * R, e: COMET.e, lapS: COMET.lap * 60, a0: rand() * TAU, rot: rand() * TAU, parent: -1 });
   sys.items.push({ on: sys.comet, off: 0, kind: 'mod' });
 
   // the belt's two bands: one ring of big rocks each, overlapping into a wall, with gaps

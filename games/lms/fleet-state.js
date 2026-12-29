@@ -7,11 +7,12 @@
 //                       { id: 'boost' | 'retreat', icon, word, wait, on } or null; wait: seconds until it can again; on: it is speeding
 //   ACT_GUARD_MS        a slot that has just changed what it does takes no tap for so long: a Speed tapped as the fleet arrives is no Retreat
 
+import { t as txt } from '../../ui/text.js';
 export const ACT_GUARD_MS = 450;
 export const FLEET_STATES = Object.freeze({
-  docked: { word: 'Docked', icon: 'docked' }, idle: { word: 'Idle', icon: 'waiting' }, flying: { word: 'Flying', icon: 'send' },
-  joining: { word: 'Joining', icon: 'joining' }, homing: { word: 'Flying home', icon: 'homing' }, fighting: { word: 'Fighting', icon: 'attack' },
-  retreating: { word: 'Retreating', icon: 'retreat' }, mining: { word: 'Mining', icon: 'dig' }, lost: { word: 'No ships', icon: 'wait' },
+  docked: { word: txt('Docked'), icon: 'docked' }, idle: { word: txt('Idle'), icon: 'waiting' }, flying: { word: txt('Flying'), icon: 'send' },
+  joining: { word: txt('Joining'), icon: 'joining' }, homing: { word: txt('Flying home'), icon: 'homing' }, fighting: { word: txt('Fighting'), icon: 'attack' },
+  retreating: { word: txt('Retreating'), icon: 'retreat' }, mining: { word: txt('Mining'), icon: 'dig' }, lost: { word: txt('No ships'), icon: 'wait' },
 });
 const JOINS = new Set(['battle', 'monster', 'ms']);
 
@@ -24,8 +25,8 @@ export function fleetState(g, f) {
 
 export function fleetAct(g, f) {
   const { key } = fleetState(g, f);
-  if (key === 'fighting') return { id: 'retreat', icon: 'retreat', word: 'Retreat', wait: 0, on: false };
-  if (key === 'flying' || key === 'joining' || key === 'homing') return { id: 'boost', icon: 'boost', word: 'Speed up', wait: Math.max(0, Math.ceil(f.boostReady - g.T)), on: g.T < f.boostUntil };
+  if (key === 'fighting') return { id: 'retreat', icon: 'retreat', word: txt('Retreat'), wait: 0, on: false };
+  if (key === 'flying' || key === 'joining' || key === 'homing') return { id: 'boost', icon: 'boost', word: txt('Speed up'), wait: Math.max(0, Math.ceil(f.boostReady - g.T)), on: g.T < f.boostUntil };
   return null;
 }
 

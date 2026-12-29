@@ -1,0 +1,45 @@
+# The start: repairing your mothership
+
+Phex: "the starting sequence should be entering the game with repairing the mothership - after the film desaster. there may be
+something more necessary to do as it should guide players". The eight steps were shown as a picture
+([mocks/lms/repair-start.jpg](../mocks/lms/repair-start.jpg)) with the question step by step or free order; Phex: "yes" (step by step).
+
+A new player's first minutes in Chill: the film's battle is over, your ship is a wreck, and each repair wakes the next part of the game.
+Rules: `games/lms/repair.js`. Guide: `games/lms/repair-view.js`. Lines: `src/story/repair-lines.js`. A few minutes of play.
+
+## The steps
+
+| `p.fix` | Scene | What happens | What wakes |
+|---|---|---|---|
+| 0 | core | You stand in your dark, red ship (Inside). A tap on the core wakes it. Marek: "She's still here. Barely." | |
+| 1 | ore | The hangar door is jammed: one fleet gets out, to the ore rock. Nova: "Door's jammed. One fleet fits through. Bring me ore." | the counters, one fleet, Station |
+| 1 | hangar | 30 ore are home: the broken hangar, **Repair**. Nova: "That will do. Stand back." | |
+| 2 | power | All five fleets bring 60 ore, then a solar array. Jade: "I can almost hear the engines. They want energy." | the other fleets, their orders, Build, the minimap |
+| 3 | raid | Three weak raiders stop before your ship. Rook: "Contacts! They came back for the scraps." | |
+| 4 | bridge | The galaxy table on the bridge, 30 ore. Marek: "I want to see where we are." | |
+| 5 | jump | The galaxy, the marked system, Jump. Nyx: "They waited for us. Look." | Galaxy |
+| 6 | done | She flies again: ship level 2 and 70 ore, 10 ice. Marek: "The galaxy is yours, Commander." | everything |
+
+The crew's card says the line, under it in blue what to do, and dots how far you are. A turning ring of dots marks the one thing to tap: a
+button, a rock, the disc on a ring. When it lies off the screen the ring waits at that edge. The map moves once with each step, so your ship and
+the goal are both to be seen. **Skip** on the card makes everything work at once, without the gift.
+
+## Who gets it
+
+- A device that has seen neither this (`lms.repair`) nor the old opening scene (`lms.opening`), and a ship without points. Everybody who has
+  played before goes on as before. It takes the place of the 46 s [opening scene](opening.md), which stays under Replay.
+- Who leaves in the middle comes back to the same step: the server keeps `fix` with the bank (`carryOf`, `cleanCarry`).
+- Without the galaxy the bridge is the last step. Test pages: `?test&galaxy&repair`.
+
+## Rules (choices made while building, for Phex to confirm)
+
+- Your ship starts by an ore rock with a straight way to it and no monster close by, always the first such spot, without chance.
+- The home system is shared and a team keeps only three structures there. So the first array counts against no limit, its convoy comes from your
+  own ship, and it goes when you jump or leave. It costs 60 ore and **no ice** (the picture said ice): ice would be a long flight.
+- The raiders stay 640 from your ship, outside its guns, shoot at nothing and never run: the step can not be lost. They bring their 30 ore each.
+- A wreck neither teleports nor jumps; the jump of step 5 costs nothing. The gift lifts the points to ship level 2 ([inside.md](inside.md)).
+- One fleet at the start and the sleeping buttons are the page's work, not a rule.
+- Offline the phone keeps only your points, so closing the page in the middle ends the repair there.
+- If the server answers while you repair offline, the repair starts again in the online world.
+
+Tests: `tests/test-lms-repair.html` (rules on ten maps, all steps with touches), `server/test/galaxy.test.js`.
