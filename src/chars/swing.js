@@ -90,8 +90,6 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
 
   function rest() { spots(); limbs(); for (const x of P) { x.now.copy(x.aim1); x.was.copy(x.aim1); x.aim0.copy(x.aim1); } for (const c of solid) { c.a0.copy(c.ha).applyMatrix4(hip.matrixWorld); c.b0.copy(c.hb).applyMatrix4(hip.matrixWorld); } fresh = false; left = 0; }
 
-  // out of a limb: a capsule that may be thicker at one end. A coat knows its outer side (out): cloth that a fast leg has gone through is
-  // brought back round on that side, or the leg would stay stuck through it. True: moved, by vc
   // a hand that takes hold of some points: from here on they stand where it goes, each at its own small distance (`off`)
   let holds = [];
   function grip(points, k = 0) { const g = { points: points.map((x) => ({ x, off: new THREE.Vector3(), t0: new THREE.Vector3(), t1: new THREE.Vector3(), g: new THREE.Vector3() })), k, at: new THREE.Vector3(), on: false, go() { holds = holds.filter((o) => o !== g); } }; holds.push(g); return g; }
@@ -99,12 +97,15 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   const held = () => { for (const g of holds) if (g.k > 0) for (const o of g.points) o.x.now.lerp(o.g, g.k); };
   const reach = () => { for (const g of holds) for (const o of g.points) { if (g.on) o.t0.copy(o.t1); o.t1.copy(g.at).add(o.off); if (!g.on) o.t0.copy(o.t1); } for (const g of holds) g.on = g.k > 0; };
 
+  // out of a limb: a capsule that may be thicker at one end. A coat knows its outer side (out): cloth that a fast leg has gone through is
+  // brought back round on that side, or the leg would stay stuck through it. The further on the wrong side (wrong, 0 to 1), the more: with a hard
+  // edge between the two sides it was thrown to and fro (Phex: "his skirt is flickering and jumping around like crazy"). True: moved, by vd
   function clear(at, p, out) {
     let hit = false; vd.set(0, 0, 0);
     for (const c of solid) {
       if ((c.for && c.for !== p.name) || !c.r) continue; va.copy(c.B).sub(c.A); const l2 = va.lengthSq(), k = Math.max(0, Math.min(1, vb.copy(at).add(vd).sub(c.A).dot(va) / l2)), r = c.r + (c.r2 - c.r) * k + p.thick;
       vb.copy(c.A).addScaledVector(va, k); vc.copy(at).add(vd).sub(vb); const d = vc.length(); if (d >= r || d < 1e-5) continue; hit = true;
-      if (out && c.limb) { ve.copy(out).addScaledVector(va, -out.dot(va) / l2); const l = ve.length(); if (l > 0.3 && vc.dot(ve) < 0) { vd.addScaledVector(ve.multiplyScalar(r / l).sub(vc), 0.3); continue; } }
+      if (out && c.limb) { ve.copy(out).addScaledVector(va, -out.dot(va) / l2); const l = ve.length(); const wrong = l > 0.3 ? -vc.dot(ve) / d / l : 0; if (wrong > 0) { vd.addScaledVector(vc, (r - d) / d * (1 - wrong)).addScaledVector(ve.multiplyScalar(r / l).sub(vc), 0.1 * wrong); continue; } }
       vd.addScaledVector(vc, (r - d) / d);
     }
     return hit;
@@ -115,7 +116,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   }
   // the threads between the points too: a knee is no thicker than the net is wide
   function pushThread({ a, b }) {
-    vf.copy(a.now).add(b.now).multiplyScalar(0.5); if (!clear(vf, a.p, a.out)) return; const k = 1 / (a.w + b.w) * 2 * 0.5;
+    vf.copy(a.now).add(b.now).multiplyScalar(0.5); if (!clear(vf, a.p, a.out)) return; const k = 0.4 / (a.w + b.w); // a gentle push: a full one made the cape jump beside an arm
     if (a.w) { a.now.addScaledVector(vd, k); a.was.addScaledVector(vd, k * 0.7); } if (b.w) { b.now.addScaledVector(vd, k); b.was.addScaledVector(vd, k * 0.7); }
   }
 
