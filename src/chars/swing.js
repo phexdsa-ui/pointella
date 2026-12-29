@@ -10,6 +10,10 @@
 //   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for }]: what it (or only the part `for`) can't go through
 //     .step(dt, { wind })     after the pose, before the skin moves. wind: the air that goes by, world units a second [x, y, z]
 //     .rest()                 hangs as at rest from here on (another move of another place, a jump in time)
+//     .sweep(name, side, k, turn)   one side of a coat (-1 her right, 1 her left) is thrown back round her by k (0 to 1) of `turn` radians and stays
+//                             there: the cloth goes there by itself, with its own weight. k 0 lets it fall
+//     .stopper({ on, a, b, r, for })   one more thing it can't go through, at rest: a holster. on: its bone's name, a, b: its ends in the world,
+//                             r: how thick (0: not there). Returns it: r can change, and limb (true: cloth goes round its outer side)
 //     .points(name)           where a part's points are, for tests
 import * as THREE from 'three';
 
@@ -41,11 +45,21 @@ export function addSwing(mesh, parts) {
 export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   const by = Object.fromEntries(mesh.skeleton.bones.map((b) => [b.name, b])), P = [], links = [], all = [];
   for (const p of parts) {
-    const at = p.lines.map((L) => L.bones.map((b, i) => { P.push({ p, L, i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), give: new THREE.Vector3(), need: new THREE.Vector3(), still: null, top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
+    for (const L of p.lines) { L.on.updateWorldMatrix(true, false); L.at0 = L.on.matrixWorld.clone(); }
+    const at = p.lines.map((L) => L.bones.map((b, i) => { P.push({ p, L, i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), give: new THREE.Vector3(), need: new THREE.Vector3(), still: null, by: new THREE.Vector3(), pull: 0, top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
     all.push({ p, at });
   }
   const spots = () => { for (const x of P) { x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); if (x.away) x.out.copy(x.away).transformDirection(x.L.on.matrixWorld); } };
   spots();
+  // for a coat that is thrown back: each point's place at rest, round the hip
+  const turnAt = new THREE.Vector3().setFromMatrixPosition((by.Hip ?? mesh.skeleton.bones[0]).matrixWorld), swept = new Map();
+  function sweep(name, side, k, turn = 1.1) { swept.set(name, { side, k, turn }); }
+  function sweeps() { // where to, as an offset in the world: turned about her, most at the coat's front edge and not at all at the middle of the back
+    for (const { p, at } of all) { const s = swept.get(p.name); for (const row of at) for (const x of row) {
+      x.by.set(0, 0, 0); if (!s || s.k <= 0 || !x.w) continue; x.rest ??= x.home.clone().applyMatrix4(x.L.at0).sub(turnAt); const r = x.rest; if (r.x * s.side <= 0) continue;
+      const w = Math.atan2(r.x * s.side, r.z), share = Math.max(0, 1 - w / Math.PI), low = Math.min(1, x.i), a = s.turn * share * low * s.k * s.side, wide = 1 + share * low * (0.5 * s.k + 0.8 * Math.sin(Math.PI * Math.min(1, s.k))); // half way it flies out, over what she wears at her hip
+      va.set((r.x * Math.cos(a) + r.z * Math.sin(a)) * wide, r.y + (x.i ? 0.2 + 0.13 * x.i : 0) * share * s.k, (r.z * Math.cos(a) - r.x * Math.sin(a)) * wide).sub(r).applyQuaternion(qa.setFromRotationMatrix(ma.copy(x.L.on.matrixWorld).multiply(mb.copy(x.L.at0).invert()))); x.by.copy(va); x.pull = s.k; } }
+  }
   const link = (a, b, soft) => { if (a.w + b.w) links.push({ a, b, long: a.aim1.distanceTo(b.aim1), soft }); };
   for (const { p, at } of all) at.forEach((row, r) => {
     row.forEach((x, i) => { if (i) { link(row[i - 1], x, 1); x.top = row[i - 1].top + row[i - 1].aim1.distanceTo(x.aim1); } if (i > 1) link(row[i - 2], x, 0.25); });
@@ -53,7 +67,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     row.forEach((x, i) => { if (!next[i]) return; link(x, next[i], 0.7); if (i) { link(row[i - 1], next[i], 0.3); link(x, next[i - 1], 0.3); } }); // across, and slanted against shearing
   });
   const solid = body.map((c) => ({ a: by[c.from], b: by[c.to], r: c.r, r2: c.r2 ?? c.r, for: c.for, limb: /Thigh|Calf/.test(c.from), off: c.off ? new THREE.Vector3(...c.off) : null, a0: new THREE.Vector3(), a1: new THREE.Vector3(), b0: new THREE.Vector3(), b1: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3() })).filter((c) => c.a && c.b);
-  const limbs = () => { for (const c of solid) { c.a1.setFromMatrixPosition(c.a.matrixWorld); c.b1.setFromMatrixPosition(c.b.matrixWorld); if (c.off) { c.a1.add(c.off); c.b1.add(c.off); } } };
+  const limbs = () => { for (const c of solid) { if (c.pa) { c.a1.copy(c.pa).applyMatrix4(c.a.matrixWorld); c.b1.copy(c.pb).applyMatrix4(c.a.matrixWorld); continue; } c.a1.setFromMatrixPosition(c.a.matrixWorld); c.b1.setFromMatrixPosition(c.b.matrixWorld); if (c.off) { c.a1.add(c.off); c.b1.add(c.off); } } };
   // where the limbs are at rest, seen from the hip: the cloth starts round those and the limbs move into the pose, so no leg starts outside
   const hip = by.Hip ?? mesh.skeleton.bones[0]; limbs(); ma.copy(hip.matrixWorld).invert(); for (const c of solid) { c.ha = c.a1.clone().applyMatrix4(ma); c.hb = c.b1.clone().applyMatrix4(ma); }
   // which way is out of the coat, more to the side than to the front: an open coat goes round a leg, not over it
@@ -68,7 +82,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   function clear(at, p, out) {
     let hit = false; vd.set(0, 0, 0);
     for (const c of solid) {
-      if (c.for && c.for !== p.name) continue; va.copy(c.B).sub(c.A); const l2 = va.lengthSq(), k = Math.max(0, Math.min(1, vb.copy(at).add(vd).sub(c.A).dot(va) / l2)), r = c.r + (c.r2 - c.r) * k + p.thick;
+      if ((c.for && c.for !== p.name) || !c.r) continue; va.copy(c.B).sub(c.A); const l2 = va.lengthSq(), k = Math.max(0, Math.min(1, vb.copy(at).add(vd).sub(c.A).dot(va) / l2)), r = c.r + (c.r2 - c.r) * k + p.thick;
       vb.copy(c.A).addScaledVector(va, k); vc.copy(at).add(vd).sub(vb); const d = vc.length(); if (d >= r || d < 1e-5) continue; hit = true;
       if (out && c.limb) { ve.copy(out).addScaledVector(va, -out.dot(va) / l2); const l = ve.length(); if (l > 0.3 && vc.dot(ve) < 0) { vd.addScaledVector(ve.multiplyScalar(r / l).sub(vc), 0.3); continue; } }
       vd.addScaledVector(vc, (r - d) / d);
@@ -85,6 +99,10 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     if (a.w) { a.now.addScaledVector(vd, k); a.was.addScaledVector(vd, k * 0.7); } if (b.w) { b.now.addScaledVector(vd, k); b.was.addScaledVector(vd, k * 0.7); }
   }
 
+  function stopper({ on, a, b, r, for: who }) { // now: the pose it is given in (at rest)
+    const q = by[on], inv = q.matrixWorld.clone().invert(), H = hip.matrixWorld.clone().invert(), v = () => new THREE.Vector3(), c = { a: q, b: q, pa: a.clone().applyMatrix4(inv), pb: b.clone().applyMatrix4(inv), ha: a.clone().applyMatrix4(H), hb: b.clone().applyMatrix4(H), r, for: who, limb: true, a0: a.clone(), a1: a.clone(), b0: b.clone(), b1: b.clone(), A: v(), B: v(), get r2() { return c.r; } };
+    solid.push(c); return c;
+  }
   const settle = (wind) => { rest(); for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind); };
   const done = () => { for (const x of P) x.aim0.copy(x.aim1); for (const c of solid) { c.a0.copy(c.a1); c.b0.copy(c.b1); } };
 
@@ -102,10 +120,11 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     giveWay();
     for (const x of P) {
       x.aim.lerpVectors(x.aim0, x.aim1, s); if (!x.w) { x.was.copy(x.now); x.now.copy(x.aim).add(x.give); continue; }
+      const pulled = x.by.lengthSq() > 0; if (pulled) x.aim.add(x.by);
       va.copy(x.now).sub(x.was); x.was.copy(x.now); // how far it went in the last step
       const air = 1 - Math.exp(-x.p.drag * 3 * TICK); va.x += (wind[0] * TICK - va.x) * air; va.y += (wind[1] * TICK - va.y) * air; va.z += (wind[2] * TICK - va.z) * air;
       x.now.add(va); x.now.y -= G * TICK * TICK;
-      x.now.lerp(x.aim, x.p.stiff * x.p.stiff * 0.5 / (1 + x.i * 0.6)); // back to its own shape, less so further down
+      x.now.lerp(x.aim, x.p.stiff * x.p.stiff * 0.5 / (1 + x.i * 0.6) + (pulled ? 0.1 * x.pull : 0)); // back to its own shape, less so further down
     }
     for (let n = 0; n < ROUNDS; n++) {
       for (const { a, b, long, soft } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6, k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
@@ -135,10 +154,10 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     parts, solid,
     // how deep the worst thread of a part lies inside a limb, as a share of its thickness (0: none; not at the hip joint, where a coat lies close): tests
     inside(name, limb = /Thigh|Calf/) { let most = 0, worst = null; const s0 = new THREE.Vector3(), s1 = new THREE.Vector3(), ray = new THREE.Ray(); for (const { a, b, soft } of links) { if (a.p.name !== name || soft < 0.5) continue; for (const c of solid) { if (!limb.test(c.a.name)) continue; va.copy(c.b1).sub(c.a1); const l = va.length(); ray.origin.copy(c.a1); ray.direction.copy(va).divideScalar(l); const d = Math.sqrt(ray.distanceSqToSegment(a.now, b.now, s0, s1)), k = s0.distanceTo(c.a1) / l; if (k <= 1 && (k > 0.3 || !/Thigh/.test(c.a.name))) { const q = 1 - d / (c.r + (c.r2 - c.r) * k); if (q > most) { most = q; worst = `${c.a.name} ${k.toFixed(2)} ${a.b.name} ${b.b.name}`; } } } } this.worst = worst; return most; },
-    rest() { fresh = true; }, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,
+    rest() { fresh = true; }, sweep, stopper, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,
     step(dt, { wind = [0, 0, 0] } = {}) {
       for (const p of parts) for (const L of p.lines) L.inv = (L.inv ?? new THREE.Matrix4()).copy(L.on.matrixWorld).invert();
-      if (fresh) settle(wind); else {
+      sweeps(); if (fresh) settle(wind); else {
         spots(); limbs(); if (P.some((x) => !x.w && x.aim1.distanceTo(x.aim0) > FAR)) { settle(wind); done(); return pose(); }
         left = Math.min(left + dt, MOST * TICK); const n = Math.floor(left / TICK + 1e-6); left -= n * TICK;
         for (let i = 1; i <= n; i++) tick(i / n, wind);

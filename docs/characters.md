@@ -410,12 +410,13 @@ Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`
 
 #### Gunslinger
 
-Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): the hand hovers over the holster, a fast draw, three turns
+Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips throws the coat back
+behind the holster (Phex: "she got to move the coat back with a swing of her hips"; `sweep` in `swing.js`: it flies out, up and back over the holster by its own weight), the hand hovers over it, a fast draw, three turns
 on the trigger finger, back into the holster, over and over. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
-turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code and hang on her hips, so they are only there while she
-stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: the holster in front of the
-coat's edge, brown leather with a gold rim, three turns. Open: the shot with smoke, the spin over the open palm, walking with the holster.
+turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
+the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
+`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies past. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. Open: the shot with smoke, the spin over the open palm, walking with the holster.
 
 #### The arms' space
 

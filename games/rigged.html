@@ -227,7 +227,7 @@ function showGreen() { // every frame: on what is there now
 // Her revolver (docs/characters.md, "Gunslinger"): on top of Idle; any other move, and the green test, puts it away
 state.gunFirst = q.get('gun') === '1';
 async function setGun(on) {
-  const c = cur; state.gun = on; lit($('gun'), on); if (!on) { c?.gun?.show(false, { arms: c.worn?.arms }); return; }
+  const c = cur; state.gun = on; lit($('gun'), on); if (!on) { c?.gun?.show(false, { arms: c.worn?.arms, swing: c.worn?.swing }); return; }
   if (state.tour) setTour(false); if (state.green) setGreen(false); setMove('idle', true); state.gun = true; lit($('gun'), true);
   try { c.gun ??= await (await import('../src/chars/gun/gunplay.js')).createGunplay(c); } catch (e) { if (c === cur) { setGun(false); state.moveError = String(e?.message ?? e); credit(); } return; }
   if (c !== cur) { c.gun.dispose(); return; } c.gun.show(state.gun, { arms: c.worn?.arms }); state.gunAt = performance.now();
@@ -343,15 +343,17 @@ function frame(_, gap) {
     state.params = params;
     state.jaw = params.jawOpen;
   }
+  const hips = state.gun && cur.gun ? cur.gun.body((now - state.gunAt) / 1000) : null; // they throw the coat back
   let gone = null; const shared = state.move in SHOWS, more = state.move in MORE, turns = {};
   if (params) talkTurns(turns, t, params, !!state.line);
   if (cur.R.stiff) { cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
     // Idle, Look around and Swing are turns on top of the calm standing move; every move goes over into the next (flow.js)
     const at = shared ? (s) => showPose(state.move, s).pose : more ? (s) => morePose(state.move, s).pose : (s) => turned(poseAt('idle', s), MOVES[state.move](s));
+    const moved = hips ? (s) => { const p = at(s); return { ...p, hip: [p.hip[0] + hips.x, ...p.hip.slice(1)] }; } : at; if (hips) for (const [b, l] of Object.entries(hips.turns)) turns[b] = [...(turns[b] ?? []), ...l];
     if (cur.worn) gone = at(t).gone;
-    state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(at, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
+    state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(moved, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
   }
-  if (state.gun && cur.gun) cur.gun.step((now - state.gunAt) / 1000, { arms: cur.worn?.arms });
+  if (state.gun && cur.gun) cur.gun.step((now - state.gunAt) / 1000, { arms: cur.worn?.arms, swing: cur.worn?.swing });
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU
     cur.update({ dt, gone, leg: cur.actor?.leg, move: state.move }); if (params) cur.face.set(params);
