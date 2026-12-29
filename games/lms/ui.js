@@ -2426,7 +2426,7 @@ function makeGalaxy() {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
-  galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
+  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
   $('corner').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],

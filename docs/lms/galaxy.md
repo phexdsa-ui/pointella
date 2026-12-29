@@ -240,7 +240,15 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   instead of thousands, and no garbage per frame. While the galaxy is open
   the game goes on but none of it is drawn, and its map is hidden. A
   resize (a phone's address bar) redraws at once: a blank frame after each
-  resize also flickered. The other
+  resize also flickered.
+- **Drawn on the GPU** (2026-12-29). It flickered once more, now with the sectors: Phex, with a recording: "something flickers.
+  after switching to another app and back its fine". Its stills show grounds, borders and glows in a wrong place, or missing, for a
+  single frame: the phone's browser mixes up the shapes of its own 2D drawing. So the map's dots go through `gl-dots.js` like the
+  system's map, and its sectors through `games/lms/galaxy-gl.js` (every shape made once, kept on the GPU), on a canvas under the 2D
+  one, which keeps only the texts. The look is the same. When the phone takes the GPU away (another app in front) the map makes a new
+  canvas; only when that fails five times within seconds it draws in 2D as before; so does `?gl=0`. The card's two small pictures are drawn without the GPU.
+  Tests: `tests/test-lms-galaxy-gl.html`.
+- The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
 - **The game's own HUD stays** (Phex: "we want a consistant HUD just switch

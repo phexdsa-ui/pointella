@@ -62,7 +62,7 @@ function other(name) {
 
 async function open() {
   const frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  frame.src = '../games/lms.html?test&gl=0&galaxy&server=ws://game.test/lms';
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.galView, 15000);
   frame.contentWindow.WebSocket = FakeSocket;
