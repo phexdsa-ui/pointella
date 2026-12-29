@@ -10,7 +10,7 @@
 export const SLACK = 1.2;
 export const PAGES = [
   { id: 'brawl', calls: 11, triangles: 699, points: 26.5, sent: 152.8, memory: 105, code: 1.8 },
-  { id: 'characters', calls: 3, triangles: 348, points: 4.4, sent: 6.4, memory: 52, code: 0.9 },
+  { id: 'characters', calls: 5, triangles: 386, points: 4.4, sent: 6.4, memory: 70, code: 0.9 }, // 18 MB of it the studio's light: the shadow's picture and what leather and metal mirror
   { id: 'racer', calls: 18, triangles: 91, points: 24.6, sent: 30.4, memory: 33, code: 0.9 },
   { id: 'relic', calls: 332, triangles: 582, points: 22.6, sent: 4.1, memory: 75, code: 3.6 },
   { id: 'ships', calls: 2, triangles: 300, points: 8.4, sent: 0, memory: 23, code: 0.5 },

@@ -316,7 +316,7 @@ function frame(_, gap) {
   if (cur.R.stiff) { cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
     // Idle, Look around and Swing are turns on top of the calm standing move; every move goes over into the next (flow.js)
     const at = shared ? (s) => showPose(state.move, s).pose : more ? (s) => morePose(state.move, s).pose : (s) => turned(poseAt('idle', s), MOVES[state.move](s));
-    state.flow = cur.flow; cur.flow.apply(at, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
+    state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(at, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
   }
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU

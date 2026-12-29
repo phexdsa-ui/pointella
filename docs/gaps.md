@@ -179,6 +179,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
+  relaxed standing pose is liked.
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
   and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
 - Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Idea, not built: a page whose files did not change keeps its pass.
@@ -244,6 +246,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29): light and smooth moves are in. Next: Vesper in pieces (body, coat,
+  hair), a ponytail and coat that swing, and recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.

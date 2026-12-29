@@ -342,6 +342,32 @@ fight each other?" A move is made once and plays on every rigged character. `src
   point. Without it a punch pulled a long shred out of the hip.
 - A new move: a line in `bake.mjs`, bake, and an entry in `SHOWS` if it gets a key.
 
+### Smooth moves
+
+Phex: "absolute smooth and realistic movements" (2026-12-29; the first step of the trial with Vesper, [gaps.md](gaps.md)).
+
+- **Between recorded poses** a bone goes along a curve, not a straight line (`poseAt`, `play.js`). A recording has 30 poses a second, a
+  phone shows 60 or 120.
+- **Where a move goes round** some recordings jumped in their last pose (Walk's hips by 5 cm). `closed` spreads what is missing over
+  the last 8 poses.
+- **Another move does not cut in**: on the Characters page the body goes on with the swing it had and that dies away in about 0.4 s
+  (`createFlow`, `src/chars/moves/flow.js`). Idle, Look around and Swing are turns on top of the living `idle` move (a choice), so a
+  character stands a little turned and relaxed there; measure gear with `actor.home()`.
+- **A foot that stands stays on its spot** until it is lifted, the knee follows (`flow.js`). A move shown on the spot carries `gone`, how far
+  it would have walked, so the foot stands on that moving ground. Jog, the hurt walk and a few others still slide: their recorded way does not
+  fit the speed of their feet.
+- **Wrists and upper arms** turn along their length with two more bones each (`src/chars/twist.js`; `twist: true` in `rigged.js`), so a glove
+  keeps its thickness. Only Vesper has it: hard arm guards like Nova's would wind up like cloth.
+
+Brawl, the fights and the scenes have the curves and the closed rounds; the rest is on the Characters page only. Checks: `tests/test-flow.html`.
+
+### The studio
+
+The light on the Characters page for the textured look (`src/chars/studio.js`): soft lamps that leather and metal mirror, and one warm lamp that
+throws shadows, so an arm darkens the coat behind it. The skeleton's plain mesh throws the shadow, since it has far fewer triangles than the textured
+one. It costs 18 MB of graphics memory; a phone that is too slow and already draws fewer pixels goes without the shadow. How strong the lamps are is a
+choice made while building.
+
 ### More moves
 
 90 moves from Hyper3D Rodin (2026-12-23) play on every character that is not `stiff`: standing and

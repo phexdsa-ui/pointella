@@ -30,6 +30,7 @@ import { ownsGear, newCollection, LOOT } from '../games/lms/treasure.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), w = () => frame.contentWindow, s = () => w().__rigged, d = () => frame.contentDocument, $ = (q) => d().querySelector(q);
 const shown = (q) => !!$(q)?.checkVisibility();
+const atRest = () => { s().actor.home(); s().stage.scene.updateMatrixWorld(true); }; // measured straight up, not in the relaxed, turned way Idle stands
 const open = async (query, who) => { frame.src = `../games/rigged.html?voice=0&${query}`; await wait(50); return until(() => s()?.who === who && !s().loading && s().frames > 3, 90000); };
 const at = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
 const bone = (n) => s().wearing.body.bones[n];
@@ -128,12 +129,12 @@ try {
   check('she is in dots: there is no outfit, its key goes, the moves come', !shown('#dress') && !shown('#wear') && shown('#moves'));
   await open('who=polar-bear&gear=barrel,steel&scheme=frost&outfit=1', 'polar-bear');
   check('a link dresses Bärchen and opens the keys', s().outfit.scheme === 'frost' && !!s().wearing.worn.barrel && shown('#wear'), s().gearError);
-  await wait(200); { const j = new THREE.Box3().setFromObject(s().wearing.worn.barrel), head = at(bone('Head')); check('the barrel sits below his head, not behind it', j.max.y < head.y + 0.6, `${j.max.y.toFixed(2)} ${head.y.toFixed(2)}`); }
+  await wait(200); { atRest(); const j = new THREE.Box3().setFromObject(s().wearing.worn.barrel), head = at(bone('Head')); check('the barrel sits below his head, not behind it', j.max.y < head.y + 0.6, `${j.max.y.toFixed(2)} ${head.y.toFixed(2)}`); }
   const onBone = (n) => bone(n).children.filter((o) => !o.isBone).length;
   check('one shoulder pad, on the side without the mechanical arm', onBone('L_Clavicle') === 1 && onBone('R_Clavicle') === 0);
   await open('who=doge&gear=moon,visor&scheme=moss&outfit=1', 'doge');
   check('Doge wears To the Moon and the visor, in moss green', !!s().wearing.worn.moon && !!s().wearing.worn.visor && s().outfit.scheme === 'moss', s().gearError);
-  await wait(200); { const m = new THREE.Box3().setFromObject(s().wearing.worn.moon), v = new THREE.Box3().setFromObject(s().wearing.worn.visor), head = at(bone('Head')), back = at(bone('Spine02'));
+  await wait(200); { atRest(); const m = new THREE.Box3().setFromObject(s().wearing.worn.moon), v = new THREE.Box3().setFromObject(s().wearing.worn.visor), head = at(bone('Head')), back = at(bone('Spine02'));
     check('the chart climbs behind him, past his head', m.max.z < back.z && m.max.y > head.y + 1 && m.max.x - m.min.x > 3, `${m.max.z.toFixed(2)} ${back.z.toFixed(2)}, ${m.max.y.toFixed(2)} ${head.y.toFixed(2)}, ${(m.max.x - m.min.x).toFixed(2)}`);
     check('the visor covers both eyes, behind his long muzzle', v.max.x - v.min.x > 1 && Math.abs(v.max.z - s().wearing.body.face.front) < 0.5, `${(v.max.x - v.min.x).toFixed(2)} ${v.max.z.toFixed(2)} ${s().wearing.body.face.front.toFixed(2)}`); }
   check('the link did not change what Nova wears', JSON.parse(localStorage.getItem('pointella-outfits')).mechanic.scheme === 'ember');
@@ -145,7 +146,7 @@ try {
   await open('who=captain&move=idle&outfit=1', 'captain');
   for (const id of XMAS) { await slot(GEAR[id].slot); await tap($(`[data-gear="${id}"]`)); check(`tap ${GEAR[id].name}: Marek wears it`, await until(() => s().wearing.worn[id], 10000), s().gearError); }
   await slot('colours'); await tap($('[data-scheme="christmas"]')); check('tap Christmas: all five and the red suit together', await until(() => s().wearing.outfit.scheme === 'christmas', 8000) && Object.keys(s().wearing.worn).length === 5);
-  await wait(200); { const box = (id) => new THREE.Box3().setFromObject(s().wearing.worn[id]), F = s().wearing.body.face, hat = box('santa'), sack = box('sack'), head = at(bone('Head')), chest = at(bone('Spine02')), cane = box('cane'), hand = at(bone('R_Hand'));
+  await wait(200); { atRest(); const box = (id) => new THREE.Box3().setFromObject(s().wearing.worn[id]), F = s().wearing.body.face, hat = box('santa'), sack = box('sack'), head = at(bone('Head')), chest = at(bone('Spine02')), cane = box('cane'), hand = at(bone('R_Hand'));
     let rim = 0; s().wearing.worn.santa.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); rim = Math.min(rim, o.geometry.boundingBox.min.y); } }); // in the hat's own frame: the head nods
     check('the hat sits over the eyes and does not hide them', at(s().wearing.worn.santa).y > F.y + F.width * 0.3 && rim > -0.35 * F.width && hat.max.y > F.y + F.width * 1.2, `${at(s().wearing.worn.santa).y.toFixed(2)} ${F.y.toFixed(2)} ${rim.toFixed(2)} ${hat.max.y.toFixed(2)}`);
     check('the sack hangs on the back, under the hat', sack.max.z < chest.z + 0.3 && sack.max.y < hat.min.y + 0.6 && sack.min.z < chest.z - 1, `${sack.min.z.toFixed(2)} ${sack.max.z.toFixed(2)} ${chest.z.toFixed(2)}`);
