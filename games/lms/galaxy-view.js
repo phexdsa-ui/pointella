@@ -366,7 +366,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     wx.globalAlpha = 1;
   }
   // placed each frame: on its side at the right between the top and the skills, upright the bottom half
-  let boardFor = null, cells = [], warKey = 0;
+  let snugFor = '', fitFor = '', boardFor = null, cells = [], warKey = 0;
   function drawBoard(t) {
     if (picked < 0 || !isOpen) { board.hidden = true; return; }
     const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}|${people.get(picked) ?? 0}|${warKey}`, wasHidden = board.hidden;
@@ -375,19 +375,21 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (wasHidden || cells.some((c) => !c.painted)) for (const c of cells) if (c.isConnected) { c.paint(); c.painted = true; }
     const rect = (id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r?.width ? r : null; };
     const mm = rect('minimap'), comp = rect('compass'), column = comp && comp.width < 80, row = ['cams', column ? '' : 'compass', 'camsFold'].map(rect).filter(Boolean), sk = row.length ? { top: Math.min(...row.map((r) => r.top)) } : null, keys = rect('skills'), chat = rect('chatBar'), gz = counters(), up = H > W * 1.1;
-    let top, bottom;
+    let top, bottom, low = false, PH = 0; const headEl = board.querySelector('.gb-head');
     if (up) {
       // upright: right over the row of places, beside the map's keys, as tall as it has to be and never more than the lower half
-      const left = keys ? Math.round(keys.right + 10) : 8; top = Math.round(H / 2); const thin = column && comp.left - 10 - left < 320, headEl = board.querySelector('.gb-head');   // a thin card: the name over the pictures, or it has no room
-      bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
-      Object.assign(board.style, { left: `${left}px`, right: `${column ? Math.round(W - comp.left + 10) : 8}px`, width: 'auto', top: 'auto', bottom: `${Math.round(H - bottom)}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gap: H < 760 ? '4px 10px' : '8px 10px', padding: H < 760 ? '7px 10px' : '10px 12px', gridTemplateColumns: `${H < 760 ? 84 : 112}px 44px minmax(0, 1fr)`,
-        gridTemplateAreas: thin ? '"head head head" "pre where stats" "pre rows rows"' : '"pre where head" "pre stats stats" "pre rows rows"' });
-      Object.assign(headEl.style, thin ? { flexFlow: 'row wrap', justifyContent: 'flex-start', alignItems: 'center', gap: '2px 8px' } : { flexFlow: 'column', justifyContent: 'center', alignItems: '', gap: '2px' }); headEl.lastChild.style.flexBasis = thin ? '100%' : '';
+      const left = keys ? Math.round(keys.right + 10) : 8; top = Math.round(H / 2); bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8; const as = `${boardFor}|${W}|${H}`; if (snugFor !== as && !wasHidden && fitFor === as && board.scrollHeight > board.clientHeight + 2) snugFor = as; fitFor = as; /* a lot to say: a smaller picture */ low = bottom - top < 170 || snugFor === as; PH = low ? 56 : H < 800 ? 84 : 96;
+      Object.assign(board.style, { left: `${left}px`, right: `${column ? Math.round(W - comp.left + 10) : 8}px`, width: 'auto', top: 'auto', bottom: `${Math.round(H - bottom)}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gap: low ? '4px 10px' : '10px 12px', padding: low ? '5px 10px' : '12px', gridTemplateColumns: `${PH}px minmax(0, 1fr)`,
+        gridTemplateAreas: '"pre head" "stats stats" "rows rows"' });   // the picture with the name beside it, the numbers over the whole width under both
+      Object.assign(headEl.style, { flexFlow: 'row wrap', justifyContent: 'flex-start', alignContent: 'center', alignItems: 'center', gap: low ? '2px 8px' : '5px 8px' }); headEl.firstChild.style.flexBasis = '100%';
+      board.querySelector('.gb-stats').style.gap = low ? '4px 14px' : '8px 14px';
+      Object.assign(where.style, { gridArea: 'pre', width: low ? '22px' : '32px', height: low ? '22px' : '32px', placeSelf: 'end', margin: '3px' });   // where it lies: in the picture's corner
     } else {
       const right = mm ? Math.max(8, W - mm.right) : 8, clear = Math.max(0, ...['cam-me', 'cam-full', 'cam-help'].map((id) => rect(id)?.right ?? 0)) + 8, bw = Math.max(190, Math.min(300, W * 0.4, W - right - clear));   // never on your frame and its buttons (a narrow window)
       top = mm ? mm.top : 10; if (gz && gz.right > W - right - bw) top = Math.max(top, gz.bottom + 6);   // below the counters where they reach over
       bottom = sk ? sk.top - 10 : H - 10;
-      Object.assign(board.querySelector('.gb-head').style, { flexFlow: 'column', justifyContent: 'center', alignItems: '', gap: '2px' }); board.querySelector('.gb-about').style.flexBasis = '';
+      PH = Math.round(Math.max(64, Math.min(112, (bottom - top) - 230)));
+      Object.assign(headEl.style, { flexFlow: 'column', justifyContent: 'center', alignContent: '', alignItems: '', gap: '2px' }); headEl.firstChild.style.flexBasis = ''; Object.assign(where.style, { gridArea: 'where', width: '44px', height: '44px', placeSelf: 'center auto', margin: 0 });
       Object.assign(board.style, { gap: '8px 10px', padding: '10px 12px', left: 'auto', right: `${right}px`, width: `${bw}px`, top: `${top}px`, bottom: 'auto', maxHeight: `${Math.max(120, bottom - top)}px`,
         gridTemplateColumns: '44px minmax(0, 1fr)', gridTemplateAreas: '"pre pre" "where head" "stats stats" "rows rows"' });
     }
@@ -395,7 +397,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const nm = board.querySelector('.gb-name'), room = `${picked}|${nm.textContent}|${board.clientWidth}|${up}`;
     if (nameFit !== room && nm.clientWidth) { nameFit = room; let px = 16; do nm.style.fontSize = `${px}px`; while (nm.scrollWidth > nm.clientWidth && --px >= 9); }
     // the preview: the system up close, drawn with the map's own dots into its canvas
-    const PW = Math.max(60, Math.round(pre.clientWidth || 120)), PH = up ? (H < 760 ? 84 : 112) : Math.round(Math.max(64, Math.min(112, (bottom - top) - 230))), d = Math.min(2, devicePixelRatio || 1), k = Math.min(PW, PH) / 84;
+    const PW = Math.max(60, Math.round(pre.clientWidth || 120)), d = Math.min(2, devicePixelRatio || 1), k = Math.min(PW, PH) / 84;
     if (pre.width !== PW * d || pre.height !== PH * d) { pre.width = PW * d; pre.height = PH * d; pre.style.height = `${PH}px`; }
     px2.setTransform(d, 0, 0, d, 0, 0); px2.globalAlpha = 1; px2.fillStyle = C['night-900']; px2.fillRect(0, 0, PW, PH);
     cx = px2; layer = 0;
@@ -428,8 +430,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie].name} Aerie · the Merc dock` : s.hall != null ? `Wing hall place ${s.hall}${halls.has(s.id) ? ` · ${halls.get(s.id).name}` : ' · empty'}` : s.own != null ? 'Your Wing\'s own hall' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
-  // input: drag to pan, pinch or wheel to zoom, tap to go into a region, and in there to pick
-  const AFAR = 1.7;
+  // input: drag to pan, pinch or wheel to zoom, a tap goes one step closer
+  const AFAR = 1.7, CLOSE = 14, zoomFor = (r) => Math.max(2.4, Math.min(8, 0.4 / 0.46 / r));   // CLOSE: a system with its planets
   const pts = new Map(); let moved = 0, pinch0 = null;
   cv.addEventListener('pointerdown', (e) => { glide = null; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; } });
@@ -437,16 +439,23 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; cam.z = Math.max(0.8, Math.min(MAX_Z, pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, pinch0.d))); moved = 99; return; }
     moved += Math.abs(dx) + Math.abs(dy); const k = scale(); cam.x -= dx / k; cam.y -= dy / k; clampCam(); });
   const up = (e) => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; if (!p || moved > 8) return;
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const afar = tact !== 'stars' && cam.z < AFAR, id = afar ? sectors.hit(seen(), x, y) ?? sectors.ground(seen(), x, y) : null; if (id) { enter(id); return; }   // from afar the whole sector is the key, its stars too: go in, pick there
-    let best = -1, bd = 24 * 24;
-    for (const s of gal.systems) { const [sx, sy] = at(s.id), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = s.id; } } pick(best); };
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; tapAt(x, y); };
+  // every tap goes one step closer (Phex: "touches should zoom in and not select"): the region, its sector, then the system, whose card opens
+  // with it. Beside the map it closes the card
+  function tapAt(x, y) {
+    const v = seen(), id = sectors.ground(v, x, y) ?? sectors.hit(v, x, y); if (cam.z < AFAR) { if (id) enter(id); else pick(-1); return; }
+    const o = sectors.part(v, x, y); if (o) { const z = Math.min(11, Math.max(zoomFor(sectors.frame(o.id.split('.')[0]).r) * 1.5, zoomFor(o.r))); if (cam.z < z * 0.8) { if (picked >= 0) pick(-1); glideTo(o, z); return; } }
+    let best = -1, bd = 24 * 24; for (const s of gal.systems) { if (s.own != null && s.own !== team) continue; const [sx, sy] = at(s.id), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = s.id; } }
+    if (best < 0) best = sectors.plot(v, x, y); pick(best); if (best >= 0) glideTo(gal.systems[best], Math.max(cam.z, CLOSE));
+  }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
   cv.addEventListener('wheel', (e) => { e.preventDefault(); glide = null; const r = cv.getBoundingClientRect(), [gx, gy] = toG(e.clientX - r.left, e.clientY - r.top);
     cam.z = Math.max(0.8, Math.min(MAX_Z, cam.z * Math.exp(-e.deltaY * 0.0015))); const [nx, ny] = toG(e.clientX - r.left, e.clientY - r.top); cam.x += gx - nx; cam.y += gy - ny; clampCam(); }, { passive: false });
   const clampCam = () => { cam.x = Math.max(-1.1, Math.min(1.1, cam.x)); cam.y = Math.max(-1.1, Math.min(1.1, cam.y)); };
   const fly = (x, y, z) => { glide = null; cam.x = x; cam.y = y; cam.z = z; clampCam(); };
   // into a region: it fills the screen between the HUD's buttons, cut into its own sectors
-  function enter(id) { if (picked >= 0) pick(-1); const f = sectors.frame(id), [x, y] = V(f.x, f.y); glide = { t: performance.now(), x: cam.x, y: cam.y, z: cam.z, to: { x, y, z: Math.max(2.4, Math.min(8, 0.4 / 0.46 / f.r)) } }; }
+  function enter(id) { if (picked >= 0) pick(-1); const f = sectors.frame(id); glideTo(f, zoomFor(f.r)); }
+  function glideTo(p, z) { const [x, y] = V(p.x, p.y); glide = { t: performance.now(), x: cam.x, y: cam.y, z: cam.z, to: { x, y, z } }; }
   addEventListener('resize', () => { if (isOpen) { size(); lookedAt = 0; render(); } });
   const api = {
     version(t) { ver = t; },

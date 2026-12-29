@@ -10,6 +10,8 @@
 //     board.region                 the region that is seen from near, cut into its own sectors, or null
 //     board.dim(id, z)             how bright a system is: those outside the region that is looked at step back
 //     board.frame(id)              { x, y, r }: the middle of a region and how far it reaches
+//     board.part(v, x, y)          the sector of a region at that point: { x, y, r } as frame(), or null
+//     board.plot(v, x, y)          the system on whose ground that point is, or -1
 //     board.regions                their names
 //     board.rim(id)                the points of a region's border
 //
@@ -18,7 +20,7 @@ import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
 import { parseColour } from './gl-dots.js';
 import { sectorPainter } from './galaxy-gl.js';
-import { areaMap, outlines, plotRuns, sectorAt, wholeMap } from './galaxy-sectors.js';
+import { areaMap, outlines, plotAt, plotRuns, sectorAt, wholeMap } from './galaxy-sectors.js';
 
 const C = BRAND.color, CORE_COLOUR = '#ffb36b', NEAR = [1.7, 2.3]; // from which zoom to which the near map takes over
 const SPECIAL = { haven: C['mood-coral'], nest: C['mood-coral'], ruin: C['mood-amber'], graveyard: '#c9cfe6', wormhole: C['mood-peri'], comets: C['mood-sky'] };
@@ -40,6 +42,7 @@ export function createSectorBoard(gal) {
   const inkOf = (cx, p) => { if (p.ink) return p.ink; if (p.cols.length < 2) return (p.ink = p.cols[0]); const [from, to] = across(p), g = cx.createLinearGradient(...from, ...to); g.addColorStop(0.2, p.cols[0]); g.addColorStop(0.8, p.cols[1]); return (p.ink = g); };
   const near = (z) => { const u = Math.max(0, Math.min(1, (z - NEAR[0]) / (NEAR[1] - NEAR[0]))); return u * u * (3 - 2 * u); };
   const screen = (v, [x, y]) => [v.ox + (x * v.sc - y * v.ss) * v.k, v.oy + (x * v.ss + y * v.sc) * v.k];
+  const point = (v, x, y) => { const u = (x - v.ox) / v.k, w = (y - v.oy) / v.k; return [u * v.sc + w * v.ss, -u * v.ss + w * v.sc]; };   // a place on the screen, in the galaxy's units
   function slab(cx, p, v, a, grid, close) {
     const px = 1 / v.k, ink = inkOf(cx, p), line = (path, w, alpha) => { cx.lineWidth = w * px; cx.globalAlpha = alpha * a; cx.stroke(path); }; cx.strokeStyle = cx.fillStyle = ink;
     cx.globalAlpha = 0.13 * a; cx.fill(p.edge, 'evenodd'); cx.globalAlpha = (close ? 0.3 : 0.26) * a * Math.max(0, Math.min(1, (9 - v.z) / 4)); if (cx.globalAlpha > 0.01) cx.fill(p.dots);
@@ -86,6 +89,8 @@ export function createSectorBoard(gal) {
     },
     taken: (v) => letters(v).filter((l) => l.close && l.a > 0.05).map(({ at: [x, y], big }) => [x, y + big * 0.5, big * 0.7]),   // where the letters stand: no names there
     hit(v, x, y) { if (near(v.z) > 0.5) return null; let best = null, bd = Infinity; for (const { p, big, at } of letters(v)) { const d = Math.hypot(at[0] - x, at[1] + big * 0.2 - y); if (d < Math.max(16, big * 0.75) && d < bd) { bd = d; best = p.o.id; } } return best; },
-    ground(v, x, y) { const u = (x - v.ox) / v.k, w = (y - v.oy) / v.k, i = sectorAt(all().map, [u * v.sc + w * v.ss, -u * v.ss + w * v.sc]); return i < 0 ? null : all().map.sectors[i].id; },
+    ground(v, x, y) { const i = sectorAt(all().map, point(v, x, y)); return i < 0 ? null : all().map.sectors[i].id; },
+    part(v, x, y) { const id = this.ground(v, x, y), i = id ? sectorAt(area(id).map, point(v, x, y)) : -1; if (i < 0) return null; const l = area(id).parts[i].loops.flat(), X = l.map((q) => q[0]), Y = l.map((q) => q[1]), mx = (Math.min(...X) + Math.max(...X)) / 2, my = (Math.min(...Y) + Math.max(...Y)) / 2; return { id: `${id}.${i}`, x: mx, y: my, r: Math.max(...l.map(([a, b]) => Math.hypot(a - mx, b - my))) }; },
+    plot(v, x, y) { const id = this.ground(v, x, y); return id ? plotAt(area(id).map, gal, point(v, x, y)) : -1; },
   };
 }
