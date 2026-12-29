@@ -8,6 +8,7 @@
 //       ring    false: lines on their own (a ponytail, straps); 'open': neighbours held together (a coat); 'closed': the last one to the first
 //       stiff   0 a silk scarf ... 1 a board: how much it goes back to its own shape
 //       drag    how much air it catches; thick: how far it stays off the body
+//       over    the name of a part this one hangs outside of (a cape over a skirt), and gap: how far off it
 //   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for }]: what it (or only the part `for`) can't go through
 //     .step(dt, { wind })     after the pose, before the skin moves. wind: the air that goes by, world units a second [x, y, z]
 //     .rest()                 hangs as at rest from here on (another move of another place, a jump in time)
@@ -76,6 +77,14 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   const hip = by.Hip ?? mesh.skeleton.bones[0]; limbs(); ma.copy(hip.matrixWorld).invert(); for (const c of solid) { c.ha = c.a1.clone().applyMatrix4(ma); c.hb = c.b1.clone().applyMatrix4(ma); }
   // which way is out of the coat, more to the side than to the front: an open coat goes round a leg, not over it
   for (const x of P) if (x.p.ring) { va.setFromMatrixPosition(hip.matrixWorld); x.away = x.aim1.clone().sub(va).multiply(vb.set(1, 0, 0.5)).normalize().applyQuaternion(x.L.on.getWorldQuaternion(qa).invert()); x.out = new THREE.Vector3(); }
+  // a part worn over another one: each point is kept on the outer side of the other's nearest point (outer: straight away from the hip, as at rest)
+  const overs = all.filter(({ p }) => p.over).map(({ p, at }) => ({ p, gap: p.gap ?? 0.2, mine: at.flat().filter((x) => x.w), under: (all.find((a) => a.p.name === p.over)?.at ?? []).flatMap((row) => [...[0.4, 0.8].map((up) => { const x = row[0], now = x.aim1.clone(); now.y += up; return { L: x.L, aim1: now.clone(), now, tied: now.clone().applyMatrix4(x.L.on.matrixWorld.clone().invert()) }; }), ...row]) })).filter((o) => o.under.length); // tied: its waistband, above its own points
+  for (const o of overs) { const back = va.setFromMatrixPosition(hip.matrixWorld).z + 0.2, half = o.mine.every((x) => x.aim1.z < back + 0.4); if (half) o.under = o.under.filter((u) => u.aim1.z < back); } // a cape only meets the back of it
+  for (const { under } of overs) for (const x of under) { va.setFromMatrixPosition(hip.matrixWorld); x.off = x.aim1.clone().sub(va).setY(0).normalize().applyQuaternion(x.L.on.getWorldQuaternion(qa).invert()); x.side = new THREE.Vector3(); }
+  function outside() {
+    for (const { p, gap, mine, under } of overs) { for (const u of under) { u.side.copy(u.off).transformDirection(u.L.on.matrixWorld); if (u.tied) u.now.copy(u.tied).applyMatrix4(u.L.on.matrixWorld); }
+      for (const x of mine) { let best = null, near = 1; for (const u of under) { const d = u.now.distanceToSquared(x.now); if (d < near) { near = d; best = u; } } if (!best) continue; const deep = gap + p.thick - va.copy(x.now).sub(best.now).dot(best.side); if (deep > 0) { x.now.addScaledVector(best.side, Math.min(deep, 0.25)); x.was.addScaledVector(best.side, Math.min(deep, 0.25) * 0.8); } } }
+  }
   const threads = links.filter((l) => l.a.p.ring && l.soft > 0.5);
   let left = 0, fresh = true;
 
@@ -142,6 +151,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
       for (const { a, b, long, soft } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6, k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
       if (n % 2 === 0) for (const t of threads) pushThread(t); for (const x of P) if (x.w) push(x); held();
     }
+    if (overs.length) outside();
     for (const x of P) if (x.w) { const top = x.L.top ??= P.find((y) => y.L === x.L && !y.i); va.copy(x.now).sub(top.now); const d = va.length(); if (d > x.top * 1.02) x.now.copy(top.now).addScaledVector(va, x.top * 1.02 / d); } held(); // never longer than it is
   }
 

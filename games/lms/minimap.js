@@ -5,6 +5,7 @@ import { teamColor } from './view.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons } from '../../ui/icons.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { FLAG_COLOUR } from './marks-view.js';
 import { drawSystemMini } from './stars.js';
 import { countdown, t as words, inLang } from '../../ui/text.js';
 
@@ -200,6 +201,8 @@ export function createMinimap(ui) {
     // the team's last ask
     const team = G.P(me).team, h = [...G.helps].reverse().find((x) => x.team === team);
     if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
+    // the team's flags: a small ring in their colour (marks.js)
+    if (!watching) for (const m of G.marksFor(team)) ring(X(m.x), Y(m.y), 3.2, 6, FLAG_COLOUR[m.kind], 0.95, 0.8);
     // you
     if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
     // the camera's view, a box of dots

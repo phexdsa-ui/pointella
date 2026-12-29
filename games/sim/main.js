@@ -1,6 +1,7 @@
 // The battle simulator's page (games/battle-sim.html, docs/lms/battles.md; Phex, 2026-12-25: "i need a battle simulator in the
 // aerie. duel to massbattle", "can we rander 4 factions"): set two to four sides up, then watch the fight in 3D. Links: ?in=lms (from the Aerie: Close sends
-// { sim: 'leave' }), ?team=0..3 &ships=<fleet> (yours), ?seed=, ?test (window.__sim, and the clock waits for it).
+// { sim: 'leave' }), ?team=0..3 &ships=<fleet> (yours), ?seed=, ?test (window.__sim, and the clock waits for it). ?in=studio: the preview of the
+// studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/battle.js, only loaded there.
 import { FLAGS, RULES, TEAMS, TYPES } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
 import { dotIcons } from '../../ui/icons.js';
@@ -19,11 +20,12 @@ import { manyBoard, mvpBadge, resultBoard } from './result.js';
 import { createMany } from './many.js';
 import { nameOf as setupName, readSetup, setupFile } from './sim-file.js';
 import { write } from '../../src/studio/file.js';
-import { copyText, fileError, onFile, recall, saveText } from '../../ui/desk.js';
+import { copyText, createUndos, fileError, onFile, recall, saveText } from '../../ui/desk.js';
 import { createSlider, logScale } from './slider.js';
 import { EFFECTS } from '../lms/fight-extra.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TEST = q.has('test'), KEEP = 'lms.sim', STEP = 0.05;
+const STUDIO = q.get('in') === 'studio'; let studio = null;   // what the studio works with, only in it
 const ALL = TEAMS.flatMap((_, team) => TEAM_FLEETS[team].map((ships) => ({ team, ships })));
 const FIRST = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']].map(([team, ships]) => ({ team, ships, flag: 'mix', mix: 'mixed', n: { dart: 1, lance: 1, ward: 1 } }));
 
@@ -32,7 +34,7 @@ let sides = FIRST.slice(0, 2);
 if (q.has('team')) sides = [{ ...sides[0], team: Number(q.get('team')), ships: q.get('ships') }, ...sides.slice(1)];
 const tidy = () => { sides = apart(sides.map((s, i) => clean(s, FIRST[i]))); };
 let at = -1; tidy();   // at: the side whose page is open, -1: none
-const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }, had = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k, v) => { if (studio?.looking) return; try { localStorage.setItem(k, v); } catch { /* private mode */ } }, had = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // ---------- setting up (Phex, 2026-12-26, on the page before: "thats too overloaded"): four slots, one slider for all, a page for each side ----------
 const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer', MATHS_KEEP = 'lms.sim.maths', CREW_KEEP = 'lms.sim.ratio';
@@ -70,6 +72,7 @@ const paintAll = howMany($('all'), { of: () => sides, label: 'Fleets on every si
 
 // the slots: as many sides as are filled (Phex: "number is simply defined by filling the slot")
 let slots = [];
+const addSide = (a = FIRST.find((f) => !sides.some((s) => s.team === f.team)), n = count(sides[0])) => { sides.push(resize({ ...FIRST[0], ...a }, n)); tidy(); cards(); };
 function cards() {
   slots = sides.map((_, i) => {
     const el = document.createElement('div'); el.className = 'slot'; el.dataset.side = i;
@@ -77,17 +80,16 @@ function cards() {
     const crew = button('crew', '<i class="disc"><i class="ti" data-ic="group"></i></i>All<br>factions', () => { sides[i].whole = !sides[i].whole; }, 'All factions: this side flies all three of its colour together, and a mothership leads them'); el.append(open, crew, row); if (i && sides.length > 2) { const x = button('out', '<i class="ti" data-ic="close"></i>', () => { sides.splice(i, 1); tidy(); cards(); }, 'Take this side out'); el.append(x); }
     return { el, open, crew, s, k };
   });
-  const free = Array.from({ length: MAX_SIDES - sides.length }, () => button('slot add', '<span class="plus">+</span>Add a side', () => {   // a colour nobody flies yet, as many fleets as you
-    const a = FIRST.find((f) => !sides.some((s) => s.team === f.team)); sides.push(resize({ ...a }, count(sides[0]))); tidy(); cards();
-  }));
+  const free = Array.from({ length: MAX_SIDES - sides.length }, () => button('slot add', '<span class="plus">+</span>Add a side', () => { if (studio) return studio.free(); addSide(); }));   // a colour nobody flies yet, as many fleets as you
   $('slots').replaceChildren(...slots.map((q) => q.el), ...free); dotIcons($('slots'));
 }
 
 // a side's own page: its faction, how many, what flies, its flagships
-function page(i) { at = i; $('main').hidden = i >= 0; $('page').hidden = i < 0; options(false); if (i >= 0) { paint(); $('page').scrollTop = $('set').scrollTop = 0; toFaction(); } }
+function page(i) { if (studio && i >= 0) return studio.tapped(i); at = i; $('main').hidden = i >= 0; $('page').hidden = i < 0; options(false); if (i >= 0) { paint(); $('page').scrollTop = $('set').scrollTop = 0; toFaction(); } }
 $('back').addEventListener('click', () => { page(-1); paint(); });
-for (const a of ALL) {   // a strip to scroll; one in another side's colour: that side takes yours in exchange
-  const b = button('fac', `<img alt="" src="${pictureOf(a.team, a.ships)}"><span>${FLEETS[a.ships].name}</span>`, () => { const o = sides.find((s, i) => i !== at && s.team === a.team), was = { team: sides[at].team, ships: sides[at].ships }; if (o) Object.assign(o, was); Object.assign(sides[at], a); toFaction(true); }, `${FLEETS[a.ships].name}, ${TEAMS[a.team].name}`);
+const fly = (i, a) => { const o = sides.find((s, k) => k !== i && s.team === a.team), was = { team: sides[i].team, ships: sides[i].ships }; if (o) Object.assign(o, was); Object.assign(sides[i], a); };   // one in another side's colour: that side takes this one's in exchange
+for (const a of ALL) {   // a strip to scroll
+  const b = button('fac', `<img alt="" src="${pictureOf(a.team, a.ships)}"><span>${FLEETS[a.ships].name}</span>`, () => { fly(at, a); toFaction(true); }, `${FLEETS[a.ships].name}, ${TEAMS[a.team].name}`);
   b.style.setProperty('--c', TEAMS[a.team].color); b.dataset.team = a.team; b.dataset.ships = a.ships; $('facs').append(b);
 }
 function toFaction(smooth = false) { if (at < 0) return; const b = $('facs').querySelector(`[data-team="${sides[at].team}"][data-ships="${sides[at].ships}"]`), box = $('facs'); box.scrollTo({ left: b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' }); }
@@ -168,7 +170,7 @@ const manyKey = choice('manyGo', 'attack', 'Fight', () => { if (many && !many.do
 async function fightMany() {   // a slice at a time, so the page stays awake
   const m = many = createMany(setupNow(), { fights: times, seed: manySeed }); manySeed += times; let shown = 0;
   while (!m.step(24)) { if (performance.now() - shown > 250) { shown = performance.now(); paintMany(); } await new Promise((r) => { setTimeout(r); }); if (many !== m) return; }
-  if (many === m) paintMany();
+  if (many === m) { paintMany(); studio?.fought(m.sum()); }
 }
 const pc = (v) => `${Math.round(v * 100)}%`;
 function paintMany() {
@@ -197,7 +199,7 @@ function paint() {
     el.style.setProperty('--c', TEAMS[s.team].color); if (img.src !== src) img.src = src; open.querySelector('.who').textContent = whoIs(i); open.querySelector('.name').textContent = nameOf(s) + mix; open.querySelector('.name').classList.toggle('all', s.whole); k.textContent = n; lit(crew, s.whole); k.classList.toggle('long', n > 999); bar.set(n);
     open.title = `${whoIs(i)}: ${nameOf(s)}, ${fleets(n)}, ${shipsOf(s, ratio)} ships`; open.setAttribute('aria-label', open.title);
   });
-  paintAll('fleets on every side'); paintOptions();
+  paintAll('fleets on every side'); paintOptions(); studio?.painted();
   if (at < 0) return;
   const me = sides[at], src = pictureOf(me.team, me.ships); $('page').style.setProperty('--c', TEAMS[me.team].color); $('page').dataset.side = at; $('whose').textContent = whoIs(at); if ($('hero').src !== src) $('hero').src = src; paintOne(`fleets of ${FLEETS[me.ships].name}`);
   for (const b of $('facs').children) lit(b, Number(b.dataset.team) === me.team && b.dataset.ships === me.ships);
@@ -214,7 +216,8 @@ for (const [id, word] of [['keepKey', 'Setups'], ['chance', 'Random'], ['manyKey
 // ---------- the fight ----------
 let b = null; dotIcons(document.body); cards(); paint(); addEventListener('resize', () => toFaction());
 let seed = Number(q.get('seed')) || 1 + Math.floor(Math.random() * 1e6), pace = 1, bank = 0, hintT = 0;
-const hint = (text, ms = 2200) => { $('hintLine').textContent = text; $('hintLine').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('hintLine').hidden = true; }, ms); };
+const hint = (text, ms = 2200) => { if (studio) return studio.say(text); $('hintLine').textContent = text; $('hintLine').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('hintLine').hidden = true; }, ms); };
+const slow = () => { pace = pace === 1 ? 0.5 : 1; fp.el.querySelector('.fp-slow').classList.toggle('lit', pace < 1); };
 const ring = document.createElement('div'); ring.hidden = true;
 const fp = createFightPage({
   before: $('after'), ring, hint, game: () => b.g, me: () => b.me, picked: () => [], name: (pid) => b.g.P(pid).name, details, whole, effects: () => fxSet, title: 'Battle simulator',
@@ -230,13 +233,13 @@ const fp = createFightPage({
   keys: [
     { id: 'setup', icon: 'setup', label: 'Setup', title: 'Change the sides', run: () => fp.leave() },
     { id: 'late', icon: 'joining', label: 'Join', title: 'Join or leave the running fight, and who else comes late', when: 'fight', run: () => joinMenu($('joining').hidden) },
-    { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: (k) => { pace = pace === 1 ? 0.5 : 1; k.classList.toggle('lit', pace < 1); } },
+    { id: 'slow', icon: 'slow', label: 'Slow', title: 'At half the speed; off: as fast as in the game', when: 'fight', run: slow },
     { id: 'details', icon: 'modifier', label: 'Details', title: 'What a fleet is made of, and how many ships are finer ones, downloaded once', run: () => options($('options').hidden, true) },
     { id: 'effects', icon: 'glow', label: 'Effects', title: 'Which extra effects there are, and how strong', run: () => effectsMenu($('effects').hidden) },
     { id: 'again', icon: 'reset', label: 'Again', title: 'The same sides once more', main: true, run: () => start() },
   ],
   views: [{ id: 'shots', icon: 'photo', label: 'Samples', title: 'Make camera samples: the shots Cinematic shows', run: () => { options(false); effectsMenu(false); joinMenu(false); shots.open(); } }],   // Phex: "i guess we need an editor to make camera samples"
-  onLeave: () => { shots.close(); options(false); effectsMenu(false); joinMenu(false); $('setup').hidden = false; },
+  onLeave: () => { studio?.tell(); shots.close(); options(false); effectsMenu(false); joinMenu(false); $('setup').hidden = false; },
 });
 const shots = createShotEditor({ fp, hint });
 fullKey($('full'));   // Phex: "lacking a full screen"; the fight has its own key for it
@@ -254,7 +257,7 @@ async function ships(say = false) {
 async function start() {
   $('fightKey').disabled = true;
   const there = await ships(true); $('fightKey').disabled = false; if (!there) return; if (fine) finer();
-  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths, ratio, { ...lateSet }); bank = 0; options(false); setups(false); manyMenu(false); effectsMenu(false); joinMenu(false); $('setup').hidden = true; shots.close(); await fp.view(b.key); shots.use();
+  b = createBattle(sides.map((s) => ({ ...s, n: { ...s.n } })), seed++, hp, maths, ratio, { ...lateSet }); bank = 0; options(false); setups(false); manyMenu(false); effectsMenu(false); joinMenu(false); $('setup').hidden = true; shots.close(); studio?.tell(); await fp.view(b.key); shots.use(); studio?.tell();
 }
 $('fightKey').addEventListener('click', () => start());
 let last = 0;
@@ -275,5 +278,28 @@ const loadUpdate = () => (updLoad ??= import('../dice-update.js').then(({ startD
 window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
+// ---------- in the studio (games/studio/battle.js): what a finger does on a side's slot ----------
+let drag = null; const slotAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('.slot'), marked = (el) => { for (const s of $('slots').children) s.classList.toggle('to', s === el); };
+function fingers() {
+  $('slots').addEventListener('pointerdown', (e) => { const el = e.target.closest('.open')?.parentNode; fingers.moved = false; if (!el || drag || studio.looking || !['move', 'turn', 'size'].includes(studio.way)) return; const i = +el.dataset.side; drag = { id: e.pointerId, i, x: e.clientX, y: e.clientY, way: studio.way, side: { ...sides[i] }, n: count(sides[i]) }; });
+  addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 7) return; if (!drag.moved) { drag.moved = fingers.moved = true; studio.grab(drag.i); }
+    if (drag.way === 'move') { const to = slotAt(e); slots[drag.i].el.style.transform = `translate(${dx}px, ${dy}px)`; marked(to?.dataset.side !== undefined && +to.dataset.side !== drag.i ? to : null); }
+    else if (drag.way === 'size') { resize(sides[drag.i], drag.n * 2 ** (-dy / 60)); paint(); }
+    else { const all = TEAM_FLEETS[drag.side.team], k = all.indexOf(drag.side.ships) + Math.round(dx / 70); sides[drag.i].ships = all[((k % all.length) + all.length) % all.length]; paint(); }
+  });
+  const end = (e) => { if (drag?.id !== e.pointerId) return; const d = drag; drag = null; if (!d.moved) return; const to = [...$('slots').children].findIndex((s) => s.classList.contains('to')); marked(null); slots[d.i].el.style.transform = ''; if (e.type === 'pointercancel') { if (d.way !== 'move') { sides[d.i] = { ...d.side, n: { ...d.side.n } }; } studio.letGo(null); } else studio.letGo(d.way === 'move' && to >= 0 ? [d.i, to] : null); paint(); };
+  addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  $('slots').addEventListener('click', (e) => { if (fingers.moved) { fingers.moved = false; e.stopPropagation(); } }, true);   // the end of a drag is no tap
+}
+if (STUDIO) {
+  document.body.classList.add('studio'); const undos = createUndos();
+  import('../studio/battle.js').then(({ plug }) => {
+    studio = window.studioTool = plug({ undos, get sides() { return sides; }, setupNow, useSetup, fly, addSide, cards, paint, start, fp, slow, joinMenu, effectsMenu, manyMenu, shots,
+      details: () => options($('options').hidden, true), is: (id) => !$(id).hidden, get pace() { return pace; }, get slots() { return slots; }, slotAt, marked, chance: () => $('chance').click(), set: (n) => useSetup({ ...setupNow(), ...n }), pictureOf });
+    fingers(); studio.painted();
+  });
+}
+
 window.__started = true;   // these pages run (WebSet.java goes back to its own ones without this)
 if (TEST) window.__sim = { fp, fps, shots, start, paint, hold: false, get b() { return b; }, get sides() { return sides; }, get pace() { return pace; }, get hp() { return hp; }, get maths() { return maths; }, get ratio() { return ratio; }, get at() { return at; }, get fine() { return fine; }, whole, details, page, get fx() { return fxSet; }, get late() { return lateSet; }, get many() { return many; }, get kept() { return kept; }, setupNow };

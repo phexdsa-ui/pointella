@@ -17,6 +17,8 @@ Then, on the rows of keys it had: "i kinda think we need another view to show su
 Of three mock-ups ([picture](mocks/ships/ship-designer-views.jpg)) Phex picked all three together: a ring of tools round the part (A), a shelf
 with pictures (B) and a plan of the ship (C). So **no rows of buttons in this tool**: a new option gets a place on the ring, the shelf or the plan.
 
+In the [studio](studio.md#a-ship-in-it) it has the studio's toolbars instead (`?in=studio`, `games/studio/ship.js`).
+
 ## What is there
 
 The ship has the whole screen. Five discs at the bottom: Parts, Paint, **Add a part**, Centre, Test; Menu (or Back) and Undo in the corners.
@@ -47,7 +49,7 @@ The ship has the whole screen. Five discs at the bottom: Parts, Paint, **Add a p
 After every change the page looks for parts that **can't be seen** (92% or more of the surface is inside others) and parts that **stick in** one
 they don't sit on (30% or more). The plan says it in coral on the part's card, the line at the bottom when a part is put on or a ship is
 opened. It is advice: nothing is refused, some ships want it so. The two limits are a **choice**; the twelve ships to start from come out clean.
-For files: `node tools/ship-check.mjs <file> [...]`.
+For files: `node tools/ship-check.mjs <file> [...]`; `--brief` prints the parts, their spots and the limits.
 
 ## From the file to a ship in the game
 

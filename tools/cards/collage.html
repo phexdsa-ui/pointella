@@ -1,0 +1,61 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui/brand.css"><style>
+/* every model on a card, as the new fleets' cards: the picture on black, its name in Bungee, its role under it */
+*{box-sizing:border-box;margin:0}body{width:1800px;background:#05070f}
+#p{width:1800px;padding:52px 40px 40px;background:radial-gradient(60% 9% at 50% 0,rgba(64,140,255,.22),transparent 70%),#05070f;color:#dfe8ff;font-family:var(--font-text)}
+header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:30px}
+.kick{font:500 27px/1 var(--font-text);color:var(--dot-soft);margin-bottom:14px}
+h1{font:400 92px/.95 var(--font-display);background:linear-gradient(90deg,#ffd166,#ff7a59 30%,#ff4fa3 58%,#b388eb 80%,#6fa8ff);-webkit-background-clip:text;color:transparent}
+.n{display:flex;gap:34px;text-align:center;font:500 20px/1.25 var(--font-text);color:#a9b8dd}.n b{display:block;font:400 48px/1 var(--font-display);color:var(--dot-soft)}
+h2{font:400 27px/1 var(--font-display);color:var(--ink);display:flex;align-items:center;gap:14px;margin:26px 2px 12px}
+h2 em{font:400 14px/1 var(--font-display);color:#05070f;background:var(--ink);border-radius:99px;padding:5px 10px 4px}
+h2::after{content:'';flex:1;height:4px;background:radial-gradient(circle,var(--ink) 1.5px,transparent 2px) 0 50%/10px 4px repeat-x;opacity:.45}
+.g{display:grid;gap:12px}.share{display:grid;gap:12px}
+.c{background:#0a0e1f;border:1px solid #2a3d6b;border-radius:16px;overflow:hidden;min-width:0}
+.pic{height:var(--h,124px);background:radial-gradient(70% 70% at 50% 55%,color-mix(in srgb,var(--ink) 13%,#03050c),#03050c 80%);display:flex;align-items:center;justify-content:center;padding:9px}
+.pic img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.c b{display:block;font:400 17px/1 var(--font-display);margin:10px 11px 0;white-space:nowrap}
+.c span{display:block;font:400 13px/1.15 var(--font-text);color:#a9b8dd;margin:4px 11px 10px;white-space:nowrap}
+.old .pic img{filter:brightness(1.25) contrast(1.04)}
+.dots .pic img{filter:brightness(1.8);-webkit-mask-image:linear-gradient(#000 75%,transparent)}
+.small b{font-size:14px}.stand .pic{padding:10px 4px 0}
+footer{text-align:center;font:500 20px/1 var(--font-text);color:#a9b8dd;padding-top:32px}
+</style></head><body><div id="p"></div><script>
+const { list: L, shapes: A, words: W } = window.DATA, P = document.getElementById('p');
+const put = (h, to = P) => { const t = document.createElement('template'); t.innerHTML = h.trim(); const e = t.content.firstChild; to.append(e); return e; };
+let count = 0;
+const card = (key, name, about, to) => { if (!A[key]) throw new Error(`no picture: ${key}`); count++; put(`<div class="c"><div class="pic"><img src="/__img/${key}.png"></div><b>${name}</b><span>${about || '&nbsp;'}</span></div>`, to); };
+function section(title, ink, cards, { cols = 9, h = 124, cls = '', isNew = false, to = P } = {}) {
+  const s = put(`<section class="${cls}" style="--ink:${ink};--h:${h}px"><h2>${title}${isNew ? '<em>New</em>' : ''}</h2><div class="g" style="grid-template-columns:repeat(${cols},minmax(0,1fr))"></div></section>`, to);
+  for (const c of cards) card(...c, s.lastChild);
+}
+const head = put('<header></header>'), ship = Object.fromEntries(L.ship.map((s) => [s.id, s]));
+const order = ['mechanic', 'captain', 'raider', 'green-man', 'warrior', 'polar-bear', 'delinda', 'femme-fatale', 'punk-man', 'punk-woman'], rank = (x) => (order.indexOf(x.id) + 99) % 99.5;
+const chars = [...L.char].sort((a, b) => rank(a) - rank(b));
+section('Characters', '#8fbaff', chars.map((c) => [`char-${c.id}`, c.title, W.char[c.id]]), { cols: chars.length, h: 330, cls: 'stand' });
+P.querySelector('.stand .g').style.gridTemplateColumns = chars.map((c) => `minmax(0,${Math.max(.45, Math.min(.8, A[`char-${c.id}`]))}fr)`).join(' '); // wide ones get wider cards
+const used = new Set();
+for (const F of W.fleets) section(`${F.name} fleet`, F.ink, W.roles.map((r, i) => {
+  if (!F.new) used.add(F.ids[i]); return [F.new ? `fleet-${F.new}-${r}` : `ship-${F.ids[i]}`, F.names?.[r] ?? W.role[r], F.about[i]];
+}), { isNew: !!F.new, cls: F.new ? '' : 'old' });
+const row = put('<div class="share" style="grid-template-columns:3fr 1fr 2fr"></div>');
+const rest = (id) => { used.add(id); return [`ship-${id}`, ship[id].title.replace('Pirate raider', 'Raider'), W.ship[id]]; };
+section('Rim fleet', '#ffb26b', ['hauler', 'miner', 'raider'].map(rest), { cols: 3, h: 150, cls: 'old', to: row });
+section('Scout', '#5ef0a0', [rest('frigate')], { cols: 1, h: 150, cls: 'old', to: row });
+section('The first two', '#4fd1ff', [['dots-heroine', 'Heroine', 'Drawn in dots'], ['dots-hero', 'Hero', 'Drawn in dots']], { cols: 2, h: 150, cls: 'dots', to: row });
+section('Monsters and space whales', '#ff9fc4', L.beast.map((b) => [`beast-${b.id}`, b.title.replace('Crystal spider', 'Spider').replace('Hive queen', 'Hive queen'), { kraken: 'Eight lashing arms', maw: 'Pulls fleets in', wyrm: 'Coils round its hoard', hive: 'Sends her swarm', spider: 'Crystal, webs, venom', watcher: 'Eyes all round', 'whale-calf': 'Swims beside its mother', whale: 'Peaceful giant', 'whale-elder': 'Ancient and rare' }[b.id]]), { h: 140, isNew: true });
+const about = { station: 'The heart of a team', turret: 'Fires at who comes near', portal: 'In at one, out at the next', drill: 'Digs ore out of a rock', solar: 'Power from the sun', reactor: 'Burns gas for energy', shipyard: 'More convoys and drones', anchor: 'Opens the ion veil', network: 'Keeps guards quiet', rig: 'Deeper deposits', dock: 'Fleets unload here', grid: 'Shoots pirates', beacon: 'Shows the whole system', wreck: 'Left of a heavy cruiser', ...W.build };
+const short = { network: 'Network', rig: 'Mining rig', dock: 'Dock', gateway: 'Gate', forge: 'Forge', beacon: 'Beacon', bastion: 'Bastion', reactor: 'Reactor' }, B = L.build.map((b) => [`build-${b.id}`, short[b.id] ?? b.title, about[b.id]]);
+const anc = ['gateway', 'forge', 'beacon', 'bastion'].map((x) => `build-${x}`), wreck = B.filter((b) => b[0] === 'build-wreck'), built = B.filter((b) => !anc.includes(b[0]) && b !== wreck[0]);
+section('Buildings', '#4fd1ff', built, { cols: built.length / 2, h: 165, cls: 'old' });
+const r2 = put('<div class="share" style="grid-template-columns:4fr 1fr"></div>');
+section('Ancient ruins', '#d58bff', B.filter((b) => anc.includes(b[0])), { cols: 4, h: 200, cls: 'old', to: r2 });
+section('Wreck', '#a9b8dd', wreck, { cols: 1, h: 200, cls: 'old', to: r2 });
+section('Gear', '#c3a0f5', L.gear.map((g) => [`gear-${g.id}`, g.title.replace("Admiral's boards", 'Boards').replace('Crystal crown', 'Crown').replace("Watcher's eye", 'Eye').replace('Failsafe cell', 'Failsafe'), '']), { cols: Math.ceil(L.gear.length / 2), h: 96, cls: 'small old' });
+const left = L.ship.filter((s) => !used.has(s.id) && !W.fleets.some((F) => F.name.toLowerCase() === (s.look ?? s.set))); if (left.length) throw new Error('not on a card: ' + left.map((s) => s.id));
+const ships = W.fleets.length * 9 + 4;
+head.innerHTML = `<div><div class="kick">Pointella · Last Man Standing</div><h1>All ${count} models</h1></div><div class="n"><div><b>${W.fleets.length + 1}</b>fleets</div><div><b>${ships}</b>ships</div><div><b>${chars.length + 2}</b>characters</div><div><b>${L.beast.length}</b>creatures</div><div><b>${B.length}</b>buildings</div><div><b>${L.gear.length}</b>gear</div></div>`;
+document.querySelectorAll('.small span').forEach((s) => s.remove()); document.querySelectorAll('.small b').forEach((b) => { b.style.marginBottom = '10px'; });
+put('<footer>phexdsa-ui.github.io/pointella</footer>');
+window.wide = () => [...document.querySelectorAll('.c b,.c span')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); // words cut off
+window.done = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]);
+</script></body></html>

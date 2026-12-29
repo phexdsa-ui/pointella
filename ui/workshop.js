@@ -8,7 +8,7 @@
 //     dial      { now(), grab(), set(f), drop() }  now(): null (no dial), or { word, f, zero, say }: f and zero (as it always is) 0..1 over 300 degrees
 //     tools.show(on), .again() (pops in anew), .shown
 //     tools.draw(now, { x, y }, { w, h, away })   every frame: round that point of a picture w x h, whole on it
-//   createLift({ shelf, sheet, ghost, pick, begin, move, drop, ready })   a thing lifted off the shelf with a finger; along the shelf it scrolls
+//   createLift({ shelf, sheet, ghost, pick, begin, move, drop, ready })   a thing lifted off the shelf with a finger; along the shelf it scrolls (a mouse lifts it either way)
 //     pick(button) -> id   begin(id, canvas)   move(id, x, y) -> can it be let go here (where it floats, on the page)   drop(id, good)
 //     lift.just   it was let go this moment: the click that follows is not a tap
 //   createPictures({ engine, take, size })   pictures of things to pick, drawn by the page's own engine before its real picture, one a frame
@@ -72,7 +72,7 @@ export function createLift({ shelf, sheet, ghost, pick, begin, move, drop, ready
   shelf.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (b && ready() && !up) up = { id: e.pointerId, what: pick(b), x: e.clientX, y: e.clientY, on: false, good: false }; });
   shelf.addEventListener('pointermove', (e) => {
     if (up?.id !== e.pointerId) return; const dx = e.clientX - up.x, dy = e.clientY - up.y, beside = sheet.offsetLeft > 0, off = beside ? -dx : -dy, along = Math.abs(beside ? dy : dx); // beside: the sheet stands at the right
-    if (!up.on) { if (along > 10 && along >= off) { up = null; return; } if (off <= 10) return; up.on = true; try { shelf.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } begin(up.what, pic); ghost.hidden = false; }
+    if (!up.on) { const mouse = e.pointerType === 'mouse'; if (!mouse && along > 10 && along >= off) { up = null; return; } if ((mouse ? Math.hypot(dx, dy) : off) <= 10) return; up.on = true; try { shelf.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } begin(up.what, pic); ghost.hidden = false; }
     const x = e.clientX, y = e.clientY - OVER; Object.assign(ghost.style, { left: `${x}px`, top: `${y}px` }); up.good = !!move(up.what, x, y); ghost.classList.toggle('far', !up.good);
   });
   for (const end of ['pointerup', 'pointercancel']) shelf.addEventListener(end, (e) => { if (up?.id !== e.pointerId) return; const u = up; up = null; ghost.hidden = true; if (!u.on) return; letGo = performance.now(); drop(u.what, end === 'pointerup' && u.good); });

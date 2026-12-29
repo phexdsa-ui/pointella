@@ -102,7 +102,8 @@ body.edit :is(#top, #turn) { display: none; } body.edit :is(.frame, #space, #log
 // ?seed=<n>&left=<id>&right=<id>&ships=<n>&parade=<ship>,<ship>&n=<dot density>&mode=boss&boss=<monster>&speed=<k>; tests read window.__scene.
 // &full=1 every ship in its full model (recordings), &full=0 none; else the nearest FULL_MAX, and none on a phone.
 // &edit=1: inside the scene editor (games/scene-editor.html): no keys, no full screen, nothing plays by itself. It uses __scene.play(a scene),
-// .setLines(lines), .setFlight(i, values), .jump(line), .held (nothing goes on), .onTap(what) and .onLine(i).
+// .setLines(lines), .setFlight(i, values), .jump(line), .held (nothing goes on), .onTap(what, event), .onLine(i) and
+// .where(i): where a ship is in the picture (0 to 1, r: half its length), .ahead(i, dx, dy) what moving it so far sets.
 // A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
@@ -430,7 +431,7 @@ function showLine(i) {
   say(L); state.onLine?.(i);
 }
 function next(e) { // a tap: finish the line, or the next one
-  if (EDIT) return state.onTap?.(e.currentTarget.id); // left, right, log or space
+  if (EDIT) return state.onTap?.(e.currentTarget.id, e); // left, right, log or space
   if (!state.ready) return;
   if (state.typing) { state.shown = state.scene.lines[state.line].text.length; voice.stop(); state.saying = null; return; }
   if (state.scene.mode === 'story') return; // a story's lines come at their moments
@@ -586,6 +587,8 @@ const logTo = (n) => { $('log').replaceChildren(...state.scene.lines.slice(0, n)
 state.play = (given) => { setMode(given.mode); return play({ given }); };
 state.setLines = (lines) => { if (!state.scene) return; voice.stop(); state.saying = null; state.typing = false; state.held = true; state.scene.lines = lines; state.line = Math.min(state.line, lines.length - 1); logTo(state.line + 1); };
 state.setFlight = (i, n) => { if (flights[i]) Object.assign(flights[i].f, n); };
+state.where = (i) => { const fl = flights[i]; if (!fl) return null; const p = fl.pivot.position, v = p.clone().project(camera), far = Math.max(1, -p.z); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, r: LEN * (state.mode === 'boss' ? SHIP_K : 1) / 2 / (2 * halfW(far)), seen: fl.pivot.visible && Math.abs(v.x) < 1 }; };
+state.ahead = (i, dx, dy) => { const { f } = flights[i]; return state.mode === 'boss' ? { height: -dy * 2 * BOSS_Z * Math.tan(FOV * Math.PI / 360) / 8, at: dx * f.dir * 0.5 } : { height: dy / (skyBottom - 0.26), at: dx * f.dir * halfW(depthOf(f)) / (halfW(depthOf(f)) + LEN) }; };
 state.jump = (i, go = false) => { // that line is said now; go: and what comes after it
   const L = state.scene?.lines[i]; if (!state.ready || !L) return; state.held = !go; logTo(i);
   if (state.scene.mode === 'story') { startCore(); state.story.t = i ? L.at : go ? 0 : L.at; if (go && !i) { state.line = -1; return; } } showLine(i);

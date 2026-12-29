@@ -39,7 +39,7 @@ export function createBots(g, opts = {}) {
   const near = (x, y, r, keep) => { const out = []; outGrid.each(x, y, r, (o) => { if (d(o, { x, y }) < r && keep(o)) out.push(o); return false; }); return out; };
 
   function idle(p) {
-    return p.fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0 &&
+    return p.fleets.filter((f) => f.ships > 0 && f.rally == null && !f.battle && f.retreat <= 0 &&
       ((f.state === 'home' && g.worth(f) >= RULES.cap * 0.7) || f.state === 'hold'));
   }
 
@@ -112,8 +112,15 @@ export function createBots(g, opts = {}) {
       if (f.ships < f.start * 0.75 && theirs > mine * 1.4 && rand() < 0.5) g.retreat(p.id, f.id);
     }
     // worn fleets out in the open go home to fill up
-    for (const f of p.fleets) if (f.state === 'hold' && g.worth(f) < RULES.cap * 0.5) g.send(p.id, [f.id], { kind: 'home' });
+    for (const f of p.fleets) if (f.state === 'hold' && f.rally == null && g.worth(f) < RULES.cap * 0.5) g.send(p.id, [f.id], { kind: 'home' });
     let left = idle(p);
+    // a rally flag of a person on the team, not too far: up to three bots join, and are ready as soon as the attack is ordered (choice)
+    const at = g.rallyOf(p.id);
+    if (at) { if (at.attack && !at.in.find((i) => i.pid === p.id).ready) g.go(p.id); }
+    else if (left.length >= 3 && !home) {
+      const m2 = g.marks.find((q) => q.kind === 'rally' && q.team === team && !q.attack && !g.P(q.by).bot && d(q, p) < 5000 && q.in.filter((i) => g.P(i.pid).bot).length < 3);
+      if (m2 && g.join(p.id, m2.id).ok) return;
+    }
     if (g.rift) { riftThink(p, m, left); return; }   // Rift Breach: the front, not the hunt
     if (!left.length) return;
     // a big push on a mothership now and then

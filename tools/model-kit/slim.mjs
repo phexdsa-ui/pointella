@@ -1,0 +1,4 @@
+// node slim.mjs in.glb out.glb faces : fewer triangles, texture kept (2K), for a quick look
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';await MeshoptDecoder.ready;await MeshoptEncoder.ready;await MeshoptSimplifier.ready;import {prune} from '@gltf-transform/functions';
+const [,,A,B,F]=process.argv,io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder}),d=await io.read(A),p=d.getRoot().listMeshes()[0].listPrimitives()[0],P=p.getAttribute('POSITION').getArray();
+const [I,e]=MeshoptSimplifier.simplify(new Uint32Array(p.getIndices().getArray()),P,3,F*3,.01,[]);p.getIndices().setArray(I);await d.transform(prune({keepLeaves:true}));await io.write(B,d);console.log(I.length/3,e);

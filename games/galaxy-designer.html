@@ -29,6 +29,7 @@
 @media (min-width: 900px) and (min-height: 561px) { /* a computer or a tablet on its side: the sheet stands at the right, the galaxy keeps its height */
   .vw { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .vw.open { grid-template-columns: minmax(0, 1fr) 380px; } .vw-stage { grid-area: 1 / 1; } .vw-dock { grid-area: 1 / 2; border-radius: 18px 0 0 18px; overflow-y: auto; scrollbar-width: none; }
   .tiles { flex-wrap: wrap; justify-content: center; overflow: visible; } #finds { max-height: none; } textarea.field { height: 240px; } #ideas-part textarea.field { height: 130px; } }
+.studio #head, .studio #bar, .studio #ring, .studio #sheet, .studio #deck, .studio #tip, .studio .cards { display: none !important; } .studio #stage::after { content: none; } /* the studio's own bars do this */
 </style>
 </head>
 <body>
@@ -60,7 +61,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&style=dots|real|neon|tact&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
-// tests read window.__galaxy. A changed galaxy is kept on this device under its seed until Reset. The players' galaxy is not touched.
+// ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/galaxy.js. Tests read window.__galaxy. A changed galaxy is kept on this device under its seed until Reset. The players' galaxy is not touched.
 import * as THREE from 'three';
 import { LAYOUT, LAYOUTS, SPECIALS, STARS, buildGalaxy } from './lms/galaxy.js';
 import * as G from './lms/galaxy-shape.js';
@@ -79,9 +80,11 @@ import { toolApp } from './game-app.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile } from '../ui/workshop.js';
 import { dotIcon } from '../ui/icons.js';
 import { BRAND } from '../ui/brand.js';
+import { plug } from './studio/galaxy.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), C = BRAND.color;
 const KEEP = 'pointella.galaxy-designer', TABS = ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu'], SEEDS = [1, 2, 3, 4, 5, 6, 7, 8], REACH = 26, FAR = 0.3; // REACH: px round a system that take a tap; FAR: how far from the next system a new one may lie
+const STUDIO = q.get('in') === 'studio'; let studio = null; // what the studio works with, only in it
 const war = createTactical();
 const state = window.__galaxy = { seed: 0, base: null, shape: null, gal: null, file: null, ready: false, tab: 'map', sel: -1, region: null, thing: -1, ring: null, mode: null, all: true, area: null, part: -1, war, kind: 'star', swap: false, finds: [], find: -1, ideas: [], idea: 0, trial: null, wish: '', saved: null, frames: 0 };
 const WHOLE = { x: 0, y: 0.06, yaw: 0, pitch: 1.05 }, view = state.view = { ...WHOLE, dist: 30 }; let goal = null; // the point of the galaxy in the middle, how far off, how it is turned and tilted
@@ -115,7 +118,7 @@ function tapSector(p, id) { // id: the system under the finger, or -1
 const partWords = () => { const o = war.area.sectors[state.part], S = o.ids.map((i) => state.gal.systems[i]), n = {}; for (const s of S) if (s.special) n[SPECIALS[s.special].name.toLowerCase()] = (n[SPECIALS[s.special].name.toLowerCase()] ?? 0) + 1; const prize = S.filter((s) => s.prize).length, home = S.find((s) => s.home != null), all = [...Object.entries(n).map(([k, v]) => (v > 1 ? `${v} x ${k}` : k)), prize ? `${prize} to win` : null, home ? `the home ${home.name}` : null].filter(Boolean); return `${o.name}: ${S.length} ${S.length === 1 ? 'system' : 'systems'}${all.length ? `, ${all.join(', ')}` : ''}`; };
 
 // the small map at the top right: all regions, the one you are in lit; a tap goes there
-const deck = $('deck').firstChild; const showDeck = () => { $('deck').hidden = !tactical() || state.tab !== 'map' || !!state.mode; };
+const deck = $('deck').firstChild; const showDeck = () => { $('deck').hidden = STUDIO || !tactical() || state.tab !== 'map' || !!state.mode; };
 function drawDeck() { const w = $('deck').clientWidth, k = Math.min(2, devicePixelRatio || 1), M = war.whole; if (!w || !M) return; if (deck.width !== Math.round(w * k)) deck.width = deck.height = Math.round(w * k); const g = deck.getContext('2d'), s = w / 2 / 1.2; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
   for (let r = 0; r < M.rings; r++) for (let a = r % 2; a < M.spokes; a += r < 5 ? 5 : r < 10 ? 3 : 2) { const o = M.sectors[M.cells[r * M.spokes + a]]; if (!o) continue; const [x, y] = middleOf(M, r, a), on = !state.area || o.id === state.area; g.globalAlpha = on ? 1 : 0.38; g.fillStyle = coloursOf(o)[(r + a) % 2]; g.beginPath(); g.arc(w / 2 + x * s, w / 2 + y * s, on && state.area ? 1.9 : 1.4, 0, 7); g.fill(); } g.globalAlpha = 1; }
 $('deck').onclick = (e) => { if (!state.ready || !war.whole) return; const L = G.REGIONS.map((r) => r.id); if (!e.detail && !e.clientX) return goArea(L[(L.indexOf(state.area) + 1) % L.length]); const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 1.2, i = sectorAt(war.whole, [(e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s]), id = i < 0 ? null : war.whole.sectors[i].id; goArea(id === state.area ? null : id); };
@@ -129,7 +132,7 @@ function keep() { const all = kept(); if (blank()) delete all[state.seed]; else 
 const things = (shape = state.shape) => thingsOf(state.base, shape), picture = (gal, shape) => { sky.show(gal, shape); deep.show(gal, shape, things(shape)); if (tactical()) war.show(gal, shape, state.area); }, tactical = () => state.style === 'tact';
 const snap = () => ({ shape: state.shape, file: state.file });
 function remember(was = snap()) { undos.push({ ...was, seed: state.seed }); }
-function setShape(shape, { live = false } = {}) { state.shape = shape; state.gal = G.shapeGalaxy(state.base, shape); if (state.sel >= state.gal.systems.length) { state.sel = -1; state.ring = null; } if (state.thing >= things(shape).length) { state.thing = -1; state.ring = null; } picture(state.gal, shape); if (live) return; state.codes = null; state.finds = G.checkGalaxy(state.base, shape, state.gal); state.find = -1; keep(); glow(); showAll(); }
+function setShape(shape, { live = false } = {}) { state.shape = shape; state.gal = G.shapeGalaxy(state.base, shape); if (state.sel >= state.gal.systems.length) { state.sel = -1; state.ring = null; } if (state.thing >= things(shape).length) { state.thing = -1; state.ring = null; } picture(state.gal, shape); if (live) return studio?.tell(); state.codes = null; state.finds = G.checkGalaxy(state.base, shape, state.gal); state.find = -1; keep(); glow(); showAll(); }
 function edit(shape, word = null) { if (same(shape, state.shape)) return false; remember(); setShape(shape); if (word) tip(word); return true; }
 function show(seed, file = null) {
   state.seed = seed; state.base = buildGalaxy(seed); if (sky) { scene.remove(sky.root, deep.root, deep.sky); deep.dispose(); } sky = state.sky = createSky(engine, state.base); deep = state.deep = createDeep(engine, state.base); deep.style(state.style); scene.add(deep.sky, deep.root, war.root, sky.root); state.area = null; state.part = -1; if (engine.height) { sky.size(engine.height * engine.pixels); deep.size(engine.height * engine.pixels); }
@@ -151,14 +154,16 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!state.ready) return; const [x, y] = here(e); fingers.set(e.pointerId, [x, y]); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } goal = null;
   if (fingers.size > 1) { if (hand?.was) setShape(hand.was.shape); hand = { two: span(), moved: true }; return; }
   hand = { id: e.pointerId, x, y, from: toMap(x, y), moved: false, turn: e.button === 2 || e.shiftKey }; const near = nearest(x, y, REACH + 6);
+  if (studio) { hand.way = grabbed(x, y, near); if (state.mode === 'grow') hand.line = [at(state.sel)]; return; }
   if (state.mode === 'grow') hand.line = [at(state.sel)];
   else if (state.ring && state.tab === 'map' && !state.mode) { if (state.sel > 0 && near === state.sel) hand.carry = 'system'; else if (state.thing >= 0 && thingAt(x, y) >= 0 && (thingAt(x, y) === state.thing || Math.hypot(toScreen(things()[state.thing].at).x - x, toScreen(things()[state.thing].at).y - y) < REACH)) hand.carry = 'thing'; else if (state.region && state.region !== 'core' && near >= 0 && G.regionOf(state.gal.systems[near]) === state.region) hand.carry = 'region'; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!fingers.has(e.pointerId) || !hand) return; const [x, y] = here(e), last = fingers.get(e.pointerId); fingers.set(e.pointerId, [x, y]);
   if (hand.two) { if (fingers.size < 2) return; const s = span(), w = hand.two; if (state.tab !== 'plan') { let a = s.a - w.a; a -= Math.round(a / Math.PI / 2) * Math.PI * 2; const p = toMap(w.x, w.y); view.yaw += a; view.dist *= w.d / Math.max(1, s.d); view.pitch += (s.y - w.y) * 0.004; state.atWhole = false; bounds(); hang(p, s.x, s.y); if (state.area && view.dist > state.areaDist * 1.8) setArea(null); } hand.two = s; return; }
-  if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) < 6) return; if (!hand.moved) { hand.moved = true; if (hand.carry) hand.was = snap(); }
+  if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) < 6) return; if (!hand.moved) { hand.moved = true; if (hand.carry || hand.way) hand.was = snap(); }
   if (state.tab === 'plan') return; const p = toMap(x, y); if (!p) return;
+  if (hand.way) return pull(p);
   if (hand.line) { const l = hand.line.at(-1); if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.008) hand.line.push(p); }
   else if (hand.carry === 'system') setShape(G.moveTo(state.base, hand.was.shape, state.sel, p, state.all), { live: true });
   else if (hand.carry === 'thing') { const o = things(hand.was.shape)[state.thing].at; setShape(changeThing(state.base, hand.was.shape, state.thing, { at: [o[0] + p[0] - hand.from[0], o[1] + p[1] - hand.from[1]] }), { live: true }); }
@@ -168,19 +173,33 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
   if (!fingers.delete(e.pointerId) || !hand) return; const h = hand; if (h.two) { if (!fingers.size) hand = null; return; } hand = null;
-  if (h.was) { const now = state.shape; if (same(now, h.was.shape)) return setShape(h.was.shape); remember(h.was); setShape(now); return tip(h.carry === 'thing' ? `${thingName()} has a new place` : h.carry === 'system' ? `${nameOf(state.sel)} has a new place${sides(state.sel)}` : `${G.regionName(state.region, state.shape)} has a new place`); }
+  if (h.was) { const now = state.shape; if (same(now, h.was.shape)) return setShape(h.was.shape); remember(h.was); setShape(now); if (h.way) return tip(null); return tip(h.carry === 'thing' ? `${thingName()} has a new place` : h.carry === 'system' ? `${nameOf(state.sel)} has a new place${sides(state.sel)}` : `${G.regionName(state.region, state.shape)} has a new place`); }
   if (h.line && h.moved) return end === 'pointercancel' ? null : growAlong(h.line); if (h.moved || end === 'pointercancel') return; tapAt(h.x, h.y);
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (state.ready && state.tab !== 'plan') zoomAt(e.deltaY > 0 ? 1.12 : 1 / 1.12, ...here(e)); }, { passive: false });
 function tapAt(x, y) {
   if (state.tab === 'plan') { const p = toMap(x, y), n = p && nextTo(p); if (n && n.d < 0.08) holdRegion(G.regionOf(state.gal.systems[n.id])); return; }
-  const id = nearest(x, y); if (state.mode === 'link') { if (id < 0 || id === state.sel) return setMode(null); return link(id); } if (state.mode === 'grow') return setMode(null);
+  if (studio?.looking) return; const id = nearest(x, y); if (studio?.way === 'paint' && !state.mode) { const i = id >= 0 || tactical() ? -1 : thingAt(x, y); if (id >= 0) return studio.paint('system', id); if (i >= 0) return studio.paint('thing', i); }
+  if (state.mode === 'link') { if (id < 0 || id === state.sel) return setMode(null); return link(id); } if (state.mode === 'grow') return setMode(null);
   if (state.trial) return; if (tactical() && state.tab === 'map') return tapSector(toMap(x, y), id); if (id >= 0) return hold(id); const i = tactical() ? -1 : thingAt(x, y); if (i >= 0 && !(state.tab === 'add' && state.swap)) holdThing(i); else drop();
 }
-function hold(id, to = 'tools') { if (tactical() && state.area !== G.regionOf(state.gal.systems[id])) { setArea(G.regionOf(state.gal.systems[id])); state.areaDist = fitDist(areaRoom(state.area) * 1.42); } state.sel = id; state.region = null; state.thing = -1; state.ring = to; const stay = state.tab === 'story' || (state.tab === 'add' && state.swap); if (stay) state.ring = null; else if (state.tab !== 'map') return setTab('map', true); glow(); tools.again(); showAll(); tip(); }
-function holdRegion(id) { if (tactical()) { setArea(id); state.areaDist = fitDist(areaRoom(id) * 1.7); } state.region = id; state.sel = -1; state.ring = 'tools'; setTab('map', true); flyTo(state.gal.systems.filter((s) => G.regionOf(s) === id).map((s) => s.id), 1.7); }
-function holdThing(i) { state.sel = -1; state.region = null; state.thing = i; state.ring = state.tab === 'story' ? null : 'tools'; if (!['map', 'story'].includes(state.tab)) return setTab('map', true); glow(); tools.again(); showAll(); tip(); }
+// in the studio a drag does what its tool says, on what is picked: Move carries it, Turn follows the finger round it, Size the finger's way from its middle
+const roomOf = () => (state.region ? areaRoom(state.region) * 1.12 : state.thing >= 0 ? things()[state.thing].size * 0.75 : 0);
+function grabbed(x, y, near) {
+  const way = studio.way, id = state.sel; if (studio.looking || state.mode || !['move', 'turn', 'size'].includes(way)) return null; if (id >= 0) return way === 'move' && id > 0 && near === id ? way : null; if (state.region === 'core' && way === 'move') return null;
+  if (state.thing < 0 && !state.region) return null; const p = toMap(x, y), [u, v] = inHand(); if (!p) return null; const edge = toScreen([u + roomOf(), v]), mid = toScreen([u, v]), far = Math.hypot(edge.x - mid.x, edge.y - mid.y); return Math.hypot(p[0] - u, p[1] - v) < roomOf() * Math.max(1, (far + 18) / Math.max(1, far)) + (way === 'move' ? 0 : roomOf() * 0.25) ? way : null;
+}
+function pull(p) {
+  const { way, from, was } = hand, d = [p[0] - from[0], p[1] - from[1]]; if (state.sel >= 0) return setShape(G.moveTo(state.base, was.shape, state.sel, p, state.all), { live: true });
+  const o = state.thing >= 0 ? things(was.shape)[state.thing] : null, r = was.shape.regions[state.region], [u, v] = o ? o.at : G.regionMid(state.region, was.shape), put = (set) => setShape(o ? changeThing(state.base, was.shape, state.thing, set) : G.changeRegion(state.base, was.shape, state.region, set, state.all), { live: true });
+  if (way === 'move') { const m = o ? o.at : r?.move ?? [0, 0]; return put({ [o ? 'at' : 'move']: [m[0] + d[0], m[1] + d[1]] }); }
+  if (way === 'turn') { const t = ((o ?? r)?.turn ?? 0) + Math.atan2(p[1] - v, p[0] - u) - Math.atan2(from[1] - v, from[0] - u); return put({ turn: t - Math.round(t / Math.PI / 2) * Math.PI * 2 }); }
+  const k = Math.hypot(p[0] - u, p[1] - v) / Math.max(0.004, Math.hypot(from[0] - u, from[1] - v)), [lo, hi] = o ? VOID_LIMITS.size : G.LIMITS.size; put({ size: Math.max(lo, Math.min(hi, ((o ?? r)?.size ?? 1) * k)) });
+}
+function hold(id, to = 'tools') { if (tactical() && state.area !== G.regionOf(state.gal.systems[id])) { setArea(G.regionOf(state.gal.systems[id])); state.areaDist = fitDist(areaRoom(state.area) * 1.42); } state.sel = id; state.region = null; state.thing = -1; state.ring = to; const stay = state.tab === 'story' || (state.tab === 'add' && state.swap); if (stay) state.ring = null; else if (state.tab !== 'map') return setTab('map', true); studio?.see(); glow(); tools.again(); showAll(); tip(); }
+function holdRegion(id) { if (tactical()) { setArea(id); state.areaDist = fitDist(areaRoom(id) * 1.7); } state.region = id; state.sel = state.thing = -1; state.ring = 'tools'; studio?.see(); setTab('map', true); flyTo(state.gal.systems.filter((s) => G.regionOf(s) === id).map((s) => s.id), 1.7); }
+function holdThing(i) { state.sel = -1; state.region = null; state.thing = i; state.ring = state.tab === 'story' ? null : 'tools'; if (!['map', 'story'].includes(state.tab)) return setTab('map', true); studio?.see(); glow(); tools.again(); showAll(); tip(); }
 function drop() { state.sel = -1; state.region = null; state.thing = -1; state.ring = null; glow(); showAll(); tip(); }
 function glow() { const lanes = new Set(); if (state.sel >= 0) for (const j of state.gal.near[state.sel]) lanes.add(`${Math.min(j, state.sel)} ${Math.max(j, state.sel)}`); sky.light({ region: state.region, lanes }); }
 
@@ -217,8 +236,10 @@ function make(p, look) {
   const k = r.shape.added.length - state.shape.added.length; remember(); setShape(r.shape); hold(r.id); tip(`${nameOf(r.id)} is new, with a lane to ${nameOf(n.id)}${k > 1 ? ', on all four sides' : ''}`);
 }
 const lift = createLift({ shelf: $('kit'), sheet: $('sheet'), ghost: $('ghost'), ready: () => state.ready, pick: (b) => b, begin: (b, c) => paint(c, lookOf(b)),
-  move(b, px, py) { const [x, y] = here({ clientX: px, clientY: py }); if (x < 0 || y < 0 || x > engine.width || y > engine.height) return false; const thing = b.dataset.kind === 'void', id = thing ? -1 : nearest(x, y, 22), p = toMap(x, y); state.over = id; if (thing) { const ok = !!p && Math.max(Math.abs(p[0]), Math.abs(p[1])) < VOID_LIMITS.edge; tip(ok ? 'Let go: it stays here' : 'Too far out'); return ok; } tip(id >= 0 ? `Let go: ${nameOf(id)} gets it` : 'Let go: a new system here'); return id >= 0 || (!!b.dataset.look && nextTo(p).d <= FAR); },
-  drop(b, good) { const p = $('ghost').style, [x, y] = here({ clientX: parseFloat(p.left), clientY: parseFloat(p.top) }), id = state.over; state.over = -1; if (!good) return tip('Let go on the galaxy, near other systems', true); if (id >= 0) { give(id, lookOf(b)); if (id) { const t = $('tip').textContent; hold(id); tip(t); } } else make(toMap(x, y), lookOf(b)); } });
+  move(b, px, py) { return aimAt(lookOf(b), ...here({ clientX: px, clientY: py })); },
+  drop(b, good) { const p = $('ghost').style, [x, y] = here({ clientX: parseFloat(p.left), clientY: parseFloat(p.top) }); letGo(lookOf(b), x, y, good); } });
+function aimAt(look, x, y) { state.over = -1; if (x < 0 || y < 0 || x > engine.width || y > engine.height) return false; const thing = !!look.void, id = thing ? -1 : nearest(x, y, 22), p = toMap(x, y); state.over = id; if (thing) { const ok = !!p && Math.max(Math.abs(p[0]), Math.abs(p[1])) < VOID_LIMITS.edge; tip(ok ? 'Let go: it stays here' : 'Too far out'); return ok; } tip(id >= 0 ? `Let go: ${nameOf(id)} gets it` : 'Let go: a new system here'); return id >= 0 || (!!Object.values(look)[0] && !!p && nextTo(p).d <= FAR); }
+function letGo(look, x, y, good) { const id = state.over; state.over = -1; if (!good) return tip('Let go on the galaxy, near other systems', true); if (id >= 0) { give(id, look); if (id) { const t = $('tip').textContent; hold(id); tip(t); } } else make(toMap(x, y), look); }
 
 // ---- the ring round what is in hand
 const TOOLS = {
@@ -245,7 +266,7 @@ const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.
   dial: { now: () => { const w = way(); return w && { word: TOOLS[w][0], f: toDial(w, wayNow()), zero: w === 'tint' ? toDial(w, usual(w)) : 0.5, say: say(w, wayNow()) }; }, grab: () => { turned = snap(); }, set: (f) => setShape(state.thing >= 0 ? changeThing(state.base, turned.shape, state.thing, { [way()]: ofDial(way(), f) }) : G.changeRegion(state.base, turned.shape, state.region, { [way()]: ofDial(way(), f) }, state.all), { live: true }), drop: () => { const now = state.shape; if (!same(turned.shape, now)) remember(turned); setShape(now); } } });
 const regionShort = (id) => (id.startsWith('front') ? 'Battle zone' : G.regionName(id, state.shape));
 function setRing(to) { state.ring = to; tools.again(); showRing(); tip(to !== 'tools' ? 'Slide along the dots' : null); }
-const showRing = () => tools.show(!!state.ring && state.tab === 'map' && (state.sel >= 0 || state.thing >= 0 || !!state.region));
+const showRing = () => tools.show(!STUDIO && !!state.ring && state.tab === 'map' && (state.sel >= 0 || state.thing >= 0 || !!state.region));
 
 // ---- the plan: the galaxy from above, a card for every region
 let before = null, cards = [], planIs = '';
@@ -304,6 +325,7 @@ function ended() { state.ideas = []; state.idea = 0; showIdeas(); tip('That was 
 
 // ---- the dock
 function tip(text = null, bad = false) {
+  if (studio) return studio.say(text ?? (state.mode === 'link' ? `Tap a system to join it with ${nameOf(state.sel)}, or to cut the lane between them` : state.mode === 'grow' ? `Draw a line away from ${nameOf(state.sel)}: new systems come along it` : null), bad);
   const one = state.sel >= 0 && nameOf(state.sel), s = state.gal?.systems[state.sel];
   $('tip').textContent = text ?? (!state.ready ? '' : state.mode === 'link' ? `Tap a system to join it with ${one}, or to cut the lane between them` : state.mode === 'grow' ? `Draw a line away from ${one}: new systems come along it` : state.tab === 'add' ? (state.swap && one ? `What ${one} shall be. Tap another system to go on with that one` : state.kind === 'void' ? 'Drag one into the void: it is scenery, no fleet goes there' : 'Drag one onto the galaxy: a new system, or on a system that is there')
     : state.tab === 'plan' ? 'Tap a region to take it in hand' : state.tab === 'menu' ? 'The players have Galaxy 1 as it was made. What you do here stays on this device' : state.tab !== 'map' ? '' : state.region ? 'Drag it to move it, or use its tools' : state.thing >= 0 ? `${VOID[things()[state.thing].kind].name} in the void${things()[state.thing].story ? '. It has a story' : ''}. Drag it to move it` : s ? `${STARS[s.star].name}, ${LAYOUTS[s.layout].name.toLowerCase()}${s.special ? `, ${SPECIALS[s.special].name.toLowerCase()}` : ''}${s.story ? '. It has a story' : ''}${state.sel ? '. Drag it to move it' : ''}` : tactical() ? (state.part >= 0 ? partWords() : state.area ? 'Tap a sector to see what is in it, or a system for its tools' : 'Tap a sector to go in') : 'Tap a system for its tools. Two fingers zoom, turn and tilt');
@@ -318,7 +340,7 @@ function showKeys() {
   const home = state.tab === 'map' && !state.mode, c = G.counts(state.base, state.shape); $('undo').disabled = !undos.length; $('reset').disabled = blank(); $('name').textContent = state.area ? G.regionName(state.area, state.shape) : titleOf(); if (state.area) $('sum').textContent = `${war.area?.sectors.reduce((n, o) => n + o.ids.length, 0) ?? 0} systems in ${war.area?.sectors.length ?? 0} sectors`; else $('sum').textContent = `${c.all} systems${c.added ? `, ${c.added} new` : ''}${c.changed ? `, ${c.changed} changed` : ''}${c.lanes ? `, ${c.lanes} ${c.lanes === 1 ? 'lane' : 'lanes'} changed` : ''}`; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
   for (const b of $('seeds').children) { const k = +b.dataset.seed; lit(b, k === state.seed); const f = kept()[k]; b.querySelector('b').textContent = f?.title || `Galaxy ${k}`; b.lastChild.textContent = f ? 'changed here' : k === 1 ? 'the players have it' : 'as it was made'; }
 }
-function showAll() { if (!state.gal) return; state.counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, {}])); for (const o of things()) state.counts.void[o.kind] = (state.counts.void[o.kind] ?? 0) + 1; for (const s of state.gal.systems) for (const k of Object.keys(KINDS)) if (s[k]) state.counts[k][s[k]] = (state.counts[k][s[k]] ?? 0) + 1; showBar(); showKeys(); showRing(); showShelf(); if (state.tab === 'story') showStory(); if (state.tab === 'check') showCheck(); if (state.tab === 'ideas') showIdeas(); }
+function showAll() { if (!state.gal) return; studio?.tell(); state.counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, {}])); for (const o of things()) state.counts.void[o.kind] = (state.counts.void[o.kind] ?? 0) + 1; for (const s of state.gal.systems) for (const k of Object.keys(KINDS)) if (s[k]) state.counts[k][s[k]] = (state.counts[k][s[k]] ?? 0) + 1; showBar(); showKeys(); showRing(); showShelf(); if (state.tab === 'story') showStory(); if (state.tab === 'check') showCheck(); if (state.tab === 'ideas') showIdeas(); }
 function setTab(tab, holdOn = false) { queueMicrotask(showDeck); // holdOn: what is in hand stays so
   if (document.activeElement?.matches?.('.field')) document.activeElement.blur(); writeIt(); if (tab !== 'plan') closePlan(); if (state.tab === 'ideas' && tab !== 'ideas') back(); state.tab = tab; state.mode = null; state.swap = false; state.find = -1; if (!holdOn) { state.sel = -1; state.region = null; state.thing = -1; state.ring = null; } else if (tab !== 'map') state.ring = null;
   const sheet = ['add', 'story', 'check', 'ideas', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
@@ -344,7 +366,8 @@ $('save').onclick = () => { if (!state.ready) return; state.saved = text(); tip(
 $('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); if (await copyText(state.saved)) tip('The galaxy is copied as text'); else tip(CANT_COPY, true); };
 $('open').onclick = () => $('file').click();
 onFile($('file'), take);
-function take(t, from = 'That') { const r = openFile(t, 'galaxy'), seed = r.file?.base?.seed; if (r.error || !Number.isInteger(seed) || seed < 1 || seed > 4294967295) return tip(`${from} is not a galaxy from here`, true); if (r.file.base.layout !== LAYOUT) return tip(`${from} was made on an older galaxy (layout ${r.file.base.layout}, now ${LAYOUT})`, true); if (seed === state.seed) remember(); show(seed, r.file); setTab('map'); tip(`${titleOf()} is here`); }
+function wrongFile(t, from) { const r = openFile(t, 'galaxy'), seed = r.file?.base?.seed; if (r.error || !Number.isInteger(seed) || seed < 1 || seed > 4294967295) return { error: `${from} is not a galaxy from here` }; if (r.file.base.layout !== LAYOUT) return { error: `${from} was made on an older galaxy (layout ${r.file.base.layout}, now ${LAYOUT})` }; return { file: r.file, content: r.content }; }
+function take(t, from = 'That') { const r = wrongFile(t, from), seed = r.file?.base.seed; if (r.error) return tip(r.error, true); if (seed === state.seed) remember(); show(seed, r.file); setTab('map'); tip(`${titleOf()} is here`); }
 state.take = take;
 
 // ---- drawing
@@ -362,14 +385,21 @@ function drawMarks(now) {
   if (state.sel >= 0) { ring(where(state.sel), Math.max(15, room * 1.1), 18, C.dot, 2); if (four(state.sel)) for (const i of G.twins(state.base, state.shape, state.sel).slice(1)) ring(where(i), Math.max(12, room), 12, C['dot-soft'], 1.4); }
   if (state.thing >= 0) { const o = things()[state.thing]; ring(toScreen(o.at), Math.max(18, near * o.size * 0.75), Math.max(18, Math.min(60, Math.round(near * o.size * 0.5))), C.dot, 2); }
   for (const i of state.trial?.region ? [] : state.trial?.at ?? state.finds[state.find]?.at ?? []) ring(where(i), Math.max(16, room * 1.15), 18, state.trial ? C['mood-mint'] : state.finds[state.find].how === 'wrong' ? C['mood-coral'] : C['mood-amber'], 2.2);
+  if (studio && !studio.looking && !state.mode && (state.sel >= 0 || state.thing >= 0 || state.region)) drawHold(dot, now);
   if (hand?.line && hand.moved) { marks.fillStyle = C['mood-mint']; for (const p of hand.line) { const s = toScreen(p); dot(s.x, s.y, 2.6, 0.9); } }
-  if (state.over >= 0 && !$('ghost').hidden) ring(where(state.over), 20, 16, C.dot, 2.2);
+  if (state.over >= 0 && (studio || !$('ghost').hidden)) ring(where(state.over), 20, 16, C.dot, 2.2);
   marks.globalAlpha = 1; marks.textAlign = 'center'; marks.fillStyle = C.ink; marks.shadowColor = '#000'; marks.shadowBlur = 6;
   if (state.tab === 'plan') { marks.shadowBlur = 0; marks.fillStyle = C['dot-soft']; for (const { id, b, side } of cards) { const p = toScreen(G.regionMid(id, state.shape)); cardLine(dot, $('stage'), b, side, [p], false); } }
   else if (tactical() && !(state.area && view.dist < Math.min(8, state.areaDist * 0.5))) drawSectors(dot, near);
   else if (near > 700 || view.dist < 14) { marks.font = `400 12px ${BRAND.font.text}`; const taken = [], R = tools.shown ? toScreen(inHand()) : null; for (const s of g.systems) { if (s.own != null) continue; const p = where(s.id); if (R && Math.hypot(p.x - R.x, p.y - R.y) < 165) continue; if (!p.seen || p.x < 0 || p.x > W || p.y < 60 || p.y > H) continue; const w = s.name.length * 3.6 + 4, y = p.y + room * 0.55 + 14; if (taken.some((o) => Math.abs(o[0] - p.x) < o[2] + w && Math.abs(o[1] - y) < 14)) continue; taken.push([p.x, y, w]); marks.globalAlpha = 0.85; marks.fillText(s.story ? `${s.name} ·` : s.name, p.x, y); } }
   else { marks.font = `400 13px ${BRAND.font.display}`; for (const r of G.REGIONS) if (r.kind === 'island' || r.kind === 'core') { const p = toScreen(G.regionMid(r.id, state.shape)); marks.globalAlpha = tools.shown ? 0.25 : 0.8; marks.fillText(G.regionName(r.id, state.shape), p.x, p.y - near * (r.kind === 'core' ? 0.2 : 0.36) * Math.sin(view.pitch)); } }
   marks.globalAlpha = 1; marks.shadowBlur = 0;
+}
+// what is picked in the studio, and what its tool does: a region in a ring of its own, four ways to go, a bead to turn it by, four corners to pull
+function drawHold(dot, now) {
+  const [u, v] = inHand(), way = studio.way, free = state.sel >= 0 ? toScreen([u, v]) : null, r = roomOf(), on = (a, k = 1) => { if (free) return { x: free.x + Math.cos(a) * 26 * k, y: free.y + Math.sin(a) * 26 * k }; return toScreen([u + Math.cos(a) * r * k, v + Math.sin(a) * r * k]); }, bead = (a, k, b) => { const s = on(a, k); dot(s.x, s.y, b, 1); };
+  if (state.region) { marks.fillStyle = C.dot; for (let k = 0; k < 72; k++) { const s = on(k / 72 * Math.PI * 2 + (still ? 0 : now / 9000)); dot(s.x, s.y, 2, 0.9); } } marks.fillStyle = C['dot-soft']; const a = (state.region ? state.shape.regions[state.region]?.turn : things()[state.thing]?.turn) ?? 0;
+  if (way === 'move' && state.sel !== 0 && state.region !== 'core') for (let k = 0; k < 4; k++) { const f = free ? 0.16 : 0.09; bead(k * Math.PI / 2, 1 + f, 4.5); bead(k * Math.PI / 2, 1 + f * 2.4, 3); bead(k * Math.PI / 2, 1 + f * 3.6, 1.8); } else if (free) return; else if (way === 'turn') { bead(a, 1, 8); for (const k of [0.25, 0.5, 0.75]) bead(a, k, 2.2); } else if (way === 'size') for (let k = 0; k < 4; k++) bead(Math.PI / 4 + k * Math.PI / 2, 1, 6);
 }
 const SPECIAL = { haven: C['mood-coral'], nest: C['mood-coral'], ruin: C['mood-amber'], graveyard: '#c9cfe6', wormhole: C['mood-peri'], comets: C['mood-sky'] };
 function drawSectors(dot, near) { // a letter, how many systems, and a dot for each special place
@@ -382,6 +412,11 @@ function drawSectors(dot, near) { // a letter, how many systems, and a dot for e
 const onPage = (p) => { const r = canvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
 state.whereIs = (id) => { aim(); return onPage(toScreen(at(id))); }; state.whereAt = (p) => { aim(); return onPage(toScreen(p)); }; state.lookTo = (x, y, r) => fly({ x, y, dist: fitDist(r) }, true); state.hold = hold; state.holdRegion = holdRegion; state.holdThing = holdThing; state.setStyle = setStyle; state.goArea = goArea; state.jump = () => { if (goal) { Object.assign(view, goal); goal = null; aim(); } }; state.G = G;
 
+if (STUDIO) { $('page').classList.add('studio'); let aimed = [0, 0]; studio = window.studioTool = plug({ state, undos, snap, remember, setShape, titleOf, text, show, take, hold, holdRegion, holdThing, drop, whole, flyTo, setMode, setStyle, give, picture: paint, number,
+  wrongFile(t) { const r = wrongFile(t, 'That'), shape = r.file && (r.file.base.seed === state.seed ? G.tidyShape(r.content, state.base) : G.emptyShape()); return r.error ? r : shape ? { file: r.file, shape } : { error: 'There is nothing in this file' }; }, recheck() { state.finds = G.checkGalaxy(state.base, state.shape, state.gal); showAll(); },
+  flyAt: (o) => fly({ x: o.at[0], y: o.at[1], dist: fitDist(o.size * 3) }), pitch: () => (goal ?? view).pitch, eye(pitch) { const o = goal ?? view; fly({ ...o, pitch }); }, setGrid(on) { setGrid(on); }, undo: () => $('undo').onclick(), reset: () => $('reset').onclick(),
+  styles: () => Object.entries(STYLES).map(([id, S]) => ({ id, title: S.name })), seeds: () => SEEDS.concat(SEEDS.includes(state.seed) ? [] : [state.seed]).map((seed) => ({ seed, title: seed === state.seed ? titleOf() : kept()[seed]?.title || `Galaxy ${seed}` })),
+  write(title, story) { remember(); state.file = { ...(state.file ?? {}), title, story }; state.file = fileNow(); keep(); showAll(); }, place(look) { const p = look.void ? roomInView() : toMap(engine.width / 2, engine.height / 2); if (p) make(p, look); }, aim(look, x, y) { aimed = [x, y]; return aimAt(look, x, y); }, letGo(look, good) { letGo(look, ...aimed, good); } }); }
 dressKeys(document); show(+q.get('seed') >= 1 ? Math.floor(+q.get('seed')) : 1); engine.start(); whole(true); state.ready = true;
 setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'map'); if (G.REGIONS.some((r) => r.id === q.get('region'))) holdRegion(q.get('region')); else if (state.gal.systems[q.get('system')]) { hold(+q.get('system')); flyTo([state.sel], 4); } showAll(); tip();
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)

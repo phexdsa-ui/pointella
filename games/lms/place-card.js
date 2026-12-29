@@ -5,7 +5,7 @@
 //     view(): the map's view (toScreen); here(): the system you are in, or null outside the galaxy;
 //     info(sys): { code, name } of a system; kept: createKept() (places.js);
 //     onMail(p): write a mail with it, null: no such key now (pc.mail(on));
-//     onShare(p) / onCopy(p) / onGo(p): p = { sys, x, y }
+//     onFlag(p): the flags' ring there (marks-view.js); onShare(p) / onCopy(p) / onGo(p): p = { sys, x, y }
 //   pc.open(x, y) / pc.close() / pc.isOpen / pc.spot      the spot is on the map: it goes along when you look elsewhere
 //   pc.tick()             every frame: keeps it at its spot; closed when the spot has left the screen
 import { insets } from './hud.js';
@@ -15,10 +15,10 @@ import { t as txt, translate } from '../../ui/text.js';
 
 const GAP = 26, OUT = 60;   // px: from the spot to the card; how far off the screen the spot may be
 
-export function createPlaceCard({ before, view, here, info, kept, onShare, onCopy, onGo, onMail = null, doc = document }) {
+export function createPlaceCard({ before, view, here, info, kept, onShare, onCopy, onGo, onFlag, onMail = null, doc = document }) {
   const el = doc.createElement('div'); el.id = 'place'; el.className = 'pt-panel'; el.hidden = true;
   el.innerHTML = `<b class="pl-name"></b>
-    <div class="pl-keys"><button class="pt-key" data-do="share" data-ic="chat" title="Put it in the chat"><span>Chat</span></button><button class="pt-key" data-do="mail" data-ic="mail" title="Send it by mail"><span>Mail</span></button><button class="pt-key" data-do="copy" data-ic="copy" title="Copy it"><span>Copy</span></button><button class="pt-key" data-do="keep" data-ic="place"><span>Keep</span></button><button class="pt-key" data-do="list" data-ic="more" title="The places you keep" aria-expanded="false"><span>Kept</span></button><button class="pt-key" data-do="close" data-ic="close" title="Close"><span>Close</span></button></div>
+    <div class="pl-keys"><button class="pt-key" data-do="flag" data-ic="flag" title="${txt('Put a flag here')}"><span>${txt('Flag')}</span></button><button class="pt-key" data-do="share" data-ic="chat" title="Put it in the chat"><span>Chat</span></button><button class="pt-key" data-do="mail" data-ic="mail" title="Send it by mail"><span>Mail</span></button><button class="pt-key" data-do="copy" data-ic="copy" title="Copy it"><span>Copy</span></button><button class="pt-key" data-do="keep" data-ic="place"><span>Keep</span></button><button class="pt-key" data-do="list" data-ic="more" title="The places you keep" aria-expanded="false"><span>Kept</span></button><button class="pt-key" data-do="close" data-ic="close" title="Close"><span>Close</span></button></div>
     <div class="pl-list" hidden></div>`;
   const pin = doc.createElement('i'); pin.id = 'placePin'; pin.hidden = true;
   before.parentNode.insertBefore(pin, before); before.parentNode.insertBefore(el, before); translate(el); dotIcons(el);
@@ -67,6 +67,7 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
     tick() { if (spot) place(); },
   };
   const DO = {
+    flag() { const p = spot; api.close(); onFlag(p); },
     share() { const p = spot; api.close(); onShare(p); },
     mail() { const p = spot; api.close(); onMail?.(p); },
     copy() { onCopy(spot); },
