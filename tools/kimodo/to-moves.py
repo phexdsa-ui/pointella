@@ -21,6 +21,21 @@ def lead(n):
     if m and m[2]=='Hand': return lead(m[1]+'ForeArm')
     if not m or m[2] not in CH: return np.array([0,0,0,1.])
     d=R[N[m[1]+CH[m[2]]]]-R[N[n]]; a=np.array([1. if m[1]=='Left' else -1,0,0]) if 'Arm' in m[2] else np.array([0,-1.,0]); return between(a,d/np.linalg.norm(d))
+# Where the eyes go: Kimodo throws the head back in a run (29 degrees up) and lets it look past the way it goes. The head looks along
+# the way, a little earlier than the body turns (SOON), level or a touch down, and keeps a part of its own small movements (KEEP);
+# standing, and in a turn, it looks where the body faces. The neck takes half of the turn.
+SOON,KEEP,DOWN=0.3,0.35,4
+def smooth(x,secs):
+    k=max(1,int(secs*30)); w=np.hanning(2*k+3)[1:-1]; return np.convolve(np.pad(x,(k,k),'edge'),w/w.sum(),'valid')
+def spin(axis,a): return np.concatenate([axis*np.sin(a/2)[:,None],np.cos(a/2)[:,None]],-1)
+def ahead(Q,r):
+    n=len(Q); z=lambda q: rot(q,np.broadcast_to([0,0,1.],(n,3))); yaw=lambda d: np.unwrap(np.arctan2(d[:,0],d[:,2])); up=np.broadcast_to([0,1.,0],(n,3)); near=lambda a: np.arctan2(np.sin(a),np.cos(a))
+    v=np.stack([np.gradient(smooth(r[:,0],0.5)),np.gradient(smooth(r[:,2],0.5))],-1)*30; speed=np.hypot(*v.T); body=smooth(yaw(z(Q[:,0])),0.5)
+    go=body+smooth(np.clip((speed-0.4)/0.8,0,1),0.4)*near(np.arctan2(v[:,0],v[:,1])-body)*(1-smooth(np.clip(np.abs(np.gradient(body))*30/1.2,0,1),0.6)); go=smooth(go,0.3); go=go[np.minimum(n-1,np.arange(n)+int(SOON*30))]
+    d=z(Q[:,5]); hy=yaw(d); own=near(hy-smooth(hy,0.5)); dy=near(go-hy)+KEEP*own
+    pitch=lambda d: np.arctan2(d[:,1],np.hypot(d[:,0],d[:,2])); hp=pitch(d); want=KEEP*(hp-smooth(hp,0.5))-np.radians(DOWN)*np.clip(speed/3,0,1)
+    Q[:,4]=mul(spin(up,dy/2),Q[:,4]); Q[:,5]=mul(spin(up,dy),Q[:,5]); d=z(Q[:,5]); side=np.cross(up,d); side/=np.linalg.norm(side,axis=-1,keepdims=True)
+    Q[:,5]=mul(spin(side,hp-want),Q[:,5])
 def bake(src):
     r=np.fromfile(src+'/root_positions.f32','<f4').reshape(-1,3).astype(float); q=np.fromfile(src+'/local_rotations_xyzw.f32','<f4').reshape(len(r),J,4).astype(float)
     W=np.zeros_like(q); P=np.zeros((len(r),J,3))
@@ -28,6 +43,7 @@ def bake(src):
         if par[j]<0: W[:,j]=q[:,j]; P[:,j]=r; continue
         W[:,j]=mul(W[:,par[j]],q[:,j]); P[:,j]=P[:,par[j]]+rot(W[:,par[j]],np.broadcast_to(off[j],(len(r),3)))
     Q=np.stack([mul(W[:,N[n]],np.broadcast_to(lead(n),(len(r),4))) for n in M],1)
+    ahead(Q,r)
     for i in range(1,len(Q)): s=(Q[i]*Q[i-1]).sum(-1)<0; Q[i][s]*=-1
     leg=np.linalg.norm(off[N['LeftShin']])+np.linalg.norm(off[N['LeftFoot']]); th=(P[:,N['LeftLeg']]+P[:,N['RightLeg']])/2; sole=min(P[:,N['LeftFoot'],1].min(),P[:,N['RightFoot'],1].min()); low=min(P[:,N['LeftToeBase'],1].min(),P[:,N['RightToeBase'],1].min())
     up=np.minimum(np.minimum(P[:,N['LeftFoot'],1],P[:,N['RightFoot'],1])-sole,np.minimum(P[:,N['LeftToeBase'],1],P[:,N['RightToeBase'],1])-low)

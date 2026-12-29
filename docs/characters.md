@@ -490,7 +490,8 @@ How one is made: build github.com/localai-org/kimodo.cpp (Release, without Vulka
 huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both stay out of the repo), then `kmd-generate <motion> <text>
 --sequence 10 30 <seed> <out> <pictures> <words.txt> ...`, 30 pictures a second. Eleven seconds take about seven minutes on four cores. Learnt:
 with 12 steps instead of 30 the body floats off the ground; each seed walks differently, so make a few and look at them on a character; it
-goes faster than the words say.
+goes faster than the words say. In a run it throws the head back (29 degrees up) and looks past the way it goes (Phex: "i am actually more worried
+about where she looks"): `ahead()` in `to-moves.py` turns head and neck level and along the way, in a curve with the body.
 
 ### A staged fight
 
