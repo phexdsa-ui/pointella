@@ -75,6 +75,8 @@ tests in the same pull request. No tests, no merge.
   (files and engine core only, checks in `tests/res-check.js`) and
   `tests/test-rigged.html` (the page, with touches). A change to a character or
   to `src/chars/sample.js`, `skin.js` or `render.js` runs both.
+- Every new or changed text of Last Man Standing goes through `txt` / `txn` and comes in all its languages in the same pull request
+  ([docs/lms/languages.md](docs/lms/languages.md)): `node tests/texts.mjs` says what is missing, `tests/check-lists.mjs` fails until it is there.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 

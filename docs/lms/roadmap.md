@@ -35,7 +35,8 @@ release, features. Each step builds on the one before.
 
 "we need languages. Korean, Polish, French, German, Russian and Vietnamese as first"
 
-*There already:* the chat's Translate ([translate.md](translate.md)). It turns what players write, not the game's own texts.
+*Built:* every text of the game in all six, a key to pick one ([languages.md](languages.md)). Open: a look by people who speak them, and voices
+(one pack a language). The chat's Translate ([translate.md](translate.md)) turns what players write.
 
 ### 2. Rally leaders
 
