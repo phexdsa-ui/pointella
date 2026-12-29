@@ -21,6 +21,7 @@ body.edit :is(#top, #turn) { display: none; } body.edit :is(.frame, #space, #log
 #space { position: absolute; inset: 0; width: 100%; height: 100%; }
 #turn { display: none; }
 @media (orientation: portrait) { #turn { display: inline-flex; } } /* an upright phone: the scene is a strip, a hint to turn it */
+#place { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } #place[hidden] { display: none; }
 #top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; z-index: 3; }
 #top .pt-tag { margin-right: 4px; white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
 #top .pt-key { flex: none; min-width: 36px; height: clamp(32px, 10cqh, 44px); padding: 0 clamp(6px, 1.4cqw, 14px); font-size: clamp(12px, 3.6cqh, 15px); white-space: nowrap; background: linear-gradient(180deg, var(--night-600), var(--night-800)); }
@@ -76,6 +77,7 @@ body.edit :is(#top, #turn) { display: none; } body.edit :is(.frame, #space, #log
 <body>
 <div id="stage">
 <canvas id="space"></canvas>
+<canvas id="place" hidden></canvas>
 <div id="top">
   <span class="pt-tag">STORY · DRAFT</span>
   <button id="new" class="pt-key" data-ic="roll" aria-label="New scene" title="New scene"><span>New scene</span></button>
@@ -103,16 +105,19 @@ body.edit :is(#top, #turn) { display: none; } body.edit :is(.frame, #space, #log
 // &full=1 every ship in its full model (recordings), &full=0 none; else the nearest FULL_MAX, and none on a phone.
 // &edit=1: inside the scene editor (games/scene-editor.html): no keys, no full screen, nothing plays by itself. It uses __scene.play(a scene),
 // .setLines(lines), .setFlight(i, values), .jump(line), .held (nothing goes on), .onTap(what, event), .onLine(i) and
+// .looks: where the camera points now, { x, y, k, near }, or null; .placeAt(x, y): a point of the picture as it is now -> of the whole picture;
 // .where(i): where a ship is in the picture (0 to 1, r: half its length), .ahead(i, dx, dy) what moving it so far sets.
 // A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
 import { dressKeys } from '../ui/viewer.js';
+import { BRAND } from '../ui/brand.js';
 import { createStage } from '../src/engine/stage.js';
 import { createLoader } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
 import { light } from '../src/engine/lights.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { POINT, drawPlaceRing, pointOut } from '../src/engine/point-out.js';
 import { makeScene, nearestFull } from '../src/story/scene.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS, shineOf } from '../src/ships/ships.js';
@@ -179,7 +184,7 @@ async function getShip(id, full, stepper) {
 }
 let flights = []; // { f, pivot, body, x }
 
-let skyBottom = 0.55; // where the frames start, as a part of the stage's height (size() measures it)
+let dotScale = 400, skyBottom = 0.55; // where the frames start, as a part of the stage's height (size() measures it)
 const depthOf = (f) => 24 + f.depth * 56;
 const halfW = (z) => z * Math.tan(FOV * Math.PI / 360) * camera.aspect;
 function placeFlight(fl, t) {
@@ -413,6 +418,30 @@ function say(L) { // the line aloud, if its speaker has it; the typing waits for
 // ---- the talk
 let typedAt = 0, nextAt = Infinity, playT0 = performance.now();
 let lineEl = null; // the newest line in the log
+// ---- the camera points at a place while a line is said (a line's `show`, src/story/script.js; the move: src/engine/point-out.js). What is to
+// be built there stands in it as a plan of dots, a ring turns round it. The camera's picture is cut closer, so the two people keep their places.
+const PLAN_Z = 40, PLAN_LEN = 6, plans = new Map(), stillLook = matchMedia('(prefers-reduced-motion: reduce)').matches; let pointing = null, cut = { x: 0.5, y: 0.5, z: 1 }; // cut: the middle of what is seen and how much closer
+function planOf(id) { // its highlights alone (about 10 to 100 KB), once
+  if (!plans.has(id)) { const P = { root: null }; plans.set(id, P); const f = buildFiles(id).lines; P.wait = loadModel(BUILDS[id], { model: f, lines: f }, DOTS, { len: PLAN_LEN }).then((m) => { m.model.visible = false; m.root.visible = false; m.root.rotation.set(0.35, 0.5, 0, 'XYZ'); P.root = m.root; space.add(m.root); }, (e) => console.warn(`${id}:`, e?.message ?? e)); }
+  return plans.get(id);
+}
+const readyPlans = (lines) => { for (const l of lines) if (l.show?.what) planOf(l.show.what); };
+function point(show) { if (show) { pointing = { show, t: 0, hold: Infinity, from: { ...cut } }; } else if (pointing && pointing.hold === Infinity) pointing.hold = Math.max(POINT.hold, pointing.t - POINT.go); }
+function lookOn(dt, now) { // every frame, before the picture is drawn
+  const p = pointing, c = $('place'), all = { x: 0.5, y: 0.5, z: 1 }; for (const P of plans.values()) if (P.root) P.root.visible = false;
+  if (!p) { if (camera.view?.enabled) camera.clearViewOffset(); cut = all; c.hidden = true; state.looks = null; return 1; }
+  p.t += dt; if (!state.typing && p.hold === Infinity) point(null);
+  const m = pointOut(p.t, { go: stillLook ? 0 : POINT.go, hold: p.hold, back: stillLook ? 0 : POINT.back }), S = p.show, z = 1.25 + S.near * 1.25, mid = skyBottom / 2, base = p.t > POINT.go + p.hold ? all : p.from;
+  const there = { x: S.x, y: S.y + (0.5 - mid) / z, z }, mix = (k) => base[k] + (there[k] - base[k]) * m.k; cut = { x: mix('x'), y: mix('y'), z: mix('z') };
+  const A = camera.aspect; camera.setViewOffset(A, 1, (cut.x - 0.5 / cut.z) * A, cut.y - 0.5 / cut.z, A / cut.z, 1 / cut.z);
+  state.looks = { x: S.x, y: S.y, near: S.near, k: m.k, mark: m.mark };
+  const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), g = c.getContext('2d'); if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  c.hidden = false; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); const at = [((S.x - cut.x) * cut.z + 0.5) * w, ((S.y - cut.y) * cut.z + 0.5) * h];
+  drawPlaceRing(g, ...at, Math.min(0.14 * cut.z, mid - 0.02) * h, stillLook ? 0 : now / 1000, { colour: BRAND.color['dot-soft'], glow: BRAND.color.dot, mark: m.mark });
+  const P = S.what && planOf(S.what).root; if (P && m.mark > 0) { const H = PLAN_Z * Math.tan(FOV * Math.PI / 360); P.visible = true; P.position.set((S.x * 2 - 1) * H * A, (1 - 2 * S.y) * H, -PLAN_Z); P.rotation.y = 0.5 + (stillLook ? 0 : now / 4000); P.scale.setScalar(0.6 + 0.4 * m.mark); }
+  if (m.over) pointing = null; return cut.z;
+}
+
 function showLine(i) {
   const S = state.scene; if (!S) return;
   if (EDIT && i >= S.lines.length) { state.held = true; state.onLine?.(-1); return; } // the editor's Play ends here
@@ -428,7 +457,7 @@ function showLine(i) {
   if (follow) log.scrollTop = log.scrollHeight;
   for (const s of ['left', 'right']) $(s).classList.toggle('talking', s === L.side);
   for (const s of ['left', 'right']) if (state.people[s]) state.people[s].jawMax = 0;
-  say(L); state.onLine?.(i);
+  say(L); point(L.show); state.onLine?.(i);
 }
 function next(e) { // a tap: finish the line, or the next one
   if (EDIT) return state.onTap?.(e.currentTarget.id, e); // left, right, log or space
@@ -478,7 +507,7 @@ async function seat(side, who, my, stepper = async () => {}) {
 async function play(opts) {
   const my = ++playing; lastOpts = opts; voice.stop(); state.saying = null;
   const S = opts.given ?? makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
-  Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
+  Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] }); pointing = null; readyPlans(S.lines);
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
   try {
@@ -524,7 +553,7 @@ async function play(opts) {
 
 // ---- drawing
 function size(w, h, px) {
-  DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = h * px;
+  dotScale = DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = h * px;
   for (const F of Object.values(frames)) { F.view.fit(); F.view.pixels = px; }
   skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - $('stage').getBoundingClientRect().top) / h;
 }
@@ -535,6 +564,7 @@ function frame(now, gap) {
   else if (state.scene?.mode === 'core') { if (state.core) { for (const fl of flights) placeCore(fl, t); updateCore(dt, t); } }
   else if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
   else for (const fl of flights) placeFlight(fl, t);
+  { const k = lookOn(dt, now); DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = dotScale * k; } // closer: bigger dots
   DOTS.uniforms.uTime.value = TEAM_DOTS.uniforms.uTime.value = now / 1000;
   engine.draw();
   if (!state.ready) return;
@@ -585,9 +615,10 @@ function frame(now, gap) {
 // ---- for the editor
 const logTo = (n) => { $('log').replaceChildren(...state.scene.lines.slice(0, n).map((L) => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'); d.className = `side-${L.side}`; b.textContent = RIGGED[state.scene[L.side]].title; t.textContent = L.text; d.append(b, t); return d; })); lineEl = null; $('log').scrollTop = $('log').scrollHeight; };
 state.play = (given) => { setMode(given.mode); return play({ given }); };
-state.setLines = (lines) => { if (!state.scene) return; voice.stop(); state.saying = null; state.typing = false; state.held = true; state.scene.lines = lines; state.line = Math.min(state.line, lines.length - 1); logTo(state.line + 1); };
+state.setLines = (lines) => { if (!state.scene) return; voice.stop(); state.saying = null; state.typing = false; state.held = true; state.scene.lines = lines; point(null); readyPlans(lines); state.line = Math.min(state.line, lines.length - 1); logTo(state.line + 1); };
 state.setFlight = (i, n) => { if (flights[i]) Object.assign(flights[i].f, n); };
-state.where = (i) => { const fl = flights[i]; if (!fl) return null; const p = fl.pivot.position, v = p.clone().project(camera), far = Math.max(1, -p.z); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, r: LEN * (state.mode === 'boss' ? SHIP_K : 1) / 2 / (2 * halfW(far)), seen: fl.pivot.visible && Math.abs(v.x) < 1 }; };
+state.placeAt = (x, y) => ({ x: cut.x + (x - 0.5) / cut.z, y: cut.y + (y - 0.5) / cut.z });
+state.where = (i) => { const fl = flights[i]; if (!fl) return null; const p = fl.pivot.position, v = p.clone().project(camera), far = Math.max(1, -p.z); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, r: LEN * (state.mode === 'boss' ? SHIP_K : 1) / 2 / (2 * halfW(far)) * cut.z, seen: fl.pivot.visible && Math.abs(v.x) < 1 }; };
 state.ahead = (i, dx, dy) => { const { f } = flights[i]; return state.mode === 'boss' ? { height: -dy * 2 * BOSS_Z * Math.tan(FOV * Math.PI / 360) / 8, at: dx * f.dir * 0.5 } : { height: dy / (skyBottom - 0.26), at: dx * f.dir * halfW(depthOf(f)) / (halfW(depthOf(f)) + LEN) }; };
 state.jump = (i, go = false) => { // that line is said now; go: and what comes after it
   const L = state.scene?.lines[i]; if (!state.ready || !L) return; state.held = !go; logTo(i);

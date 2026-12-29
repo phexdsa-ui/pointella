@@ -36,7 +36,7 @@ import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
-import { createRepair, broken } from './repair.js';
+import { createRepair, broken, fleetsNow } from './repair.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
@@ -96,7 +96,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 41;   // 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 42;   // 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -756,7 +756,7 @@ export function createGame(opts = {}) {
   g.send = (pid, ids, target, how = null) => {
     const p = P(pid);
     if (g.over) return no(txt('the game is over'));
-    const fleets = ids.map(F).filter((f) => f && f.owner === pid);
+    const now = fleetsNow(p), fleets = ids.map(F).filter((f) => f && f.owner === pid && now.includes(f));   // a wreck has one fleet (repair.js)
     if (!fleets.length) return no(txt('no fleet'));
     if (!target) return no(txt('no target'));
     if (target.kind === 'point' && rm) target = { kind: 'point', ...g.rift.clamp(target.x, target.y) };

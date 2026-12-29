@@ -30,7 +30,7 @@ import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js
 import { drawRift, drawWormholes } from './rift-view.js';
 import { drawAerie } from './aerie-art.js';
 import { drawWhales } from './whales.js';
-import { broken } from './repair.js';
+import { broken, fleetsNow } from './repair.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { fxPainter } from './fx-gl.js';
@@ -582,6 +582,7 @@ export function createView(canvas, g, opts = {}) {
       // 40 small Darts, 10 big Wards (RULES.size): a ship is drawn that much smaller or bigger, as in the 3D fight, and the Darts stand closer
       const n = Math.min(f.ships, g.capOf(f.type)), big = g.size[f.type] ** -0.6, near2 = Math.min(1, big), ahead = near2 < 1 ? 9 : 0, form = (i) => { const [x, y] = formation(f.type, i, n); return [x * near2 + ahead, y * near2]; };
       const docked = f.state === 'home' && !f.battle;
+      if (docked && broken(owner) && !fleetsNow(owner).includes(f)) continue;   // a wreck shows the one fleet that flies
       const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
       const cos = FX * f.hx, sin = f.hy;
       // far out on a big map: a docked fleet is part of its mothership's disc, a flying one a single dot
