@@ -101,7 +101,8 @@ test `tests/test-lms-chat-panel.html`.
   right in blue. What happens stays a plain line.
 - The ✕ tab on its edge, or a touch anywhere else, shuts it. A text not sent yet stays as a small box in the chat line's place.
 - It leaves the fleets and the minimap free on a phone on its side; upright it covers four fifths of the width (choice).
-- Not in it: gifts (Phex: "ignore").
+- **Groups** at the bottom of its side opens your group chats in the mail ([mail.md](mail.md#groups)), online only.
+- Not in it: gifts (Phex: "ignore"). Translation waits for Phex's choice of service.
 
 ## The rules the test holds
 

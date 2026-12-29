@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-groups.html', title: 'Last Man Standing: group chats', group: 'lms', limit: 120000, about: 'Groups from the chat\'s side, kept in the mail (games/lms/group-list.js, server/lms/groups.js, docs/lms/mail.md), with touches: a new group of friends, talking, what is new, the list beside it, Settings, leaving, Delete read, four sizes' },
   { file: 'tests/test-lms-chat-panel.html', title: 'Last Man Standing: the chat panel', group: 'lms', limit: 90000, about: 'The chat from the left edge (games/lms/chat.js, docs/lms/hud.md), with touches: its channels down the side with what you have not read, bubbles for people and plain lines for what happens, the ✕ tab, over a keyboard, four sizes' },
   { file: 'tests/test-lms-own-window.html', title: 'Last Man Standing: your own window', group: 'lms', limit: 90000, about: 'One window for all about you, from a tap on your frame (games/lms/own-window.js, docs/lms/hud.md), with touches: its five tabs, name, music, tester code, what the cards open, closing it, six sizes' },
   { file: 'tests/test-lms-overview.html', title: 'Last Man Standing: the Overview', group: 'lms', limit: 90000, about: 'The thin tab on the left edge and its panel with everything that runs (games/lms/overview.js, docs/lms/hud.md): what each row says without a page, then with touches: the number on the tab, Go, Speed, Send, a site and a call for help, closing it, five sizes' },
