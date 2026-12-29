@@ -22,6 +22,7 @@ part with its own files and its own test.
 | Chat | `games/lms/chat.js` (where the open chat sits) |
 | Rings | `games/lms/ring.js`, `.lms-ring` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
 | The move ring | `games/lms/aim-ring.js`: round the spot you tapped with fleets picked, and under the see-through station ([rules.md](rules.md#sending)); test `tests/test-lms-move-ring.html` |
+| The Overview | `games/lms/overview.js`, the tab `#ovTab` and its panel `#overview` ([below](#the-overview)); test `tests/test-lms-overview.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
 | What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
@@ -56,6 +57,19 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
 - With the chat's second line a short phone moves the fleets up by a few pixels, off the corner (choice).
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
+
+## The Overview
+
+A tab as thin as the strip, on the left edge right over what you do, opens a panel with **everything of yours that is running**
+(Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
+Its rose number counts what runs.
+
+- **Groups**: Help asks (the ones on screen), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
+  what it does; the ones at home in one row), Mercs. A group with nothing in it is not there.
+- **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
+  the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
+- The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
+- A tap beside the panel, on the tab or Escape closes it. On the galaxy map, in Watch and over a 3D fight there is no tab (choice).
 
 ## The rules the test holds
 
@@ -152,7 +166,7 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
   focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
   as whole like 3x").
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
-- The ⚡ pills on flying fleets step aside while a fleet ring, the move ring, the build ring, the open chat or your
+- The ⚡ pills on flying fleets step aside while the Overview, a fleet ring, the move ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
 ## Your marks on the map

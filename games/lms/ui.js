@@ -37,6 +37,7 @@ import { createHud, hudAudit, insets, discLabel } from './hud.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { createAimRing } from './aim-ring.js';
+import { createOverview, overviewRows } from './overview.js';
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
@@ -777,6 +778,20 @@ function updateAsks() {
   }
 }
 
+// ---------- the Overview: all that runs, from the tab on the left edge (overview.js) ----------
+const overview = createOverview({
+  tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'),
+  rows: () => overviewRows(g, ME, { asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - g.T })) }),
+  act(a) {
+    if (a.go) lookThere(a.go.x, a.go.y);
+    else if (a.boost != null) { boostFleets([g.F(a.boost)]); return false; }   // the panel stays: there may be more to speed up
+    else if (a.pick) { closeRing(); view.selected.clear(); for (const id of a.pick) view.selected.add(id); updateSide(); hint(`${a.pick.length} selected: tap the map`, 2600); }
+    else if (a.ask != null) { const el = $('asks').querySelector(`.ask[data-pid="${a.ask}"]`); if (el && !el.classList.contains('marked')) markAsk(el, Number(a.ask)); }
+    else if (a.mercs) mercToggle(true);
+  },
+});
+function lookThere(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); }
+
 // ---------- taps on the map ----------
 function nearest(list, w, r) {
   let best = null, bd = r;
@@ -995,7 +1010,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (pts.size === 1 && !mode && !g.over && !opening?.isOn && !watchView.isOn) {
     // held on the map: its coordinates, also with fleets picked, where a tap aims
     const p = pan; clearTimeout(placeHold);
-    placeHold = setTimeout(() => { if (pan !== p || p.moved || mode) return; p.moved = true; const w = view.toWorld(p.x, p.y); closeAim(); closeRing(); closeBrk(); fightPage.close(); planetOpen(-1); placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
+    placeHold = setTimeout(() => { if (pan !== p || p.moved || mode) return; p.moved = true; const w = view.toWorld(p.x, p.y); overview.close(); closeAim(); closeRing(); closeBrk(); fightPage.close(); planetOpen(-1); placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
   } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; view.tpPreview = null; }
   if (pts.size === 2) { tpDrag = null; if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
@@ -1878,7 +1893,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000); updateAim(now / 1000);
+      updateRing(now / 1000); updateAim(now / 1000); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();
@@ -2543,7 +2558,7 @@ $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().sto
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

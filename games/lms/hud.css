@@ -231,7 +231,30 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #camsFold .tri { display: grid; grid-template-columns: 3px 3px; gap: 3px 1px; pointer-events: none; }
 #camsFold .tri i { width: 3px; height: 3px; border-radius: 50%; } #camsFold .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
 #camsFold.new::after { content: ''; position: absolute; left: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
-#camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
+/* the Overview (overview.js): a tab as thin as the strip, on the left edge over what you do; open it rides on the panel's edge */
+#ovTab { position: fixed; left: 0; top: 40%; width: 13px; height: 54px; box-sizing: border-box; padding: 0; display: grid; place-items: center; z-index: 2; border: 1px solid var(--rim-strong); border-left: 0; border-radius: 0 9px 9px 0; background: rgba(18, 24, 48, .95); cursor: pointer; }
+#ovTab::before { content: ''; position: absolute; inset: -4px -30px -4px 0; }
+#ovTab .tri { display: grid; grid-template-columns: 3px 3px; gap: 3px 1px; pointer-events: none; }
+#ovTab .tri i { width: 3px; height: 3px; border-radius: 50%; } #ovTab .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
+#ovTab .cnt { position: absolute; left: 6px; top: -9px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; font: 400 11px/18px var(--font-display); text-align: center; pointer-events: none; }
+#ovTab .cnt[hidden], #overview[hidden], #ovVeil[hidden] { display: none; }
+#ovTab.open { z-index: 19; left: calc(var(--ov-w) - 1px); top: 50% !important; height: 54px !important; }
+body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1000px) { body { --ov-w: 370px; } }
+#ovVeil { position: fixed; inset: 0; z-index: 17; background: rgba(5, 7, 15, .6); }
+#overview { position: fixed; left: 0; top: 0; bottom: 0; width: var(--ov-w); z-index: 18; box-sizing: border-box; display: flex; flex-direction: column; padding: max(12px, var(--in-t)) 14px max(10px, var(--in-b)) max(14px, var(--in-l)); background: var(--night-900); border-right: 1.5px solid var(--rim-strong); border-radius: 0 24px 24px 0; color: var(--ink); animation: ov-in .18s ease-out; }
+@keyframes ov-in { from { transform: translateX(-30%); opacity: 0; } }
+#overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
+#overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#overview h4 { margin: 12px 0 2px; display: flex; gap: 7px; align-items: center; font: 400 13px/1 var(--font-display); color: var(--dot-soft); } #overview h4:first-child { margin-top: 2px; }
+#overview .ti { width: 24px; height: 24px; flex: none; }
+#overview .r { display: flex; align-items: center; gap: 8px; min-height: 52px; font: 500 14px/1.2 var(--font-text); }
+#overview .tx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: baseline; } #overview .nm { overflow-wrap: anywhere; }
+#overview small { font: 400 12px/1 var(--font-display); color: var(--ink-muted); }
+#overview .bar { grid-column: 1 / 3; height: 5px; position: relative; background: radial-gradient(circle at 2.5px 2.5px, var(--rim-strong) 1.6px, transparent 2px) 0 0 / 7px 5px; } #overview .bar[hidden] { display: none; }
+#overview .bar i { position: absolute; inset: 0 auto 0 0; background: radial-gradient(circle at 2.5px 2.5px, var(--mood-amber) 2px, transparent 2.4px) 0 0 / 7px 5px; }
+#overview .pt-key { flex: none; min-width: 72px; }
+body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { display: none; }
+#ovTab:focus-visible, #camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
 /* the two you need most, big in the corner: Galaxy and Station, in a battle Map and Station */
 #corner { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
 #corner.col { flex-direction: column; gap: 18px; }
@@ -332,7 +355,7 @@ body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }

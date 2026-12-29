@@ -7,6 +7,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's Overview ([lms/hud.md](lms/hud.md#the-overview)): not tried on a phone: is the thin tab easy to hit, does Android's back swipe from the left edge get in its way.
 - Last Man Standing's move ring and the see-through station ([lms/rules.md](lms/rules.md#sending)): not tried on a phone: does the finger hide the station while you drag it.
 - Last Man Standing's buttons, every side its job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: is the thin strip easy to hit, are the places
   big enough on a small phone? Confirm the choices marked there. Still to come from the same mock-ups: the Overview, one window for you, the chat panel, groups.

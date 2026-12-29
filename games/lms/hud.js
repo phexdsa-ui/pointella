@@ -25,7 +25,7 @@ export const HUD_PARTS = [
   ['fleet', '#side .fl'],
   ['order', '#orders .pt-disc'],   // All, Home, Speed at the fleets' head
   ['skill', '#skills .pt-disc'],   // what you do, on the left
-  ['place', '#cams .pt-disc'], ['fold strip', '#camsFold'], ['corner', '#corner .pt-disc'],   // where you go, at the bottom right
+  ['place', '#cams .pt-disc'], ['fold strip', '#camsFold'], ['overview tab', '#ovTab'], ['corner', '#corner .pt-disc'],   // where you go, at the bottom right
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
   ['label', '.lms-lbl'],   // the small word under an icon disc (discLabel)
@@ -133,8 +133,11 @@ export function createHud(doc = document) {
     const under = box($('cam-me')).bottom + 16, foot = chatTop() - 10 - LABEL, room = Math.floor((foot - under - 50 - s) / pitch) + 1;
     const rows = !up && low() && n < 4 ? 1 : Math.max(1, Math.min(n || 1, low() ? 2 : 9, room));
     css(at, { '--s': s, '--b': H - foot, '--rows': String(rows), '--gx': narrow ? 12 : 18 });
+    // the Overview's tab: on the edge right over what you do, as tall as the gap to your frame lets it (overview.js)
+    const gap0 = under - 10, gap1 = (box(at)?.top ?? foot - rows * pitch) - 10, h = Math.max(30, Math.min(54, gap1 - gap0));
+    css($('ovTab'), { top: Math.max(gap0, gap1 - h), height: h });
     // your team's asks for help: under your frame, beside the column or over the rows
-    const asks = $('asks'), beside = rows > 2; css(asks, { 'margin-top': 0, 'margin-left': beside ? s + 14 : 0, 'flex-direction': beside ? 'column' : 'row' });   // over the rows there is one line's room
+    const asks = $('asks'), beside = rows > 2; css(asks, { 'margin-top': 0, 'margin-left': beside ? s + 14 : 14, 'flex-direction': beside ? 'column' : 'row' });   // over the rows there is one line's room
     const t = under - asks.getBoundingClientRect().top, floor = beside ? laneTop - 8 : foot - rows * pitch;
     css(asks, { 'margin-top': t, 'max-height': Math.max(44, floor - under) });
   }

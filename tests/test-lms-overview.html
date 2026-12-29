@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the Overview</title>
+<!--
+  The Overview (docs/lms/hud.md; Phex: "thats what my players are used to", "do it all"): what its rows say, without a page, then
+  with touches: the thin tab, its number, the panel, Go, Speed and Send, closing it, on small phones and on their side.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { overviewRows, running, mmss } from '../games/lms/overview.js';
+import { createChecks, wait, until, safeCapture, tap, drag } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+
+try {
+  const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), g = L.g, me = g.P(L.ME), ov = L.overview;
+  await until(() => g.mode === 'chill' && g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.bots.step = () => {}; await size(fr, 412, 915);
+  const row = (t) => [...d.querySelectorAll('#overview .r')].find((r) => r.textContent.includes(t)), keyOf = (t) => row(t)?.querySelector('.pt-key'), n = () => ($('ovTab').querySelector('.cnt').hidden ? 0 : Number($('ovTab').querySelector('.cnt').textContent));
+  const settle = () => wait(400), openIt = async () => { const r = $('ovTab').getBoundingClientRect(), hit = d.elementFromPoint(r.right + 14, r.top + r.height / 2); await tap(hit === $('ovTab') ? hit : $('nothing') ?? d.body); await settle(); };
+
+  section('what the rows say');
+  { const s = { id: 7, kind: 'turret', team: me.team, x: 1000, y: 0, built: false }, up = { id: 8, kind: 'station', team: me.team, x: 0, y: 0, built: true, up: 2 }, done = { id: 9, kind: 'solar', team: me.team, built: true }, foe = { id: 10, kind: 'solar', team: me.team + 1, built: false };
+    const F = (idx, o) => ({ id: idx, idx, owner: 0, ships: 10, state: 'home', retreat: 0, boostReady: 0, x: 1, y: 2, ...o });
+    const fake = { T: 100, P: (i) => (i === 0 ? { team: me.team, fleets: [F(0), F(1, { state: 'move', order: { kind: 'point' } }), F(2, { state: 'move', order: { kind: 'home' }, boostReady: 130 }), F(3), F(4, { ships: 0, state: 'move' })] } : { x: 5, y: 6 }), eta: () => 42, hostile: () => true, structs: [s, up, done, foe], haulers: [{ kind: 'convoy', to: 7, x: 0, y: 0 }, { kind: 'drone', to: 8 }],
+      merc: { crews: { 0: [{ id: 1, name: 'Rook', mission: { kind: 'guard' }, seat: 3 }, { id: 2, name: 'Quill', breakUntil: 160 }, { id: 3, name: 'Patch', breakUntil: 0 }] } } };
+    const q = overviewRows(fake, 0, { asks: [{ id: '4', icon: 'defend', text: 'help', left: 5 }] }), of = (t) => q.find((x) => x.title === t).rows;
+    check('help asks first, then Building, Fleets, Mercs', q.map((x) => x.title).join() === 'Help asks,Building,Fleets,Mercs', q.map((x) => x.title).join());
+    check('building: my team\'s site and next level, the convoy\'s time; not the finished one, not the enemy\'s', of('Building').map((r) => r.text).join() === 'Turret,Station, level 2' && Math.abs(of('Building')[0].left - 960 / 150) < 0.01, JSON.stringify(of('Building')));
+    check('a flying fleet: Speed; one that was just sped up: Go; none without ships', of('Fleets').map((r) => r.key).join() === 'Speed,Go,,Send', of('Fleets').map((r) => `${r.text} ${r.key}`).join(' | '));
+    check('the fleets at home share one row', of('Fleets').at(-1).text === 'Fleets 1, 4 at home' && of('Fleets').at(-1).act.pick.join() === '0,3', of('Fleets').at(-1).text);
+    check('Mercs: on a mission Go, on a break its time, ready Call', of('Mercs').map((r) => r.key ?? '-').join() === 'Go,-,Call' && of('Mercs')[1].left === 60, JSON.stringify(of('Mercs')));
+    check('the number counts what runs, not what waits', running(q) === 1 + 2 + 3 + 2, String(running(q)));
+    check('times read as a clock', mmss(5) === '0:05' && mmss(65.2) === '1:06' && mmss(3725) === '1:02:05'); }
+
+  section('the tab');
+  check('all at home: no number on it', n() === 0 && $('overview').hidden);
+  g.send(L.ME, [me.fleets[1].id], { kind: 'point', x: me.x + 1500, y: me.y }); g.send(L.ME, [me.fleets[3].id], { kind: 'point', x: me.x - 900, y: me.y + 900 }); await wait(500);
+  check('two fleets out: it says 2', n() === 2, String(n()));
+  { const r = $('ovTab').getBoundingClientRect(); check('thin, on the left edge, between your frame and what you do', r.left === 0 && r.width <= 13 && r.top >= $('cam-me').getBoundingClientRect().bottom && r.bottom <= $('sk-build').getBoundingClientRect().top, `${r.left} ${r.width} ${r.top | 0}-${r.bottom | 0}`); }
+  await openIt(); check('a finger beside it opens the panel', ov.isOpen && !$('overview').hidden && d.querySelector('#overview h3').textContent === 'Overview');
+  check('a row for each fleet out and one for those at home', !!row('Fleet 2: flying') && !!row('Fleet 4: flying') && !!row('Fleets 1, 3, 5 at home'), $('overview').textContent);
+  check('the flight times on the map step aside', getComputedStyle($('tracks')).visibility === 'hidden');
+  { const k = keyOf('Fleet 2'), t0 = row('Fleet 2').querySelector('small').textContent; await wait(1300); check('its time runs, its key stays the same one under the finger', keyOf('Fleet 2') === k && row('Fleet 2').querySelector('small').textContent !== t0, t0); check('its dots fill', parseFloat(row('Fleet 2').querySelector('.bar i').style.width) > 0); }
+  check('keys big enough for a finger', [...d.querySelectorAll('#overview .pt-key')].filter((b) => !b.hidden).every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 60));
+
+  section('its keys');
+  await tap(keyOf('Fleet 2')); await settle(); check('Speed: that fleet is faster, the panel stays, the key says Go now', me.fleets[1].boostUntil > g.T && !(me.fleets[3].boostUntil > g.T) && ov.isOpen && keyOf('Fleet 2').textContent === 'Go', keyOf('Fleet 2')?.textContent);
+  await tap(keyOf('Fleet 2')); await wait(60); check('Go: looks at it and closes', !ov.isOpen && $('overview').hidden && Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 60);
+  await openIt(); await tap(keyOf('at home')); await wait(100); check('Send: the fleets at home are picked, the panel closes', !ov.isOpen && L.view.selected.size === 3 && L.view.selected.has(me.fleets[0].id) && !L.view.selected.has(me.fleets[1].id)); L.view.selected.clear();
+  me.ore = 900; me.ice = 500; { let r; for (let a = 0; a < 6.2 && !r?.ok; a += 0.4) r = g.build(L.ME, 'turret', me.x + 700 * Math.cos(a), me.y + 700 * Math.sin(a)); await openIt(); const s = g.structs.find((x) => x.owner === L.ME && !x.built); check('a site: its row under Building', !!r?.ok && !!s && !!row('Turret'), JSON.stringify(r)); if (s && row('Turret')) { await tap(keyOf('Turret')); await wait(60); check('…Go looks at it', Math.hypot(L.view.cam.x - s.x, L.view.cam.y - s.y) < 60 && !ov.isOpen); } }
+
+  section('closing it, and every size');
+  await openIt(); await tap($('ovVeil'), { at: { x: 400, y: 500 } }); await wait(60); check('a tap beside it closes', !ov.isOpen);
+  await openIt(); await tap($('ovTab')); await wait(60); check('so does its tab', !ov.isOpen);
+  for (const [W, H] of [[360, 640], [412, 915], [640, 360], [844, 390], [1280, 720]]) { await size(fr, W, H); await wait(200); const a = L.hudAudit(d), t = $('ovTab').getBoundingClientRect(); check(`${W}×${H}: the tab lies on nothing`, !a.overlap.length && !a.off.length && t.height >= 30, [...a.overlap, ...a.off].join('; '));
+    await openIt(); const r = $('overview').getBoundingClientRect(), k = $('ovTab').getBoundingClientRect(), b = d.querySelector('#overview .body'); check(`${W}×${H}: the panel fits, its tab on its edge, the map beside it`, ov.isOpen && r.left === 0 && r.width <= W * 0.93 && r.height === H && Math.abs(k.left - r.right) < 3 && k.right <= W && b.scrollWidth <= b.clientWidth + 1, `${r.width | 0} ${k.left | 0}`); ov.close(); }
+  await size(fr, 412, 915); $('cam-galaxy').click(); await wait(500); check('no tab on the galaxy map', !$('ovTab').getBoundingClientRect().width); fr.remove();
+
+  { const f2 = await open(''), D = f2.contentDocument, M = f2.contentWindow.__lms; await until(() => M.g.T > 0.5, 8000); await size(f2, 412, 915); const pal = M.g.P(1); M.g.help(1, 'defend', pal.x, pal.y); await until(() => D.querySelector('#asks .ask'), 3000);
+    M.overview.open(); await wait(100); const r = [...D.querySelectorAll('#overview .r')].find((x) => /help/.test(x.textContent)); check('a battle: a call for help stands on top', D.querySelector('#overview h4').textContent === 'Help asks' && !!r); if (r) { await tap(r.querySelector('.pt-key')); await wait(80); check('…Go looks there and marks them', M.view.target?.pid === 1 && Math.hypot(M.view.cam.x - pal.x, M.view.cam.y - pal.y) < 80 && !M.overview.isOpen); } f2.remove(); }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>
