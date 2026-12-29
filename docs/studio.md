@@ -13,7 +13,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 | --- | --- |
 | Toolbar at the left | Nine tools, the same for every piece: Pick (V), Move (G), Turn (R), Size (S), Paint (P), Add (A), Double (D), Remove (Del), Story (T) |
 | World | Every kind of piece; the open one unfolds into its places and things. Coral or amber: something to look at. Lilac: new from Claude, nobody looked yet |
-| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix. A ship: which one to start from, the team, both sides, fly, fight, the rival. A scene: its kind, play, say it, voice, keep, not this, a new one. A battle: fight, again, slow, join, details, effects, many, other rivals |
+| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix. A ship: which one to start from, the team, both sides, fly, fight, the rival. A scene: its kind, play, say it, voice, keep, not this, a new one. A battle: fight, again, slow, join, details, effects, many, other rivals. A character: who, pose or move, play, check all, recorded, green test, as in the file, their face. A face: who, a shape to hold, talk, voice, both alike, as in the file, its character |
 | Preview | The tool itself, live. A tap takes a thing, a drag does what the tool in hand says, beside the thing it turns the view. Under it: turn round, from above, the whole |
 | Values | Place, turn, size, level and colour of what is picked, its story, and what the check finds. A room or the whole ship has colours and a story too |
 | Shelf | Comes with Add: pictures by kind, tap or drag one in |
@@ -24,8 +24,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 - Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
 - The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
 
-**Moved in: the station, the galaxy, the star system, the ship, the scene and the battle.** Character and face open in the preview too, with their own keys for now;
-the toolbars rest and Claude is not told about them. They move in one after the other.
+**All eight tools are in it**: the galaxy, the star system, the station, the ship, the character, the face, the scene and the battle.
 
 ## The galaxy in it
 
@@ -120,6 +119,40 @@ The [battle simulator](lms/battles.md#the-battle-simulator) with the same nine t
   as many fleets as another side, and 1,200 fleets or more (slow on a phone).
 - `node tools/studio/check-battle.mjs <file>` tells Claude the same and fights it 60 times, `--brief` what a side can be.
 
+## A character in it
+
+The [Character designer](designer.md) with the same nine tools. The world has who it is and each piece they wear. All of this is a choice.
+
+| Tool | On a piece of gear |
+| --- | --- |
+| Move, Turn, Size | a drag on the piece in hand; beside it the picture turns. A pair of shoulder pads moves together |
+| Paint | the brush is a suit or a glow: a tap gives it to the whole of them |
+| Add | the shelf by place (head, shoulders, back, hand, beside). One piece a place: what was there comes off |
+| Double | rests: there is one piece in a place |
+| Remove | takes it off |
+
+- With nothing in hand the values are the person's: suit, glow, how far the arms hang off, and in a move the moment. A piece's are in centimetres and degrees.
+- **Check all** plays every move; what goes through the body stands in the checks. A tap on one shows it in that move. Claude is told them too.
+- `node tools/studio/check-character.mjs <file>` tells Claude what can't be worn or set, `--brief <who>` what one can wear.
+
+## A face in it
+
+The [Face tool](characters.md#the-face-tool) with the same nine tools. The world has eyes, mouth, lines and moods; the open one shows its points, or the six moods. All of this is a choice.
+
+| Tool | On a point | In a mood |
+| --- | --- | --- |
+| Move | carries it | turns the head |
+| Turn | sideways: the whole eye, or the lips, tilt round their middle | turns the head |
+| Size | up: the whole eye, or the lips, get larger | on a glowing dot: that part gets stronger |
+| Paint | only "As in the file" | this mood as for everyone, as in the file, or like somebody else's |
+| Double | the other eye gets the same | rests |
+| Remove | rests: a face keeps its points | that part, or the whole mood, is as for everyone again |
+
+- **Add** opens the shelf with pictures of this very face, in every mood and held in every shape to try, so a wrong point shows.
+- Points that do not fit together stand in the checks, and the face stays as it was until they do. A file or mock-up with such points is refused.
+- **Character** and **Face** in the two bars go from one to the other, the same person.
+- `node tools/studio/check-face.mjs <file>` tells Claude what does not fit, `--brief` the form and what each mood is for everyone.
+
 ## On the PC
 
 ```
@@ -145,18 +178,18 @@ On the site there is no console: the panel says how to start one, and has Copy a
 | --- | --- |
 | `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
 | `games/studio/bridge.js` | Its line to the program |
-| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js`, `scene.js`, `battle.js` | How the station, the galaxy, the star system, the ship, the scene and the battle moved in |
+| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js`, `scene.js`, `battle.js`, `character.js`, `face.js` | How each of the eight tools moved in |
 | `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
 | `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
 
-`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html`, `test-studio-ship.html`, `test-studio-scene.html` and `test-studio-battle.html` those five in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html`, `test-studio-ship.html`, `test-studio-scene.html`, `test-studio-battle.html`, `test-studio-character.html` and `test-studio-face.html` the others in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
 `tests/test-viewers-tools.html` that nothing overlaps.
 
 ## How a tool moves in
 
 Its page opened with `?in=studio` puts its own keys away and offers `window.studioTool`. What that must have is written at the top of
 `games/studio/interior.js`: the tree, what is picked with its values, the tools, the shelf, the bar's options, the checks, the file. Then
-`moved: true` in the list in `studio.js`. The frame knows nothing about stations or galaxies, so nothing in it changes for the next one.
+a line in the list in `studio.js`. The frame knows nothing about stations or galaxies, so nothing in it changes for the next one.
 
 # The file and the desk
 

@@ -635,6 +635,7 @@ Eyes, Mouth, Moods, Face and Try it, pictures of the face itself on a shelf, and
 - The file (`src/chars/face-tune.js` has its parts): `marks` (what `texFace` in `rigged.js` was), `moods`, `talk`; what is
   as for everyone is left out. Every page that talks reads it through `rigged.js` (`tune`): the talking frame, the
   scene, the fight, the characters page, the chill opening. The dots take the moods too; their points stay the face lines'.
+- It also works in the studio, with the studio's tools: [studio.md](studio.md#a-face-in-it).
 - **Pictures for a look by eye**: `node tests/face-shots.mjs <out> [ids]` draws the eyes and the mouth on a grid in the
   marks' own units (read the points off it), what each shape does, and every mood; `--face=<file>` tries a file.
 - Choices made while building the workshop, for Phex to confirm: Moods is the big disc, the pictures are taken of the face itself, and
