@@ -24,7 +24,9 @@
 import { createGame, defaultPlayers, TYPE_IDS, TEAMS, RULES, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
-import { dotIcon, dotIcons, ti, iconText, iconTime } from '../../ui/icons.js';
+import { dotIcon, dotIcons, ti, iconTime } from '../../ui/icons.js';
+import { fullKey, iconText } from './words.js';
+import { createLanguageKeys } from './language.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
@@ -63,7 +65,7 @@ import { createInsideDoor } from './inside-door.js';
 import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
 import { createFightPage } from './fight-page.js';
-import { enterFull, fullKey } from '../../ui/fullscreen.js';
+import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
@@ -78,7 +80,7 @@ import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
-import { clock, t as txt, inLang, tn as txn } from '../../ui/text.js';
+import { clock, inLang, language, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
 import { createFleetBar } from './fleet-bar.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
@@ -110,6 +112,8 @@ if (q.has('chill')) { q.delete('chill'); q.set('galaxy', ''); }
 const TEST = q.has('test');
 const SETUP = !TEST || ['setup', 'match', 'rift'].some((k) => q.has(k)) && !q.has('galaxy');   // the test pages start at once, unless they ask for the start screen or for a shared match
 const $ = (id) => document.getElementById(id);
+const wordsIn = (el) => { for (const n of el.childNodes) if (n.nodeType === 3) { const s = n.data.trim(); if (s) n.data = n.data.replace(s, () => inLang(s)); } else wordsIn(n); };   // finished English texts of the shared parts
+translatePage(document.body);   // the page's fixed words, before any name goes in (docs/lms/languages.md)
 let ME = 0;   // your seat (online the server picks it)
 const MAX_Z = 2.2;   // close enough to see the hi-res ships
 
@@ -749,6 +753,7 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
+const langKeys = createLanguageKeys({ box: $('langs'), key: $('langKey'), card: $('meLang') });
 for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
 addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
@@ -987,11 +992,11 @@ function showMatches(list) {
   $('netList').replaceChildren(...list.map((m) => {
     const b = document.createElement('button');
     b.className = 'pt-row'; b.dataset.id = m.id;
-    const txt = document.createElement('div'); txt.className = 'txt';
+    const lines = document.createElement('div'); lines.className = 'txt';
     const name = document.createElement('b'); name.textContent = m.mode === 'rift' ? txt('Breach · {n} a team', { n: m.size }) : txt('{n} a team', { n: m.size });
     const about = document.createElement('span');
     about.textContent = txn(m.people, '{n} person in · {more}', '{n} people in · {more}', { more: m.min === null ? txt('starts soon') : txt('running for {min} min', { min: m.min }) });
-    txt.append(name, about); b.append(txt);
+    lines.append(name, about); b.append(lines);
     b.addEventListener('click', () => conn?.join(netName(), { id: m.id }));
     return b;
   }));
@@ -1214,17 +1219,17 @@ if (!SERVER) autoMatch = 0;
 // the Pages workflow, fetched fresh each time (a cached copy would show an old build).
 const RELEASED = /\/lms\/games\//.test(location.pathname);
 function versionLine(v, released = RELEASED) {
-  const at = v && new Date(v.at), when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  const at = v && new Date(v.at), when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleDateString(language() === 'en' ? [] : language(), { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
   if (!v) return txt('v{v} · local copy', { v: GAME_VERSION });
   return released ? txt('v{v} · build {build}', { v: GAME_VERSION, build: v.build }) : `${txt('Preview · v{v} · build {build}', { v: GAME_VERSION, build: v.build })} · ${v.sha}${when}`;
 }
 let galaxy = null, galView = null, galHere = -1, verText = '', galaxyIn = () => {}, galStatus = () => {};   // the galaxy (?galaxy, below) shows the version too
-const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
+const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', !!v && !RELEASED); verText = t; galView?.version(t); };
 showVersion(null);
 import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
 // Old files (docs/fresh-files.md): a page from an old cached copy says so beside the version, tap reloads it.
 // In the game's top bar too: ?galaxy (and ?chill, ?match) start without the start screen (Phex: "we got a direct start into galaxy ... maybe add it there too?").
-checkFresh().then((f) => { freshButton(f, $('verMark'), { where: 'after' }); freshButton(f, $('top')); }).catch(() => {});
+checkFresh().then((f) => { for (const b of [freshButton(f, $('verMark'), { where: 'after' }), freshButton(f, $('top'))]) if (b) { wordsIn(b); b.title = inLang(b.title); } }).catch(() => {});
 // ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
 // Chill is the galaxy (docs/lms/galaxy.md): Play goes into it from the start screen, the shared link (?chill, ?galaxy)
 // straight. The galaxy view over the game; offline its Jump starts that system here.
@@ -1377,7 +1382,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
@@ -1417,7 +1422,7 @@ function loadUpdate() {
   const place = () => { $('upd').style.top = `${Math.round($('top').getBoundingClientRect().bottom + 8)}px`; };
   updLoad ??= import('../dice-update.js').then(({ startDiceUpdate }) => {
     place(); window.addEventListener('resize', place);
-    window.__lmsUpd = startDiceUpdate({ el: $('upd') });
+    window.__lmsUpd = startDiceUpdate({ el: $('upd'), words: wordsIn });
   });
   return updLoad;
 }

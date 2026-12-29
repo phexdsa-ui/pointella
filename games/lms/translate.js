@@ -12,15 +12,15 @@
 //                       with a small key back to the words as written; pills(node) makes the coordinates keys; shown() after a change
 // What comes back is other people's text too: it only ever goes in as text.
 
-import { t as txt } from '../../ui/text.js';
+import { language, t as txt } from '../../ui/text.js';
 const KEY = 'lms.translate', WAIT_MS = 10000, KEEP = 40;   // KEEP: the newest lines that turn when it is switched on
 
 export function createTranslate({ ask = () => false, win = window, onChange = () => {}, onNone = () => {} }) {
-  const doc = win.document, to = win.navigator.language || 'en', short = (l) => String(l ?? '').toLowerCase().split(/[-_]/)[0];
+  const doc = win.document, to = language() !== 'en' ? language() : win.navigator.language || 'en', short = (l) => String(l ?? '').toLowerCase().split(/[-_]/)[0];
   const app = win.PhoneTranslate, chrome = !app && typeof win.Translator?.create === 'function' && typeof win.LanguageDetector?.create === 'function';
   let on = false, server = false, n = 0, told = false; try { on = win.localStorage.getItem(KEY) === '1'; } catch { /* private mode */ }
   const waits = new Map(), known = new Map(), lines = new Set();   // n -> answer; text -> promise; the dressed lines: { node, text, pills, shown, got, raw }
-  const name = (l) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(l); } catch { return txt('another language'); } };
+  const name = (l) => { try { return new Intl.DisplayNames([language()], { type: 'language' }).of(l); } catch { return txt('another language'); } };
 
   // one question with a number, answered later or not at all
   const question = (send, ms) => new Promise((done) => {

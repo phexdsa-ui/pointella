@@ -13,7 +13,8 @@
 import { BRAND } from '../../ui/brand.js';
 import { MONSTERS, TEAMS } from './rules.js';
 import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
-import { dotIcons, ti, res } from '../../ui/icons.js';
+import { dotIcons, ti } from '../../ui/icons.js';
+import { res } from './words.js';
 import { xyText } from './places.js';
 import { clock, esc, t as txt, translate } from '../../ui/text.js';
 

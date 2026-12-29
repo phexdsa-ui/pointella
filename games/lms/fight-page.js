@@ -23,7 +23,7 @@ import { FLAGS, MONSTERS, RULES, TEAMS, TYPES } from './rules.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { addHalo, drawHalo, keepOn, ringDisc, FLEET_HALO } from './ring.js';
 import { discLabel } from './hud.js';
-import { fullKey } from '../../ui/fullscreen.js';
+import { fullKey } from './words.js';
 import { fleetState, fleetAct, fleetPips, ACT_GUARD_MS } from './fleet-state.js';
 import { createFightRings } from './fight-rings.js';
 import { createRush, fightOf, freeFor, headed, nextAt, sidesOf, stillThere, targetOf } from './fights.js';

@@ -25,7 +25,7 @@ export function onLanguage(f) { heard.add(f); return () => heard.delete(f); }
 
 const fill = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (all, k) => (k in v ? v[k] : all)) : s);
 const word = (key) => (Object.hasOwn(table, key) ? table[key] : undefined);
-export function t(en, values) { const w = word(en); return fill(typeof w === 'string' && w ? w : en, values); }
+export function t(en, values) { const w = word(en); return fill(typeof w === 'string' ? w : en, values); }
 export function tn(n, one, many, values) {
   const w = word(one), v = { n: num(n), ...values };
   if (w && typeof w === 'object') return fill(w[plural.select(n)] ?? w.other ?? many, v);

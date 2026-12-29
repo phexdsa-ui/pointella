@@ -11,6 +11,7 @@
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
 <script src="../src/promo/clock.js"></script>
+<script src="lms/lang/pick.js"></script>
 <!-- three.js only for the chill opening's live 3D (lms/opening-3d.js loads it when the scene plays); the app serves it from the APK -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <link rel="stylesheet" href="../ui/brand.css">
@@ -65,13 +66,13 @@
   #start .foot { flex: none; padding-top: 8px; }
   #start .foot[hidden] { display: none; }
   /* the Music switch (docs/music.md) stands beside Start and beside Back to the game */
-  #setupFoot { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  #setupFoot { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); gap: 8px; align-items: center; }
   #netSay { grid-column: 1 / -1; margin: 0 !important; text-align: center !important; }
   #netSay:empty { display: none; }
   #offline { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 60px; height: 48px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: 500 11px/1 var(--font-text); cursor: pointer; }
   #offline[aria-checked="true"] { color: var(--ink); }
   @media (orientation: landscape) and (min-width: 600px) {   /* on its side: the line beside Play, one row */
-    #setupFoot { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.2fr); }
+    #setupFoot { grid-template-columns: auto auto auto minmax(0, 1fr) minmax(0, 1.2fr); }
     #netSay { grid-column: auto; order: 1; text-align: left !important; } #netSay:empty { display: block; } #go { order: 2; }
   }
   #offline[disabled] { opacity: .55; cursor: default; }
@@ -80,6 +81,12 @@
   @media (max-width: 480px) { #menuBack { padding: 0 6px; font-size: clamp(11px, 3.5vw, 16px); } #menuLeave { padding: 0 12px; font-size: 14px; } }
   .foot .musicBtn { width: 48px; height: 48px; }
   .foot .musicBtn canvas { width: 26px; height: 26px; }
+  .foot .langBtn { width: 48px; height: 48px; font: 700 15px/1 var(--font-text); letter-spacing: .04em; }
+  #langs { z-index: 8; }
+  #langs .pt-panel { width: min(92vw, 420px); }
+  #langs .lg-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+  #langs .pt-key { justify-content: center; min-height: 48px; font-size: 16px; }
+  #langs .pt-key.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
   .foot .musicBtn:not(.on) canvas { opacity: .45; }
   #go { width: 100%; }
   /* how to play: the chapters as keys; an open one with its picture, name and steps; ‹ › or a swipe for the next page */
@@ -293,7 +300,7 @@
   <div class="mw-pane" data-me="ship" role="tabpanel"><div class="mw-card mw-ship"><i class="ti" data-ic="inside"></i><span><b></b><span class="mw-bar"><i></i></span><small></small></span></div><button class="mw-card" id="meInside"><i class="ti" data-ic="inside"></i><span><b>Go inside</b><small>Your mothership's rooms, to walk through and furnish</small></span></button></div>
   <div class="mw-pane" data-me="outfit" role="tabpanel"><button class="mw-card" id="meCommander" title="Your commander: pick one, dress them"><i class="ti" data-ic="outfit"></i><span><b>Your commander</b><small>Pick one, dress them, put them in your frame</small></span></button><button class="mw-card" id="meLooks"><i class="ti" data-ic="treasure"></i><span><b>Ship looks</b><small>The Hangar: what your treasures gave you</small></span></button></div>
   <div class="mw-pane" data-me="friends" role="tabpanel"><button class="mw-card" id="meFriends"><i class="ti" data-ic="friend"></i><span><b>Friends</b><small></small></span></button><button class="mw-card" id="meMail"><i class="ti" data-ic="mail"></i><span><b>Mail</b><small></small></span></button><button class="mw-card" id="mePlayer" title="You: your number for friends, a recovery code for a new phone"><i class="ti" data-ic="me"></i><span><b>Your number and code</b><small>For friends, and to play on another phone</small></span></button><button class="mw-card" id="meBlocked"><i class="ti" data-ic="blocked"></i><span><b>Blocked</b><small>Who may not write to you</small></span></button><p class="mw-off">Friends and mail are there when you play online.</p></div>
-  <div class="mw-pane" data-me="settings" role="tabpanel"><button class="mw-card" id="meFull"><i class="ti" data-ic="full"></i><span><b>Full screen</b><small>On and off</small></span></button><div class="mw-card"><button class="pt-disc" id="musicMe" type="button" data-ic="music"></button><span><b>Music</b><small>On and off</small></span></div><button class="mw-card" id="meTester" title="Testers: type the tester code"><i class="ti" data-ic="tester"></i><span><b>Tester</b><small></small></span></button><form class="mw-code" hidden><input id="meCode" maxlength="12" autocomplete="off" inputmode="numeric" enterkeyhint="done" placeholder="Tester code" aria-label="Tester code"><button class="pt-key main" data-ic="ok" title="Use the code" aria-label="Use the code"></button></form><button class="mw-card" id="meMenu"><i class="ti" data-ic="menu"></i><span><b>Menu</b><small>How to play, news, leave the game</small></span></button></div>
+  <div class="mw-pane" data-me="settings" role="tabpanel"><button class="mw-card" id="meFull"><i class="ti" data-ic="full"></i><span><b>Full screen</b><small>On and off</small></span></button><div class="mw-card"><button class="pt-disc" id="musicMe" type="button" data-ic="music"></button><span><b>Music</b><small>On and off</small></span></div><button class="mw-card" id="meLang"><i class="ti" data-ic="translate"></i><span><b>Language</b><small></small></span></button><button class="mw-card" id="meTester" title="Testers: type the tester code"><i class="ti" data-ic="tester"></i><span><b>Tester</b><small></small></span></button><form class="mw-code" hidden><input id="meCode" maxlength="12" autocomplete="off" inputmode="numeric" enterkeyhint="done" placeholder="Tester code" aria-label="Tester code"><button class="pt-key main" data-ic="ok" title="Use the code" aria-label="Use the code"></button></form><button class="mw-card" id="meMenu"><i class="ti" data-ic="menu"></i><span><b>Menu</b><small>How to play, news, leave the game</small></span></button></div>
 </section>
 <div id="ovVeil" class="lms-veil" hidden></div>
 <section id="overview" aria-label="Overview" hidden></section>
@@ -403,7 +410,7 @@
       </div>
     </section>
     <!-- offline: an extra for every game (Phex: "some nice to have bonus switch to be turned on for all modes") -->
-    <div class="foot" id="setupFoot"><p class="small" id="netSay" role="status"></p><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button id="offline" type="button" role="switch" aria-checked="false" title="Play without the server: on your own, or with bots"><i class="pt-switch" aria-hidden="true"></i><span>Offline</span></button><button class="pt-btn game" id="go">Start</button></div>
+    <div class="foot" id="setupFoot"><p class="small" id="netSay" role="status"></p><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button class="pt-disc langBtn" id="langKey" type="button" title="Language"></button><button id="offline" type="button" role="switch" aria-checked="false" title="Play without the server: on your own, or with bots"><i class="pt-switch" aria-hidden="true"></i><span>Offline</span></button><button class="pt-btn game" id="go">Start</button></div>
     <div class="foot two" id="menuFoot" hidden><button class="pt-disc musicBtn" id="musicMenu" type="button" data-ic="music"></button><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
   </div>
 </div>
@@ -415,6 +422,8 @@
     <div id="pickGrid"></div>
   </div>
 </div>
+<!-- the language of the game (lms/language.js, docs/lms/languages.md) -->
+<div class="screen" id="langs" hidden></div>
 <div class="screen" id="end" hidden>
   <div class="pt-panel">
     <h1 class="pt-grad" id="endTitle">GAME OVER</h1>

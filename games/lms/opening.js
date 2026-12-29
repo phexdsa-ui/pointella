@@ -105,7 +105,7 @@ export function createOpening({ host = document.body, before = null, view, game,
     row.innerHTML = '<canvas></canvas><div><b></b><span></span></div>';
     const c = row.querySelector('canvas'); c.width = Math.round(FW * dpr); c.height = Math.round(FH * dpr);
     row.querySelector('b').textContent = CAST[who]?.name ?? who; row.querySelector('b').style.color = CAST[who]?.tint ?? C.dot;
-    row.querySelector('span').textContent = text;
+    row.querySelector('span').textContent = txt(text);
     chatEl.append(row);
     const line = { who, text, at: T, row, cx: c.getContext('2d'), said: null, n: ++lineN };
     lines.push(line);

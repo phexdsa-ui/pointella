@@ -9,7 +9,7 @@
 //     read, keep    what this phone has seen: read() -> { alpha, news }, keep(it)
 //     open()        opens the News tab
 //     show()        the tab opened: everything counts as read; ask(): the notice, once for each ALPHA.id; true when it came up
-import { t as txt } from '../../ui/text.js';
+import { inLang, language, t as txt } from '../../ui/text.js';
 export const ALPHA = {
   id: 'pre-alpha-1',
   title: txt('Pre-Alpha: everything is changing'),
@@ -41,8 +41,8 @@ export function createNews({ tab, notice, mark, news = [], read, keep, open }) {
   const col = el('div', 'col'), all = el('article', 'nw-card nw-alpha');
   all.append(el('h2', '', ALPHA.title), ...ALPHA.parts.flatMap(([h, text]) => [el('h3', '', h), el('p', '', text)]), el('p', 'nw-by', ALPHA.by), ideas);
   for (const x of list) {
-    const c = el('article', 'nw-card'), when = el('time', '', new Date(x.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }));
-    when.dateTime = new Date(x.at).toISOString(); c.append(el('h2', '', x.title), when, el('p', '', x.text)); col.append(c);
+    const c = el('article', 'nw-card'), when = el('time', '', new Date(x.at).toLocaleDateString(language() === 'en' ? [] : language(), { day: 'numeric', month: 'long', year: 'numeric' }));
+    when.dateTime = new Date(x.at).toISOString(); c.append(el('h2', '', inLang(x.title)), when, el('p', '', inLang(x.text))); col.append(c);
   }
   const cols = el('div', 'cols'); cols.append(all, col); tab.replaceChildren(cols);
 

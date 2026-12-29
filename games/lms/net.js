@@ -223,7 +223,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     ws = new WebSocket(url);
     const gc = galHeld();
     ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...(next() && { next: next() }), ...(tester() && { tester: tester() }), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
-    ws.onmessage = (e) => { const m = JSON.parse(e.data); for (const k of ['said', 'why']) if (typeof m[k] === 'string') m[k] = inLang(m[k]); if (Object.hasOwn(on, m.t)) on[m.t](m); };
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); for (const k of ['said', 'why']) if (typeof m[k] === 'string') m[k] = inLang(m[k]); if (m.news === true) m.text = inLang(m.text); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
       if (!tries) since = performance.now();   // offline from now

@@ -28,7 +28,8 @@
 
 import { insets } from './hud.js';
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
-import { dotIcon, dotIcons, iconText } from '../../ui/icons.js';
+import { dotIcon, dotIcons } from '../../ui/icons.js';
+import { iconText } from './words.js';
 import { STRUCT } from './build.js';
 import { findPlaces, longText, shortText, xyText } from './places.js';
 import { clock, t as txt, tn as txn, lower } from '../../ui/text.js';

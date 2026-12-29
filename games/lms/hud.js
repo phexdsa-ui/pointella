@@ -13,6 +13,7 @@
 //   hudParts(doc)                every HUD part on screen now: [{ name, el, r }] (r: its box)
 //   hudAudit(doc)                what is wrong with them now: { overlap: ['a / b'], off: [...], small: [...] }
 import { createGauges } from './gauges.js';
+import { t as txt } from '../../ui/text.js';
 
 // the parts, by selector; each element found is one part. A part may only overlap the ones named in LAP.
 export const HUD_PARTS = [
@@ -144,7 +145,7 @@ export function createHud(doc = document) {
     if (stripAt) {
       css(strip, { left: stripAt[0], top: stripAt[1] }); cls(strip, { lone: away && !up, new: away && !!cams.querySelector('.new:not([hidden])') });
       (away ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((on, i) => strip.firstChild.children[i].classList.toggle('o', !!on));
-      const t = away ? 'Show the places' : 'Fold the places away'; strip.title = t; strip.setAttribute('aria-label', t); strip.setAttribute('aria-expanded', String(!away));
+      const t = away ? txt('Show the places') : txt('Fold the places away'); strip.title = t; strip.setAttribute('aria-label', t); strip.setAttribute('aria-expanded', String(!away));
     }
     $('hud').style.setProperty('--chat-w', up ? '100vw' : `${Math.max(120, Math.round(left - 10 - e.left))}px`);
     return { laneTop, left };

@@ -11,7 +11,7 @@
 import { insets } from './hud.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { KEEP_NAME, longText } from './places.js';
-import { t as txt } from '../../ui/text.js';
+import { t as txt, translate } from '../../ui/text.js';
 
 const GAP = 26, OUT = 60;   // px: from the spot to the card; how far off the screen the spot may be
 
@@ -21,7 +21,7 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
     <div class="pl-keys"><button class="pt-key" data-do="share" data-ic="chat" title="Put it in the chat"><span>Chat</span></button><button class="pt-key" data-do="mail" data-ic="mail" title="Send it by mail"><span>Mail</span></button><button class="pt-key" data-do="copy" data-ic="copy" title="Copy it"><span>Copy</span></button><button class="pt-key" data-do="keep" data-ic="place"><span>Keep</span></button><button class="pt-key" data-do="list" data-ic="more" title="The places you keep" aria-expanded="false"><span>Kept</span></button><button class="pt-key" data-do="close" data-ic="close" title="Close"><span>Close</span></button></div>
     <div class="pl-list" hidden></div>`;
   const pin = doc.createElement('i'); pin.id = 'placePin'; pin.hidden = true;
-  before.parentNode.insertBefore(pin, before); before.parentNode.insertBefore(el, before); dotIcons(el);
+  before.parentNode.insertBefore(pin, before); before.parentNode.insertBefore(el, before); translate(el); dotIcons(el);
   const $ = (s) => el.querySelector(s), list = $('.pl-list'), keep = $('[data-do="keep"]');
   let spot = null;
   const textOf = (p) => longText({ ...(p.sys === null ? {} : info(p.sys)), x: p.x, y: p.y });

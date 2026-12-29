@@ -21,7 +21,8 @@ import { STRUCT, REPAIR, kOf, levels, upCost, paidOf, statOf } from './build.js'
 import { TEAMS } from './rules.js';
 import { KIND_COLOUR } from './build-view.js';
 import { structModel, drawStruct } from './struct-art.js';
-import { dotIcons, ti, res } from '../../ui/icons.js';
+import { dotIcons, ti } from '../../ui/icons.js';
+import { res } from './words.js';
 import { planOf } from './system-plan.js';
 import { glDots } from './gl-dots.js';
 import { esc, span, t as txt } from '../../ui/text.js';
