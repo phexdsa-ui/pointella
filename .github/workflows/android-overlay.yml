@@ -125,6 +125,12 @@ jobs:
           while IFS=$'\t' read -r id release apk page name text; do cp "android/games/build/outputs/apk/$id/debug/games-$id-debug.apk" "games-apks/$apk"; done < "$RUNNER_TEMP/games.tsv"
           cp android/store/build/outputs/apk/debug/store-debug.apk pointella-assets.apk
 
+      # No app grows without anyone noticing: Last Man Standing's went from 6 to 77 MB with one library (docs/lms/translate.md).
+      - name: Check the APKs' sizes
+        run: |
+          ls -l *.apk games-apks/*.apk
+          BIG=$(find . -maxdepth 2 -name '*.apk' -size +30M); if [ -n "$BIG" ]; then echo "over 30 MB: $BIG"; exit 1; fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: pointella
