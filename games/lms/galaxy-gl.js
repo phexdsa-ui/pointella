@@ -8,6 +8,7 @@
 //                                              second takes over, in the galaxy's units; W, H: the canvas in pixels
 //
 // Every shape is made once and stays on the GPU: a frame sends a few numbers for each sector.
+import { program } from '../../src/engine/program.js';
 const TAU = Math.PI * 2, FLOATS = 6, FINE = 3;   // FINE: pieces of an arc, as in outlines() (galaxy-sectors.js)
 const FILL = 0, EDGE = 1, LINE = 2, SKIN = 3;
 
@@ -49,9 +50,7 @@ function band(out, loop) {
 }
 
 export function sectorPainter(gl) {
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const prog = program(gl, VS, FS);
   const U = Object.fromEntries(['view', 'size', 'from', 'to', 'px', 'dpr', 'grain', 'kind', 'ink', 'ink2', 'a', 'dotted'].map((k) => [k, gl.getUniformLocation(prog, k)])), made = new Map();
   function build({ map, parts, size }) {
     const { rings, spokes, step, mid, cells } = map, all = [], at = (r, s) => [mid[0] + Math.cos(s / spokes * TAU) * r * step, mid[1] + Math.sin(s / spokes * TAU) * r * step];

@@ -45,6 +45,7 @@ import { createWar, prizeBoost } from './war.js';
 import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
+import { seeded } from '../../src/core/rng.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.2, hp: 4, value: 1, beats: 'lance',
@@ -191,19 +192,7 @@ export function counter(a, b) {
   return 1;
 }
 
-export function rng(seed = 1) {
-  let a = seed >>> 0;
-  const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  next.save = () => a;
-  next.load = (v) => { a = v >>> 0; };
-  return next;
-}
+export const rng = seeded; // .save() and .load() are in g.save and g.load
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 

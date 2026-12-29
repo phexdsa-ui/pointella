@@ -9,8 +9,9 @@
 //
 // The same call gives the same shape every time (every shape has its own seed). Nose +z, up +y; the big ball has radius 1.
 // All of them share one texture, laid out in TILE: two discs (the ball's upper and lower half), then a tile a material.
+import { seeded } from '../../core/rng.js';
 export const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const random = seeded;
 export const hash = (x, y, z) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const PX = 2048; // the units the tiles are laid out in
 export const TILE = { // x, y, w, h in pixels; parts keep a margin inside

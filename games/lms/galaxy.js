@@ -29,6 +29,7 @@
 // from system.js, made of + and x): the same bits on the server's Node and on a phone.
 
 import { sin, cos, TAU } from './system.js';
+import { seeded } from '../../src/core/rng.js';
 
 export const LAYOUT = 6;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
                            // 4: and each team's wilds on its way in, 5: and each team's Aerie behind its home (ids 0..439 as in 4),
@@ -130,10 +131,7 @@ export const SPECIALS = Object.freeze({
 const SPECIAL_ODDS = [0.06, 0.1, 0.13, 0.2];   // rim, outer, inner, core (choice)
 
 // a small seeded generator (32-bit integer maths: the same everywhere)
-export function galaxyRand(seed) {
-  let a = (seed >>> 0) || 1;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export const galaxyRand = (seed) => seeded((seed >>> 0) || 1);
 export const pick = (table, zi, rand) => { const keys = Object.keys(table), w = keys.map((k) => table[k].w[zi]); let s = w.reduce((a, b) => a + b, 0) * rand();
   for (let i = 0; i < keys.length; i++) { s -= w[i]; if (s < 0) return keys[i]; } return keys[keys.length - 1]; };
 

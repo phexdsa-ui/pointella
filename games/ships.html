@@ -10,18 +10,16 @@
 <link rel="stylesheet" href="../ui/viewer.css">
 <style>
 /* Ships: a textured model drawn as it is, with only Pointella's glowing dot highlights on top. */
-#sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 35%, rgba(60,110,230,.2), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(40,200,170,.14), transparent 70%), #04050b; }
 #hp { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #hp .who { font-family: var(--font-display, Bungee, sans-serif); font-size: 12px; letter-spacing: .08em; text-align: center; }
 /* the boss bar of the battle mock: a row of dots, lit by health */
 #hp .bar { display: flex; gap: 3px; justify-content: center; }
 #hp .bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--night-600); }
-#name { margin: 0; font: 400 clamp(20px, 7vmin, 30px)/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); }
-#name small { display: block; font: 500 15px/1.4 var(--font-text, Fredoka, sans-serif); letter-spacing: .06em; opacity: .75; text-shadow: none; }
+#name small { letter-spacing: .06em; }
 </style>
 </head>
 <body>
-<div id="sky"></div>
+<div id="sky" class="vw-sky"></div>
 <div class="vw">
   <div class="vw-top">
     <div id="sets" class="pt-tabs vw-tabs" role="tablist" aria-label="Fleet"></div>
@@ -30,7 +28,7 @@
   </div>
   <div class="vw-stage" id="stage">
     <canvas id="gl"></canvas>
-    <div class="vw-over"><p id="name" hidden></p><div id="hp" hidden></div></div>
+    <div class="vw-over"><p id="name" class="vw-name" hidden></p><div id="hp" hidden></div></div>
     <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
   </div>
   <div class="vw-dock">
@@ -63,6 +61,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { studio } from '../src/ships/studio.js';
 import { dotsMaterial, dropShip, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
+import { teamKeys } from '../ui/model-page.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
@@ -204,15 +203,7 @@ for (const [set, word, icon] of SETS) {
 for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, S.flag ?? WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));
 const toKey = pickRow($('fleet')), toTab = pickRow($('sets'));
 new ResizeObserver(() => toTab($('sets').querySelector('.on'))).observe($('sets')); // the phone turned: the open tab stays in view
-function setTeam(id) {
-  const T = SHIP_TEAMS.find((t) => t.id === id);
-  state.team = id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();
-  for (const b of $('teams').children) lit(b, b.dataset.team === id);
-}
-for (const T of SHIP_TEAMS) {
-  const b = viewKey(T.name, null, { data: { team: T.id }, onclick: () => setTeam(T.id) }), i = document.createElement('i');
-  i.style.color = T.color; b.prepend(i); $('teams').append(b);
-}
+const setTeam = teamKeys($('teams'), SHIP_TEAMS, (T) => { state.team = T.id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray(); });
 setTeam(state.team);
 dressKeys(document);
 const toggle = (btn, k, after) => { btn.onclick = () => { state[k] = !state[k]; lit(btn, state[k]); after?.(); }; };

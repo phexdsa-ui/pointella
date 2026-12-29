@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: seeded random and graphics program test</title>
+<!-- The numbers every seeded thing is made with (src/core/rng.js): they must never change, or saved galaxies and running matches break.
+     And the one start for a graphics program (src/engine/program.js): a wrong shader is named, lost graphics memory is not an error. -->
+<style>body { margin: 8px; background: #000; color: #cde; } #out { font: 12px monospace; white-space: pre-wrap; }</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createRng, seeded } from '../src/core/rng.js';
+import { program } from '../src/engine/program.js';
+import { rng } from '../games/lms/rules.js';
+import { galaxyRand } from '../games/lms/galaxy.js';
+const t = createChecks(document.getElementById('out')), { check } = t, first = (r, n = 4) => Array.from({ length: n }, r).join();
+const SEVEN = [0.011704753153026104, 0.06195825757458806, 0.97690763277933, 0.6990287057124078].join(); // written down before the copies became one (2026-12-29)
+check('seed 7 gives the numbers it always gave', first(seeded(7)) === SEVEN, first(seeded(7)));
+check('the game\'s rules draw the same ones', first(rng(7)) === SEVEN);
+check('so do the galaxy and the one with ranges', first(galaxyRand(7)) === SEVEN && first(createRng(7).next) === SEVEN);
+check('the galaxy\'s seed 0 stays seed 1', first(galaxyRand(0)) === first(seeded(1)) && first(seeded(0)) !== first(seeded(1)));
+check('two at once do not disturb each other', (() => { const a = seeded(7), b = seeded(8), got = []; for (let i = 0; i < 4; i++) { got.push(a()); b(); } return got.join() === SEVEN; })());
+{ const a = seeded(7); a(); a(); const at = a.save(), want = first(a), b = seeded(99); b.load(at); check('saved in the middle, it goes on from there', first(b) === want); }
+{ const VS = '#version 300 es\nin vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }', FS = '#version 300 es\nprecision mediump float; out vec4 o; void main() { o = vec4(1.0); }';
+  const gl = document.createElement('canvas').getContext('webgl2'), says = (...a) => { try { program(gl, ...a); return ''; } catch (e) { return e.message; } };
+  const p = program(gl, VS, FS); check('two shaders make a program that is ready', gl.getProgramParameter(p, gl.LINK_STATUS) && gl.getAttribLocation(p, 'a') >= 0);
+  check('a wrong shader is named with its fault', /nothere/.test(says(VS, FS.replace('vec4(1.0)', 'nothere'))), says(VS, FS.replace('vec4(1.0)', 'nothere')));
+  const off = gl.getExtension('WEBGL_lose_context');
+  if (off) { off.loseContext(); check('while the graphics memory is gone, no error', gl.isContextLost() && says(VS, FS) === '', says(VS, FS)); } }
+t.done();
+</script>
