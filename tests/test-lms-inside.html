@@ -37,7 +37,7 @@ try {
   section('from the left side');
   frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4&gl=0'; document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.g?.T > 0.2, 40000); const win = frame.contentWindow; L = win.__lms; $ = (s) => frame.contentDocument.querySelector(s); safeCapture(win);
-  $('#start').hidden = true; await until(() => L.galView?.isOpen, 8000); check('on the galaxy map it steps aside with Station', $('#cam-inside').getClientRects().length === 0); await tap($('#cam-galaxy')); await until(() => !L.galView.isOpen && $('#cam-inside').getClientRects().length, 5000);
+  $('#start').hidden = true; await until(() => L.galView?.isOpen, 8000); check('on the galaxy map the Compass has your home system in its place', $('#cam-inside').getClientRects().length === 0); await tap($('#cam-galaxy')); await until(() => !L.galView.isOpen && $('#cam-inside').getClientRects().length, 5000);
   await until(() => $('#avLevel b')?.textContent, 3000); check('your ship\'s level stands on your frame: a new one is level 1', !$('#avLevel').hidden && $('#avLevel b').textContent === '1', $('#avLevel').textContent);
   for (const [w, h] of [[360, 640], [640, 360]]) {
     frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500);
@@ -47,13 +47,30 @@ try {
   }
   frame.style.width = ''; frame.style.height = ''; await wait(500);
   const box = (id) => $(id).getBoundingClientRect(), disc = box('#cam-inside'), home = box('#cam-home');
-  check('in the corner at the bottom, in Station\'s place while your mothership is centred, with its word (Phex: "it belongs to the the bottom", "simply a toggle")', disc.width >= 36 && !home.width && $('#cam-inside').parentElement.id === 'corner' && disc.top > win.innerHeight * 0.7 && /Inside/.test($('#cam-inside').textContent), JSON.stringify([home, disc]));
+  check('in the corner at the bottom, in Station\'s place while your mothership is centred, with its word (Phex: "it belongs to the the bottom", "simply a toggle")', disc.width >= 36 && !home.width && $('#cam-inside').parentElement.id === 'compass' && disc.top > win.innerHeight * 0.7 && /Inside/.test($('#cam-inside').textContent), JSON.stringify([home, disc]));
   check('no tap on your frame first: it is not among your own discs', $('#meWin').hidden && !/Inside/.test($('#meRing').textContent));
   check('nothing of the rooms is loaded before the tap', !L.insideDoor.isOpen && !$('#inside'));
   await goIn(); check('a tap opens the rooms over the whole game', L.insideDoor.isOpen && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
   const T = L.g.T; await inside();
   check('it is your mothership, at your level', /your mothership/i.test(r$('#name').textContent) && R.__interior.level === 1 && R.document.querySelectorAll('#tags button').length === 5, r$('#name').textContent);
   await until(() => L.g.T > T + 0.3, 8000); check('the game goes on behind it', L.g.T > T + 0.3, `${T} to ${L.g.T}`);
+
+  section('the Compass in here (Phex: "that group must be visible consistant in other views, just toggled to the right options")');
+  const seen = (s) => $(s).getClientRects().length > 0 && win.getComputedStyle($(s)).visibility !== 'hidden', hit = (s) => { const r = box(s), at = frame.contentDocument.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at?.closest(s); };
+  check('Galaxy and Outside over the rooms, Outside right where Inside was', seen('#cam-galaxy') && seen('#cam-out') && !seen('#cam-inside') && !seen('#cam-home') && hit('#cam-galaxy') && hit('#cam-out') && Math.abs(box('#cam-out').left - disc.left) < 1 && Math.abs(box('#cam-out').top - disc.top) < 1);
+  check('nothing else of the game shows through', !seen('#cams') && !seen('#skills') && !seen('#side'));
+  { const W = frame.style.width, H = frame.style.height; for (const [w, h] of [[360, 640], [412, 780], [640, 360]]) for (const room of [null, 'bridge']) {
+    frame.style.width = `${w}px`; frame.style.height = `${h}px`; R.__interior.go(room); await wait(700); await until(() => R.__interior.resting(), 15000); await wait(500);
+    const keys = ['#cam-galaxy', '#cam-out'].map(box), mine = [...R.document.querySelectorAll('#head button, #bar button, #ways button, #deck')].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect());
+    { const g = R.document.createRange(); g.selectNodeContents(r$('#tip')); if (r$('#tip').textContent) mine.push(g.getBoundingClientRect()); }
+    const under = mine.filter((a) => keys.some((k) => a.left < k.right && k.left < a.right && a.top < k.bottom + 14 && k.top < a.bottom));
+    check(`${w} by ${h}, ${room ?? 'the whole ship'}: the Compass lies on none of the page's own controls`, mine.length > 4 && !under.length, JSON.stringify([...under, ...keys].map((a) => [a.left, a.top, a.right, a.bottom].map(Math.round)))); }
+    frame.style.width = W; frame.style.height = H; R.__interior.go(null); await wait(500); await until(() => R.__interior.resting(), 15000); }
+  await tap(r$('#paint')); await until(() => !seen('#compass'), 5000); check('while you furnish it steps aside', !seen('#cam-out')); await tap(r$('#menu')); await until(() => seen('#compass'), 5000); check('…and comes back', seen('#cam-out'));
+  { let whole = 0; win.document.documentElement.requestFullscreen = () => { whole++; return Promise.reject(new Error('refused')); }; await tap(r$('#fullscreen')); check('full screen takes the whole game, so the Compass stays', whole === 1); }
+  await tap($('#cam-out')); await until(() => !L.insideDoor.isOpen, 3000); await wait(150); check('Outside goes back to the map, the key is Inside again', !L.insideDoor.isOpen && !$('#inside') && seen('#cam-inside') && !seen('#cam-out') && seen('#skills'));
+  await wait(400); await goIn(); await inside(); await tap($('#cam-galaxy')); await until(() => L.galView.isOpen, 3000); check('Galaxy goes straight to the galaxy map', L.galView.isOpen && !L.insideDoor.isOpen && seen('#gk-home'));
+  await tap($('#cam-galaxy')); await until(() => !L.galView.isOpen && seen('#cam-inside'), 5000); await wait(400); await goIn(); await inside();
 
   section('rooms open with your level');
   await tap(r$('#tags [data-room="refinery"]')); await wait(300); check('level 1: the refinery stays shut and says when it opens', R.__interior.room === null && /opens at level 4/.test(r$('#tip').textContent), r$('#tip').textContent);

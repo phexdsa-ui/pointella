@@ -4,8 +4,8 @@
 
 - **Inside** is the Station key in the lower right corner, while your mothership is in the middle of the screen ([hud.md](hud.md#every-side-has-its-job)). Phex,
   2026-12-29: "the inside could be simply a toggle when the mothership is focused and centered". (It was under your own frame
-  first. **Phex**, 2026-12-29: "an inside button behind the own frame is dumb. it belongs to the the bottom or the left side panel".) Only in Chill, and not over the galaxy map, where Station steps aside too: a battle has no
-  levels (choice). It opens your mothership full screen over
+  first. **Phex**, 2026-12-29: "an inside button behind the own frame is dumb. it belongs to the the bottom or the left side panel".) Only in Chill: a battle has no
+  levels (choice). On the galaxy map Home stands in its place. It opens your mothership full screen over
   the game: the whole ship from above, the five rooms, your crew walking about. ✕ at the top goes back to the game.
 - It is the Interior designer's own page (`games/interior-designer.html?in=lms`) in a frame, opened by `games/lms/inside-door.js`
   the way the Aerie opens Brawl. The game goes on and you stay online; its map is not drawn meanwhile. A new thing or
@@ -16,6 +16,9 @@
 - It is looks only: nothing in a room changes the rules yet.
 - In the app the crew (8 MB of small models) downloads once, when the rooms are first opened. The app has no downloads
   folder for pages, so its menu has Copy but not Save.
+
+In the rooms the Compass stays where it was ([hud.md](hud.md#the-compass)): **Galaxy** goes straight to the galaxy map, **Outside** back to the map, as ✕ does. It lies over the page's frame, so the page
+tells the game when a shelf is open (`{ inside: 'busy' }`), and full screen takes the whole game, not only the frame (`fullscreen.js`).
 
 The disc, its word, that it sits under Station and that both furnishings are kept apart are choices, for Phex to confirm.
 

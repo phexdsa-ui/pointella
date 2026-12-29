@@ -56,6 +56,10 @@ try {
       await tap($('cam-home')); await tap($('cam-inside')); await wait(100); check('a tap goes there and it turns into Inside, in the same place; a double tap does not go in', key() === 'inside' && one() && Math.abs(box('cam-inside').top - at.top) < 1 && Math.abs(box('cam-inside').left - at.left) < 1 && !L.insideDoor.isOpen);
       v.cam.x += 50 / v.cam.z; await wait(100); check('a little off, it stays Inside', key() === 'inside'); v.cam.x += 60 / v.cam.z; await wait(100); check('further off, it is Station again', key() === 'station');
       await tap($('cam-home')); await wait(100); const z = v.cam.z; v.cam.z = z / 4; await wait(100); check('far zoomed out, Station brings you near again', key() === 'station'); await tap($('cam-home')); await wait(100); check('…and is Inside then', key() === 'inside' && Math.abs(v.cam.z - z) < 1e-6); }
+    section('the Compass stays put from the map to the galaxy map (Phex: "visible consistant in other views")');
+    for (const [W, H] of [[412, 915], [360, 640], [844, 390], [1280, 720]]) { await size(fr, W, H); await wait(200); const m = box('cam-galaxy'), h = box($('cam-inside').hidden ? 'cam-home' : 'cam-inside'), row = box('cams');
+      await tap($('cam-galaxy')); await until(() => L.galView.isOpen, 3000); await wait(500); const g = box('cam-galaxy'), k = box('gk-home'), r = box('cams'), same = (a, b) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1, a = L.hudAudit(d);
+      check(`${W}×${H}: System where Galaxy was, Home where your ship was, the row of places too`, same(m, g) && same(h, k) && same(row, r) && !a.overlap.length && !a.off.length && !a.small.length, say(a)); await tap($('cam-galaxy')); await wait(200); }
     section('the thin strip folds the places away (Phex: "make it seriously thin")');
     for (const [W, H] of [[412, 915], [360, 640], [844, 390], [1280, 720]]) { await size(fr, W, H); await wait(200);
       const s = box('camsFold'), row = box('cams');
@@ -71,7 +75,7 @@ try {
     L.closeBuild?.(); if (!$('bring').hidden) await tap($('sk-build')); await until(() => $('bring').hidden, 1500); await wait(250); check('…and is back after it', $('bring').hidden && box('cam-built').width > 30);
     if (keep === null) w.localStorage.removeItem(KEY); else w.localStorage.setItem(KEY, keep); fr.remove(); }
   { const fr = await open(''), d = fr.contentDocument, $ = (id) => d.getElementById(id); await until(() => fr.contentWindow.__lms.g.T > 0.5, 8000); await size(fr, 412, 915);
-    check('a battle: the whole map takes the galaxy\'s place in the corner; no places, no strip', $('sk-view').parentElement === $('corner') && $('camsFold').hidden && !$('cams').getBoundingClientRect().width);
+    check('a battle: the whole map takes the galaxy\'s place in the corner; no places, no strip', $('sk-view').parentElement === $('compass') && $('camsFold').hidden && !$('cams').getBoundingClientRect().width);
     for (const [W, H] of [[412, 915], [820, 390], [640, 360]]) { await size(fr, W, H); { const g = fr.contentWindow.__lms.g; for (const i of [1, 2, 3]) g.help(i, 'defend', g.P(i).x, g.P(i).y); }
       await until(() => d.querySelectorAll('#asks .ask').length === 3, 3000); await wait(200);
       const o = fr.contentWindow.__lms.hudAudit(d).overlap.filter((x) => /\bask\b/.test(x)); check(`${W}×${H}: three asks for help at once lie on nothing`, d.querySelectorAll('#asks .ask').length === 3 && !o.length, o.join('; ')); }

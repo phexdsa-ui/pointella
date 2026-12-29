@@ -11,7 +11,7 @@
      low  low  right      low: the chat line at the left
    (upright: the chat line is the lowest row. Phex: "put the chat bottom left and the minimap top right").
    Every side has its job (docs/lms/hud.md; Phex picked it from mocks, "do it all"): what you do at the lower left (#skills), your
-   fleets with their orders down the right edge (#side, #orders), where you go at the bottom right (#cams, #corner). These lie over
+   fleets with their orders down the right edge (#side, #orders), where you go at the bottom right (#cams, #compass). These lie over
    the grid; hud.js places them */
 /* --in-*: the camera hole's strip (ui/brand.css). Grounds and the map go under it, buttons and text stay clear of it
    (insets() in hud.js reads the same from #hud's padding) */
@@ -60,14 +60,19 @@
 #galaxy[hidden] { display: none; }
 #galaxy canvas { position: absolute; inset: 0; display: block; }
 body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
-#corner #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+#compass #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
 /* the galaxy server not reached yet: a dotted amber ring turns round 🌌 (ui.js galStatus) */
-#corner #cam-galaxy[data-net="wait"] { position: relative; }
-#corner #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
+#compass #cam-galaxy[data-net="wait"] { position: relative; }
+#compass #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
 @keyframes lms-net-wait { to { transform: rotate(1turn); } }
-body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
-/* in the galaxy ⌂ on the left takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
-body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !important; }   /* one key: your ship */
+body[data-galaxy] #skills > :not(.gk) { display: none !important; }
+body[data-galaxy] #side, body[data-galaxy] #sideTop { visibility: hidden; }   /* not seen, but still measured: so the Compass and the places stay where they are on the map */
+/* the Compass, the same two keys in every view (docs/lms/hud.md): the second one is your ship on the map (Station or Inside), your home system on
+   the galaxy map, the way out in the rooms */
+body:is([data-galaxy], [data-inside]) :is(#cam-home, #cam-inside), body:not([data-galaxy]) #gk-home, body:not([data-inside]) #cam-out { display: none !important; }
+body[data-inside] #hud { z-index: 46; visibility: hidden; }   /* over the rooms' frame (.game-door), only the Compass of it; in a fight the same (below) */
+body:is([data-inside], [data-fight]) #compass { visibility: visible; }
+body[data-inside=busy] #hud #compass, body:has(#fight:not([hidden]):is(.bare, .viewing)) #hud #compass { visibility: hidden; }   /* while you furnish, with the controls hidden, under the camera's menu */
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
@@ -153,7 +158,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
   font: 500 10px/10px var(--font-text); letter-spacing: 0; color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f, 0 1px 2px #05070f; }
 /* dot icons on the buttons (games/lms/icons.js) */
 canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
-#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #corner .pt-disc, #orders .pt-disc { display: grid; place-items: center; }
+#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #compass .pt-disc, #orders .pt-disc { display: grid; place-items: center; }
 #skills .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -6px; }
 #fring .pt-disc canvas.di, #bfring .pt-disc canvas.di { width: 26px; height: 26px; }
 #side .fl .ic { display: block; width: 22px; height: 22px; }
@@ -261,10 +266,10 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { display: none; }
 #ovTab:focus-visible, #camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
 /* the two you need most, big in the corner: Galaxy and Station, in a battle Map and Station */
-#corner { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
-#corner.col { flex-direction: column; gap: 18px; }
-#corner .pt-disc { position: relative; width: var(--big); height: var(--big); padding: 0; pointer-events: auto; background: rgba(10, 14, 31, .88); border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
-#corner .pt-disc[hidden] { display: none; }
+#compass { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
+#compass.col { flex-direction: column; gap: 18px; }
+#compass .pt-disc { position: relative; width: var(--big); height: var(--big); padding: 0; pointer-events: auto; background: rgba(10, 14, 31, .88); border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+#compass .pt-disc[hidden] { display: none; }
 /* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
    one over the other right of it (Phex picked A, "Avatar frame" mock; then "two thumbs"). JS puts its top level with the minimap's. */
 #avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
@@ -925,7 +930,8 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-items .pt-disc > small { position: absolute; bottom: 4px; left: 0; right: 0; z-index: 1; text-align: center; font: 400 10px/1 var(--font-display); color: var(--ink); }
 #fight .fp-items .used { opacity: .4; } #fight .fp-items .live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
 #fight .fp-items .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; } #fight .fp-items .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); background: rgba(255, 209, 102, .45); }
-@media (max-height: 420px) { #fight .fp-side { gap: 5px; top: calc(50% + 24px); } #fight .fp-fl, #fight .fp-fl .d { height: 40px; } #fight .fp-fl .d { width: 40px; } #fight .fp-fl .ic { left: 9px; top: 2px; width: 18px; height: 18px; } #fight .fp-fl .n { bottom: 4px; } }
+@media (max-width: 400px) and (max-height: 700px) { body[data-mode]:not([data-mode=chill]) #fight .fp-keys { right: 122px; gap: 18px; } }   /* a battle has no places, so the Compass stands low there: the keys make room beside it */
+@media (max-height: 420px) { #fight .fp-side { gap: 5px; top: calc(50% + 2px); } #fight .fp-fl, #fight .fp-fl .d { height: 40px; } #fight .fp-fl .d { width: 40px; } #fight .fp-fl .ic { left: 9px; top: 2px; width: 18px; height: 18px; } #fight .fp-fl .n { bottom: 4px; } }
 #fight .fp-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #fight .fp-names span { position: absolute; left: 0; top: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--font-text); text-shadow: 0 0 4px #000, 0 1px 3px #000; will-change: transform; }
 /* the fleet the camera follows: its name in a pill, its disc at the side lit */

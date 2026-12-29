@@ -6,11 +6,13 @@
 // A page open inside the start page counts as full while the start page is: its key then leaves that.
 const root = document.documentElement;
 const outer = () => { try { return parent !== window && parent.document.fullscreenElement ? parent.document : null; } catch { return null; } }; // another site's frame round it: not ours to ask
+// a page of ours lying over the game (brawl-door.js): the whole game goes full screen, so what lies over the page stays (the Compass)
+const whole = () => { try { return frameElement?.classList.contains('game-door') ? parent.document.documentElement : root; } catch { return root; } };
 export const canFull = () => !window.Android && typeof root.requestFullscreen === 'function';
 export const isFull = () => !!document.fullscreenElement || !!outer();
 export function enterFull() {
   if (!canFull() || isFull()) return;
-  try { root.requestFullscreen({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* refused: stay as we are */ }
+  try { whole().requestFullscreen({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* refused: stay as we are */ }
 }
 export function toggleFull() {
   if (!isFull()) { enterFull(); return; }

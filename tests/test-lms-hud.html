@@ -58,7 +58,7 @@ async function sweep(fr, label, before) {
 // every icon disc on screen has its small word under it
 function words(fr, label, want) {
   const d = fr.contentDocument, w = fr.contentWindow, bad = [], got = [];
-  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #corner .pt-disc, #orders .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
+  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #compass .pt-disc, #orders .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
   for (const b of discs) {
     const s = b.querySelector('.lms-lbl'), r = b.getBoundingClientRect(), q = s?.getBoundingClientRect();
     if (!s?.textContent || !q.width) { bad.push(`${b.id}: no word`); continue; }

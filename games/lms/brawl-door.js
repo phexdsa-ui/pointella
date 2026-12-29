@@ -10,9 +10,9 @@ export function brawlUrl({ who = null, outfit = null } = {}) {
 }
 export const createBrawlDoor = ({ me = () => ({}), ...more } = {}) => createDoor({ id: 'brawl', title: 'Brawl', url: () => brawlUrl(me()), said: 'brawl', ...more });
 // any page of ours over the game: it leaves by sending its parent { [said]: 'leave' } (the battle simulator too, sim-door.js)
-export function createDoor({ id, title, url, said, onClose = () => {}, doc = document }) {
+export function createDoor({ id, title, url, said, onClose = () => {}, onSaid = () => {}, doc = document }) {
   let frame = null;
-  const told = (e) => { if (frame && e.source === frame.contentWindow && e.data?.[said] === 'leave') door.close(); };
+  const told = (e) => { if (!frame || e.source !== frame.contentWindow || !e.data?.[said]) return; if (e.data[said] === 'leave') door.close(); else onSaid(e.data); };
   const door = {
     open() {
       if (frame) return; frame = doc.createElement('iframe'); frame.id = id; frame.className = 'game-door'; frame.title = title; frame.allow = 'autoplay; vibrate'; frame.src = url();

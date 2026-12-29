@@ -123,7 +123,15 @@ try {
   check('its marker stands above the mothership', mark() && mark().y < py - 40);
   L.fightPage.view(f.key); await until(() => L.fightPage.f3?.state.ships > 3, 60000);
   check('the 3D view shows it, with the mothership', L.fightPage.f3?.siege === foe && $('#fight .fp-name').textContent.startsWith('Siege of'), $('#fight .fp-name').textContent);
-  L.fightPage.leave();
+  section('the Compass in the 3D fight (Phex: "visible consistant in other views")');
+  const spot = (s) => { const r = $(s).getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; }, hit = (s) => { const r = $(s).getBoundingClientRect(); return !!doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(s); };
+  const stood = spot('#compass'); check('Map and Station stand over it, to be tapped', seen($('#sk-view')) && seen($('#cam-home')) && hit('#sk-view') && hit('#cam-home') && !seen($('#cam-inside')));
+  { const keys = ['#sk-view', '#cam-home'].map((s) => $(s).getBoundingClientRect()), under = (w) => [...doc.querySelectorAll('#fight .pt-disc, #fight .fp-fl')].filter(seen).filter((b) => { const a = b.getBoundingClientRect(); return keys.some((k) => a.left < k.right && k.left < a.right && a.top < k.bottom + 14 && k.top < a.bottom); }).map((b) => `${w} ${b.className}`);
+    let bad = []; for (const [w, h] of [[360, 640], [412, 882], [844, 390]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(1000); keys.splice(0, 2, ...['#sk-view', '#cam-home'].map((s) => $(s).getBoundingClientRect())); bad.push(...under(`${w}x${h}`)); }
+    check('on a small, a large phone and one on its side it lies on none of the page\'s controls', !bad.length, bad.join('; ')); frame.style.width = '412px'; frame.style.height = '780px'; await wait(1000); }
+  await tap($('#fight .fp-view'), { win }); await wait(100); check('it makes room for the camera\'s menu', !seen($('#cam-home')));
+  await tap($('#cam-home'), { win }).catch(() => {}); if (L.fightPage.isOpen) { $('#fight .fp-view').click(); await wait(100); await tap($('#cam-home'), { win }); } await wait(150);
+  check('Station leaves the fight and flies home, at the same place on the map', !L.fightPage.isOpen && near(L.view.cam, me) && spot('#compass') === stood && seen($('#cam-home')), `${spot('#compass')} ${stood}`);
 
   section('the fight in 3D');
   ({ foe, f } = fight(3, 3)); await wait(300);

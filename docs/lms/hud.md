@@ -9,7 +9,7 @@ part with its own files and its own test.
 
 | What | Where |
 | --- | --- |
-| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#skills`, `#orders`, `#cams`, `#corner`, `#chat` ...) |
+| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#skills`, `#orders`, `#cams`, `#compass`, `#chat` ...) |
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
 | 🏗 page | `games/lms/built-view.js` full screen over the HUD ([below](#pages-from-your-frame-full-screen-with-a-title)) |
 | Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` place shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
@@ -30,10 +30,51 @@ part with its own files and its own test.
 | Test | `tests/test-lms-hud.html`, where the buttons stand: `tests/test-lms-hud-sides.html` |
 | Pictures | `tests/hud-shots.mjs` |
 
+## HUD elements
+
+Every bar has a name (Phex, 2026-12-29: "name the bars and put them in the docs"). Use it in talk, pull requests and tests; "the Compass" was asked
+for by its job, the names themselves are choices for Phex to confirm.
+
+![The HUD's elements by name, on a phone held upright](../mocks/lms/hud-elements.jpg)
+
+| Name | What stands in it | In the code |
+| --- | --- | --- |
+| **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Counters** | what you have: command, resources | `#gauges` |
+| **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
+| **Orders** | Speed, Home, All: for your fleets | `#orders` |
+| **Fleets** | your five fleets | `#side` |
+| **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
+| **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
+| **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
+| **Actions** | what you do: Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Overview tab** | opens everything of yours that is running | `#ovTab` |
+| **Chat line** | opens the chat | `#chatBar` |
+
+A new part of the HUD gets a row here and a line in `HUD_PARTS` (`hud.js`).
+
+### The Compass
+
+Phex, 2026-12-29: "that group must be visible consistant in other views, just toggled to the right options". The same two keys at the
+same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
+
+| You look at | First key | Second key |
+| --- | --- | --- |
+| the map, in Chill | Galaxy | Station; Inside while your mothership is centred |
+| the galaxy map | System: back to the map | Home: your home system (there is no second ⌂ among the Actions, Phex: "redundant") |
+| your ship's rooms | Galaxy | Outside: back to the map |
+| another system, Watch | Galaxy | Station: back to your own system, at your mothership |
+| a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
+| a battle's map | Map | Station |
+
+- It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
+- It steps aside while you furnish a room (a shelf, the plan or a thing in hand is open), with the fight's controls hidden and under its camera menu (choice).
+- Pages with a title and a ✕ of their own (Built, Mail, Wing, Hangar ...) are menus, not places: no Compass there (choice).
+
 ## Every side has its job
 
 Phex, 2026-12-29: "the HUD button placement needs a bit of an overall strategy, kinda think they are a bit wild mixed now".
-The plan came out of three rounds of mock-ups, close to what Phex's players know, and Phex said "do it all"
+The names of the bars are [above](#hud-elements). The plan came out of three rounds of mock-ups, close to what Phex's players know, and Phex said "do it all"
 ([upright](../mocks/lms/hud-d2-upright.jpg), [chill](../mocks/lms/hud-d2-chill.jpg), [battle](../mocks/lms/hud-d2-battle.jpg)).
 **A new button goes to the side whose job it is:**
 
@@ -43,7 +84,7 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
 | Top right | looking round | the minimap, Map (in Chill), Last ask (in a battle) |
 | Lower left, over the chat | what you **do** (`#skills`) | Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; on the galaxy map its own keys |
 | Right edge | your fleets (`#side`, `#orders`) | the fleets, over or beside them All, Home, Speed. Phex: "the fleets stay as they are" |
-| Bottom right | where you **go** (`#cams`, `#corner`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
+| Bottom right | where you **go** (`#cams`, `#compass`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
 | Lowest | talking | the chat line |
 
 - **Upright** there is one lane only, the row of places right over the chat; the corner stands up the right edge under the fleets
