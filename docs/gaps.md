@@ -248,7 +248,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29): light and smooth moves are in. Next: Vesper in pieces (body, coat,
   hair), a ponytail and coat that swing, and recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
-- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
