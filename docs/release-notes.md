@@ -34,6 +34,7 @@ the page once** or takes the app's update.
   (PRs 630, 633, 635, 642).
 - **An address to write to**, phex.dsa@gmail.com, in the texts about your data (PR 636).
 - In the opening film no ship flies into a monster, and Spike and Nyx stay up until they are knocked out (PRs 619, 638).
+- Fixed the same afternoon, in a small release of its own: the app for Android is 25 MB to download, not 77 (PR 651).
 
 **On the site** (it follows `main`, no release needed)
 

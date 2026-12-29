@@ -111,7 +111,10 @@ android {
         versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         manifestPlaceholders["appLabel"] = "Last Man Standing"
+        // The phone's translator (ML Kit below) brings 12 to 17 MB of code for each kind of processor: only those of phones.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    packaging { jniLibs { useLegacyPackaging = true } }   // packed in the APK (14 MB instead of 30), unpacked by the install
 
     // Pointella's key (android/debug.keystore): updates install over the old build.
     signingConfigs {
