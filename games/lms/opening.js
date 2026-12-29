@@ -38,6 +38,7 @@ import { burst } from './battle-fx.js';
 import { drawPortrait, CAST, PW, PH } from './cast-dots.js';
 import { OPENING_CHAT } from './opening-lines.js';
 import { SHIPS_3D } from './opening-3d.js';
+import { t as txt } from '../../ui/text.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 export const OPENING = Object.freeze({
@@ -53,14 +54,14 @@ export const OPENING = Object.freeze({
 // the galaxy map, 'system' on the map of the home system. chat (opening-lines.js): [seconds into the beat, who, line]:
 // the cast talks in a chat at the top (Phex: "showing off our characters. some chat. and like when pirates emerge").
 export const BEATS = Object.freeze([
-  { id: 'galaxy', len: 7, where: 'galaxy', words: ['400 star systems', 'One of them is yours'] },
+  { id: 'galaxy', len: 7, where: 'galaxy', words: [txt('400 star systems'), txt('One of them is yours')] },
   { id: 'home', len: 4, where: 'galaxy', words: ['{home}'] },
   { id: 'arrival', len: 6, where: 'system' },
-  { id: 'gather', len: 5, where: 'system', words: ['Gather'] },
-  { id: 'build', len: 5, where: 'system', words: ['Build'] },
-  { id: 'danger', len: 8, where: 'system', words: ['Pirates hunt the weak'] },
-  { id: 'further', len: 6, where: 'galaxy', words: ['Further in, it gets hard'] },
-  { id: 'hand', len: 5, where: 'system', words: ['Your turn'] },
+  { id: 'gather', len: 5, where: 'system', words: [txt('Gather')] },
+  { id: 'build', len: 5, where: 'system', words: [txt('Build')] },
+  { id: 'danger', len: 8, where: 'system', words: [txt('Pirates hunt the weak')] },
+  { id: 'further', len: 6, where: 'galaxy', words: [txt('Further in, it gets hard')] },
+  { id: 'hand', len: 5, where: 'system', words: [txt('Your turn')] },
 ].map((b) => Object.freeze(OPENING_CHAT[b.id] ? { ...b, chat: OPENING_CHAT[b.id] } : b)));
 const LOAD_DOTS = 24;   // the start card's loading bar: a row of dots lit as the models load (dots instead of lines)
 export const CHAT_SHOWN = 2;   // lines in the chat at once, the newest at the bottom (choice)
@@ -87,10 +88,10 @@ export function createOpening({ host = document.body, before = null, view, game,
   const el = document.createElement('div'); el.id = 'opening'; el.hidden = true;
   el.innerHTML = '<canvas class="op-stage"></canvas><div class="op-words"><b></b><span></span></div>' +
     '<div class="op-fade"></div><div class="op-chat"></div>' +
-    '<div class="op-begin"><small>a Pointella game</small><b>Last Man Standing</b><span>Chill</span>' +
+    '<div class="op-begin"><small>' + txt('a Pointella game') + '</small><b>Last Man Standing</b><span>' + txt('Chill') + '</span>' +
     '<div class="op-load" hidden><div class="op-bar">' + '<i></i>'.repeat(LOAD_DOTS) + '</div><em></em></div>' +
-    '<button id="opBegin" class="pt-btn primary" type="button">Tap to begin</button></div>' +
-    '<button id="opSkip" class="pt-btn" type="button">Skip</button>';
+    '<button id="opBegin" class="pt-btn primary" type="button">' + txt('Tap to begin') + '</button></div>' +
+    '<button id="opSkip" class="pt-btn" type="button">' + txt('Skip') + '</button>';
   host.insertBefore(el, before);
   const cv = el.querySelector('.op-stage'), ctx = cv.getContext('2d');
   three?.attach(el, el.querySelector('.op-chat'));   // the live 3D's canvas: over the stage and the chat, under the card and Skip
@@ -149,8 +150,8 @@ export function createOpening({ host = document.body, before = null, view, game,
     if (loading && (p.done || (performance.now() - loadAt) / 1000 >= OPENING.loadMax)) loading = false;
     loadEl.hidden = !loading && !(p.k > 0 && p.k < 1);
     const lit = Math.round((loading ? p.k : 1) * LOAD_DOTS); barDots.forEach((d, n) => d.classList.toggle('on', n < lit));
-    loadEl.querySelector('em').textContent = loading ? `Loading the cast and ships${p.now ? ` · ${p.now}` : ''}${p.of ? ` · ${Math.min(p.n + 1, p.of)} of ${p.of}` : ''}` : 'Ready';
-    goBtn.textContent = loading && armed ? 'Starting when loaded' : 'Tap to begin';
+    loadEl.querySelector('em').textContent = loading ? txt('Loading the cast and ships{more}{more2}', { more: p.now ? ` · ${p.now}` : '', more2: p.of ? txt(' · {n} of {of}', { n: Math.min(p.n + 1, p.of), of: p.of }) : '' }) : txt('Ready');
+    goBtn.textContent = loading && armed ? txt('Starting when loaded') : txt('Tap to begin');
     goBtn.classList.toggle('primary', !(loading && armed));
     el.dataset.loading = loading ? '1' : '';
     if (!loading && armed && waiting) go();
@@ -251,7 +252,7 @@ export function createOpening({ host = document.body, before = null, view, game,
       from = { ...v.cam }; to = sysCam(b.id);
     }
     // the words
-    const w = (b.words ?? []).map((s) => s.replace('{home}', galaxy?.name?.(galaxy.home) ?? 'Home'));
+    const w = (b.words ?? []).map((s) => s.replace('{home}', galaxy?.name?.(galaxy.home) ?? txt('Home')));
     wordsEl.querySelector('b').textContent = w[0] ?? '';
     wordsEl.querySelector('span').textContent = w[1] ?? '';
     wordsEl.dataset.has = w.length ? '1' : '';

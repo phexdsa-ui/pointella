@@ -88,6 +88,7 @@ import { createGame } from './rules.js';
 import { createPlayers } from './players.js';
 import { COMMANDS, VERSION, createReplica } from './sync.js';
 import { buildGalaxy } from './galaxy.js';
+import { t as txt, inLang } from '../../ui/text.js';
 
 const FAR = 100;        // ticks behind (5 s, a page that slept): take the whole game instead
 const RETRY_MS = 2000;
@@ -112,7 +113,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   const players = createPlayers(new URL(url).host, disk);
   // from now on this phone plays with this key
   function become(key, name, others = false) {
-    net.close(); try { localStorage.setItem(KEY, key); localStorage.removeItem(NEXT); } catch { onSay('This phone keeps nothing: the code works in a normal window'); return; } hold(null); onRecovered(name, others);
+    net.close(); try { localStorage.setItem(KEY, key); localStorage.removeItem(NEXT); } catch { onSay(txt('This phone keeps nothing: the code works in a normal window')); return; } hold(null); onRecovered(name, others);
   }
   const NEXT = `${KEY}.next`;   // a new key the server gave, until it is the one in use
   const next = () => { try { return localStorage.getItem(NEXT); } catch { return null; } };
@@ -131,7 +132,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     net.decos = new Map(m.decos ?? []); if (m.looks !== undefined) { net.looks = m.looks; onLooks({ looks: m.looks, start: true, commander: m.commander ?? null }); }
     net.whos = new Map(m.whos ?? []);
     net.cmds = new Map(m.cmds ?? []); net.ships = new Map(m.ships ?? []);
-    if (match === m.match) { rep.load(m.n, m.state); tellShips(); if (moved) onStart(net); else onSay('Connected again'); return; }
+    if (match === m.match) { rep.load(m.n, m.state); tellShips(); if (moved) onStart(net); else onSay(txt('Connected again')); return; }
     match = m.match; net.mode = m.mode ?? null;
     if (net.watched) { net.watched = null; onWatch(null); }
     net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null; if (!m.war) net.war = null;
@@ -142,7 +143,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     for (const c of COMMANDS) {
       if (typeof g[c] !== 'function') continue;   // jump: only in a galaxy system
       g[c] = (...args) => {
-        const answer = ws?.readyState === 1 ? rep.ask(c, args) : { ok: false, why: 'not connected' };
+        const answer = ws?.readyState === 1 ? rep.ask(c, args) : { ok: false, why: txt('not connected') };
         if (answer.ok) say({ t: 'cmd', name: c, args: args.slice(1) });
         return answer;
       };
@@ -172,7 +173,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     recovered(m) { become(m.token, m.name, !!m.others); },
     welcome(m) {
       const back = m.who === undefined ? null : players.arrived(m.who, m.token);
-      if (back?.token) { become(back.token, back.name); onSay('That player was signed out here: sign in with Google again'); return; }
+      if (back?.token) { become(back.token, back.name); onSay(txt('That player was signed out here: sign in with Google again')); return; }
       onTranslator(m.translate === true);
       onWho(m.who ?? null, m.google === true); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ }
     },
@@ -200,7 +201,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     hall(m) { net.hall = m.hall ?? null; net.halls = m.halls ?? null; onHall(net); },
     war(m) { if (!Array.isArray(m.war)) return; net.war = { war: m.war, prizes: new Map(m.prizes ?? []) }; onWar(net.war); },
     prize(m) { if (!net.war) return; net.war.prizes.set(m.sys, m.team); onPrize(m); onWar(net.war); },
-    home(m) { onSay(m.why); },
+    home(m) { onSay(inLang(m.why)); },
     wing(m) { net.wingState = { mine: m.mine ?? null, list: m.list ?? [], applied: m.applied ?? [] }; onWing(net.wingState); },
     found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
     lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null, m.teams ?? null); },
@@ -212,10 +213,10 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     tester(m) { onTester(!!m.ok); },
     reported(m) { onReported(m.n); },
     chat: onChat,
-    no(m) { if (m.name === 'treasure') onAnalysed({ why: m.why }); onSay(m.why); },
-    update() { net.close(); onLost('The game has a new version: reload the page'); },
-    moved() { net.close(); onLost('You are playing in another window now'); },
-    full() { onSay('The server is full: try a smaller team size, or again in a few minutes'); },
+    no(m) { if (m.name === 'treasure') onAnalysed({ why: m.why }); onSay(inLang(m.why)); },
+    update() { net.close(); onLost(txt('The game has a new version: reload the page')); },
+    moved() { net.close(); onLost(txt('You are playing in another window now')); },
+    full() { onSay(txt('The server is full: try a smaller team size, or again in a few minutes')); },
   };
 
   function open() {
@@ -229,7 +230,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
       if (net.watched) { net.watched = null; onWatch(null); }   // a new connection watches nothing
       tries++;
       status('waiting');
-      if (!(typeof quiet === 'function' ? quiet() : quiet) || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
+      if (!(typeof quiet === 'function' ? quiet() : quiet) || bye) onSay(bye ? txt('The server restarts: one moment') : rep ? txt('Connection lost, trying again') : txt("Can't reach the server, trying again"));
       setTimeout(() => { if (!closed) { status('connecting'); open(); } }, bye ? BYE_MS : Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** Math.max(0, tries - 1)));
       bye = false;
     };

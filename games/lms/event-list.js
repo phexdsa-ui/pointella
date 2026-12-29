@@ -9,9 +9,9 @@
 //   ev.tick()               the countdowns
 // Titles and texts come from people: they only ever go in as text.
 import { dotIcons } from '../../ui/icons.js';
-import { t, wait, when } from '../../ui/text.js';
+import { t, wait, when, t as txt } from '../../ui/text.js';
 
-const ANSWERS = [['yes', 'ok', 'Yes'], ['maybe', 'time', 'Maybe'], ['no', 'nope', 'No']];
+const ANSWERS = [['yes', 'ok', txt('Yes')], ['maybe', 'time', txt('Maybe')], ['no', 'nope', txt('No')]];
 // what a datetime-local field holds
 const field = (at) => new Date(at - new Date(at).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -19,18 +19,18 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
   let state = { leads: false, list: [] }, off = 0, inviting = null;   // off: the server's clock less this phone's; inviting: the event whose friends are shown
   const now = () => Date.now() + off;
   const inForm = (tag, cls, more) => Object.assign(doc.createElement(tag), { className: cls }, more);
-  const name = inForm('input', 'ev-title', { maxLength: 40, placeholder: 'What is it?', autocomplete: 'off' }), at = inForm('input', 'ev-at', { type: 'datetime-local' }),
-    place = inForm('input', 'ev-place', { maxLength: 40, placeholder: 'Where? C25 512:488', autocomplete: 'off', spellcheck: false }), words = inForm('textarea', 'ev-text', { maxLength: 200, rows: 3, placeholder: 'More about it' });
-  for (const [f, s] of [[name, 'Name of the event'], [at, 'When, in your time'], [place, 'Where'], [words, 'More about it']]) f.setAttribute('aria-label', s);
+  const name = inForm('input', 'ev-title', { maxLength: 40, placeholder: txt('What is it?'), autocomplete: 'off' }), at = inForm('input', 'ev-at', { type: 'datetime-local' }),
+    place = inForm('input', 'ev-place', { maxLength: 40, placeholder: txt('Where? C25 512:488'), autocomplete: 'off', spellcheck: false }), words = inForm('textarea', 'ev-text', { maxLength: 200, rows: 3, placeholder: txt('More about it') });
+  for (const [f, s] of [[name, txt('Name of the event')], [at, txt('When, in your time')], [place, txt('Where')], [words, txt('More about it')]]) f.setAttribute('aria-label', s);
   const keys = inForm('div', 'pp-keys'), spot = inForm('div', 'pp-row');
-  spot.append(place, key('target', 'Here', 'The place you look at now', () => { place.value = here(); }));
-  keys.append(key('back', 'Back', 'Back to the events', () => onForm(false)), key('ok', 'Make it', 'Show it to your Wing', () => {
+  spot.append(place, key('target', txt('Here'), txt('The place you look at now'), () => { place.value = here(); }));
+  keys.append(key('back', txt('Back'), txt('Back to the events'), () => onForm(false)), key('ok', txt('Make it'), txt('Show it to your Wing'), () => {
     const t = new Date(at.value).getTime();
-    if (name.value.trim().length < 3) { say('Give it a name'); return; }
-    if (!Number.isFinite(t)) { say('When is it?'); return; }
+    if (name.value.trim().length < 3) { say(txt('Give it a name')); return; }
+    if (!Number.isFinite(t)) { say(txt('When is it?')); return; }
     say(''); ask({ t: 'calendar', do: 'make', title: name.value, at: t - off, place: place.value.trim(), text: words.value });
   }, 'main ev-make'));
-  form.append(text('p', 'pp-to', 'An event for your Wing'), name, at, text('p', 'pp-about', 'In your own time: everybody sees it in theirs.'), spot, words, keys);
+  form.append(text('p', 'pp-to', txt('An event for your Wing')), name, at, text('p', 'pp-about', txt('In your own time: everybody sees it in theirs.')), spot, words, keys);
 
   const count = (e) => (now() < e.at ? t('in {time}', { time: wait((e.at - now()) / 1000) }) : t('on now'));
   function card(e) {
@@ -41,25 +41,25 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
     info.append(text('span', '', when(e.at)));
     if (e.place) { const p = text('span', 'ev-where', ` ${e.place}`); pills(p); info.append(p); }
     c.append(top, info);
-    if (e.kind === 'wing') { const by = text('button', 'ev-by', `[${e.tag}] ${e.by ?? ''}`); by.type = 'button'; by.title = `${e.by}: more`; by.addEventListener('click', () => onPerson(e.who, e.by)); c.append(by); }
+    if (e.kind === 'wing') { const by = text('button', 'ev-by', `[${e.tag}] ${e.by ?? ''}`); by.type = 'button'; by.title = txt('{by}: more', { by: e.by }); by.addEventListener('click', () => onPerson(e.who, e.by)); c.append(by); }
     if (e.text) { const p = text('p', 'ev-text', e.text); pills(p); c.append(p); }
     if (e.kind === 'rank') return c;
     ANSWERS.forEach(([a, ic, word], k) => { const b = key(ic, `${word}${e.n[k] ? ` ${e.n[k]}` : ''}`, word, () => ask({ t: 'calendar', do: 'answer', id: e.id, a }), e.mine === a ? 'main' : ''); b.dataset.a = a; b.setAttribute('aria-pressed', String(e.mine === a)); ks.append(b); });
-    if (e.aerie) ks.append(key('aerie', 'Aerie', 'Go to your Aerie, to join it there', onAerie));
-    ks.append(key('friend', 'Invite', 'Invite a friend', () => { inviting = inviting === e.id ? null : e.id; draw(); }));
-    if (e.can) ks.append(key('close', 'Cancel', 'Cancel the event', () => twice(`cancel ${e.id}`, 'Tap again to cancel it for everybody', () => ask({ t: 'calendar', do: 'cancel', id: e.id })), 'danger'));
+    if (e.aerie) ks.append(key('aerie', txt('Aerie'), txt('Go to your Aerie, to join it there'), onAerie));
+    ks.append(key('friend', txt('Invite'), txt('Invite a friend'), () => { inviting = inviting === e.id ? null : e.id; draw(); }));
+    if (e.can) ks.append(key('close', txt('Cancel'), txt('Cancel the event'), () => twice(`cancel ${e.id}`, txt('Tap again to cancel it for everybody'), () => ask({ t: 'calendar', do: 'cancel', id: e.id })), 'danger'));
     c.append(ks);
-    if (e.names?.length) c.append(text('p', 'pp-about ev-names', `Coming: ${e.names.join(', ')}`));
+    if (e.names?.length) c.append(text('p', 'pp-about ev-names', txt('Coming: {list}', { list: e.names.join(', ') })));
     if (inviting === e.id) {
       const box = doc.createElement('div'), fr = friends(); box.className = 'pp-keys ev-friends';
-      box.append(...(fr.length ? fr.map((p) => key('me', p.name, `Invite ${p.name}`, () => ask({ t: 'calendar', do: 'invite', id: e.id, who: p.id }))) : [text('p', 'pp-about', 'No friends yet: add some under Friends.')]));
+      box.append(...(fr.length ? fr.map((p) => key('me', p.name, txt('Invite {name}', { name: p.name }), () => ask({ t: 'calendar', do: 'invite', id: e.id, who: p.id }))) : [text('p', 'pp-about', txt('No friends yet: add some under Friends.'))]));
       c.append(box);
     }
     return c;
   }
   function draw() {
     const head = doc.createElement('div'); head.className = 'pp-keys';
-    if (state.leads) head.append(key('date', 'New event', 'An event for your Wing', () => { if (!at.value) at.value = field(Math.ceil((Date.now() + 3600000) / 1800000) * 1800000); at.min = field(Date.now()); onForm(true); }, 'main ev-new'));
+    if (state.leads) head.append(key('date', txt('New event'), txt('An event for your Wing'), () => { if (!at.value) at.value = field(Math.ceil((Date.now() + 3600000) / 1800000) * 1800000); at.min = field(Date.now()); onForm(true); }, 'main ev-new'));
     list.replaceChildren(...(state.leads ? [head] : []), ...state.list.map(card));
     dotIcons(list);
   }

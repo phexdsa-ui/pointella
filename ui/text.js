@@ -7,13 +7,17 @@
 //   clock(75) '1:15'       countdown(s) rounds up   left(s) '1:05 h', '4:10'
 //   span(5400) '1.5 h'     wait(s) '2 d 3 h', '4 min 10 s'     ago(s) '5 min ago'
 //   when(date) 'Mon, 5 Jan, 18:30'                  esc(text) for text inside HTML
+//   inLang(text)                                    a finished English text (from the server, a name in a list) in the player's language
+//   lower('Turret') 'turret'                        a name inside a sentence; German keeps its capitals
 //   translate(el)                                   the fixed words of a page part: its texts, titles, hints (before names go in)
+// A page that sets window.POINTELLA_WORDS = { id, words } before this file loads starts in that language (games/lms/lang/pick.js).
 // Plain JS without a page: tests and the server can load it.
 let lang = 'en', table = {}, plural = new Intl.PluralRules('en'), whole = new Intl.NumberFormat('en');
+let shapes = null, small = null;   // for inLang, made when first asked
 const heard = new Set();
 export const language = () => lang;
 export function setLanguage(id = 'en', words = {}) {
-  plural = new Intl.PluralRules(id); whole = new Intl.NumberFormat(id); lang = id; table = words;
+  plural = new Intl.PluralRules(id); whole = new Intl.NumberFormat(id); lang = id; table = words; shapes = null; small = null;
   for (const f of heard) f(id);
 }
 // call me when the language changes; what comes back stops it
@@ -27,6 +31,31 @@ export function tn(n, one, many, values) {
   if (w && typeof w === 'object') return fill(w[plural.select(n)] ?? w.other ?? many, v);
   return fill(typeof w === 'string' && w ? w : n === 1 ? one : many, v);
 }
+
+// The server and the rules on it write English. Here a finished text finds its translation: as it is, in other capitals, or as one of the
+// texts with gaps ('Your {a} is ready'), whose gaps are looked up too. What fits nothing stays as it came.
+export function inLang(text) {
+  if (lang === 'en' || typeof text !== 'string' || !text) return text;
+  const w = word(text); if (typeof w === 'string' && w) return w;
+  if (!shapes) {
+    small = new Map(); shapes = [];
+    for (const k of Object.keys(table)) {
+      if (!k.includes('{')) { if (!small.has(k.toLowerCase())) small.set(k.toLowerCase(), k); continue; }
+      const fixed = k.replace(/\{\w+\}/g, ''); if (fixed.replace(/[^a-z]/gi, '').length < 4) continue;   // '{a}: {b}' would fit everything
+      const names = []; const re = k.split(/\{(\w+)\}/).map((x, i) => (i % 2 ? (names.push(x), '([^]+?)') : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
+      shapes.push({ k, names, re: new RegExp(`^${re}$`), n: fixed.length });
+    }
+    shapes.sort((a, b) => b.n - a.n);
+  }
+  const same = small.get(text.toLowerCase()); if (same) { const v = t(same); return text[0] === text[0].toLowerCase() ? lower(v) : v; }
+  for (const { k, names, re } of shapes) {
+    const m = re.exec(text); if (!m) continue;
+    const v = Object.fromEntries(names.map((x, i) => [x, inLang(m[i + 1])])), n = Number(v.n);
+    return typeof table[k] === 'object' && Number.isFinite(n) ? tn(n, k, k, v) : t(k, v);
+  }
+  return text;
+}
+export const lower = (s) => (lang === 'de' ? s : String(s).toLowerCase());
 
 // numbers
 const point = (x, digits) => { const s = x.toFixed(digits); return lang === 'en' ? s : new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(Number(s)); };
@@ -74,3 +103,5 @@ export function translate(el) {
   }
   return el;
 }
+
+if (globalThis.POINTELLA_WORDS) setLanguage(globalThis.POINTELLA_WORDS.id, globalThis.POINTELLA_WORDS.words);

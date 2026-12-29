@@ -30,7 +30,7 @@ import { createRush, fightOf, freeFor, headed, nextAt, sidesOf, stillThere, targ
 import { BOSS } from './battle-fx.js';
 import { drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { xyText } from './places.js';
-import { t as words } from '../../ui/text.js';
+import { t as words, tn as txn, lower, inLang } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
 import { mapFingers } from '../../src/engine/map-fingers.js';
 
@@ -44,42 +44,42 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const inIt = (fight) => fight.units.filter((f) => f.owner === me());
   const coming = (fight) => mine().filter((f) => headed(fight, f));
   const leaving = (fight) => inIt(fight).filter((f) => f.state !== 'home' && f.retreat <= 0);
-  const many = (n, word) => `${n} fleet${n === 1 ? '' : 's'} ${word}`;
+  const many = (n, word) => txn(n, '{n} fleet {word}', '{n} fleets {word}', { word });
 
   // ---------- the orders ----------
   function join(k, fast) {   // with no group: every free fleet, but once a fight is lost not the beaten ones on their way home
    
-    const g = game(), fight = at(k); if (!fight) { hint('That fight is over'); return false; }
+    const g = game(), fight = at(k); if (!fight) { hint(words('That fight is over')); return false; }
     const group = picked(), from = group.length ? group : mine().filter((f) => !(k === open && quiet && f.order?.kind === 'home' && f.ships <= g.capOf(f.type) * RULES.defeatAt)), go = freeFor(g, fight, from), way = fast ? coming(fight).filter((f) => !group.length || group.includes(f)) : [];
-    if (!go.length && !way.length) { hint(coming(fight).length ? 'Your fleets are on their way' : inIt(fight).length ? 'Your fleets are in it' : 'No fleet is free', 2200); return false; }
+    if (!go.length && !way.length) { hint(coming(fight).length ? words('Your fleets are on their way') : inIt(fight).length ? words('Your fleets are in it') : words('No fleet is free'), 2200); return false; }
     const r = go.length ? g.send(me(), go.map((f) => f.id), targetOf(fight)) : { ok: true, sent: 0 };
-    if (!r.ok) { hint(r.why, 2400); return false; }
+    if (!r.ok) { hint(inLang(r.why), 2400); return false; }
     if (fast) { hurry(g, fight, [...go, ...way].map((f) => f.id)); }
-    hint(`${many(r.sent || way.length, fast ? 'at full speed to the fight' : 'joining the fight')}`, 2200); sent(); return true;
+    hint(`${many(r.sent || way.length, fast ? words('at full speed to the fight') : words('joining the fight'))}`, 2200); sent(); return true;
   }
   function hurry(g, fight, ids) { if (rushOf !== g) { rushOf = g; rush = createRush(g, me()); } rush.add(fight, ids); rush.tick(); }
   function retreat(k) {
     const g = game(), fight = fightOf(g, k), n = (fight ? leaving(fight) : []).filter((f) => g.retreat(me(), f.id).ok).length;
-    hint(n ? `${many(n, n === 1 ? 'retreats' : 'retreat')}` : 'None of your fleets is in it', 2200); sent();
+    hint(n ? `${many(n, n === 1 ? 'retreats' : 'retreat')}` : words('None of your fleets is in it'), 2200); sent();
   }
   // Cancel: fleets on their way there turn back; with none on the way it only shuts the ring
   function cancel(k) {
     const g = game(), fight = fightOf(g, k), back = fight ? coming(fight) : [];
-    if (back.length) { const r = g.send(me(), back.map((f) => f.id), { kind: 'home' }); hint(r.ok ? many(r.sent, 'turning back') : r.why, 2200); sent(); }
+    if (back.length) { const r = g.send(me(), back.map((f) => f.id), { kind: 'home' }); hint(r.ok ? many(r.sent, words('turning back')) : r.why, 2200); sent(); }
     close();
   }
 
   // ---------- the ring ----------
   const ITEMS = [
-    { id: 'join', icon: 'attack', label: 'Join', title: 'Send your group into this fight', run: () => { if (join(key, false)) close(); } },
-    { id: 'fast', icon: 'boost', label: 'Speed join', title: 'Send your group and speed it up', run: () => { if (join(key, true)) close(); } },
-    { id: 'view', icon: 'watch', label: 'View', title: 'See this fight in 3D', run: () => { const k = key; close(); view(k); } },
-    { id: 'retreat', icon: 'retreat', label: 'Retreat', title: 'Your fleets leave this fight, a tenth of the ships stays behind', run: () => { retreat(key); close(); } },
-    { id: 'cancel', icon: 'close', label: 'Cancel', title: 'Fleets on their way there turn back; else only shut this', run: () => cancel(key) },
+    { id: 'join', icon: 'attack', label: words('Join'), title: words('Send your group into this fight'), run: () => { if (join(key, false)) close(); } },
+    { id: 'fast', icon: 'boost', label: words('Speed join'), title: words('Send your group and speed it up'), run: () => { if (join(key, true)) close(); } },
+    { id: 'view', icon: 'watch', label: words('View'), title: words('See this fight in 3D'), run: () => { const k = key; close(); view(k); } },
+    { id: 'retreat', icon: 'retreat', label: words('Retreat'), title: words('Your fleets leave this fight, a tenth of the ships stays behind'), run: () => { retreat(key); close(); } },
+    { id: 'cancel', icon: 'close', label: words('Cancel'), title: words('Fleets on their way there turn back; else only shut this'), run: () => cancel(key) },
   ];
   function openRing(k) {
     key = k; ring.replaceChildren(); addHalo(ring);
-    const mid = doc.createElement('button'); mid.className = 'mid'; mid.title = 'Join'; mid.setAttribute('aria-label', 'Join'); dotIcon(mid, 'attack'); mid.addEventListener('click', (e) => { e.stopPropagation(); ITEMS[0].run(); }); ring.append(mid);
+    const mid = doc.createElement('button'); mid.className = 'mid'; mid.title = words('Join'); mid.setAttribute('aria-label', words('Join')); dotIcon(mid, 'attack'); mid.addEventListener('click', (e) => { e.stopPropagation(); ITEMS[0].run(); }); ring.append(mid);
     ITEMS.forEach((it, i) => {
       const b = ringDisc(i, ITEMS.length); b.dataset.id = it.id; b.title = it.title; dotIcon(b, it.icon); discLabel(b, it.label);
       b.addEventListener('click', (e) => { e.stopPropagation(); it.run(); }); ring.append(b);
@@ -113,10 +113,10 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   const canvas = $('.fp-3d'), names = $('.fp-names');
   $('.fp-close').addEventListener('click', leave); fullKey($('.fp-full'));
   const KEYS = keys ?? [
-    { id: 'join', icon: 'attack', label: 'Join', title: 'Send your group into this fight', when: 'fight', run: () => join(open, false) },
-    { id: 'fast', icon: 'boost', label: 'Speed join', title: 'Send your group and speed it up', when: 'fight', main: true, run: () => join(open, true) },
-    { id: 'ret', icon: 'retreat', label: 'Retreat', title: 'Your fleets leave this fight, a tenth of the ships stays behind', when: 'fight', run: () => retreat(open) },
-    { id: 'map', icon: 'map', label: 'To the map', title: 'Back to the map', when: 'end', main: true, run: () => leave() },
+    { id: 'join', icon: 'attack', label: words('Join'), title: words('Send your group into this fight'), when: 'fight', run: () => join(open, false) },
+    { id: 'fast', icon: 'boost', label: words('Speed join'), title: words('Send your group and speed it up'), when: 'fight', main: true, run: () => join(open, true) },
+    { id: 'ret', icon: 'retreat', label: words('Retreat'), title: words('Your fleets leave this fight, a tenth of the ships stays behind'), when: 'fight', run: () => retreat(open) },
+    { id: 'map', icon: 'map', label: words('To the map'), title: words('Back to the map'), when: 'end', main: true, run: () => leave() },
   ];
   for (const k of KEYS) { const b = doc.createElement('button'); b.className = `pt-disc fp-${k.id}${k.main ? ' lit' : ''}`; b.title = k.title; dotIcon(b, k.icon); discLabel(b, k.label); b.addEventListener('click', () => k.run(b)); $('.fp-keys').append(b); }
   const showKeys = (when) => { for (const k of KEYS) $(`.fp-${k.id}`).hidden = !!k.when && k.when !== when; };
@@ -133,46 +133,46 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   });
   // who moves the camera (Phex, 2026-12-27: "we got flat, cinematic, focused, free with timer to cinematic or on event (end), total free"): the
   // key says it, a tap opens the choice. Focused is a tap on a fleet
-  const VIEWS = [['cinema', 'film', 'Cinematic', 'Shots of where the most is going on'], ['free', 'look', 'Free', 'You move it; after a while without a touch the shots begin'], ['locked', 'lock', 'Locked', 'You move it, and it stays until the fight is over'], ['flat', 'above', 'Flat', 'Straight from above, like the map']];
+  const VIEWS = [['cinema', 'film', words('Cinematic'), words('Shots of where the most is going on')], ['free', 'look', words('Free'), words('You move it; after a while without a touch the shots begin')], ['locked', 'lock', words('Locked'), words('You move it, and it stays until the fight is over')], ['flat', 'above', words('Flat'), words('Straight from above, like the map')]];
   const viewKey = $('.fp-view'), viewBox = $('.fp-views'), secs = doc.createElement('small'); viewKey.append(secs);
   for (const [id, icon, word, about] of VIEWS) { const b = doc.createElement('button'); b.className = 'pt-disc'; b.dataset.view = id; b.title = about; b.setAttribute('role', 'menuitemradio'); dotIcon(b, icon); discLabel(b, word); b.addEventListener('click', () => { f3?.camera.setStyle(id); views(false); }); viewBox.append(b); }
   function views(on) { viewBox.hidden = !on; viewKey.setAttribute('aria-expanded', on); el.classList.toggle('viewing', on); paintView(); }
   for (const v of moreViews) { const b = doc.createElement('button'); b.className = 'pt-disc'; b.dataset.more = v.id; b.title = v.title; dotIcon(b, v.icon); discLabel(b, v.label); b.addEventListener('click', () => { views(false); v.run(); }); viewBox.append(b); }
   viewKey.addEventListener('click', () => views(viewBox.hidden));
   function paintView() {
-    const c = f3?.camera, now = c?.style ?? 'free', q = VIEWS.find((v) => v[0] === now), word = q?.[2] ?? 'Focused', left = c?.left != null && c.left <= 5 ? String(Math.ceil(c.left)) : '';
+    const c = f3?.camera, now = c?.style ?? 'free', q = VIEWS.find((v) => v[0] === now), word = q?.[2] ?? words('Focused'), left = c?.left != null && c.left <= 5 ? String(Math.ceil(c.left)) : '';
     dotIcon(viewKey, q?.[1] ?? 'target'); discLabel(viewKey, word); if (secs.textContent !== left) secs.textContent = left;
-    const what = `Camera: ${word}`; if (viewKey.title !== what) { viewKey.title = what; viewKey.setAttribute('aria-label', what); } for (const b of viewBox.querySelectorAll('[data-view]')) { b.classList.toggle('lit', b.dataset.view === now); b.setAttribute('aria-checked', b.dataset.view === now); }
+    const what = words('Camera: {word}', { word }); if (viewKey.title !== what) { viewKey.title = what; viewKey.setAttribute('aria-label', what); } for (const b of viewBox.querySelectorAll('[data-view]')) { b.classList.toggle('lit', b.dataset.view === now); b.setAttribute('aria-checked', b.dataset.view === now); }
     card();
   }
   // the fleet you follow: what it is, its ships, what it does
   function card() {
     const e = $('.fp-card'), g = game(), f = open && f3?.camera.fid != null ? g.F(f3.camera.fid) : null; e.hidden = !f || !viewBox.hidden || !!over; if (e.hidden) return;
     const p = g.P(f.owner), put = (q, text) => { if (q.textContent !== text) q.textContent = text; }; dotIcon(e.firstChild, f.type); e.style.setProperty('--c', TEAMS[p.team].color);
-    put(e.querySelector('b'), `${f.owner === me() ? 'Your' : name(f.owner)} ${TYPES[f.type].name}`); put(e.querySelector('small'), `${f.ships} of ${g.capOf(f.type)} ships · ${fleetState(g, f).word}`);
+    put(e.querySelector('b'), (f.owner === me() ? words('Your {name}', { name: TYPES[f.type].name }) : `${name(f.owner)} ${TYPES[f.type].name}`)); put(e.querySelector('small'), words('{ships} of {cap} ships · {word}', { ships: f.ships, cap: g.capOf(f.type), word: fleetState(g, f).word }));
   }
 
   // Hide (Phex: "totally hide the UI inside ... while being able to zoom, select"): all of it goes but the battle; the key itself stays
   // where it is, as a faint eye, and brings it back (Phex: "but how to see the HUD again?")
-  let bare = false; const hideKey = $('.fp-hide'); discLabel(hideKey, 'Hide');
-  function setBare(on) { bare = on; el.classList.toggle('bare', on); hideKey.setAttribute('aria-pressed', on); hideKey.title = on ? 'Show the controls again' : 'Hide all controls, only the battle stays'; hideKey.setAttribute('aria-label', hideKey.title); }
-  hideKey.addEventListener('click', () => { setBare(!bare); if (bare) once('lms-fight-bare', 'Tap the eye to see the controls again', 3500); }); setBare(false);
+  let bare = false; const hideKey = $('.fp-hide'); discLabel(hideKey, words('Hide'));
+  function setBare(on) { bare = on; el.classList.toggle('bare', on); hideKey.setAttribute('aria-pressed', on); hideKey.title = on ? words('Show the controls again') : words('Hide all controls, only the battle stays'); hideKey.setAttribute('aria-label', hideKey.title); }
+  hideKey.addEventListener('click', () => { setBare(!bare); if (bare) once('lms-fight-bare', words('Tap the eye to see the controls again'), 3500); }); setBare(false);
   function once(k, text, ms) {   // once on this phone
     try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
     hint(text, ms);
   }
 
-  const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? `Siege of ${fight.ms.id === me() ? 'your station' : name(fight.ms.id)}` : 'Battle');
+  const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? (fight.ms.id === me() ? words('Siege of your station') : words('Siege of {name}', { name: name(fight.ms.id) })) : words('Battle'));
   async function view(k) {
-    const fight = fightOf(game(), k); if (!fight) { hint('That fight is over'); return; }
+    const fight = fightOf(game(), k); if (!fight) { hint(words('That fight is over')); return; }
     setBare(false); open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized', 'boarded', 'hero'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
-    names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; rings.reset(); views(false); paint(fight); side();
+    names.replaceChildren(); $('.fp-wait').textContent = words('Flying in…'); rings.reset(); views(false); paint(fight); side();
     try {
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details, whole, effects }));
       const got = await making; if (open !== k) return;
-      const still = fightOf(game(), k); if (!still) { leave(); hint('That fight is over'); return; }
-      f3 = got; f3.show(game(), still, me()); paintView(); once('lms-fight-touch', 'One finger moves. Two fingers zoom, turn and tilt', 6000); $('.fp-wait').textContent = '';
-    } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
+      const still = fightOf(game(), k); if (!still) { leave(); hint(words('That fight is over')); return; }
+      f3 = got; f3.show(game(), still, me()); paintView(); once('lms-fight-touch', words('One finger moves. Two fingers zoom, turn and tilt'), 6000); $('.fp-wait').textContent = '';
+    } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint(words('The 3D view did not load. Tap View again'), 3200); } }
   }
   function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; fingers.drop(); if (from) onLeave(); }
   function paint(fight) {
@@ -187,8 +187,8 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
     if (keys) { const q = own().find((o) => o.f === f); if (q?.out || q?.away) { hint(q.title, 2200); return; } }
     if (fight.units.includes(f)) { if (f3) { f3.look(f3.camera.fid === id ? null : id); paintView(); side(); } return; }   // once more: no longer
-    const back = headed(fight, f); if (!back && !freeFor(g, fight, [f]).length) { hint(`This fleet is ${fleetState(g, f).word.toLowerCase()}`, 1800); return; }
-    const r = g.send(me(), [id], back ? { kind: 'home' } : targetOf(fight)); hint(r.ok ? `Fleet ${f.idx + 1} ${back ? 'turns back' : 'joins the fight'}` : r.why, 1800); sent();
+    const back = headed(fight, f); if (!back && !freeFor(g, fight, [f]).length) { hint(words('This fleet is {word}', { word: lower(fleetState(g, f).word) }), 1800); return; }
+    const r = g.send(me(), [id], back ? { kind: 'home' } : targetOf(fight)); hint(r.ok ? (back ? words('Fleet {n} turns back', { n: f.idx + 1 }) : words('Fleet {n} joins the fight', { n: f.idx + 1 })) : r.why, 1800); sent();
   }
   function side() {
     const g = game(), fight = at(open), box = $('.fp-side'), list = keys ? own() : mine().map((f) => ({ f, ships: f.ships, ...fleetState(g, f) }));   // in the simulator nobody comes back: no orders there
@@ -199,20 +199,20 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
       b.dataset.fid = f.id; b.classList.toggle('on', f3?.camera.fid === f.id); put('.n', String(q.ships)); put('.holo b', !s ? '' : s < 100 ? String(s) : words('{n}m', { n: Math.ceil(s / 60) })); holo.hidden = !s; b.classList.toggle('flies', !!s);   // the seconds to its arrival stand on the state icon as a hologram (Phex: "a holo?")
         // what it does is its icon (Phex: "the fleet state text can be removed"), the word is in its title
       dotIcon(b.querySelector('.ic'), f.type); const no = b.querySelector('.no'); if (no.dataset.i !== String(f.idx)) { no.dataset.i = f.idx; no.innerHTML = fleetPips(f.idx); } const fg = b.querySelector('.fg'); fg.hidden = !FLAGS[f.flag]; if (!fg.hidden) dotIcon(fg, f.flag);
-      if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = q.title ?? `Fleet ${f.idx + 1}: ${q.ships} ships, ${q.word.toLowerCase()}${s ? ` in ${s} s` : ''}`;
+      if (b.dataset.k !== q.key) { b.dataset.k = q.key; dotIcon(b.querySelector('.sig'), q.icon); } b.title = q.title ?? (s ? words('Fleet {n}: {ships} ships, {word} in {s} s', { n: f.idx + 1, ships: q.ships, word: lower(q.word), s }) : words('Fleet {n}: {ships} ships, {word}', { n: f.idx + 1, ships: q.ships, word: lower(q.word) }));
       // its speed-up: one that flies goes faster, a free one is sent into the fight and goes faster
       const wait = Math.ceil(f.boostReady - g.T), on = g.T < f.boostUntil, there = !fight || keys ? false : f.state === 'move' && f.retreat <= 0 ? true : freeFor(g, fight, [f]).length > 0;
       const act = fight && !keys ? fleetAct(g, f) : null, out = act?.id === 'retreat', does = out ? 'retreat' : 'boost'; if (sp.dataset.act !== does) { sp.dataset.act = does; sp.dataset.since = performance.now(); dotIcon(sp, does); }   // in a fight: out of it, this one alone
-      if (out) { sp.hidden = sp.disabled = false; sp.classList.remove('lit'); sp.lastChild.textContent = ''; sp.title = `Retreat: fleet ${f.idx + 1}`; sp.setAttribute('aria-label', sp.title); return; }
-      sp.hidden = !there; sp.disabled = wait > 0; sp.classList.toggle('lit', on); const n = wait > 0 ? String(wait) : ''; if (sp.lastChild.textContent !== n) sp.lastChild.textContent = n; sp.title = f.state === 'move' ? `Speed up fleet ${f.idx + 1}` : `Send fleet ${f.idx + 1} at full speed`; sp.setAttribute('aria-label', sp.title);
+      if (out) { sp.hidden = sp.disabled = false; sp.classList.remove('lit'); sp.lastChild.textContent = ''; sp.title = words('Retreat: fleet {n}', { n: f.idx + 1 }); sp.setAttribute('aria-label', sp.title); return; }
+      sp.hidden = !there; sp.disabled = wait > 0; sp.classList.toggle('lit', on); const n = wait > 0 ? String(wait) : ''; if (sp.lastChild.textContent !== n) sp.lastChild.textContent = n; sp.title = f.state === 'move' ? words('Speed up fleet {n}', { n: f.idx + 1 }) : words('Send fleet {n} at full speed', { n: f.idx + 1 }); sp.setAttribute('aria-label', sp.title);
     });
     use();
   }
-  function back(id) { const f = game().F(id), r = f && game().retreat(me(), id); if (!r) return; hint(r.ok ? `Fleet ${f.idx + 1} retreats` : r.why, 1800); sent(); side(); }
+  function back(id) { const f = game().F(id), r = f && game().retreat(me(), id); if (!r) return; hint(r.ok ? words('Fleet {n} retreats', { n: f.idx + 1 }) : r.why, 1800); sent(); side(); }
   function speed(id) {   // Phex: "speed buttons to the fleets"
     const g = game(), f = g.F(id), fight = at(open); if (!f || !fight) return;
-    if (f.state === 'move') { const r = g.boost(me(), id); hint(r.ok ? `Fleet ${f.idx + 1} speeds up` : r.why, 1800); }
-    else { const r = g.send(me(), [id], targetOf(fight)); if (r.ok) { hurry(g, fight, [id]); } hint(r.ok ? `Fleet ${f.idx + 1} at full speed to the fight` : r.why, 1800); }
+    if (f.state === 'move') { const r = g.boost(me(), id); hint(r.ok ? words('Fleet {n} speeds up', { n: f.idx + 1 }) : r.why, 1800); }
+    else { const r = g.send(me(), [id], targetOf(fight)); if (r.ok) { hurry(g, fight, [id]); } hint(r.ok ? words('Fleet {n} at full speed to the fight', { n: f.idx + 1 }) : r.why, 1800); }
     sent(); side();
   }
   // what you can use without leaving the fight (Phex: "item activation like fortify has to be available")
@@ -238,13 +238,13 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     const g = game(), my = g.P(me()).team, colour = won?.team != null ? TEAMS[won.team].color : '';
     if (won?.type === 'monsterDown') {
       const down = BOSS[won.kind].down, p = g.P(me());
-      if (prized(won)) { return [`${MONSTERS[won.kind].name}'s treasure!`, `${down}. ${p.treasures > 1 ? `You have ${p.treasures} treasures now` : 'Your first treasure'}`, 'var(--mood-amber)']; }
-      return [`${down}!`, won.who ? `Its treasure goes to ${teamName(won.team)}` : `${won.pts} points for ${won.pid === me() ? 'you' : teamName(won.team)}`, colour];
+      if (prized(won)) { return [words('{name}\'s treasure!', { name: MONSTERS[won.kind].name }), `${down}. ${p.treasures > 1 ? words('You have {treasures} treasures now', { treasures: p.treasures }) : words('Your first treasure')}`, 'var(--mood-amber)']; }
+      return [`${down}!`, won.who ? words('Its treasure goes to {team}', { team: teamName(won.team) }) : (won.pid === me() ? words('{pts} points for you', { pts: won.pts }) : words('{pts} points for {team}', { pts: won.pts, team: teamName(won.team) })), colour];
     }
-    if (won?.team == null) return ['The guns fall silent', open[0] === 'm' ? 'The fleets have left' : 'Nobody holds the field', ''];
+    if (won?.team == null) return [words('The guns fall silent'), open[0] === 'm' ? words('The fleets have left') : words('Nobody holds the field'), ''];
     const ms = was?.ms;
-    if (ms) return ms.team === won.team ? ['The siege is broken!', ms.id === me() ? 'Your station stands' : `${name(ms.id)}'s station stands`, colour] : ['The station falls!', `${ms.id === me() ? 'Your station' : `${name(ms.id)}'s station`} burns, ${teamName(won.team)} wins`, colour];
-    return won.team === my ? ['Victory!', `${teamName(won.team)} holds the field`, colour] : ['Defeat', `${teamName(won.team)} holds the field`, colour];
+    if (ms) return ms.team === won.team ? [words('The siege is broken!'), ms.id === me() ? words('Your station stands') : words('{name}\'s station stands', { name: name(ms.id) }), colour] : [words('The station falls!'), (ms.id === me() ? words('Your station burns, {team} wins', { team: teamName(won.team) }) : words('{name}\'s station burns, {team} wins', { name: name(ms.id), team: teamName(won.team) })), colour];
+    return won.team === my ? [words('Victory!'), words('{team} holds the field', { team: teamName(won.team) }), colour] : [words('Defeat'), words('{team} holds the field', { team: teamName(won.team) }), colour];
   }
   function ended(won) {
     setBare(false);   // how it ended is worth seeing
@@ -263,7 +263,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     if (!stay) { const w = lastWon; lastWon = null; ended(w); return null; }
     quiet = stay; const go = coming(stay).length, e = $('.fp-end');
     if (go) e.hidden = true;
-    else if (e.hidden || !e.dataset.quiet) { setBare(false); line(stay.m ? `${BOSS[stay.m.kind].name} still stands` : stay.ms ? 'The station still stands' : 'They hold the field', 'Send more fleets to fight on'); e.dataset.quiet = '1'; }
+    else if (e.hidden || !e.dataset.quiet) { setBare(false); line(stay.m ? words('{name} still stands', { name: BOSS[stay.m.kind].name }) : stay.ms ? words('The station still stands') : words('They hold the field'), words('Send more fleets to fight on')); e.dataset.quiet = '1'; }
     return stay;
   }
   function goesOn(fight) {   // it goes on: maybe as another battle, at the same place
@@ -283,7 +283,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     for (const l of f3.labels()) { if (list.length >= LABELS) break; if (l.on || l.aim) l.y = Math.max(room, l.y); if (!l.on && !l.aim && (l.y < room || l.y > f3.stage.height - (over ? 140 : 96) || l.x < LABEL_W / 2 || l.x > f3.stage.width - LABEL_W / 2 - ($('.fp-side').childElementCount ? 150 : 0) || list.some((o) => Math.abs(o.x - l.x) < LABEL_W && Math.abs(o.y - l.y) < LABEL_H))) continue; list.push(l); }
     while (el2.length < list.length) names.append(doc.createElement('span'));
     while (el2.length > list.length) names.lastChild.remove();
-    list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? 'You' : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.classList.toggle('aim', l.aim); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
+    list.forEach((l, i) => { const s = el2[i], text = `${l.pid === me() ? words('You') : name(l.pid)} ${l.ships}`; if (s.textContent !== text) s.textContent = text; s.style.color = TEAMS[l.team].color; s.classList.toggle('on', l.on); s.classList.toggle('aim', l.aim); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
   }
   function frame(dt, events = [], gap = 0, eye = null) {   // eye: see fight-3d.js
     rush?.tick(); if (!open) return;

@@ -12,12 +12,13 @@ import { cleanSent, nameOf } from './commander.js';
 import { crestOk } from './wings.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createWindow } from '../../ui/window.js';
+import { t as txt } from '../../ui/text.js';
 
 export function createCommanderCard({ before, onWho = () => {}, doc = document }) {
   const { el, $ } = createWindow({ id: 'cmdCard', before, doc, html: `<div class="cc-top"><b class="cc-name"></b><span class="cc-who"></span><button class="pt-key cc-person" data-ic="friend" title="Friend, block, report" hidden><span>Player</span></button></div>
     <div class="cc-stage"></div><div class="cc-load" hidden><span class="cc-steps">${'<i></i>'.repeat(12)}</span><span class="cc-msg" aria-live="polite"></span></div>
     <div class="cc-gear"></div><button class="pt-key cc-close" data-ic="back" title="Back" aria-label="Back"></button>` });
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Commander');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', txt('Commander'));
   let stage = null, making = null, open = false, asked = 0;
   const step = (k, text) => { if (!open) return; $('.cc-load').hidden = k >= 1; $('.cc-msg').textContent = text; [...el.querySelectorAll('.cc-steps i')].forEach((d, i) => d.classList.toggle('on', i < Math.round(k * 12))); };
   $('.cc-person').addEventListener('click', () => { const b = $('.cc-person'); card.close(); onWho(b.dataset.who, b.dataset.name); });
@@ -31,7 +32,7 @@ export function createCommanderCard({ before, onWho = () => {}, doc = document }
       $('.cc-person').hidden = !id; Object.assign($('.cc-person').dataset, { who: id ?? '', name });
       $('.cc-name').textContent = name; $('.cc-name').style.color = color; $('.cc-who').textContent = c.scheme === 'original' ? who : `${who} · ${SCHEMES[c.scheme].name}`;
       $('.cc-gear').replaceChildren(...c.gear.map((id) => { const s = doc.createElement('span'), w = doc.createElement('span'); w.textContent = GEAR[id].name; s.dataset.gear = id; s.append(w); dotIcon(s, GEAR[id].icon); return s; }));
-      $('.cc-load').classList.remove('bad'); step(0.02, `Getting ${who}…`);
+      $('.cc-load').classList.remove('bad'); step(0.02, txt('Getting {who}…', { who }));
       try {
         making ??= import('../../src/chars/gear/stage.js').then((m) => m.createStage({ host: $('.cc-stage'), onStep: step }));
         try { stage = await making; } catch (e) { making = null; throw e; }
@@ -40,7 +41,7 @@ export function createCommanderCard({ before, onWho = () => {}, doc = document }
       } catch (e) {
         if (!open || mine !== asked) return false;
         card.error = String(e?.message ?? e); $('.cc-load').hidden = false; $('.cc-load').classList.add('bad');
-        $('.cc-msg').textContent = stage?.failed ? 'This phone cannot show them in 3D.' : `Could not load ${who}.`; return false;
+        $('.cc-msg').textContent = stage?.failed ? txt('This phone cannot show them in 3D.') : txt('Could not load {who}.', { who }); return false;
       }
     },
     close() { open = false; asked++; el.hidden = true; stage?.stop(); stage?.free(); },

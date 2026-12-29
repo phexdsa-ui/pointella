@@ -24,7 +24,7 @@ import { structModel, drawStruct } from './struct-art.js';
 import { dotIcons, ti, res } from '../../ui/icons.js';
 import { planOf } from './system-plan.js';
 import { glDots } from './gl-dots.js';
-import { esc, span } from '../../ui/text.js';
+import { esc, span, t as txt } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
@@ -38,21 +38,21 @@ const n1 = (x) => (Math.round(x * 10) / 10).toString();
 
 // what a kind does, in numbers: [icon key, number, its word]; its words only in the sideboard
 export function statsOf(s, g = null) {
-  const K = kOf(s), out = [['health', `${Math.ceil(s.hp)}/${K.hp}`, 'health']];
-  if (K.range) out.push(['range', K.range, 'fire range'], ['damage', `${K.dps}/s`, 'damage a second']);
-  if (K.energy) out.push(['energy', `+${K.energy}/s`, 'energy a second']);
-  if (K.burn) out.push(['gas', `−${K.burn}/s`, 'gas it burns a second']);
-  if (K.near) out.push(['reach', K.near, 'mining reach'], ['dig', `${K.rate}/s`, 'digs a second'], ['store', `${Math.floor(s.store ?? 0)}/${K.store}`, 'in its store']);
-  if (K.jump) out.push(['jump', K.jump, 'energy a jump']);
-  if (K.cmd) out.push(['command', `+${K.cmd}`, 'command']);
-  if (K.log) out.push(['logistics', `+${K.log}`, 'logistics']);
-  if (K.gate || s.kind === 'gateway') out.push(['opens', s.kind === 'gateway' ? 'rift' : 'veil', s.kind === 'gateway' ? 'opens the gravity rift' : 'opens the ion veil']);
-  if (K.make) out.push(['antimatter', `+${K.make}/s`, 'antimatter a second']);
-  if (K.depMax) { const i = Math.min(3, s.lv ?? 1) - 1; out.push(['store', `×${K.depMax[i]}`, 'deposits on its planet hold this much more'], ['dig', `×${K.depFill[i]}`, 'and fill again this much faster']); }
-  if (s.kind === 'dock') out.push(['logistics', 'dock', (s.lv ?? 1) >= 3 ? 'your fleets unload here, get lost ships back, and it is a warp portal' : (s.lv ?? 1) >= 2 ? 'your fleets unload here and get lost ships back' : 'your fleets unload here and mine on']);
-  if (K.power) out.push(['energy', `−${K.power}/s`, s.dark ? 'team energy a second: none left, it is dark' : 'team energy a second']);
-  if (K.fix && !s.built && s.fixAt && g) out.push(['time', span(Math.max(0, s.fixAt - g.T)), 'until repaired']);
-  if (levels(s.kind) > 1) out.push(['upgrade', `${s.lv ?? 1}/${levels(s.kind)}`, s.up ? 'level, the next on its way' : 'level']);   // levels.md
+  const K = kOf(s), out = [['health', `${Math.ceil(s.hp)}/${K.hp}`, txt('health')]];
+  if (K.range) out.push(['range', K.range, txt('fire range')], ['damage', `${K.dps}/s`, txt('damage a second')]);
+  if (K.energy) out.push(['energy', `+${K.energy}/s`, txt('energy a second')]);
+  if (K.burn) out.push(['gas', `−${K.burn}/s`, txt('gas it burns a second')]);
+  if (K.near) out.push(['reach', K.near, txt('mining reach')], ['dig', `${K.rate}/s`, txt('digs a second')], ['store', `${Math.floor(s.store ?? 0)}/${K.store}`, txt('in its store')]);
+  if (K.jump) out.push(['jump', K.jump, txt('energy a jump')]);
+  if (K.cmd) out.push(['command', `+${K.cmd}`, txt('command')]);
+  if (K.log) out.push(['logistics', `+${K.log}`, txt('logistics')]);
+  if (K.gate || s.kind === 'gateway') out.push(['opens', s.kind === 'gateway' ? txt('rift') : txt('veil'), s.kind === 'gateway' ? txt('opens the gravity rift') : txt('opens the ion veil')]);
+  if (K.make) out.push(['antimatter', `+${K.make}/s`, txt('antimatter a second')]);
+  if (K.depMax) { const i = Math.min(3, s.lv ?? 1) - 1; out.push(['store', `×${K.depMax[i]}`, txt('deposits on its planet hold this much more')], ['dig', `×${K.depFill[i]}`, txt('and fill again this much faster')]); }
+  if (s.kind === 'dock') out.push(['logistics', txt('dock'), (s.lv ?? 1) >= 3 ? txt('your fleets unload here, get lost ships back, and it is a warp portal') : (s.lv ?? 1) >= 2 ? txt('your fleets unload here and get lost ships back') : txt('your fleets unload here and mine on')]);
+  if (K.power) out.push(['energy', `−${K.power}/s`, s.dark ? txt('team energy a second: none left, it is dark') : txt('team energy a second')]);
+  if (K.fix && !s.built && s.fixAt && g) out.push(['time', span(Math.max(0, s.fixAt - g.T)), txt('until repaired')]);
+  if (levels(s.kind) > 1) out.push(['upgrade', `${s.lv ?? 1}/${levels(s.kind)}`, s.up ? txt('level, the next on its way') : txt('level')]);   // levels.md
   return out;
 }
 
@@ -114,11 +114,11 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   function healthDots(s) {
     const K = kOf(s), f = s.hp / K.hp, hit = isHit(s);
     const col = !s.built ? C['ink-muted'] : s.rep > 0 ? C['mood-lilac'] : hit ? C['mood-rose'] : f < 0.5 ? C['mood-amber'] : C['mood-mint'];
-    return `<i class="bv-hp${hit ? ' hit' : ''}" style="--c:${col};--f:${Math.max(0.08, f).toFixed(2)}" title="${Math.ceil(s.hp)} of ${K.hp}"></i>`;
+    return `<i class="bv-hp${hit ? ' hit' : ''}" style="--c:${col};--f:${Math.max(0.08, f).toFixed(2)}" title="${txt('{n} of {max}', { n: Math.ceil(s.hp), max: K.hp })}"></i>`;
   }
   function fill() {
     const G = g(), p = G.P(ME()), all = teamOf(), mine = all.filter(isMine), gal = galaxy(), row = data?.systems?.find((r) => r.sys === at);
-    $('.bv-name').textContent = far() ? gal?.systems[at]?.name ?? '' : sysName() || 'Chill world';
+    $('.bv-name').textContent = far() ? gal?.systems[at]?.name ?? '' : sysName() || txt('Chill world');
     put($('.bv-home'), (far() ? gal?.homes?.[p.team] === at : isHome()) ? ti('home') : '');
     const people = far() ? row?.people ?? 0 : G.players.filter((q) => q.team === p.team && !q.bot && !q.away).length;
     $('.bv-bar').disabled = !online(); $('.bv-more').hidden = !online(); $('.bv-far').hidden = !far();
@@ -127,7 +127,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     tm.querySelector('b').textContent = mine.length; tt.querySelector('b').textContent = all.length;
     for (const b of [tm, tt]) { const on = b.dataset.who === who; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     const shown = who === 'mine' ? mine : all, energy = shown.filter((s) => s.built).reduce((n, s) => n + (kOf(s).energy ?? 0), 0);
-    put($('.bv-sum'), `<span title="Built here">${ti('count')}${shown.length}</span>${energy ? res('energy', `+${n1(energy)}/s`) : ''}`);
+    put($('.bv-sum'), `<span title="${txt('Built here')}">${ti('count')}${shown.length}</span>${energy ? res('energy', `+${n1(energy)}/s`) : ''}`);
     const ks = kinds(shown), now = ks.map((k) => `${k}:${shown.filter((s) => s.kind === k).length}`).join() + who + at;
     $('.bv-none').hidden = shown.length > 0;
     if (now !== sig) {
@@ -197,7 +197,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     put($('.bv-oname'), `${ti(`st-${s.kind}`)}<span>${esc(K.name)}</span>`);
     $('.bv-of').textContent = shown.length > 1 ? `${i + 1}/${shown.length}` : '';
     $('.bv-prev').hidden = $('.bv-next').hidden = shown.length < 2;
-    put($('.bv-stats'), statsOf(s, { T: nowT() }).map(([ic, v, w]) => `<span title="${esc(w)}">${ti(ic)}<b>${esc(v)}</b></span>`).join('') + (s.built ? '' : `<span title="On its way: a convoy brings what it costs">${ti('wait')}</span>`) + `<span class="bv-hps">${healthDots(s)}</span>`);
+    put($('.bv-stats'), statsOf(s, { T: nowT() }).map(([ic, v, w]) => `<span title="${esc(w)}">${ti(ic)}<b>${esc(v)}</b></span>`).join('') + (s.built ? '' : `<span title="${txt('On its way: a convoy brings what it costs')}">${ti('wait')}</span>`) + `<span class="bv-hps">${healthDots(s)}</span>`);
     keys(s);
     side();
   }
@@ -229,27 +229,27 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     const G = g(), s = byId(one); if (!s) return;
     const K = kOf(s), by = far() ? null : G.P(s.owner), team = TEAMS[s.team ?? G.P(ME()).team]?.color;
     put(b, `<h3>${ti(`st-${s.kind}`)}${esc(K.name)}</h3><p>${esc(K.about)}.</p>
-      <p class="bv-by">${ti('build')}<b style="color:${team}">${isMine(s) ? 'You' : esc(by?.name ?? 'a teammate')}</b>${s.built ? '' : ` · ${ti('wait')}on its way`}</p>
+      <p class="bv-by">${ti('build')}<b style="color:${team}">${isMine(s) ? txt('You') : esc(by?.name ?? txt('a teammate'))}</b>${s.built ? '' : ` · ${ti('wait')}${txt('on its way')}`}</p>
       <ul>${statsOf(s, { T: nowT() }).map(([ic, v, w]) => `<li>${ti(ic)}<b>${esc(v)}</b> ${esc(w)}</li>`).join('')}</ul>
-      <p class="bv-cost">${ti('ore')}${(s.lv ?? 1) > 1 ? 'paid' : 'cost'} ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, n, true)).join(' ')}</p>
-      ${far() ? `<p>${ti('watch')}<b>Watch</b>: its system live, you stay where you are.</p><p>${ti('jump')}<b>Jump there</b>: to repair, defend or take it down, be in its system.</p>` : `<p>${ti('map')}<b>Show on map</b>: the camera on it.</p>
-      <p>${ti('repair')}<b>Repair</b>: it mends in ${REPAIR.s} s; you pay by the damage, up to half its cost${s.built && s.hp < K.hp - 0.5 ? `: now ${Object.entries(repairCost(s)).map(([k, n]) => res(k, n, true)).join(' ')}` : ''}.</p>
-      <p>${ti('defend')}<b>Defend</b>: your fleets at home fly to it.</p>
+      <p class="bv-cost">${ti('ore')}${(s.lv ?? 1) > 1 ? txt('paid') : txt('cost')} ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, n, true)).join(' ')}</p>
+      ${far() ? `<p>${ti('watch')}${txt('<b>Watch</b>: its system live, you stay where you are.')}</p><p>${ti('jump')}${txt('<b>Jump there</b>: to repair, defend or take it down, be in its system.')}</p>` : `<p>${ti('map')}${txt('<b>Show on map</b>: the camera on it.')}</p>
+      <p>${ti('repair')}${txt('<b>Repair</b>: it mends in {s} s; you pay by the damage, up to half its cost', { s: REPAIR.s })}${s.built && s.hp < K.hp - 0.5 ? txt(': now {list}', { list: Object.entries(repairCost(s)).map(([k, n]) => res(k, n, true)).join(' ') }) : ''}.</p>
+      <p>${ti('defend')}${txt('<b>Defend</b>: your fleets at home fly to it.')}</p>
       ${upText(s)}
-      ${isMine(s) && !K.ruin ? `<p>${ti('takedown')}<b>Take down</b> (tap twice): it goes, half of what was paid back: ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, Math.floor(n * REPAIR.back), true)).join(' ')}.</p>` : ''}`}
-      ${s.since != null ? `<p>${ti('time')}built ${span(Math.max(60, nowT() - s.since))} ago</p>` : ''}`);
+      ${isMine(s) && !K.ruin ? `<p>${ti('takedown')}${txt('<b>Take down</b> (tap twice): it goes, half of what was paid back:')} ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, Math.floor(n * REPAIR.back), true)).join(' ')}.</p>` : ''}`}
+      ${s.since != null ? `<p>${ti('time')}${txt('built {time} ago', { time: span(Math.max(60, nowT() - s.since)) })}</p>` : ''}`);
   }
   // the sideboard's words on the next level: what it costs and what it adds
   function upText(s) {
     const n = levels(s.kind), lv = s.lv ?? 1;
     if (n < 2) return '';
-    if (s.up) return `<p>${ti('upgrade')}<b>Level ${s.up}</b> is on its way: a convoy brings it, it keeps working meanwhile.</p>`;
-    if (lv >= n) return `<p>${ti('upgrade')}<b>Top level</b> (${lv} of ${n}).</p>`;
+    if (s.up) return `<p>${ti('upgrade')}${txt('<b>Level {n}</b> is on its way: a convoy brings it, it keeps working meanwhile.', { n: s.up })}</p>`;
+    if (lv >= n) return `<p>${ti('upgrade')}${txt('<b>Top level</b> ({n} of {max}).', { n: lv, max: n })}</p>`;
     const a = kOf(s), b = statOf(s.kind, lv + 1), more = [];
     const n2 = (x) => String(Math.round(x * 100) / 100);
-    for (const [k, ic, w, f] of [['hp', 'health', 'health', (x) => x], ['energy', 'energy', 'energy a second', n2], ['dps', 'damage', 'damage a second', n2], ['range', 'range', 'fire range', (x) => x], ['rate', 'dig', 'digs a second', n2], ['store', 'store', 'store', (x) => x], ['jump', 'jump', 'energy a jump', (x) => x], ['cmd', 'command', 'command', (x) => x], ['log', 'logistics', 'logistics', (x) => x]])
+    for (const [k, ic, w, f] of [['hp', 'health', txt('health'), (x) => x], ['energy', 'energy', txt('energy a second'), n2], ['dps', 'damage', txt('damage a second'), n2], ['range', 'range', txt('fire range'), (x) => x], ['rate', 'dig', txt('digs a second'), n2], ['store', 'store', txt('store'), (x) => x], ['jump', 'jump', txt('energy a jump'), (x) => x], ['cmd', 'command', txt('command'), (x) => x], ['log', 'logistics', txt('logistics'), (x) => x]])
       if (a[k] != null && b[k] !== a[k]) more.push(`${ti(ic)}<b>${f(a[k])} → ${f(b[k])}</b> ${w}`);
-    return `<p>${ti('upgrade')}<b>Upgrade</b> to level ${lv + 1}: ${Object.entries(upCost(s.kind, lv)).map(([k, v]) => res(k, v, true)).join(' ')}, a convoy brings it, it keeps working meanwhile.</p><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul>`;
+    return `<p>${ti('upgrade')}${txt('<b>Upgrade</b> to level {n}: {cost}, a convoy brings it, it keeps working meanwhile.', { n: lv + 1, cost: Object.entries(upCost(s.kind, lv)).map(([k, v]) => res(k, v, true)).join(' ') })}</p><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul>`;
   }
   function step(d) { const shown = mineOf(); if (shown.length < 2) return; const i = shown.findIndex((q) => q.id === one); show(shown[(i + d + shown.length) % shown.length].id); }
   let gdArt, artCtx = null;
@@ -288,7 +288,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
       const s = gal?.systems[r.sys], zc = { rim: C['mood-mint'], outer: C['mood-sky'], wild: C['mood-amber'], inner: C['mood-rose'], core: C['mood-lilac'] }[s?.zone] ?? C.dot;
       return `<button class="bv-sys${r.sys === at || (at == null && r.sys === hereId) ? ' on' : ''}" data-sys="${r.sys}" title="${esc(s?.name ?? '')}">
         <i class="bv-star" style="--c:${zc}"></i><b class="bv-sname">${esc(s?.name ?? `#${r.sys}`)}</b>${r.sys === hereId ? ti('me') : ''}${gal?.homes?.[p.team] === r.sys ? ti('home') : ''}
-        <span class="bv-snum">${r.hit ? `<span class="bv-alert" title="Under attack">${ti('alert')}${r.hit}</span>` : ''}${r.hurt ? `<span title="Hurt">${ti('repair')}${r.hurt}</span>` : ''}${r.people ? `<span title="Your team there">${ti('people')}${r.people}</span>` : ''}<span title="Built there">${ti('count')}${r.n}</span>${r.mine ? `<span title="Yours">${ti('mine')}${r.mine}</span>` : ''}</span></button>`;
+        <span class="bv-snum">${r.hit ? `<span class="bv-alert" title="${txt('Under attack')}">${ti('alert')}${r.hit}</span>` : ''}${r.hurt ? `<span title="${txt('Hurt')}">${ti('repair')}${r.hurt}</span>` : ''}${r.people ? `<span title="${txt('Your team there')}">${ti('people')}${r.people}</span>` : ''}<span title="${txt('Built there')}">${ti('count')}${r.n}</span>${r.mine ? `<span title="${txt('Yours')}">${ti('mine')}${r.mine}</span>` : ''}</span></button>`;
     }).join(''));
   }
 

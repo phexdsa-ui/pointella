@@ -11,6 +11,7 @@
 import { insets } from './hud.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { KEEP_NAME, longText } from './places.js';
+import { t as txt } from '../../ui/text.js';
 
 const GAP = 26, OUT = 60;   // px: from the spot to the card; how far off the screen the spot may be
 
@@ -28,7 +29,7 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
   function paint() {
     $('.pl-name').textContent = textOf(spot);
     const on = kept.has(spot); keep.classList.toggle('on', on); keep.setAttribute('aria-pressed', String(on));
-    keep.title = on ? 'Kept: tap to forget it' : 'Keep this place'; keep.setAttribute('aria-label', keep.title);
+    keep.title = on ? txt('Kept: tap to forget it') : txt('Keep this place'); keep.setAttribute('aria-label', keep.title);
     $('[data-do="list"]').disabled = !kept.list.length;
     if (!kept.list.length) showList(false);
     list.replaceChildren(...kept.list.map(row));
@@ -36,12 +37,12 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
   function row(p) {
     const r = doc.createElement('div'), name = doc.createElement('input'), go = doc.createElement('button'), off = doc.createElement('button');
     r.className = 'pl-row';
-    name.maxLength = KEEP_NAME; name.value = p.name; name.placeholder = 'Name it'; name.setAttribute('aria-label', `Name of ${textOf(p)}`); name.autocomplete = 'off'; name.enterKeyHint = 'done';
+    name.maxLength = KEEP_NAME; name.value = p.name; name.placeholder = txt('Name it'); name.setAttribute('aria-label', txt('Name of {place}', { place: textOf(p) })); name.autocomplete = 'off'; name.enterKeyHint = 'done';
     name.addEventListener('change', () => kept.name(p, name.value));
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
-    go.className = 'pt-key pl-go'; go.title = 'Go there'; const at = doc.createElement('span'); at.textContent = textOf(p); go.append(at); dotIcon(go, 'target');
+    go.className = 'pt-key pl-go'; go.title = txt('Go there'); const at = doc.createElement('span'); at.textContent = textOf(p); go.append(at); dotIcon(go, 'target');
     go.addEventListener('click', () => onGo(p));
-    off.className = 'pt-key pl-off'; off.title = 'Forget it'; off.setAttribute('aria-label', off.title); dotIcon(off, 'close');
+    off.className = 'pt-key pl-off'; off.title = txt('Forget it'); off.setAttribute('aria-label', off.title); dotIcon(off, 'close');
     off.addEventListener('click', () => { kept.drop(p); paint(); place(); });
     r.append(name, go, off); return r;
   }

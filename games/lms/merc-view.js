@@ -15,7 +15,7 @@ import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost } from './mercs.js';
 import { dotIcons, res } from '../../ui/icons.js';
 import { drawMothership } from './looks.js';
 import { shipArt } from './ship-art.js';
-import { left as leftText } from '../../ui/text.js';
+import { left as leftText, t as txt, inLang } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
 
 export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
@@ -67,7 +67,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
       $('.mc-cap').replaceChildren(...list.map((c, i) => {
         const b = doc.createElement('button'), had = mine.has(c.name);
         b.className = `mc-card${i === pick.cap ? ' on' : ''}${had ? ' had' : ''}`; b.dataset.cap = String(i);
-        b.title = had ? `${c.name}: already yours` : `${c.name}: pick this captain`; b.setAttribute('aria-label', b.title);
+        b.title = had ? txt('{name}: already yours', { name: c.name }) : txt('{name}: pick this captain', { name: c.name }); b.setAttribute('aria-label', b.title);
         const cv = doc.createElement('canvas'); cv.width = 112; cv.height = 60; b.append(cv);
         const nm = doc.createElement('span'); nm.textContent = c.name; b.append(nm);
         const x = cv.getContext('2d'); drawMothership(x, 56, 30, 20, 1.3 + i, colour(), { look: c.look });
@@ -77,30 +77,30 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
     }
     $('.mc-ranks').replaceChildren(...RANK_IDS.map((r) => {
       const rk = MERC.ranks[r], locked = rk.wing > lv;
-      return chip(`${rk.name}${rk.wing ? ` <i class="ti" data-ic="wing"></i>lv ${rk.wing}` : ''}`, pick.rank === r, () => { if (locked) { why(`An Ace needs your Wing at level ${rk.wing}`); return; } pick.rank = r; why(''); draw(true); }, locked ? `${rk.name}: needs your Wing at level ${rk.wing}` : rk.name);
+      return chip(`${rk.name}${rk.wing ? ` <i class="ti" data-ic="wing"></i>${txt('lv {n}', { n: rk.wing })}` : ''}`, pick.rank === r, () => { if (locked) { why(txt('An Ace needs your Wing at level {wing}', { wing: rk.wing })); return; } pick.rank = r; why(''); draw(true); }, locked ? txt('{name}: needs your Wing at level {wing}', { name: rk.name, wing: rk.wing }) : rk.name);
     }));
     if (MERC.ranks[pick.rank].wing > lv) pick.rank = 'veteran';
-    $('.mc-hours').replaceChildren(...Object.keys(MERC.hours).map((h) => chip(`${h} h`, pick.hours === +h, () => { pick.hours = +h; why(''); draw(true); }, `${h} hours of play time`)));
+    $('.mc-hours').replaceChildren(...Object.keys(MERC.hours).map((h) => chip(`${h} h`, pick.hours === +h, () => { pick.hours = +h; why(''); draw(true); }, txt('{h} hours of play time', { h }))));
     const cost = rentCost(pick.rank, pick.hours), me0 = G.P(pid()), short = Object.entries(cost).find(([k, n]) => (me0[k] ?? 0) < n);
     $('.mc-price').innerHTML = Object.entries(cost).map(([k, n]) => res(k, n)).join(' ');
     const c = list[pick.cap], full = (G.merc.crews[pid()] ?? []).length >= MERC.crews, had = c && mine.has(c.name);
     const rent = $('.mc-rent');
-    rent.textContent = c ? `Rent ${c.name} · ${pick.hours} h` : 'Rent';
+    rent.textContent = c ? txt('Rent {name} · {hours} h', { name: c.name, hours: pick.hours }) : txt('Rent');
     rent.disabled = !c || full || had || !!short;
-    rent.title = full ? `${MERC.crews} crews at most` : had ? `${c.name} is already yours` : short ? `Needs ${short[1]} ${short[0]}` : rent.textContent;
+    rent.title = full ? txt('{crews} crews at most', { crews: MERC.crews }) : had ? txt('{name} is already yours', { name: c.name }) : short ? txt('Needs {short} {short2}', { short: short[1], short2: txt(short[0]) }) : rent.textContent;
   }
   $('.mc-rent').addEventListener('click', () => {
     const c = roster()[pick.cap]; if (!c) return;
     const r = g().rentMerc(pid(), { name: c.name, look: c.look, rank: pick.rank, hours: pick.hours, wingLevel: wingLevel() });
-    if (!r.ok) { why(r.why); return; }
-    hint(`${c.name} is yours: call it from the Mine tab or your merc disc`, 2600); show('mine');
+    if (!r.ok) { why(inLang(r.why)); return; }
+    hint(txt('{name} is yours: call it from the Mine tab or your merc disc', { name: c.name }), 2600); show('mine');
   });
   let shown = '';
   function call(c, mission) {
     const t = targetFor(mission);
-    if (t.why) { why(t.why); return; }
+    if (t.why) { why(inLang(t.why)); return; }
     const r = g().callMerc(pid(), c.id, mission, t.target);
-    if (!r.ok) { why(r.why); return; }
+    if (!r.ok) { why(inLang(r.why)); return; }
     why(''); hint(`${c.name}: ${MISSION_NAMES[mission]}`, 1800); draw(true);
   }
   function draw(force = false) {
@@ -126,26 +126,26 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
       row.className = `mc-row ${st}`; row.dataset.crew = String(c.id);
       const rk = MERC.ranks[c.rank];
       row.innerHTML = `<span class="mc-chev">${'<i></i>'.repeat(rk.chev)}</span><span class="nm"></span>
-        <span class="mc-left" title="Rent left (play time)"><i class="ti" data-ic="time"></i>${leftText(c.left)}</span>
+        <span class="mc-left" title="${txt('Rent left (play time)')}"><i class="ti" data-ic="time"></i>${leftText(c.left)}</span>
         <span class="mc-st"></span><span class="mc-keys"></span>`;
       row.querySelector('.nm').textContent = `${c.name} · ${rk.name}`;
       const stEl = row.querySelector('.mc-st'), keys = row.querySelector('.mc-keys');
       if (st === 'mission') {
         stEl.innerHTML = `<i class="ti" data-ic="${MISSION_ICON[c.mission.kind]}"></i>${MISSION_NAMES[c.mission.kind]}`;
-        keys.append(key('home', `Send ${c.name} home`, () => { const r = G.mercHome(pid(), c.id); why(r.ok ? '' : r.why); draw(true); }, 'mc-home'));
+        keys.append(key('home', txt('Send {name} home', { name: c.name }), () => { const r = G.mercHome(pid(), c.id); why(r.ok ? '' : r.why); draw(true); }, 'mc-home'));
       } else if (st === 'break') {
-        stEl.innerHTML = `<i class="ti" data-ic="wait"></i>back in ${leftText(c.breakUntil - G.T)}`;
+        stEl.innerHTML = `<i class="ti" data-ic="wait"></i>${txt('back in {time}', { time: leftText(c.breakUntil - G.T) })}`;
         stEl.classList.add('wait');
       } else {
-        stEl.textContent = 'Ready';
+        stEl.textContent = txt('Ready');
         for (const m of MISSIONS) {
-          const b = key(MISSION_ICON[m], `${MISSION_NAMES[m]}: call ${c.name}`, () => call(c, m), `mc-m mc-${m}`);
+          const b = key(MISSION_ICON[m], txt('{mission}: call {name}', { mission: MISSION_NAMES[m], name: c.name }), () => call(c, m), `mc-m mc-${m}`);
           const t = targetFor(m); if (t.why) { b.classList.add('off'); b.title = `${MISSION_NAMES[m]}: ${t.why}`; }
           keys.append(b);
         }
       }
-      keys.append(key('close', armed === c.id ? `Tap again to let ${c.name} go` : `Let ${c.name} go: half the unused rent back`, () => {
-        if (armed !== c.id) { armed = c.id; why(`Tap again to let ${c.name} go`); draw(true); return; }
+      keys.append(key('close', armed === c.id ? txt('Tap again to let {name} go', { name: c.name }) : txt('Let {name} go: half the unused rent back', { name: c.name }), () => {
+        if (armed !== c.id) { armed = c.id; why(txt('Tap again to let {name} go', { name: c.name })); draw(true); return; }
         armed = null; const r = G.dismissMerc(pid(), c.id); why(r.ok ? '' : r.why); draw(true);
       }, `danger mc-dismiss${armed === c.id ? ' on' : ''}`));
       return row;

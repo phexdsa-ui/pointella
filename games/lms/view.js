@@ -41,6 +41,7 @@ import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
 import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
 import { fightsOf, sidesOf } from './fights.js';
 import { xyText } from './places.js';
+import { t as txt, inLang } from '../../ui/text.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -267,7 +268,7 @@ export function createView(canvas, g, opts = {}) {
       drawAerie(ctx, g, { S, z: P.z, t: T, W, H });
       const [ax, ay] = S(g.station.x, g.station.y), ar = g.station.r * P.z;
       ctx.font = `400 ${Math.max(10, Math.min(16, ar * 0.12))}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = C['mood-sky'];
-      ctx.fillText('MERC DOCK', ax + ar * 0.55, ay + ar * 0.45);
+      ctx.fillText(txt('MERC DOCK'), ax + ar * 0.55, ay + ar * 0.45);
     }
     // no-teleport rings round the bonuses
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
@@ -394,7 +395,7 @@ export function createView(canvas, g, opts = {}) {
           if (r >= 8 && BOSS[m.kind]) {
             ctx.font = `400 ${Math.max(10, Math.min(18, r * 0.3))}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = m.rage ? C.bad : C.ink;
-            ctx.fillText(m.rage ? `${BOSS[m.kind].name} · RAGE` : BOSS[m.kind].name, sx, sy - r * 2.8);
+            ctx.fillText(m.rage ? txt('{name} · RAGE', { name: BOSS[m.kind].name }) : BOSS[m.kind].name, sx, sy - r * 2.8);
           }
         }
       }
@@ -439,7 +440,7 @@ export function createView(canvas, g, opts = {}) {
         for (const id of t.fids) { const f = g.F(id); if (f && f.state !== 'home') dottedLine(f.x, f.y, t.x, t.y, BLUE, { step: 18, size: 1.3, a: 0.45, off: (T * 2) % 1 }); }
         dottedLine(p.x, p.y, t.x, t.y, BLUE, { step: 14, size: 1.6, a: 0.6, off: (T * 2) % 1 });
         ctx.font = `400 ${Math.max(11, r * 0.4)}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-        ctx.fillStyle = C.ink; ctx.fillText(`${Math.max(0, t.at - g.T).toFixed(1)} s · tap to stop`, sx, sy - r * 2.5);
+        ctx.fillStyle = C.ink; ctx.fillText(txt('{n} s · tap to stop', { n: Math.max(0, t.at - g.T).toFixed(1) }), sx, sy - r * 2.5);
       }
       // the old spot: the mothership charging, a swirl round it
       dottedCircle(p.x, p.y, 62 * (1.1 + 0.3 * Math.sin(T * 8)), col, { step: 9, size: 1.4, spin: T * 4, a: 0.3 + 0.5 * k });
@@ -496,7 +497,7 @@ export function createView(canvas, g, opts = {}) {
       ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
       const tag = p.id === me ? '' : view.tagOf?.(p.id);   // a Wing's tag before the name (docs/lms/wings.md)
       const owner = crew ? g.P(p.merc.owner) : null;
-      ctx.fillText(p.id === me ? 'You' : crew ? `${p.name} · ${owner.id === me ? 'your crew' : `${owner.name}'s crew`}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + (p.id === me ? shipMarkR(P.z) + 7 : r * 1.6 + 2));
+      ctx.fillText(p.id === me ? txt('You') : crew ? `${p.name} · ${owner.id === me ? txt('your crew') : txt('{name}\'s crew', { name: owner.name })}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + (p.id === me ? shipMarkR(P.z) + 7 : r * 1.6 + 2));
       // the commander someone shows (docs/gear.md): a small picture under their name, close enough to read it; ui.js opens it large on a tap
       const face = p.id !== me && !p.bot && r >= FACE_R ? view.faceOf?.(p.id) : null;
       if (face) {
@@ -726,7 +727,7 @@ export function createView(canvas, g, opts = {}) {
         if (m.kind === 'loot') for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, d = 20 + u * 90; ctx.fillStyle = alpha(m.color, 1 - u); ctx.beginPath(); dotPath(sx + Math.cos(a) * d, sy + Math.sin(a) * d - u * 30, 2.2); ctx.fill(); }
         ctx.fillStyle = alpha(m.color, 1 - u * u);
         ctx.font = `400 ${m.kind === 'loot' ? 22 : 13}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(m.kind === 'loot' ? (m.pts ? `+${m.pts}` : 'Treasure!') : `+${m.n} back`, sx, sy - 30 - u * 40);
+        ctx.fillText(m.kind === 'loot' ? (m.pts ? `+${m.pts}` : txt('Treasure!')) : txt('+{n} back', { n: m.n }), sx, sy - 30 - u * 40);
         continue;
       }
       if (m.kind === 'pop') {
@@ -808,7 +809,7 @@ export function createView(canvas, g, opts = {}) {
       ctx.fillStyle = alpha(col, 0.9); ctx.beginPath();
       for (let k = -3; k <= 3; k++) { dotPath(sx + k * 5, sy + k * 5, 2); dotPath(sx + k * 5, sy - k * 5, 2); }
       ctx.fill();
-      ctx.fillStyle = C.ink; ctx.fillText(v.why, sx, sy - Math.max(30, 70 * P.z));
+      ctx.fillStyle = C.ink; ctx.fillText(inLang(v.why), sx, sy - Math.max(30, 70 * P.z));
       return;
     }
     const [sx, sy] = S(v.x, v.y);

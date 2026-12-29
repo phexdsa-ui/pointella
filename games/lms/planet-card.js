@@ -15,7 +15,7 @@ import { MONSTERS, TEAMS } from './rules.js';
 import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
 import { dotIcons, ti, res } from '../../ui/icons.js';
 import { xyText } from './places.js';
-import { clock, esc } from '../../ui/text.js';
+import { clock, esc, t as txt, translate } from '../../ui/text.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the body colours of the map (looks), for the card's orb
@@ -74,6 +74,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     <div class="pc-deps"></div>
     <div class="pc-ups"></div>
     <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button><button class="pt-key main pc-act" data-act="network" data-ic="build" title="Build a suppression network: the team bank pays; its convoy must land before the guard wakes" aria-label="Build network"><span></span></button></div>`;
+  translate(el);
   before.parentNode.insertBefore(el, before);
   dotIcons(el);
   const $ = (s) => el.querySelector(s), g = () => game(), ME = () => me();
@@ -86,22 +87,22 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     $('.pc-name').textContent = c.name;
     const at = g().sys.at(k); $('.pc-at').textContent = xyText(at.x, at.y);   // it goes round the sun: where it is now
     put($('.pc-kind'), ti('planet'));
-    $('.pc-kind').title = c.kind === 'moon' ? 'Moon' : 'Planet';
+    $('.pc-kind').title = c.kind === 'moon' ? txt('Moon') : txt('Planet');
     const gd = c.guard;
-    put($('.pc-guard'), !gd ? `<span class="pc-free" title="No guard">${ti('monster')}${ti('ok')}</span>`
-      : gd.alive ? `<span title="${esc(gd.name)} guards it">${ti('monster')}<b>${esc(gd.name)}</b></span><i class="pc-hp" style="--f:${Math.max(0.06, gd.f).toFixed(2)}" title="${Math.round(gd.f * 100)}% health"></i>`
-        : `<span title="${esc(gd.name)} is beaten">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="Back in">${ti('time')}<b>${clock(gd.back)}</b></span>`);
-    put($('.pc-deps'), c.deps.length ? c.deps.map((d) => `<span class="pc-dep" title="${d.kind}: ${d.amt} of ${d.max}">${res(d.kind, `${d.amt}/${d.max}`)}</span>`).join('') : `<span class="pc-none" title="Nothing to mine">${ti('dig')}0</span>`);
+    put($('.pc-guard'), !gd ? `<span class="pc-free" title="${txt('No guard')}">${ti('monster')}${ti('ok')}</span>`
+      : gd.alive ? `<span title="${esc(txt('{name} guards it', { name: gd.name }))}">${ti('monster')}<b>${esc(gd.name)}</b></span><i class="pc-hp" style="--f:${Math.max(0.06, gd.f).toFixed(2)}" title="${Math.round(gd.f * 100)}% ${txt('health')}"></i>`
+        : `<span title="${esc(txt('{name} is beaten', { name: gd.name }))}">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="${txt('Back in')}">${ti('time')}<b>${clock(gd.back)}</b></span>`);
+    put($('.pc-deps'), c.deps.length ? c.deps.map((d) => `<span class="pc-dep" title="${txt('{what}: {n} of {max}', { what: txt(d.kind), n: d.amt, max: d.max })}">${res(d.kind, `${d.amt}/${d.max}`)}</span>`).join('') : `<span class="pc-none" title="${txt('Nothing to mine')}">${ti('dig')}0</span>`);
     const nt = c.net, tc = nt ? TEAMS[nt.team]?.color ?? C.dot : null;
-    put($('.pc-held'), !nt ? '' : `<span class="pc-net${nt.dark ? ' dark' : ''}" title="${nt.built ? `Held by ${c.mine ? 'your team' : 'another team'}: its suppression network${nt.dark ? ' has no power' : ''}` : 'A suppression network on its way'}">${ti(c.mine ? 'team' : 'danger')}<i class="pc-team" style="--c:${tc}"></i>${nt.built ? `${ti('health')}<b>${Math.ceil(nt.hp)}/${nt.max}</b>${nt.dark ? ti('alert') : res('energy', `−${STRUCT.network.power}/s`)}` : ti('wait')}</span>`);
+    put($('.pc-held'), !nt ? '' : `<span class="pc-net${nt.dark ? ' dark' : ''}" title="${nt.built ? (c.mine ? (nt.dark ? txt('Held by your team: its suppression network has no power') : txt('Held by your team: its suppression network')) : (nt.dark ? txt('Held by another team: its suppression network has no power') : txt('Held by another team: its suppression network'))) : txt('A suppression network on its way')}">${ti(c.mine ? 'team' : 'danger')}<i class="pc-team" style="--c:${tc}"></i>${nt.built ? `${ti('health')}<b>${Math.ceil(nt.hp)}/${nt.max}</b>${nt.dark ? ti('alert') : res('energy', `−${STRUCT.network.power}/s`)}` : ti('wait')}</span>`);
     $('.pc-held').hidden = !nt;
     const UPI = { rig: 'dig', dock: 'logistics', grid: 'defend' };
-    put($('.pc-ups'), c.ups.map((u) => `<button class="pt-key pc-up${u.wait ? ' busy' : ''}" data-kind="${u.kind}" data-ic="${UPI[u.kind]}" ${u.wait || u.top || u.short.length ? 'disabled' : ''} title="${esc(STRUCT[u.kind].name)}: ${esc(STRUCT[u.kind].about)}${u.short.length ? ` (the team bank needs more ${u.short.join(', ')})` : ''}" aria-label="${esc(STRUCT[u.kind].name)}"><b>${u.lv ? `${u.lv}/3` : '+'}</b><span>${u.wait ? ti('wait') : u.cost ? Object.entries(u.cost).slice(0, 2).map(([r, n]) => res(r, n)).join('') : ti('ok')}</span></button>`).join(''));
+    put($('.pc-ups'), c.ups.map((u) => `<button class="pt-key pc-up${u.wait ? ' busy' : ''}" data-kind="${u.kind}" data-ic="${UPI[u.kind]}" ${u.wait || u.top || u.short.length ? 'disabled' : ''} title="${esc(STRUCT[u.kind].name)}: ${esc(STRUCT[u.kind].about)}${u.short.length ? txt(' (the team bank needs more {list})', { list: u.short.map((x) => txt(x)).join(', ') }) : ''}" aria-label="${esc(STRUCT[u.kind].name)}"><b>${u.lv ? `${u.lv}/3` : '+'}</b><span>${u.wait ? ti('wait') : u.cost ? Object.entries(u.cost).slice(0, 2).map(([r, n]) => res(r, n)).join('') : ti('ok')}</span></button>`).join(''));
     $('.pc-ups').hidden = !c.ups.length;
     const [fight, mine, netk] = el.querySelectorAll('.pc-act');
     netk.hidden = !c.canNet;
     put(netk.querySelector('span'), Object.entries(STRUCT.network.cost).slice(0, 2).map(([r, n]) => res(r, n)).join(''));
-    netk.disabled = c.short.length > 0; netk.title = c.short.length ? `Build network: the team bank needs more ${c.short.join(', ')}` : 'Build a suppression network: the team bank pays; its convoy must land before the guard wakes';
+    netk.disabled = c.short.length > 0; netk.title = c.short.length ? txt('Build network: the team bank needs more {list}', { list: c.short.map((x) => txt(x)).join(', ') }) : txt('Build a suppression network: the team bank pays; its convoy must land before the guard wakes');
     fight.hidden = !gd?.alive;
     put(fight.querySelector('span'), `${c.home}`); fight.disabled = !c.home;
     mine.hidden = !c.deps.some((d) => d.amt > 0);

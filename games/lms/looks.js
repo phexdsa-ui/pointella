@@ -24,10 +24,11 @@ import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from '../../ui/icons.js';
 import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 import { dotP, fib, glow, H, hex, mix, rgba, TAU } from '../../src/core/paint2d.js';
+import { t as txt } from '../../ui/text.js';
 
 const C = BRAND.color;
 export const TEAM_LOOKS = Object.freeze(['bloom', 'mimic', 'clockwork', 'poison']);
-export const LOOK_NAMES = Object.freeze({ bloom: 'Bloom', mimic: 'Mimic', clockwork: 'Clockwork', poison: 'Poison cloud', frost: 'Frost', ember: 'Ember' });
+export const LOOK_NAMES = Object.freeze({ bloom: txt('Bloom'), mimic: txt('Mimic'), clockwork: txt('Clockwork'), poison: txt('Poison cloud'), frost: txt('Frost'), ember: txt('Ember') });
 
 const NIGHT = hex(C['night-900']), WHITE = [255, 255, 255];
 const L = (() => { const v = [-0.55, -0.6, 0.58], l = Math.hypot(...v); return v.map((x) => x / l); })();

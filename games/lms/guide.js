@@ -24,6 +24,7 @@ import { FLEETS, TEAM_FLEETS } from './fleets.js';
 import { FACTIONS, loadShipArt, shipArt } from './ship-art.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, iconText, BONUS_ICON } from '../../ui/icons.js';
+import { t as txt, tn as txn } from '../../ui/text.js';
 // the icon keys of the bonuses and orbs (docs/icons.md)
 const BONUS_IC = BONUS_ICON;   // icons.js: the same keys on the map
 
@@ -48,43 +49,43 @@ function fleet(g, w, h, t, type, colour) {
 
 const S = (w, h) => Math.min(w, h);
 export const GUIDE = Object.freeze([
-  { id: 'ms', name: 'Motherships', items: [
-    { id: 'you', name: 'Your mothership', about: 'Keep it alive: when every mothership of a team is down, the team is out. It teleports once at the start, then recharges. Your own wears the face\'s blue glow.',
+  { id: 'ms', name: txt('Motherships'), items: [
+    { id: 'you', name: txt('Your mothership'), about: txt('Keep it alive: when every mothership of a team is down, the team is out. It teleports once at the start, then recharges. Your own wears the face\'s blue glow.'),
       draw: (g, w, h, t) => { g.fillStyle = 'rgba(64,140,255,0.16)'; g.beginPath(); g.arc(w / 2, h / 2, S(w, h) * 0.38, 0, 7); g.fill(); drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[0], { look: 'bloom', hull: 1 }); } },
     ...TEAM_LOOKS.map((look, k) => ({ id: `team-${k}`,
       get name() { return `${TEAM_NAME[k]}: ${shipArt.ready ? FACTIONS[k].name : LOOK_NAMES[look]}`; },   // dots until the pictures are there
-      get about() { return `Team ${TEAM_NAME[k]}'s motherships, ${shipArt.ready ? `from the ${FACTIONS[k].name} fleet, or ${TEAM_FLEETS[k].slice(1).map((id) => FLEETS[id].name).join(' or ')} when its player picks that (your ships: on the start screen and in the Hangar)` : `in the ${LOOK_NAMES[look]} look of the dice`}. The arc of dots beside it is its hull: it goes red when low.`; },
+      get about() { return (shipArt.ready ? txt('Team {team}\'s motherships, from the {name} fleet, or {list} when its player picks that (your ships: on the start screen and in the Hangar). The arc of dots beside it is its hull: it goes red when low.', { team: TEAM_NAME[k], name: FACTIONS[k].name, list: TEAM_FLEETS[k].slice(1).map((id) => FLEETS[id].name).join(txt(' or ')) }) : txt('Team {team}\'s motherships, in the {look} look of the dice. The arc of dots beside it is its hull: it goes red when low.', { team: TEAM_NAME[k], look: LOOK_NAMES[look] })); },
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[k], { look, hull: k === 3 ? 0.25 : 0.8 - k * 0.15 }) })),
-    { id: 'frost', name: 'Frost shield', about: 'The shield :shield:: no one can attack it while it is up. It drops when you attack; you can still defend and join fights.',
+    { id: 'frost', name: txt('Frost shield'), about: txt('The shield :shield:: no one can attack it while it is up. It drops when you attack; you can still defend and join fights.'),
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[0], { look: 'bloom', hull: 1, shield: true }) },
-    { id: 'ember', name: 'Ember: beaten', about: 'A beaten mothership fights on. Its first fight after that scores double, once; then it burns.',
+    { id: 'ember', name: txt('Ember: beaten'), about: txt('A beaten mothership fights on. Its first fight after that scores double, once; then it burns.'),
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[1], { look: 'mimic', state: 'burn' }) },
   ] },
-  { id: 'ships', name: 'Ships', items: TYPE_IDS.map((id) => ({ id, name: `:${id}: ${TYPES[id].name}: ${TYPES[id].effect}`, about: `${TYPES[id].about} Speed ${TYPES[id].speed}, ${TYPES[id].value} point${TYPES[id].value > 1 ? 's' : ''} a ship.`,
+  { id: 'ships', name: txt('Ships'), items: TYPE_IDS.map((id) => ({ id, name: `:${id}: ${TYPES[id].name}: ${TYPES[id].effect}`, about: txn(TYPES[id].value, '{about} Speed {speed}, {n} point a ship.', '{about} Speed {speed}, {n} points a ship.', { about: TYPES[id].about, speed: TYPES[id].speed }),
     draw: (g, w, h, t) => fleet(g, w, h, t, id, TEAM_COL[0]) })) },
-  { id: 'flags', name: 'Flagships', items: FLAG_IDS.map((id) => ({ id, name: `:${id}: ${FLAGS[id].name}`, about: `${FLAGS[id].about} Every fleet flies under one flagship, picked in the setup.`,
+  { id: 'flags', name: txt('Flagships'), items: FLAG_IDS.map((id) => ({ id, name: `:${id}: ${FLAGS[id].name}`, about: txt('{about} Every fleet flies under one flagship, picked in the setup.', { about: FLAGS[id].about }),
     draw: (g, w, h, t) => drawFlagship(g, w / 2, h / 2, S(w, h) * 0.11, TEAM_COL[0], Math.sin(t * 0.6) * 0.2, id, t) })) },
-  { id: 'bonus', name: 'Bonuses', items: [
-    ...['ships', 'repair', 'recharge', 'overcharge'].map((id) => ({ id, name: `:${BONUS_IC[id]}: ${BONUS_KINDS[id].name}`, about: `${BONUS_KINDS[id].about}. A Black hole in an amber ring where no one can teleport, behind rocks. Fly a fleet over it; it comes back later.`,
+  { id: 'bonus', name: txt('Bonuses'), items: [
+    ...['ships', 'repair', 'recharge', 'overcharge'].map((id) => ({ id, name: `:${BONUS_IC[id]}: ${BONUS_KINDS[id].name}`, about: txt('{about}. A Black hole in an amber ring where no one can teleport, behind rocks. Fly a fleet over it; it comes back later.', { about: BONUS_KINDS[id].about }),
       draw: (g, w, h, t) => drawBonus(g, w / 2, h / 2, S(w, h) * 0.24, t, BONUS_IC[id]) })),
-    { id: 'team', name: 'Team bonus', about: 'The ring of four colours: whoever takes it gives it to the whole team, every standing teammate.',
+    { id: 'team', name: txt('Team bonus'), about: txt('The ring of four colours: whoever takes it gives it to the whole team, every standing teammate.'),
       draw: (g, w, h, t) => drawBonus(g, w / 2, h / 2, S(w, h) * 0.24, t, 'ships', { team: true }) },
   ] },
-  { id: 'monsters', name: 'Monsters', items: MONSTER_IDS.map((id) => ({ id, name: `${MONSTERS[id].name}: +${MONSTERS[id].pts}`,
-    about: `${MONSTERS[id].about} It guards a treasure: beat it and your team gets ${MONSTERS[id].pts} points. ${TYPES[MONSTERS[id].weak].name} hit it 1.5x. Ships it shoots down come back whole when the fleet gets home: no losses. It comes back after ${Math.round(RULES.monsterBack / 60)} minutes.`,
+  { id: 'monsters', name: txt('Monsters'), items: MONSTER_IDS.map((id) => ({ id, name: `${MONSTERS[id].name}: +${MONSTERS[id].pts}`,
+    about: txt('{about} It guards a treasure: beat it and your team gets {pts} points. {name} hit it 1.5x. Ships it shoots down come back whole when the fleet gets home: no losses. It comes back after {monsterBack} minutes.', { about: MONSTERS[id].about, pts: MONSTERS[id].pts, name: TYPES[MONSTERS[id].weak].name, monsterBack: Math.round(RULES.monsterBack / 60) }),
     draw: (g, w, h, t) => {
       const r = S(w, h) * (id === 'wyrm' ? 0.1 : id === 'maw' ? 0.17 : 0.12), tx = w / 2 + Math.cos(t * 0.6) * w * 0.35, ty = h / 2 + Math.sin(t * 0.9) * h * 0.3;
       drawTreasure(g, w / 2, id === 'wyrm' ? h / 2 : h * 0.8, S(w, h) * 0.05, t);
       drawMonster(g, id, w / 2, id === 'wyrm' ? h / 2 : h * 0.44, r, t, tx, ty);
     } })) },
-  { id: 'orbs', name: 'Orbs', items: ['fortify', 'double', 'mod'].map((id) => ({ id, name: `:${BONUS_IC[id]}: ${BONUS_KINDS[id].name}`, about: `${BONUS_KINDS[id].about}. Orbs lie loose on the map and come back somewhere else.${id === 'mod' ? '' : ` You keep up to ${RULES.skillMax}.`}`,
+  { id: 'orbs', name: txt('Orbs'), items: ['fortify', 'double', 'mod'].map((id) => ({ id, name: `:${BONUS_IC[id]}: ${BONUS_KINDS[id].name}`, about: (id === 'mod' ? txt('{about}. Orbs lie loose on the map and come back somewhere else.', { about: BONUS_KINDS[id].about }) : txt('{about}. Orbs lie loose on the map and come back somewhere else. You keep up to {skillMax}.', { about: BONUS_KINDS[id].about, skillMax: RULES.skillMax })),
     draw: (g, w, h, t) => drawItem(g, w / 2, h / 2, S(w, h) * 0.17, t, BONUS_IC[id], id === 'fortify' ? C['mood-mint'] : id === 'double' ? C['mood-amber'] : C['mood-lilac']) })) },
-  { id: 'map', name: 'The map', items: [
-    { id: 'rock', name: 'Sand rock', about: 'Rocks block the way: fleets fly round them, so a bonus behind rocks takes longer to reach.',
+  { id: 'map', name: txt('The map'), items: [
+    { id: 'rock', name: txt('Sand rock'), about: txt('Rocks block the way: fleets fly round them, so a bonus behind rocks takes longer to reach.'),
       draw: (g, w, h, t) => drawRock(g, w / 2, h / 2, S(w, h) * 0.26, t, 3) },
-    { id: 'zone', name: 'No-teleport ring', about: 'The amber rings round the bonuses: no mothership may teleport inside one.',
+    { id: 'zone', name: txt('No-teleport ring'), about: txt('The amber rings round the bonuses: no mothership may teleport inside one.'),
       draw: (g, w, h, t) => { ring(g, w / 2, h / 2, S(w, h) * 0.38, C['mood-amber'], 40, 2, -t * 0.1, 0.6); drawBonus(g, w / 2, h / 2, S(w, h) * 0.12, t, 'heal'); } },
-    { id: 'battle', name: 'A fight', about: 'Fleets that meet fight inside a ring of light. Every ship shot down pops like popcorn and scores its points; a fleet that loses half its ships goes home.',
+    { id: 'battle', name: txt('A fight'), about: txt('Fleets that meet fight inside a ring of light. Every ship shot down pops like popcorn and scores its points; a fleet that loses half its ships goes home.'),
       draw: (g, w, h, t) => {
         ring(g, w / 2, h / 2, S(w, h) * 0.36, '#eaf0ff', 36, 1.8, t * 0.7, 0.4 + 0.15 * Math.sin(t * 5));
         drawPopcorn(g, w / 2 + Math.sin(t) * 20, h / 2, S(w, h) * 0.06, (t * 0.7) % 1, TEAM_COL[1], 3);
