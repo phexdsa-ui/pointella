@@ -27,6 +27,8 @@ const C = BRAND.color, CORE_COLOUR = '#ffb36b', NEAR = [1.7, 2.3]; // from which
 const SPECIAL = { haven: C['mood-coral'], nest: C['mood-coral'], ruin: C['mood-amber'], graveyard: '#c9cfe6', wormhole: C['mood-peri'], comets: C['mood-sky'] };
 const coloursOf = (o) => (o.kind === 'core' ? [CORE_COLOUR] : o.kind === 'front' ? [TEAMS[o.k].color, TEAMS[(o.k + 1) % 4].color] : [TEAMS[o.k].color]);
 
+export const zoomFor = (r) => Math.max(2.4, Math.min(8, 0.4 / 0.46 / r));   // how near a piece of that size fills the screen
+
 export function createSectorBoard(gal) {
   let whole = null, region = null, inside = null; const areas = new Map();
   // the shapes of a map, in the galaxy's own units
@@ -57,17 +59,20 @@ export function createSectorBoard(gal) {
     parts.forEach((p, i) => { const a = p.o.id === region ? 1 - f : 1 - 0.65 * f; if (a > 0.02) one(cut, i, a, grid && f < 0.5, false); });
     if (region) { const zone = map.sectors.find((o) => o.id === region).at, own = area(region); own.parts.forEach((p, i) => { p.zone = zone; one(own, i, f, grid, true); }); }
   }
+  const sizeOf = (id) => { const { map } = area(id); return (map.rings - 2) * map.step; };
   // which letters stand where on the screen, and how large
   function letters(v) {
     const f = near(v.z), out = [];
     for (const p of all().parts) { if (!p.o.ids.length) continue; const small = p.o.kind === 'wild', big = Math.max(small ? 10 : 14, Math.min(small ? 20 : 38, v.k * (small ? 0.05 : p.o.kind === 'front' ? 0.075 : 0.11))); out.push({ p, small, big, a: 1 - f, at: screen(v, p.o.at) }); }
-    if (region && f > 0) for (const p of area(region).parts) out.push({ p, small: false, big: Math.max(15, Math.min(34, v.k * area(region).map.step * 2)), a: f * Math.max(0, Math.min(1, (7 - v.z) / 3)), at: screen(v, p.o.at), close: true });
+    // a zone's sectors have their letters while you see it whole, however small it is (Phex: "there are just some islands without a sector")
+    const own = region && zoomFor(sizeOf(region)), fade = region ? Math.max(0, Math.min(1, (own * 2 - v.z) / (own * 0.7))) : 0;
+    if (region && f > 0) for (const p of area(region).parts) out.push({ p, small: false, big: Math.max(15, Math.min(34, v.k * area(region).map.step * 2)), a: f * fade, at: screen(v, p.o.at), close: true });
     return out;
   }
   return {
     get region() { return region; },
     dim(id, z) { if (!region) return 1; const o = all().map.sectors.find((s) => s.id === region); inside ??= new Map(all().map.sectors.map((s) => [s.id, new Set(s.ids)])); return inside.get(o.id).has(id) ? 1 : 1 - 0.75 * near(z); },
-    frame(id) { const { map } = area(id); return { x: map.mid[0], y: map.mid[1], r: (map.rings - 2) * map.step }; },
+    frame(id) { const { map } = area(id); return { x: map.mid[0], y: map.mid[1], r: sizeOf(id) }; },
     get regions() { return all().parts.filter((p) => p.o.ids.length).map((p) => p.o.id); },
     rim: (id) => all().parts.find((p) => p.o.id === id).loops.flat(),
     draw(cx, v, grid) {
@@ -88,6 +93,7 @@ export function createSectorBoard(gal) {
         const S = o.ids.filter(isKnown).map((id) => gal.systems[id]).filter((s) => s.special || s.prize); S.forEach((s, i) => { const h = war?.prizes.get(s.id); cx.fillStyle = s.prize ? (h >= 0 ? TEAMS[h].color : C['mood-amber']) : SPECIAL[s.special] ?? C.ink; cx.beginPath(); cx.arc(x + (i - (S.length - 1) / 2) * 7, ty + 8, 2.1, 0, Math.PI * 2); cx.fill(); }); }
       cx.globalAlpha = 1;
     },
+    ink: (v) => Math.min(1, ...letters(v).filter((l) => l.close).map((l) => l.a)),   // how strong the letters of the open zone's sectors stand there
     taken: (v) => letters(v).filter((l) => l.close && l.a > 0.05).map(({ at: [x, y], big }) => [x, y + big * 0.5, big * 0.7]),   // where the letters stand: no names there
     hit(v, x, y) { if (near(v.z) > 0.5) return null; let best = null, bd = Infinity; for (const { p, big, at } of letters(v)) { const d = Math.hypot(at[0] - x, at[1] + big * 0.2 - y); if (d < Math.max(16, big * 0.75) && d < bd) { bd = d; best = p.o.id; } } return best; },
     ground(v, x, y) { const i = sectorAt(all().map, point(v, x, y)); return i < 0 ? null : all().map.sectors[i].id; },

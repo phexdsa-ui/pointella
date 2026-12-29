@@ -30,6 +30,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import * as T from '../games/lms/galaxy-sectors.js';
+import { zoomFor } from '../games/lms/galaxy-tactical.js';
 import { hudParts } from '../games/lms/hud.js';
 import { findRoom } from '../games/lms/galaxy-room.js';
 import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
@@ -338,6 +339,21 @@ try {
       { fr.style.width = '360px'; fr.style.height = '772px'; await wait(300); const map = d.querySelector('#galaxy canvas'); map.setPointerCapture = () => {}; const press = (x, y) => { for (const t of ['pointerdown', 'pointerup']) map.dispatchEvent(new fr.contentWindow.PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, bubbles: true })); };
         let taps = 0, picks = 0; for (const [zone, zs] of [['core', [1, 1.8, 2.4, 3.4, 5.1]], ['island0', [1, 1.8, 2.6]], ['front1', [1, 2.4]], ['wild2', [1, 2.4, 7]]]) for (const z of zs) for (const q of L.galaxy.systems) { if (q.own != null || G.sectors.zone(q) !== zone) continue; const f = G.sectors.frame(zone), v = G.seen(); G.enter(zone); Object.assign(G.cam, { x: f.x * v.sc - f.y * v.ss, y: f.x * v.ss + f.y * v.sc, z }); const [x, y] = G.at(q.id); if (x < 0 || x > 360 || y < 0 || y > 772) continue; press(x, y); taps++; if (G.picked >= 0) picks++; }
         check('a tap right on any star selects nothing while the map is not deeper than a zone', taps > 300 && picks === 0, `${picks} of ${taps}`); G.whole(); await wait(200); check('…and no card is open there', G.board.hidden);
+        // Phex, the same day: "there are just some islands without a sector. which feels odd": the small zones never showed their sectors' letters
+        { const bare = []; for (const zone of G.sectors.regions) { const f = G.sectors.frame(zone), w = G.seen(); G.whole(); Object.assign(G.cam, { x: f.x * w.sc - f.y * w.ss, y: f.x * w.ss + f.y * w.sc, z: zoomFor(f.r) }); await wait(90); const n = G.sectors.taken(G.seen()).length, own = new Set(L.galaxy.systems.filter((q) => q.own == null && G.sectors.zone(q) === zone).map((q) => G.sectors.part(G.seen(), ...G.at(q.id))?.id)).size, strong = G.sectors.ink(G.seen()); if (n < 3 || n !== own || strong < 0.95) bare.push(`${zone} ${n}/${own} ${strong.toFixed(2)}`); }
+          check('each of the 13 zones shows the letters of its sectors when you go in', G.sectors.regions.length === 13 && !bare.length, bare.join(', ')); }
+        // Phex, the same day, build 639: "when i am zoomed it once to an island sector it does select planets instead of zooming in sections": in a sector its neighbours are still in view
+        { let others = 0, wrong = 0, own = 0, opened = 0, went = 0, pinched = 0, tore = 0; const far = {}; const put = (c) => Object.assign(G.cam, c), sec = (q) => G.sectors.part(G.seen(), ...G.at(q.id))?.id, seenHere = (q) => { const [x, y] = G.at(q.id); return x > 8 && x < 352 && y > 8 && y < 764; };
+          for (const zone of ['island1', 'island2']) { G.whole(); await wait(60); G.enter(zone); await wait(520); const wide = { ...G.cam }, stars = L.galaxy.systems.filter((q) => q.own == null && G.sectors.zone(q) === zone), first = new Map(); for (const q of stars) if (!first.has(sec(q))) first.set(sec(q), q);
+            for (const [id, q] of [...first].slice(0, 3)) { put(wide); press(...G.at(q.id)); await wait(520); const close = { ...G.cam }, inView = stars.filter(seenHere).filter((_, i) => i % 2 === 0).map((o) => [o, sec(o)]);
+              for (const [o, at] of inView) { put(wide); press(...G.at(q.id)); put(close); G.pick(-1); press(...G.at(o.id)); if (at === id) { own++; if (G.picked === o.id) opened++; } else { others++; if (G.picked >= 0) wrong++; } G.pick(-1); }
+              const next = inView.find(([, at]) => at !== id); if (next) { put(wide); press(...G.at(q.id)); put(close); press(...G.at(next[0].id)); await wait(520); if (sec(next[0]) === next[1] && G.picked < 0) { press(...G.at(next[0].id)); if (G.picked === next[0].id) went++; else far[next[1]] = G.picked; } else far[next[1]] = 'picked'; G.pick(-1); } }
+            // by two fingers right into the island: the first tap still chooses a sector
+            G.whole(); await wait(80); put({ ...wide, z: 7.5 }); await wait(40); const c = stars.find(seenHere); if (c) { pinched++; press(...G.at(c.id)); if (G.picked >= 0) tore++; } }
+          check('in an island\'s sector a tap on a star of another sector goes there and selects nothing', others > 40 && wrong === 0, `${wrong} of ${others}`);
+          check('…a tap on a star of the sector you are in opens it', own > 12 && opened === own, `${opened} of ${own}`);
+          check('…and once you went to the other one, its star opens', went >= 5 && !Object.keys(far).length, `${went} ${JSON.stringify(far)}`);
+          check('zoomed into an island with two fingers, the first tap selects nothing either', pinched === 2 && tore === 0, `${tore} of ${pinched}`); }
         G.pick(busy.id); await wait(300); const near = G.picked === busy.id && !G.board.hidden; for (let i = 0; i < 40 && G.cam.z > 3; i++) map.dispatchEvent(new fr.contentWindow.WheelEvent('wheel', { deltaY: 150, clientX: 180, clientY: 300, bubbles: true, cancelable: true })); await wait(300); check('zooming back out to a zone lets the system go and closes its card', near && G.picked === -1 && G.board.hidden, `${near} ${G.picked} ${G.cam.z.toFixed(1)}`);
         G.pick(busy.id); await wait(200); d.getElementById('gk-whole').click(); await wait(200); check('so does Galaxy', G.picked === -1 && G.board.hidden);
         d.getElementById('cam-galaxy').click(); await wait(200); const shut = !G.isOpen; d.getElementById('cam-galaxy').click(); await wait(300); check('the map opens with nothing selected', shut && G.isOpen && G.picked === -1 && G.board.hidden, `${shut} ${G.picked}`); }
