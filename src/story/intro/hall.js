@@ -121,52 +121,56 @@ export function createHall({ scene, people: P, lights, sparks, flashes }) {
   // ---- crew against pirates: three fights at once, the camera goes from one to the next
   // a duel's own x (from the crew's side to the pirates') lies in the hall at `turn` about up; time: when it begins in the chapter
   const DUELS = [{ a: 'punk-woman', b: 'echo', at: [5.5, -31], turn: Math.PI / 2 - 0.55 }, { a: 'punk-man', b: 'viktor', at: [-6.5, -40], turn: Math.PI / 2 + 0.5 }, { a: 'warrior', b: 'grimm', at: [0, -8], turn: Math.PI / 2 - 0.75 }];
-  let told = null;
-  function tell() {
+  // told twice: to the end, and `up`, the same blows at the same times but Nyx and Spike take the last one standing. The films cut the fight up: they are up until the
+  // shot in which they go down (Phex: "fix the situation where Nyx and Spike lie and knock them off in the later two shots, without messing up the music")
+  let told = null, toldUp = null;
+  function tell(up = false) {
+    let told = null; const last = up ? { push: 1.2, amp: 2.4 } : { then: 'fly' };
     const make = (n) => { const D = DUELS[n]; for (const id of [D.a, D.b]) P.put(id, {}); return createDuel({ id: D.a, actor: P.who[D.a].actor, size: P.who[D.a].size }, { id: D.b, actor: P.who[D.b].actor, size: P.who[D.b].size }); };
     const start = (d, gap) => { d.both.forEach((f, i) => { f.x0 = -f.dir * gap / 2; f.play(0, 'idle'); f.play(3 + i * 0.15, 'guard', { fade: 0.4 }); }); };
     { const d = make(0), { A, B, blow, close } = d; start(d, 11); let t = close(3.4, 5, [0.6, 0.4]); // Nyx and Echo, quick
       t = blow(A, B, t, 'jab', { push: 0.3, amp: 1.5 }) + 0.02; t = blow(A, B, t, 'cross', { then: 'block', push: 0.4 }) + 0.05; t = blow(A, B, t, 'kick', { push: 1.6, amp: 2.2, power: 1.2 }) + 0.1; t = close(t, 5, [0.3, 0.7]);
-      t = blow(B, A, t, 'jab', { then: 'block', push: 0.3 }); t = blow(B, A, t, 'cross', { push: 0.5, amp: 1.8 }) + 0.1; t = blow(A, B, t, 'hook', { push: 0.8, amp: 2 }) + 0.2; t = close(t, 5, [0.5, 0.5]); t = blow(B, A, t, 'jab', { push: 0.3 }) + 0.3; t = blow(A, B, t, 'jab', { then: 'block', push: 0.3 }) + 0.3; t = blow(B, A, t, 'kick', { then: 'fly', push: 4, power: 1.4 }); B.play(t + 0.4, 'idle', { fade: 0.5 }); d.F = d.finish(40, 99); told = [d]; }
+      t = blow(B, A, t, 'jab', { then: 'block', push: 0.3 }); t = blow(B, A, t, 'cross', { push: 0.5, amp: 1.8 }) + 0.1; t = blow(A, B, t, 'hook', { push: 0.8, amp: 2 }) + 0.2; t = close(t, 5, [0.5, 0.5]); t = blow(B, A, t, 'jab', { push: 0.3 }) + 0.3; t = blow(A, B, t, 'jab', { then: 'block', push: 0.3 }) + 0.3; t = blow(B, A, t, 'kick', { push: 4, power: 1.4, ...last }); if (!up) B.play(t + 0.4, 'idle', { fade: 0.5 }); d.F = d.finish(40, 99); told = [d]; }
     { const d = make(1), { A, B, blow, close } = d; start(d, 13); let t = close(3.6, 5, [0.7, 0.3]); // Spike and Viktor, wild
       t = blow(B, A, t, 'jab', { then: 'block', push: 0.3 }) + 0.1; t = blow(A, B, t, 'hook', { push: 0.7, amp: 2 }) + 0.2; t = blow(B, A, t, 'cross', { push: 0.6, amp: 2 }) + 0.4; t = Math.max(t, 9.2); t = blow(A, B, t, 'jab', { push: 0.2, amp: 1.6 }) - 0.05; t = blow(A, B, t, 'jab', { push: 0.2, amp: 1.6 }) - 0.05; t = blow(A, B, t, 'cross', { then: 'hitBody', at: 'Spine02', push: 0.6, amp: 1.8 }) + 0.1;
-      t = blow(B, A, t, 'hook', { speed: 0.8, then: 'fly', push: 5, power: 1.6 }); B.play(t + 0.4, 'idle', { fade: 0.5 }); d.F = d.finish(40, 99); told.push(d); }
+      t = blow(B, A, t, 'hook', { speed: 0.8, push: 5, power: 1.6, ...last }); if (!up) B.play(t + 0.4, 'idle', { fade: 0.5 }); d.F = d.finish(40, 99); told.push(d); }
     { const d = make(2), { A, B, blow, close } = d; start(d, 13); let t = close(5.2, 7.5, [0.5, 0.5]); A.play(t, 'guard'); t = close(11.6, 5.3, [0.8, 0.2]) + 0.1; // Ivan and Grimm, heavy
       t = blow(A, B, t, 'cross', { then: 'block', push: 0.3, power: 0.9 }) + 0.05; t = blow(A, B, t, 'kick', { then: 'hitBody', at: 'Spine02', push: 0.7, amp: 1.2, power: 1.2 }) + 0.15; t = blow(A, B, t, 'jab', { push: 0.1, amp: 0.7, power: 0.8 }) + 0.05; t = blow(B, A, t, 'cross', { then: 'hitBody', at: 'Spine02', push: 0.8, amp: 1.9, power: 1.2 }) + 0.35;
       t = blow(B, A, t, 'hook', { speed: 0.62, then: 'fly', push: 6, power: 2 }); const last = d.events.findLast((e) => e.kind === 'hit').t; B.play(t + 0.2, 'idle', { fade: 0.7 }); d.F = d.finish(40, last); d.last = last; told.push(d); }
     // the film's time to the fights' time: slow where the last blow lands
     const warp = [0]; for (let s = 0, i = 1; i <= 25 * 60; i++) { const L = told[2].last; s += (s > L - 0.22 && s < L + 0.5 ? 0.28 : 1) / 60; warp.push(s); } told.warp = (t) => { const x = clamp(t * 60, 0, warp.length - 1), i = Math.floor(x); return mix(warp[i], warp[Math.min(i + 1, warp.length - 1)], x - i); };
     told.back = (s) => { const i = warp.findIndex((x) => x >= s); return i < 0 ? 1e3 : i / 60; };
-    fight.hits = told.flatMap((d, n) => d.F.events.map((e) => ({ t: told.back(e.t), kind: e.kind, power: e.power * (n === 2 ? 1 : 0.7), p: spotIn(n, e.p), n }))).sort((x, y) => x.t - y.t);
+    told.hits = told.flatMap((d, n) => d.F.events.map((e) => ({ t: told.back(e.t), kind: e.kind, power: e.power * (n === 2 ? 1 : 0.7), p: spotIn(n, e.p), n }))).sort((x, y) => x.t - y.t); return told;
   }
   const spotIn = (n, [x, y, z]) => { const { at: [cx, cz], turn: a } = DUELS[n], c = Math.cos(a), s = Math.sin(a); return [cx + x * c + z * s, y, cz - x * s + z * c]; };
-  function stage(n, s) { const d = told[n], D = DUELS[n]; return d.F.at(s).map((f, i) => { const id = i ? D.b : D.a, [x, , z] = spotIn(n, [f.x, 0, 0]); P.put(id, { x, z, yaw: D.turn + f.dir * Math.PI / 2 }); P.pose(id, f.pose, f.extra); return [x, z]; }); }
+  function stage(n, s, all = told) { const d = all[n], D = DUELS[n]; return d.F.at(s).map((f, i) => { const id = i ? D.b : D.a, [x, , z] = spotIn(n, [f.x, 0, 0]); P.put(id, { x, z, yaw: D.turn + f.dir * Math.PI / 2 }); P.pose(id, f.pose, f.extra); return [x, z]; }); }
   const between = (n) => { const a = P.spot(DUELS[n].a, 'Hip'), b = P.spot(DUELS[n].b, 'Hip'); return [(a[0] + b[0]) / 2, 5.4, (a[2] + b[2]) / 2]; };
   const side = (n, way, up, far) => { const a = DUELS[n].turn + way, m = between(n); return [m[0] + Math.sin(a) * far, up, m[2] + Math.cos(a) * far]; }; // from the side of a duel: way 0 looks straight across it
-  const fight = {
+  const ready = () => { if (told) return; told = tell(); toldUp = tell(true); fight.hits = told.hits; };
+  const brawl = (up = false, only = null) => ({ // only: the camera stays with this one of its shots
     hits: [], get told() { return told; },
-    enter() { if (!told) tell(); sparks.clear(); for (const h of fight.hits) if (h.kind !== 'land') sparks.burst({ t: h.t, p: h.p, n: Math.round(26 + 34 * h.power), speed: 9 + 7 * h.power, up: 1, life: 0.55, colour: h.kind === 'block' ? [2, 5, 9] : [9, 4.6, 1.4], size: 0.03, fall: 7 }); else sparks.burst({ t: h.t, p: h.p, n: 40, speed: 9, up: 1.5, life: 0.8, colour: [1.6, 0.8, 0.4], size: 0.05, fall: 3, spread: 4 }); },
+    enter() { ready(); sparks.clear(); for (const h of (up ? toldUp : told).hits) if (h.kind !== 'land') sparks.burst({ t: h.t, p: h.p, n: Math.round(26 + 34 * h.power), speed: 9 + 7 * h.power, up: 1, life: 0.55, colour: h.kind === 'block' ? [2, 5, 9] : [9, 4.6, 1.4], size: 0.03, fall: 7 }); else sparks.burst({ t: h.t, p: h.p, n: 40, speed: 9, up: 1.5, life: 0.8, colour: [1.6, 0.8, 0.4], size: 0.05, fall: 3, spread: 4 }); },
     at(t) {
-      const s = told.warp(t); [0, 1, 2].forEach((n) => stage(n, s)); P.put('rivet', { x: 10, z: -44, yaw: 0.4 }); P.stand('rivet', 'idle', t); lay(99); sparks.show(t);
+      const all = up ? toldUp : told, { hits } = all, s = all.warp(t); [0, 1, 2].forEach((n) => stage(n, s, all)); P.put('rivet', { x: 10, z: -44, yaw: 0.4 }); P.stand('rivet', 'idle', t); lay(99); sparks.show(t);
       dress(t, { door: 0.8, lamps: 1.1, beacon: -22, ids: ['warrior', 'grimm', 'punk-woman', 'echo', 'punk-man', 'viktor'] }); cut.visible = true; cut.material.uniforms.uK.value = 1; cut.material.uniforms.uHeat.value = 0.3;
-      for (const h of fight.hits) if (h.kind !== 'land' && t >= h.t && t < h.t + 0.16) list.push({ p: h.p, size: 0.9 + 0.8 * h.power, k: 1 - (t - h.t) / 0.16, colour: h.kind === 'block' ? [1.2, 3, 5] : [5, 2.8, 1.2] });
-      const jolt = fight.hits.reduce((k, h) => (t >= h.t && t < h.t + 0.5 ? k + h.power * Math.exp(-(t - h.t) * 10) * (h.n === (t < 9 ? 0 : t < 12.6 ? 1 : 2) ? 1 : 0.15) : k), 0), hd = hold(t, 1 + jolt * 5); let eye, look, fov = 0, focus; // fov 0: as wide as the two of them need
-      const shot = t < 4 ? 0 : t < 9 ? 1 : t < 12.6 ? 2 : t < 21 ? 3 : 4;
+      for (const h of hits) if (h.kind !== 'land' && t >= h.t && t < h.t + 0.16) list.push({ p: h.p, size: 0.9 + 0.8 * h.power, k: 1 - (t - h.t) / 0.16, colour: h.kind === 'block' ? [1.2, 3, 5] : [5, 2.8, 1.2] });
+      const shot = only ?? (t < 4 ? 0 : t < 9 ? 1 : t < 12.6 ? 2 : t < 21 ? 3 : 4), u = Math.min(t, 9);
+      const jolt = hits.reduce((k, h) => (t >= h.t && t < h.t + 0.5 ? k + h.power * Math.exp(-(t - h.t) * 10) * (h.n === Math.max(0, Math.min(2, shot - 1)) ? 1 : 0.15) : k), 0), hd = hold(t, 1 + jolt * 5); let eye, look, fov = 0, focus; // fov 0: as wide as the two of them need
       if (shot === 0) { const a = P.spot('warrior', 'Head'); eye = [a[0] + 4.6 - t * 0.35, 8.6, a[2] + 12 - t * 0.5]; look = [-0.8, 6.6, -26]; fov = 44; focus = 26; } // over the crew's shoulders
-      if (shot === 1) { const m = between(0); eye = side(0, 0.35 - (t - 4) * 0.12, 4.4, 17 - (t - 4) * 0.4); look = m; } // Nyx and Echo
+      if (shot === 1) { const m = between(0); eye = side(0, 0.35 - (u - 4) * 0.12, 4.4, 17 - (u - 4) * 0.4); look = m; } // Nyx and Echo
       if (shot === 2) { const m = between(1); eye = side(1, -0.45 + (t - 9) * 0.12, 6.4, 15.5); look = [m[0], 5.6, m[2]]; } // Spike and Viktor
-      if (shot === 3) { const m = between(2), k = span(s, told[2].last - 0.7, told[2].last); eye = side(2, 0.15 + (t - 12.6) * 0.05 + 0.25 * k, mix(5.4, 2.6, k), mix(17, 14, k)); look = [m[0], mix(5.6, 6, k), m[2]]; } // Ivan and Grimm
+      if (shot === 3) { const m = between(2), k = span(s, all[2].last - 0.7, all[2].last); eye = side(2, 0.15 + (t - 12.6) * 0.05 + 0.25 * k, mix(5.4, 2.6, k), mix(17, 14, k)); look = [m[0], mix(5.6, 6, k), m[2]]; } // Ivan and Grimm
       if (shot === 4) { const g = P.spot('grimm', 'Head'), a = DUELS[2].turn - Math.PI / 2; eye = [g[0] + Math.sin(a) * 9.6 + 0.8, 5.6 + (t - 21) * 0.12, g[2] + Math.cos(a) * 9.6]; look = [g[0], g[1] - 1.1, g[2]]; fov = 30; focus = 12; } // he looks down at him
       eye = [clamp(eye[0], -WIDE + 4.2, WIDE - 4.2) + hd[0], eye[1] + hd[1], eye[2]]; const far = Math.hypot(...eye.map((x, i) => x - look[i])); focus ??= far + 4; if (!fov) { const D = DUELS[shot - 1], a = P.spot(D.a, 'Hip'), b = P.spot(D.b, 'Hip'); fov = clamp(2 * Math.atan(Math.max(5.7, (Math.hypot(a[0] - b[0], a[2] - b[2]) / 2 + 5) / 1.7) / far) * 180 / Math.PI, 26, 62); } people([look[0], 6, look[2]], shot === 4 ? { key: ['#ffcb9a', 3.4, 4, 6, 9] } : {});
-      const mood = told[2].F.mood(s); return { eye, look: [look[0] + hd[0], look[1] + hd[1], look[2]], fov, focus, film: { ...FILM, reach: 26, blur: 0.005 }, faces: { warrior: { mood: 'anger', pain: s > told[2].last ? 1 : mood[0].pain }, grimm: { mood: shot === 4 ? 'neutral' : 'anger', pain: mood[1].pain * 0.5 } }, shot };
+      const mood = all[2].F.mood(s); return { eye, look: [look[0] + hd[0], look[1] + hd[1], look[2]], fov, focus, film: { ...FILM, reach: 26, blur: 0.005 }, faces: { warrior: { mood: 'anger', pain: s > all[2].last ? 1 : mood[0].pain }, grimm: { mood: shot === 4 ? 'neutral' : 'anger', pain: mood[1].pain * 0.5 } }, shot };
     },
-  };
+  }), fight = brawl(), bout = brawl(true), nyx = brawl(false, 1);
 
   // ---- Rivet carries the star core out, and the lights go with it
   const fallen = () => { const s = told.warp(25); [0, 1, 2].forEach((n) => { stage(n, s); const o = P.who[DUELS[n].a].home, h = P.spot(DUELS[n].a, 'Hip'), to = [7.5, -7.5, -6][n]; o.position.x += to - h[0]; o.updateMatrixWorld(true); }); };
   const RUN = 13.5, corePath = (t) => 34 - t * RUN;
   const coreShot = {
-    hits: [], enter() { if (!told) tell(); sparks.clear(); },
+    hits: [], enter() { ready(); sparks.clear(); },
     at(t) {
       const z = corePath(t) + (t > 3.6 ? 14 : 0); P.put('rivet', { x: 1.2, z, yaw: Math.PI }); P.walk('rivet', 'carry', t * RUN, { fist: 0.1 });
       fallen(); // the crew lies along the walls; the pirates run ahead
@@ -216,5 +220,5 @@ export function createHall({ scene, people: P, lights, sparks, flashes }) {
       const hd = hold(t, 1.2), k = ease(t / 9); return { eye: [mix(-6.2, -2.4, k) + hd[0], mix(3.6, 5.8, k) + hd[1], mix(12, 5, k)], look: [mix(1.2, 0.6, k), mix(6.4, 7.6, k), -40], fov: 42, focus: 34, film: { ...FILM, reach: 50, light: 1.2, glow: 0.12, grain: 0.03 }, faces: { warrior: { mood: 'anger', pain: 0.3 } } };
     },
   };
-  return { root, chapters: { knock, grimm, fight, core: coreShot, watch, run, raid }, flash(cam) { uAlong.value = Math.abs(cam.getWorldDirection(ahead).z) ** 4; flashes.show(list, cam); }, set clock(v) { clock = v; }, show(on) { root.visible = on; if (!on) P.show([]); }, HOLE, END };
+  return { root, chapters: { knock, grimm, fight, bout, nyx, core: coreShot, watch, run, raid }, flash(cam) { uAlong.value = Math.abs(cam.getWorldDirection(ahead).z) ** 4; flashes.show(list, cam); }, set clock(v) { clock = v; }, show(on) { root.visible = on; if (!on) P.show([]); }, HOLE, END };
 }
