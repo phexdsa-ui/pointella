@@ -107,7 +107,7 @@ function lids(face, x, y) {
     const a = Math.max(0, 1 - q * q), mid = (iy + oy) / 2, base = iy + (oy - iy) * (q + 1) / 2, open = up - low;
     const U = base + Math.max(0, up - mid) * a, L = base + Math.min(0, low - mid) * a, H = U - L, meet = L + H * E.meet, edge = 1 - sm(0.95, 1.12, Math.abs(q));
     const upTo = (t) => { // the upper lid moves by t; the skin over it (its lashes whole) follows, less and less
-      const d = (y - U) / open; return d < 0 ? 0 : t * (1 - sm(E.lash, E.above, d));
+      const d = (y - U) / open, to = face.lidSkin ?? E.above; return d < 0 ? 0 : t * (1 - sm(Math.min(E.lash, to * 0.3), to, d)); // low brows: less skin moves, or a shut eye pulls them down
     }, lowTo = (t) => { const d = (L - y) / open; return d < 0 ? 0 : t * (1 - sm(0, E.below, d)); };
     const within = y <= U && y >= L, k = H > 1e-6 ? (y - L) / H : 0;
     const put = (i, tu, tl) => { lid[i] = (within ? tl + (tu - tl) * k : y > U ? upTo(tu) : lowTo(tl)) * edge; };
@@ -119,6 +119,8 @@ function lids(face, x, y) {
   }
   return false;
 }
+// the same as an own list, for tests: [close, wide, squint, sideways, up]
+export const lidMoves = (face, x, y) => (lids(face, x, y), [...lid]);
 
 // Height under the nose -> the face map's v, through the marks; and how many v a unit of height is there.
 function heights(face) {

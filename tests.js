@@ -42,6 +42,8 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-green.html', title: 'Moving coat and green test', group: 'resources', limit: 300000, about: 'Clothes that swing (src/chars/swing.js, worn.js): threads keep their length, come to rest and bear a slow frame; Vesper in her long coat with touches, her body counted in pixels where it comes through (tests/bleed.js); the Green test key on the Characters page and in the Character designer.' },
+  { file: 'tests/test-flow.html', title: 'Smooth moves and studio light', group: 'resources', limit: 240000, about: 'Moves that flow (src/chars/moves/flow.js): Walk goes round without a jump, a standing foot does not slide, another move does not cut in; a glove keeps its thickness when the hand turns (src/chars/twist.js); then the characters page with touches: something to mirror, shadows, and both again after lost graphics memory.' },
   { file: 'tests/test-lms-languages.html', title: 'Languages', group: 'lms', limit: 120000, about: 'The game in German, French, Polish, Russian, Korean and Vietnamese: the key that picks one, its own letters, nothing left in English, and every word fits its button.' },
   { file: 'tests/test-lms-repair.html', title: 'Last Man Standing: repairing your ship', group: 'lms', limit: 240000, about: 'The start of Chill (games/lms/repair.js, repair-view.js, docs/lms/repair-start.md): the rules from the wreck to ship level 2 on ten maps, what leaving in the middle keeps, then all eight steps with touches on what the guide marks, nothing overlapping, Skip, and nobody who has played before gets it.' },
   { file: 'tests/test-lms-clock.html', title: 'Last Man Standing clock', group: 'lms', limit: 60000,

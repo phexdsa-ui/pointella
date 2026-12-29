@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { createChecks, fire, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
 import { FITS } from '../src/chars/gear/fits.js';
-import { tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+import { tidyArms, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
 import { characterFile, readCharacter, withCharacter } from '../src/chars/gear/character-file.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
@@ -117,6 +117,14 @@ try {
   check('the first one is shown at its worst moment, with its spot', await until(() => s().move === F[0].move && near(s().at, F[0].at, 0.01) && s().through && !$('spot').hidden, 3000) && near(s().through.deep, F[0].deep, 0.25), `${s().through?.deep} ${F[0].deep}`);
   { const f = F.at(-1), b = [...$('found').querySelectorAll('button')].at(-1); await tap(b); await wait(200); check('tap another: that move, that moment', s().move === f.move && near(s().at, f.at, 0.01) && b.classList.contains('on')); }
   { const a = s().at; await tap($('play')); await wait(500); check('Play runs the move', s().playing && s().at !== a); await tap($('play')); const m = $('moment'); m.value = '0.3'; m.dispatchEvent(new (W().Event)('input')); await wait(80); check('Moment goes to a time in it', !s().playing && near(s().at, 0.3, 0.011)); }
+  { const m = $('moment'), arms = [...$('arms').querySelectorAll('input')], hands = () => ['L_Hand', 'R_Hand'].map((n) => s().actor.spot(n).x), slide = async (i, x) => { arms[i].value = x; arms[i].dispatchEvent(new (W().Event)('input')); arms[i].dispatchEvent(new (W().Event)('change')); await wait(250); };
+    s().setMove('walk'); m.value = '0.2'; m.dispatchEvent(new (W().Event)('input')); await wait(250); const a = hands(); await slide(1, 15); const b = hands();
+    check('Right arm: that hand hangs further out, the other stays (Phex: "a general model shoulder (arm) modifier")', b[1] < a[1] - 0.3 && near(b[0], a[0], 0.01), `${a.map((x) => x.toFixed(2))} then ${b.map((x) => x.toFixed(2))}`);
+    await slide(0, 10); const c = hands(); check('Left arm: the other one', c[0] > a[0] + 0.2 && near(c[1], b[1], 0.01) && same(s().fits['punk-man'].arms, [10, 15]) && arms[0].previousElementSibling.textContent === '10°', `${c.map((x) => x.toFixed(2))}`);
+    { const L = await W().eval("import('../src/chars/moves/load-more.js')"), A = s().actor, was = A.space, high = ([m, t], by) => { A.space = [0, by]; A.apply(L.morePose(m, t).pose); return [A.spot('R_Hand'), A.spot('R_Forearm').sub(A.spot('R_Upperarm')).normalize().y]; }; let best = [null, -9]; for (const m of Object.keys(L.MORE)) for (let t = 0; t < 3; t += 0.3) { const y = high([m, t], 0)[1]; if (y > best[1] && A.spot('Head').y - A.spot('Hip').y > 3) best = [[m, t], y]; }
+      const off = high(best[0], 0)[0].distanceTo(high(best[0], 25)[0]); A.space = was; check('an arm that is raised over an upright body is left alone', best[1] > 0.5 && off < 0.05, `${best[0]}: ${best[1].toFixed(2)} up, ${off.toFixed(3)} moved`); }
+    await tap($('undo')); await tap($('undo')); await wait(250); const d = hands(); check('Undo takes both back, one at a time', near(d[0], a[0], 0.01) && near(d[1], a[1], 0.01) && !s().fits['punk-man']?.arms && +arms[1].value === 0);
+    check('the arms go into the file and come back, within limits', same(tidyFits({ 'punk-man': { arms: [4, 99] } }), { 'punk-man': { arms: [4, 30] } }) && same(await load(fitsText({ 'punk-man': { arms: [4, -2.5] } })), { 'punk-man': { arms: [4, -2.5] } }) && tidyArms([0, 0]) === null); }
   await tap($('raw')); check('Recorded shows the move without the help', s().outfit.clear.off && $('raw').classList.contains('on')); await tap($('raw'));
   check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join());
 
