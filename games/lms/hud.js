@@ -22,10 +22,10 @@ export const HUD_PARTS = [
   ['avatar disc', '#cam-full, #cam-help'],
   ['own window', '#meWin'],   // a tap on your frame (own-window.js), over the rest; badge: testers (docs/lms/testers.md)
   ['minimap', '#minimap'], ['map disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
-  ['fleet', '#side .fl'],
+  ['fleet', '#side .fl'], ['fleet slot', '#side .fa'],   // Speed or Retreat beside it
   ['order', '#orders .pt-disc'],   // All, Home, Speed at the fleets' head
   ['skill', '#skills .pt-disc'],   // what you do, on the left
-  ['place', '#cams .pt-disc'], ['fold strip', '#camsFold'], ['overview tab', '#ovTab'], ['corner', '#corner .pt-disc'],   // where you go, at the bottom right
+  ['place', '#cams .pt-disc'], ['fold strip', '#camsFold'], ['overview tab', '#ovTab'], ['compass', '#compass .pt-disc'],   // where you go, at the bottom right
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
   ['label', '.lms-lbl:not(#meWin .lms-lbl)'],   // the small word under an icon disc (discLabel)
@@ -38,7 +38,7 @@ export const HUD_PARTS = [
 const LAP = new Set(['avatar|badge']);   // the tester badge and your ship's level on its corners
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
 const OVER = new Set(['open chat', 'own window', 'planet card', 'place card']);
-const TAP = new Set(['avatar disc', 'map disc', 'fleet', 'order', 'skill', 'place', 'corner', 'avatar']);
+const TAP = new Set(['avatar disc', 'map disc', 'fleet', 'fleet slot', 'order', 'skill', 'place', 'compass', 'avatar']);
 
 // how far from each edge buttons and text stay, in px: the HUD's own edge, or the camera hole's strip where that is
 // wider (hud.css --in-*; #hud's padding is the same sum, worked out by the browser)
@@ -75,53 +75,53 @@ export function createHud(doc = document) {
   const building = () => !$('bring').hidden;
   const low = () => window.innerHeight <= 420;
   // on a low screen the build ring needs the row's room: it folds by itself while you build
-  const isFolded = () => folded || (building() && !upright() && window.innerHeight <= 500);
+  // and in a small window that is no phone's: the row would lie on the chat; there a tap on the strip opens it for the moment (choice)
+  let opened = false; const tight = () => !upright() && window.innerWidth < 560;
+  const isFolded = () => (tight() ? !opened : folded) || (building() && !upright() && window.innerHeight <= 500);
   function fold(on = !folded) { folded = on; try { localStorage.setItem(FOLD_KEY, on ? '1' : '0'); } catch { /* private mode */ } place(); }
-  strip.addEventListener('click', () => { if (isFolded() && !folded) return; fold(); });
+  strip.addEventListener('click', () => { if (tight() && !building()) { opened = !opened; place(); return; } if (isFolded() && !folded) return; fold(); });
 
   // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else, or where the
   // fleets leave no room for that, a row over the fleets or a column left of them
   const fleets = () => { const l = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); return l.length ? { top: Math.min(...l.map((r) => r.top)), bottom: Math.max(...l.map((r) => r.bottom)), left: Math.min(...l.map((r) => r.left)), right: Math.max(...l.map((r) => r.right)) } : null; };
   const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
+  const SLOT = 38;   // what the slot beside each fleet needs, there or not: nothing jumps when a fleet sets off
   const ORDERS = 40 + LABEL, GAP = 8;   // the row with its words; the least room over and under the fleets (their number and sign reach out)
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
     const W = window.innerWidth, over = underMap(f.right), row = f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 22, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
   }
   // upright the fleets stand in the middle between the orders and the corner under them (Phex: "centered between the top and bottom buttons")
   function placeFleets() {
     const side = $('side'); css(side, { '--dy': 0 });
-    const f = !inGalaxy() && upright() && fleets(), c = f && box($('corner')); if (!f) return;
+    const f = upright() && fleets(), c = f && box($('compass')); if (!f) return;
     const h = f.bottom - f.top, over = underMap(f.right), end = c && c.left < f.right ? c.top : chatTop() - 10, head = over + 10 + ORDERS, start = end - head >= h + 2 * GAP ? head : over;
     css(side, { '--dy': Math.round((start + end) / 2 - (f.top + f.bottom) / 2) });
   }
   // where you go: the two you need most in the corner, the row of places beside them. Upright the row lies right over the chat
   // line and the corner stands up the right edge (Phex: "so there is no 2nd deep lane mid screen")
   function placePlaces() {
-    const cams = $('cams'), go = $('corner'), W = window.innerWidth, H = window.innerHeight, e = insets(doc), up = upright(), gal = inGalaxy();
+    const cams = $('cams'), go = $('compass'), W = window.innerWidth, H = window.innerHeight, e = insets(doc), up = upright();
     const m = [...go.children].filter((b) => !b.hidden && getComputedStyle(b).display !== 'none').length;
     const count = [...cams.children].filter((b) => !b.hidden).length;
     const can = count > 1, away = can && isFolded(), bare = count === 1, narrow = up ? W < 400 : W < 700;
     const s = up ? (narrow ? 37 : 42) : narrow ? 38 : 44, step = up ? (narrow ? 40 : 47) : narrow ? 41 : 52, B = up ? 52 : narrow ? 48 : 56, rowW = count * step + 14;
     cls(cams, { fold: away, bare, none: !count }); css(cams, { '--s': s, '--step': step }); css(go, { '--big': B });
-    const side = gal ? null : box($('side'));
+    const side = box($('side'));   // on the galaxy map too, where it is not seen: nothing of this moves from view to view
     let laneTop, left;   // the row's upper edge and what reaches furthest left, for the rest
     const at = (el, right, foot, more = {}) => css(el, { left: 'auto', top: 'auto', right: W - right, bottom: H - foot, ...more });   // its lower right corner
     let stripAt = null, col = false;
     if (up) {
       const foot = chatTop() - 10 - LABEL, right = W - e.right; laneTop = foot - s; left = right;
-      if (gal) { at(go, right, foot + (B - s) / 2); left = right - (m ? B + 8 : 0); at(cams, left, foot + 19); if (!away) left -= rowW; stripAt = away ? [left - 10, laneTop - 6] : [left - 12, laneTop - 6]; }
-      else {
-        const y1 = !count ? foot : laneTop - 8 - LABEL - 4, need = m * B + (m - 1) * 18;
-        const f = fleets();
-        col = !f || y1 - need - underMap(f.right) - 10 - ORDERS >= f.bottom - f.top + 2 * GAP;
-        if (bare && !col) { at(go, right, foot + (B - s) / 2); left = right - m * B - (m - 1) * 10 - 14; at(cams, left, foot); left -= s; }
-        else { at(go, right, y1); at(cams, bare ? right - (B - s) / 2 : right, bare ? foot : foot + 19); left = right - (bare ? s : away ? 0 : rowW); if (can) stripAt = away ? [W - (e.right > 8 ? e.right : 0) - 12, laneTop - 6] : [left - 12, laneTop - 6]; }
-      }
+      const y1 = !count ? foot : laneTop - 8 - LABEL - 4, need = m * B + (m - 1) * 18;
+      const f = fleets();
+      col = !f || y1 - need - underMap(f.right) - 10 - ORDERS >= f.bottom - f.top + 2 * GAP;
+      if (bare && !col) { at(go, right, foot + (B - s) / 2); left = right - m * B - (m - 1) * 10 - 14; at(cams, left, foot); left -= s; }
+      else { at(go, right, y1); at(cams, bare ? right - (B - s) / 2 : right, bare ? foot : foot + 19); left = right - (bare ? s : away ? 0 : rowW); if (can) stripAt = away ? [W - (e.right > 8 ? e.right : 0) - 12, laneTop - 6] : [left - 12, laneTop - 6]; }
       if (stripAt) css(strip, { height: s + 24 });
     } else {
-      const foot = H - e.bottom - LABEL, clear = !side || side.bottom < foot - B - 6, right = clear ? W - e.right : side.left - 20;
+      const foot = H - e.bottom - LABEL, clear = !side || side.bottom < foot - B - 6, right = clear ? W - e.right : side.left - 8 - SLOT;
       at(go, right, foot); left = right - m * B - Math.max(0, m - 1) * 10; laneTop = foot - B;
       const mid = foot - (B - s) / 2;
       if (count) { at(cams, left - (bare ? 14 : 8), bare ? mid : mid + 19); if (!away) left -= bare ? 14 + s : 8 + rowW; }
@@ -130,7 +130,7 @@ export function createHud(doc = document) {
     cls(go, { col });
     strip.hidden = !stripAt;
     if (stripAt) {
-      css(strip, { left: stripAt[0], top: stripAt[1] }); cls(strip, { lone: away && !(up && !gal), new: away && !!cams.querySelector('.new:not([hidden])') });
+      css(strip, { left: stripAt[0], top: stripAt[1] }); cls(strip, { lone: away && !up, new: away && !!cams.querySelector('.new:not([hidden])') });
       (away ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((on, i) => strip.firstChild.children[i].classList.toggle('o', !!on));
       const t = away ? 'Show the places' : 'Fold the places away'; strip.title = t; strip.setAttribute('aria-label', t); strip.setAttribute('aria-expanded', String(!away));
     }
@@ -154,10 +154,10 @@ export function createHud(doc = document) {
   // every frame: a disc came or went, another mode, the chat line got its second row: place them again
   let sig = '';
   function check() {
-    const chill = doc.body.dataset.mode === 'chill', view = $('sk-view'), host = $(chill ? 'sideTop' : 'corner');   // a battle has no galaxy: the whole map takes its place in the corner
+    const chill = doc.body.dataset.mode === 'chill', view = $('sk-view'), host = $(chill ? 'sideTop' : 'compass');   // a battle has no galaxy: the whole map takes its place in the corner
     if (view.parentElement !== host) host.prepend(view);
     const r = $('chatBar').hidden ? ($('chat').classList.contains('draft') ? $('chat').offsetHeight : 0) : $('chatBar').offsetHeight;
-    const s = `${doc.body.dataset.mode}|${inGalaxy()}|${r}|${building()}|${doc.querySelectorAll('#side .fl').length}|${[...$('cams').children, ...$('corner').children, ...$('skills').children].map((b) => (b.hidden ? 0 : b.classList.contains('new') ? 2 : 1)).join('')}`;
+    const s = `${doc.body.dataset.mode}|${inGalaxy()}|${r}|${building()}|${doc.querySelectorAll('#side .fl').length}|${[...$('cams').children, ...$('compass').children, ...$('skills').children].map((b) => (b.hidden ? 0 : b.classList.contains('new') ? 2 : 1)).join('')}`;
     if (s !== sig) { sig = s; place(); requestAnimationFrame(() => gauges.fit()); }
   }
   function place() {

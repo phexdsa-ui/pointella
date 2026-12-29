@@ -13,6 +13,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
 - Last Man Standing's chat panel ([lms/hud.md](lms/hud.md#the-chat)): not tried on a phone: does it end right at the keyboard, upright and on its side.
 - Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.
+- Last Man Standing's Compass in every view ([lms/hud.md](lms/hud.md#the-compass)): not tried on a phone: full screen from inside the ship's rooms, the keys over the 3D fight.
+- Last Man Standing's fleet slot, Speed or Retreat beside each fleet ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: easy to hit, no Retreat by mistake.
 - Last Man Standing's Overview ([lms/hud.md](lms/hud.md#the-overview)): not tried on a phone: is the thin tab easy to hit, does Android's back swipe from the left edge get in its way.
 - Last Man Standing's move ring and the see-through station ([lms/rules.md](lms/rules.md#sending)): not tried on a phone: does the finger hide the station while you drag it.
 - Last Man Standing's buttons, every side its job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: is the thin strip easy to hit, are the places

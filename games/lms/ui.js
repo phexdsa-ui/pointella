@@ -70,7 +70,7 @@ import { createSimDoor } from './sim-door.js';
 import { createInsideDoor } from './inside-door.js';
 import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
-import { fleetState } from './fleet-state.js';
+import { fleetState, fleetAct, fleetPips, ACT_GUARD_MS } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
 import { enterFull, fullKey } from './fullscreen.js';
 import { createPlaceCard } from './place-card.js';
@@ -221,11 +221,11 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-out': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
-  'cam-home': 'Station', 'cam-inside': 'Inside', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
+  'cam-home': 'Station', 'cam-inside': 'Inside', 'cam-out': 'Outside', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
   mePhoto: 'Photo', mePick: 'Picture', meNoPic: 'Remove', meShare: 'Share', meWing: 'Wing', meMerc: 'Mercs' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
@@ -257,9 +257,10 @@ function buildSide() {
     const row = document.createElement('div');
     row.className = 'row';
     row.dataset.fid = f.id;
-    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>`;
+    row.innerHTML = `<button class="pt-disc fa" hidden><small></small></button><button class="fl" data-fid="${f.id}"><span class="no">${fleetPips(f.idx)}</span><span class="ic"></span><span class="n"></span><span class="fg"></span><span class="st"></span></button>`;
     side.append(row);
     const disc = row.querySelector('.fl');
+    row.querySelector('.fa').addEventListener('click', (e) => fleetDo(f.id, e.currentTarget));
     let held = null;
     // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
     // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
@@ -366,9 +367,24 @@ function updateSide() {
     disc.classList.toggle('fast', g.T < f.boostUntil);
     const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
     if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
-    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
+    const flag = FLAGS[f.flag], fg = disc.querySelector('.fg'); fg.hidden = !flag; if (flag) dotIcon(fg, f.flag);
+    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${flag ? `${flag.name} flagship, ` : ''}${word}`;
+    showAct(row.querySelector('.fa'), f);
   }
   $('all').classList.toggle('on', allSelected());
+}
+// the slot beside each fleet: Speed while it flies, Retreat while it fights, empty else (fleet-state.js)
+function showAct(b, f) {
+  const a = fleetAct(g, f), id = a?.id ?? '';
+  if ((b.dataset.act ?? '') !== id) { b.dataset.act = id; b.dataset.since = performance.now(); b.hidden = !a; if (a) { dotIcon(b, a.icon); b.title = `${a.word}: fleet ${f.idx + 1}`; b.setAttribute('aria-label', b.title); } }
+  if (!a) return;
+  b.classList.toggle('lit', a.on); b.classList.toggle('wait', a.wait > 0);
+  const n = b.querySelector('small'), s = a.wait > 0 ? String(a.wait) : ''; if (n.textContent !== s) n.textContent = s;
+}
+function fleetDo(id, b) {
+  const f = g.F(id), a = f && fleetAct(g, f); if (!a || a.id !== b.dataset.act || performance.now() - Number(b.dataset.since) < ACT_GUARD_MS) return;
+  if (a.id === 'boost') { boostFleets([f]); return; }
+  const r = g.retreat(ME, id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide();
 }
 // every fleet with ships is in the group
 function allSelected() {
@@ -673,7 +689,7 @@ const fightItems = () => { const p = g.P(ME); return [{ id: 'fortify', icon: 'fo
   ...(g.mode === 'chill' || g.rift ? [] : [{ id: 'double', icon: 'double', label: 'Double', title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
 $('sk-help').addEventListener('click', () => setMode('help', 'Tap your mothership (defend me) or a target (attack there)'));
 let wide = false;
-$('sk-view').addEventListener('click', () => { wide = !wide; if (wide) view.fit(); else focusHome(); });
+$('sk-view').addEventListener('click', () => { if (fightPage.isOpen) { toMap(); wide = false; } wide = !wide; if (wide) view.fit(); else focusHome(); });
 
 function updateSkills() {
   const p = g.P(ME);
@@ -1431,7 +1447,7 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
-const insideDoor = createInsideDoor();   // your mothership's rooms, from the left side, in Chill
+const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; } });   // your mothership's rooms, from the left side, in Chill
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
 const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Station, then Inside` : `Ship level ${level}`, 5000) });
 let shipAt = 0;
@@ -1444,13 +1460,15 @@ function shipShow() {
 let insideAt = 0;   // when it turned into Inside: a double tap on Station doesn't go in
 function insideShow() {
   const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
-  const on = g.mode === 'chill' && !!me && !me.away && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
+  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
   if (on === was) return;
   const held = document.activeElement === (was ? b : h);
   b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
   if (held) (on ? b : h).focus({ preventScroll: true });
 }
-function goInside() { insideDoor.tell(shipShow()); insideDoor.open(); }
+function goInside() { insideDoor.tell(shipShow()); insideDoor.open(); document.body.dataset.inside = ''; }
+$('cam-out').addEventListener('click', () => insideDoor.close());
+function toMap() { if (fightPage.isOpen) fightPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = !TEST || q.has('story');
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
@@ -1565,7 +1583,7 @@ function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleVie
   const c = peopleView.groupsNew; $('chatGroups').hidden = !net; $('chatGroups').querySelector('b').textContent = c ? Math.min(99, c) : ''; translateShow(); }
 $('chatGroups').addEventListener('click', () => { chat.toggle(false); peopleView.openGroups(); });
 $('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
-$('cam-home').addEventListener('click', () => { focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
+$('cam-home').addEventListener('click', () => { toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -2428,10 +2446,10 @@ function makeGalaxy() {
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
   galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
-  $('corner').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
+  $('compass').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump'], ['gk-grid', 'grid', '', 'Grid']];
-  for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
+  for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $(id === 'gk-home' ? 'compass' : 'skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
   const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
@@ -2439,7 +2457,7 @@ function makeGalaxy() {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.place(); hud.gauges.fit(); };
+  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.place(); hud.gauges.fit(); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.place(); hud.gauges.fit(); };   // the map's discs and the thumb come and go: place them, the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());

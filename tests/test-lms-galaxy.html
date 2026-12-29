@@ -164,9 +164,9 @@ try {
     const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
     check('the game\'s HUD stays on top of it: top bar, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
     check('…but not the minimap (Phex: "the minimap makes no sense in the galaxy view")', getComputedStyle($('minimap')).visibility === 'hidden' && !onTop($('minimap')));
-    const shown = (el) => el && getComputedStyle(el).display !== 'none';
-    check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-home', 'gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sideTop')) && !shown($('side')));
-    check('the mothership disc hides in the galaxy, ⌂ at the bottom does its job (Phex: "redundant")', !shown($('cam-home')));
+    const shown = (el) => el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+    check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sideTop')) && !shown($('side')));
+    check('the Compass stays: System and Home, one key for your home and no second one (Phex: "redundant")', shown($('cam-galaxy')) && /System/.test($('cam-galaxy').textContent) && shown($('gk-home')) && $('gk-home').parentElement === $('compass') && !shown($('cam-home')) && !shown($('cam-inside')) && !shown($('cam-out')));
     check('your home is picked, and the map says so under it', gv.picked === home && gv.caption?.lanes === 'Your home' && gv.caption.name === gal.systems[home].name, JSON.stringify(gv.caption));
     check('…Route is off at home, Jump there is on', $('gk-route').disabled && !$('gk-visit').disabled);
     const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
@@ -217,7 +217,7 @@ try {
     await tap($('cam-galaxy'));
     check('🌌 closes it: the game is there, with its own skills back', G.hidden && !gv.isOpen && shown($('sk-build')) && !shown($('gk-visit')) && shown($('side')));
     check('…and the minimap is back', getComputedStyle($('minimap')).visibility === 'visible');
-    check('🌌 sits in the corner beside Station, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('corner') && !!$('cam-galaxy').dataset.icon);
+    check('🌌 sits in the corner beside Station, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('compass') && !!$('cam-galaxy').dataset.icon);
     await tap($('cam-galaxy'));
     check('🌌 brings it back, the minimap hidden again', !G.hidden && gv.isOpen && getComputedStyle($('minimap')).visibility === 'hidden');
     gv.pick(target.id);
@@ -352,7 +352,7 @@ try {
     const cr = $('chat').getBoundingClientRect();
     check('the open chat is the panel at the left, top to bottom', cr.left === 0 && cr.top === 0 && cr.bottom >= barR.bottom && cr.width < 412 * 0.86, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
     L.closeMenu(); await wait(60); if ($('chat').hidden) $('chatBar').click(); await wait(100);
-    { const r = $('corner').getBoundingClientRect(), t = d.elementFromPoint(cr.left + cr.width / 2, cr.bottom - 20);
+    { const r = $('compass').getBoundingClientRect(), t = d.elementFromPoint(cr.left + cr.width / 2, cr.bottom - 20);
       check('chat open: it lies over the buttons, not under them (Phex: "the open chat window can overlay things")', $('chat').contains(t) && r.width > 0, t?.id); }
     fr.remove();
   }
@@ -404,12 +404,12 @@ try {
     // upright: the bottom half (Phex: "think upright the sideboard becomes bottom half?", the built page's rule)
     fr.style.width = '360px'; fr.style.height = '640px'; await wait(400);
     { const r2 = b.getBoundingClientRect(), H2 = fr.contentWindow.innerHeight, W2 = fr.contentWindow.innerWidth;
-      const keys = d.getElementById('skills').getBoundingClientRect(), row = d.getElementById('corner').getBoundingClientRect();
-      check('upright: the board stands in the bottom half, right over the row of places, beside the map\'s keys', r2.top >= H2 / 2 - 3 && r2.left >= keys.right && r2.right > W2 - 12 && r2.width > W2 * 0.75 && r2.bottom <= row.top && row.top - r2.bottom < 20, `${r2.left|0},${r2.top|0} ${r2.width|0}x${r2.height|0} of ${W2}x${H2}, row ${row.top|0}`); }
+      const keys = d.getElementById('skills').getBoundingClientRect(), row = d.getElementById('compass').getBoundingClientRect();
+      check('upright: the board stands in the bottom half, right over the Compass, beside the map\'s keys', r2.top >= H2 / 2 - 3 && r2.left >= keys.right && r2.right > W2 - 12 && r2.width > W2 * 0.75 && r2.bottom <= row.top && row.top - r2.bottom < 20, `${r2.left|0},${r2.top|0} ${r2.width|0}x${r2.height|0} of ${W2}x${H2}, row ${row.top|0}`); }
     fr.style.width = ''; fr.style.height = ''; await wait(200);
     // the map turns so your team's island is at the bottom (Phex: "can the galaxy be turned so your team is always in focus")
     { const Wd = fr.contentWindow.innerWidth, Hd = fr.contentWindow.innerHeight, low = (t) => { G.setTeam(t); G.whole(); const [x, y] = G.at(L.galaxy.homes[t]); return y > Hd / 2 + 40 && Math.abs(x - Wd / 2) < Math.min(Wd, Hd) * 0.2; };
-      check('your team\'s island at the bottom of the map, whichever team you are', [0, 1, 2, 3].every(low)); G.setTeam(0); }
+      check('your team\'s island at the bottom of the map, whichever team you are', [0, 1, 2, 3].every(low), [0, 1, 2, 3].map((t) => { G.setTeam(t); G.whole(); return G.at(L.galaxy.homes[t]).map(Math.round).join(); }).join(' ') + ` of ${Wd}x${Hd}`); G.setTeam(0); }
     // another team's island on the board: closed (Phex's pick: safe islands)
     G.pick(L.galaxy.homes[2]); await wait(200);
     { const c = [...b.querySelectorAll('.gb-stat')].find((x) => x.dataset.icon === 'gate'); check('another team\'s island: its border crossed out on the board', !!c && c.querySelector('i').dataset.sign === 'nope' && /no jumping in/.test(c.title)); }

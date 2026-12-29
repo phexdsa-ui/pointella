@@ -9,7 +9,7 @@ part with its own files and its own test.
 
 | What | Where |
 | --- | --- |
-| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#skills`, `#orders`, `#cams`, `#corner`, `#chat` ...) |
+| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#skills`, `#orders`, `#cams`, `#compass`, `#chat` ...) |
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
 | 🏗 page | `games/lms/built-view.js` full screen over the HUD ([below](#pages-from-your-frame-full-screen-with-a-title)) |
 | Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` place shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
@@ -30,10 +30,51 @@ part with its own files and its own test.
 | Test | `tests/test-lms-hud.html`, where the buttons stand: `tests/test-lms-hud-sides.html` |
 | Pictures | `tests/hud-shots.mjs` |
 
+## HUD elements
+
+Every bar has a name (Phex, 2026-12-29: "name the bars and put them in the docs"). Use it in talk, pull requests and tests; "the Compass" was asked
+for by its job, the names themselves are choices for Phex to confirm.
+
+![The HUD's elements by name, on a phone held upright](../mocks/lms/hud-elements.jpg)
+
+| Name | What stands in it | In the code |
+| --- | --- | --- |
+| **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Counters** | what you have: command, resources | `#gauges` |
+| **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
+| **Orders** | Speed, Home, All: for your fleets | `#orders` |
+| **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
+| **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
+| **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
+| **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
+| **Actions** | what you do: Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Overview tab** | opens everything of yours that is running | `#ovTab` |
+| **Chat line** | opens the chat | `#chatBar` |
+
+A new part of the HUD gets a row here and a line in `HUD_PARTS` (`hud.js`).
+
+### The Compass
+
+Phex, 2026-12-29: "that group must be visible consistant in other views, just toggled to the right options". The same two keys at the
+same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
+
+| You look at | First key | Second key |
+| --- | --- | --- |
+| the map, in Chill | Galaxy | Station; Inside while your mothership is centred |
+| the galaxy map | System: back to the map | Home: your home system (there is no second ⌂ among the Actions, Phex: "redundant") |
+| your ship's rooms | Galaxy | Outside: back to the map |
+| another system, Watch | Galaxy | Station: back to your own system, at your mothership |
+| a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
+| a battle's map | Map | Station |
+
+- It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
+- It steps aside while you furnish a room (a shelf, the plan or a thing in hand is open), with the fight's controls hidden and under its camera menu (choice).
+- Pages with a title and a ✕ of their own (Built, Mail, Wing, Hangar ...) are menus, not places: no Compass there (choice).
+
 ## Every side has its job
 
 Phex, 2026-12-29: "the HUD button placement needs a bit of an overall strategy, kinda think they are a bit wild mixed now".
-The plan came out of three rounds of mock-ups, close to what Phex's players know, and Phex said "do it all"
+The names of the bars are [above](#hud-elements). The plan came out of three rounds of mock-ups, close to what Phex's players know, and Phex said "do it all"
 ([upright](../mocks/lms/hud-d2-upright.jpg), [chill](../mocks/lms/hud-d2-chill.jpg), [battle](../mocks/lms/hud-d2-battle.jpg)).
 **A new button goes to the side whose job it is:**
 
@@ -43,13 +84,19 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
 | Top right | looking round | the minimap, Map (in Chill), Last ask (in a battle) |
 | Lower left, over the chat | what you **do** (`#skills`) | Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; on the galaxy map its own keys |
 | Right edge | your fleets (`#side`, `#orders`) | the fleets, over or beside them All, Home, Speed. Phex: "the fleets stay as they are" |
-| Bottom right | where you **go** (`#cams`, `#corner`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
+| Bottom right | where you **go** (`#cams`, `#compass`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
 | Lowest | talking | the chat line |
 
 - **Upright** there is one lane only, the row of places right over the chat; the corner stands up the right edge under the fleets
   (Phex: "so there is no 2nd deep lane mid screen"). A short phone has no room for that: there Galaxy and Station stand side by side over the row (choice).
 - **Upright** All, Home and Speed stand right beneath the minimap and the fleets in the middle between them and the corner (Phex: "red section should
   stick at the top beneath the minimap. yellow section should be centered between the top and bottom buttons").
+- **The fleet slot** beside each fleet (Phex, 2026-12-29: "next to each fleet button in a general slot an smaller action button containing speedup or retreat of that
+  single fleet. those options are exclusive so need only one slot"): Speed while it flies, Retreat while it fights, empty else (`fleetAct` in `fleet-state.js`). It is for that
+  fleet alone and leaves the group as it is. Speed counts down to its next use. For 0.45 s after it changes it takes no tap, so a Speed tapped as the fleet arrives is no Retreat (choice).
+  Its place is always kept, so nothing moves when a fleet sets off. The same slot stands beside the fleets over a fight in 3D.
+- **A fleet's flagship** shows as its icon at the top right of the fleet, over the icon of what it does (Phex: "what I miss is an icon for the assigned flagship"); the same over a fight in 3D.
+- **A fleet's number** is one to five dots on its left rim, like on a die, on the map and over a fight in 3D (Phex: "we would probably save some space when we move the left side icons to the right and visualise the number different", and picked it from three; [mock](../mocks/lms/fleet-number.jpg)). The state and flagship icons stand on the right rim, so the fleet slot is 12 px closer.
 - **Station is Inside** while your mothership is in the middle of the screen (Phex: "the inside could be simply a toggle when the mothership is focused
   and centered"): a tap on Station flies there, the same key then opens the rooms ([inside.md](inside.md)). 36 px off the middle turn it on, 72 px off;
   far zoomed out it stays Station, and a double tap does not go in (choice). Only in Chill.
@@ -57,7 +104,7 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
   what you do lies in rows and the orders stand left of the fleets.
 - **The strip** at the row's outer end folds the places away and back (Phex: "make it seriously thin"): 12 px, a finger's room beside
   it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
-  screen the row folds by itself while you build, the ring needs the room (choice).
+  screen the row folds by itself while you build, the ring needs the room (choice). In a small window (under 560 px wide, not upright) it starts folded and a tap opens it for the moment (choice).
 - A single place needs no row and no strip: in a battle online Mail stands alone (choice).
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.

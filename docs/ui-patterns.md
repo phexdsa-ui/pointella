@@ -16,7 +16,7 @@ Every control is split the same way. Keep to it when adding one.
 | Layer | Where | Holds |
 | --- | --- | --- |
 | Tokens and brand classes | `ui/brand.css` (`--dot`, `--night-800`, `.pt-disc`, `.pt-chip`, `.pt-toast` ...), the same values for JS in `ui/brand.js` (`BRAND.color`, `MOODS`) | Colours, fonts, sizes, the basic controls. No page-specific placing. |
-| Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#corner`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
+| Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#compass`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
 | Look and place | The page's own CSS (`games/lms/hud.css`) | Where each part sits (the HUD grid), its size, its states. Only `var(--token)` colours, no new hex values for controls. |
 | Behaviour | A module with a `create...()` factory (`createHud`, `createGauges`, `createChat`, `createGuide`, `createCenterNav`, `createFloatRing`) | It gets its elements passed in, returns a small API (`set`, `place`, `fit`, `toggle`, `open`, `close`), and keeps its own state. |
 | Game glue | `games/lms/ui.js` | Wires the game's state to the modules: reads `g`, calls the APIs, handles taps. |
@@ -64,7 +64,7 @@ Anything you tap in the HUD is at least 30 px (the HUD test checks it).
 
 Every side of the game's screen has one job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): what you do at the lower left, your fleets
 down the right edge, where you go at the bottom right, you at the top left, looking round at the top right. A new disc goes into
-that side's box (`#skills`, `#orders`, `#cams`, `#corner`, `#sideTop`) and `hud.js` finds its spot. (Discs on an arc
+that side's box (`#skills`, `#orders`, `#cams`, `#compass`, `#sideTop`) and `hud.js` finds its spot. (Discs on an arc
 round the minimap and the frame, `.lms-arc`, went with that plan.)
 
 ### 3. A ring of discs round a spot on the map (`.lms-ring`, `games/lms/ring.js`)
@@ -198,6 +198,7 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
 
 - A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too. It looks whether one is there first: right after a new build an old page can run the file twice ([fresh-files.md](fresh-files.md)), and Phex saw two keys.
 - A mini-game: in the game bar and on the card between games (`games/kit.js`); the bar's key goes where a small phone has no room for it beside the stats. The dice table: in its header.
+- A page of ours in a frame over the game (the rooms, Brawl, the simulator): its key takes the whole game full screen, so the Compass over it stays.
 - A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
 - The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page
   ends it when it goes to the next one (browsers do that).

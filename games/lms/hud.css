@@ -11,7 +11,7 @@
      low  low  right      low: the chat line at the left
    (upright: the chat line is the lowest row. Phex: "put the chat bottom left and the minimap top right").
    Every side has its job (docs/lms/hud.md; Phex picked it from mocks, "do it all"): what you do at the lower left (#skills), your
-   fleets with their orders down the right edge (#side, #orders), where you go at the bottom right (#cams, #corner). These lie over
+   fleets with their orders down the right edge (#side, #orders), where you go at the bottom right (#cams, #compass). These lie over
    the grid; hud.js places them */
 /* --in-*: the camera hole's strip (ui/brand.css). Grounds and the map go under it, buttons and text stay clear of it
    (insets() in hud.js reads the same from #hud's padding) */
@@ -60,14 +60,19 @@
 #galaxy[hidden] { display: none; }
 #galaxy canvas { position: absolute; inset: 0; display: block; }
 body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
-#corner #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+#compass #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
 /* the galaxy server not reached yet: a dotted amber ring turns round 🌌 (ui.js galStatus) */
-#corner #cam-galaxy[data-net="wait"] { position: relative; }
-#corner #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
+#compass #cam-galaxy[data-net="wait"] { position: relative; }
+#compass #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
 @keyframes lms-net-wait { to { transform: rotate(1turn); } }
-body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
-/* in the galaxy ⌂ on the left takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
-body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !important; }   /* one key: your ship */
+body[data-galaxy] #skills > :not(.gk) { display: none !important; }
+body[data-galaxy] #side, body[data-galaxy] #sideTop { visibility: hidden; }   /* not seen, but still measured: so the Compass and the places stay where they are on the map */
+/* the Compass, the same two keys in every view (docs/lms/hud.md): the second one is your ship on the map (Station or Inside), your home system on
+   the galaxy map, the way out in the rooms */
+body:is([data-galaxy], [data-inside]) :is(#cam-home, #cam-inside), body:not([data-galaxy]) #gk-home, body:not([data-inside]) #cam-out { display: none !important; }
+body[data-inside] #hud { z-index: 46; visibility: hidden; }   /* over the rooms' frame (.game-door), only the Compass of it; in a fight the same (below) */
+body:is([data-inside], [data-fight]) #compass { visibility: visible; }
+body[data-inside=busy] #hud #compass, body:has(#fight:not([hidden]):is(.bare, .viewing)) #hud #compass { visibility: hidden; }   /* while you furnish, with the controls hidden, under the camera's menu */
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
@@ -117,7 +122,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #gauges.under .gring { align-self: center; }
 
 /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
-   the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
+   the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ or ⤺ is in the slot beside it and in its ring. */
 #side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
 #side .row { position: relative; top: var(--dy, 0px); }   /* upright: in the middle between the orders and the corner (hud.js) */
 @media (orientation: portrait) and (max-height: 680px) { #side { gap: 5px; } }
@@ -125,20 +130,29 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #side .row { display: flex; }
 #side .fl { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rim-strong);
   background: rgba(18, 24, 48, .78); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; touch-action: none; }
-#side .fl .ic { font-size: 15px; line-height: 1; margin-top: -14px; }
-#side .fl .n { position: absolute; bottom: 7px; left: 0; right: 0; font: 400 12px/1 var(--font-display); }
-#side .fl .no { position: absolute; top: -3px; left: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--night-800);
-  border: 1px solid var(--rim-strong); font: 600 10px/14px var(--font-text); color: var(--ink-muted); }
+#side .fl .ic { font-size: 15px; line-height: 1; margin: -14px 0 0 -7px; }
+#side .fl .n { position: absolute; bottom: 7px; left: 0; right: 7px; font: 400 12px/1 var(--font-display); }
+:is(#side .fl, #fight .fp-fl) .no { position: absolute; inset: 0; pointer-events: none; }   /* its number: one to five dots on the left rim (Phex picked "dots on the rim"; fleet-state.js fleetPips) */
+:is(#side .fl, #fight .fp-fl) .no > i { position: absolute; inset: 0; transform: rotate(var(--a)); }
+:is(#side .fl, #fight .fp-fl) .no > i::before { content: ''; position: absolute; left: -3.5px; top: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--night-900), 0 0 5px 1px var(--dot); }
 #side .fl.sel { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 #side .fl[data-state=battle], #side .fl[data-state=monster] { border-color: var(--bad); }
 #side .fl.fast { box-shadow: 0 0 10px var(--mood-amber); }
 #side .fl.empty { opacity: .45; }
 /* what the fleet does, as a small icon on the rim (Phex: "docked, joining, flying home, idle icon"; fleet-state.js) */
-#side .st { position: absolute; bottom: -5px; left: -13px; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); display: grid; place-items: center; }
-#side .st canvas.di { width: 15px; height: 15px; }
+#side .st { position: absolute; bottom: -5px; right: -9px; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); display: grid; place-items: center; }
+#side .fg { position: absolute; top: -5px; right: -9px; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); display: grid; place-items: center; }   /* its flagship (Phex: "what I miss is an icon for the assigned flagship"), over what it does */
+#side .st canvas.di, #side .fg canvas.di { width: 15px; height: 15px; }
 #side .st[data-k=fighting] { border-color: var(--bad); }
 #side .st[data-k=joining], #side .st[data-k=flying], #side .st[data-k=homing] { border-color: var(--dot); }
-#side .st[data-k=lost] { display: none; }
+#side .st[data-k=lost], #side .fg[hidden] { display: none; }
+/* the slot beside it: Speed or Retreat for this one fleet (Phex: "a smaller action button"), left of the fleet; its place is always kept (hud.js SLOT) */
+#side .fa { position: absolute; right: calc(100% + 5px); top: 50%; width: 34px; height: 34px; margin-top: -17px; padding: 0; display: grid; place-items: center; background: rgba(18, 24, 48, .78); }
+#side .fa[hidden] { display: none; }
+#side .fa::after { content: ''; position: absolute; inset: -7px -3px -7px -9px; border-radius: 20px; }   /* a finger's room */
+#side .fa canvas.di { width: 21px; height: 21px; }
+#side .fa.lit { border-color: var(--mood-amber); box-shadow: 0 0 10px var(--mood-amber); } #side .fa[data-act=retreat] { border-color: var(--bad); }
+#side .fa.wait canvas.di { opacity: .35; } #side .fa small { position: absolute; inset: 0; display: grid; place-items: center; font: 400 12px/1 var(--font-display); color: var(--ink); text-shadow: 0 0 4px #000; } #side .fa small:empty { display: none; }
 /* what looks round: Map and Last ask, one over the other left of the minimap, as Menu and ⛶ right of your frame */
 #sideTop { position: absolute; top: 1px; right: calc(var(--mm) + 8px); width: 34px; display: grid; gap: 16px; pointer-events: none !important; }
 #sideTop .pt-disc { position: relative; width: 34px; height: 34px; padding: 0; background: rgba(18, 24, 48, .78); pointer-events: auto; }
@@ -153,7 +167,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
   font: 500 10px/10px var(--font-text); letter-spacing: 0; color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f, 0 1px 2px #05070f; }
 /* dot icons on the buttons (games/lms/icons.js) */
 canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
-#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #corner .pt-disc, #orders .pt-disc { display: grid; place-items: center; }
+#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #compass .pt-disc, #orders .pt-disc { display: grid; place-items: center; }
 #skills .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -6px; }
 #fring .pt-disc canvas.di, #bfring .pt-disc canvas.di { width: 26px; height: 26px; }
 #side .fl .ic { display: block; width: 22px; height: 22px; }
@@ -261,10 +275,10 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { display: none; }
 #ovTab:focus-visible, #camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
 /* the two you need most, big in the corner: Galaxy and Station, in a battle Map and Station */
-#corner { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
-#corner.col { flex-direction: column; gap: 18px; }
-#corner .pt-disc { position: relative; width: var(--big); height: var(--big); padding: 0; pointer-events: auto; background: rgba(10, 14, 31, .88); border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
-#corner .pt-disc[hidden] { display: none; }
+#compass { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
+#compass.col { flex-direction: column; gap: 18px; }
+#compass .pt-disc { position: relative; width: var(--big); height: var(--big); padding: 0; pointer-events: auto; background: rgba(10, 14, 31, .88); border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+#compass .pt-disc[hidden] { display: none; }
 /* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
    one over the other right of it (Phex picked A, "Avatar frame" mock; then "two thumbs"). JS puts its top level with the minimap's. */
 #avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
@@ -905,19 +919,24 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 /* your fleets and what each does, down the right edge, like on the map */
 #fight .fp-side { position: absolute; right: max(8px, var(--in-r)); top: calc(50% + 10px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 #fight .fp-fl { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 7px; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 12px/1.1 var(--font-text); text-align: right; pointer-events: auto; cursor: pointer; }
-#fight .fp-fl .tx { text-shadow: 0 0 4px #000, 0 1px 3px #000; white-space: nowrap; }
-#fight .fp-fl .tx small { display: block; font: 500 11px/1.1 var(--font-text); color: var(--ink-muted); }
-#fight .fp-fl .tx small:empty { display: none; }
 #fight .fp-fl .d { position: relative; flex: none; box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--rim-strong); background: rgba(18, 24, 48, .82); }
-#fight .fp-fl .ic { position: absolute; left: 11px; top: 3px; width: 20px; height: 20px; }
+#fight .fp-fl .ic { position: absolute; left: 7px; top: 3px; width: 20px; height: 20px; }
 #fight .fp-fl .ic canvas.di, #fight .fp-fl .sig canvas.di { width: 100%; height: 100%; }
-#fight .fp-fl .n { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font: 400 12px/1 var(--font-display); }
-#fight .fp-fl .sig { position: absolute; left: -13px; bottom: -4px; width: 14px; height: 14px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); }
+#fight .fp-fl .n { position: absolute; left: 0; right: 7px; bottom: 5px; text-align: center; font: 400 12px/1 var(--font-display); }
+#fight .fp-fl .sig { position: absolute; right: -9px; bottom: -4px; width: 14px; height: 14px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); }
+#fight .fp-fl .fg { position: absolute; right: -9px; top: -4px; box-sizing: border-box; width: 22px; height: 22px; padding: 3px; border-radius: 50%; border: 1px solid var(--rim-strong); background: var(--night-800); } #fight .fp-fl .fg canvas.di { width: 100%; height: 100%; display: block; }
 #fight .fp-fl[data-k=fighting] .d { border-color: var(--bad); }
 #fight .fp-fl[data-k=joining] .d { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #fight .fp-fl[data-k=lost] { opacity: .45; } #fight .fp-fl[data-k=away] .d { border-style: dotted; } #fight .fp-fl[data-k=away] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .d { border-style: dotted; border-color: var(--bad); } #fight .fp-fl[data-k=beaten] :is(.ic, .n) { opacity: .4; } #fight .fp-fl[data-k=beaten] .w { color: var(--bad); }
 /* each fleet's speed-up, left of what it does; what you can use, down the left edge (fight-page.js) */
-#fight .fp-row .tx { min-width: 64px; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+/* the seconds until it arrives: a hologram out of the state icon, in the flagship icon's place while it flies (Phex: "the state icon could get a topper? ... a holo?") */
+#fight .fp-fl .holo { position: absolute; right: -10px; top: -9px; bottom: 9px; width: 24px; pointer-events: none; animation: fp-holo 3.1s linear infinite; } #fight .fp-fl .holo[hidden] { display: none; }
+#fight .fp-fl .holo::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--holo) 75%, transparent), color-mix(in srgb, var(--holo) 12%, transparent)); clip-path: polygon(30% 100%, 70% 100%, 100% 12%, 0 12%); }
+#fight .fp-fl .holo b { position: absolute; inset: 3px -6px auto; text-align: center; font: 400 17px/1 var(--font-display); color: #e6feff; text-shadow: 0 0 3px var(--holo), 0 0 9px var(--holo), 1px 0 0 rgba(255, 90, 200, .45), -1px 0 0 rgba(60, 255, 220, .45); -webkit-mask: repeating-linear-gradient(#000 0 1.4px, rgba(0, 0, 0, .78) 1.4px 2px); mask: repeating-linear-gradient(#000 0 1.4px, rgba(0, 0, 0, .72) 1.4px 2px); }
+#fight .fp-fl { --holo: #5fe6ff; } #fight .fp-fl.flies .fg { visibility: hidden; } #fight .fp-fl.flies .sig { border-color: var(--holo); box-shadow: 0 0 8px var(--holo); }
+@keyframes fp-holo { 0%, 46%, 52%, 88%, 100% { opacity: 1; } 49% { opacity: .72; } 91% { opacity: .82; } 94% { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) { #fight .fp-fl .holo { animation: none; } }
+#fight .fp-row .fp-fl { gap: 0; } #fight .fp-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 #fight .fp-sp { width: 40px; height: 40px; flex: none; display: grid; place-items: center; } #fight .fp-sp canvas.di { width: 24px; height: 24px; } #fight .fp-sp.lit { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #fight .fp-sp small { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font: 400 10px/1 var(--font-display); } #fight .fp-sp small:empty { display: none; } #fight .fp-sp[disabled] { opacity: .65; }
 #fight .fp-items { position: absolute; left: max(8px, var(--in-l)); top: calc(50% + 10px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 24px; pointer-events: none; }
@@ -925,7 +944,8 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-items .pt-disc > small { position: absolute; bottom: 4px; left: 0; right: 0; z-index: 1; text-align: center; font: 400 10px/1 var(--font-display); color: var(--ink); }
 #fight .fp-items .used { opacity: .4; } #fight .fp-items .live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
 #fight .fp-items .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; } #fight .fp-items .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); background: rgba(255, 209, 102, .45); }
-@media (max-height: 420px) { #fight .fp-side { gap: 5px; top: calc(50% + 24px); } #fight .fp-fl, #fight .fp-fl .d { height: 40px; } #fight .fp-fl .d { width: 40px; } #fight .fp-fl .ic { left: 9px; top: 2px; width: 18px; height: 18px; } #fight .fp-fl .n { bottom: 4px; } }
+@media (max-width: 400px) and (max-height: 700px) { body[data-mode]:not([data-mode=chill]) #fight .fp-keys { right: 122px; gap: 18px; } }   /* a battle has no places, so the Compass stands low there: the keys make room beside it */
+@media (max-height: 420px) { #fight .fp-side { gap: 5px; top: calc(50% + 2px); } #fight .fp-fl, #fight .fp-fl .d { height: 40px; } #fight .fp-fl .d { width: 40px; } #fight .fp-fl .ic { left: 5px; top: 2px; width: 18px; height: 18px; } #fight .fp-fl .n { bottom: 4px; } }
 #fight .fp-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #fight .fp-names span { position: absolute; left: 0; top: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--font-text); text-shadow: 0 0 4px #000, 0 1px 3px #000; will-change: transform; }
 /* the fleet the camera follows: its name in a pill, its disc at the side lit */
