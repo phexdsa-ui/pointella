@@ -1,19 +1,25 @@
 # Regal cruiser
 
-A ship of the Regal faction ([docs/ships.md](../../../../docs/ships.md), "The fleet"): pearl-white plates, polished gold, black slots.
+A ship of the Regal fleet: smooth white shells, polished gold, blue gems. Built by code in Blender since 2026-12-29 ([docs/blender.md](../../../../docs/blender.md)), after its picture; before that it was a model made from the picture.
 
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from a sister ship's picture and words |
-| `regal-cruiser.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
-| `models-full/ships/regal-cruiser.glb` | the full model, about 700,000 faces, 4K texture: step 3 with `--texture 4096 --faces 700000` |
-| `regal-cruiser-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
+| `regal-cruiser.glb` | the ship: tiling plates with relief, shine and lights |
+| `regal-cruiser-light.glb` | the light copy for the map's pictures and the fights |
+| `regal-cruiser-low.glb` | the cut-down mesh the highlights sit on |
 
 ## Steps
 
-1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), 700 000 faces, 4K texture.
-2. The picture laid back onto the model, on both sides, and its gold made metal ([docs/model-kit.md](../../../../docs/model-kit.md), "Laying the picture back on").
-3. `tools/model-kit/finish.mjs --kind ship --gain 1 --maps --engines "0.097,-0.016,0.03;0,-0.016,0.026;-0.1,-0.014,0.03"`: upright, nose to +z, brought down to 300 000 faces and 2K,
-   relief and metal kept; and the light copy for the highlights.
-
-Drawn as "Lance". Three pictures: the first model looked melted, the second picture was a yacht.
+```
+python3 tools/blender/textures.py <tmp>
+python3 tools/blender/textures_builds.py <tmp>
+python3 tools/blender/textures_regal.py <tmp>
+python3 tools/blender/regal.py <tmp> <tmp> regal-cruiser
+python3 tools/blender/low.py <tmp>/regal-cruiser.blend hull:260,14000,.14,.05 <tmp>/regal-cruiser-light.glb 1024
+node tools/blender/pack.mjs <tmp>/regal-cruiser.glb src/ships/models/regal-cruiser/regal-cruiser.glb
+node tools/blender/pack.mjs <tmp>/regal-cruiser-light.glb src/ships/models/regal-cruiser/regal-cruiser-light.glb 1024
+node tools/blender/pack.mjs --lines <tmp>/regal-cruiser-light-lines.glb src/ships/models/regal-cruiser/regal-cruiser-low.glb
+node tools/model-kit/game.mjs src/ships/game 256 regal-cruiser
+node tools/model-kit/game.mjs --high src/ships/game-high 1024 regal-cruiser
+```

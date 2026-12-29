@@ -66,16 +66,16 @@ show. Two fingers zoom in, on a computer the wheel. Only the full model on show 
 in a battle is a light copy. These are choices made while building.
 The page runs on the engine ([engine.md](engine.md)): a slow phone gets fewer pixels, but not while a full model is on show; `?px=` keeps them fixed.
 
-- **Who has one**: Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). Of the older fleets the 22 made with
-  Sogni: the Terran, Alien, Dice and Gravity flagships, the Gravity mothership and dart. The Tripo ships stay in one quality: the Terran cruiser made again by Sogni from the same picture came out softer than Tripo's (Phex picked "Keep the Tripo ships").
+- **Who has one**: Thorn, Dusk, Orb, Aexes, Reef and Relic, all nine of each (Phex: "they all should be in 2 qualities"). Of the older fleets
+  the five Alien flagships and the Terran heavy cruiser. The ships built by code since 2026-12-29 (Dice, Regal, Terran, Gravity) have none: their plates tile, so they are as sharp close up. The Tripo ships stay in one quality: the Terran cruiser made again by Sogni from the same picture came out softer than Tripo's (Phex picked "Keep the Tripo ships").
 - **Thorn** was made again from the same pictures, as its light copies had only 300 000 faces, so its shapes differ a little (`again` in the entry; up to 6% of a ship's length): most on the mothership, whose stern hook is
   gone. **Orb** is built by code: `FULL=1` in front of `spheres.mjs` gives rounder shapes (32 000 to 264 000 faces) and 4K colour, 2 to 3 MB a ship.
 - **How it is made**: from the same raw model with the same `finish.mjs` settings (the ship's README) plus `--texture 4096 --faces 700000` (Relic: `relic.mjs` with `--full`);
   only its `<id>.glb` goes in, the highlights come from the light copy's clean mesh.
-- **The 22 older ones** were made again from their pictures too (`again`), so details differ: the Terran Burster has no needle at its bow, the Gravity Piercer is wider at its stern (a tenth of its length). They keep relief and metal,
+- **The five Alien flagships** were made again from their pictures too (`again`), so details differ. They keep relief and metal,
   which their light copies never had; where that pulled the colour away from the light copy, `match.mjs` brings it back. How each was finished (choices made while building, by eye):
 
-<details><summary>Settings of the 22</summary>
+<details><summary>Settings of the five</summary>
 
 | Ship | `finish.mjs --faces 700000 --texture 4096` plus | Colour |
 | --- | --- | --- |
@@ -84,23 +84,6 @@ The page runs on the engine ([engine.md](engine.md)): a slow phone gets fewer pi
 | `alien-jam` | `--maps --white` | colour matched |
 | `alien-pierce` | `--maps --white` | colour matched |
 | `alien-shift` | `--maps --white` | colour matched |
-| `dice-burst` | `--maps --white` | as it came |
-| `dice-guard` | `--maps --white` | as it came |
-| `dice-jam` | `--maps --white` | as it came |
-| `dice-pierce` | `--maps --white` | silver spike (`tip.mjs … 0.27`) |
-| `dice-shift` | `--maps --white` | colour matched |
-| `flag-burst` | `--maps --engines "0.096,0.003;-0.096,0.003" --r 0.034` | colour matched, amber core |
-| `flag-guard` | `--maps --engines "0.103,0.042;-0.098,0.042" --r 0.034` | as it came |
-| `flag-jam` | `--maps --engines "0.128,0.132;-0.038,0.133" --r 0.028` | as it came |
-| `flag-pierce` | `--maps --cut "y < -0.075" --engines "0.1,0.031;-0.09,0.031;0,-0.002" --r 0.02` | as it came |
-| `flag-shift` | `--maps --gain 0.75 --engines "0.103,0.025;-0.099,0.025" --r 0.03` | as it came |
-| `gravity-burst` | `--maps --white` | colour matched, rolled upright (`roll.mjs … 59.9`) |
-| `gravity-dart` | `--maps --white --engines "0,0" --r 0.024` | colour matched |
-| `gravity-guard` | `--maps --white` | colour matched |
-| `gravity-jam` | `--maps --white` | colour matched |
-| `gravity-mothership` | `--maps --white` | colour matched |
-| `gravity-pierce` | `--maps --white` | as it came |
-| `gravity-shift` | `--maps --white` | colour matched, metal 0.05 |
 
 </details>
 
@@ -198,6 +181,14 @@ looks, four ships each:
 | Terran (graphite, teal) | Mothership (`mothership`: a ring station, spire, glowing core) | Heavy cruiser (`heavy-cruiser`) | Slim destroyer (`slim-destroyer`: one engine, the lance between twin prongs) | Dart (`dart`) |
 | Alien (plum chitin, violet) | Hive seed (`alien-mothership`) | Alien cruiser (`alien-cruiser`) | Alien destroyer (`alien-destroyer`) | Alien dart (`alien-dart`, a manta) |
 | Dice (ivory, gold, amber) | Dice mothership (`dice-mothership`: a D20 core in rings of dice) | Dice cruiser (`dice-cruiser`) | Dice destroyer (`dice-destroyer`) | Dice dart (`dice-dart`: a D4 with two cube engines) |
+
+**Terran, Regal and Gravity are built by code** since 2026-12-29 too ([blender.md](blender.md)). Phex: "i think Regal, Terran and maybe even gravity are worth a shot", then, seen beside the old models:
+"terrans are good except of the heavy cruiser. i think we stick with the actual one", "gravity got nice too", "Regal is beautiful". So the heavy cruiser and Phex's first three Gravity ships keep their models, the other 24 are new, after the same design pictures.
+Terran: graphite plates, teal lines. Regal: smooth white shells, polished gold edges, blue gems. Gravity: dark green armour, ice blue rings. The teal and ice blue lamps take the team colour, Regal's gems stay blue (choice made while building).
+
+**The Dice fleet is built by code** since 2026-12-29, all nine, in Blender ([blender.md](blender.md)). Phex, asked which models would gain from it: "buildings and dice ships. but see
+that the dices have soft edges". True D6, D8, D12 and D20 bodies with rolled brass edges, raised ivory plates, lit hangars, lamp rings, fire in the engines; after the same design pictures.
+They have no Full 4K copy (a choice): their plates tile, so close up they are finer than one 4K picture round a whole ship.
 
 **Made with Rodin.** The heavy cruiser is a new model from the same picture since 2026-12-23, made by Phex on
 Hyper3D Rodin's website (Gen-2.5 Max, GLB, 4K, PBR; Phex: "cruiser can go in yes"): darker worn metal, deeper
@@ -490,7 +481,7 @@ Ships made from one three-quarter picture lie another way: an entry's `turn`
 (radians about up) says how far its model turns, and `front` says what the
 ships test checks there: `narrow` (a pointed nose), `wide` (a jaw or prongs
 ahead of a thin tail: it checks the front is the wider end) or `round` (a
-mothership, the dice destroyer: about as wide at both ends).
+mothership: about as wide at both ends).
 
 ## Tests
 
