@@ -15,20 +15,21 @@ import { discLabel } from '../lms/hud.js';
 import { createSlider } from './slider.js';
 import { added, readShots, shotsFile } from './shots-file.js';
 import { write } from '../../src/studio/file.js';
+import { copyText, createUndos, onFile, recall, saveText, store } from '../../ui/desk.js';
 
 const KEEP = 'lms.sim.shots';
 
 export function createShotEditor({ fp, hint }) {
   let list = [], at = -1, draft = null, fid = null, still = true, trying = false, on = false;   // at: which saved one is on the table, -1: a new one
-  try { const v = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(v)) list = v.map(clean).filter(Boolean); } catch { /* none, or broken */ }
+  { const v = recall(KEEP); if (Array.isArray(v)) list = v.map(clean).filter(Boolean); }
   const cam = () => fp.f3.camera, fresh = (kind = 'attack') => ({ kind, s: SECONDS.first, a: null, b: null }), full = () => !!(draft.a && draft.b), whole = () => draft.kind === 'wide';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), changed = () => (at < 0 ? !!(draft.a || draft.b) : !same(clean(draft), list[at]));
   const use = () => { if (fp.f3) cam().samples = [...SAVED, ...list]; };
   // Undo: how the list and the one on the table were before each change; the slider's moves in a row are one
-  const undos = []; let last = '', lastT = 0;
-  function remember(what) { const now = performance.now(); if (what === 'time' && last === what && now - lastT < 1500) { lastT = now; return; } last = what; lastT = now; undos.push(JSON.stringify({ list, at, draft })); if (undos.length > 40) undos.shift(); }
+  const undos = createUndos(40); let last = '', lastT = 0;
+  function remember(what) { const now = performance.now(); if (what === 'time' && last === what && now - lastT < 1500) { lastT = now; return; } last = what; lastT = now; undos.push(JSON.stringify({ list, at, draft })); }
   function undo() { if (!undos.length) return; stop(); const was = JSON.parse(undos.pop()), other = !same(was.draft?.a, draft.a) || !same(was.draft?.b, draft.b); ({ list, at, draft } = was); last = ''; keep(); if (!whole() && fid == null) fid = cam().fits(draft.kind); cam().mark = whole() ? null : fid; const a = draft.a ?? draft.b; if (other && a) cam().peek({ ...draft, a, b: draft.b ?? a }, 0, fid); hint('One step back', 1200); paint(); }
-  const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(list)); } catch { /* private mode */ } use(); };
+  const keep = () => { store(KEEP, list); use(); };
 
   const el = document.createElement('div'); el.className = 'se'; el.hidden = true;
   el.innerHTML = '<div class="se-top"><button class="se-go" data-go="-1" aria-label="The one before">‹</button><b></b><button class="se-go" data-go="1" aria-label="The next one">›</button><small></small><button class="se-go se-undo" aria-label="Undo" title="Undo"></button></div><div class="se-row se-kinds" role="radiogroup" aria-label="When it fits"></div><div class="se-row se-fly"></div><div class="se-time"></div><div class="se-row se-file"></div><div class="se-row se-out" hidden></div><textarea class="se-text" aria-label="Paste the text here" placeholder="Paste the text here" hidden></textarea><input type="file" accept=".json,application/json" hidden>';
@@ -54,7 +55,7 @@ export function createShotEditor({ fp, hint }) {
   key('.se-out', 'copy', 'copy', 'Copy', 'All saved samples as text, to paste in the chat', copy);
   key('.se-out', 'paste', 'plus', 'Paste', 'Samples from a copied text, beside yours', paste);
   if (!window.Android) {   // the app's pages have no downloads
-    key('.se-out', 'down', 'save', 'To a file', 'All saved samples as a file', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([write(shotsFile(list))], { type: 'application/json' })); a.download = 'camera-samples.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); hint(`${a.download} is in your downloads`); });
+    key('.se-out', 'down', 'save', 'To a file', 'All saved samples as a file', () => { hint(`${saveText('camera-samples.json', write(shotsFile(list)))} is in your downloads`); });
     key('.se-out', 'up', 'takeout', 'Open', 'Samples from a file, beside yours', () => $('input[type=file]').click());
   }
   key('.se-out', 'back', 'back', 'Back', 'Back to the shot', () => files(false));
@@ -66,7 +67,7 @@ export function createShotEditor({ fp, hint }) {
   }
   async function paste() { let text = ''; try { text = await navigator.clipboard.readText(); } catch { /* not every browser lets a page read it: then by hand */ } if (text && take(text)) { files(false); return; } field(true); }
   $('.se-text').addEventListener('input', (e) => { if (e.target.value.trim() && take(e.target.value)) files(false); });
-  $('input[type=file]').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; const text = await f.text(); e.target.value = ''; if (take(text)) files(false); });
+  onFile($('input[type=file]'), (text) => { if (take(text)) files(false); });
   $('.se-undo').append(document.createElement('i')); dotIcon($('.se-undo'), 'undo'); $('.se-undo').addEventListener('click', undo);
   for (const b of el.querySelectorAll('[data-go]')) b.addEventListener('click', () => { const n = list.length + 1, i = ((at < 0 ? list.length : at) + Number(b.dataset.go) + n) % n; load(i === list.length ? -1 : i); paint(); });
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
@@ -85,7 +86,7 @@ export function createShotEditor({ fp, hint }) {
   function tryIt() { if (!full()) { hint('Set Start and End first'); return; } if (cam().play(draft, fid, () => { trying = false; still = true; paint(); })) { trying = true; still = false; } else hint('That fleet is gone, tap another'); }
   function stop() { if (!trying) return; trying = false; still = true; cam().setStyle('locked'); }
   function save() { const v = clean(draft); if (!v) { hint('Set Start and End first'); return; } remember('save'); if (at < 0) at = list.push(v) - 1; else list[at] = v; draft = { ...v }; keep(); const look = cam().seen(v); hint(`Saved. Cinematic shows it for ${KINDS.find((k) => k.id === v.kind).word}${look.of && look.free < look.of ? `. Other ships are in the way with ${look.of - look.free} of ${look.of} fleets` : ''}`, 4000); }
-  async function copy() { if (!list.length) { hint('Nothing is saved yet'); return; } try { await navigator.clipboard.writeText(write(shotsFile(list))); hint(`${list.length} ${list.length === 1 ? 'sample' : 'samples'} copied: paste it in the chat, and everybody gets it`, 4000); } catch { hint('Copying is not allowed here', 3000); } }
+  async function copy() { if (!list.length) { hint('Nothing is saved yet'); return; } if (await copyText(write(shotsFile(list)))) hint(`${list.length} ${list.length === 1 ? 'sample' : 'samples'} copied: paste it in the chat, and everybody gets it`, 4000); else hint('Copying is not allowed here', 3000); }
 
   function paint() {
     if (!on) return; const lit = (id, v) => { const b = $(`[data-se="${id}"]`); b.classList.toggle('lit', v); b.setAttribute(KINDS.some((k) => k.id === id) ? 'aria-checked' : 'aria-pressed', v); return b; };

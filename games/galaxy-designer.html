@@ -74,6 +74,7 @@ import { mapPicture, stylePicture, systemPicture, voidPicture } from './galaxy-d
 import { open as openFile, slug, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { CANT_COPY, copyText, createUndos, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile } from '../ui/workshop.js';
 import { dotIcon } from '../ui/icons.js';
@@ -120,14 +121,14 @@ function drawDeck() { const w = $('deck').clientWidth, k = Math.min(2, devicePix
 $('deck').onclick = (e) => { if (!state.ready || !war.whole) return; const L = G.REGIONS.map((r) => r.id); if (!e.detail && !e.clientX) return goArea(L[(L.indexOf(state.area) + 1) % L.length]); const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 1.2, i = sectorAt(war.whole, [(e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s]), id = i < 0 ? null : war.whole.sectors[i].id; goArea(id === state.area ? null : id); };
 
 // ---- the galaxy as it stands
-const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } };
-const undos = [], MAXUNDO = 60, titleOf = () => state.file?.title || `Galaxy ${state.seed}`;
+const kept = () => recall(KEEP, {});
+const undos = createUndos(), titleOf = () => state.file?.title || `Galaxy ${state.seed}`;
 const blank = () => { const e = G.emptyShape(); return same(state.shape, e) && titleOf() === `Galaxy ${state.seed}` && !state.file?.story; };
 const fileNow = () => wrap('galaxy', state.shape, { id: state.file?.id ?? slug(titleOf()), title: titleOf(), story: state.file?.story ?? '', base: { seed: state.seed, layout: LAYOUT } }, state.file ?? undefined);
-function keep() { const all = kept(); if (blank()) delete all[state.seed]; else all[state.seed] = fileNow(); try { localStorage.setItem(KEEP, JSON.stringify(all)); } catch { tip('This device keeps nothing for the page: use Save', true); } }
+function keep() { const all = kept(); if (blank()) delete all[state.seed]; else all[state.seed] = fileNow(); if (!store(KEEP, all)) tip('This device keeps nothing for the page: use Save', true); }
 const things = (shape = state.shape) => thingsOf(state.base, shape), picture = (gal, shape) => { sky.show(gal, shape); deep.show(gal, shape, things(shape)); if (tactical()) war.show(gal, shape, state.area); }, tactical = () => state.style === 'tact';
 const snap = () => ({ shape: state.shape, file: state.file });
-function remember(was = snap()) { undos.push({ ...was, seed: state.seed }); if (undos.length > MAXUNDO) undos.shift(); }
+function remember(was = snap()) { undos.push({ ...was, seed: state.seed }); }
 function setShape(shape, { live = false } = {}) { state.shape = shape; state.gal = G.shapeGalaxy(state.base, shape); if (state.sel >= state.gal.systems.length) { state.sel = -1; state.ring = null; } if (state.thing >= things(shape).length) { state.thing = -1; state.ring = null; } picture(state.gal, shape); if (live) return; state.codes = null; state.finds = G.checkGalaxy(state.base, shape, state.gal); state.find = -1; keep(); glow(); showAll(); }
 function edit(shape, word = null) { if (same(shape, state.shape)) return false; remember(); setShape(shape); if (word) tip(word); return true; }
 function show(seed, file = null) {
@@ -294,7 +295,7 @@ function lookAt() { // the idea on the map, not yet in the galaxy
 }
 function back() { state.trial = null; state.trialGal = null; picture(state.gal, state.shape); }
 function gotIdeas(text) { const list = G.readIdeas(text); if (!list) return false; state.ideas = list; state.idea = 0; $('wish').value = state.wish = ''; lookAt(); tip(`${list.length} ${list.length === 1 ? 'idea' : 'ideas'}: look at each one on the map`); return true; }
-$('brief').onclick = async () => { const text = state.brief = G.briefFor(state.base, state.shape, { region: state.region, title: state.file?.title, story: state.file?.story, wish: $('wish').value.trim() }); try { await navigator.clipboard.writeText(text); tip('Copied. Give it to Claude, then come back with the answer'); } catch { tip('This browser does not let the page copy', true); } };
+$('brief').onclick = async () => { const text = state.brief = G.briefFor(state.base, state.shape, { region: state.region, title: state.file?.title, story: state.file?.story, wish: $('wish').value.trim() }); if (await copyText(text)) tip('Copied. Give it to Claude, then come back with the answer'); else tip('This browser does not let the page copy', true); };
 $('paste').onclick = async () => { let t = $('wish').value; if (!G.readIdeas(t)) try { t = await navigator.clipboard.readText(); } catch { return tip('This browser does not let the page paste: put the answer into the field yourself', true); } if (!gotIdeas(t)) tip('That is no answer with ideas in it. Copy all of what Claude wrote', true); };
 $('wish').addEventListener('input', () => { state.wish = $('wish').value; if (state.wish.includes('"ideas"')) gotIdeas(state.wish); });
 $('take').onclick = () => { if (!state.trial) return; const s = state.trial.shape; state.trial = state.trialGal = null; edit(s, 'Taken. Undo takes it back'); state.idea++; if (state.idea >= state.ideas.length) return ended(); lookAt(); };
@@ -339,10 +340,10 @@ $('tale').onclick = () => { if (state.ready) setTab('story'); }; $('think').oncl
 $('undo').onclick = () => { if (!state.ready || state.trial) return; const u = undos.pop(); if (!u) return; if (u.seed !== state.seed) show(u.seed); state.file = u.file; state.sel = state.thing = -1; state.ring = null; state.mode = null; setShape(u.shape); tip(); };
 $('reset').onclick = () => { if (!state.ready) return; remember(); state.file = null; setShape(G.emptyShape()); tip('Back to the galaxy as it was made. Undo brings yours back'); };
 const text = state.text = () => write(fileNow());
-$('save').onclick = () => { if (!state.ready) return; state.saved = text(); const f = fileNow(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${f.id}-galaxy.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back, here or on another device`); };
-$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); try { await navigator.clipboard.writeText(state.saved); tip('The galaxy is copied as text'); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+$('save').onclick = () => { if (!state.ready) return; state.saved = text(); tip(`${saveText(`${fileNow().id}-galaxy.json`, state.saved)} is in your downloads. Open brings it back, here or on another device`); };
+$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); if (await copyText(state.saved)) tip('The galaxy is copied as text'); else tip(CANT_COPY, true); };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) take(await f.text(), f.name); };
+onFile($('file'), take);
 function take(t, from = 'That') { const r = openFile(t, 'galaxy'), seed = r.file?.base?.seed; if (r.error || !Number.isInteger(seed) || seed < 1 || seed > 4294967295) return tip(`${from} is not a galaxy from here`, true); if (r.file.base.layout !== LAYOUT) return tip(`${from} was made on an older galaxy (layout ${r.file.base.layout}, now ${LAYOUT})`, true); if (seed === state.seed) remember(); show(seed, r.file); setTab('map'); tip(`${titleOf()} is here`); }
 state.take = take;
 

@@ -83,6 +83,7 @@ import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
+import { CANT_COPY, copyText, createUndos, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -120,7 +121,7 @@ async function show(who, key = null) {
     tex.highlights.visible = false; // only the face here
     c = tex; mouths = M; talker = createTalker();
     lines = spokenLines({ bosses, who }).filter((t) => hasVoice(who, t) && M[lineKey(t)]).map((text) => ({ text, key: lineKey(text) }));
-    try { state.fixes = JSON.parse(localStorage.getItem(KEEP(who))) ?? {}; } catch { state.fixes = {}; }
+    state.fixes = recall(KEEP(who), {});
     for (const [k, f] of Object.entries(state.fixes)) if (M[k]?.[0] !== f?.[0] || f[1] === M[k][1] || !readShapes(f[1])) delete state.fixes[k]; // in the file by now, or the line was recorded again
     keepFixes(); fillLines();
     state.ready = true;
@@ -141,7 +142,8 @@ function markLines() { lines.forEach((l, i) => { $('line').options[i].textConten
 
 const heard = new OfflineAudioContext(1, 1, 48000), audio = new Audio(); // decoded for its loudness; played by the browser's own player, which can go slow without a deeper voice
 audio.preservesPitch = true;
-let env = null, spoken = null, undos = [], known = false; // known: the strip was used once, no need to say how
+const undos = createUndos(100);
+let env = null, spoken = null, known = false; // known: the strip was used once, no need to say how
 async function openLine(key) {
   const mine = ++askedLine, who = state.who, line = lines.find((l) => l.key === key); if (!line) return;
   stop(); $('line').value = key; state.opening = true;
@@ -153,7 +155,7 @@ async function openLine(key) {
   const recording = fileKey(bytes), blob = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' })), buf = await heard.decodeAudioData(bytes);
   if (mine !== askedLine) { URL.revokeObjectURL(blob); return; }
   if (audio.src) URL.revokeObjectURL(audio.src);
-  audio.src = blob; env = envelopeOf(buf.getChannelData(0), buf.sampleRate); spoken = spokenOf(env); undos = [];
+  audio.src = blob; env = envelopeOf(buf.getChannelData(0), buf.sampleRate); spoken = spokenOf(env); undos.length = 0;
   Object.assign(state, { opening: false, key, text: line.text, recording, dur: buf.duration, pos: 0, blocks: blocksOf(state.fixes[key]?.[1] ?? mouths[key][1]) });
   $('strip').setAttribute('aria-valuemax', buf.duration.toFixed(2));
   if (recording !== mouths[key][0]) tip('This line was recorded again: its shapes have to be made anew first', true); else tip(known ? '' : TIP);
@@ -163,7 +165,7 @@ const stepLine = (by) => { const i = lines.findIndex((l) => l.key === $('line').
 
 // ---- changes
 const fileText = () => fixText(state.who, Object.fromEntries(Object.entries(state.fixes).map(([k, f]) => [k, [...f, lines.find((l) => l.key === k)?.text ?? '']])));
-function keepFixes() { try { if (Object.keys(state.fixes).length) localStorage.setItem(KEEP(state.who), JSON.stringify(state.fixes)); else localStorage.removeItem(KEEP(state.who)); } catch { /* no storage: the page still works */ } }
+function keepFixes() { store(KEEP(state.who), state.fixes); }
 function changed() { // the row is as it should be: into the fixes, or out of them when it is as in the file
   const text = textOf(state.blocks), marked = !!state.fixes[state.key];
   if (text === mouths[state.key][1]) delete state.fixes[state.key]; else state.fixes[state.key] = [state.recording, text];
@@ -172,7 +174,7 @@ function changed() { // the row is as it should be: into the fixes, or out of th
 }
 function edit(blocks, sel = state.sel) { // one step for Undo
   if (blocks === state.blocks) return;
-  stop(); undos.push({ blocks: state.blocks, sel: state.sel }); if (undos.length > 100) undos.shift();
+  stop(); undos.push({ blocks: state.blocks, sel: state.sel });
   state.blocks = blocks; pick(sel); changed();
 }
 const middle = (i) => (startOf(state.blocks, i) + state.blocks[i].n / 2) * STEP;
@@ -193,11 +195,10 @@ $('remove').onclick = () => edit(removeBlock(state.blocks, state.sel), Math.min(
 $('undo').onclick = () => { const u = undos.pop(); if (!u) return; stop(); state.blocks = u.blocks; pick(u.sel); changed(); };
 $('reset').onclick = () => { const at = state.pos; edit(blocksOf(mouths[state.key][1])); seek(at); };
 $('save').onclick = () => { // a page cannot write into the repo: src/chars/voices/fix-mouth.mjs puts the file in
-  const text = state.saved = fileText(), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `${state.who}-lips.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  tip(`${a.download} is in your downloads: send it in the chat, and the games get it`);
+  state.saved = fileText();
+  tip(`${saveText(`${state.who}-lips.json`, state.saved)} is in your downloads: send it in the chat, and the games get it`);
 };
-$('copy').onclick = async () => { const text = state.saved = fileText(), n = Object.keys(state.fixes).length; try { await navigator.clipboard.writeText(text); tip(`${n} fixed ${n === 1 ? 'line' : 'lines'} copied: paste it in the chat, and the games get it`); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+$('copy').onclick = async () => { const text = state.saved = fileText(), n = Object.keys(state.fixes).length; if (await copyText(text)) tip(`${n} fixed ${n === 1 ? 'line' : 'lines'} copied: paste it in the chat, and the games get it`); else tip(CANT_COPY, true); };
 
 // ---- hearing it. The place in the line runs by the page's clock and is led by the player's, whose own time comes in jumps in some browsers
 let until = 0, home = null, turn = 0;
