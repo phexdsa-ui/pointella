@@ -8,6 +8,7 @@
 // Pages are short: a picture that moves, one or two sentences, then steps to do.
 
 import { TYPES, RULES, MONSTERS, TEAMS } from './rules.js';
+import { MAX_LEVEL, XP } from './levels.js';
 import { STRUCT, BUILD, LEVEL, NETWORK } from './build.js';
 import { ECO } from './economy.js';
 import { PIRATE } from './pirates.js';
@@ -25,8 +26,9 @@ import { riftModel } from './rift-art.js';
 import { AERIE_MODEL } from './aerie-art.js';
 import { hallModel } from './hall-art.js';
 import { PRESETS } from './hall.js';
-import { drawIcon } from './icons.js';
+import { drawIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
+import { span } from '../../ui/text.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, MINT = TEAMS[0].color, ROSE = TEAMS[1].color;
 const min = Math.min, cos = Math.cos, sin = Math.sin;
@@ -34,7 +36,6 @@ const chapter = (id, name, icon, items) => ({ id, name, icon, items });
 const from = (id) => GUIDE.find((x) => x.id === id).items;   // the pages that show one kind of thing each (guide.js)
 const only = (id, ...ids) => from(id).filter((x) => ids.includes(x.id));
 const cost = (c) => Object.entries(c).map(([k, n]) => `${n} ${k}`).join(', ');
-const hours = (s) => (s >= 3600 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
 
 // ---------- pictures ----------
 const dots = (g, x, y, r, col, n, size = 1.6, spin = 0, a = 1) => { g.fillStyle = col; g.globalAlpha = a; for (let i = 0; i < n; i++) { const q = i / n * TAU + spin; g.beginPath(); g.arc(x + cos(q) * r, y + sin(q) * r, size, 0, 7); g.fill(); } g.globalAlpha = 1; };
@@ -76,7 +77,7 @@ const fight = (id) => (g, w, h, t) => {
 
 // ---------- pages every game has ----------
 const send = (once) => ({ id: 'send', name: once ? 'One tap sends them' : 'Tap twice to send', draw: (g, w, h, t) => { const u = (t % 4) / 4, x = w * (0.2 + 0.55 * u); way(g, w * 0.2, h * 0.6, w * 0.78, h * 0.4, C.dot, t); taps(g, w * 0.78, h * 0.4, t, !once); ship(g, x, h * 0.6 - h * 0.2 * u * 0.95, min(w, h) * 0.03, t, 'dart', -0.15); },
-  about: `Pick your fleets on the discs at the right edge, then ${once ? 'tap the map once' : 'tap the map twice, quickly: the first tap aims, the second sends'}.`,
+  about: `Pick your fleets on the discs at the right edge, then ${once ? 'tap the map once' : 'tap the map: a ring opens there. Its first disc sends them, and so does a second tap on the circle'}.`,
   steps: [['send', 'Tap a fleet disc to pick or unpick it. :all: picks all of them or none.'], ['all', 'Double tap a disc for only that fleet. Swipe along the discs for a group.'],
     ['attack', 'Crossed blades mark a fight. Tap them to join, or to see it in 3D.'],
     ['target', 'What you tap says what they do: fight an enemy or a monster, fetch a bonus, join a fight, or just fly there. Your mothership means home.'],
@@ -89,7 +90,7 @@ const counters = { id: 'types', name: 'What beats what', draw: (g, w, h, t) => {
   about: 'Every fleet flies one ship type. The right one hits half as hard again, the wrong one a third less.',
   steps: [['dart', TYPES.dart.about], ['lance', TYPES.lance.about], ['ward', TYPES.ward.about]] };
 const losses = (mode) => ({ id: 'losses', name: 'Ships come back', draw: (g, w, h, t) => { const s = min(w, h); drawMothership(g, w * 0.7, h / 2, s * 0.17, t, MINT, { hull: 0.8 }); const u = (t % 3) / 3; ship(g, w * (0.12 + 0.36 * u), h * 0.5, s * 0.03, t, 'dart', 0); way(g, w * 0.12, h * 0.5, w * 0.56, h * 0.5, MINT, t); },
-  about: `A fleet holds ${RULES.cap} ships. It fights to its last ship; then it is back at your mothership and fills up from your reserve. Retreat saves nine in ten.`,
+  about: `A fleet holds ${RULES.cap * RULES.size.dart} Darts, ${RULES.cap} Lances or ${RULES.cap * RULES.size.ward} Wards, and all three are equally strong. A place in your reserve fills two Darts or one Lance; a Ward takes two. It fights to its last ship; then it is back at your mothership and fills up from your reserve. Retreat saves nine in ten.`,
   steps: [['ships', `${RULES.replenishN} new ships arrive every ${RULES.replenishS / 60} minutes.`], ['monster', 'Ships a monster shoots down are never lost: they are whole again at home.'],
     ...(mode === 'chill' ? [['time', `Ships lost to another team in a battle zone come back after ${WAR.comebackS / 60} minutes.`]] : mode === 'rift' ? [['heal', `A beaten mothership is back at its HQ after ${RIFT.backS} s.`]] : [['heal', 'Your mothership has a hull. At zero it is beaten, and its first fight after that scores double.']])] });
 const flagsBook = chapter('flags', 'Flagships', 'shift', from('flags').map((x) => ({ ...x, about: x.about.replace(' Every fleet flies under one flagship, picked in the setup.', ' Each fleet has one: pick it on your fleet cards on the start screen.') })));
@@ -109,9 +110,13 @@ const chill = [
       steps: [['ore', 'Send all fleets to a rock in the belt that shows :ore:. They fill up and fly home by themselves.'], ['ice', 'Do the same at a moon or the ice planet for :ice:.'], ['st-solar', `Build a solar array: ${cost(S.solar.cost)}. It makes energy for good.`],
         ['st-drill', `Build a drill on a deposit: ${cost(S.drill.cost)}. It digs while you do something else.`], ['st-station', `Build a station once the team bank has ${cost(S.station.cost)}: room for more of everything.`], ['monster', 'Then go and hunt a monster together.']] },
   ]),
+  chapter('ship', 'Your ship\'s level', 'inside', [
+    { id: 'level', name: 'It grows with what you do', draw: discs(['inside', 'upgrade']), about: `${MAX_LEVEL} levels, about a week of playing. The number sits on your frame's corner, its dots show how near the next one is. You never lose a level.`,
+      steps: [['ore', 'Bring home ore, ice and gas: about a point for ten. Rare ones bring more.'], ['build', 'Build and raise: a fifth of what it cost.'], ['monster', `A monster beaten: ${XP.monster} points for everyone who fought it. A pirate: ${XP.pirate}.`], ['galaxy', `A system your team did not know: ${XP.found}.`], ['inside', 'Tap :inside: at the bottom. Rooms, chairs and docked ships open with your level, and you furnish them.']] },
+  ]),
   chapter('fleets', 'Your fleets', 'send', [send(false), ring, counters, losses('chill')]),
   chapter('gather', 'Gather', 'ore', [
-    { id: 'mine', name: 'Dig and carry', draw: mining('ice', 'sky', 'lance'), about: 'Double tap a deposit with fleets picked. They circle it, fill their holds and fly home alone.',
+    { id: 'mine', name: 'Dig and carry', draw: mining('ice', 'sky', 'lance'), about: 'Tap a deposit with fleets picked, then Mine. They circle it, fill their holds and fly home alone.',
       steps: [['ward', `A Ward carries ${ECO.hold.ward}, a Lance ${ECO.hold.lance}, a Dart ${ECO.hold.dart}: Wards are your miners, Darts are quick.`], ['ore', 'Ore: rich rocks along the belt.'], ['ice', 'Ice: moons and the ice planet.'], ['gas', 'Gas: the ring of the ringed planet.'], ['energy', 'Energy: close to the sun and in the comet\'s tail.'], ['time', 'A deposit runs low and fills up again by itself.']] },
     { id: 'bank', name: 'Your bank and your team\'s', draw: discs(['ore', 'ice', 'gas', 'energy']), about: `The counters at the top show what you have, and small under it what your team has. ${ECO.teamShare * 100}% of all you earn goes to the team.`,
       steps: [['me', 'You pay for what you build.'], ['team', 'The team bank pays for the station and everything on planets.'], ['jump', 'Your own bank travels with you, the team\'s stays in its system.']] },
@@ -122,7 +127,7 @@ const chill = [
     { id: 'energy', name: 'What energy is for', draw: model('solar'), about: `Your mothership makes a little by itself: ${ECO.trickle * 60} a minute. The rest you gather or produce.`,
       steps: [['teleport', `Teleport: ${ECO.tpBase} energy, ${ECO.tpPerK} more for each 1,000 of distance and ${ECO.tpFleet} for each fleet along. No waiting time.`], ['st-portal', `A fleet through a warp portal: ${S.portal.jump} energy.`], ['st-solar', `A solar array makes ${S.solar.energy} a second, a gas reactor ${S.reactor.energy} but burns gas.`], ['store', `You can hold ${ECO.energyMax.toLocaleString('en')}.`]] },
     { id: 'tp', name: 'Move your mothership', draw: (g, w, h, t) => { const s = min(w, h), u = (t % 4) / 4; g.globalAlpha = 1 - u; drawMothership(g, w * 0.25, h / 2, s * 0.15, t, MINT, { hull: 1 }); g.globalAlpha = u; drawMothership(g, w * 0.75, h / 2, s * 0.15, t, MINT, { hull: 1 }); g.globalAlpha = 1; dots(g, w * 0.75, h / 2, s * (0.4 - 0.12 * u), C.dot, 40, 1.8, t); way(g, w * 0.25, h / 2, w * 0.75, h / 2, C['mood-coral'], t * 3); },
-      about: 'Close to a deposit your fleets fly short ways. That is worth more than fast ships.', steps: [['teleport', `Tap :teleport:, then the map. It charges ${RULES.teleportDelay} s; tap it again to stop.`], ['group', 'Fleets at home and in your picked group come along, unless they fight.'], ['nope', 'Not in rocks, not in the sun, not on top of others.']] },
+      about: 'Close to a deposit your fleets fly short ways. That is worth more than fast ships.', steps: [['teleport', `Tap :teleport:, drag the see-through station where you want it and press Teleport. It charges ${RULES.teleportDelay} s; tap :teleport: again to stop.`], ['group', 'Fleets at home and in your picked group come along, unless they fight.'], ['nope', 'Not in rocks, not in the sun, not on top of others.']] },
   ]),
   chapter('build', 'Build', 'build', [
     { id: 'how', name: 'Place it, a convoy brings it', draw: (g, w, h, t) => { const s = min(w, h), u = (t % 5) / 5; drawMothership(g, w * 0.2, h * 0.5, s * 0.12, t, MINT, { hull: 1 }); way(g, w * 0.2, h * 0.5, w * 0.78, h * 0.5, C['mood-amber'], t); for (let i = 0; i < 3; i++) drawRimShip(g, 'hauler', w * (0.2 + 0.5 * u) - i * s * 0.11, h * 0.5 + sin(t + i) * 4, s * 0.05, MINT, 0); dots(g, w * 0.82, h * 0.5, s * 0.2, C.dot, 30, 1.8, t * 0.2, 0.8); icon(g, 'st-turret', w * 0.82, h * 0.5, s * 0.11, t); },
@@ -177,10 +182,10 @@ const chill = [
     { id: 'walls', name: 'Three walls to the middle', draw: model('anchor'), about: 'They stop nobody while we explore. You can open them already, and what your team opens stays open.',
       steps: [['st-anchor', `The ion veil, across your island: build a veil anchor in a gate system (${cost(S.anchor.cost)}).`], ['warden', 'The Warden line, on the way out: beat the Warden in a gate system. Every team that fought it may pass.'], ['st-gateway', 'The gravity rift, round the core: repair an ancient gate.']] },
   ]),
-  chapter('ruins', 'Ruins', 'ruin', ['gateway', 'forge', 'beacon', 'bastion'].map((k) => ({ id: k, name: `:st-${k}: ${S[k].name}`, draw: model(k, { fix: 0.6 }), about: `${S[k].about[0].toUpperCase()}${S[k].about.slice(1)}.`, steps: [['repair', `${cost(S[k].cost)}, in the core, with :build: on the ruin.`], ['time', `It takes ${hours(S[k].fix)}. Guard it.`]] }))),
+  chapter('ruins', 'Ruins', 'ruin', ['gateway', 'forge', 'beacon', 'bastion'].map((k) => ({ id: k, name: `:st-${k}: ${S[k].name}`, draw: model(k, { fix: 0.6 }), about: `${S[k].about[0].toUpperCase()}${S[k].about.slice(1)}.`, steps: [['repair', `${cost(S[k].cost)}, in the core, with :build: on the ruin.`], ['time', `It takes ${span(S[k].fix)}. Guard it.`]] }))),
   chapter('wings', 'Wings', 'wing', [
     { id: 'wing', name: 'Fly in a Wing', draw: discs(['wing', 'chat', 'hall']), about: 'A Wing is your clan: up to 30 people of one colour, with a name, a tag, a crest and a chat of its own.',
-      steps: [['me', 'Tap your picture, then :wing: to found one or join one.'], ['count', 'Finding systems, building, prizes and beaten guards raise its level.']] },
+      steps: [['me', 'Tap :wing: at the bottom to found one or join one.'], ['count', 'Finding systems, building, prizes and beaten guards raise its level.']] },
     { id: 'hall', name: 'The hall', draw: (() => { let m = null; return (g, w, h, t) => drawStruct(g, (m ??= hallModel({ ...Object.values(PRESETS)[0], trophies: [] }, { tier: 2, members: 6, on: 6 })), w, h, t, { team: [111, 226, 184], zoom: 1.1 }); })(), about: 'Your Wing\'s own system, built from the Wing bank the way you want it. A show of what you did together, never strength.',
       steps: [['ore', 'Give ore to the Wing bank on the Wing page.'], ['outfit', 'Founder and stewards shape it: heart, orbits, works, light.'], ['treasure', 'It is where treasures are opened.']] },
   ]),
@@ -188,7 +193,7 @@ const chill = [
     { id: 'aerie', name: 'The Aerie', draw: (g, w, h, t) => drawStruct(g, structModel(AERIE_MODEL), w, h, t, { team: [111, 226, 184], zoom: 1.1 }), about: 'Your team\'s great station, one system south of home. Calm, and full of doors.',
       steps: [['merc-dock', 'The Merc dock.'], ['zone', 'The event board: battles and Rift Breaches you can join from here.'], ['teleport', 'A free teleporter to your Wing\'s hall and back.']] },
     { id: 'merc', name: 'Hire a crew', draw: (g, w, h, t) => { const s = min(w, h); drawMothership(g, w * 0.34, h / 2, s * 0.17, t, MINT, { hull: 1 }); drawMothership(g, w * 0.72, h / 2, s * 0.12, t, MINT, { look: 'clockwork', hull: 1 }); dots(g, w * 0.72, h / 2, s * 0.26, C['mood-amber'], 30, 1.8, t * 0.4); }, about: `Up to ${MERC.crews} crews fly for you. You rent them by the hour and call them for one mission at a time.`,
-      steps: [['merc', `A ${rents.rookie.name}: ${cost(rents.rookie.rent)} an hour. A ${rents.veteran.name} is as strong as you: ${cost(rents.veteran.rent)}.`], ['target', 'Missions: hunt a monster, guard a spot, escort, break a raid, or aid your fight. :merc: is under your picture.'], ['time', `After a mission they rest ${MERC.breakS / 60} minutes.`]] },
+      steps: [['merc', `A ${rents.rookie.name}: ${cost(rents.rookie.rent)} an hour. A ${rents.veteran.name} is as strong as you: ${cost(rents.veteran.rent)}.`], ['target', 'Missions: hunt a monster, guard a spot, escort, break a raid, or aid your fight. :merc: is at the bottom.'], ['time', `After a mission they rest ${MERC.breakS / 60} minutes.`]] },
   ]),
   flagsBook,
   chapter('people', 'People', 'team', [talk(true)]),

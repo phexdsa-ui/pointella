@@ -16,8 +16,11 @@
 //                                      frame; c.glShips(): they are there
 //   gd.setFx(painter)                  the monsters' effects (fx-gl.js fxPainter): from then on c.glFx draws them
 //   c.glFx(effect)                     one, in its place too; gd.fx: how many the last frame; c.glFxOn(): they are there
+//   gd.setWorlds(painter)              suns, planets and rocks (world-gl.js worldPainter): once it is ready, c.glWorld and c.glRock draw them
+//   c.glWorld({ x, y, r, ... })        one, in CSS px, in its place among the dots; c.glWorldsOn(): they are there; gd.worlds, gd.rocks: how many the last frame
 //   c.glDot(x, y, r, [r, g, b, a])     a plain dot, for models drawn dot by dot (looks.js rocks); c.glOn(): the GPU is there
 import { ROOM } from './ship-art.js';
+import { program } from '../../src/engine/program.js';
 
 const VS = `#version 300 es
 in vec2 corner;            // the quad, -1..1
@@ -96,10 +99,7 @@ export function glDots(canvas) {
   if (canvas.__glDots) return canvas.__glDots;
   const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: false });
   if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const prog = program(gl, VS, FS);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const aCorner = gl.getAttribLocation(prog, 'corner'), aDot = gl.getAttribLocation(prog, 'dot'), aCol = gl.getAttribLocation(prog, 'colour');
@@ -108,8 +108,8 @@ export function glDots(canvas) {
   gl.enableVertexAttribArray(aDot); gl.vertexAttribPointer(aDot, 4, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribDivisor(aDot, 1);
   gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 4, gl.UNSIGNED_BYTE, true, STRIDE, 16); gl.vertexAttribDivisor(aCol, 1);
   const uSize = gl.getUniformLocation(prog, 'size');
-  let pic = null, pics = [], cuts = [];   // the ships' painter and program once setShips was called; this frame's ships; [dots before it, 'pic' or 'fx', the first one] for each run of them
-  let fxp = null, fxs = [];
+  let pic = null, pics = [], cuts = [];   // the ships' painter and program once setShips was called; this frame's ships; [dots before it, 'pic', 'fx', 'world' or 'rock', the first one] for each run of them
+  let fxp = null, fxs = [], wp = null, worlds = [], rocks = [];
 
   let buf = new ArrayBuffer(STRIDE * 8192), F = new Float32Array(buf), U = new Uint8Array(buf), n = 0, cap = 8192, bufBytes = 0;
   const grow = () => { const nb = new ArrayBuffer(buf.byteLength * 2); new Uint8Array(nb).set(U); buf = nb; F = new Float32Array(buf); U = new Uint8Array(buf); cap *= 2; };
@@ -121,12 +121,10 @@ export function glDots(canvas) {
     n++;
   };
 
-  const gd = { gl, count: 0, pics: 0, fx: 0, lost: false, canvas };
+  const gd = { gl, count: 0, pics: 0, fx: 0, worlds: 0, rocks: 0, lost: false, canvas };
   gd.setShips = (painter) => {
     if (pic || gd.lost) return;
-    const p = gl.createProgram();
-    gl.attachShader(p, sh(gl.VERTEX_SHADER, PIC_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, PIC_FS)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const p = program(gl, PIC_VS, PIC_FS);
     const va = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(va);
     const at = (name) => gl.getAttribLocation(p, name), ac = at('corner');
@@ -137,6 +135,7 @@ export function glDots(canvas) {
     gl.bindVertexArray(vao);
   };
   gd.setFx = (painter) => { if (!fxp && !gd.lost) fxp = painter; gl.bindVertexArray(vao); };
+  gd.setWorlds = (make) => { if (!wp && !gd.lost) gd.worldArt = wp = make(gl); gl.bindVertexArray(vao); };
   const drawDots = (from, to) => {
     if (to <= from) return;
     gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst);
@@ -153,12 +152,12 @@ export function glDots(canvas) {
   gd.begin = (w, h, dpr, clear) => {
     const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    W = cw; H = ch; n = 0; pics = []; fxs = []; cuts = [];
+    W = cw; H = ch; n = 0; pics = []; fxs = []; worlds = []; rocks = []; cuts = [];
     const c = parseColour(clear) ?? [0, 0, 0, 1];
     gl.viewport(0, 0, cw, ch); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   };
   gd.end = () => {
-    gd.count = n; gd.pics = pics.length; gd.fx = fxs.length;
+    gd.count = n; gd.pics = pics.length; gd.fx = fxs.length; gd.worlds = worlds.length; gd.rocks = rocks.length;
     if ((!n && !cuts.length) || gd.lost) return;
     let sheet = null;
     if (pics.length) { sheet = pic.painter.sheet(pics); gl.viewport(0, 0, W, H); }
@@ -170,6 +169,7 @@ export function glDots(canvas) {
     if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, U, 0, n * STRIDE);
     if (!cuts.length) { drawDots(0, n); return; }
     if (fxs.length) fxp.load(fxs);
+    if (worlds.length || rocks.length) wp.load(worlds, rocks, W, H, performance.now());
     // the ships and effects in their place: the dots before one, then it (and those right after it), then the dots after
     if (pics.length) {
       gl.bindBuffer(gl.ARRAY_BUFFER, pic.buffer);
@@ -181,7 +181,7 @@ export function glDots(canvas) {
     cuts.forEach(([d, what, from], i) => {
       drawDots(dots, d); dots = d;
       const next = cuts.slice(i + 1).find((c) => c[1] === what)?.[2];
-      if (what === 'pic') drawPics(from, next ?? pics.length); else fxp.draw(from, next ?? fxs.length, W, H);
+      if (what === 'pic') drawPics(from, next ?? pics.length); else if (what === 'fx') fxp.draw(from, next ?? fxs.length, W, H); else if (what === 'world') wp.drawWorlds(from, next ?? worlds.length); else wp.drawRocks(from, next ?? rocks.length);
     });
     drawDots(dots, n);
   };
@@ -258,6 +258,13 @@ export function glDots(canvas) {
       run('fx', fxs.length);
       fxs.push({ kind: e.kind, x: px(x, y), y: py(x, y), x2: px(x2, y2), y2: py(x2, y2), cx: px(cx, cy), cy: py(cx, cy), w: e.w * gs, f: e.f ?? 0, t: e.t ?? 0, a: (e.a ?? 1) * ga, seed: e.seed ?? 0, rgb: e.rgb, own: e.own ?? 0 });
     };
+    w.glWorldsOn = () => !!wp && !gd.lost && wp.ready();
+    const big = (what, list) => (o) => {
+      if (mDirty) { m = real.getTransform(); mDirty = false; }
+      if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+      const l = list(); run(what, l.length); l.push({ ...o, x: m.a * o.x + m.c * o.y + m.e, y: m.b * o.x + m.d * o.y + m.f, r: o.r * gs });
+    };
+    w.glWorld = big('world', () => worlds); w.glRock = big('rock', () => rocks);
     w.glDot = (x, y, r, c) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }

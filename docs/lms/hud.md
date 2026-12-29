@@ -2,47 +2,177 @@
 
 The HUD is everything over the map while you play: the top (clock and teams
 in a battle, and Old files · reload when the page came from an old cached copy,
-[fresh-files.md](../fresh-files.md)), the counters, the avatar frame with ⛶ and ?, the minimap with
-⌂ ⚡ All, the fleets, the skills, the camera discs, the chat and the help
+[fresh-files.md](../fresh-files.md)), the counters, the avatar frame with Menu and ⛶, the minimap with
+Map or Last ask beside it, the fleets with All, Home and Speed, what you do on the left, where you go at the bottom, the chat and the help
 asks. Phex asked: "is the HUD a clear seperate testable part?" It is now one
 part with its own files and its own test.
 
 | What | Where |
 | --- | --- |
-| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#cams`, `#chat` ...) |
+| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#skills`, `#orders`, `#cams`, `#compass`, `#chat` ...) |
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
 | 🏗 page | `games/lms/built-view.js` full screen over the HUD ([below](#pages-from-your-frame-full-screen-with-a-title)) |
-| Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` camera disc shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
+| Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` place shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
 | System card | `.gal-board` (`galaxy-view.js`): the picked system on the galaxy map; the map itself keeps clear of every part ([galaxy.md](galaxy.md), "The tactical map") |
-| Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. From the fourth camera disc on, a phone on its side shows them in two columns |
-| 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) right of the camera discs, under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
-| Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `ui.js`), ⌂ ⚡ All in a row under its left end ([rift-breach.md](rift-breach.md)) |
-| Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |
+| Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. |
+| 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
+| Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `minimap.js`), Last ask beside it, upright under its left end ([rift-breach.md](rift-breach.md)) |
+| Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, what you do, the fleets' orders, the places and the corner, the counters through `gauges.js`) |
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |
-| Rings and arcs | `games/lms/ring.js`, `.lms-ring` and `.lms-arc` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
+| Rings | `games/lms/ring.js`, `.lms-ring` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
+| The move ring | `games/lms/aim-ring.js`: round the spot you tapped with fleets picked, and under the see-through station ([rules.md](rules.md#sending)); test `tests/test-lms-move-ring.html` |
+| The Overview | `games/lms/overview.js`, the tab `#ovTab` and its panel `#overview` ([below](#the-overview)); test `tests/test-lms-overview.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
 | What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
-| Test | `tests/test-lms-hud.html` |
+| Test | `tests/test-lms-hud.html`, where the buttons stand: `tests/test-lms-hud-sides.html` |
 | Pictures | `tests/hud-shots.mjs` |
+
+## HUD elements
+
+Every bar has a name (Phex, 2026-12-29: "name the bars and put them in the docs"). Use it in talk, pull requests and tests; "the Compass" was asked
+for by its job, the names themselves are choices for Phex to confirm.
+
+![The HUD's elements by name, on a phone held upright](../mocks/lms/hud-elements.jpg)
+
+| Name | What stands in it | In the code |
+| --- | --- | --- |
+| **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Counters** | what you have: command, resources | `#gauges` |
+| **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
+| **Orders** | Speed, Home, All: for your fleets | `#orders` |
+| **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
+| **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
+| **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
+| **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
+| **Actions** | what you do: Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Overview tab** | opens everything of yours that is running | `#ovTab` |
+| **Chat line** | opens the chat | `#chatBar` |
+
+A new part of the HUD gets a row here and a line in `HUD_PARTS` (`hud.js`).
+
+### The Compass
+
+Phex, 2026-12-29: "that group must be visible consistant in other views, just toggled to the right options". The same two keys at the
+same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
+
+| You look at | First key | Second key |
+| --- | --- | --- |
+| the map, in Chill | Galaxy | Station; Inside while your mothership is centred |
+| the galaxy map | System: back to the map | Home: your home system; Inside while that is the one in focus (Phex: "when home and focus are equal, it could show instead the inside icon"): picked, near and on the screen (there is no second ⌂ among the Actions, Phex: "redundant") |
+| your ship's rooms | Galaxy | Outside: back to the map |
+| another system, Watch | Galaxy | Station: back to your own system, at your mothership |
+| a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
+| a battle's map | Map | Station |
+
+- It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
+- It steps aside while you furnish a room (a shelf, the plan or a thing in hand is open), with the fight's controls hidden and under its camera menu (choice).
+- Pages with a title and a ✕ of their own (Built, Mail, Wing, Hangar ...) are menus, not places: no Compass there (choice).
+
+## Every side has its job
+
+Phex, 2026-12-29: "the HUD button placement needs a bit of an overall strategy, kinda think they are a bit wild mixed now".
+The names of the bars are [above](#hud-elements). The plan came out of three rounds of mock-ups, close to what Phex's players know, and Phex said "do it all"
+([upright](../mocks/lms/hud-d2-upright.jpg), [chill](../mocks/lms/hud-d2-chill.jpg), [battle](../mocks/lms/hud-d2-battle.jpg)).
+**A new button goes to the side whose job it is:**
+
+| Side | Its job | What stands there |
+| --- | --- | --- |
+| Top left | you | your frame, Menu, ⛶ |
+| Top right | looking round | the minimap, Map (in Chill), Last ask (in a battle) |
+| Lower left, over the chat | what you **do** (`#skills`) | Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; on the galaxy map its own keys |
+| Right edge | your fleets (`#side`, `#orders`) | the fleets, over them All, Home, Speed. Phex: "the fleets stay as they are" |
+| Bottom right | where you **go** (`#cams`, `#compass`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
+| Lowest | talking | the chat line |
+
+- **Upright** there is one lane only, the row of places right over the chat; the corner stands up the right edge under the fleets
+  (Phex: "so there is no 2nd deep lane mid screen"). A short phone has no room for that: there Galaxy and Station stand side by side over the row (choice).
+- **Upright** All, Home and Speed stand right beneath the minimap and the fleets in the middle between them and the corner (Phex: "red section should
+  stick at the top beneath the minimap. yellow section should be centered between the top and bottom buttons").
+- **The fleet slot** beside each fleet (Phex, 2026-12-29: "next to each fleet button in a general slot an smaller action button containing speedup or retreat of that
+  single fleet. those options are exclusive so need only one slot"): Speed while it flies, Retreat while it fights, empty else (`fleetAct` in `fleet-state.js`). It is for that
+  fleet alone and leaves the group as it is. Speed counts down to its next use. For 0.45 s after it changes it takes no tap, so a Speed tapped as the fleet arrives is no Retreat (choice).
+  Its place is always kept, so nothing moves when a fleet sets off. The same slot stands beside the fleets over a fight in 3D.
+- **A fleet's flagship** shows as its icon at the top right of the fleet, over the icon of what it does (Phex: "what I miss is an icon for the assigned flagship"); the same over a fight in 3D.
+- **A fleet's number** is one to five dots on its left rim, like on a die, on the map and over a fight in 3D (Phex: "we would probably save some space when we move the left side icons to the right and visualise the number different", and picked it from three; [mock](../mocks/lms/fleet-number.jpg)). The state and flagship icons stand on the right rim, so the fleet slot is 12 px closer.
+- **Station is Inside** while your mothership is in the middle of the screen (Phex: "the inside could be simply a toggle when the mothership is focused
+  and centered"): a tap on Station flies there, the same key then opens the rooms ([inside.md](inside.md)). 36 px off the middle turn it on, 72 px off;
+  far zoomed out it stays Station, and a double tap does not go in (choice). Only in Chill.
+- **On its side and on a computer** the row and the corner are one line, left of the fleets where they reach down to it. On a phone on its side
+  what you do lies in rows, and All, Home and Speed stand in a row beneath the minimap, as upright (left of the fleets Phex found them
+  "displaced", beside the minimap: "i dont like it. doesnt it fit beneath the minimap with some minor adjustments?", [mock](../mocks/lms/orders-side.jpg)). For that the fleets
+  move down (Phex: "fleet can also move a bit down") and get smaller where they must, 44 to 31 px, and under 380 px of height the minimap shrinks too (choice; `packFleets`).
+- **The strip** at the row's outer end folds the places away and back (Phex: "make it seriously thin"): 12 px, a finger's room beside
+  it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
+  screen the row folds by itself while you build, the ring needs the room (choice). In a small window (under 560 px wide, not upright) it starts folded and a tap opens it for the moment (choice).
+- A single place needs no row and no strip: in a battle online Mail stands alone (choice).
+- Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
+- `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
+
+## The Overview
+
+A tab as thin as the strip, on the left edge right over what you do, opens a panel with **everything of yours that is running**
+(Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
+Its rose number counts what runs.
+
+- **Groups**: Help asks (the ones on screen), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
+  what it does; the ones at home in one row), Mercs. A group with nothing in it is not there.
+- **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
+  the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
+- The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
+- A tap beside the panel, on the tab or Escape closes it. On the galaxy map, in Watch and over a 3D fight there is no tab (choice).
+
+## Your own window
+
+A tap on your frame opens **one window for all about you** (Phex, on pictures of the game their players know: "thats what my players are
+used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the place of the discs that lined up under the frame.
+`games/lms/own-window.js`, markup `#meWin` in `games/lms.html`; test `tests/test-lms-own-window.html`.
+
+| Tab | What is in it |
+| --- | --- |
+| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), your treasures (Chill) |
+| Ship | the level and how near the next one is; Go inside (Chill) |
+| Outfit | your commander and the ship looks, both in the Hangar |
+| Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
+| Settings | full screen, music, the tester code, the menu |
+
+- The big pages (Hangar, People, Wing) stay full screen pages of their own: a card opens them and the window closes (choice).
+- The game goes on behind it. Enter in the name, the ✕, a tap beside it or Escape closes it and keeps the name typed.
+- Upright only the open tab has its word, the others their icon (as in the mock-up).
+
+## The chat
+
+Shut it is the chat line at the bottom, two lines. A tap opens **a panel from the left edge** (Phex, on pictures of the game their
+players know: "and thats the chat system"; [mock-up](../mocks/lms/hud-chat.jpg), "do it all"). `games/lms/chat.js`, markup `#chat`;
+test `tests/test-lms-chat-panel.html`.
+
+- Its channels stand down the side: **Everyone** (the match, online), **Team**, **Wing**. A rose number says what people wrote in a
+  channel you do not look at; what happens to your team is not counted (choice). Opening the chat clears only the open one.
+- A person's line is a bubble with their name and the time over it and a tile with their first letter in their team's colour; yours stand at the
+  right in blue. What happens stays a plain line.
+- The ✕ tab on its edge, or a touch anywhere else, shuts it. A text not sent yet stays as a small box in the chat line's place.
+- It leaves the fleets and the minimap free on a phone on its side; upright it covers four fifths of the width (choice).
+- **Groups** at the bottom of its side opens your group chats in the mail ([mail.md](mail.md#groups)), online only.
+- **Translate** under it shows what others write in your language, on or off ([translate.md](translate.md)).
+- Not in it: gifts (Phex: "ignore").
 
 ## The rules the test holds
 
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
-chill, chill with the chat open, chill with your frame open, chill with a long name and big numbers, the
+chill, chill with the chat open, chill with your own window open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
 (the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
 window and the skills sit at the bottom again:
 
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
-  way, so discs on an arc may sit by a corner of the frame but not on it.
+  way, so a disc may sit by a corner of the frame but not on it.
   Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
-  name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
-  foot while your frame is open, and a tester's badge
-  ([testers.md](testers.md)) sits on the frame's top left corner. The open chat, the card of a
+  name stays inside, on two lines at most). The allowed overlaps: a tester's badge
+  ([testers.md](testers.md)) sits on the frame's top left corner, your ship's level
+  ([inside.md](inside.md)) on its top right one. The open chat, your own window, the card of a
   spot ([coordinates.md](coordinates.md)) and the planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
   stay on screen.
 - **Everything is on screen.**
@@ -59,14 +189,14 @@ touched the minimap's edge (the check read the minimap's 50% corner as
 ## The small words under the icons
 
 Phex: "need a small font description beneath game icons" (with a picture of a framed icon, its name in small
-type under it). Every icon disc of the HUD has one short word under it: the skills, the camera discs, ⛶ and ?,
-⌂ ⚡ All, your own discs under the frame, and the galaxy map's skills. The words are in `HUD_WORDS` in `ui.js`
+type under it). Every icon disc of the HUD has one short word under it: what you do, the places, Menu and ⛶,
+All, Home and Speed, your own discs under the frame, and the galaxy map's skills. The words are in `HUD_WORDS` in `ui.js`
 (the galaxy's beside its discs, `GK`), put there by `discLabel(button, word)` in `hud.js`; the look is
 `.lms-lbl` in `hud.css` (Fredoka 10 px, `--ink`, a dark edge so it reads over the map). The word belongs to its
 disc: it dims and hides with it, and a tap on it is a tap on the disc.
 
 - **Choices** made while building, for Phex to confirm: the words themselves; the 🌌 disc says where it goes
-  ("Galaxy", "System" on the galaxy map, whose fifth skill, Grid, says what is drawn: "Grid", "Sectors", "Stars"); the arcs and columns are a little wider apart to make room.
+  ("Galaxy", "System" on the galaxy map, whose fifth skill, Grid, says what is drawn: "Grid", "Sectors", "Stars"); the discs stand a little wider apart to make room.
 - **Without words**: the counters (Phex: "no texts", [economy.md](economy.md)), the fleets (their number is
   there; no room for a word on a phone on its side) and the build ring (costs stand there; a tap says the name).
 - Each word is a HUD part (`label` in `HUD_PARTS`), so the sweep checks it against all the others, and the
@@ -91,13 +221,13 @@ Its list stays at the newest line when the keyboard makes it shorter (Phex: "had
 unless you scrolled up yourself. The test makes the page shorter for this, both ways.
 
 The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
-must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
-bottom left with nothing overlapping.
+must sit above it with the whole chat in the strip, and after the keyboard the panel must be whole again
+with nothing overlapping.
 
 ## Pictures
 
 `PW_MODULES=<folder>/node_modules node tests/hud-shots.mjs <out folder>`
-writes one picture per state and size (55) outside the repo and says what
+writes one picture per state and size (88; `STATE=battle,rift` keeps just those states) outside the repo and says what
 the check found in each. Add sizes to keep just those (`412x915 844x390`).
 They are for a look by eye: the check knows overlaps, not whether something
 looks right.
@@ -122,7 +252,7 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
   focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
   as whole like 3x").
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
-- The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
+- The ⚡ pills on flying fleets step aside while the Overview, your own window, a fleet ring, the move ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
 ## Your marks on the map

@@ -41,6 +41,7 @@ request keeps these true and extends them: what to update is listed in
 | [brawl.md](brawl.md) | Brawl, the 3D fighting game with taps and swipes: the steps to it, the controls, how one move goes into the next. Built: fights against the computer, hypers, ships, gear. |
 | [relic.md](relic.md) | Relic dealer: Ivan sells junk as treasure; the rules of a deal, the faces, the files; the workshop, where one makes junk and customers. Built: a day of five customers. |
 | [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
+| [lms/roadmap.md](lms/roadmap.md) | Last Man Standing: Phex's roadmap: 15 features in Phex's words (languages, flags and rallies, events, points and credits, missions, badges, scouting, combat logs), Battle and Rift Breach as apps of their own, the order of work. Read before starting new game work. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
 | [lms/news.md](lms/news.md) | Last Man Standing: the Pre-Alpha notice, the News tab, whose words they are and how to add news. |
@@ -60,11 +61,14 @@ request keeps these true and extends them: what to update is listed in
 | [lms/google.md](lms/google.md) | Last Man Standing: signing in with Google: one account a player, the page in the browser, why there is a number, signing out other phones, how it was switched on. |
 | [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
 | [lms/mail.md](lms/mail.md) | Last Man Standing: mail (players, the Wing, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
+| [lms/translate.md](lms/translate.md) | Last Man Standing: the chat in your language: Microsoft Translator on the server, the phone itself when that can't, the free amount, the key. |
+| [lms/languages.md](lms/languages.md) | the game's words, times and numbers in one place (`ui/text.js`), the ground for the languages |
 | [lms/events.md](lms/events.md) | Last Man Standing: events for everybody and for a Wing: yes, maybe, no, invitations, the countdown and the mail when one starts. |
 | [lms/coordinates.md](lms/coordinates.md) | Last Man Standing: coordinates: every system's sector number, a spot's numbers, the card of a spot, coordinates in the chat that take you there, places you keep. |
 | [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator (two to four sides) in the Aerie and as its own app. |
 | [lms/pooled-battles.md](lms/pooled-battles.md) | Last Man Standing: a test of pooled maths for battles with thousands of fleets (join, tick, final transformation, leave), in the battle simulator only, and how it compares with today's rules. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
+| [lms/inside.md](lms/inside.md) | Last Man Standing: the rooms of your mothership, opened from your frame over the running game, to walk through and furnish; your ship's level, 1 to 15, earned in Chill, which opens them. |
 | [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (three fleets a team to choose from), slanted over the flat map, turning. Built: motherships, flagships, fleets, convoys, pirates and buildings. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |

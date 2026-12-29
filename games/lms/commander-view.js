@@ -15,7 +15,7 @@ import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, toggleGear } from '.
 import { COMMANDERS, nameOf, outfitFor, owned } from './commander.js';
 import { DUST_PRICE, LOOT, RARITY, gearFrom } from './treasure.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcon, dotIcons, ti } from './icons.js';
+import { dotIcon, dotIcons, ti } from '../../ui/icons.js';
 
 export function createCommanderView({ view, keys, side, before, say = () => {}, get, set, picture = () => {}, crest = () => null, shop, doc = document }) {
   const make = (cls, parent, ref = null) => { const e = doc.createElement('div'); e.className = cls; e.hidden = true; parent.insertBefore(e, ref); return e; };

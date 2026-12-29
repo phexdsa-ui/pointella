@@ -80,10 +80,11 @@ import { createStage } from '../src/engine/stage.js';
 import { light } from '../src/engine/lights.js';
 import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { drawMonster } from './lms/monsters.js';
-import { dotIcon, drawIcon } from './lms/icons.js';
+import { dotIcon, drawIcon } from '../ui/icons.js';
 import { BRAND } from '../ui/brand.js';
 import { createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { CANT_COPY, copyText, createUndos, onFile, saveText } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.scene-editor', TABS = ['script', 'kind', 'people', 'ships', 'mood', 'menu'];
@@ -118,8 +119,8 @@ async function shipPic(cv, id) {
 }
 
 // ---- the scene: every change goes through set(), Undo takes it back
-const undos = [], snap = () => JSON.stringify({ scene: state.scene, file: state.file, before: state.before });
-function remember(was = snap()) { if (undos.at(-1) !== was) undos.push(was); if (undos.length > 80) undos.shift(); }
+const undos = createUndos(80), snap = () => JSON.stringify({ scene: state.scene, file: state.file, before: state.before });
+function remember(was = snap()) { if (undos.at(-1) !== was) undos.push(was); }
 const head = () => ({ title: state.file.title, story: state.file.story ?? '' }), text = () => write(sceneFile(state.scene, head(), state.file));
 function keep() { try { localStorage.setItem(KEEP, text()); } catch { /* no storage: the page still works */ } }
 function set(scene, how = 'all') { // how: 'all' the scene is staged anew, 'lines' only the talk, 'none' the player has it already
@@ -227,9 +228,9 @@ function showBar() { $('bar').hidden = state.tab !== 'script'; lit($('run'), sta
 function setTab(tab) { state.tab = tab; setRing(null); if (tab !== 'ships') state.ship = null; const sheet = tab !== 'script'; $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab; showSheet(); showHead(); showBar(); marks(); tip(); if (tab === 'mood') $('script').children[state.sel]?.scrollIntoView({ block: 'nearest' }); }
 function showAll() { fillScript(); showSheet(); showHead(); showBar(); tip(); }
 const FILES = {
-  save: ['Save', 'save', () => { state.saved = text(); state.file = readScene(state.saved).file; keep(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${state.file.id}-scene.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads`); }],
+  save: ['Save', 'save', () => { state.saved = text(); state.file = readScene(state.saved).file; keep(); tip(`${saveText(`${state.file.id}-scene.json`, state.saved)} is in your downloads`); }],
   open: ['Open', 'store', () => $('file').click()],
-  brief: ['Copy for AI', 'copy', async () => { state.saved = briefFor(sceneFile(state.scene, head(), state.file)); try { await navigator.clipboard.writeText(state.saved); tip('Copied with our rules. Give it to an AI, copy its answer, then tap Paste'); } catch { tip('This browser does not let the page copy. Use Save', true); } }],
+  brief: ['Copy for AI', 'copy', async () => { state.saved = briefFor(sceneFile(state.scene, head(), state.file)); if (await copyText(state.saved)) tip('Copied with our rules. Give it to an AI, copy its answer, then tap Paste'); else tip(CANT_COPY, true); }],
   paste: ['Paste', 'mail', async () => { try { take(await navigator.clipboard.readText(), 'What you copied'); } catch { tip('This browser does not let the page read what you copied. Save it as a file and use Open', true); } }],
   fresh: ['New', 'roll', () => { const f = fresh(state.scene.mode); remember(); state.file = sceneFile(f.scene, { title: 'New scene', seed: f.seed }); state.before = null; state.sel = 0; set(f.scene, 'all'); setTab('script'); tip('A new scene from the generator. Undo brings yours back'); }],
 };
@@ -238,7 +239,7 @@ function take(t, name) { // a scene from outside
   const { scene, file, error } = readScene(t, { bosses: BOSSES }); if (error) return tip(`${name}: ${error[0].toLowerCase()}${error.slice(1)}`, true); const ai = scene.lines.filter((l) => l.by === 'ai').length; remember(); state.before = copyOf(state.scene.lines); state.file = file;
   const stay = JSON.stringify({ ...scene, lines: 0 }) === JSON.stringify({ ...state.scene, lines: 0 }); state.sel = 0; set(scene, stay && state.ready ? 'lines' : 'all'); setTab('script'); if (!ai) tip(`${file.title} is here`);
 }
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) take(await f.text(), f.name); };
+onFile($('file'), take);
 for (const [id, key] of [['title', 'title'], ['about', 'story']]) { const el = $(id); el.onchange = () => { const v = el.value.trim(); if (v === (state.file[key] ?? '')) return; remember(); state.file = sceneFile(state.scene, { ...head(), [key]: v }, state.file); keep(); showHead(); showSheet(); }; } $('title').onkeydown = (e) => { if (e.key === 'Enter') $('title').blur(); };
 $('menu').onclick = () => setTab(state.tab === 'script' ? 'menu' : 'script');
 $('undo').onclick = () => { const u = undos.pop(); if (!u) return; const was = JSON.stringify({ ...state.scene, lines: 0 }), x = JSON.parse(u); state.file = x.file; state.before = x.before; setRing(null); set(x.scene, JSON.stringify({ ...x.scene, lines: 0 }) === was ? 'lines' : 'all'); };

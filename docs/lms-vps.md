@@ -39,4 +39,5 @@ So `MAX_SEATS` is 400 there (Render: 200).
   stop the service, copy the backup over `lms.db` (and remove `lms.db-wal` and `lms.db-shm`), start it again.
 - `/health` says `"disk":true` when it keeps them; `false`: the disk did not open, the game runs on without. The Live run's log ends
   with that answer and the server's own `[disk]` lines.
+- The chat's translator key ([lms/translate.md](lms/translate.md)) comes from the repo's secrets with a release into `/home/lms/translate.env`.
 - Every deploy also puts `server/lms.service` in place, so a change to how the server starts comes with a release.

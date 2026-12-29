@@ -58,7 +58,7 @@ async function sweep(fr, label, before) {
 // every icon disc on screen has its small word under it
 function words(fr, label, want) {
   const d = fr.contentDocument, w = fr.contentWindow, bad = [], got = [];
-  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
+  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #compass .pt-disc, #orders .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
   for (const b of discs) {
     const s = b.querySelector('.lms-lbl'), r = b.getBoundingClientRect(), q = s?.getBoundingClientRect();
     if (!s?.textContent || !q.width) { bad.push(`${b.id}: no word`); continue; }
@@ -73,7 +73,7 @@ function words(fr, label, want) {
 try {
   section('a battle');
   { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle');
-    for (const [W, H] of [[360, 640], [640, 360]]) { await size(fr, W, H); words(fr, `battle, ${W}×${H}`, ['Home', 'Speed', 'All', 'Full', 'Menu', 'Station', 'Teleport', 'Shield']); }
+    for (const [W, H] of [[360, 640], [640, 360]]) { await size(fr, W, H); words(fr, `battle, ${W}×${H}`, ['Home', 'Speed', 'All', 'Full', 'Menu', 'Station', 'Map', 'Teleport', 'Shield']); }
     { const d = fr.contentDocument, b = d.getElementById('sk-teleport'), q = b.querySelector('.lms-lbl').getBoundingClientRect(), at = d.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
       check('a tap on the word is a tap on its disc, not on the map', at?.closest('.pt-disc') === b, at?.id || at?.className); }
     fr.remove(); }
@@ -131,7 +131,7 @@ try {
         check(`${name}: the map fills the whole screen, under the hole too`, m.left === 0 && m.top === 0 && m.right === sw && m.bottom === sh);
         check(`${name}: no HUD part in its strip, no overlaps`, !a.hole.length && !a.overlap.length && !a.off.length, `${a.hole.join('; ')} | ${say(a)}`);
         const clear = (e) => box(e).left >= l && box(e).right <= sw - r && box(e).top >= t, bad = [];
-        L.chat.toggle(true); await wait(150); if (!clear($('chat'))) bad.push('chat'); L.chat.toggle(false);
+        L.chat.toggle(true); await wait(150); for (const s of ['#chat .bar .pt-tab:not([hidden])', '#chat .title', '#chat .lines.team', '#chat form']) if (!clear(d.querySelector(s))) bad.push(s); if (box($('chat')).left !== 0) bad.push('chat: its ground stops short'); L.chat.toggle(false);
         for (const [n, open, sel] of [['buildings', (on) => L.builtToggle(on), '#built .bv-in'], ['wings', (on) => L.wingToggle(on), '#wings .wg-in'], ['mercs', (on) => L.mercToggle(on), '#mercs .mc-in'], ['hall', (on) => (on ? L.hallOpen() : L.hallView.close()), '#hall .hl-view']]) {
           open(true); await wait(150); const p = d.querySelector(sel); if (!clear(p)) bad.push(n); if (box(p.parentElement).width !== sw) bad.push(`${n}: its ground stops short`); open(false); await wait(50); }
         for (const b of d.querySelectorAll('.screen')) { const was = b.hidden; b.hidden = false; const p = b.querySelector('.pt-panel'); if (p && !clear(p)) bad.push(b.id); b.hidden = was; }
@@ -141,28 +141,17 @@ try {
       check('no hole: the frame back at 8 px', Math.round(box($('avatar')).left) === 8, String(box($('avatar')).left)); }
   section('chill, the chat open');
     L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
-  section('your frame open (Phex: "the name bar looks dumb and by pressing it the other 2 disappear")');
+  section('your own window (its page: test-lms-own-window.html)');
     { const $ = (id) => d.getElementById(id), vis = (el) => !el.hidden && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
       if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
-      // the discs pop in (from 60% of their size): measured on a slow computer in the middle of that, they were "too small"
-      const popped = () => until(() => $('meRing').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 3000);
-      const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } await popped(); };
+      const meOpen = async () => { if ($('meWin').hidden) { await tap($('cam-me')); await wait(150); } };
       await meOpen();
-      await sweep(fr, 'your frame open', meOpen);
-      for (const [W, H] of [[412, 915], [640, 360]]) { await size(fr, W, H); await meOpen(); words(fr, `your frame open, ${W}×${H}`, ['Photo', 'Picture', 'Outfit']); }
-      for (const [W, H] of [[844, 390], [390, 844], [640, 360]]) {
-        await size(fr, W, H); await meOpen();
-        const fr0 = $('cam-me').getBoundingClientRect(), nm = $('meName').getBoundingClientRect(), help = $('cam-help').getBoundingClientRect();
-        const ds = [...$('meRing').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()), bar = $('chatBar').getBoundingClientRect();
-        check(`${W}×${H}: ⛶ and ? stay while your frame is open`, vis($('cam-full')) && vis($('cam-help')));
-        check(`${W}×${H}: the name field lies in the frame's foot, not across the map`, nm.left >= fr0.left && nm.right <= fr0.right && nm.bottom <= fr0.bottom && nm.top > fr0.top + fr0.height / 2, `${nm.left | 0}-${nm.right | 0} in ${fr0.left | 0}-${fr0.right | 0}`);
-        check(`${W}×${H}: your discs line up under the frame, clear of ? and above the chat line`, ds.length >= 4 && ds.every((r) => r.left >= fr0.left - 1 && r.top >= help.bottom - 1 && (!bar.height || r.bottom <= bar.top)) && new Set(ds.map((r) => Math.round(r.left))).size <= 2, ds.map((r) => `${r.left | 0},${r.top | 0}`).join(' '));
-      }
+      await sweep(fr, 'your own window open', meOpen);
       await tap($('cam-help')); await wait(120);
-      check('? while your frame is open: the menu opens and your discs fold', !$('start').hidden && $('meRing').hidden && $('meName').hidden);
+      check('Menu while your window is open: the menu opens and the window closes', !$('start').hidden && $('meWin').hidden);
       L.closeMenu(); await wait(60);
-      await meOpen(); await tap($('minimap')); await wait(80);
-      check('a touch elsewhere folds them, the camera discs come back', $('meRing').hidden && getComputedStyle($('cams')).visibility !== 'hidden'); }
+      await meOpen(); await tap($('meVeil')); await wait(80);
+      check('a touch elsewhere closes it', $('meWin').hidden && getComputedStyle($('cams')).visibility !== 'hidden'); }
     section('the chat: a touch elsewhere closes it, the keyboard going gives the HUD its height back');
     { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), hud = d.getElementById('hud');
       await size(fr, 844, 390);
@@ -184,15 +173,15 @@ try {
       const a = L.hudAudit(d);
       check('after the keyboard: nothing overlaps, all on screen', !a.overlap.length && !a.off.length, say(a));
     }
-    section('the chat shut and open: one box in two states (Phex: "it should be the same element in two different states")');
+    section('the chat shut: two lines; open: the panel from the left (Phex, on what their players know: "and thats the chat system")');
     { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), team = L.g.P(L.ME).team;
       L.chat.toggle(false); L.chat.news('the line before', team); L.chat.news('the newest line', team); await wait(100);
       const rows = [...bar.querySelectorAll('.bl')].map((x) => x.textContent);
       check('shut, it shows the last two lines (Phex: "maybe always show 2 lines in collapsed")', rows.length === 2 && /the line before/.test(rows[0]) && /the newest line/.test(rows[1]), rows.join(' | '));
       for (const [W, H] of [[412, 915], [412, 640], [360, 640], [844, 390], [1280, 720]]) {
         await size(fr, W, H); L.chat.toggle(false); await wait(150);
-        const b = bar.getBoundingClientRect(); L.chat.toggle(true); await wait(150); const c = chat.getBoundingClientRect(); L.chat.toggle(false);
-        check(`${W}×${H}: open, it is as wide as shut and starts where it does (Phex: "why is the window not as wide as the collapsed one?")`, Math.abs(c.width - b.width) < 2 && Math.abs(c.left - b.left) < 2 && Math.abs(c.bottom - b.bottom) < 3, `open ${c.left | 0}+${c.width | 0} shut ${b.left | 0}+${b.width | 0}, bottoms ${c.bottom | 0}/${b.bottom | 0}`);
+        L.chat.toggle(true); await wait(150); const c = chat.getBoundingClientRect(), x = d.getElementById('chatClose').getBoundingClientRect(); L.chat.toggle(false);
+        check(`${W}×${H}: open, it fills the left side from top to bottom, its ✕ tab whole on the screen`, c.left === 0 && c.top === 0 && Math.abs(c.bottom - H) < 1 && c.width < W * 0.86 && c.width > 280 && x.right <= W && x.width >= 30 && x.height >= 44, `${c.left | 0}+${c.width | 0}, ${c.top | 0}-${c.bottom | 0}, tab ${x.left | 0}-${x.right | 0}`);
       }
     }
     section('the chat: a text not sent yet stays, with Send and one line (Phex)');
@@ -236,7 +225,7 @@ try {
         if (real) Object.defineProperty(w, 'visualViewport', real); else delete w.visualViewport;
         input.blur(); w.dispatchEvent(new w.Event('resize')); await wait(900);
         const a = L.hudAudit(d), c2 = box('chat');
-        check(`round ${round}, keyboard down: the whole chat back at the bottom left, nothing overlaps`, !chat.hidden && !chat.classList.contains('typing') && !!chat.querySelector('.bar').offsetParent && c2.bottom > 390 - 20 && !a.overlap.length && !a.off.length, `${c2.top | 0}-${c2.bottom | 0} ${say(a)}`);
+        check(`round ${round}, keyboard down: the whole panel back, nothing overlaps`, !chat.hidden && !chat.classList.contains('typing') && !!chat.querySelector('.bar').offsetParent && c2.bottom > 390 - 20 && !a.overlap.length && !a.off.length, `${c2.top | 0}-${c2.bottom | 0} ${say(a)}`);
         L.chat.toggle(false); await wait(100);
       }
     }
@@ -250,7 +239,7 @@ try {
       for (const [name, W, H, kw, kh] of [['upright', 400, 860, 400, 477], ['on its side', 860, 400, 808, 178]]) {
         await size(fr, W, H);
         L.chat.toggle(true); L.chat.show('team');
-        for (const x of ['one', 'two', 'three', 'four', 'five', 'six']) L.chat.news(x, 0);
+        for (let i = 0; i < 24; i++) L.chat.news(`line ${i}`, 0);
         await wait(100); input.focus();
         await size(fr, kw, kh);
         check(`${name}, keyboard up: the newest line, the text field whole and above the keyboard`, d.activeElement === input && !sees().length, sees().join('; '));
@@ -288,8 +277,8 @@ try {
       const under = () => { const v = G.seen(), pts = [...L.galaxy.systems.filter((q) => q.own == null).map((q) => G.at(q.id)), ...G.sectors.regions.flatMap((id) => G.sectors.rim(id)).map(([x, y]) => [v.ox + (x * v.sc - y * v.ss) * v.k, v.oy + (x * v.ss + y * v.sc) * v.k])];
         const things = [...hudParts(fr.contentDocument).map((p) => ({ n: `${p.name} ${p.id}`, r: p.r })), ...G.room.notes.map((q) => ({ n: q.text, r: q }))]; const w = fr.contentWindow; if (pts.some(([x, y]) => x < 0 || y < 0 || x > w.innerWidth || y > w.innerHeight)) return 'the map leaves the screen';
         const hit = things.filter(({ r }) => pts.some(([x, y]) => x > r.left && x < r.right && y > r.top && y < r.bottom)).map((q) => q.n); for (const q of G.room.notes) for (const p of things) if (p.r !== q && p.r.left < q.right && p.r.right > q.left && p.r.top < q.bottom - 1 && p.r.bottom > q.top + 1) hit.push(`${q.text} / ${p.n}`); return hit.join('; '); };
-      for (const [name, id] of [['nothing picked', -1], ['a system picked', home]]) for (const [W, H] of SIZES) { await size(fr, W, H); G.whole(); G.pick(id); await wait(900); const a = L.hudAudit(fr.contentDocument), u = under();
-        check(`the whole galaxy, ${name}, ${W}×${H}: the map lies under nothing, no part on another (${Math.round(G.room.k)} px)`, !u && !a.overlap.length && !a.off.length && G.room.k > Math.min(W, H) * 0.24, `${u} ${say(a)} ${Math.round(G.room.k)}`); }
+      for (const [name, id] of [['nothing picked', -1], ['a system picked', home]]) for (const [W, H] of SIZES) { await size(fr, W, H); G.whole(); G.pick(id); await wait(900); const a = L.hudAudit(fr.contentDocument), u = id < 0 ? under() : G.board.hidden ? 'no card' : '';   // a card stands only from near (Phex: "if the zoom is not deeper than the zone zone dont select systems"), where the map goes on under the parts
+        check(`${id < 0 ? 'the whole galaxy' : 'from near'}, ${name}, ${W}×${H}: ${id < 0 ? 'the map lies under nothing' : 'its card is there'}, no part on another (${Math.round(G.room.k)} px)`, !u && !a.overlap.length && !a.off.length && G.room.k > Math.min(W, H) * 0.24, `${u} ${say(a)} ${Math.round(G.room.k)}`); }
       for (const [W, H] of [[500, 420], [480, 400], [420, 400]]) { await size(fr, W, H); G.whole(); G.pick(home); await wait(600); const a = L.hudAudit(fr.contentDocument); check(`a small window, ${W}×${H}, a system picked: its card on no button`, !a.overlap.length && !a.off.length, say(a)); }
       mail.hidden = was; G.version(ver); G.setKnown(null); G.setWar(null); G.pick(-1); }
     const word = () => fr.contentDocument.querySelector('#cam-galaxy .lms-lbl').textContent, open0 = word();

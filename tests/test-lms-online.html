@@ -125,7 +125,7 @@ try {
     // open, in the bottom left corner (Phex: "the open version also belongs in the corner")
     f.style.width = '882px'; f.style.height = '411px'; await until(() => f.contentWindow.innerWidth === 882); await wait(150);
     const c = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
-    check('…open, it sits in the bottom left corner, where the shut chat is (Phex: "the same element in two different states")', c.bottom > 411 - 14 && c.left < 12, `${c.left | 0},${c.bottom | 0}`);
+    check('…open, it is the panel at the left, top to bottom', c.top === 0 && c.bottom > 411 - 14 && c.left === 0, `${c.left | 0},${c.bottom | 0}`);
     f.style.width = ''; f.style.height = '';
     const T = L.g.T;
     $('cam-help').click();
@@ -260,7 +260,7 @@ try {
   {
     const C = box4($('chat')), F = box4(field), send = box4(d.querySelector('#chat form button')), close = box4($('chatClose')), lines = box4(d.querySelector('#chat .lines.team')), row = d.querySelector('#chat .lines.team > div');
     check('the text field is at the bottom, under the messages', F.top >= lines.bottom && C.bottom - F.bottom < 14);
-    check('buttons end at the right edge, text starts at the left', Math.abs(send.right - close.right) < 1 && C.right - send.right < 12 && box4(row).left - C.left < 16 && F.left - C.left < 12 && box4(d.querySelector('[data-chat="team"]')).left > box4(d.querySelector('#chat .title')).right - 1 && box4(d.querySelector('[data-chat="team"]')).left > C.left + C.width * 0.25, `send ${send.right} close ${close.right} C ${C.left}-${C.right} row ${box4(row).left} F ${F.left} team ${box4(d.querySelector('[data-chat="team"]')).left}`);
+    check('the channels stand down the left side, the lines and the text field beside them, Send at the right, ✕ on the edge', box4(d.querySelector('[data-chat="team"]')).right <= box4(row).left && C.right - send.right < 16 && Math.abs(F.left - box4(row).left) < 4 && Math.abs(close.left - C.right) < 3, `send ${send.right} close ${close.left} C ${C.left}-${C.right} row ${box4(row).left} F ${F.left} team ${box4(d.querySelector('[data-chat="team"]')).right}`);
     check('the newest line is right above the text field', F.top - box4(d.querySelector('#chat .lines.team > div:last-child')).bottom < 12);
     for (let i = 0; i < 4; i++) carl.say({ t: 'say', text: `line ${i} ${'long '.repeat(20)}` });
     const list = d.querySelector('#chat .lines.team');
@@ -280,7 +280,7 @@ try {
   }
   d.querySelector('[data-chat="match"]').click();
   { const m = d.querySelector('[data-chat="match"]');
-    check('Match: only people, no events, and a text line to everyone in the match', m.textContent === 'Match' && !chatLines('match').length
+    check('Match: only people, no events, and a text line to everyone in the match', m.querySelector('span').textContent === 'Everyone' && !chatLines('match').length
     && d.querySelector('#chat form').getClientRects().length > 0 && /everyone in the match/.test(field.placeholder), `"${m.textContent}" ${chatLines('match').length} lines, form ${d.querySelector('#chat form').getClientRects().length}, "${field.placeholder}"`); }
   {
     // Phex: "event chat is meant to be match chat. all humans in that match can talk there"
@@ -295,14 +295,14 @@ try {
     const last = d.querySelector('#chat .lines.match > div:last-child');
     check('…and a line from anyone in the match lands there, with their team\'s dot', /Zed: nice try$/.test(last.textContent) && last.querySelector('.pt-mood').style.color !== '' && !/nice try/.test(d.querySelector('#chat .lines.team').textContent));
   }
-  check('the panel is clear of the rest of the HUD', ['top', 'side', 'skills', 'cams', 'minimap'].every((id) => apart(box4($('chat')), box4($(id)))), JSON.stringify([w.innerWidth, w.innerHeight, ...['chat', 'top', 'side', 'skills', 'cams', 'minimap'].map((id) => { const r = box4($(id)); return [id, r.left, r.top, r.right, r.bottom].map((x) => (typeof x === 'number' ? Math.round(x) : x)).join(' '); })]));
+  check('the panel leaves your fleets and the minimap free', ['side', 'minimap'].every((id) => apart(box4($('chat')), box4($(id)))), JSON.stringify([w.innerWidth, w.innerHeight, ...['chat', 'top', 'side', 'skills', 'cams', 'minimap'].map((id) => { const r = box4($(id)); return [id, r.left, r.top, r.right, r.bottom].map((x) => (typeof x === 'number' ? Math.round(x) : x)).join(' '); })]));
   // on every size: the open chat and the line, off everything else and on the screen
   const parts = ['top', 'side', 'skills', 'cams', 'minimap'];
   for (const [W, H] of [[390, 780], [360, 640], [640, 360], [844, 390], [915, 412], [1280, 720]]) {
     f.style.width = `${W}px`; f.style.height = `${H}px`;
     await until(() => w.innerWidth === W && w.innerHeight === H); await wait(150);
     const bad = [], look = (id) => { const a = box4($(id)); if (a.left < 0 || a.top < 0 || a.right > W || a.bottom > H || a.width < 80) bad.push(`${id} ${a.left | 0},${a.top | 0} ${a.width | 0}x${a.height | 0}`); if (id === 'chatBar') for (const p of parts) if (!apart(a, box4($(p)))) bad.push(`${id}/${p}`); };   // the open chat may lie over the rest (Phex)
-    look('chat'); L.chat.toggle(false); look('chatBar');
+    look('chat'); L.chat.toggle(false); await wait(120); look('chatBar');   // the rest makes room a frame later
     for (const [a, b] of [['minimap', 'side'], ['minimap', 'top'], ['minimap', 'skills'], ['cams', 'skills'], ['side', 'skills'], ['cams', 'minimap']]) if (!apart(box4($(a)), box4($(b)))) bad.push(`${a}/${b}`);
     const m = box4($('minimap')), c = box4(bar);
     check(`${W}×${H}: the chat bottom left, the minimap top right, nothing overlaps`, !bad.length && c.left < 12 && c.bottom > H - 90 && m.top < 90 && m.right > W - 170, `${bad.join(' ')} line ${c.left | 0},${c.bottom | 0} map ${m.right | 0},${m.top | 0}`);

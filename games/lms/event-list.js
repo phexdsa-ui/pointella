@@ -8,16 +8,10 @@
 //   ev.open                 how many still wait for your yes, maybe or no
 //   ev.tick()               the countdowns
 // Titles and texts come from people: they only ever go in as text.
-import { dotIcons } from './icons.js';
+import { dotIcons } from '../../ui/icons.js';
+import { t, wait, when } from '../../ui/text.js';
 
 const ANSWERS = [['yes', 'ok', 'Yes'], ['maybe', 'time', 'Maybe'], ['no', 'nope', 'No']];
-// how long until then: '2 d 3 h', '3 h 5 min', '4 min 10 s'
-export function until(ms) {
-  const s = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
-  return d ? `${d} d ${h % 24} h` : h ? `${h} h ${m % 60} min` : m ? `${m} min ${s % 60} s` : `${s} s`;
-}
-// in the phone's own time and language
-export const when = (at) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // what a datetime-local field holds
 const field = (at) => new Date(at - new Date(at).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -38,7 +32,7 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
   }, 'main ev-make'));
   form.append(text('p', 'pp-to', 'An event for your Wing'), name, at, text('p', 'pp-about', 'In your own time: everybody sees it in theirs.'), spot, words, keys);
 
-  const count = (e) => (now() < e.at ? `in ${until(e.at - now())}` : 'on now');
+  const count = (e) => (now() < e.at ? t('in {time}', { time: wait((e.at - now()) / 1000) }) : t('on now'));
   function card(e) {
     const c = doc.createElement('div'), top = doc.createElement('div'), i = doc.createElement('i'), info = doc.createElement('p'), ks = doc.createElement('div');
     c.className = `ev-card ${e.kind}`; c.dataset.id = e.id; top.className = 'pp-card'; i.className = 'ti'; i.dataset.ic = e.kind === 'wing' ? 'wing' : e.kind === 'rank' ? 'time' : 'date'; info.className = 'ev-when'; ks.className = 'pp-keys';
@@ -51,7 +45,7 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
     if (e.text) { const p = text('p', 'ev-text', e.text); pills(p); c.append(p); }
     if (e.kind === 'rank') return c;
     ANSWERS.forEach(([a, ic, word], k) => { const b = key(ic, `${word}${e.n[k] ? ` ${e.n[k]}` : ''}`, word, () => ask({ t: 'calendar', do: 'answer', id: e.id, a }), e.mine === a ? 'main' : ''); b.dataset.a = a; b.setAttribute('aria-pressed', String(e.mine === a)); ks.append(b); });
-    if (e.aerie) ks.append(key('station', 'Aerie', 'Go to your Aerie, to join it there', onAerie));
+    if (e.aerie) ks.append(key('aerie', 'Aerie', 'Go to your Aerie, to join it there', onAerie));
     ks.append(key('friend', 'Invite', 'Invite a friend', () => { inviting = inviting === e.id ? null : e.id; draw(); }));
     if (e.can) ks.append(key('close', 'Cancel', 'Cancel the event', () => twice(`cancel ${e.id}`, 'Tap again to cancel it for everybody', () => ask({ t: 'calendar', do: 'cancel', id: e.id })), 'danger'));
     c.append(ks);

@@ -1,15 +1,18 @@
 // Last Man Standing: the chat. One line that always shows the last message
 // (Phex: "the chat window should be a one line (last message) visible and
-// expandable"); a tap opens the panel in its place. Two tabs: Team, what your team
+// expandable"); a tap opens the panel from the left, its channels down the side
+// (Phex, on the game their players know: "and thats the chat system"; docs/lms/hud.md,
+// "The chat"). Two channels: Team, what your team
 // writes (the server sends it to your team alone) and what happens to your team,
-// and Match: what every human in the match writes, nothing else (online only). A third, Wing, while you are in a
+// and Everyone (`match`): what every human in the match writes, nothing else (online only). A third, Wing, while you are in a
 // Wing (docs/lms/wings.md): your Wing's people, wherever they are in the galaxy. A person's Wing tag goes before
 // their name ([SKYT] Ann).
 //
-//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace, onWho });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
+//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace, onWho, dress });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
 //                                 coordinates in a text (places.js, docs/lms/coordinates.md) become a pill to tap: codes(): the
 //                                 galaxy's sector numbers or null, nameOf(sys): a system's name or '', onPlace({ sys, x, y }): the tap
 //                                 a name of another person is tapped for more about them: onWho(who, name), who: their public id
+//                                 dress(node, text, pills, shown): another person's words, to be translated (translate.js)
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
 //   chat.message({ pid, name, text, to, tag, team, me, tester })   chat.news(text, team)   online: something about a person;
@@ -25,9 +28,10 @@
 
 import { insets } from './hud.js';
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
-import { dotIcon, dotIcons, iconText } from './icons.js';
+import { dotIcon, dotIcons, iconText } from '../../ui/icons.js';
 import { STRUCT } from './build.js';
 import { findPlaces, longText, shortText, xyText } from './places.js';
+import { clock } from '../../ui/text.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
@@ -95,7 +99,7 @@ export function teamEvent(g, me, e) {
   }
 }
 
-export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {}, onWho = () => {} }) {
+export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {}, onWho = () => {}, dress = () => {} }) {
   const TABS = ['team', 'match', 'wing'];
   const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
   const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
@@ -104,6 +108,8 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
   const atEnd = (l) => l.scrollHeight - l.scrollTop - l.clientHeight < 30, toEnd = (l) => { l.scrollTop = l.scrollHeight; };
   const stick = new Map(), fits = new ResizeObserver((es) => { for (const { target: l } of es) if (stick.get(l) !== false) toEnd(l); });
   for (const l of Object.values(lists)) { l.addEventListener('scroll', () => { if (l.clientHeight) stick.set(l, atEnd(l)); }); fits.observe(l); }
+  const title = box.querySelector('.title'), count = { team: 0, match: 0, wing: 0 };   // what people wrote in a channel you do not look at
+  const counts = () => { for (const k of TABS) { const t = count[k] ? String(Math.min(99, count[k])) : '', b = tabs[k].querySelector('b'); if (b.textContent !== t) b.textContent = t; } };
   const form = box.querySelector('form'), input = box.querySelector('input');
   let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
@@ -115,10 +121,13 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     if (!said && now < holdUntil) return;
     holdUntil = said ? now + HOLD_MS : 0;
     barTab = where;
-    const r = document.createElement('div'); r.className = 'bl';
-    r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    const r = document.createElement('div'); r.className = 'bl'; r.row = row; barFill(r);
     const prev = bar.querySelector('.bl:last-child');
     bar.replaceChildren(...(prev ? [prev, r] : [r]));
+  }
+  function barFill(r) {
+    r.replaceChildren(...[...r.row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    for (const b of r.querySelectorAll('.tr')) b.remove();
     // one line has no room: only the numbers, and the tap opens the chat like the rest of it
     for (const b of r.querySelectorAll('.at')) { const s = document.createElement('span'); s.className = 'at'; s.textContent = b.dataset.short; b.replaceWith(s); }
     for (const b of r.querySelectorAll('.who')) { const s = document.createElement('b'); s.append(...b.childNodes); b.replaceWith(s); }
@@ -146,13 +155,17 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     const row = document.createElement('div');
     const at = document.createElement('i'), dot = document.createElement('span'), body = document.createElement('span');
     const s = Math.floor(g.T);
-    at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    at.textContent = clock(s, { hours: false });
     dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
-    if (name) { const b = document.createElement(who ? 'button' : 'b'); if (who) { b.type = 'button'; b.className = 'who'; b.title = 'Friend, block, report'; b.addEventListener('click', () => onWho(who, name.replace(/^\[[^\]]*\] /, ''))); } if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } b.append(`${name}: `); body.append(b); }
+    if (name) { const b = document.createElement(who ? 'button' : 'b'); if (who) { b.type = 'button'; b.className = 'who'; b.title = 'Friend, block, report'; b.addEventListener('click', () => onWho(who, name.replace(/^\[[^\]]*\] /, ''))); } if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } const co = document.createElement('span'); co.className = 'co'; co.textContent = ': '; b.append(name, co); body.append(b); }
     const words = document.createElement('template');
     if (name) words.content.append(text);   // what people type stays as typed
     else words.innerHTML = iconText(text);   // the game's own lines: icons, resources in colour
-    pills(words.content); body.append(words.content); if (!name) dotIcons(body);
+    pills(words.content);
+    if (name) {   // a person's line: who and when over a bubble, their first letter in a tile of their team's colour
+      const tx = document.createElement('span'); tx.className = 'tx'; tx.append(words.content); body.append(tx);
+      row.className = name === 'You' ? 'msg mine' : 'msg'; dot.dataset.ini = [...name.replace(/^\[[^\]]*\] /, '')][0]?.toUpperCase() ?? '';
+    } else { body.append(words.content); dotIcons(body); }
     row.append(at, dot, body);
     if (at0 && Number.isFinite(at0.x) && Number.isFinite(at0.y)) {
       const look = document.createElement('button');
@@ -166,10 +179,12 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     while (l.children.length > KEEP) l.firstElementChild.remove();
     if (low) toEnd(l);
     onBar(where, row, !!name);
+    if (name && name !== 'You') dress(row.querySelector('.tx'), text, pills, () => { if (low || stick.get(l) !== false) toEnd(l); for (const r of bar.querySelectorAll('.bl')) if (r.row === row) barFill(r); });
   }
   function show(id) {
     tab = id;
     for (const k of TABS) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
+    count[id] = 0; counts(); title.textContent = id === 'team' ? 'Your team' : id === 'wing' ? 'Your Wing' : 'Everyone';
     input.placeholder = id === 'team' ? 'To your team' : id === 'wing' ? 'To your Wing' : 'To everyone in the match';
     input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : id === 'wing' ? 'Message to your Wing' : 'Message to everyone in the match');
     stick.set(lists[id], true); toEnd(lists[id]);
@@ -189,9 +204,11 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     box.classList.toggle('typing', typing);
     if (typing) {
       const e = insets(); box.style.left = e.left + 'px'; box.style.width = Math.min(innerWidth - e.left - e.right, 760) + 'px'; box.style.bottom = '8px';
-      box.style.maxHeight = Math.max(120, Math.round((v?.height ?? innerHeight) - 12)) + 'px';
-    } else if (was) { box.style.maxHeight = ''; if (!box.hidden) place(); }
-    box.style.transform = under > 1 ? `translateY(${-Math.round(under)}px)` : '';
+      box.style.height = Math.max(120, Math.round((v?.height ?? innerHeight) - 12)) + 'px';
+    } else if (was) { box.style.height = ''; if (!box.hidden) place(); }
+    const panel = !typing && !box.classList.contains('draft');   // upright the panel gets shorter by what the keyboard covers
+    if (panel) { box.style.top = under > 1 ? `${Math.round(v.offsetTop)}px` : ''; box.style.bottom = under > 1 ? `${Math.round(under)}px` : ''; }
+    box.style.transform = under > 1 && !panel ? `translateY(${-Math.round(under)}px)` : '';
   }
   for (const e of ['focus', 'blur']) input.addEventListener(e, lift);
   for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, lift);
@@ -205,32 +222,29 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
   // closed with a text not sent yet: the chat keeps the text and Send, with one line of the chat over it (Phex: "when i
   // enter a text and decide to not send it yet, it shall be shown with the send button + 1 line of actual chat"); a tap
   // on that line or the tabs opens it whole again
-  box.addEventListener('click', (e) => { if (box.classList.contains('draft') && !form.contains(e.target) && !e.target.closest('.bar')) api.toggle(true); });
+  box.addEventListener('click', (e) => { if (box.classList.contains('draft') && !form.contains(e.target) && !e.target.closest('.bar, #chatClose')) api.toggle(true); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
     if (text && onSend(text, tab)) { input.value = ''; if (box.classList.contains('draft')) api.toggle(false); }
   });
 
-  // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
-  // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
+  // open it is the panel at the left edge (hud.css); with a text not sent yet it stands where the chat line was, as wide
   function place() {
-    // on its side: just where the shut chat is, as wide, growing up over what is above it (Phex: "it should be the
-    // same element in two different states", "the open chat window can overlay things and be larger")
     const was = bar.hidden; bar.hidden = false; const r = bar.getBoundingClientRect(); bar.hidden = was;
-    box.style.left = box.style.width = box.style.bottom = '';
-    if (innerHeight > innerWidth || !r.width) return;   // upright: the CSS grid row does it
+    box.style.left = box.style.width = box.style.bottom = box.style.top = '';
+    if (!r.width || !box.classList.contains('draft')) return;
     box.style.left = r.left + 'px'; box.style.width = r.width + 'px';
     box.style.bottom = Math.max(0, innerHeight - r.bottom) + 'px';
   }
-  addEventListener('resize', () => { if (!box.hidden && !box.classList.contains('typing')) place(); });
+  addEventListener('resize', () => { if (box.classList.contains('draft')) place(); });   // the open panel is lift's: it may end at the keyboard
   form.addEventListener('input', () => { if (!input.value.trim() && box.classList.contains('draft')) api.toggle(false); });
   const api = {
     pills,   // also for the mail (people-view.js): the coordinates in what is under a node become pills
     get tab() { return tab; },
     show,
     game(game, pid, net) {
-      if (game !== g) { for (const l of Object.values(lists)) l.replaceChildren(); bar.textContent = 'Chat'; bar.classList.remove('new'); holdUntil = 0; barTab = null; }
+      if (game !== g) { for (const l of Object.values(lists)) l.replaceChildren(); bar.textContent = 'Chat'; bar.classList.remove('new'); holdUntil = 0; barTab = null; for (const k of TABS) count[k] = 0; counts(); }
       g = game; me = pid;
       if (net !== online) { online = net; tabs.match.hidden = !net; if (!net) tabs.wing.hidden = true; show('team'); }   // offline nobody else is in the match
     },
@@ -243,16 +257,12 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
       const where = to === 'match' ? 'match' : to === 'wing' ? 'wing' : 'team', you = to === 'wing' ? !!mine : pid === me;
       line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? 'You' : tag ? `[${tag}] ${name}` : name, null, !!tester, you ? null : who);
       if (you || (!box.hidden && tab === where)) return;
-      bar.classList.add('new');
+      bar.classList.add('new'); count[where]++; counts();
     },
     wing(on) { if (tabs.wing.hidden === !on) return; tabs.wing.hidden = !on; if (!on && tab === 'wing') show('team'); },
     toggle(on = box.hidden) {
-      // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
-      // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
-      if (on) place();
       const draft = !on && !!input.value.trim();
-      box.classList.toggle('draft', draft);
-      if (draft && box.hidden) place();
+      box.classList.toggle('draft', draft); place();
       box.hidden = !on && !draft; bar.hidden = on || draft;
       if (on) show(barTab ?? tab);
       else input.blur();

@@ -24,7 +24,7 @@ import { createDay, plan, round, rankOf, RULE } from '../games/relic/rules.js';
 import { makeGood, MODELS } from '../games/relic/goods.js';
 import { LINE_MOODS } from '../src/chars/voices/moods.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
-import { SHAPES } from '../games/lms/icons.js';
+import { SHAPES } from '../ui/icons.js';
 import * as THREE from 'three';
 const until = (fn, ms = 30000) => look(fn, ms); // longer than the usual 3 s: see the note at the page's checks
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage');

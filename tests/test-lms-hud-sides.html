@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing HUD: every side its job</title>
+<!--
+  Where the HUD's buttons stand (docs/lms/hud.md, "Every side has its job"): what you do at the lower left, your fleets
+  with their orders down the right edge, where you go at the bottom right, at eleven sizes; the thin strip that folds the
+  places away. Overlaps in all the other states: test-lms-hud.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]];
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+const say = (a) => [a.overlap.length ? `overlap: ${a.overlap.join('; ')}` : '', a.off.length ? `off screen: ${a.off.join('; ')}` : '', a.small.length ? `too small: ${a.small.join('; ')}` : ''].filter(Boolean).join(' | ');
+
+try {
+  section('every side has its job (Phex picked it from mocks: "do it all")');
+  { const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), box = (id) => $(id).getBoundingClientRect(), KEY = 'lms.placesFolded';
+    const keep = w.localStorage.getItem(KEY); await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
+    const ALL = ['cam-built', 'meWing', 'meMerc', 'cam-mail', 'cam-aerie'];
+    for (const id of ALL) { $(id).removeAttribute('hidden'); Object.defineProperty($(id), 'hidden', { configurable: true, get: () => false, set() {} }); }   // as online in your own Aerie: all five
+    if (L.hud.folded) L.hud.fold(false);
+    for (const [W, H] of SIZES) { await size(fr, W, H); await wait(200);
+      const up = H > W, chat = box('chatBar'), acts = ['sk-build', 'sk-teleport', 'sk-fortify'].map(box), pl = ALL.map(box), gal = box('cam-galaxy'), st = box($('cam-inside').hidden ? 'cam-home' : 'cam-inside'), side = box('side'), all = box('all'), fl = [...d.querySelectorAll('#side .fl')].map((e) => e.getBoundingClientRect()), a = L.hudAudit(d);
+      check(`${W}×${H}, all five places: nothing overlaps, all on screen, big enough to tap`, !a.overlap.length && !a.off.length && !a.small.length, say(a));
+      check(`${W}×${H}: what you do at the lower left over the chat, where you go in one row at the bottom right`, acts.every((r) => r.left < W * 0.35 && r.bottom < chat.top) && pl.every((r, i) => Math.abs(r.top - pl[0].top) < 1 && (!i || r.left > pl[i - 1].left)) && pl[0].top > H * 0.7 && pl[4].right > W * 0.5, `${pl[0].left | 0},${pl[0].top | 0} chat ${chat.top | 0}`);
+      if (up) check(`${W}×${H}, upright: the row right over the chat, no second lane in the middle: Galaxy and Station at the right edge (Phex)`, chat.top - pl[0].bottom < 40 && gal.left > W * 0.55 && st.right > W - 12 && gal.bottom < pl[0].top + 1, `${gal.left | 0} ${st.right | 0}`);
+      else check(`${W}×${H}, on its side: the row, Galaxy and Station in one line, left of the fleets where they reach down`, Math.abs((gal.top + gal.bottom) - (pl[0].top + pl[0].bottom)) < 4 && gal.left > pl[4].right && st.left > gal.right, `${gal.top | 0} ${pl[0].top | 0}`);
+      check(`${W}×${H}: the fleets stay down the right edge, All, Home and Speed over or beside them`, fl.every((r) => r.right > W - 14) && (all.bottom <= fl[0].top || (all.right < fl[0].left && Math.abs(all.top - fl[0].top) < 20)), `${all.right | 0},${all.top | 0} ${fl[0].left | 0},${fl[0].top | 0} ${side.width | 0}`);
+      if (!up) { const o = ['boostAll', 'homeAll', 'all'].map(box), mm = box('minimap'); check(`${W}×${H}, on its side: Speed, Home and All in a row beneath the minimap, over the fleets (Phex: "doesnt it fit beneath the minimap")`, o.every((r) => Math.abs(r.top - o[0].top) < 1 && r.top >= mm.bottom && r.bottom + 12 <= fl[0].top) && fl[4].bottom <= H && fl[0].width >= 30, `map ${mm.bottom | 0}, row ${o[0].top | 0}, fleets ${fl[0].top | 0} to ${fl[4].bottom | 0}, ${fl[0].width | 0} px`); }
+      if (up) { const mm = box('minimap'), top = all.bottom + 14, end = gal.left < fl[0].right && gal.right > fl[0].left ? gal.top : Math.min(gal.top, st.top), over = fl[0].top - top, under = end - fl.at(-1).bottom;
+        check(`${W}×${H}, upright: Speed, Home and All right beneath the minimap, the fleets in the middle between them and the corner (Phex)`, all.top - mm.bottom >= 4 && all.top - mm.bottom < 16 && Math.abs(over - under) <= 3 && over >= 5, `map ${mm.bottom | 0} all ${all.top | 0} over ${over | 0} under ${under | 0}`); } }
+    section('Station turns into Inside (Phex: "simply a toggle when the mothership is focused and centered")');
+    { await size(fr, 412, 915); const v = L.view, me = () => L.g.P(L.ME), key = () => ($('cam-inside').hidden ? 'station' : 'inside'), one = () => $('cam-inside').hidden !== $('cam-home').hidden;
+      v.cam.x = me().x + 900; await wait(150); check('your mothership is out of the middle: Station', key() === 'station' && one()); const at = box('cam-home');
+      await tap($('cam-home')); await tap($('cam-inside')); await wait(100); check('a tap goes there and it turns into Inside, in the same place; a double tap does not go in', key() === 'inside' && one() && Math.abs(box('cam-inside').top - at.top) < 1 && Math.abs(box('cam-inside').left - at.left) < 1 && !L.insideDoor.isOpen);
+      v.cam.x += 50 / v.cam.z; await wait(260); check('a little off, it stays Inside', key() === 'inside'); v.cam.x += 60 / v.cam.z; await wait(260); check('further off, it is Station again', key() === 'station');
+      await tap($('cam-home')); await wait(100); const z = v.cam.z; v.cam.z = z / 4; await wait(260); check('far zoomed out, Station brings you near again', key() === 'station'); await tap($('cam-home')); await wait(260); check('…and is Inside then', key() === 'inside' && Math.abs(v.cam.z - z) < 1e-6); }
+    section('the Compass stays put from the map to the galaxy map (Phex: "visible consistant in other views")');
+    for (const [W, H] of [[412, 915], [360, 640], [844, 390], [1280, 720]]) { await size(fr, W, H); await wait(200); const m = box('cam-galaxy'), h = box($('cam-inside').hidden ? 'cam-home' : 'cam-inside'), row = box('cams');
+      await tap($('cam-galaxy')); await until(() => L.galView.isOpen, 3000); await wait(500); const g = box('cam-galaxy'), k = box('gk-home'), r = box('cams'), same = (a, b) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1, a = L.hudAudit(d);
+      check(`${W}×${H}: System where Galaxy was, Home where your ship was, the row of places too`, same(m, g) && same(h, k) && same(row, r) && !a.overlap.length && !a.off.length && !a.small.length, say(a)); await tap($('cam-galaxy')); await wait(200); }
+    section('the slot beside each fleet (Phex: "speedup or retreat of that single fleet. those options are exclusive so need only one slot")');
+    { const g = L.game, me = g.P(L.ME), F = me.fleets, was = F.map((f) => ({ ...f })), speed = L.speed, slot = (i) => d.querySelector(`#side .row[data-fid="${F[i].id}"] .fa`), up = (i) => slot(i).getClientRects().length > 0, now = async () => { L.refresh(); await wait(60); };
+      L.speed = 0; const fly = (f, more = {}) => Object.assign(f, { state: 'move', order: { kind: 'point', x: me.x + 4000, y: me.y }, path: null, x: me.x + 400, y: me.y, ships: 20, battle: null, mon: null, retreat: 0, boostUntil: 0, boostReady: 0 }, more);
+      F.forEach((f) => Object.assign(f, { state: 'home', order: null, battle: null, retreat: 0, ships: 20 })); await now(); check('at home: every slot is empty', F.every((f, i) => !up(i)));
+      const homes = box('cam-galaxy').left; fly(F[0]); fly(F[1], { order: { kind: 'home' } }); fly(F[2], { state: 'monster' }); fly(F[3], { state: 'hold', order: null }); await now();
+      check('flying out or home: Speed; fighting: Retreat; idle out there: empty', slot(0).dataset.act === 'boost' && slot(1).dataset.act === 'boost' && slot(2).dataset.act === 'retreat' && up(0) && up(1) && up(2) && !up(3) && !up(4), [0, 1, 2, 3, 4].map((i) => slot(i).dataset.act + up(i)).join());
+      check('each fleet wears its flagship\'s icon, over what it does (Phex: "what I miss is an icon for the assigned flagship")', F.every((f) => { const e = d.querySelector(`#side .row[data-fid="${f.id}"]`), a = e.querySelector('.fg'), b = e.querySelector('.st'); return a.dataset.icon === f.flag && !!a.querySelector('canvas.di') && a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 1 && /flagship/.test(e.querySelector('.fl').title); }));
+      { const old = F[4].flag; F[4].flag = old === 'burst' ? 'jam' : 'burst'; await now(); check('another flagship: another icon', d.querySelector(`#side .row[data-fid="${F[4].id}"] .fg`).dataset.icon === F[4].flag); F[4].flag = old; await now(); }
+      check('nothing else moves for it', box('cam-galaxy').left === homes);
+      const since = Number(slot(2).dataset.since); slot(2).dataset.since = w.performance.now() + 300; await tap(slot(2)); check('one that has just turned up takes no tap yet: a Speed tapped as the fleet arrives is no Retreat', since > 0 && F[2].retreat === 0); await wait(800);
+      const picked = [...L.view.selected].join(); await tap(slot(0)); await now(); check('a tap on Speed: that fleet alone goes faster, the group stays as it is', F[0].boostUntil > g.T && F[1].boostUntil <= g.T && [...L.view.selected].join() === picked && slot(0).classList.contains('lit'));
+      check('…and the slot counts down to the next one', slot(0).classList.contains('wait') && Number(slot(0).querySelector('small').textContent) === Math.ceil(F[0].boostReady - g.T), slot(0).textContent);
+      await tap(slot(2)); await now(); check('a tap on Retreat: that fleet alone leaves its fight, the slot is empty again', F[2].retreat > 0 && F[1].retreat === 0 && !up(2));
+      F.forEach((f, i) => fly(f, i % 2 ? { state: 'monster' } : {})); await now(); await wait(500);
+      for (const [W, H] of SIZES) { await size(fr, W, H); await now(); const a = L.hudAudit(d), r = slot(0).getBoundingClientRect(), f = d.querySelector('#side .fl').getBoundingClientRect();
+        { const ok = [...d.querySelectorAll('#side .fl')].map((e, i) => { const q = e.getBoundingClientRect(), dots = [...e.querySelectorAll('.no i')], out = [...e.querySelectorAll('.fg, .st')].map((o) => o.getBoundingClientRect()); return dots.length === i + 1 && out.every((o) => o.right > q.right && o.right <= W && o.left > q.left + q.width / 2); }); check(`${W}×${H}: one to five dots for the fleet's number, its icons on the right rim, on the screen`, ok.length === 5 && ok.every(Boolean), ok.join()); }
+        check(`${W}×${H}: five slots, smaller than their fleets, on nothing else`, [0, 1, 2, 3, 4].every(up) && r.width < f.width && r.right < f.left && !a.overlap.length && !a.off.length && !a.small.length, say(a)); }
+      F.forEach((f, i) => Object.assign(f, was[i])); L.speed = speed; await now(); }
+    section('the thin strip folds the places away (Phex: "make it seriously thin")');
+    for (const [W, H] of [[412, 915], [360, 640], [844, 390], [1280, 720]]) { await size(fr, W, H); await wait(200);
+      const s = box('camsFold'), row = box('cams');
+      check(`${W}×${H}: 12 px thin, on the row's outer end`, s.width <= 12.5 && Math.abs(s.right - row.left) < 2 && s.height > 40, `${s.width} ${s.right | 0} ${row.left | 0}`);
+      check(`${W}×${H}: a finger beside it still hits it, the first place keeps its own taps`, d.elementFromPoint(s.left - 18, s.top + s.height / 2) === $('camsFold') && $('cam-built').contains(d.elementFromPoint(box('cam-built').left + 3, box('cam-built').top + box('cam-built').height / 2)));
+      const ship = $('cam-inside').hidden ? 'cam-home' : 'cam-inside', was = box(ship); $('cam-mail').classList.add('new'); await tap($('camsFold'), { at: { x: s.left - 14, y: s.top + s.height / 2 } }); await wait(150);
+      const f = box('camsFold'), a = L.hudAudit(d);
+      check(`${W}×${H}: a tap folds the row, the strip stays with a dot for what is new, Galaxy and Station do not move`, !ALL.some((id) => box(id).width) && f.width <= 12.5 && $('camsFold').classList.contains('new') && Math.abs(box(ship).left - was.left) < 1 && Math.abs(box(ship).top - was.top) < 1 && !a.overlap.length && !a.off.length, say(a));
+      check(`${W}×${H}: kept on the phone, and told to a screen reader`, w.localStorage.getItem(KEY) === '1' && $('camsFold').getAttribute('aria-expanded') === 'false');
+      await tap($('camsFold')); await wait(150); check(`${W}×${H}: a tap brings it back`, ALL.every((id) => box(id).width > 30) && $('camsFold').getAttribute('aria-expanded') === 'true'); $('cam-mail').classList.remove('new'); }
+    await size(fr, 844, 390); await tap($('sk-build')); await wait(200); { const mp = box('map'); await tap($('map'), { at: { x: mp.left + 420, y: mp.top + 170 } }); } await wait(500);
+    check('building on a phone on its side: the row folds by itself and leaves the ring its room', !$('bring').hidden && !box('cam-built').width && !L.hud.folded, `${$('bring').hidden}`);
+    L.closeBuild?.(); if (!$('bring').hidden) await tap($('sk-build')); await until(() => $('bring').hidden, 1500); await wait(250); check('…and is back after it', $('bring').hidden && box('cam-built').width > 30);
+    if (keep === null) w.localStorage.removeItem(KEY); else w.localStorage.setItem(KEY, keep); fr.remove(); }
+  { const fr = await open(''), d = fr.contentDocument, $ = (id) => d.getElementById(id); await until(() => fr.contentWindow.__lms.g.T > 0.5, 8000); await size(fr, 412, 915);
+    check('a battle: the whole map takes the galaxy\'s place in the corner; no places, no strip', $('sk-view').parentElement === $('compass') && $('camsFold').hidden && !$('cams').getBoundingClientRect().width);
+    for (const [W, H] of [[412, 915], [820, 390], [640, 360]]) { await size(fr, W, H); { const g = fr.contentWindow.__lms.g; for (const i of [1, 2, 3]) g.help(i, 'defend', g.P(i).x, g.P(i).y); }
+      await until(() => d.querySelectorAll('#asks .ask').length === 3, 3000); await wait(200);
+      const o = fr.contentWindow.__lms.hudAudit(d).overlap.filter((x) => /\bask\b/.test(x)); check(`${W}×${H}: three asks for help at once lie on nothing`, d.querySelectorAll('#asks .ask').length === 3 && !o.length, o.join('; ')); }
+    fr.remove(); }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

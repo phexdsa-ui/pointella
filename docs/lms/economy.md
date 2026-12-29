@@ -6,7 +6,7 @@ pull requests; this page says what each holds and what is still to come.
 Code so far: `games/lms/economy.js` (deposits, mining, the banks, the
 energy teleport) and `games/lms/build.js` (sites, convoys, structures,
 limits), both without DOM so the server runs them; `games/lms/eco-view.js`
-and `games/lms/build-view.js` (drawing; the build ring is in `ui.js`, its icons `st-*` in `icons.js`), `games/lms/gauges.js`
+and `games/lms/build-view.js` (drawing; the build ring is in `skills-view.js`, its icons `st-*` in `icons.js`), `games/lms/gauges.js`
 (the counters at the top);
 small hooks in `rules.js`, `view.js`, `ui.js` and `sync.js`. Tests:
 `tests/test-lms-economy.html`, `tests/test-lms-build.html`.
@@ -42,7 +42,7 @@ has not confirmed it).
   holds an amount and fills again at its own pace (ore 400 at 2/s, ice 300
   at 1.5/s, gas 250 at 1/s, energy 300 at 3/s; **choice**).
 - **Mining**: tap a deposit with fleets selected ("off to mine"). The fleet
-  circles it and fills its hold (a ship carries Dart 2, Lance 3, Ward 5 and
+  circles it and fills its hold (by a Lance's place in the fleet, so 40 Darts carry 40, 20 Lances 60, 10 Wards 100: 2, 3 and 5 a place; it
   gathers 0.25 a second; **choice**), then flies home by itself.
 - **Sent to mine with a load** (Phex: "when sending to mine, dont fly there with fully loaded fleets"):
   a fleet with a full hold, or with a load of another kind, docks at home first, banks it, and then

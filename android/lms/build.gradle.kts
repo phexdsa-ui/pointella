@@ -10,7 +10,7 @@ val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
         include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/factions/*.webp", "games/playfield.js", "test-errors.js",
-                "ui/brand.js", "ui/ring.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf",
+                "ui/brand.js", "ui/icons.js", "ui/text.js", "ui/window.js", "ui/fullscreen.js", "ui/ring.js", "ui/desk.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf",
                 "src/promo/clock.js") // the promo player's clock (docs/promo.md): does nothing without ?clock
         // the update bubble, shared with the dice apps and Pointella's floater
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css", "ui/fresh.js")
@@ -34,7 +34,7 @@ val copyWeb by tasks.registering(Sync::class) {
         include("games/brawl.html", "games/game-app.js", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
         // our films, played live over the game (games/lms/story-door.js, docs/opening-film.md); tests/test-film.html checks this list
-        include("games/film.html", "games/race/models.js", "media/films/*.mp3", "src/story/film.js", "src/story/film-lines.js", "src/story/shots.js", "src/story/signs.js", "src/story/holo.js", "src/story/look.js", "src/station/*.js", "src/story/intro/*.js", "src/story/battle/*.js",
+        include("games/film.html", "src/ships/pieces.js", "media/films/*.mp3", "src/story/film.js", "src/story/film-lines.js", "src/story/shots.js", "src/story/signs.js", "src/story/holo.js", "src/story/look.js", "src/station/*.js", "src/story/intro/*.js", "src/story/battle/*.js",
                 "src/builds/builds.js", "src/builds/models/station/station.glb", "src/builds/models/station/station-low.glb",
                 "src/chars/voices/captain/7863f27f.ogg", "src/chars/voices/captain/cc18a652.ogg", "src/chars/voices/raider/c3b4282a.ogg", "src/chars/voices/raider/bdbc7aa1.ogg", "src/chars/voices/polar-bear/65efc65d.ogg", "src/chars/voices/echo/2eace55b.ogg", "src/chars/voices/grimm/f3327734.ogg",
                 "src/chars/voices/captain/mouth.json", "src/chars/voices/raider/mouth.json", "src/chars/voices/polar-bear/mouth.json", "src/chars/voices/echo/mouth.json", "src/chars/voices/grimm/mouth.json",
@@ -43,12 +43,18 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/cast/models/grimm/views/face.json", "src/chars/cast/models/echo/views/face.json", "src/chars/cast/models/viktor/views/face.json", "src/chars/cast/models/rivet/views/face.json")
         // the battle simulator, opened from the Aerie (games/lms/sim-door.js, docs/lms/battles.md)
         include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "src/ships/game-high/*")
+        // your mothership's rooms (games/lms/inside-door.js, docs/lms/inside.md) and the crew's small models
+        include("games/interior-designer.html", "src/station/*.js", "ui/level-track.js", "ui/workshop.js", "ui/viewer.css", "ui/workshop.css",
+                "src/chars/cast/models/captain/captain-small.glb", "src/chars/cast/models/mechanic/mechanic-small.glb", "src/chars/cast/models/raider/raider-small.glb",
+                "src/chars/cast/models/femme-fatale/femme-fatale-small.glb", "src/chars/cast/models/warrior/warrior-small.glb", "src/chars/cast/models/delinda/delinda-small.glb",
+                "src/chars/cast/models/punk-man/punk-man-small.glb", "src/chars/cast/models/punk-woman/punk-woman-small.glb", "src/chars/cast/models/polar-bear/polar-bear-small.glb",
+                "src/chars/cast/models/doge/doge-small.glb")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
                 "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
-                "src/ships/load-ship.js", "src/ships/light-mesh.js", "src/ships/ships.js", "src/ships/game/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
+                "src/core/rng.js", "src/core/paint2d.js", "src/ships/load-ship.js", "src/ships/light-mesh.js", "src/ships/ships.js", "src/ships/game/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
                 "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",
                 "src/chars/cast/models/mechanic/mechanic-tex.glb", "src/chars/cast/models/mechanic/mechanic.glb", "src/chars/cast/models/mechanic/mechanic-low.glb", "src/chars/cast/models/mechanic/views/face.json",
                 "src/chars/cast/models/raider/raider-tex.glb", "src/chars/cast/models/raider/raider.glb", "src/chars/cast/models/raider/raider-low.glb", "src/chars/cast/models/raider/views/face.json",
@@ -133,4 +139,7 @@ tasks.named("preBuild") { dependsOn(copyWeb) }
 
 dependencies {
     implementation(project(":shell"))
+    // chat lines translated on the phone (PhoneTranslate, docs/lms/translate.md); languages are fetched when needed
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 }

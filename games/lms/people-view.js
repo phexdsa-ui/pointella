@@ -5,6 +5,7 @@
 //   const pv = createPeopleView({ before, send, onCopy, sysText, onGo })
 //     send(m): { t: 'google', do } | { t: 'others' } | { t: 'me' } | { t: 'code' } | { t: 'recover', code } | { t: 'people', do, ... } to the server; false: not connected
 //     onCopy(text)          to the clipboard
+//     dress(node, text, pills, shown)   another person's words in a group chat, to be translated (translate.js)
 //     pills(node)           coordinates in a text become keys (chat.js); leads(): you may write to your whole Wing
 //     here()                the place you look at, as text; onAerie(): to your team's Aerie
 //     sysText(sys)          a system as text; onGo(sys): to that system
@@ -18,6 +19,7 @@
 //   pv.took(m)            its 'person': { who, person }
 //   pv.mail(m)            the server's 'mail': { list, unread, only, got }; pv.mailed(to): it is on its way
 //   pv.write({ who, name, text, re, wing })   a new mail; without who the page asks for whom
+//   pv.groups(m), pv.group(m), pv.groupLine(m)   the group chats (group-list.js); pv.openGroups() from the chat; pv.groupsNew: lines not read
 //   pv.calendar(m)        the server's 'calendar' (event-list.js); pv.events: how many wait for your yes or no
 //   pv.unread             mails not read yet
 //   pv.person(who, name)  open the page on one person; who: their public id
@@ -25,15 +27,16 @@
 //   pv.say(text)          a line under the page
 //   pv.open(tab) / pv.close() / pv.isOpen
 // Names come from people: they only ever go in as text.
-import { dotIcon, dotIcons } from './icons.js';
+import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createEventList } from './event-list.js';
+import { createGroupList } from './group-list.js';
+import { ago } from '../../ui/text.js';
+import { createWindow } from '../../ui/window.js';
 
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
-const ago = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
 
-export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'people'; el.hidden = true;
-  el.innerHTML = `<div class="pp-in pt-panel">
+export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, dress = () => {}, doc = document }) {
+  const win = createWindow({ id: 'people', before, doc, say: '.pp-say', tabs: '.pp-tabs', html: `<div class="pp-in pt-panel">
   <div class="pp-top"><i class="ti" data-ic="friend"></i><b class="pp-title">People</b><button class="pt-key pp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs stack pp-tabs" role="tablist">
     <button class="pt-tab" role="tab" data-tab="mail" data-ic="mail"><span>Mail</span><b></b></button>
@@ -43,11 +46,13 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     <button class="pt-tab" role="tab" data-tab="you" data-ic="me"><span>You</span></button>
   </nav>
   <div class="pp-pane pp-mail" hidden>
-    <div class="pp-keys"><button class="pt-key main pp-write" data-ic="mail" title="Write to someone"><span>Write</span></button><button class="pt-key pp-towing" data-ic="wing" title="Write to your whole Wing"><span>To the Wing</span></button></div>
+    <div class="pp-keys"><button class="pt-key main pp-write" data-ic="mail" title="Write to someone"><span>Write</span></button><button class="pt-key pp-towing" data-ic="wing" title="Write to your whole Wing"><span>To the Wing</span></button><button class="pt-key pp-newgroup" data-ic="people" title="A chat with some of your friends and your Wing"><span>New group</span></button><button class="pt-key pp-tidy" data-ic="takedown" title="Delete every mail you have read; kept ones stay"><span>Delete read</span></button></div>
     <div class="pp-list"></div>
     <label class="pp-hide pp-only"><input type="checkbox"> Only friends and my Wing may write to me</label>
   </div>
   <div class="pp-pane pp-letter" hidden></div>
+  <div class="pp-pane pp-group" hidden></div>
+  <div class="pp-pane pp-group-form" hidden></div>
   <div class="pp-pane pp-new-mail" hidden>
     <p class="pp-to"></p>
     <div class="pp-whom"><input class="pp-in-to" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Name #1234" aria-label="To: name and number"><div class="pp-keys pp-picks"></div></div>
@@ -105,7 +110,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
         <button class="pt-btn pp-g-off" hidden>Disconnect Google</button>
       </details>
       <details class="pp-fold pp-f-kept"><summary>What is kept of you</summary>
-        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, and your answers to events. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, your groups and what you write there, and your answers to events. When somebody reads the chat with Translate on, the lines they read, also yours, go to Microsoft Translator, without your name; it does not keep them. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <p class="pp-about">Questions about your data? Write to <b class="pp-contact">phex.dsa@gmail.com</b></p>
         <button class="pt-btn pp-erase">Delete my data</button>
       </details>
       <details class="pp-fold pp-f-players"><summary>Players on this phone</summary>
@@ -113,14 +119,11 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
         <div class="pp-keys pp-forget"></div>
       </details>
   </div>
-  <p class="pp-say" role="status"></p></div>`;
-  before.parentNode.insertBefore(el, before); dotIcons(el);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
+  <p class="pp-say" role="status"></p></div>` });
+  const { el, $, say, wordKey: key, tag: text } = win;
   let me = null, sure = '', tab = 'mail', one = null, timer = 0, clock = 0;   // one: the person shown, { who, name, p }
   let state = { friends: [], asks: [], sent: [], blocked: [], met: [], hide: false };
   let kept = true;     // sure: the key that waits for its second tap
-  const say = (s) => { $('.pp-say').textContent = s; };
   const ask = (m) => { const up = send(m); if (up === false) say('Not connected: try again in a moment'); return up; };
   // a tap that costs something (an old code, who you are here) needs a second one
   const twice = (id, why, fn) => { if (sure === id) { sure = ''; say(''); fn(); } else { sure = id; say(why); } };
@@ -199,11 +202,12 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   const from = (x) => (x.kind === 'event' ? x.title : FROM[x.kind]) ?? (x.kind === 'wing' ? `[${x.tag}] ${x.name}` : x.name);
   const first = (x) => (x.kind === 'news' ? x.title : x.kind === 'report' ? x.lines.at(-1)[1] : x.text).replace(/\s+/g, ' ');
   function mails() {
-    el.querySelector('[data-tab="mail"] b').textContent = post.unread || '';
+    el.querySelector('[data-tab="mail"] b').textContent = post.unread + groups.unread || ''; $('.pp-tidy').hidden = !post.list.some((x) => x.read && !x.kept);
+    const chats = groups.rows();
     $('.pp-only input').checked = post.only; $('.pp-towing').hidden = !leads();
-    $('.pp-mail .pp-list').replaceChildren(...(post.list.length ? post.list.map((x) => {
+    $('.pp-mail .pp-list').replaceChildren(...(chats.length ? [text('h3', '', 'Groups'), ...chats, text('h3', '', 'Letters')] : []), ...(post.list.length ? post.list.map((x) => {
       const b = doc.createElement('button'), i = doc.createElement('i'); b.type = 'button'; b.className = `pp-who pp-item${x.read ? '' : ' new'}`; b.dataset.n = x.n; i.className = 'ti'; i.dataset.ic = ICON[x.kind];
-      b.append(i, text('b', '', from(x)), text('small', '', `${ago(Date.now() - x.at)}${x.kept ? ' · kept' : ''}`), text('span', 'pp-first', first(x)));
+      b.append(i, text('b', '', from(x)), text('small', '', `${ago((Date.now() - x.at) / 1000)}${x.kept ? ' · kept' : ''}`), text('span', 'pp-first', first(x)));
       b.addEventListener('click', () => { letter = x.n; drawLetter(); show('letter'); if (!x.read) ask({ t: 'mail', do: 'read', n: x.n }); }); return b;
     }) : [text('p', 'pp-about', 'No mail yet.')]));
     dotIcons($('.pp-mail .pp-list'));
@@ -211,8 +215,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   function drawLetter() {
     const x = post.list.find((y) => y.n === letter); if (!x) { if (!$('.pp-letter').hidden) show('mail'); return; }
     const top = doc.createElement('div'), body = text('div', 'pp-body', ''), keys = doc.createElement('div'); top.className = 'pp-card'; keys.className = 'pp-keys';
-    top.append(text('b', 'pp-name', x.kind === 'news' ? x.title : from(x)), text('span', 'pp-no', ago(Date.now() - x.at)));
-    if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago(Date.now() - at)}`)); return r; }).reverse());
+    top.append(text('b', 'pp-name', x.kind === 'news' ? x.title : from(x)), text('span', 'pp-no', ago((Date.now() - x.at) / 1000)));
+    if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago((Date.now() - at) / 1000)}`)); return r; }).reverse());
     else body.textContent = x.text;
     pills(body);
     keys.append(key('back', 'Back', 'Back to the mail', () => show('mail')));
@@ -230,6 +234,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   const left = () => { $('.pp-left').textContent = `${$('.pp-text').value.length}/500`; };
   $('.pp-text').addEventListener('input', left);
   $('.pp-write').addEventListener('click', () => api.write({}));
+  $('.pp-newgroup').addEventListener('click', () => groups.make());
+  $('.pp-tidy').addEventListener('click', () => twice('tidy', 'Every mail you have read goes, kept ones stay. Tap again to delete them', () => ask({ t: 'mail', do: 'tidy' })));
   $('.pp-towing').addEventListener('click', () => api.write({ wing: true }));
   $('.pp-only input').addEventListener('change', (e) => ask({ t: 'mail', do: 'only', on: e.target.checked }));
   $('.pp-no-send').addEventListener('click', () => show(tab === 'you' ? 'mail' : tab));
@@ -243,10 +249,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   // a tapped place in a mail: the page makes way for the map
   el.addEventListener('click', (e) => { if (e.target.closest('.at')) api.close(); }, true);
   // ---------- people in lists and one by one ----------
-  const key = (ic, word, title, fn, cls = '') => { const b = doc.createElement('button'), s = doc.createElement('span'); b.type = 'button'; b.className = `pt-key ${cls}`; b.title = title; b.setAttribute('aria-label', title); s.textContent = word; b.append(s); dotIcon(b, ic); b.addEventListener('click', fn); return b; };
-  const text = (tag, cls, s) => { const n = doc.createElement(tag); n.className = cls; n.textContent = s; return n; };
   const act = (what, who, more = {}) => ask({ t: 'people', do: what, who, ...more });
-  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? `online · ${sysText(p.sys)}` : 'online') : p.seen ? ago(Date.now() - p.seen) : 'offline');
+  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? `online · ${sysText(p.sys)}` : 'online') : p.seen ? ago((Date.now() - p.seen) / 1000) : 'offline');
   function row(p, ...keys) {
     const r = doc.createElement('div'), b = doc.createElement('button'), nm = text('b', '', `${p.tag ? `[${p.tag}] ` : ''}${p.name}`);
     r.className = 'pp-person'; r.dataset.who = p.id; b.type = 'button'; b.className = 'pp-who'; b.title = `${p.name}: more`; nm.style.color = colorOf(p.team);
@@ -271,7 +275,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     const card = doc.createElement('div'); card.className = 'pp-card';
     const nm = text('b', 'pp-name', `${p?.tag ? `[${p.tag}] ` : ''}${p?.name ?? one.name ?? ''}`); if (p) nm.style.color = colorOf(p.team);
     card.append(nm, text('span', 'pp-no', p ? `#${p.no}` : ''));
-    const keys = doc.createElement('div'); keys.className = 'pp-keys'; keys.append(key('back', 'Back', 'Back', () => show(tab === 'you' || tab === 'mail' ? (letter ? 'letter' : 'friends') : tab)));
+    const keys = doc.createElement('div'); keys.className = 'pp-keys'; keys.append(key('back', 'Back', 'Back', () => show(tab === 'you' || tab === 'mail' ? (groups.at !== null ? 'group' : letter ? 'letter' : 'friends') : tab)));
     if (!p) { box.replaceChildren(card, text('p', 'pp-about', one.gone ? 'That player is gone.' : 'Looking…'), keys); return; }
     if (!p.blocked) keys.append(key('mail', 'Write', `Write to ${p.name}`, () => api.write({ who: id, name: p.name })));
     const more = [];
@@ -296,13 +300,16 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   }
   const dates = createEventList({ list: $('.pp-events'), form: $('.pp-new-event'), ask, say, twice, key, text, pills, friends: () => state.friends, here, doc,
     onAerie: () => { api.close(); onAerie(); }, onPerson: (who, name) => api.person(who, name), onForm: (on) => show(on ? 'new-event' : 'events') });
-  const SUB = ['one', 'letter', 'new-mail', 'new-event', 'more', 'wait', 'switch'], MINE = ['more', 'wait', 'switch'];   // pages under a tab
+  const groups = createGroupList({ page: $('.pp-group'), form: $('.pp-group-form'), ask, say, twice, key, text, pills, ago, friends: () => state.friends, colorOf: (t) => (t == null ? '' : colorOf(t)), onPerson: (who, name) => api.person(who, name), show: (t) => show(t), onList: () => mails(), dress, doc });
+  const SUB = ['one', 'group', 'group-form', 'letter', 'new-mail', 'new-event', 'more', 'wait', 'switch'], MINE = ['more', 'wait', 'switch'];   // pages under a tab
   function show(t) {
-    if (!SUB.includes(t)) { tab = t; one = null; letter = null; }
+    if (!SUB.includes(t)) { tab = t; one = null; letter = null; groups.left(); }
     sure = ''; say('');
-    for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    win.mark(t);
     for (const p of ['mail', 'events', 'you', 'friends', 'blocked', ...SUB]) $(`.pp-${p}`).hidden = p !== t;
     $('.pp-in').classList.toggle('step', t === 'wait' || t === 'switch');
+    // with room for both, the list stays beside what is open (hud.css hides it on an upright phone)
+    const two = t === 'letter' || t === 'group'; $('.pp-in').classList.toggle('two', two); if (two) $('.pp-mail').hidden = false;
     if (SUB.includes(t) && t !== 'one') { const b = el.querySelector(`[data-tab="${MINE.includes(t) ? 'you' : t === 'new-event' ? 'events' : 'mail'}"]`); b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
     if (!kept && t !== 'you') show('you');
   }
@@ -326,7 +333,11 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   const api = {
     el, say,
     get isOpen() { return !el.hidden; },
-    get unread() { return post.unread; },
+    get unread() { return post.unread + groups.unread; },
+    get groupsNew() { return groups.unread; },
+    groups: (m) => { groups.take(m); if (!el.hidden) sure = ''; }, group: (m) => groups.got(m), groupLine: (m) => groups.line(m),
+    noGroups: () => groups.clear(),
+    openGroups() { if (el.hidden) api.open('mail'); else show('mail'); groups.start(); },
     mail(m) { if (m.kept === false) return; post = { ...post, ...m }; mails(); if (letter !== null) drawLetter(); },
     get events() { return dates.open; },
     calendar(m) { if (m.kept === false) return; dates.take(m); el.querySelector('[data-tab="events"] b').textContent = dates.open || ''; if (!el.hidden && m.done) { sure = ''; say(m.said ?? ''); } },
@@ -364,10 +375,10 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     person(who, name = '') { if (el.hidden) api.open('friends'); one = { who, name, p: null }; $('.pp-one').replaceChildren(); drawOne(); show('one'); ask({ t: 'people', do: 'look', who }); },
     code(text) { for (const b of el.querySelectorAll('.pp-code')) b.textContent = text; for (const b of el.querySelectorAll('.pp-codebox')) b.hidden = false; $('.pp-f-code').open = true; me = { ...me, code: true }; paint(); say(''); },
     open(t = 'mail') {
-      el.hidden = false; show(t); paint(); lists(); mails(); ask({ t: 'me' }); ask({ t: 'people' }); ask({ t: 'mail' }); ask({ t: 'calendar' });
-      clearInterval(timer); clearInterval(clock); clock = setInterval(dates.tick, 1000); timer = setInterval(() => { if (tab === 'friends' || one) ask({ t: 'people' }); }, EVERY_MS);
+      el.hidden = false; show(t); paint(); lists(); mails(); ask({ t: 'me' }); ask({ t: 'people' }); ask({ t: 'mail' }); ask({ t: 'groups' }); ask({ t: 'calendar' });
+      clearInterval(timer); clearInterval(clock); clock = setInterval(() => { dates.tick(); groups.tick(); }, 1000); timer = setInterval(() => { if (tab === 'friends' || one) ask({ t: 'people' }); }, EVERY_MS);
     },
-    close() { el.hidden = true; clearInterval(timer); clearInterval(clock); one = null; letter = null; for (const b of el.querySelectorAll('.pp-code')) b.textContent = ''; for (const b of el.querySelectorAll('.pp-codebox')) b.hidden = true; $('.pp-in-code').value = ''; found = null; waits = false; $('.pp-g-code').value = ''; boxes(); },
+    close() { el.hidden = true; clearInterval(timer); clearInterval(clock); one = null; letter = null; groups.left(); for (const b of el.querySelectorAll('.pp-code')) b.textContent = ''; for (const b of el.querySelectorAll('.pp-codebox')) b.hidden = true; $('.pp-in-code').value = ''; found = null; waits = false; $('.pp-g-code').value = ''; boxes(); },
   };
   return api;
 }

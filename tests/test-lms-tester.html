@@ -70,13 +70,14 @@ try {
     const tab = () => d.querySelector('#tabs [data-tab="tester"]');
     check('no badge, no Tester tab without the code', $('avBadge').hidden && tab().hidden);
     await tap($('cam-me'));
-    check('the tester disc is round your frame, with its dot icon', shown($('meTester')) && $('meTester').dataset.icon === 'tester');
+    await tap(d.querySelector('#meWin [data-me="settings"]')); check('Tester stands in your window, under Settings', shown($('meTester')) && !!$('meTester').querySelector('[data-ic="tester"]'));
     await tap($('meTester'));
-    check('a tap: the name field asks for the tester code', $('meName').dataset.code === '1' && $('meName').placeholder === 'Tester code' && $('meName').value === '');
-    enter(w, $('meName'), '0000'); await wait(50);
-    check('a wrong code is refused: no badge, the field stays', /not the tester code/.test($('hintText').textContent) && $('avBadge').hidden && !$('meRing').hidden && localStorage.getItem('lms.tester') === null);
-    enter(w, $('meName'), ' 1234 '); await wait(80);
-    check('1234: the badge on the frame\'s corner, the discs fold', shown($('avBadge')) && $('avBadge').dataset.icon === 'tester' && $('meRing').hidden, $('hintText').textContent);
+    check('a tap: a field for the tester code', shown($('meCode')) && $('meCode').value === '');
+    const code = async (v) => { $('meCode').value = v; $('meCode').form.requestSubmit(); };
+    code('0000'); await wait(50);
+    check('a wrong code is refused: no badge, the field stays', /not the tester code/.test($('hintText').textContent) && $('avBadge').hidden && !$('meWin').hidden && localStorage.getItem('lms.tester') === null);
+    code(' 1234 '); await wait(80);
+    check('1234: the badge on the frame\'s corner, the window closes', shown($('avBadge')) && $('avBadge').dataset.icon === 'tester' && $('meWin').hidden, $('hintText').textContent);
     check('…kept on this phone', localStorage.getItem('lms.tester') === '1234');
     check('…your name stays yours (the code is not a name)', L.g.P(L.ME).name !== '1234' && localStorage.getItem('lms.name') === 'Ann', L.g.P(L.ME).name);
     check('…the Tester tab is in the menu', !tab().hidden && tab().dataset.icon === 'tester');
@@ -94,7 +95,7 @@ try {
 
     section('the Tester tab');
     await tap($('cam-me'));
-    check('with the badge the tester disc says so', /Tester: report/.test($('meTester').title));
+    check('with the badge Tester says so', /Report a bug/.test($('meTester').textContent));
     await tap($('meTester')); await wait(50);
     check('a tap opens the menu on the Tester tab, the game behind it', !$('start').hidden && L.menuOpen && tab().classList.contains('on') && shown(d.querySelector('section[data-tab="tester"]')));
     const chips = [...$('tsSpeed').children];

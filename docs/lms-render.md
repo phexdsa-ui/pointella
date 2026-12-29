@@ -30,6 +30,28 @@ and in the game's top bar
 page and app then update by themselves within a few minutes. `live` takes
 nothing but merges from `main`.
 
+## Deploys are paused (2026-12-29 to 2027-01-05)
+
+**Phex**: "deactivate deployment on Render for a week. we reached its pipeline
+limit. when we reenable it the deployments need to be chosen wisely".
+
+Both services have `autoDeployTrigger: "off"` in `render.yaml`: no push to
+`main` or `live` builds anything on Render. They keep running what they had.
+Players notice nothing (the OVH server gets its releases from `live.yml`), but:
+
+- the dev server stays on its last good build (2026-12-29, 06:28 UTC), so
+  `games/lms.html?dev` can be newer than the server it plays on;
+- the fallback stays on its last release.
+
+Why the limit went: every merge to `main` that touched the game built the dev
+server. On 2026-12-28 and 12-29 that was 45 of the 48 deploys; releases were 3.
+Render gives 500 build minutes a month and stops all builds when they are gone.
+
+Proposed for afterwards (**choice**, Phex to confirm): `pointella-lms` back to
+`commit`, so the fallback follows each release; `pointella-lms-dev` stays
+`"off"` and is deployed by hand (Render dashboard › the service › **Manual
+Deploy**) when somebody wants to try something online before a release.
+
 ## The takeover: matches survive a restart
 
 Phones hold a sealed copy of their match (`server/lms/seal.js`, encrypted with
@@ -93,7 +115,7 @@ waits on Phex ([lms/online-server.md](lms/online-server.md#where-it-runs-now-202
    If the name was taken Render adds a suffix: use the URL the dashboard shows.
 
 After that every release (a merge to `live`) that touches `server/` or
-`games/lms/` deploys by itself (also `ui/`, `src/` and `games/lms.html`,
+`games/lms/` deploys by itself, unless deploys are paused (above) (also `ui/`, `src/` and `games/lms.html`,
 which it serves).
 
 ## URL for the game

@@ -10,17 +10,14 @@
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { cleanSent, nameOf } from './commander.js';
 import { crestOk } from './wings.js';
-import { dotIcon, dotIcons } from './icons.js';
+import { dotIcon, dotIcons } from '../../ui/icons.js';
+import { createWindow } from '../../ui/window.js';
 
 export function createCommanderCard({ before, onWho = () => {}, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'cmdCard'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Commander');
-  el.innerHTML = `<div class="cc-top"><b class="cc-name"></b><span class="cc-who"></span><button class="pt-key cc-person" data-ic="friend" title="Friend, block, report" hidden><span>Player</span></button></div>
+  const { el, $ } = createWindow({ id: 'cmdCard', before, doc, html: `<div class="cc-top"><b class="cc-name"></b><span class="cc-who"></span><button class="pt-key cc-person" data-ic="friend" title="Friend, block, report" hidden><span>Player</span></button></div>
     <div class="cc-stage"></div><div class="cc-load" hidden><span class="cc-steps">${'<i></i>'.repeat(12)}</span><span class="cc-msg" aria-live="polite"></span></div>
-    <div class="cc-gear"></div><button class="pt-key cc-close" data-ic="back" title="Back" aria-label="Back"></button>`;
-  before.parentNode.insertBefore(el, before);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  dotIcons(el);
+    <div class="cc-gear"></div><button class="pt-key cc-close" data-ic="back" title="Back" aria-label="Back"></button>` });
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Commander');
   let stage = null, making = null, open = false, asked = 0;
   const step = (k, text) => { if (!open) return; $('.cc-load').hidden = k >= 1; $('.cc-msg').textContent = text; [...el.querySelectorAll('.cc-steps i')].forEach((d, i) => d.classList.toggle('on', i < Math.round(k * 12))); };
   $('.cc-person').addEventListener('click', () => { const b = $('.cc-person'); card.close(); onWho(b.dataset.who, b.dataset.name); });

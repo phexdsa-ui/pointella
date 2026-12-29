@@ -9,9 +9,8 @@
 // Art: its own colours and light (brand.md: art keeps its own).
 
 import { dotBuilder as B, addModels, structModel, drawStruct } from './struct-art.js';
+import { H, TAU } from '../../src/core/paint2d.js';
 
-const TAU = Math.PI * 2;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // ---------- the rift anchor, by level ----------
 function anchorBase(b, lv) {

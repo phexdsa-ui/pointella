@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: your own window</title>
+<!--
+  One window for all about you, from a tap on your frame (docs/lms/hud.md, "Your own window"; Phex: "thats what my players are
+  used to", "do it all"), with touches: its five tabs, the name, what each card opens, offline and online words, closing it,
+  every size.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, drag } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+
+try {
+  const kept = ['lms.name', 'lms.ship'].map((k) => [k, localStorage.getItem(k)]);
+  const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), g = L.g, me = g.P(L.ME), W = L.ownWin;
+  await until(() => g.mode === 'chill' && g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  await size(fr, 412, 915); const tab = (k) => d.querySelector(`#meWin .pt-tab[data-me="${k}"]`), shown = (el) => !!el && el.getClientRects().length > 0, open1 = async (k) => { if (!W.isOpen) await tap($('cam-me')); if (k) await tap(tab(k)); await wait(80); };
+  const TABS = ['you', 'ship', 'outfit', 'friends', 'settings'];
+
+  section('a tap on your frame');
+  me.treasures = 3; await open1(); check('the window opens on You, the game goes on behind it', W.isOpen && shown($('meWin')) && W.tab === 'you' && shown($('meName')) && L.running);
+  check('your picture, three discs, your ship\'s level and your treasures', shown($('mePhoto')) && shown($('mePick')) && shown($('meShare')) && /Ship level 1/.test($('meShip').textContent) && /points to level 2/.test($('meShip').textContent) && /Treasures 3/.test($('meLoot').textContent), `${$('meShip').textContent} ${$('meLoot').textContent}`);
+  check('offline there is no Wing to go to', !shown($('meWings')));
+  for (const k of TABS) { await tap(tab(k)); check(`${k}: its page alone, its tab lit`, [...d.querySelectorAll('#meWin .mw-pane')].filter(shown).map((p) => p.dataset.me).join() === k && tab(k).getAttribute('aria-selected') === 'true' && shown(tab(k).querySelector('canvas.di'))); }
+
+  section('what is in it');
+  await open1('you'); await tap($('meShip')); check('your level leads to Ship, with a line of dots', W.tab === 'ship' && shown(d.querySelector('#meWin .mw-bar')) && shown($('meInside')));
+  await open1('friends'); check('friends: offline it says so', shown(d.querySelector('#meWin .mw-off')) !== shown($('meFriends')));
+  await open1('outfit'); await tap($('meLooks')); await until(() => L.hangarView?.isOpen, 3000); check('Ship looks: the Hangar, the window closed', !W.isOpen && shown($('hangar')) ); L.hangarView?.close();
+  if (shown($('hangar'))) d.querySelector('#hangar .hg-close')?.click();
+  await open1('settings'); { const b = $('musicMe'), was = b.getAttribute('aria-pressed'); await tap(b); await wait(60); check('music: a switch, the window stays', b.getAttribute('aria-pressed') !== was && W.isOpen, was); await tap(b); }
+  await tap($('meTester')); check('Tester: a field for the code', shown($('meCode'))); $('meCode').value = 'nope'; $('meCode').form.requestSubmit(); await wait(60); check('…a wrong one is refused, the window stays', W.isOpen && $('avBadge').hidden && /not the tester code/.test($('hintText').textContent));
+  await tap($('meMenu')); await wait(120); check('Menu: the menu opens, the window closes', !W.isOpen && !$('start').hidden); L.closeMenu(); await wait(60);
+
+  section('your name, and closing it');
+  await open1('you'); $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(60); check('Enter keeps the name and closes', !W.isOpen && $('avName').textContent === 'Nova', $('avName').textContent);
+  await open1('you'); $('meName').value = 'Vega'; await tap($('meClose')); await wait(60); check('the ✕ keeps it too', !W.isOpen && $('avName').textContent === 'Vega', $('avName').textContent);
+  await open1('you'); $('meName').value = '?'; await tap($('meVeil')); await wait(60); check('a tap beside it closes; a name too short changes nothing', !W.isOpen && $('avName').textContent === 'Vega', $('avName').textContent);
+  await open1(); w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' })); await wait(30); check('Escape closes it', !W.isOpen);
+
+  section('every size');
+  for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [844, 390], [768, 1024], [1280, 720]]) { await size(fr, X, Y); await open1(); const bad = [];
+    for (const k of TABS) { await tap(tab(k)); await wait(30); const r = $('meWin').getBoundingClientRect(), p = d.querySelector(`#meWin .mw-pane[data-me="${k}"]`), tabs = [...d.querySelectorAll('#meWin .pt-tab'), $('meClose')].map((e) => e.getBoundingClientRect());
+      if (r.left < 0 || r.top < 0 || r.right > X || r.bottom > Y) bad.push(`${k} off the screen`); if (p.scrollWidth > p.clientWidth + 1) bad.push(`${k} too wide`); tabs.forEach((a, i) => { const b = tabs[i + 1]; if (a.width < 28 || (b && a.right > b.left + 1)) bad.push(`${k} tab ${i} ${a.width | 0}`); });
+      const cards = [...p.querySelectorAll('.mw-card, form')].filter(shown).map((e) => e.getBoundingClientRect()); cards.forEach((a, i) => cards.slice(i + 1).forEach((b) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`${k} cards overlap`); })); }
+    check(`${X}×${Y}: on the screen, tabs apart, no card on another`, !bad.length, bad.join('; ')); W.close(); }
+  fr.remove(); for (const [k, v] of kept) if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

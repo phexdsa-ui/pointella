@@ -21,28 +21,24 @@
 // it was seen before (docs/lms/opening.md).
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
-import { createGame, defaultPlayers, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
+import { createGame, defaultPlayers, TYPE_IDS, TEAMS, RULES, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
-import { drawFleetPreview, FLAG_COLOUR, drawMothership, drawFlagship, drawShipHD, TEAM_LOOKS } from './looks.js';
-import { BRAND } from '../../ui/brand.js';
-import { dotIcon, dotSign, dotIcons, ti, iconText, iconTime } from './icons.js';
+import { dotIcon, dotIcons, ti, iconText, iconTime } from '../../ui/icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
-import { MONSTER_COLOUR } from './monsters.js';
-import { drawSystemMini } from './stars.js';
+import { createTranslate } from './translate.js';
 import { createHud, hudAudit, insets, discLabel } from './hud.js';
-import { KIND_COLOUR, reachOf } from './build-view.js';
-import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
-import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
+import { createOwnWindow } from './own-window.js';
+import { STRUCT } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView, LAYERS } from './galaxy-view.js';
 import { createFps, gpuName } from '../../ui/fps.js';
 import { createBuiltView } from './built-view.js';
-import { createPlanetCard, bodyAt } from './planet-card.js';
+import { createPlanetCard } from './planet-card.js';
 import { createWingView } from './wing-view.js';
 import { createMercView } from './merc-view.js';
 import { rosterOf } from './mercs.js';
@@ -50,8 +46,8 @@ import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
-import { FLEETS, FLEET_ABOUT, TEAM_FLEETS, fleetOk, fleetPicture, loadPicks, savePicks } from './fleets.js';
-import { fleetThere, loadFleet, loadShipArt, shipArt } from './ship-art.js';
+import { fleetOk, loadPicks, savePicks } from './fleets.js';
+import { loadFleet, loadShipArt, shipArt } from './ship-art.js';
 import { bootScreen } from './boot.js';
 import { createNews } from './news-tab.js';
 import { NEWS } from './calendar.js';
@@ -63,10 +59,11 @@ import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
 import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
+import { createInsideDoor } from './inside-door.js';
+import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
-import { fleetState } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
-import { enterFull, fullKey } from './fullscreen.js';
+import { enterFull, fullKey } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
@@ -81,6 +78,31 @@ import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
+import { clock } from '../../ui/text.js';
+import { createFleetBar } from './fleet-bar.js';
+import { createSkills } from './skills-view.js';
+import { createAsks } from './asks-view.js';
+import { createAim } from './aim.js';
+import { createSetup } from './setup-view.js';
+import { createMinimap } from './minimap.js';
+// what this page shares with its parts (fleet-bar.js, skills-view.js, asks-view.js, aim.js, setup-view.js, minimap.js): always as it is now
+const ui = {
+  get $() { return $; }, get ME() { return ME; }, get g() { return g; }, get view() { return view; }, get hint() { return hint; }, get closeAim() { return closeAim; },
+  get clampCam() { return clampCam; }, get fightPage() { return fightPage; }, get mode() { return mode; }, set mode(v) { mode = v; },
+  get focusHome() { return focusHome; }, get unhint() { return unhint; }, get closeRing() { return closeRing; }, get tpClose() { return tpClose; },
+  get tpStart() { return tpStart; }, get tpOpen() { return tpOpen; }, get toMap() { return toMap; }, get seenHelp() { return seenHelp; },
+  get fleetOf() { return fleetOf; }, get boostFleets() { return boostFleets; }, get updateSide() { return updateSide; }, get mercToggle() { return mercToggle; },
+  get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
+  get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
+  get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
+  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; },
+  get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
+  get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
+  get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
+  get newGame() { return newGame; }, get updateSkills() { return updateSkills; }, get updateTop() { return updateTop; }, get MC() { return MC; },
+  get showTab() { return showTab; }, get showLobby() { return showLobby; },
+};
+
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -156,10 +178,12 @@ function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {})
   g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
   bots = createBots(g);
   if (g.phase === 'setup' || gm === 'chill') wearFleets();
+  if (gm === 'chill') g.P(ME).xp = ship?.own() ?? 0;   // without a server the phone keeps your level
   showGame();
 }
 // everything on the page that belongs to one game, for the game g
 function showGame() {
+  ship.fresh();
   document.body.dataset.mode = g.mode;   // chill hides the score, the clock and the fight skills (lms.html)
   tabsNow(); howFor(g.mode); if ($('cam-galaxy')) $('cam-galaxy').hidden = g.mode !== 'chill';
   // the map's dots on the GPU (gl-dots.js, docs/lms/performance.md); ?gl=0 draws them all on 2D as before
@@ -213,478 +237,38 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-out': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
-  'cam-home': 'Station', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
-  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
+  'cam-home': 'Station', 'cam-inside': 'Inside', 'cam-out': 'Outside', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
+  mePhoto: 'Photo', mePick: 'Picture', meNoPic: 'Remove', meShare: 'Share', meWing: 'Wing', meMerc: 'Mercs' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
 
 // ---------- the chat (chat.js): your team's lines and the game's events ----------
+// Translate, at the bottom of the chat's side (docs/lms/translate.md)
+const translate = createTranslate({ ask: (m) => (conn?.translate ? conn.translate(m) : false), onChange: () => translateShow(), onNone: () => hint('No translation right now: the lines stay as written', 3000) });
+function translateShow() { const b = $('chatTranslate'); b.hidden = !net || !translate.can; b.classList.toggle('lit', translate.on); b.setAttribute('aria-pressed', String(translate.on)); b.querySelector('em').textContent = translate.on ? 'On' : 'Off'; b.title = translate.on ? 'What others write shows in your language. Tap: as they wrote it' : 'What others write, in your language'; }
+$('chatTranslate').addEventListener('click', () => translate.toggle());
 const chat = createChat({ box: $('chat'), bar: $('chatBar'),
   onSend(text, to) {
     // offline (Phex missed the text line): it goes in your own tab; the bots don't read
     if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to, tester: isTester() }); return true; }
     const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
   },
-  onWho: (who, name) => peopleView.person(who, name),
+  onWho: (who, name) => peopleView.person(who, name), dress: translate.dress,
   onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); },
   codes: () => (inGalaxy() ? galView.codes : null), nameOf: (sys) => galView.nameFor(sys), onPlace: (p) => goPlace(p) });
 $('chatBar').addEventListener('click', () => chat.toggle(true));
 $('chatClose').addEventListener('click', () => chat.toggle(false));
 
-// ---------- the sidebar ----------
-let swipe = null;
-function buildSide() {
-  const side = $('side');
-  side.querySelectorAll('.row').forEach((r) => r.remove());
-  for (const f of g.P(ME).fleets) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.dataset.fid = f.id;
-    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>`;
-    side.append(row);
-    const disc = row.querySelector('.fl');
-    let held = null;
-    // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
-    // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
-    // action / long tap while ring is open sends the fleet home or retreats when in combat"
-    // Phex (2026-12-22): "double tap on an already selected fleet (side bar) should toggle to select all"
-    disc.addEventListener('pointerdown', (e) => {
-      held = setTimeout(() => { held = 'done'; if (ringFid !== null) { closeRing(); homeOrRetreat(f); } else { focusFleet(f); openRing(f); } }, DISC_HOLD_MS);
-      swipe = { y: e.clientY, x: e.clientX, from: f, on: null, seen: new Set() };
-    });
-    let lastUp = 0, toAll = false;   // toAll: what a double tap does, settled before its first tap changes the group
-    const up = () => {
-      const swiped = swipe?.on !== null && swipe?.on !== undefined;
-      swipe = null;
-      if (held === 'done') { held = null; return; }
-      clearTimeout(held); held = null;
-      if (swiped) return;
-      const now = performance.now();
-      closeRing();
-      if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; if (toAll) { selectAll(); hint(`All ${view.selected.size} selected: tap the map`, 1600); } else selectOnly(f); return; }
-      lastUp = now;
-      toAll = view.selected.has(f.id) && !allSelected();
-      toggle(f);
-      if (!view.selected.has(f.id)) hint(view.selected.size ? `Fleet ${f.idx + 1} left the group · ${view.selected.size} selected` : 'None selected', 1400);
-    };
-    disc.addEventListener('pointermove', (e) => {
-      // a swipe along the sidebar selects a group: every disc the finger crosses
-      // (unselects them when it starts on a selected one)
-      if (!swipe) return;
-      if (swipe.on === null && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) {
-        clearTimeout(held); held = null;
-        swipe.on = !view.selected.has(swipe.from.id);
-        closeRing();
-      }
-      if (swipe.on === null) return;
-      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#side .fl');
-      const fl = el && g.F(Number(el.dataset.fid));
-      for (const x of [swipe.from, fl]) {
-        if (!x || swipe.seen.has(x.id)) continue;
-        swipe.seen.add(x.id);
-        if (swipe.on) view.selected.add(x.id); else view.selected.delete(x.id);
-      }
-      hint(view.selected.size ? `${view.selected.size} selected: tap the map` : 'None selected', 1600);
-      updateSide();
-    });
-    disc.addEventListener('pointerup', up);
-    disc.addEventListener('pointercancel', () => { clearTimeout(held); held = null; swipe = null; });
-    disc.addEventListener('click', (e) => e.preventDefault());
-  }
-  updateSide();
-}
-const DISC_HOLD_MS = 550, DISC_DOUBLE_MS = 350;
-// only this fleet in the group (a double tap on its disc)
-function selectOnly(f) {
-  view.selected.clear(); view.selected.add(f.id);
-  closeRing(); updateSide();
-  hint(`Only fleet ${f.idx + 1}`, 1400);
-}
-// a long tap on a disc while a ring is open: that fleet home, or out of its fight
-function homeOrRetreat(f) {
-  if (f.battle) { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); }
-  else if (f.state === 'home') hint(`Fleet ${f.idx + 1} is home`, 1400);
-  else { const r = g.send(ME, [f.id], { kind: 'home' }); hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); }
-  updateSide();
-}
-// speed up these fleets, the ones that fly
-function boostFleets(list) {
-  const flying = list.filter((f) => f.state === 'move' || f.state === 'hold');
-  if (!flying.length) { hint('Speed up: no fleet is flying'); return 0; }
-  const ok = flying.filter((f) => g.boost(ME, f.id).ok);
-  if (ok.length) hint(ok.length === 1 ? `Fleet ${ok[0].idx + 1}: speed up` : `${ok.length} fleets speed up`);
-  else { const f = flying[0]; hint(`Speed up ready in ${Math.ceil(f.boostReady - g.T)} s`); }
-  updateSide();
-  return ok.length;
-}
-// ⌂ under All: the selected fleets (or every one out) fly home (Phex: "fleets need also return to base buttons")
-$('homeAll').addEventListener('click', () => {
-  const mine = g.P(ME).fleets, list = (view.selected.size ? mine.filter((f) => view.selected.has(f.id)) : mine).filter((f) => f.state !== 'home');
-  if (!list.length) { hint('Every fleet is home'); return; }
-  const r = g.send(ME, list.map((f) => f.id), { kind: 'home' });
-  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} coming home` : r.why);
-  updateSide();
-});
-$('boostAll').addEventListener('click', () => {
-  const mine = g.P(ME).fleets;
-  boostFleets(view.selected.size ? mine.filter((f) => view.selected.has(f.id)) : mine);
-});
+// ---------- the fleet sidebar and a fleet's ring (fleet-bar.js) ----------
+const bar = createFleetBar(ui), { buildSide, boostFleets, toggle, updateSide, selectAll, openRing, closeRing, updateRing } = bar;
 
-function toggle(f) {
-  if (view.selected.has(f.id)) view.selected.delete(f.id); else view.selected.add(f.id);
-  if (view.selected.size) hint(`${view.selected.size} selected: tap the map`, 1600);
-  updateSide();
-}
-function updateSide() {
-  for (const f of g.P(ME).fleets) {
-    const row = document.querySelector(`#side .row[data-fid="${f.id}"]`);
-    if (!row) continue;
-    const disc = row.querySelector('.fl');
-    disc.classList.toggle('sel', view.selected.has(f.id));
-    disc.classList.toggle('empty', f.ships <= 0);
-    disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
-    const ic = disc.querySelector('.ic');
-    dotIcon(ic, f.type);
-    disc.querySelector('.n').textContent = f.ships;
-    disc.classList.toggle('fast', g.T < f.boostUntil);
-    const now = fleetState(g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
-    if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
-    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
-  }
-  $('all').classList.toggle('on', allSelected());
-}
-// every fleet with ships is in the group
-function allSelected() {
-  const mine = g.P(ME).fleets;
-  return mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => view.selected.has(f.id));
-}
-// Phex: "all fleets should be preselected": a new game starts with every fleet in the group
-function selectAll() {
-  view.selected.clear();
-  for (const f of g.P(ME).fleets) if (f.ships > 0) view.selected.add(f.id);
-  updateSide();
-}
-$('all').addEventListener('click', () => {
-  const can = g.P(ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
-  const allOn = can.length && can.every((f) => view.selected.has(f.id));
-  view.selected.clear();
-  if (!allOn) for (const f of can) view.selected.add(f.id);
-  hint(allOn ? 'None selected' : `${view.selected.size} selected: tap the map`, 1600);
-  updateSide();
-});
-
-// ---------- a fleet's ring (Phex: "can they get on click pointella style ring menus?") ----------
-// Tap a fleet (its disc on the right, or the fleet on the map): the view goes
-// to it and the brand's discs open round it on a halo of drifting dots:
-// ✓ in the group (or not), 🎯 send just this one (then tap the map), ⌂ fly
-// home, ⤺ retreat, ⚡ speed up, and at home the next ship type. A tap on the
-// map closes it (and still gives the order). ✕ closes it too.
-const RING_R = FLEET_HALO.r, OUTER_R = 128;   // hud.css #fring: --R, --R2
-let ringFid = null, typesOpen = false;
-// the outer ring of ship types, fanned out round the type disc; the fleet's own type lit
-function toggleTypes(f) {
-  const box = $('fring');
-  box.querySelectorAll('.outer').forEach((b) => b.remove());
-  typesOpen = !typesOpen;
-  if (!typesOpen) return;
-  const tb = box.querySelector('[data-id="type"]');
-  const a0 = Math.atan2(Number(tb.style.getPropertyValue('--y')), Number(tb.style.getPropertyValue('--x')));
-  TYPE_IDS.forEach((id, i) => {
-    const a = a0 + (i - (TYPE_IDS.length - 1) / 2) * 0.44;
-    const b = ringDisc(i, TYPE_IDS.length, { a, cls: 'outer', step: 30 });
-    b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
-    b.innerHTML = `<span>${TYPES[id].name}</span>`;
-    b.classList.toggle('on', id === f.type);
-    dotIcon(b, id);
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const fl = g.F(ringFid);
-      if (fl && fl.type !== id) {
-        const r = g.setType(ME, fl.id, id);
-        hint(r.ok ? `Fleet ${fl.idx + 1}: ${TYPES[id].name} · ${TYPES[id].about}` : `Fleet ${fl.idx + 1}: ${r.why}`, 3200);
-        updateSide();
-      }
-      toggleTypes(fl);
-      updateRing();
-    });
-    box.append(b);
-  });
-}
-function focusFleet(f) {
-  view.cam.x = f.x; view.cam.y = f.y;
-  view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100);
-  clampCam();
-}
-function ringItems(f) {
-  const flying = f.state === 'move' || f.state === 'hold';
-  return [
-    { id: 'sel', icon: view.selected.has(f.id) ? 'group' : 'ungroup', label: view.selected.has(f.id) ? 'In group' : 'Group', on: view.selected.has(f.id),
-      run: () => { toggle(f); } },
-    { id: 'send', icon: 'send', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
-      run: () => { view.selected.clear(); view.selected.add(f.id); updateSide(); hint(`Fleet ${f.idx + 1}: tap the map`, 1600); closeRing(); } },
-    { id: 'home', icon: 'home', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
-      run: () => { const r = g.send(ME, [f.id], { kind: 'home' }); hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-    { id: 'ret', icon: 'retreat', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
-      run: () => { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-    { id: 'boost', icon: 'boost', label: g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - g.T)} s` : 'Speed', off: !flying || g.T < f.boostReady,
-      run: () => boostFleets([f]) },
-    // Phex: "the fleet type toggle is confusing - show the actual selection there and
-    // when clicking do a pointella style outer ring"
-    { id: 'type', icon: f.type, label: TYPES[f.type].name, off: f.state !== 'home' || !!f.battle, on: typesOpen,
-      run: () => toggleTypes(f) },
-    { id: 'close', icon: 'close', label: 'Close', run: () => closeRing() },
-  ];
-}
-function openRing(f) {
-  fightPage.close();
-  ringFid = f.id; typesOpen = false;
-  const box = $('fring');
-  box.replaceChildren();
-  addHalo(box);
-  const mid = document.createElement('div'); mid.className = 'mid'; box.append(mid);
-  const items = ringItems(f);
-  items.forEach((it, i) => {
-    const b = ringDisc(i, items.length);
-    b.dataset.id = it.id;
-    b.innerHTML = '<span></span>';
-    b.addEventListener('click', (e) => { e.stopPropagation(); const now = ringItems(g.F(ringFid)).find((x) => x.id === it.id); if (now && !now.off) now.run(); updateRing(); });
-    box.append(b);
-  });
-  box.hidden = false;
-  updateRing();
-}
-function closeRing() { ringFid = null; typesOpen = false; $('fring').hidden = true; $('fring').replaceChildren(); }
-function updateRing(t = 0) {
-  if (ringFid === null) return;
-  const f = g.F(ringFid), box = $('fring');
-  if (!f || g.over) { closeRing(); return; }
-  for (const it of ringItems(f)) {
-    const b = box.querySelector(`[data-id="${it.id}"]`);
-    if (!b) continue;
-    dotIcon(b, it.icon);
-    b.querySelector('span').textContent = it.label;
-    b.disabled = !!it.off; b.classList.toggle('on', !!it.on);
-  }
-  box.querySelector('.mid').textContent = String(f.idx + 1);
-  // round the fleet, kept on the screen
-  if (typesOpen && (f.state !== 'home' || f.battle)) toggleTypes(f);
-  keepOn(box, view.toScreen(f.x, f.y), { all: (typesOpen ? OUTER_R : RING_R) + 34, right: 70 });   // clear of the fleets
-  // the halo: a dark disc with dots drifting round, like the floater's
-  drawHalo(box.querySelector('.halo'), t, FLEET_HALO);
-}
-
-// ---------- skills ----------
-function setMode(m, text) {
-  mode = mode === m ? null : m;
-  if (mode !== 'teleport') view.tpPreview = null;
-  document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
-  if (mode) hint(text, 0); else unhint();
-}
-// chill: the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to
-// build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
-// spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
-// builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
-const BRING_R = BUILD_HALO.r, ABORT_DOWN = 44,   // ✕ sits under the ring: room for it under the screen's edge too
-   RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
-let buildKind = null, buildAt = null;
-const payer = (kind) => (teamPays(kind) ? g.eco.bank(g.P(ME)) : g.P(ME));
-const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
-// what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
-// left) or wait (every convoy and drone is out); why says it in words for the hint
-function buildState(k) {
-  const L = g.bld.limits(g.P(ME).team), spot = buildAt ? g.bld.spot(ME, k, buildAt.x, buildAt.y).why : null;
-  if (spot) return { s: 'nope', why: `Not here: ${spot}` };
-  if (L.cmdUsed >= L.cmd) return { s: 'nope', why: `Command full: ${L.cmdUsed} of ${L.cmd} structures` };
-  if (L.logUsed >= L.log) return { s: 'wait', why: `Wait: ${L.logUsed} of ${L.log} convoys and drones are out` };
-  if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
-  return { s: 'go', why: '' };
-}
-// a touch on another control folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
-// displaced due to scrolling"); that touch does nothing else. A touch on the map moves the spot there, 🛠 stays
-// on and the pick stays (Phex: "keep the build button selected and move the building spot when clicking
-// elsewhere and add an abort button at bottom"): ✕ under the ring folds it
-let swallowTap = false;
-document.addEventListener('pointerdown', (e) => {
-  const box = $('bring');
-  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build') || e.target === $('map')) return;
-  closeBuild(); unhint(); swallowTap = true;
-}, true);
-document.addEventListener('pointerup', () => setTimeout(() => { swallowTap = false; }, 0), true);
-function closeBuild() { foldBuild(); buildKind = null; if (mode === 'build') setMode('build'); }
-// a drag or pinch on the map folds the ring, so it never slides off its spot; 🛠 stays on and the pick stays: the
-// next touch opens it there (choice)
-function foldBuild() { buildAt = null; view.plan = null; $('bring').hidden = true; $('bring').replaceChildren(); }
-$('sk-build').addEventListener('click', () => {
-  if (mode === 'build') { closeBuild(); unhint(); return; }
-  closeRing();
-  const L = g.bld.limits(g.P(ME).team);
-  setMode('build', `Build: touch where it goes (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`);
-});
-function openBuild(w) {
-  buildAt = { x: w.x, y: w.y };
-  view.cam.x = w.x; view.cam.y = w.y; clampCam();   // the spot to the middle, so the ring fits (Phex: "you can simple recenter on a build click")
-  const box = $('bring');
-  if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
-  box.replaceChildren();
-  addHalo(box);
-  // a kind that needs a gate system (the veil anchor) shows only there; an ancient one only where its ruin is
-  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));   // planet structures: from the planet card
-  kinds.forEach((k, i) => {
-    const K = STRUCT[k], b = ringDisc(i, kinds.length);
-    b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
-    b.style.setProperty('--k', KIND_COLOUR[k]);
-    const c = document.createElement('span'); c.className = 'cost'; b.append(c);
-    dotIcon(b, `st-${k}`);
-    b.addEventListener('click', (e) => {
-      e.stopPropagation(); buildKind = k;
-      const re = reachOf(k);
-      if (re) {   // its whole range on the screen: zoom out round the spot if it doesn't fit (never in)
-        const { W, H } = view.size, fit = (Math.min(W, H) / 2 - 24) / re.r;
-        if (view.cam.z > fit) { view.cam.z = Math.max(view.minZ(), fit); view.cam.x = buildAt.x; view.cam.y = buildAt.y; clampCam(); }
-      }
-      updateBuild();
-      const st = buildState(k);
-      hint(`${K.name}: ${K.about}${re ? ` (${re.word} ${re.r})` : ''}${st.why ? `. ${st.why}` : ''}`, 3200);
-    });
-    box.append(b);
-  });
-  const abort = document.createElement('button'); abort.className = 'pt-disc abort'; abort.title = 'Stop building';
-  dotIcon(abort, 'close');
-  abort.addEventListener('click', (e) => { e.stopPropagation(); closeBuild(); unhint(); });
-  box.append(abort);
-  const mid = document.createElement('button'); mid.className = 'pt-disc mid';
-  mid.title = 'Pick a structure on the ring, then press here to build it';
-  mid.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!buildKind) { hint('Pick a structure on the ring first', 1800); return; }
-    const kind = buildKind, st = buildState(kind);
-    if (st.s !== 'go') { hint(`${STRUCT[kind].name}: ${st.why}`, 2600); return; }
-    const r = g.build(ME, kind, buildAt.x, buildAt.y);
-    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way${STRUCT[kind].fix ? `, then the repair takes ${Math.round(STRUCT[kind].fix / 3600)} h` : ''}` : `${STRUCT[kind].name}: ${r.why}`, 2600);
-    if (r.ok) closeBuild();
-  });
-  box.append(mid);
-  box.hidden = false;
-  updateBuild();
-}
-function updateBuild(t = performance.now() / 1000) {
-  const box = $('bring');
-  if (!buildAt || box.hidden) return;
-  if (g.over || mode !== 'build') { closeBuild(); return; }
-  const team = g.P(ME).team;
-  for (const b of box.querySelectorAll('.pt-disc[data-kind]')) {
-    const k = b.dataset.kind, from = payer(k), c = b.querySelector('.cost');
-    // Phex: "resource + red costs what we miss / green costs if all is fine": all there, every number green; else
-    // what you have in its resource's colour, what you miss red
-    const all = canPay(k);
-    const h = Object.entries(STRUCT[k].cost).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
-      return `<b class="${all ? 'ok' : have ? 'has' : 'no'}"${!all && have ? ` style="color:${RES_DOT[r]}"` : ''}><i style="background:${RES_DOT[r]}"></i>${n}</b>`; }).join('');
-    if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
-    // every disc carries its own state (Phex: "the forbidden signs are not shown"): ⊘ where it can't go here (or your
-    // team has its station), ⏳ while every convoy is out
-    const taken = STRUCT[k].one && g.structs.some((s) => s.team === team && s.kind === k), ds = taken ? 'nope' : buildState(k).s;
-    b.classList.toggle('short', ds === 'short'); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', ds === 'nope'); b.classList.toggle('wait', ds === 'wait');
-    dotSign(b, ds === 'nope' || ds === 'wait' ? ds : null);
-  }
-  const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
-  if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
-  if (buildKind) dotSign(mid, st?.s === 'wait' || st?.s === 'nope' ? st.s : null);   // drawn into the icon itself
-  for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
-  const why = st?.s === 'nope';
-  // its range of effect round the spot, on the map (Phex: "when placing mines and turrets alike, its necessary to see
-  // their range of effect"): a ruin's kind sits on its ruin, a drill shows the deposit it would take
-  const re = buildKind && reachOf(buildKind), sp = re ? g.bld.spot(ME, buildKind, buildAt.x, buildAt.y) : null;
-  view.plan = re ? { kind: buildKind, x: sp.ruin?.x ?? buildAt.x, y: sp.ruin?.y ?? buildAt.y, team, bad: why, dep: sp.dep ?? null } : null;
-  // round the spot, kept on the screen
-  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, { all: BRING_R + 40, bottom: ABORT_DOWN });
-  // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
-  const outline = buildKind && ((x, S) => {
-    const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - at.x), cy = S / 2 + (p.y - at.y);
-    x.fillStyle = why ? BRAND.color['mood-coral'] : KIND_COLOUR[buildKind];
-    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t * 0.6; x.globalAlpha = 0.45 + 0.4 * ((i + Math.floor(t * 6)) % 4 === 0); x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 7); x.fill(); }
-    // a range small enough to sit under the halo shows on it too, not dimmed by it
-    const rr = re && re.r * view.cam.z, q = view.plan && view.toScreen(view.plan.x, view.plan.y);
-    if (rr && rr < S / 2) {
-      const n = Math.max(16, Math.round(Math.PI * 2 * rr / 11)), qx = S / 2 + (q.x - at.x), qy = S / 2 + (q.y - at.y);
-      x.globalAlpha = 0.85;
-      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * 0.08; x.beginPath(); x.arc(qx + Math.cos(a) * rr, qy + Math.sin(a) * rr, i % 4 === 0 ? 2.2 : 1.5, 0, 7); x.fill(); }
-    }
-  });
-  drawHalo(box.querySelector('.halo'), t, { ...BUILD_HALO, under: outline || null });
-}
-$('sk-teleport').addEventListener('click', () => {
-  const p = g.P(ME);
-  if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
-  if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
-  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
-});
-$('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
-// Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
-// tap a shielded enemy mothership and ✸ comes up on it; tap ✸ to break the shield. The ✸ in the skills only shows its recharge.
-$('sk-breaker').addEventListener('click', () => {
-  const p = g.P(ME);
-  hint(g.T < p.breakerReady ? `Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s` : 'Shieldbreaker: tap a shielded enemy mothership, then :breaker: on it', 2600);
-});
-let brkPid = null;
-function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); hint(`${t.name} has a shield: tap :breaker: to break it`, 2200); }
-function closeBrk() { brkPid = null; $('brk').hidden = true; }
-function updateBrk() {
-  if (brkPid === null) return;
-  const t = g.P(brkPid), me = g.P(ME);
-  if (!t || !t.shieldOn || t.defeated || g.over) { closeBrk(); return; }
-  const left = Math.max(0, me.breakerReady - g.T), b = $('brk'), p = view.toScreen(t.x, t.y);
-  b.disabled = left > 0;
-  b.querySelector('span').textContent = left > 0 ? `${Math.ceil(left)} s` : 'Break';
-  b.style.left = `${Math.round(p.x)}px`; b.style.top = `${Math.round(p.y - Math.max(46, RULES.msR * view.cam.z + 34))}px`;
-}
-$('brk').addEventListener('click', (e) => {
-  e.stopPropagation();
-  const t = brkPid === null ? null : g.P(brkPid);
-  const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'no target' };
-  hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
-  if (r.ok) closeBrk(); else updateBrk();
-  updateSkills();
-});
-const useFortify = () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); };
-$('sk-fortify').addEventListener('click', useFortify);
-const useDouble = () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); };
-$('sk-double').addEventListener('click', useDouble);
-// the same two in a fight in 3D (fight-page.js); 2x only where there are points
-const fightItems = () => { const p = g.P(ME); return [{ id: 'fortify', icon: 'fortify', label: 'Fortify', title: $('sk-fortify').title, n: p.fortifyN, left: p.fortifyUntil - g.T, total: RULES.fortifyS, run: useFortify },
-  ...(g.mode === 'chill' || g.rift ? [] : [{ id: 'double', icon: 'double', label: 'Double', title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
-$('sk-help').addEventListener('click', () => setMode('help', 'Tap your mothership (defend me) or a target (attack there)'));
-let wide = false;
-$('sk-view').addEventListener('click', () => { wide = !wide; if (wide) view.fit(); else focusHome(); });
-
-function updateSkills() {
-  const p = g.P(ME);
-  const cd = (id, ready, total) => {
-    const b = $(id), left = Math.max(0, ready - g.T);
-    b.querySelector('small').textContent = left > 0 ? Math.ceil(left) : '';
-    b.style.background = left > 0 ? `conic-gradient(rgba(5,7,15,.7) ${left / total}turn, var(--night-600) 0)` : '';
-  };
-  cd('sk-teleport', p.tpReady, g.rift ? RIFT.tpCd : RULES.teleportCd);
-  cd('sk-breaker', p.breakerReady, RULES.breakerCd);
-  if (p.shieldOn) { $('sk-shield').querySelector('small').textContent = Math.ceil(p.shieldUntil - g.T); $('sk-shield').style.background = ''; } else cd('sk-shield', p.shieldReady, RULES.shieldCd);
-  $('sk-shield').classList.toggle('live', p.shieldOn);
-  $('sk-fortify').classList.toggle('used', p.fortifyN <= 0 && g.T >= p.fortifyUntil);
-  $('sk-fortify').classList.toggle('live', g.T < p.fortifyUntil);
-  // Phex: "fortify icon needs a gold fill when activated and fill has to decrease to
-  // indicate how long it's active"
-  const fortLeft = Math.min(RULES.fortifyS, Math.max(0, p.fortifyUntil - g.T));
-  $('sk-fortify').style.setProperty('--fill', (fortLeft / RULES.fortifyS).toFixed(3));
-  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft - 1e-6))} s` : `${p.fortifyN}x`;
-  $('sk-double').classList.toggle('used', p.doubleN <= 0 && !p.double);
-  $('sk-double').classList.toggle('live', !!p.double);
-  $('sk-double').querySelector('small').textContent = `${p.doubleN}x`;
-  const fl = g.fleets.filter((f) => f.owner === ME && (f.state === 'move' || f.state === 'hold'));
-  $('boostAll').disabled = !fl.length;
-}
+// ---------- the skills and what is built (skills-view.js) ----------
+const skills = createSkills(ui), { setMode, foldBuild, openBuild, updateBuild, openBrk, closeBrk, updateBrk, fightItems, updateSkills } = skills;
 
 // ---------- top bar ----------
 let avReady = false;   // the avatar frame (below) is set up
@@ -692,7 +276,7 @@ const hud = createHud(), gauges = hud.gauges;
 function updateTop() {
   if (avReady) showAvatar();
   const left = Math.max(0, g.gameS - g.T);
-  $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  $('clock').textContent = clock(left, { hours: false });
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
     const out = g.players.filter((p) => p.team === t.id).every((p) => p.defeated);
@@ -703,466 +287,18 @@ function updateTop() {
   const p = g.P(ME);
   if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
   if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
-  gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
-  gauges.check();
+  gauges.set('ships', Math.floor(p.reserve), null, 1 - (p.nextShips - g.T) / RULES.replenishS);
+  gauges.check(); placesShow(); insideShow(); hud.check();
 }
 
-// ---------- help asks from your team ----------
-// A teammate's help ask (Phex: "a small icon representing the attacked guy. 1 icon
-// to snap view there and showing distance after clicking and marking him"): the
-// mothership at stake drawn small (the asker's when they are attacked, the enemy's
-// nearest the spot for an attack), a 🛡 or ⚔ badge, and 🎯: tap it to look there
-// and mark him (amber rings and a dotted trail on the map); the ask then shows how
-// far he is from your mothership. Tap 🎯 again to let go. Fleets go there the
-// usual way: select them, tap him on the map.
-const ASK_S = 10, MARK_S = 45;
-const askShown = new Map();   // pid -> when its last ask chip came
-function atStake(h) {
-  if (h.kind === 'defend') return g.P(h.from);
-  let best = null, bd = Infinity;
-  for (const p of g.players) if (g.hostile(p.id, h.from)) { const d = Math.hypot(p.x - h.x, p.y - h.y); if (d < bd) { bd = d; best = p; } }
-  return best ?? g.P(h.from);
-}
-const farText = (d) => d < 1000 ? `${Math.round(d / 10) * 10}` : `${(d / 1000).toFixed(1)}k`;
-function markAsk(el, pid) {
-  const on = view.target?.pid === pid && el.classList.contains('marked');
-  for (const a of $('asks').querySelectorAll('.ask.marked')) a.classList.remove('marked');
-  if (on) { view.target = null; el.remove(); return; }
-  const p = g.P(pid);
-  view.target = { pid };
-  el.classList.add('marked'); el.dataset.until = String(g.T + MARK_S);
-  view.cam.x = p.x; view.cam.y = p.y;
-  view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1400);
-  clampCam();
-}
-function updateAsks() {
-  for (const h of g.helps) {
-    if (seenHelp.has(h.id)) continue;
-    seenHelp.add(h.id);
-    if (h.from === ME || h.team !== g.P(ME).team) continue;
-    const p = atStake(h);
-    if (g.T - (askShown.get(p.id) ?? -1e9) < 30) continue;   // the same mothership asked a moment ago: no new chip
-    askShown.set(p.id, g.T);
-    for (const old of [...$('asks').children]) if (old.dataset.pid === String(p.id) && !old.classList.contains('marked')) old.remove();   // one ask per mothership
-    while ($('asks').children.length >= 3) ($('asks').querySelector('.ask:not(.marked)') ?? $('asks').firstElementChild).remove();   // a big team asks a lot: the newest three
-    const el = document.createElement('div');
-    el.className = 'ask';
-    el.dataset.pid = String(p.id); el.dataset.kind = h.kind; el.dataset.until = String(g.T + ASK_S);
-    el.title = `${g.P(h.from).name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}`;
-    el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b data-ic="${h.kind === 'defend' ? 'defend' : 'attack'}"></b></span><button class="pt-disc look" title="Look there and mark him"></button><span class="far"></span>`;
-    dotIcon(el.querySelector('.look'), 'target'); dotIcons(el);
-    el.querySelector('.look').addEventListener('click', () => markAsk(el, p.id));
-    $('asks').append(el);
-  }
-  // keep them alive: a picture of the mothership, the distance once marked, gone when their time is up
-  const me = g.P(ME), dpr = Math.min(2, window.devicePixelRatio || 1);
-  for (const el of [...$('asks').children]) {
-    const p = g.P(Number(el.dataset.pid));
-    if (!p || g.T > Number(el.dataset.until) || (el.classList.contains('marked') && view.target?.pid !== p.id)) {
-      if (view.target?.pid === p?.id && el.classList.contains('marked')) view.target = null;
-      el.remove(); continue;
-    }
-    const c = el.querySelector('canvas'), x = c.getContext('2d'), w = 22;
-    if (c.width !== Math.round(w * dpr)) { c.width = c.height = Math.round(w * dpr); }
-    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, w);
-    drawMothership(x, w / 2, w / 2, 6, g.T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, state: p.defeated ? 'burn' : 'ok', fleet: fleetOf(p.id) });
-    el.querySelector('.far').textContent = el.classList.contains('marked') ? farText(Math.hypot(p.x - me.x, p.y - me.y)) : '';
-  }
-}
+// ---------- help asks from your team (asks-view.js) ----------
+const asks = createAsks(ui), { askShown, updateAsks, overview } = asks;
 
-// ---------- taps on the map ----------
-function nearest(list, w, r) {
-  let best = null, bd = r;
-  for (const o of list) { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < bd) { bd = d; best = o; } }
-  return best;
-}
-// ---------- where a teleport goes (Phex: "selecting a teleport spot is impossible. (a) it claims all the time
-// too close to rocks. (b) it needs a preview when hold. (c) it needs an autoarrange teleport when just pressing at
-// the center or when clicking from zoomed out view") ----------
-// A tap: the spot itself when free, else the free spot nearest to it in the same anchor ring or HQ section
-// (g.tpSpot); zoomed out, a tap near an anchor's dot is a tap on the anchor. A hold (TP_HOLD_MS) shows where
-// it would land before you let go: the ghost mothership, the jump's seconds, or why not; drag to move it.
-const TP_HOLD_MS = 280, TP_REACH_PX = 40;   // choices
-const tpReach = () => Math.max(0, TP_REACH_PX / view.cam.z - (g.rift ? RIFT.ringR : 0));
-function tpPreview(w) {
-  const r = g.tpSpot(ME, w.x, w.y, { reach: tpReach(), wait: true });
-  view.tpPreview = r.why ? { tx: w.x, ty: w.y, why: r.why } : { tx: w.x, ty: w.y, x: r.x, y: r.y, moved: r.moved, wait: r.wait };
-  return r;
-}
-function teleportAt(w) {
-  view.tpPreview = null;
-  const spot = g.tpSpot(ME, w.x, w.y, { reach: tpReach() });
-  if (spot.why) { hint(`Teleport: ${spot.why}`, 2600); return; }
-  // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
-  const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
-  const r = g.teleport(ME, spot.x, spot.y, group);
-  const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
-  hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
-  if (r.ok) setMode(null);
-}
-let tpHold = null;   // { timer, on }: a hold in teleport mode
-// What a tap at world point w means.
-export function targetAt(w) {
-  const z = view.cam.z, px = (n) => Math.max(n, 26 / z);
-  const ms = nearest(g.players, w, px(90));
-  if (ms) return ms.id === ME ? { kind: 'home' } : { kind: 'ms', id: ms.id };
-  const fl = nearest(g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && g.hostile(f.owner, ME)), w, px(55));
-  if (fl) return fl.battle ? { kind: 'battle', id: fl.battle } : { kind: 'fleet', id: fl.id };
-  const b = nearest(g.battles, w, px(130));
-  if (b) return { kind: 'battle', id: b.id };
-  const mon = nearest(g.monsters.filter((x) => x.alive), w, px(150));
-  if (mon) return { kind: 'monster', id: mon.id };
-  const pir = nearest(g.pirates ?? [], w, px(80));
-  if (pir) return { kind: 'pirate', id: pir.id };
-  const portal = nearest((g.structs ?? []).filter((s) => s.built && (s.kind === 'portal' || (s.kind === 'dock' && (s.lv ?? 1) >= 3))), w, px(80));   // a level 3 orbital dock is a portal too
-  if (portal) return { kind: 'portal', id: portal.id };
-  const dep = nearest(g.deposits ?? [], w, px(90));
-  if (dep) return { kind: 'deposit', id: dep.id };
-  const bonus = nearest(g.bonuses.filter((x) => x.active), w, px(70));
-  if (bonus) return { kind: 'bonus', id: bonus.id };
-  return { kind: 'point', x: w.x, y: w.y };
-}
-const lastOwnTap = { id: null, t: 0 };
-const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
+// ---------- what a tap on the map means (aim.js) ----------
+const aim = createAim(ui), { tpClose, tpStart, tpOpen, targetAt, WORD, FIGHT_TAP, closeAim, updateAim, tapMap, clampCam } = aim;
 
-let selectHints = 0;
-const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
-const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
-const quickAction = () => !!g.rift;   // one tap acts: on in Rift Breach (Phex), the double tap elsewhere
-let aimAt = null;
-const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
-function tapMap(sx, sy) {
-  const w = view.toWorld(sx, sy);
-  const was = placeCard.spot && view.toScreen(placeCard.spot.x, placeCard.spot.y);   // a tap shuts the coordinates' card and does its own job
-  placeCard.close();
-  if (mode) fightPage.close();
-  if (mode === 'build') { openBuild(w); return; }
-  if (mode === 'teleport') { teleportAt(w); return; }
-  // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
-  // In Rift Breach also its start end: the mothership is half at each end while it travels
-  const tp = g.P(ME).tpTo, me = g.P(ME), reachTp = Math.max(150, 40 / view.cam.z);
-  if (tp && (Math.hypot(w.x - tp.x, w.y - tp.y) < reachTp || (g.rift && Math.hypot(w.x - me.x, w.y - me.y) < reachTp))) {
-    g.cancelTeleport(ME); hint(g.rift ? `Teleport stopped · :teleport: ${Math.ceil(me.tpReady - g.T)} s` : 'Teleport stopped', 1600); return;
-  }
-  if (mode === 'breaker') {
-    const t = nearest(g.players.filter((p) => g.hostile(p.id, ME)), w, Math.max(120, 30 / view.cam.z));
-    const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'tap an enemy mothership' };
-    hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
-    if (r.ok) setMode(null);
-    return;
-  }
-  if (fightPage.key) fightPage.close();   // a touch elsewhere shuts a fight's ring, and does its own job
-  if (!mode && fightTap(sx, sy)) return;
-  // a shielded enemy mothership: ✸ comes up on it (see openBrk)
-  const shielded = nearest(g.players.filter((p) => g.hostile(p.id, ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / view.cam.z));
-  if (!mode && shielded) { closeRing(); openBrk(shielded); return; }
-  // someone's commander under their name: a tap on the picture shows them large (docs/gear.md); not while fleets are being sent somewhere
-  const seen = !mode && view.faces.find((f) => Math.hypot(f.x - sx, f.y - sy) < 20);
-  if (seen) { const cmd = net?.cmds?.get(seen.pid), p = g.P(seen.pid); if (cmd) { closeRing(); card.open({ name: p.name, cmd, color: teamColor(p.team), who: seen.pid === ME ? null : net.whos.get(seen.pid) }); return; } }
-  closeBrk();
-  if (mode === 'help') {
-    const mine = Math.hypot(w.x - g.P(ME).x, w.y - g.P(ME).y) < Math.max(140, 30 / view.cam.z);
-    g.help(ME, mine ? 'defend' : 'attack', w.x, w.y);
-    hint(mine ? 'Asked your team to defend you' : 'Asked your team to attack there');
-    setMode(null);
-    return;
-  }
-  // the Aerie's station (aerie-art.js): a tap on its middle opens the Merc dock, even with fleets picked
-  // (choice: only the middle, so fleets can still be sent round it)
-  if (!mode && g.station && Math.hypot(w.x - g.station.x, w.y - g.station.y) < g.station.r * 0.4) { mercToggle(true, 'dock'); return; }
-  // Phex: "the own mothership has always higher click priority than the own fleets"
-  const meMs = g.P(ME), onMine = Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / view.cam.z);
-  // own fleet out on the map: select it; a double tap speeds it up
-  const own = onMine ? null : nearest(g.fleets.filter((f) => f.owner === ME && f.state !== 'home' && f.ships > 0), w, Math.max(50, 24 / view.cam.z));
-  const now = performance.now();
-  if (own && lastOwnTap.id === own.id && now - lastOwnTap.t < 350) {
-    lastOwnTap.id = null;
-    if (!view.selected.has(own.id)) toggle(own);
-    boostFleets([own]);
-    return;
-  }
-  lastOwnTap.id = own?.id ?? null; lastOwnTap.t = now;
-  if (own && (!view.selected.size || view.selected.has(own.id))) { openRing(own); return; }
-  closeRing();
-  if (!view.selected.size) {
-    if (onMine) { $('all').click(); return; }
-    // the Aerie's station (aerie-art.js): its Merc dock, the Mercs page on its Dock tab
-    if (g.station && Math.hypot(w.x - g.station.x, w.y - g.station.y) < g.station.r * 1.2) { mercToggle(true, 'dock'); return; }
-    // a planet or moon: select it, its card (planet-card.js; Phex: "i wish to be able to select the planet")
-    const k = g.sys ? bodyAt(g, w.x, w.y, Math.max(30, 20 / view.cam.z)) : -1;
-    if (k >= 0) { planetOpen(k === view.planet ? -1 : k); return; }   // a tap on the selected one again shuts it
-    if (planetCard?.isOpen) { planetOpen(-1); return; }   // a tap on empty map shuts the card
-    if (was && Math.hypot(was.x - sx, was.y - sy) < AIM_PX) return;   // on its own spot: only shut
-    placeCard.open(w.x, w.y);   // empty map: where it is (Phex: "coordinates (at postings, when clicking places)")
-    if (selectHints++ < 2) hint('Select fleets in the sidebar first');   // the first two times (choice): the card is the answer now
-    return;
-  }
-  // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
-  // first tap": the first tap aims (view.aim), a second on the same spot or target within AIM_T sends
-  // Rift Breach: quick action (Phex: "a quick action mode which is turned on in this match. so clicking
-  // somewhere results in immediate action"): one tap sends, no aiming first
-  const t = targetAt(w), nowS = now / 1000, same = quickAction() || aimAt && nowS - aimAt.t0 < AIM_T
-    && (Math.hypot(sx - aimAt.sx, sy - aimAt.sy) < AIM_PX || (t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id));
-  if (!same) {
-    aimAt = { sx, sy, t0: nowS, t };
-    view.aim = { x: w.x, y: w.y, t0: nowS, life: AIM_T, color: aimColour(t.kind), fids: [...view.selected] };
-    return;
-  }
-  aimAt = null; view.aim = null;
-  const r = g.send(ME, [...view.selected], t);
-  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
-  if (r.ok && (t.kind === 'point' || quickAction())) view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
-  updateSide();
-}
-
-// drag to look, pinch to zoom, tap to order
-const pts = new Map();
-let pan = null, pinch = null, placeHold = 0;
-const PLACE_HOLD_MS = 550;   // as long as the fleet discs' long tap
-const canvas = $('map');
-canvas.addEventListener('pointerdown', (e) => {
-  try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
-  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
-  if (pts.size === 1 && mode === 'teleport' && !g.over) {
-    const at = { x: e.clientX, y: e.clientY };
-    tpHold = { on: false, timer: setTimeout(() => { if (!tpHold) return; tpHold.on = true; const p = pts.values().next().value ?? at; tpPreview(view.toWorld(p.x, p.y)); }, TP_HOLD_MS) };
-  } else if (pts.size === 1 && !mode && !g.over && !opening?.isOn && !watchView.isOn) {
-    // held on the map: its coordinates, also with fleets picked, where a tap aims
-    const p = pan; clearTimeout(placeHold);
-    placeHold = setTimeout(() => { if (pan !== p || p.moved || mode) return; p.moved = true; const w = view.toWorld(p.x, p.y); aimAt = null; view.aim = null; closeRing(); closeBrk(); fightPage.close(); planetOpen(-1); placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
-  } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; view.tpPreview = null; }
-  if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!pts.has(e.pointerId)) return;
-  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (tpHold?.on) { tpPreview(view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
-  if (pinch && pts.size >= 2) {
-    const [a, b] = [...pts.values()];
-    view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
-  } else if (pan) {
-    const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
-    if (Math.hypot(dx, dy) > 8) { pan.moved = true; if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; } }
-    if (pan.moved && !$('bring').hidden) foldBuild();
-    if (pan.moved) { view.cam.x = pan.cx - (view.flip ?? 1) * dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
-  }
-});
-const lift = (e) => {
-  if (!pts.has(e.pointerId)) return;
-  pts.delete(e.pointerId); clearTimeout(placeHold);
-  if (tpHold) {
-    const held = tpHold.on; clearTimeout(tpHold.timer); tpHold = null;
-    if (held) { view.tpPreview = null; if (e.type === 'pointerup' && !g.over && mode === 'teleport') teleportAt(view.toWorld(e.clientX, e.clientY)); if (!pts.size) { pan = null; pinch = null; } return; }
-  }
-  if (pan && !pan.moved && e.type === 'pointerup' && !g.over && !swallowTap) tapMap(e.clientX, e.clientY);
-  if (!pts.size) swallowTap = false;
-  if (!pts.size) { pan = null; pinch = null; }
-};
-canvas.addEventListener('pointerup', lift);
-canvas.addEventListener('pointercancel', lift);
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const before = view.toWorld(e.clientX, e.clientY);
-  view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, view.cam.z * Math.exp(-e.deltaY * 0.0015)));
-  const after = view.toWorld(e.clientX, e.clientY);
-  view.cam.x += before.x - after.x; view.cam.y += before.y - after.y;
-  clampCam();
-}, { passive: false });
-function clampCam() {
-  // Rift Breach: on the band (rift.js)
-  if (g.rift) { const m = g.rift.map; view.cam.x = Math.max(-m.L / 2, Math.min(m.L / 2, view.cam.x)); view.cam.y = Math.max(-m.W / 2, Math.min(m.W / 2, view.cam.y)); return; }
-  const r = Math.hypot(view.cam.x, view.cam.y), max = g.R;
-  if (r > max) { view.cam.x *= max / r; view.cam.y *= max / r; }
-}
-
-// ---------- the setup: each fleet's type and flagship ----------
-// Every row shows its fleet alive in a little tile (ships and flagship, hi-res);
-// the fleet last touched flies big in the preview. The type pill cycles; the
-// flagship pill opens a picker with all five flagships alive.
-let setupFocus = 0, pickFor = null;
-const tiles = [];   // { canvas, type(), flag(), big }
-function tile(canvas, type, flag) { tiles.push({ canvas, type, flag }); return canvas; }
-function buildSetup() {
-  const box = $('setup');
-  if (!box) return;
-  box.replaceChildren();
-  tiles.length = 0;
-  for (const f of g.P(ME).fleets) {
-    const row = document.createElement('div');
-    row.className = 'srow';
-    row.dataset.fid = f.id;
-    row.innerHTML = `<canvas class="tile"></canvas><span class="no">${f.idx + 1}</span><button class="ty" title="Its ships: tap for the next type"></button><button class="fg" title="Its flagship: tap to pick one"></button>`;
-    tile(row.querySelector('canvas'), () => f.type, () => f.flag);
-    row.querySelector('canvas').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); });
-    row.querySelector('.ty').addEventListener('click', () => {
-      setFleet(f, TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length], f.flag);
-      setupFocus = f.idx; updateSetup();
-    });
-    row.querySelector('.fg').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); openPick(f); });
-    box.append(row);
-  }
-  buildFactions();
-  tiles.push({ canvas: $('hero'), stage: true });
-  // the flagship picker
-  const grid = $('pickGrid');
-  grid.replaceChildren();
-  for (const id of FLAG_IDS) {
-    const b = document.createElement('button');
-    b.className = 'pick';
-    b.dataset.flag = id;
-    b.innerHTML = `<canvas></canvas><b style="color:${FLAG_COLOUR[id]}">${ti(id)} ${FLAGS[id].name}</b><span>${FLAGS[id].about}</span>`; dotIcons(b);
-    tile(b.querySelector('canvas'), () => (pickFor ? pickFor.type : 'dart'), () => id).pick = true;
-    b.addEventListener('click', () => {
-      if (pickFor) setFleet(pickFor, pickFor.type, id);
-      closePick();
-    });
-    grid.append(b);
-  }
-  updateSetup();
-}
-// ---------- your faction (docs/lms/start-screen.md; Phex: "faction selection and presented fleets") ----------
-// All twelve by colour, three each; picking one picks its colour's side too. In Breach only the two that play.
-function buildFactions() {
-  if ($('factions').childElementCount) return;
-  $('factions').append(...TEAMS.map((t) => {
-    const isle = document.createElement('div'); isle.className = 'isle'; isle.dataset.team = t.id; isle.style.setProperty('--team', t.color);
-    isle.innerHTML = `<b>${t.name}<i></i></b>`;
-    for (const id of TEAM_FLEETS[t.id]) {
-      const b = document.createElement('button'); b.className = 'fac'; b.dataset.team = t.id; b.dataset.fleet = id; b.setAttribute('role', 'radio'); b.title = `${FLEETS[id].name}: ${FLEET_ABOUT[id]}`;
-      b.innerHTML = `<img alt="" src="lms/factions/${fleetPicture(t.id, id)}">${FLEETS[id].name}`;
-      b.addEventListener('click', () => pickFaction(t.id, id));
-      isle.append(b);
-    }
-    return isle;
-  }));
-}
-function pickFaction(team, id) {
-  shipPicks[team] = id; savePicks(localStorage, shipPicks);
-  takeSide(g.mode, team);
-  if (net) { if (g.P(ME).team !== team) net.team(team); else net.tellShips?.(); showShips(); return; }   // in a room: the server moves you
-  if (g.P(ME).team !== team) newGame(seedNow, true, teamSize, g.mode);
-  updateSetup(); updateTop(); updateSkills(); showLobby(true);
-}
-function showShips() {
-  const team = g.P(ME).team, id = shipPicks[team], col = teamColor(team);
-  for (const isle of $('factions').children) isle.hidden = g.mode === 'rift' && +isle.dataset.team > 1;
-  for (const b of $('factions').querySelectorAll('.fac')) { const on = +b.dataset.team === team && b.dataset.fleet === id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
-  $('stage').style.setProperty('--team', col);
-  $('facName').textContent = `${FLEETS[id].name} · ${TEAMS[team].name}`;
-  $('facAbout').textContent = FLEET_ABOUT[id];
-}
-// the stage: the mothership in the middle, your five fleets as they are picked flying round it, the last touched one ringed
-function drawStage(x, w, h, t) {
-  const p = g.P(ME), col = teamColor(p.team), fleet = myFleet(), cx = w / 2, cy = h * 0.42, R = Math.min(w * 0.17, h * 0.27);
-  const at = p.fleets.map((f, i) => { const a = i / p.fleets.length * Math.PI * 2 - 0.9 + t * 0.07; return { f, a, x: cx + Math.cos(a) * w * 0.38, y: cy + Math.sin(a) * h * 0.27 }; }).sort((a, b) => a.y - b.y);
-  const s = Math.max(5, Math.min(w, h) * 0.034);
-  const one = ({ f, a, x: fx, y: fy }) => {
-    const dir = Math.atan2(Math.cos(a) * h * 0.27, -Math.sin(a) * w * 0.38), c = Math.cos(dir), n = Math.sin(dir);
-    if (f.idx === setupFocus) { x.fillStyle = MC.dot; for (let i = 0; i < 26; i++) { const b = i / 26 * Math.PI * 2 + t * 0.3; x.beginPath(); x.arc(fx + Math.cos(b) * s * 5.6, fy + Math.sin(b) * s * 4, 1.1, 0, 7); x.fill(); } }
-    for (const [i, lx, ly] of [[0, -3.4, -2.3], [1, -3.4, 2.3], [2, 0.6, -2.9], [3, 0.6, 2.9]]) drawShipHD(x, fx + (lx * c - ly * n) * s, fy + (lx * n + ly * c) * s, s * 0.85, col, dir, f.type, t, i, null, fleet);
-    drawFlagship(x, fx, fy, s, col, dir, f.flag, t, { fleet });
-  };
-  at.filter((e) => e.y < cy).forEach(one);
-  if (fleetThere(p.team, fleet) || !shipArt.ready) drawMothership(x, cx, cy, R, t, col, { fleet, look: TEAM_LOOKS[p.team], hull: 1 });
-  else { x.fillStyle = col; for (let i = 0; i < 3; i++) { x.globalAlpha = 0.35 + 0.6 * Math.max(0, Math.sin(t * 4 - i)); x.beginPath(); x.arc(cx + (i - 1) * 14, cy, 3.5, 0, 7); x.fill(); } x.globalAlpha = 1; }   // running dots while it loads
-  at.filter((e) => e.y >= cy).forEach(one);
-}
-// one of the three on its tile in the Hangar: its mothership, or running dots while it loads
-function drawShipTile(x, w, h, t, team, id) {
-  const s = Math.min(w, h);
-  if (fleetThere(team, id)) { drawMothership(x, w / 2, h / 2, s * 0.29, t, teamColor(team), { fleet: id }); return; }
-  x.fillStyle = teamColor(team); for (let i = 0; i < 3; i++) { x.globalAlpha = 0.35 + 0.6 * Math.max(0, Math.sin(t * 4 - i)); x.beginPath(); x.arc(w / 2 + (i - 1) * 12, h / 2, 3, 0, 7); x.fill(); } x.globalAlpha = 1;
-}
-function openPick(f) {
-  pickFor = f;
-  $('pickTitle').textContent = `FLEET ${f.idx + 1} · FLAGSHIP`;
-  for (const b of document.querySelectorAll('#pickGrid .pick')) b.classList.toggle('on', b.dataset.flag === f.flag);
-  $('pick').hidden = false;
-}
-function closePick() { $('pick').hidden = true; pickFor = null; updateSetup(); }
-$('pick').addEventListener('click', (e) => { if (e.target === $('pick')) closePick(); });
-function updateSetup() {
-  for (const f of g.P(ME).fleets) {
-    const row = document.querySelector(`#setup .srow[data-fid="${f.id}"]`);
-    if (!row) continue;
-    row.querySelector('.ty').innerHTML = `${ti(f.type)}${TYPES[f.type].name}`; dotIcons(row.querySelector('.ty'));
-    const fg = row.querySelector('.fg');
-    fg.innerHTML = `${ti(f.flag)}${FLAGS[f.flag].name}`; dotIcons(fg);
-    fg.style.color = FLAG_COLOUR[f.flag];
-    row.classList.toggle('on', f.idx === setupFocus);
-  }
-  const f = g.P(ME).fleets[setupFocus];
-  $('setupAbout').innerHTML = `<b>Fleet ${f.idx + 1}:</b> ${TYPES[f.type].about} <b>${ti(f.flag)} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`; dotIcons($('setupAbout'));
-  showShips(); updateSide();
-}
-// the tiles, drawn while the setup shows (every other frame: they are many dots)
-let tileFrame = 0;
-function drawTiles(t) {
-  if ($('start').hidden || (tileFrame++ & 1)) return;
-  const col = teamColor(g.P(ME).team), dpr = Math.min(2, window.devicePixelRatio || 1);
-  for (const tl of tiles) {
-    if (tl.pick && $('pick').hidden) continue;
-    const c = tl.canvas, w = c.clientWidth, h = c.clientHeight;
-    if (!w || !h) continue;
-    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    const x = c.getContext('2d');
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.fillStyle = '#05070f'; x.fillRect(0, 0, w, h);
-    if (tl.stage) drawStage(x, w, h, t); else drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, 7, myFleet());
-  }
-}
-
-// ---------- how many a team (Phex: "player numbers per team choseable from 2 - 100 and the map size being adjusted accordingly") ----------
-const sizesFor = () => (g.mode === 'rift' ? RIFT.sizes : isOffline() ? TEAM_PRESETS : NET_SIZES);
-function showTeamSize() {
-  const m = mapFor(teamSize);
-  presets(sizesFor(), g.mode === 'rift' ? 2 : 4);
-  for (const b of $('teamPresets').children) { const on = Number(b.dataset.n) === teamSize; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
-  if (g.mode === 'chill') { $('teamAbout').textContent = ''; return; }
-  if (g.rift) {   // Rift Breach: two teams, this match's drawn map (↻ draws another)
-    const rm = g.rift.map;
-    $('teamAbout').textContent = `${teamSize * 2} motherships · ${rm.lanes} lanes · ${rm.anchors.length} anchors · ${Math.round(g.gameS / 60)} min`;
-    return;
-  }
-  $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
-}
-// the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
-const TEAM_PRESETS = [4, 10, 25, 50, 100], NET_SIZES = TEAM_PRESETS.filter((n) => n < 100);   // online not 100: more motherships than the server takes
-// the size picks of the mode: Battle's five, Rift Breach's three (two teams)
-function presets(list, teams) {
-  const box = $('teamPresets');
-  if (box.dataset.list === list.join()) return;
-  box.dataset.list = list.join(); box.replaceChildren();
-  list.forEach((n, i) => {
-    const b = document.createElement('button');
-    b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * teams} motherships`;
-    b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
-    b.setAttribute('role', 'radio');
-    b.addEventListener('click', () => setTeamSize(n));
-    box.appendChild(b);
-  });
-}
-// Rift Breach: another drawn map (a new seed), the same picks
-$('riftNew')?.addEventListener('click', () => {
-  newGame((Math.random() * 1e9) | 0, true, teamSize, 'rift');
-  updateSetup(); updateTop(); updateSkills(); showTeamSize();
-  view.fit();
-});
-// the games' tabs
-for (const b of $('modePicks').children) b.addEventListener('click', () => { if (!net) setGameMode(b.dataset.mode); showTab('setup'); });
-function setGameMode(gm) {
-  if (gm === g.mode) return;
-  newGame(seedNow, true, gm === 'rift' ? riftTeam : gm === 'battle' && !isOffline() && !NET_SIZES.includes(battleSize) ? PLAY_TEAM : battleSize, gm);
-  updateSetup(); updateTop(); updateSkills(); showLobby(true);
-}
-function setTeamSize(n) {
-  n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
-  if (n === teamSize) { showTeamSize(); return; }
-  newGame(seedNow, true, n);
-  updateSetup(); updateTop(); updateSkills();
-  showTeamSize();
-}
+// ---------- the start screen's choices (setup-view.js) ----------
+const setup = createSetup(ui), { buildSetup, pickFaction, showShips, drawShipTile, closePick, updateSetup, drawTiles, sizesFor, showTeamSize, NET_SIZES, setTeamSize } = setup;
 
 // ---------- the camera: your station, the last ask ----------
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
@@ -1215,10 +351,10 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
   watchView.start(w, { name: galaxy?.systems[w.sys]?.name ?? '', team: g.P(ME).team, x: watchWant.x, y: watchWant.y });
   watchPlace();
 }
-function watchPlace() {   // the bar under the avatar and the minimap, right of the camera discs
+function watchPlace() {   // the bar under the avatar and the minimap
   if (!watchView.isOn) return;
-  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
+  const av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
+  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
@@ -1226,7 +362,7 @@ const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: (
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
-  closeRing(); closeBrk(); aimAt = null; view.aim = null; if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
+  closeRing(); closeBrk(); closeAim(); if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
 }
 // ---------- coordinates (places.js, docs/lms/coordinates.md) ----------
 const inGalaxy = () => !!galView && g.mode === 'chill' && (net ? !!net.gal : galHere >= 0);
@@ -1275,7 +411,7 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say('That player is not on this phone any more'); }, onForget: (id) => conn?.forget(id),
+const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say('That player is not on this phone any more'); }, onForget: (id) => conn?.forget(id),
   here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
@@ -1343,6 +479,29 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
+const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; } });   // your mothership's rooms, from the left side, in Chill
+// your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
+const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Station, then Inside` : `Ship level ${level}`, 5000) });
+let shipAt = 0;
+function shipShow() {
+  const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
+  const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
+}
+// Station and Inside are one key (Phex: "the inside could be simply a toggle when the mothership is focused and centered"):
+// while your mothership is in the middle of the screen, and not tiny, it opens the rooms; else it takes you there
+let galHomeFn = () => {}, insideAt = 0;   // when it turned into Inside: a double tap on Station doesn't go in
+function insideShow() {
+  if (galView?.isOpen) { galHomeFn(); return; }
+  const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
+  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
+  if (on === was) return;
+  const held = document.activeElement === (was ? b : h);
+  b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
+  if (held) (on ? b : h).focus({ preventScroll: true });
+}
+function goInside() { insideDoor.tell(shipShow()); insideDoor.open(); document.body.dataset.inside = ''; }
+$('cam-out').addEventListener('click', () => insideDoor.close());
+function toMap() { if (fightPage.isOpen) fightPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = !TEST || q.has('story');
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
@@ -1350,6 +509,10 @@ function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ari
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
+function placesShow() {   // the places at the bottom that not every game has
+  $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
+  $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
+}
 function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team); if (b.hidden && aerieView.isOpen) aerieView.close(); }
 $('cam-aerie').addEventListener('click', () => { if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
 // the pages from your frame and the Aerie's board open full screen, over the HUD (Phex: "such menus please full
@@ -1449,9 +612,11 @@ function wingToggle(on = !wingView.isOpen) {
   if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
 }
 // ✉: the mail, the friends and you (people-view.js); a dot while there is something unread
-function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks + peopleView.events; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? `Mail, events and friends: ${n} new` : 'Mail, events and friends'; placeCard.mail(!!net); }
+function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks + peopleView.events; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? `Mail, events and friends: ${n} new` : 'Mail, events and friends'; placeCard.mail(!!net);
+  const c = peopleView.groupsNew; $('chatGroups').hidden = !net; $('chatGroups').querySelector('b').textContent = c ? Math.min(99, c) : ''; translateShow(); }
+$('chatGroups').addEventListener('click', () => { chat.toggle(false); peopleView.openGroups(); });
 $('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
-$('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
+$('cam-home').addEventListener('click', () => { toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -1473,251 +638,8 @@ $('cam-target').addEventListener('click', () => {
   hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask${camAsk.list.length > 1 ? ` · ${camAsk.i + 1}/${camAsk.list.length}, tap again for the next` : ''}`, 2000);
 });
 
-// ---------- the screen's edge: alarm and lava ----------
-// (Phex: "when the own mothership is attacked the screen needs a lighting effect
-// border flashing red", "after the mothership got destroyed a lava border effect
-// stays permanent") A frame of dots round the screen, brightest at the edge:
-// red and flashing while your mothership is under attack, slow molten lava
-// (coral, amber, rose) from the moment it is destroyed to the end of the game.
-const edge = $('edge'), ectx = edge.getContext('2d');
-let alarmA = 0, lavaA = 0;
-const edgeState = () => ({ alarm: alarmA, lava: lavaA });
-function drawEdge(dt, t) {
-  const me = g.P(ME);
-  const attacked = !!me && g.msUnderAttack(ME), down = !!me && me.defeated;
-  alarmA += ((attacked ? 1 : 0) - alarmA) * Math.min(1, dt * 6);
-  lavaA += ((down ? 1 : 0) - lavaA) * Math.min(1, dt * 1.5);
-  if (alarmA < 0.01) alarmA = 0;
-  if (lavaA < 0.01) lavaA = 0;
-  const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
-  if (edge.width !== Math.round(W * dpr) || edge.height !== Math.round(H * dpr)) { edge.width = Math.round(W * dpr); edge.height = Math.round(H * dpr); }
-  const c = ectx;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, W, H);
-  if (!alarmA && !lavaA) { edge.hidden = true; return; }
-  edge.hidden = false;
-  const SP = 9, ROWS = 4;
-  // walks the frame: rows of dots from the edge inwards, k = 0 at the edge
-  const ring = (fn) => {
-    for (let k = 0; k < ROWS; k++) {
-      const m = 4 + k * SP;
-      for (let x = m; x <= W - m; x += SP) { fn(x, m, k, x / W); fn(x, H - m, k, 2 - x / W); }
-      for (let y = m + SP; y <= H - m - SP; y += SP) { fn(m, y, k, 3 + y / H); fn(W - m, y, k, 5 - y / H); }
-    }
-  };
-  if (lavaA) {
-    const LAVA = [MC['mood-rose'], MC['mood-coral'], MC['mood-amber']];
-    c.shadowBlur = 8; 
-    ring((x, y, k, u) => {
-      // molten: slow waves along the frame pick the colour and how deep the lava reaches
-      const w = Math.sin(u * 9 + t * 0.9) * 0.5 + Math.sin(u * 23 - t * 1.7) * 0.3 + Math.sin(x * 0.05 + y * 0.04 + t * 0.6) * 0.2;
-      const reach = 1.6 + w * 1.4;
-      if (k > reach) return;
-      const col = LAVA[Math.max(0, Math.min(2, Math.round(1 + w * 1.6 - k * 0.3)))];
-      const a = lavaA * (1 - k / (reach + 1)) * (0.75 + 0.25 * Math.sin(t * 3 + u * 40));
-      c.globalAlpha = Math.max(0, a); c.fillStyle = col; c.shadowColor = col;
-      c.beginPath(); c.arc(x, y, 2.6 - k * 0.35 + Math.max(0, w) * 0.8, 0, 7); c.fill();
-    });
-  }
-  if (alarmA) {
-    const flash = 0.35 + 0.65 * Math.max(0, Math.sin(t * Math.PI * 2 * 1.4)) ** 2;   // 1.4 flashes a second
-    c.shadowBlur = 12; c.shadowColor = MC.bad; c.fillStyle = MC.bad;
-    ring((x, y, k) => {
-      c.globalAlpha = alarmA * flash * (1 - k / ROWS);
-      c.beginPath(); c.arc(x, y, 2.8 - k * 0.45, 0, 7); c.fill();
-    });
-  }
-  c.shadowBlur = 0; c.globalAlpha = 1;
-}
-
-// ---------- the minimap: the whole round map in a corner ----------
-// (Phex: "i guess we need a minimap") Motherships by team colour (yours blue
-// and bigger, beaten ones hollow), your fleets, battles, the team's last ask
-// and the camera's view as a dotted box. Tap or drag on it to look there.
-const MC = BRAND.color;
-const mini = $('minimap'), mctx = mini.getContext('2d');
-let miniDrag = false;
-function miniSize() {
-  // Rift Breach: the front strip is wide (hud.css), the round minimap square
-  const css = mini.clientWidth || 112, cssH = mini.clientHeight || css, dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (mini.width !== Math.round(css * dpr) || mini.height !== Math.round(cssH * dpr)) { mini.width = Math.round(css * dpr); mini.height = Math.round(cssH * dpr); }
-  return { css, cssH, k: mini.width / css };
-}
-// a spot on the minimap (css px from its corner) to a spot on the map
-function miniToWorld(mx, my) {
-  if (g.rift) { const b = riftBox(); return view.flip === -1 ? { x: -(mx - b.ox) / b.s, y: (my - b.oy) / b.s } : { x: (mx - b.ox) / b.s, y: (my - b.oy) / b.s }; }
-  const { css } = miniSize(), r = css / 2 - 4, s = g.R / r;
-  let x = (mx - css / 2) * s, y = (my - css / 2) * s;
-  const d = Math.hypot(x, y);
-  if (d > g.R) { x *= g.R / d; y *= g.R / d; }
-  return { x, y };
-}
-function miniLook(e) {
-  const b = mini.getBoundingClientRect(), w = miniToWorld(e.clientX - b.left - mini.clientLeft, e.clientY - b.top - mini.clientTop);
-  view.cam.x = w.x; view.cam.y = w.y; clampCam();
-}
-mini.addEventListener('pointerdown', (e) => { e.stopPropagation(); miniDrag = true; mini.setPointerCapture?.(e.pointerId); miniLook(e); });
-mini.addEventListener('pointermove', (e) => { if (miniDrag) miniLook(e); });
-mini.addEventListener('pointerup', () => { miniDrag = false; });
-mini.addEventListener('pointercancel', () => { miniDrag = false; });
-// the enemy teams' shapes on the minimap (yours are round dots)
-const ENEMY_SHAPE = ['tri', 'square', 'diamond', 'hex'];
-export function miniShape(c, x, y, r, shape, col) {
-  c.globalAlpha = 1; c.fillStyle = col; c.beginPath();
-  const n = { tri: 3, square: 4, diamond: 4, hex: 6, star: 8 }[shape] ?? 4, rot = { tri: -Math.PI / 2, square: Math.PI / 4, diamond: 0, hex: 0, star: 0 }[shape] ?? 0;
-  for (let i = 0; i < n; i++) {
-    const a = rot + i / n * Math.PI * 2, rr = shape === 'star' && i % 2 ? r * 0.45 : shape === 'tri' ? r * 1.2 : r;
-    if (i) c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  c.closePath(); c.fill();
-}
-// Rift Breach: the front strip, the whole band in the wide box at the top right (docs/lms/rift-breach.md;
-// css px: centre ox, oy, scale s), mirrored for Rose; who holds what in their colours, as on the map
-function riftBox() {
-  const { css, cssH } = miniSize(), m = g.rift.map, s = Math.min((css - 14) / m.L, (cssH - 12) / m.W);
-  return { s, ox: css / 2, oy: cssH / 2, css };
-}
-function drawRiftMini(t) {
-  const { k } = miniSize(), c = mctx, m = g.rift.map, b = riftBox(), F = view.flip ?? 1;
-  const X = (x) => (b.ox + F * x * b.s) * k, Y = (y) => (b.oy + y * b.s) * k;
-  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height);
-  // the dots go in batches, one path and one fill a colour (it drew 230 fills a frame one by one), after the ground
-  const batch = new Map();
-  const dot = (x, y, rad, col, a = 1) => { const key = `${col}|${a}`; let l = batch.get(key); if (!l) batch.set(key, (l = [])); l.push(x, y, rad * k); };
-  const flush = () => { for (const [key, l] of batch) { const i = key.lastIndexOf('|'); c.globalAlpha = Number(key.slice(i + 1)); c.fillStyle = key.slice(0, i); c.beginPath(); for (let j = 0; j < l.length; j += 3) { c.moveTo(l[j] + l[j + 2], l[j + 1]); c.arc(l[j], l[j + 1], l[j + 2], 0, 7); } c.fill(); } batch.clear(); };
-  c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.fillRect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k);
-  for (let i = 0; i <= 40; i++) { const x = -m.L / 2 + i / 40 * m.L; dot(X(x), Y(-m.W / 2), 0.7, MC['rim-strong'], 0.8); dot(X(x), Y(m.W / 2), 0.7, MC['rim-strong'], 0.8); }
-  // who holds what: the HQ sections and each held anchor's ground in the holder's colour (rift-view.js TERRITORY)
-  c.save(); c.beginPath(); c.rect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k); c.clip();
-  c.globalCompositeOperation = 'lighter';
-  for (const h of m.hq) { c.globalAlpha = 0.45; c.fillStyle = teamColor(h.team); const x0 = X(h.team === 0 ? -m.L / 2 : m.L / 2), x1 = X(h.team === 0 ? -m.L / 2 + m.hqLen : m.L / 2 - m.hqLen); c.fillRect(Math.min(x0, x1), Y(-m.W / 2), Math.abs(x1 - x0), m.W * b.s * k); }
-  for (const a of m.anchors) {
-    const s0 = g.rift.st.anchors[a.id]; if (s0.own == null) continue;
-    const r = 1500 * b.s * k, gr = c.createRadialGradient(X(a.x), Y(a.y), 0, X(a.x), Y(a.y), r), col = teamColor(s0.own);
-    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    c.globalAlpha = g.rift.cut(a.id) ? 0.3 : 0.75; c.fillStyle = gr; c.fillRect(X(a.x) - r, Y(a.y) - r, 2 * r, 2 * r);
-  }
-  c.restore();
-  for (let i = 0; i <= 12; i++) { const y = -m.W / 2 + i / 12 * m.W; dot(X(0), Y(y), 0.8, MC['mood-lilac'], 0.7); }
-  // the HQs and the anchors in their holders' colours, bigger with their level
-  for (const h of m.hq) miniShape(c, X(h.x), Y(h.y), 3 * k, 'hex', teamColor(h.team));
-  for (const a of m.anchors) {
-    const s = g.rift.st.anchors[a.id], col = s.own == null ? MC['ink-muted'] : teamColor(s.own);
-    dot(X(a.x), Y(a.y), 1.4 + g.rift.level(a.id) * 0.5, col, g.rift.cut(a.id) ? 0.5 : 1);
-    if (s.by != null) dot(X(a.x), Y(a.y), 3.2 + Math.sin(t * 6), teamColor(s.by), 0.35);
-  }
-  const me0 = g.P(ME);
-  for (const p of g.players) {
-    if (p.id === ME || p.defeated) continue;
-    if (p.team === me0.team) dot(X(p.x), Y(p.y), 1.1, teamColor(p.team), 0.9);
-    else miniShape(c, X(p.x), Y(p.y), 1.6 * k, 'tri', teamColor(p.team));
-  }
-  for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1, MC.dot, 0.9);
-  flush();
-  c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); flush(); c.shadowBlur = 0;
-  const a0 = view.toWorld(0, 0), a1 = view.toWorld(view.size.W, view.size.H);
-  const x0 = Math.max(Math.min(X(a0.x), X(a1.x)), 0), x1 = Math.min(Math.max(X(a0.x), X(a1.x)), mini.width), y0 = Math.max(Y(a0.y), 0), y1 = Math.min(Y(a1.y), mini.height);
-  for (let x = x0; x <= x1; x += 4 * k) { dot(x, y0, 0.6, MC.ink, 0.8); dot(x, y1, 0.6, MC.ink, 0.8); }
-  for (let y = y0; y <= y1; y += 4 * k) { dot(x0, y, 0.6, MC.ink, 0.8); dot(x1, y, 0.6, MC.ink, 0.8); }
-  flush();
-  c.globalAlpha = 1;
-}
-// G, me, v: another game while watching (👁, watch-v.js): its system, its camera, no "you"
-let miniGame = null;   // for the tests: the game the minimap drew last
-function drawMini(t, G = g, me = ME, v = view) {
-  const watching = G !== g; miniGame = G;
-  if (G.rift && !watching) { drawRiftMini(t); return; }   // Rift Breach: the band
-  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / G.R, o = css / 2;
-  const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, mini.width, mini.height);
-  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
-  // the ground and its rim, in dots
-  c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.beginPath(); c.arc(o * k, o * k, r * k, 0, 7); c.fill();
-  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.05; dot((o + Math.cos(a) * r) * k, (o + Math.sin(a) * r) * k, 0.9, MC['rim-strong'], 0.9); }
-  drawSystemMini(c, g, X, Y, s, k);   // chill: the sun, the belt and the planets (stars.js)
-  // Phex: "does the minimap contain a lot of irrelevant info?" - picked B, "but i would prefer
-  // solid colors and symbols for enemies": no rings, no far fights or monsters; your team as
-  // round dots, every enemy mothership a solid shape of its team (bigger when near you).
-  const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
-  const me0 = G.P(me), NEAR = Math.max(3000, G.R * 0.25), near = (o) => Math.hypot(o.x - me0.x, o.y - me0.y) < NEAR;
-  const ours = (pid) => G.P(pid).team === me0.team;
-  // fights your team is in: a red pulse
-  for (const b of G.battles) {
-    if (!((b.ms != null && ours(b.ms)) || G.fleets.some((f) => f.battle === b.id && ours(f.owner)))) continue;
-    ring(X(b.x), Y(b.y), 2.6 + 0.6 * Math.sin(t * 6), 6, MC.bad, 0.9, 0.7);
-  }
-  // monsters near you: a little star in their colour
-  for (const m of G.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
-  for (const p of G.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
-  // motherships: teammates round, enemies a solid shape of their team
-  const big = G.players.length > 60;
-  for (const p of G.players) {
-    if ((p.id === me && !watching) || p.defeated || p.away) continue;
-    const col = teamColor(p.team);
-    if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
-    else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
-  }
-  // your fleets out on the map
-  for (const f of G.fleets) if (f.owner === me && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
-  // the team's last ask
-  const team = G.P(me).team, h = [...G.helps].reverse().find((x) => x.team === team);
-  if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
-  // you
-  if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
-  // the camera's view, a box of dots
-  const a = v.toWorld(0, 0), b = v.toWorld(v.size.W, v.size.H);
-  const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
-  if (x1 - x0 < mini.width * 0.95 || y1 - y0 < mini.height * 0.95) {
-    const step = 4 * k;
-    for (let x = x0; x <= x1; x += step) { dot(x, y0, 0.7, MC.ink, 0.8); dot(x, y1, 0.7, MC.ink, 0.8); }
-    for (let y = y0; y <= y1; y += step) { dot(x0, y, 0.7, MC.ink, 0.8); dot(x1, y, 0.7, MC.ink, 0.8); }
-  }
-  c.globalAlpha = 1;
-}
-
-// ---------- ⚡ on the track: speed up and the arrival time, per flying fleet ----------
-// (Phex: "wherever i tap a speed icon with the fleet number is placed on the track
-// close", "arrival time needs to be shown per icon")
-function updateTracks() {
-  const box = $('tracks');
-  const placed = [];   // fleets flying together: their ⚡ step aside instead of piling up
-  for (const f of g.P(ME).fleets) {
-    let b = box.querySelector(`.trk[data-fid="${f.id}"]`);
-    const show = f.state === 'move' && f.ships > 0 && f.retreat <= 0;
-    if (!show) { if (b) b.hidden = true; continue; }
-    if (!b) {
-      b = document.createElement('button');
-      b.className = 'trk';
-      b.dataset.fid = f.id;
-      b.innerHTML = '<span class="bz" data-ic="boost"></span><b></b><i></i><span class="cd"></span>';
-      dotIcons(b);
-      b.addEventListener('pointerdown', (e) => e.stopPropagation());
-      b.addEventListener('click', () => {
-        const r = g.boost(ME, f.id);
-        hint(r.ok ? `Fleet ${f.idx + 1}: speed up` : `Fleet ${f.idx + 1}: ${r.why}`);
-      });
-      box.append(b);
-    }
-    b.hidden = false;
-    // on the track, a little ahead of the fleet
-    const next = f.path?.[0] ?? (f.order?.x != null ? f.order : f);   // a new order gets its path on the next tick
-    const fs = view.toScreen(f.x, f.y), ns = view.toScreen(next.x, next.y);
-    let dx = ns.x - fs.x, dy = ns.y - fs.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-    const ahead = Math.min(l, 52);
-    let px = fs.x + dx * ahead, py = fs.y + dy * ahead;
-    for (let k = 0; k < 5 && placed.some((q) => Math.abs(q.x - px) < 70 && Math.abs(q.y - py) < 32); k++) { px += -dy * 34; py += dx * 34; }
-    placed.push({ x: px, y: py });
-    b.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%)`;
-    b.querySelector('b').textContent = f.idx + 1;
-    const eta = g.eta(f);
-    b.querySelector('i').textContent = eta == null ? '' : eta < 60 ? `${Math.ceil(eta)}s` : `${Math.floor(eta / 60)}:${String(Math.ceil(eta % 60)).padStart(2, '0')}`;
-    const left = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
-    b.querySelector('.cd').style.setProperty('--left', left.toFixed(3));
-    b.classList.toggle('on', g.T < f.boostUntil);
-    b.classList.toggle('wait', left > 0 && g.T >= f.boostUntil);
-  }
-}
+// ---------- round the map (minimap.js) ----------
+const minimap = createMinimap(ui), { edgeState, drawEdge, MC, miniToWorld, drawMini, updateTracks } = minimap;
 
 // ---------- start, end, the loop ----------
 function showEnd() {
@@ -1727,7 +649,7 @@ function showEnd() {
   $('endTitle').textContent = o.winner === mine ? 'YOU WIN' : 'GAME OVER';
   // Rift Breach: how it ended and the anchors each team held (choice)
   const RIFT_WHY = { hq: 'took the HQ', time: 'more anchors at the end', held: 'held anchors longer' };
-  const line = (r) => (g.rift ? `${r.anchors} anchors${r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : ''}` : `${r.points} points${r.alive ? '' : ' · down'}`);
+  const line = (r) => (g.rift ? `${r.anchors} anchors${r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : ''}` : `${Math.floor(r.points)} points${r.alive ? '' : ' · down'}`);
   $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${line(r)}</span></div></div>`).join('');
   $('end').hidden = false;
 }
@@ -1777,6 +699,7 @@ function loop(now) {
     fps?.add('hud', performance.now() - t0); fps?.add('icons', iconTime());
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
+  if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
@@ -1784,7 +707,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
-  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
+  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
@@ -1798,7 +721,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000);
+      updateRing(now / 1000); updateAim(now / 1000); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();
@@ -1825,7 +748,7 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
-for (const id of ['music', 'musicMenu']) musicButton($(id), music);
+for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
 addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
 
@@ -1887,7 +810,7 @@ function openHow(on) { if (on) $('how').dataset.open = ''; else delete $('how').
 guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), steps: $('guideSteps'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext'), groups: HOW.battle, onOpen: () => openHow(true) });
 $('guideAll').addEventListener('click', () => openHow(false));
 // ---------- fullscreen in a browser (Phex: "browser version definately need to go into fullscreen") ----------
-// Start (and Play again) go fullscreen; ⛶ on the left toggles it. Not in the
+// Start (and Play again) go fullscreen; ⛶ beside your frame toggles it. Not in the
 // app (android/lms is fullscreen already), nor where the browser has none.
 const showFull = fullKey($('cam-full'), 'on');
 
@@ -1959,9 +882,13 @@ function openNet() {
     },
     onPerson: (m) => peopleView.took(m),
     onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(m.got.starts ? `:date: ${m.got.starts} starts now` : `:mail: Mail from ${m.got.name}`, m.got.starts ? 6000 : 3000); },
+    onGroups(m) { peopleView.groups(m); mailShow(); },
+    onTranslator(yes) { translate.server(yes); }, onTranslated(m) { translate.answer(m); },
+    onGroup: (m) => peopleView.group(m),
+    onGroupLine(m) { const g = peopleView.groupLine(m); mailShow(); if (g) hint(`:people: ${m.line.name} in ${g}`, 3000); },
     onCalendar(m) { peopleView.calendar(m); mailShow(); },
     onMailed: (to) => peopleView.mailed(to),
-    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); mailShow(); openNet(); showLobby(); hint('Your data is deleted: you are new here', 4000); },
+    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); peopleView.noGroups(); mailShow(); openNet(); showLobby(); hint('Your data is deleted: you are new here', 4000); },
     onReported(n) { if (peopleView.isOpen) peopleView.say('Thank you: the report is sent'); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name
@@ -1969,7 +896,7 @@ function openNet() {
     onRecovered(name, others) {
       conn = null; lobby = null; if (net) leaveMatch();
       const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
-      peopleView.close(); openNet(); showLobby(); hint(others ? 'Your other phones are signed out' : `Welcome back${n ? `, ${n}` : ''}`, 3000);
+      peopleView.close(); peopleView.noGroups(); openNet(); showLobby(); hint(others ? 'Your other phones are signed out' : `Welcome back${n ? `, ${n}` : ''}`, 3000);
     },
     onLooks: (m) => looksGot(m),
     onEvents: (m) => aerieView.take(m),
@@ -2100,28 +1027,20 @@ export const shareLink = (chillOn = g.mode === 'chill') => {
 };
 export const chillLink = () => shareLink(true);
 const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
-// a tap on your frame (Phex: no card over the scene): picture and share discs fan round it, the name pill
-// turns into a field (Enter or a touch elsewhere keeps it). A tap on the frame again, or anywhere else, folds it.
-const meOpen = () => !$('meRing').hidden;
+// a tap on your frame opens your own window (own-window.js); Enter in the name or closing it keeps the name typed
+const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value);
+const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
+  onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
+  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
+const meOpen = () => ownWin.isOpen;
 function openProfile() {
-  closeRing(); setMode(null);
-  $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
+  closeRing(); setMode(null); overview.close();
+  $('meName').value = myName();
   const sh = $('meShare');
   sh.dataset.link = shareLink();
   sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
-  $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
-  $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
-  $('mePlayer').hidden = !conn;   // who you are for the server
-  $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
-  placeMe();
-}
-function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then a second column
-  const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), cams = $('cams').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.height + 40, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
-  const floor = bar.height ? bar.top - 8 : innerHeight - 8, n = [...ring.children].filter((b) => !b.hidden).length;
-  const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
-  ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
+  ownWin.open();
 }
 // the name on the frame's foot: a long one gets smaller (down to 11 px), then two lines, so it is read whole where it can be
 function fitName() {
@@ -2132,15 +1051,8 @@ function fitName() {
   while (over() && s > 11) { s -= 0.5; el.style.fontSize = s + 'px'; }
   if (over()) { el.style.fontSize = '11px'; el.classList.add('two'); }
 }
-function closeProfile(keep = true) {
-  if (!meOpen()) return;
-  if (codeMode()) { keep = false; nameMode(); }
-  $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
-  if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
-  fitName();
-}
+function closeProfile(keep = true) { ownWin.close(keep); }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
-document.addEventListener('pointerdown', (e) => { if (meOpen() && !$('avatar').contains(e.target)) closeProfile(); }, true);
 // ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
 // The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
 const PIC_KEY = 'lms.picture';
@@ -2154,7 +1066,7 @@ function avDots() {   // no picture yet: your outline in dots, to tap
 function showAvatar() {
   let pic = ''; try { pic = (commander.picture && (localStorage.getItem(COMMANDER_PIC) || portraitOf(commander.who))) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
-  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
+  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
   if ($('avName').textContent !== n) $('avName').textContent = n;
   hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
@@ -2176,9 +1088,12 @@ $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) wi
 window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
-$('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
+$('meWing').addEventListener('click', () => { wingToggle(true); });
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: goInside, meFriends: () => peopleView.open('friends'),
+  meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
-$('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });
+$('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
+$('meMerc').addEventListener('click', () => { mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
 $('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
@@ -2194,7 +1109,7 @@ function saveName() {
   if (net) net.rename(n); else g.P(ME).name = n;
   hint(`You are ${n} now`, 2000); showAvatar(); return true;
 }
-$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (codeMode() ? tryCode() : saveName()) closeProfile(false); } });
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
@@ -2319,23 +1234,26 @@ function makeGalaxy() {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
-  galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
+  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
-  $('cams').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
+  $('compass').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump'], ['gk-grid', 'grid', '', 'Grid']];
-  for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
-  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
+  for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $(id === 'gk-home' ? 'compass' : 'skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
+  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); galHomeFn(); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
   // the star system in amber, ringed amber
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.gauges.fit(); };
-  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.gauges.fit(); };   // ⌂ ⚡ All come and go: the counters fit again
+  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); insideAt = 0; hud.place(); hud.gauges.fit(); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.place(); hud.gauges.fit(); };   // the map's discs and the thumb come and go: place them, the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
-  $('gk-home').addEventListener('click', () => galView.goHome());
+  // Home is Inside while your home is the system in focus: picked, near and on the screen (Phex: "when home and focus are equal, it could show instead the inside icon")
+  let homeIn = false; galHomeFn = () => { const me = g.P(ME), on = g.mode === 'chill' && !!me && !me.away && galView.atHome; if (on === homeIn) return; homeIn = on; if (on) insideAt = performance.now();
+    const k = $('gk-home'); dotIcon(k, on ? 'inside' : 'home'); discLabel(k, on ? 'Inside' : 'Home'); k.title = on ? 'Inside your mothership: its rooms' : 'Your home system'; k.setAttribute('aria-label', k.title); };
+  $('gk-home').addEventListener('click', () => { if (!homeIn) { galView.goHome(); galHomeFn(); } else if (performance.now() - insideAt > 350) { closeGal(); goInside(); } });
   $('gk-whole').addEventListener('click', () => galView.whole());
   // the tactical map's layers (Phex: "in game this is the default galaxy map but the grid also can be switched off"): each tap one less, then all again
   const GRID = { grid: ['Grid', 'The map: sectors and every system\'s border. Tap: sectors only'], sectors: ['Sectors', 'The map: sectors only. Tap: the stars alone'], stars: ['Stars', 'The map: the stars alone. Tap: sectors and every system\'s border'] };
@@ -2366,7 +1284,7 @@ function makeGalaxy() {
   galStatus = (st) => {
     const wait = st.state !== 'online';
     if (wait) b.dataset.net = 'wait'; else delete b.dataset.net;
-    galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = clock(s);
       return s < 120 ? `Offline · waking the galaxy server · ${t}` : `Offline · the galaxy server does not answer, still trying · ${t}`; } : null);
     b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 440 systems, four islands';
   };
@@ -2397,17 +1315,15 @@ const testerTab = createTesterTab({ $, hint,
   setSpeed: (v) => { speed = net ? 1 : v; }, onChange: () => showTester() });
 function showTester() {
   const on = isTester();
-  $('avBadge').hidden = !on; $('meTester').classList.toggle('on', on);
+  $('avBadge').hidden = !on; 
   $('meTester').title = on ? 'Tester: report a bug, game speed' : 'Testers: type the tester code';
   testerTab.show();
   if (!on && document.querySelector('#tabs [data-tab="tester"].on')) showTab(menuOpen ? (net ? 'who' : 'how') : 'setup');
 }
-function codeMode() { return $('meName').dataset.code === '1'; }
-function nameMode() { const f = $('meName'); delete f.dataset.code; f.placeholder = 'Your name'; f.setAttribute('aria-label', 'Your name'); f.removeAttribute('inputmode'); f.maxLength = 16; }
 function tryCode() {
-  const f = $('meName'), code = f.value.trim();
-  if (!unlock(code)) { hint('That is not the tester code', 2200); f.value = ''; return false; }
-  nameMode(); conn?.tester?.(code);   // online the server checks it too, and tells the others
+  const f = $('meCode'), code = f.value.trim(); f.value = '';
+  if (!unlock(code)) { hint('That is not the tester code', 2200); return false; }
+  conn?.tester?.(code);   // online the server checks it too, and tells the others
   showTester(); hint('Tester badge on: the Tester tab is in the menu', 3000);
   return true;
 }
@@ -2417,11 +1333,9 @@ function openTester() {
 }
 $('meTester').addEventListener('click', () => {
   if (isTester()) { closeProfile(); openTester(); return; }
-  const f = $('meName');
-  if (codeMode()) { nameMode(); f.value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value; return; }
-  f.dataset.code = '1'; f.value = ''; f.placeholder = 'Tester code'; f.setAttribute('aria-label', 'Tester code'); f.setAttribute('inputmode', 'numeric'); f.maxLength = 12;
-  f.focus();
+  const f = $('meCode').form; f.hidden = !f.hidden; if (!f.hidden) { $('meCode').value = ''; $('meCode').focus(); f.scrollIntoView({ block: 'nearest' }); }
 });
+$('meCode').form.addEventListener('submit', (e) => { e.preventDefault(); if (tryCode()) closeProfile(); });
 showTester();
 updateTop(); updateSkills();
 // ---------- the logo (logo.js, docs/lms/logo.md): a tap plays its film; by itself it plays once a visit, as the start screen opens ----------
@@ -2462,8 +1376,8 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+  window.__lms = { peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

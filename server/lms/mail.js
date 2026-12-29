@@ -9,6 +9,7 @@
 //   mail.report(token, line)     the game to someone who is away: lines gather in one mail until it is read
 //   mail.event(id, e, text)     about an event (events.js); mail.invite(token, id, e): a friend asks someone to come; false: their box is full
 //   mail.act(token, m)           m: { do: read | keep | del, n } · { do: only, on }; { ok, why }
+//                                { do: tidy }: every read one goes, kept ones stay
 //   mail.view(token)             { list, unread, only }: newest first
 //   mail.sweep()                 mails past their time go
 //   mail.erase(id)               everything to and from a person: theirs goes, their name in others' goes
@@ -83,6 +84,11 @@ export function createMail({ disk = null, people, social, now = () => Date.now()
     act(token, m) {
       const p = people.touch(token), s = state(p.id);
       if (m.do === 'only') { s.only = !!m.on; keepState(p.id); return { ok: true }; }
+      if (m.do === 'tidy') {
+        for (const x of [...(boxes.get(p.id)?.values() ?? [])]) if (x.read && !x.kept) drop(p.id, x.n);
+        for (const x of news) if (s.news[x.id] === 'read') s.news[x.id] = 'gone';
+        keepState(p.id); return { ok: true };
+      }
       if (typeof m.n === 'string') {   // news: 'news:<id>'
         const id = m.n.slice(5); if (!news.some((x) => x.id === id)) return no('That mail is gone');
         if (m.do === 'read') s.news[id] ??= 'read'; else if (m.do === 'del') s.news[id] = 'gone'; else return no('News cannot be kept');

@@ -239,59 +239,77 @@
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
-  <div id="sideTop"><button id="homeAll" class="pt-disc lms-arc" title="Home: the selected fleets (or all of them) fly home"></button><button id="boostAll" class="pt-disc lms-arc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="all" class="pt-disc lms-arc" title="Select all fleets, or none">All</button></div>
+  <!-- what looks round, beside the map (docs/lms/hud.md, "Every side has its job") -->
+  <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
+  <!-- the orders to your fleets, at their head -->
+  <div id="orders"><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
+<!-- what you do: a column at the lower left, over the chat line. On the galaxy map its own keys stand there -->
 <div id="skills">
   <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs"><small></small></button>
-  <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map. It charges 3 s (tap it to stop); your group comes along"><small></small></button>
+  <button class="pt-disc" id="sk-teleport" title="Teleport: a see-through station shows the place. Drag it where you want it, then press Teleport. It charges 3 s (tap it to stop); your group comes along"><small></small></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)"><small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership"><small></small></button>
   <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="well" aria-hidden="true"><i class="gold"></i></i><small>1x</small></button>
   <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one. One charge; pick up more on the map">×2<small>1x</small></button>
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)"><small></small></button>
-  <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"><small></small></button>
 </div>
-<!-- you: your picture and name in the top left corner, ⛶ and ? on an arc round it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
+<!-- you: your picture and name in the top left corner, Menu and ⛶ beside it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
 <div id="avatar">
   <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
   <span id="avName" class="name">Player</span>
   <i id="avBadge" class="ti" data-ic="tester" title="Tester" hidden></i>
-  <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
-  <div id="meRing" hidden>
-    <button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button>
-    <button class="pt-disc me" id="mePick" title="A picture from the phone"></button>
-    <button class="pt-disc me" id="meCommander" title="Your commander: pick one, dress them"></button>
-    <button class="pt-disc me" id="meNoPic" title="No picture" hidden></button>
-    <button class="pt-disc me" id="meShare" title="Share the link"></button>
-    <button class="pt-disc me" id="meTester" title="Testers: type the tester code"></button>
-    <button class="pt-disc me" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
-    <button class="pt-disc me" id="mePlayer" title="You: your number for friends, a recovery code for a new phone" hidden></button>
-    <button class="pt-disc me" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
-  </div>
+  <i id="avLevel" title="Your ship's level" hidden></i>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
-  <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen"></button>
-  <button class="pt-disc av lms-arc" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
+  <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
+  <button class="pt-disc av" id="cam-full" title="Fullscreen"></button>
 </div>
+<!-- where you go: the row of places at the bottom, folded away by the strip at its outer end; the Compass in the corner: where you can go from what you look at (hud.js) -->
 <div id="cams">
-  <button class="pt-disc" id="cam-home" title="Your station: back to your mothership"></button>
-  <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button>
   <button class="pt-disc" id="cam-built" title="What you built: your structures here, their numbers"></button>
-  <button class="pt-disc" id="cam-aerie" title="The Aerie: events to join, the teleporter to your Wing's hall" hidden></button>
+  <button class="pt-disc" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
+  <button class="pt-disc" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
   <button class="pt-disc" id="cam-mail" title="Mail and friends" hidden></button>
+  <button class="pt-disc" id="cam-aerie" title="The Aerie: events to join, the teleporter to your Wing's hall" hidden></button>
 </div>
+<button id="camsFold" aria-controls="cams" hidden></button>
+<div id="compass"><button class="pt-disc" id="cam-home" title="Your station: back to your mothership"></button><button class="pt-disc" id="cam-inside" title="Inside your mothership: its rooms, to walk through and furnish" hidden></button><button class="pt-disc" id="cam-out" title="Outside: back to the map"></button></div>
 <div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
+<!-- all about you, one window (own-window.js, docs/lms/hud.md "Your own window") -->
+<div id="meVeil" class="lms-veil" hidden></div>
+<section id="meWin" class="pt-panel" role="dialog" aria-label="You" hidden>
+  <div class="mw-top"><span class="pt-tabs" role="tablist"><button class="pt-tab" role="tab" data-me="you" data-ic="me" title="You"><span>You</span></button><button class="pt-tab" role="tab" data-me="ship" data-ic="inside" title="Ship"><span>Ship</span></button><button class="pt-tab" role="tab" data-me="outfit" data-ic="outfit" title="Outfit"><span>Outfit</span></button><button class="pt-tab" role="tab" data-me="friends" data-ic="friend" title="Friends"><span>Friends</span><b></b></button><button class="pt-tab" role="tab" data-me="settings" data-ic="setup" title="Settings"><span>Settings</span></button></span><button class="pt-key" id="meClose" data-ic="close" title="Close" aria-label="Close"></button></div>
+  <div class="mw-pane" data-me="you" role="tabpanel">
+    <div class="mw-card mw-id"><span class="mw-pic"></span>
+      <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">
+      <div id="meRing"><button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button><button class="pt-disc me" id="mePick" title="A picture from the phone"></button><button class="pt-disc me" id="meNoPic" title="No picture" hidden></button><button class="pt-disc me" id="meShare" title="Share the link"></button></div></div>
+    <button class="mw-card" id="meShip"><i class="ti" data-ic="inside"></i><span><b></b><small></small></span></button>
+    <button class="mw-card" id="meWings"><i class="ti" data-ic="wing"></i><span><b>Your Wing</b><small>Its people, its hall</small></span></button>
+    <button class="mw-card" id="meLoot"><i class="ti" data-ic="treasure"></i><span><b></b><small>From the monsters you beat; they open as looks</small></span></button>
+  </div>
+  <div class="mw-pane" data-me="ship" role="tabpanel"><div class="mw-card mw-ship"><i class="ti" data-ic="inside"></i><span><b></b><span class="mw-bar"><i></i></span><small></small></span></div><button class="mw-card" id="meInside"><i class="ti" data-ic="inside"></i><span><b>Go inside</b><small>Your mothership's rooms, to walk through and furnish</small></span></button></div>
+  <div class="mw-pane" data-me="outfit" role="tabpanel"><button class="mw-card" id="meCommander" title="Your commander: pick one, dress them"><i class="ti" data-ic="outfit"></i><span><b>Your commander</b><small>Pick one, dress them, put them in your frame</small></span></button><button class="mw-card" id="meLooks"><i class="ti" data-ic="treasure"></i><span><b>Ship looks</b><small>The Hangar: what your treasures gave you</small></span></button></div>
+  <div class="mw-pane" data-me="friends" role="tabpanel"><button class="mw-card" id="meFriends"><i class="ti" data-ic="friend"></i><span><b>Friends</b><small></small></span></button><button class="mw-card" id="meMail"><i class="ti" data-ic="mail"></i><span><b>Mail</b><small></small></span></button><button class="mw-card" id="mePlayer" title="You: your number for friends, a recovery code for a new phone"><i class="ti" data-ic="me"></i><span><b>Your number and code</b><small>For friends, and to play on another phone</small></span></button><button class="mw-card" id="meBlocked"><i class="ti" data-ic="blocked"></i><span><b>Blocked</b><small>Who may not write to you</small></span></button><p class="mw-off">Friends and mail are there when you play online.</p></div>
+  <div class="mw-pane" data-me="settings" role="tabpanel"><button class="mw-card" id="meFull"><i class="ti" data-ic="full"></i><span><b>Full screen</b><small>On and off</small></span></button><div class="mw-card"><button class="pt-disc" id="musicMe" type="button" data-ic="music"></button><span><b>Music</b><small>On and off</small></span></div><button class="mw-card" id="meTester" title="Testers: type the tester code"><i class="ti" data-ic="tester"></i><span><b>Tester</b><small></small></span></button><form class="mw-code" hidden><input id="meCode" maxlength="12" autocomplete="off" inputmode="numeric" enterkeyhint="done" placeholder="Tester code" aria-label="Tester code"><button class="pt-key main" data-ic="ok" title="Use the code" aria-label="Use the code"></button></form><button class="mw-card" id="meMenu"><i class="ti" data-ic="menu"></i><span><b>Menu</b><small>How to play, news, leave the game</small></span></button></div>
+</section>
+<div id="ovVeil" class="lms-veil" hidden></div>
+<section id="overview" aria-label="Overview" hidden></section>
+<button id="ovTab" aria-controls="overview"></button>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
 <div id="chat" hidden>
-  <div class="bar" role="tablist"><b class="title"><i class="ti" data-ic="chat"></i></b><span class="pt-tabs"><button class="pt-tab" role="tab" data-chat="team" data-ic="team"><span>Team</span></button><button class="pt-tab" role="tab" data-chat="match" data-ic="match"><span>Match</span></button><button class="pt-tab" role="tab" data-chat="wing" data-ic="wing" hidden><span>Wing</span></button></span><button class="pt-key" id="chatClose" title="Back to one line" aria-label="Back to one line" data-ic="more"></button></div>
+  <div class="bar" role="tablist"><button class="pt-tab" role="tab" data-chat="match" data-ic="match"><span>Everyone</span><b></b></button><button class="pt-tab" role="tab" data-chat="team" data-ic="team"><span>Team</span><b></b></button><button class="pt-tab" role="tab" data-chat="wing" data-ic="wing" hidden><span>Wing</span><b></b></button><button class="pt-tab" id="chatGroups" data-ic="people" title="Your group chats, in the mail" hidden><span>Groups</span><b></b></button><button class="pt-tab" id="chatTranslate" data-ic="translate" aria-pressed="false" hidden><span>Translate</span><em></em></button></div>
+  <h3 class="title"></h3>
+  <button class="pt-key" id="chatClose" title="Back to one line" aria-label="Back to one line" data-ic="close"></button>
   <div class="lines team"></div><div class="lines match"></div><div class="lines wing" hidden></div>
   <form><input maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="To your team" aria-label="Message to your team"><button class="pt-key main" title="Send" aria-label="Send" data-ic="say"></button></form>
 </div>
 </div>
 <div id="tracks"></div>
 <div id="fring" class="lms-ring" hidden></div>
+<div id="aring" class="lms-ring" hidden></div>
 <div id="bfring" class="lms-ring" hidden></div>
 <button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>

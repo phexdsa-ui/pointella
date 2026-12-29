@@ -167,8 +167,22 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
 - [fight-rings.jpg](lms/fight-rings.jpg): the top of the 3D fight, a ring for each side with its types left, three ways
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
+- [star-system-worlds.jpg](lms/star-system-worlds.jpg): sun, planet, belt and comet on the game's map, before and after the real worlds
+  ([../lms/star-system.md](../lms/star-system.md#look-choice)). Built.
 - [win-screen.jpg](lms/win-screen.jpg): how a won battle ends in the simulator, A victory flight, B parade, C the hero
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked A ending in C. Built.
+- [hud-d2-upright.jpg](lms/hud-d2-upright.jpg), [hud-d2-chill.jpg](lms/hud-d2-chill.jpg), [hud-d2-battle.jpg](lms/hud-d2-battle.jpg): where the HUD's
+  buttons stand, the fourth round ([../lms/hud.md](../lms/hud.md#every-side-has-its-job)). Phex: "do it all". The buttons are built; so is the thin tab on the left edge.
+- [hud-elements.jpg](lms/hud-elements.jpg): every bar of the HUD by its name ([../lms/hud.md](../lms/hud.md#hud-elements)). Built.
+- [fleet-number.jpg](lms/fleet-number.jpg): three ways to show a fleet's number with its icons on the right; Phex picked A, dots on the rim ([../lms/hud.md](../lms/hud.md)). Built.
+- [fleet-holo.jpg](lms/fleet-holo.jpg): the arrival time as a hologram on a fleet's state icon; Phex picked E, standing on top ([../lms/battles.md](../lms/battles.md)). Built.
+- [orders-side.jpg](lms/orders-side.jpg): All, Home and Speed with the phone on its side, two places ([../lms/hud.md](../lms/hud.md)).
+- [hud-compass.jpg](lms/hud-compass.jpg): the Compass on the map, the galaxy map, in your ship and in a 3D fight ([../lms/hud.md](../lms/hud.md#the-compass)). Built.
+- [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
+- [hud-chat.jpg](lms/hud-chat.jpg): the chat panel from the left ([../lms/hud.md](../lms/hud.md#the-chat)) and the group chats in the mail ([../lms/mail.md](../lms/mail.md#groups)). Built, without the translation.
+- [hud-own-window.jpg](lms/hud-own-window.jpg): one window for all about you, from your frame ([../lms/hud.md](../lms/hud.md#your-own-window)). Built.
+- [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
+  ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
 

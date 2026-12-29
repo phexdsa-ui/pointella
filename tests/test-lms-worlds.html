@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing real worlds on the map test</title>
+<!--
+  The star system's suns, planets, moons, belt rocks and comet on the game's map as real worlds out of dots
+  (games/lms/world-gl.js, stars.js; docs/lms/star-system.md "Look"):
+    1. the painter on its own: worlds and rocks lie in their place among the dots, a planet is lit from its star's side; over the budget the
+       worlds go over a smaller sheet and still show in the same place, and what is drawn after them keeps its colours; the budget goes down
+       when frames are slow and back when that was no help
+    2. the small rocks: only to look at, the belt's gaps stay free of them
+    3. the page: planets, sun, belt and comet drawn that way, a tap on a planet still opens its card, ?gl=0 keeps the old dots
+  How fast it is on a phone: for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 430px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 700px; border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { glDots } from '../games/lms/gl-dots.js';
+import { BUDGET, createBudget, worldPainter } from '../games/lms/world-gl.js';
+import { rubbleFor } from '../games/lms/stars.js';
+import { buildSystem, TAU } from '../games/lms/system.js';
+import { rng } from '../games/lms/rules.js';
+import { KINDS } from '../src/engine/worlds.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+try {
+  section('the painter');
+  const W = 400, HH = 200, glc = document.createElement('canvas'), c2 = document.createElement('canvas'); for (const c of [glc, c2]) { c.width = W; c.height = HH; }
+  const gd = glDots(glc), real = c2.getContext('2d'), ctx = gd.wrap(real), gl = glc.getContext('webgl2');
+  check('before the painter is set the map draws its old dots', !ctx.glWorldsOn());
+  gd.setWorlds(worldPainter); await until(() => ctx.glWorldsOn(), 15000);
+  check('its shaders are made', ctx.glWorldsOn() && gd.worldArt.ready());
+  const px = (x, y, n = 1) => { const p = new Uint8Array(4 * n * n), s = [0, 0, 0]; gl.readPixels(x - (n >> 1), HH - 1 - y - (n >> 1), n, n, gl.RGBA, gl.UNSIGNED_BYTE, p); for (let i = 0; i < p.length; i++) if (i % 4 < 3) s[i % 4] += p[i] / n / n; return s.map(Math.round); };
+  const sum = (c) => c[0] + c[1] + c[2];
+  const frame = (fn) => { real.setTransform(1, 0, 0, 1, 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); gd.begin(W, HH, 1, '#05070f'); fn(); gd.end(); };
+  const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+  const planet = (x, y, r, lx, ly = 0) => ctx.glWorld({ x, y, r, kind: KINDS.rust, seed: 2, col: [0.85, 0.64, 0.38], lx, ly });
+  const rock = (x, y, r, lx) => ctx.glRock({ x, y, r, seed: 0.3, a: [0.62, 0.54, 0.43], b: [0.86, 0.68, 0.42], lx, ly: 0 });
+  frame(() => planet(100, 100, 60, -1));
+  const west = px(65, 100, 25), east = px(135, 100, 25), away = px(300, 100, 25);
+  check('a planet lies where it was put, the night beside it', gd.worlds === 1 && sum(west) > 90 && sum(away) < 60, `${west} / ${away}`);
+  check('…bright on its star\'s side, dark on the other', sum(west) > sum(east) * 1.5, `${west} / ${east}`);
+  frame(() => planet(100, 100, 60, 1));
+  check('…and the other way round with the star over there', sum(px(135, 100, 25)) > sum(px(65, 100, 25)) * 1.5);
+  frame(() => rock(100, 100, 60, -1));
+  const rw = px(75, 100, 25), re = px(125, 100, 25); check('a rock too', gd.rocks === 1 && sum(rw) > 90 && sum(rw) > sum(re) * 1.4, `${rw} / ${re}`);
+  frame(() => { ctx.save(); ctx.translate(100, 0); ctx.scale(2, 2); planet(50, 50, 20, -1); ctx.restore(); });
+  check('the transform moves and scales a planet', sum(px(185, 100, 15)) > 90 && sum(px(100, 100, 15)) < 60, `${px(185, 100, 15)} / ${px(100, 100, 15)}`);
+  frame(() => { dot(80, 100, 12, '#00ff00'); planet(100, 100, 60, -1); dot(100, 100, 12, '#ff0000'); rock(300, 100, 50, -1); dot(300, 100, 12, '#ff00ff'); });
+  const under = px(80, 100), red = px(100, 100), mag = px(300, 100);
+  check('dots before it are under it, dots after it on it', under[1] < 230 && red[0] > 240 && red[1] < 20 && mag[0] > 240 && mag[2] > 240 && mag[1] < 20, `${under} / ${red} / ${mag}`);
+
+  section('over the budget');
+  const paint = () => { planet(100, 100, 60, -1); dot(100, 100, 12, '#ff0000'); rock(300, 100, 50, -1); };
+  frame(paint); const full = px(65, 100, 25), rockFull = px(280, 100, 25), kept = gd.worldArt.scale;
+  gd.worldArt.budget = 2000; frame(paint);
+  const small = px(65, 100, 25), rockSmall = px(280, 100, 25), on = px(100, 100);
+  check('the worlds are drawn smaller and laid over in the same place', kept === 1 && gd.worldArt.scale < 0.7 && Math.abs(sum(small) - sum(full)) < sum(full) * 0.35 && sum(px(200, 30, 9)) < 60, `scale ${gd.worldArt.scale}: ${full} / ${small}`);
+  check('…what comes after them is as before: the dot and the rock in full size', on[0] > 240 && on[1] < 20 && rockSmall.every((v, i) => Math.abs(v - rockFull[i]) < 12), `${on} / ${rockFull} / ${rockSmall}`);
+  gd.worldArt.budget = BUDGET.most;
+  const feed = (b, ms, s, asked = BUDGET.most) => { for (let k = 0; k < s * 1000 / ms; k++) b.step(ms, asked); };
+  let b = createBudget(); feed(b, 16, 10); check('smooth frames leave the budget alone', b.now === BUDGET.most, b.now);
+  b = createBudget(); feed(b, 60, 2); const less = b.now; check('slow ones make it smaller', less < BUDGET.most && less >= BUDGET.least, less);
+  feed(b, 16, 10); check('…and it stays so once they are smooth', b.now === less, b.now);
+  b = createBudget(); feed(b, 60, 2); const cut = b.now; feed(b, 60, 8); check('if that was no help, it goes back up (something else is slow)', b.now > cut, `${cut} then ${b.now}`);
+  b = createBudget(); feed(b, 60, 10, 1000); check('slow frames with hardly a world in sight are not their fault', b.now === BUDGET.most, b.now);
+
+  section('the small rocks');
+  for (const seed of [3, 8, 21]) {
+    const s = buildSystem(7590, rng(seed)), pts = rubbleFor(s).pts, off = (a, q) => Math.abs(((a - q + Math.PI * 3) % TAU) - Math.PI);
+    check(`seed ${seed}: hundreds, none in a gap of its band`, pts.length > 300 && pts.every((p) => s.bands[p.b].gaps.every((q) => off(p.a, q) >= s.bands[p.b].gapHalf)), pts.length);
+  }
+
+  section('the page');
+  const fr = document.createElement('iframe'); fr.src = '../games/lms.html?test&mode=chill'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.view && fr.contentWindow.__lms.g?.sys, 15000);
+  const win = fr.contentWindow, doc = fr.contentDocument, L = win.__lms, s = L.g.sys, g1 = doc.getElementById('mapgl').__glDots; safeCapture(win); L.speed = 0;
+  await until(() => g1.worldArt?.ready(), 20000);
+  const go = async (x, y, z) => { Object.assign(L.view.cam, { x, y, z }); await wait(400); }, body = (n) => s.bodies.findIndex((o) => o.name === n);
+  const rocksBefore = L.g.rocks.length;
+  await go(0, 0, 0.18); check('the sun is one of them', g1.worlds >= 1, g1.worlds);
+  const k = body('Frostling'), p = s.at(k); await go(p.x, p.y, 0.3); check('so is a planet', g1.worlds >= 1 && g1.worldArt.pixels > 0, `${g1.worlds}, ${Math.round(g1.worldArt.pixels)} px`);
+  L.view.selected.clear(); const at = L.view.toScreen(p.x, p.y); await tap(doc.getElementById('map'), { at }); await wait(400);
+  check('a tap on it still opens its card', L.planetCard?.isOpen && L.planetCard.k === k); L.planetOpen(-1);
+  const a = s.bands[0]; let r = L.g.rocks.find((q) => q.belt?.b === 0); await go(r.x, r.y, 0.3);
+  check('the belt\'s rocks are lit rocks', g1.rocks > 5, g1.rocks);
+  check('…and the rules know of no more rocks than before', L.g.rocks.length === rocksBefore, L.g.rocks.length);
+  const c = s.at(s.comet); await go(c.x, c.y, 0.6); check('the comet has a core and hundreds of bits of tail', g1.rocks >= 1 && g1.count > 300, `${g1.rocks}, ${g1.count}`);
+  fr.src = '../games/lms.html?test&mode=chill&gl=0';
+  await until(() => /gl=0/.test(fr.contentWindow?.location.search) && fr.contentWindow.__lms?.view && fr.contentWindow.__lms.g?.sys, 15000); await wait(400);
+  check('?gl=0: the old dots, nothing on the GPU', fr.contentWindow.__lms.view.gl === false && !fr.contentDocument.getElementById('mapgl')?.__glDots?.worldArt);
+  fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore(); t.done();
+</script>

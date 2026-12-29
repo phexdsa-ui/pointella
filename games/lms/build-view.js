@@ -17,13 +17,12 @@ import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
 import { STRUCT, STRUCT_IDS, kOf } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
-import { ti, res } from './icons.js';
+import { ti, res } from '../../ui/icons.js';
 import { drawBuildModel, drawRimShip } from './looks.js';
+import { dotP, TAU } from '../../src/core/paint2d.js';
 
 const C = BRAND.color;
-const TAU = Math.PI * 2;
 export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'], network: C.dot, rig: C['mood-amber'], dock: C['mood-sky'], grid: C['mood-rose'] ?? C['mood-coral'] });
-const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
 // which way a building looks: station and dock turn slowly, a turret and a grid to what they last shot at, the others

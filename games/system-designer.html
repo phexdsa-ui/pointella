@@ -58,13 +58,14 @@ import { STARS, buildGalaxy } from './lms/galaxy.js';
 import { shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
 import { TEAMS } from './lms/rules.js';
 import { drawMonster } from './lms/monsters.js';
-import { dotIcon, drawIcon } from './lms/icons.js';
+import { dotIcon, drawIcon } from '../ui/icons.js';
 import { createSpace } from './lms/system-space.js';
 import { open as openFile, slug, wrap, write } from '../src/studio/file.js';
 import { createStage } from '../src/engine/stage.js';
 import { createMapView } from '../src/engine/map-view.js';
 import { createLoader } from '../src/engine/loader.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { cardLine, createLift, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 
@@ -79,9 +80,9 @@ let gal = null; const sys = () => gal.systems[state.id];
 function setGalaxy(seed, file = null, keepIt = true) {
   const base = buildGalaxy(seed), shape = file && tidyShape(file.galaxy, base); if (file && !shape) return false;
   gal = state.gal = shape ? shapeGalaxy(base, shape) : base; state.seed = seed; state.galaxy = shape ? file : null; undos.length = 0;
-  if (keepIt) try { if (shape) localStorage.setItem(KEEPGAL, JSON.stringify(file)); else localStorage.removeItem(KEEPGAL); } catch { /* no storage: it is here until the page closes */ } return true;
+  if (keepIt) store(KEEPGAL, shape ? file : null); return true;
 }
-const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, galaxyIn = (x) => { const r = x && openFile(x, 'galaxy'); return r && !r.error ? r.file : null; }, seedOf = (file) => Number(file?.base?.seed) || 1;
+const galaxyIn = (x) => { const r = x && openFile(x, 'galaxy'); return r && !r.error ? r.file : null; }, seedOf = (file) => Number(file?.base?.seed) || 1;
 const bySeed = (seed) => gal.systems.find((s) => s.added && s.seed === seed)?.id ?? -1; // an added system's number can move when another one goes, its seed stays
 
 // ---- the picture
@@ -116,11 +117,11 @@ function hit(x, y, bodies = false) { // what is under a finger: things first, th
 }
 
 // ---- changes, kept on the device as the file they would be saved as
-const undos = [], kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } }, key = (id = state.id) => `${state.seed}:${gal.systems[id].added ? `+${gal.systems[id].seed}` : id}`;
+const undos = createUndos(80), kept = () => recall(KEEP, {}), key = (id = state.id) => `${state.seed}:${gal.systems[id].added ? `+${gal.systems[id].seed}` : id}`;
 const now = () => ({ id: state.id, design: state.design, story: state.story }), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), touched = () => !same(state.design, state.base) || state.story !== state.told;
-const remember = (was = now()) => { undos.push(was); if (undos.length > 80) undos.shift(); };
+const remember = (was = now()) => { undos.push(was); };
 const fileNow = () => wrap('system', state.design, { id: state.extra?.id ?? slug(`${sys().name} ${state.seed} ${sys().added ? `n${sys().seed}` : state.id}`), title: sys().name, story: state.story, base: { galaxy: state.galaxy?.id ?? state.extra?.base?.galaxy ?? null, seed: state.seed, layout: gal.layout, system: state.id, ...(sys().added && { systemSeed: sys().seed }) } }, state.extra ?? undefined);
-function keep() { try { const all = kept(); if (touched()) all[key()] = fileNow(); else delete all[key()]; if (Object.keys(all).length) localStorage.setItem(KEEP, JSON.stringify(all)); else localStorage.removeItem(KEEP); } catch { /* no storage: the page still works */ } }
+function keep() { const all = kept(); if (touched()) all[key()] = fileNow(); else delete all[key()]; store(KEEP, all); }
 function setDesign(d, { live = false, sel = state.sel } = {}) { // live: a finger still moves it
   const t = tidySystem(d); if (!t) return false; state.design = t; state.sel = sel && partOf(t, sel) ? sel : null; if (!state.sel) state.ring = null; state.found = checkSystem(t, { ...sys(), story: state.story });
   space.build(t, { wrong: new Set(state.found.filter((f) => f.how === 'wrong').map((f) => f.at)) }); space.hold(state.sel); if (!live) { keep(); showAll(); } return true;
@@ -299,7 +300,7 @@ $('title').oninput = telling(() => { if ($('title').value.trim()) change({ name:
 
 // ---- an AI's help, by hand: a text out, its answer in. Nothing is sent from here
 const HELP = 'Copied. Paste it into Claude, then bring the whole answer back here';
-async function copy(text, done) { state.saved = text; try { await navigator.clipboard.writeText(text); tip(done); } catch { tip('This browser does not let the page copy', true); } }
+async function copy(text, done) { state.saved = text; if (await copyText(text)) tip(done); else tip('This browser does not let the page copy', true); }
 function take(text) { const a = readAnswer(text); if (!a) return false; const was = now(), n = markedBy(was.design, a.design, 'ai'), l = changesOf(was.design, n), gone = l.filter((c) => !c.id).length; remember(was); if (a.story) state.story = a.story; state.sel = null; setDesign(n); $('wish').value = ''; setTab('plan'); tip(l.length ? `${l.length} change${l.length > 1 ? 's' : ''} from the AI${gone ? `, ${gone} of them gone` : ''}. Tap a violet card to look at it` : 'The answer changes nothing'); return true; }
 $('wish').oninput = () => { if (state.ready && $('wish').value.includes('"planets"')) take($('wish').value); };
 for (const [id, word, icon, go] of [['brief', 'Copy', 'copy', () => copy(briefFor(state.design, sys(), $('wish').value, state.story), HELP)], ['answer', 'Paste', 'store', async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch { return tip('This browser does not let the page paste. Hold a finger on the field and paste there', true); } if (!take(text)) tip('There is no system in what was copied', true); }]]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; makeDisc(b, word, icon, () => { if (state.ready) go(); }); $('asks').append(b); }
@@ -322,10 +323,10 @@ $('find').oninput = showSystems; $('find').onkeydown = (e) => { if (e.key === 'E
 function go(id) { if (!state.ready) return; $('find').value = ''; show(id); setTab('build'); }
 for (const [id, name, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy'], ['reset', 'Reset', 'reset'], ['ask', 'Ask AI', 'chat']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; makeDisc(b, name, icon, () => {}); $('files').append(b); }
 $('ask').onclick = () => setTab('ask'); $('copy').onclick = () => { if (state.ready) copy(write(fileNow()), 'The system is copied as text'); };
-$('save').onclick = () => { if (!state.ready) return; const f = fileNow(), a = document.createElement('a'); state.saved = write(f); a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${f.id}.system.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back, here or on another device`); };
+$('save').onclick = () => { if (!state.ready) return; const f = fileNow(); state.saved = write(f); tip(`${saveText(`${f.id}.system.json`, state.saved)} is in your downloads. Open brings it back, here or on another device`); };
 $('reset').onclick = () => { if (!state.ready) return; remember(); state.story = state.told; state.sel = null; setDesign(state.base); showSystems(); drawMap(); tip('As the game makes it. Undo brings yours back'); };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const text = await f.text(), g = galaxyIn(text); if (g) return loadGalaxy(g, f.name); const r = openFile(text, 'system'); if (r.error) return tip(`${f.name}: ${r.error}`, true); load(r.file, r.content, f.name); };
+onFile($('file'), (text, name) => { const g = galaxyIn(text); if (g) return loadGalaxy(g, name); const r = openFile(text, 'system'); if (r.error) return tip(fileError(name, r.error), true); load(r.file, r.content, name); });
 function loadGalaxy(file, name) { // another galaxy: pick one of its systems
   const was = state.seed === seedOf(file) ? state.id : -1, own = sys(); if (!setGalaxy(seedOf(file), file)) return tip(`${name} holds no galaxy`, true);
   const id = own.added ? bySeed(own.seed) : was; show(gal.systems[id] ? id : gal.homes[0]); setTab('menu'); tip(`${file.title} is here, with ${gal.systems.length} systems. Tap one to open it`);
@@ -389,7 +390,7 @@ dressKeys($('head'));
 engine.start();
 (async function begin() {
   try {
-    await step(0.2, 'Drawing the galaxy…'); const from = q.get('from') === 'galaxy', file = galaxyIn(from ? read(DESIGNER)?.[state.seed] : read(KEEPGAL)), fits = file && (seedOf(file) === state.seed || !q.has('galaxy')); if (!fits || !setGalaxy(seedOf(file), file)) setGalaxy(state.seed, null, from); await step(0.6, 'Building the system…'); const id = q.get('system') === null ? gal.homes[0] : Number(q.get('system')); show(gal.systems[id] ? id : gal.homes[0]);
+    await step(0.2, 'Drawing the galaxy…'); const from = q.get('from') === 'galaxy', file = galaxyIn(from ? recall(DESIGNER)?.[state.seed] : recall(KEEPGAL)), fits = file && (seedOf(file) === state.seed || !q.has('galaxy')); if (!fits || !setGalaxy(seedOf(file), file)) setGalaxy(state.seed, null, from); await step(0.6, 'Building the system…'); const id = q.get('system') === null ? gal.homes[0] : Number(q.get('system')); show(gal.systems[id] ? id : gal.homes[0]);
     await step(1, 'Ready'); $('load').hidden = true; state.ready = true; setTab(state.tab); if (!gal.systems[id]) tip(`This galaxy has no system ${q.get('system')}`, true);
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the system: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();

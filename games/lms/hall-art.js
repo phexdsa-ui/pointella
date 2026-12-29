@@ -13,10 +13,9 @@
 // plate and the member lights, so a hall always shows whose side it is on (choice in the plan).
 import { dotBuilder as B, finishModel } from './struct-art.js';
 import { cleanRecipe, worksMax, trophyMax } from './hall.js';
+import { H, TAU } from '../../src/core/paint2d.js';
 
-const TAU = Math.PI * 2;
 const OWN_ALL = ['heart-eye', 'heart-maw', 'heart-abyss', 'dust-scales', 'dust-drones', 'dust-shards'];   // a model shows what it is given
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const LIT = { steady: 0, pulse: 3, sweep: 2, blink: 1 };
 
 // ---------- hearts: c = { r (size), a, b, metal, lit } ----------

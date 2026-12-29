@@ -61,7 +61,7 @@ also needs a rework and options". The last is read as the one body on a long way
   the game's size, so that they are single rocks and not a wall.
 - The main belt lies flat and has at least one gap, or no fleet gets through (the check says so).
 - The comet has two tails, as real ones: gas straight away from the star, dust that stays behind and bends. Near the star they are longer.
-- These looks are the tool's: the game's own map draws belts and comet as before.
+- The game's own map has the stone belt and the ice comet in these looks ([lms/star-system.md](lms/star-system.md), "Look"); the other kinds are only here, as the game makes no such systems.
 
 ## Out of a shaped galaxy
 

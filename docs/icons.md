@@ -71,14 +71,16 @@ nothing in the game uses the new drawings yet.
 | `whole` | Whole map | soft, amber, peri | zoom out to all | one pale colour |
 | `grid` | Map grid | peri, soft, amber | the galaxy map's sectors and borders, in the game and the Galaxy designer |  |
 | `me` | You | dot, ink, team | camera to your mothership |  |
+| `aerie` | The Aerie | steel, lilac, amber, rose, mint | your team's harbour: the Aerie disc | the station icon |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
+| `inside` | Inside | peri, sky, amber, ink | your mothership's rooms ([lms/inside.md](lms/inside.md)) |  |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |
 | `alone` | On its own | soft, sky | a page in a tab of its own |  |
 | `all` | All fleets | dot, mint, ink | select every fleet |  |
 | `home` | Home | mint, amber | ⌂ your home | ⌂ glyph |
-| `menu` | Menu | soft, dot, amber | ☰ | one pale colour |
+| `menu` | Menu | soft, dot, amber | the menu key by your frame (it wore `help`, the megaphone; Phex: "looks like a speaker") | one pale colour |
 | `close` | Close | coral, rose, ink | ✕ | grey |
 | `back` | Back | soft, dot | ‹ and ‹ previous |  |
 | `next` | Next | soft, dot | › open, next |  |
@@ -244,6 +246,7 @@ nothing in the game uses the new drawings yet.
 | `guide` | How to play | lilac, amber, rose, ink | the menu tab (the games' tabs: `galaxy`, `attack`, `rift`; Who's in: `team`) | word only |
 | `chat` | Chat | dot, ink | open the chat | word only |
 | `match` | Match chat | peri, amber | the Match tab: everyone | word only |
+| `translate` | Translate | dot, mint, ink | what others write, in your language | new |
 | `say` | Send a line | dot, ink | Send in the chat | word only |
 | `unread` | New lines | rose, ink | a count on a tab |  |
 
@@ -370,7 +373,7 @@ the mode is built; until then they stay a plain list, because
 
 ## In the code (built 2026-12-19, Phex: "yes")
 
-- `games/lms/icons.js` holds the list (`SHAPES`, the same keys as above) and
+- `ui/icons.js` holds the list (`SHAPES`, the same keys as above) and
   draws it: `dotIcon(button, key)` on a control, `dotIcons(root)` for every
   `[data-ic]` under root (tabs, keys, `<i class="ti">` in text).
 - In text: `ti(key)` is an icon on the line, `res(key, n, word)` a resource

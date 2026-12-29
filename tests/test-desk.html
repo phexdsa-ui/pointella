@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: tools' desk test</title>
+<!-- What every studio tool shares (ui/desk.js, docs/studio.md "The desk"): undo steps, keeping on the device, files in and out, copying. -->
+<style>body { margin: 8px; background: #000; color: #cde; } #out { font: 12px monospace; white-space: pre-wrap; }</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until } from './test-touch.js';
+import { CANT_COPY, copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
+const t = createChecks(document.getElementById('out')), { check } = t, KEY = 'pointella.test-desk';
+{ const u = createUndos(3); for (const x of [1, 2, 3, 4, 5]) u.push(x); check('undo forgets the oldest steps, not the newest', u.join() === '3,4,5', u.join());
+  check('steps come back newest first', u.pop() === 5 && u.pop() === 4 && u.pop() === 3 && u.pop() === undefined); u.push(1); u.length = 0; check('and can be emptied', !u.length); check('60 steps when nothing is said', (() => { const v = createUndos(); for (let i = 0; i < 70; i++) v.push(i); return v.length === 60 && v[0] === 10; })()); }
+localStorage.removeItem(KEY); check('nothing kept: the second one', recall(KEY) === null && recall(KEY, 7) === 7);
+check('kept, and read again', store(KEY, { a: [1, 'ä'] }) && recall(KEY).a[1] === 'ä');
+localStorage.setItem(KEY, '{broken'); check('broken: as if nothing was there', recall(KEY, 7) === 7);
+store(KEY, { a: 1 }); store(KEY, {}); check('an empty one leaves nothing behind', localStorage.getItem(KEY) === null); store(KEY, { a: 1 }); store(KEY, null); check('null takes it away', localStorage.getItem(KEY) === null);
+{ const real = Storage.prototype.setItem, get = Storage.prototype.getItem; Storage.prototype.setItem = Storage.prototype.getItem = () => { throw new Error('full'); }; let ok; try { ok = store(KEY, { a: 1 }) === false && recall(KEY, 7) === 7; } catch { ok = false; } Storage.prototype.setItem = real; Storage.prototype.getItem = get; check('a device that keeps nothing: said, not thrown', ok); }
+{ const click = HTMLAnchorElement.prototype.click; let got = null; HTMLAnchorElement.prototype.click = function () { got = { name: this.download, url: this.href }; }; const name = saveText('a.json', '{"a":"ö"}'); HTMLAnchorElement.prototype.click = click; check('Save: a file of that name with that text', name === 'a.json' && got.name === 'a.json' && await (await fetch(got.url)).text() === '{"a":"ö"}'); }
+{ const was = Object.getOwnPropertyDescriptor(navigator, 'clipboard'), as = (f) => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: f } }); let got = ''; as(async (x) => { got = x; }); check('Copy', await copyText('hello') === true && got === 'hello'); as(async () => { throw new Error('no'); }); check('Copy refused: false, and there are words for it', await copyText('x') === false && CANT_COPY.includes('Save')); if (was) Object.defineProperty(navigator, 'clipboard', was); else delete navigator.clipboard; }
+{ const i = document.createElement('input'), got = []; i.type = 'file'; onFile(i, (text, name) => got.push(`${name}:${text}`)); const pick = () => { const l = new DataTransfer(); l.items.add(new File(['one'], 'b.json')); i.files = l.files; i.dispatchEvent(new Event('change')); }; pick(); await until(() => got.length === 1); pick(); await until(() => got.length === 2); check('Open: the file\'s text and name, also the same file twice', got.join() === 'b.json:one,b.json:one' && i.value === '', got.join()); i.dispatchEvent(new Event('change')); await new Promise((r) => setTimeout(r, 30)); check('nothing picked: nothing happens', got.length === 2); }
+check('a wrong file is named', fileError('c.json', 'This is not a studio file') === 'c.json: this is not a studio file');
+t.done();
+</script>

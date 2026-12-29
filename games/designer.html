@@ -60,9 +60,10 @@ import { createOrbit } from '../src/engine/orbit.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { CANT_COPY, copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { cardLine, createLift, createPictures, createTools, disc, tile } from '../ui/workshop.js';
-import { dotIcon, drawIcon } from '../games/lms/icons.js';
+import { dotIcon, drawIcon } from '../ui/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const CAST = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && canDress(id)); // Jade is drawn in dots: his gear is made anew with every change, too slow to drag
@@ -123,16 +124,16 @@ function nearest(x, y, of = Object.keys(c.outfit.worn)) { // the piece under a f
 const MID = new Map(), midOf = (id) => c.outfit.partsOf(id).map((o) => { if (!MID.has(o)) MID.set(o, new THREE.Box3().setFromPoints(pointsOf(o)).getCenter(new THREE.Vector3())); v.copy(MID.get(o)).applyMatrix4(o.matrixWorld); const far = v.distanceTo(cam.position), [x, y] = toScreen(v); return { x, y, far }; }); // where a piece is on the picture, a pair twice
 
 // ---- what is set
-const fitNow = () => state.fits[state.who]?.[state.piece] ?? {}, undos = [];
+const fitNow = () => state.fits[state.who]?.[state.piece] ?? {}, undos = createUndos();
 const snap = () => ({ fits: copyOf(state.fits), who: state.who, outfit: copyOf(c.outfit.outfit) });
-const remember = (was = snap()) => { undos.push(was); if (undos.length > 60) undos.shift(); };
+const remember = (was = snap()) => { undos.push(was); };
 function put(n) { // the piece in hand gets n; shown at once
   const t = tidyFit(n); if (t) (state.fits[state.who] ??= {})[state.piece] = t; else delete state.fits[state.who]?.[state.piece];
   c.outfit.refit(state.piece, t); showRing();
 }
 function changed() {
   state.found = null; fillFound(); showKeys(); showRing(); settled();
-  try { const t = tidyFits(state.fits); if (fitsText(t) === fitsText(FITS)) localStorage.removeItem(KEEP); else localStorage.setItem(KEEP, JSON.stringify(t)); } catch { /* no storage: the page still works */ }
+  { const t = tidyFits(state.fits); store(KEEP, fitsText(t) === fitsText(FITS) ? null : t); }
 }
 const settled = () => { if (check) { check.rest(); state.settle = true; } }; // what already touches when nothing moves, after every change
 function setFits(all) { state.fits = copyOf(all); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
@@ -149,10 +150,10 @@ function tip(text = null, bad = false) {
     : state.tab === 'check' ? worst() ?? `Plays all ${MOVE_LIST.length} moves and lists where something goes through the body` : state.ring === 'tools' ? `${n}: drag it to where it belongs` : state.ring ? `Slide along the dots, or drag the ${n[0].toLowerCase()}${n.slice(1)}` : c.outfit.outfit.gear.length ? 'Tap a piece on the body for its tools' : 'Nothing is on: add some gear');
   $('tip').classList.toggle('bad', bad);
 }
-{ let kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP)); } catch { /* none */ } state.fits = copyOf(tidyFits(kept ?? FITS)); state.kept = !!kept; }
+{ const kept = recall(KEEP); state.fits = copyOf(tidyFits(kept ?? FITS)); state.kept = !!kept; }
 
 // ---- who, and what they wear
-const outfits = () => { try { return JSON.parse(localStorage.getItem(WEAR)) ?? {}; } catch { return {}; } };
+const outfits = () => recall(WEAR, {});
 let asked = 0, linked = q.has('gear') ? { gear: q.get('gear').split(',') } : null;
 async function show(who) {
   const mine = ++asked; state.stop = true; c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
@@ -180,7 +181,7 @@ function choose(id) { const worn = c ? c.outfit.outfit.gear : []; state.piece = 
 const SIDE = { back: Math.PI - 0.6, hand: -0.4 }, face = (slot) => { orbit.yaw = SIDE[slot] ?? 0.5; orbit.pitch = 0.12; }; // seen from where it is worn
 function hold(id, turn = false) { const p = c.outfit.worn[id] && id; if (!p) return; const same = state.ring && state.piece === p && state.tab === 'build'; if (state.tab !== 'build') { turn = state.tab === 'plan'; setTab('build'); } state.piece = p; state.slot = GEAR[p].slot; if (turn) face(state.slot); if (!same) { focus = null; setRing('tools'); } } // in hand: its ring opens
 async function dress(next, what) { // what they wear from now on; false: it could not be loaded
-  const o = c; stopCheck(); try { localStorage.setItem(WEAR, JSON.stringify({ ...outfits(), [state.who]: next })); } catch { /* it just is not kept */ }
+  const o = c; stopCheck(); store(WEAR, { ...outfits(), [state.who]: next });
   try { await o.outfit.set(next); } catch (e) { if (o === c) tip(`Could not load ${what}. Tap it to try again.`, true); return false; }
   if (o !== c) return false; for (const id of Object.keys(o.outfit.worn)) o.outfit.refit(id, state.fits[state.who]?.[id]); settled(); state.found = null; fillFound(); focus = null; cardsAre = ''; return true;
 }
@@ -288,22 +289,22 @@ $('menu').onclick = () => { if (state.tab === 'build') return setTab('menu'); co
 $('undo').onclick = async () => { if (!state.ready) return; const u = undos.pop(); if (!u) return; const o = c.outfit; state.fits = u.fits; if (JSON.stringify(cleanOutfit(state.who, u.outfit)) !== JSON.stringify(cleanOutfit(state.who, o.outfit))) { state.ring = null; if (!await dress(u.outfit, 'what was on')) return; choose(state.piece); fillGear(); } setFits(state.fits); tip(); };
 for (const [id, word, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon)); }
 for (const [id, word, icon] of [['toFace', 'Face tool', 'face'], ['toLips', 'Lip tool', 'mouth'], ['toMoves', 'Moves', 'moves']]) { const a = document.createElement('a'); a.className = 'pt-disc'; a.id = id; $('files').append(disc(a, word, icon)); }
-const FILES = 'pointella.designer-files', filesKept = () => { try { return JSON.parse(localStorage.getItem(FILES)) ?? {}; } catch { return {}; } }; // the file each character was opened from: its id, story and what other tools wrote in it
-function keepFile(who, file) { try { localStorage.setItem(FILES, JSON.stringify({ ...filesKept(), [who]: file })); } catch { /* the next file has a new head */ } }
+const FILES = 'pointella.designer-files', filesKept = () => recall(FILES, {}); // the file each character was opened from: its id, story and what other tools wrote in it
+function keepFile(who, file) { store(FILES, { ...filesKept(), [who]: file }); }
 const text = () => write(characterFile(state.who, c.outfit.outfit, state.fits[state.who], { title: RIGGED[state.who].title }, filesKept()[state.who]));
 const others = () => { const n = Object.keys(tidyFits(state.fits)).filter((id) => id !== state.who && JSON.stringify(tidyFits({ [id]: state.fits[id] })) !== JSON.stringify(tidyFits({ [id]: FITS[id] }))).map((id) => RIGGED[id].title); return n.length ? `. Also changed, each with a file of their own: ${n.join(', ')}` : ''; };
-$('save').onclick = () => { if (!state.ready) return; const a = document.createElement('a'); state.saved = text(); keepFile(state.who, JSON.parse(state.saved));
-  a.href = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.download = `${state.who}-character.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads${others()}`);
+$('save').onclick = () => { if (!state.ready) return; state.saved = text(); keepFile(state.who, JSON.parse(state.saved));
+  tip(`${saveText(`${state.who}-character.json`, state.saved)} is in your downloads${others()}`);
 };
-$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); try { await navigator.clipboard.writeText(state.saved); tip(`${RIGGED[state.who].title} is copied as text${others()}`); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); if (await copyText(state.saved)) tip(`${RIGGED[state.who].title} is copied as text${others()}`); else tip(CANT_COPY, true); };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async () => {
-  const f = $('file').files[0]; $('file').value = ''; if (!f || !state.ready) return; const one = readCharacter(await f.text()); if (one.error || !CAST.includes(one.who)) return tip(`${f.name}: ${(one.error ?? 'This character is not here').replace(/^T/, 't')}`, true);
+onFile($('file'), async (text, name) => {
+  if (!state.ready) return; const one = readCharacter(text); if (one.error || !CAST.includes(one.who)) return tip(fileError(name, one.error ?? 'This character is not here'), true);
   const { who, outfit } = one, was = { fits: copyOf(state.fits), who, outfit: who === state.who ? copyOf(c.outfit.outfit) : cleanOutfit(who, outfits()[who]) }, fits = withCharacter(state.fits, one);
-  if (who !== state.who) { try { localStorage.setItem(WEAR, JSON.stringify({ ...outfits(), [who]: outfit })); } catch { /* it just is not kept */ } state.fits = fits; await show(who); if (!state.ready || state.who !== who) return; if (JSON.stringify(cleanOutfit(who, c.outfit.outfit)) !== JSON.stringify(outfit) && !await dress(outfit, 'what is in the file')) return; }
+  if (who !== state.who) { store(WEAR, { ...outfits(), [who]: outfit }); state.fits = fits; await show(who); if (!state.ready || state.who !== who) return; if (JSON.stringify(cleanOutfit(who, c.outfit.outfit)) !== JSON.stringify(outfit) && !await dress(outfit, 'what is in the file')) return; }
   else if (!await dress(outfit, 'what is in the file')) return;
   keepFile(who, one.file); remember(was); state.fits = fits; choose(state.piece); fillGear(); setFits(fits); tip(`${one.file.title} is here, as in the file`);
-};
+});
 for (const id of CAST) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { setTab('build'); show(id); }), i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height), g = b.firstChild; g.width = g.height = 184; g.getContext('2d').drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 184, 184); }; i.src = new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href; b.lastChild.remove(); $('cast').append(b); }
 
 // ---- drawing

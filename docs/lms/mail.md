@@ -13,9 +13,8 @@ below are the plan's suggestions Phex took with that; what was added while build
 
 ## Where it is
 
-The Mail disc stands with the galaxy and station discs while you play online. A rose dot says there is unread mail, a
+The Mail disc is one of the places at the bottom while you play online. A rose dot says there is unread mail, a
 friend's request or an event without your answer. It opens the People page: Mail, Events ([events.md](events.md)), Friends, Blocked, You. A new mail also says so in a pill over the map.
-A phone on its side lays the discs out in two columns from the fourth on (**choice**), or they would run into the chat.
 
 ## Four kinds of mail
 
@@ -31,6 +30,26 @@ A phone on its side lays the discs out in two columns from the fourth on (**choi
 Coordinates in a mail are keys, as in the chat ([coordinates.md](coordinates.md)): a tap closes the page and looks there.
 The card of a spot has a Mail key that starts a mail with it.
 
+## Groups
+
+Phex, on pictures of the game their players know: "one button to open group chat which opens a chat in the mail function", then "do it all".
+[Mock-up](../mocks/lms/hud-chat.jpg). Server `server/lms/groups.js` (`GROUPS` holds the numbers), page `games/lms/group-list.js`, messages
+`groups`, `group` and `groupline`; tests `server/test/mail.test.js`, `tests/test-lms-groups.html`.
+
+- **Groups** stands at the bottom of the chat's side ([hud.md](hud.md#the-chat)) while you play online, with a number for lines you have not read. It opens
+  the mail, the groups over the letters; with no group yet it starts a new one.
+- **A new group**: a name, then tick friends and people of your Wing. Others cannot be asked in, nobody has to say yes, anybody can leave (**choice**).
+- **Its chat** looks like the chat panel. With room (680 px and more) the list stays beside it. Coordinates are keys.
+- **Settings**: whoever leads the group changes its name and its people; everybody sees who is in it and can leave. When the leader
+  leaves, the one longest in it leads (**choice**). Settings and Leave stood under the chat in the mock-up: they moved to its head, so the lines have the room.
+- **Translate** in the chat's side works here too ([translate.md](translate.md)).
+- A new line while the page is shut says so in a pill, once until you look (**choice**).
+- **Limits** (all **choice**): 50 people a group, 20 groups a person, 10 new ones a day, 300 letters a line, 20 lines a minute,
+  the newest 100 lines, 30 days.
+- Lines of people you blocked do not reach you. Who blocked you is left out when you make a group; you hear how many could not come in, not why.
+
+**Delete read** in the mail takes every read letter that is not kept, on a second tap.
+
 ## Limits
 
 - 20 mails an hour to friends and your Wing, 3 an hour to everybody else.
@@ -42,10 +61,13 @@ The card of a spot has a Mail key that starts a mail with it.
 ## What is kept, and Delete my data
 
 The You tab says it in plain words: name and number, team, Wing, bank, looks, buildings, when you were last here, friends
-and blocked list, mail, answers to events, and Google's number for a connected account ([google.md](google.md)). No email address, phone number or password. Mail is not encrypted against whoever runs the
+and blocked list, mail, your groups and what you write in them, answers to events, and Google's number for a connected account ([google.md](google.md)). No email address, phone number or password. Mail is not encrypted against whoever runs the
 server. A change to what the server keeps changes that text and `games/lms-privacy.html` in the same pull request.
 
-"Delete my data" takes a second tap. The server forgets the player, their mail, friends, Wing seat, bank and looks; a
-founder's Wing goes to the next in line. Mails they sent stay with the people who got them, without the name ("Someone who
+Both name the address players write to about their data: phex.dsa@gmail.com (given by Phex for this, 2026-12-29). In the
+game it is text to mark and copy, no link: the apps' WebViews follow no mail links. A new address goes in both places.
+
+"Delete my data" takes a second tap. The server forgets the player, their mail, groups, friends, Wing seat, bank and looks; a
+founder's Wing goes to the next in line. Mails they sent and lines they wrote in groups stay with the people who got them, without the name ("Someone who
 left"). Buildings stay in the galaxy as the team's. The key opens nothing afterwards, also when an older copy of the
 galaxy comes back from a phone. Backups hold it for up to seven more days.

@@ -38,15 +38,17 @@ import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
+import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { createWar, prizeBoost } from './war.js';
 import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
+import { seeded } from '../../src/core/rng.js';
 
 export const TYPES = Object.freeze({
-  dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
+  dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.2, hp: 4, value: 1, beats: 'lance',
     effect: 'Swarm', about: 'Fast. Every 4 s they swarm and dodge half the hits. Beat Lances, lose to Wards.' }),
   lance: Object.freeze({ id: 'lance', name: 'Lances', icon: '⟰', speed: 100, atk: 1.6, hp: 4, value: 2, beats: 'ward',
     effect: 'Charge', about: 'They charge up, then fire a volley that hits 2.4x. Beat Wards, lose to Darts.' }),
@@ -61,8 +63,8 @@ export const FLAGS = Object.freeze({
   shift: Object.freeze({ id: 'shift', name: 'Shifter', icon: '⇄', about: 'While its effect is on, it beats the type that beats it.' }),
   pierce: Object.freeze({ id: 'pierce', name: 'Piercer', icon: '➹', about: 'No weak side: full damage even against its counter.' }),
   guard: Object.freeze({ id: 'guard', name: 'Bulwark', icon: '⬣', about: 'Takes 25% less damage, flies 15% slower.' }),
-  jam: Object.freeze({ id: 'jam', name: 'Jammer', icon: '≋', about: 'Fleets it hits lose their effect (swarm, volley, pulse) for a moment.' }),
-  burst: Object.freeze({ id: 'burst', name: 'Burster', icon: '✺', about: 'Some of its damage splashes onto a second enemy fleet.' }),
+  jam: Object.freeze({ id: 'jam', name: 'Jammer', icon: '≋', about: 'The enemy fleet it aims at loses its effect (swarm, volley, pulse).' }),
+  burst: Object.freeze({ id: 'burst', name: 'Burster', icon: '✺', about: 'Hits harder against two or more enemy fleets: some of its damage splashes on.' }),
 });
 export const FLAG_IDS = Object.keys(FLAGS);
 export const DEFAULT_FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
@@ -87,7 +89,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 36;
+export const RULES_VERSION = 39;   // 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -109,7 +111,11 @@ export const RULES = Object.freeze({
   teamSize: 4,         // motherships a team by default (Phex: doubled); the setup picks 2 to 100
   minTeam: 2, maxTeam: 100,
   fleets: 5,
-  cap: 20,             // ships a fleet holds
+  cap: 20,             // ships a fleet holds, times size: 40 Darts, 20 Lances, 10 Wards
+  // how many ships of a type stand for one Lance's place, each that much weaker, so every full fleet is worth the same (Phex, 2026-12-27: "one
+  // [Ward] is way larger, so you got technically less, basically setting the numbers of the darts higher and reducing the hit points based on
+  // it", 2026-12-29: "fleet changes and math should go live next release"). The reserve counts places: one fills two Darts, a Ward takes two
+  size: Object.freeze({ dart: 2, lance: 1, ward: 0.5 }),
   reserve: 100,        // ships in the mothership at the start: the fleets fill twice
   engageR: 110,        // hostile fleets this close start a battle
   battleR: 170,        // a fleet this close to a battle joins it
@@ -125,7 +131,7 @@ export const RULES = Object.freeze({
   teleportDelay: 3,    // a teleport charges this long before it happens (tap it to abort)
   replenishS: 120, replenishN: 40,
   hull: 1000, guns: 10, // the mothership's own guns, in ships' attack
-  dockRefill: 4,       // ships a second a docked fleet takes from the reserve
+  dockRefill: 4,       // places a second a docked fleet takes from the reserve
   shieldS: 45, shieldCd: 60, breakerCd: 75,
   fortifyS: 30, fortify: 0.5,   // damage taken by your fleets; one charge at the start, more from the map
   skillMax: 3,         // charges of fortify / double you can hold
@@ -186,19 +192,7 @@ export function counter(a, b) {
   return 1;
 }
 
-export function rng(seed = 1) {
-  let a = seed >>> 0;
-  const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  next.save = () => a;
-  next.load = (v) => { a = v >>> 0; };
-  return next;
-}
+export const rng = seeded; // .save() and .load() are in g.save and g.load
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -272,8 +266,20 @@ export function createGame(opts = {}) {
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
     play, players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
+  // g.size[type]: how many ships of it stand for one Lance, each that much weaker (RULES.size; the battle simulator can set all to 1).
+  // g.capOf(type): a full fleet's ships. g.worth(f): what is left of f in Lances, so a full fleet of any type is worth RULES.cap: whatever
+  // compares or adds up fleets of different types goes by that, never by ships
+  g.size = { ...RULES.size };
+  g.capOf = (type) => RULES.cap * g.size[type];
+  g.worth = (f) => f.ships / g.size[f.type];
   let nextId = 1;
-  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
+  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); if (chill) for (const [pid, n] of xpOf(e)) gain(pid, n); };
+  // your ship's level (levels.js): points for what you do in Chill, kept with your seat
+  function gain(pid, n) {
+    const p = g.players[pid]; if (!p || p.away || p.merc || !(n > 0)) return;
+    const was = levelAt(p.xp); p.xp = Math.min(XP_MAX, p.xp + n);
+    const lv = levelAt(p.xp); if (lv > was) ev({ type: 'level', pid, team: p.team, lv, x: p.x, y: p.y });
+  }
 
   // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
   const kinds = Object.keys(BONUS_KINDS);
@@ -390,7 +396,7 @@ export function createGame(opts = {}) {
   g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
-      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0,
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -401,11 +407,12 @@ export function createGame(opts = {}) {
     for (let f = 0; f < RULES.fleets; f++) {
       const fl = {
         id: nextId++, owner: i, idx: f, type: (p.types ?? DEFAULT_TYPES)[f], flag: (p.flags ?? DEFAULT_FLAGS)[f],
-        mod: null, modUntil: 0, jamUntil: 0, ships: RULES.cap,
+        mod: null, modUntil: 0, jamUntil: 0, ships: 0,
         x: pl.x, y: pl.y, hx: 1, hy: 0, state: 'home', order: null, path: null, repath: 0,
-        battle: null, start: RULES.cap, dmg: 0, fx: 0, boostUntil: 0, boostReady: 0,
+        battle: null, start: 0, dmg: 0, did: [0, 0, 0], fx: 0, boostUntil: 0, boostReady: 0,
         retreat: 0, overUntil: 0, beaten: null, fill: 0, mon: null, monLost: 0,
       };
+      fl.ships = fl.start = g.capOf(fl.type);
       pl.fleets.push(fl);
       g.fleets.push(fl);
     }
@@ -516,7 +523,7 @@ export function createGame(opts = {}) {
     if (!chill || !p) return no('not a chill seat');
     p.away = false; p.merc = null; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
@@ -546,6 +553,11 @@ export function createGame(opts = {}) {
     if (!g.war || !Array.isArray(counts) || counts.length !== 4) return no('not in a galaxy');
     g.mineBoost = counts.map((n) => prizeBoost(n));
     return yes({});
+  };
+  // the server, when a person found a system for their team (not a phone's command): points for their level
+  g.earn = (pid, what) => {
+    if (!chill || !P(pid) || what !== 'found') return no('?');
+    gain(pid, XP.found); return yes({});
   };
   g.unseat = (pid) => {
     const p = P(pid);
@@ -749,7 +761,7 @@ export function createGame(opts = {}) {
       // chill: a fleet sent to mine with a full hold, or a load of another kind, docks at home first and then
       // goes (Phex: "when sending to mine, dont fly there with fully loaded fleets")
       const dep = target.kind === 'deposit' && f.cargo > 0 && f.state !== 'home' ? g.eco?.dep(target.id) : null;
-      const unloadFirst = !!dep && (f.cargoKind !== dep.kind || f.cargo >= f.ships * (g.eco?.hold(f) ?? Infinity) - 1e-6);
+      const unloadFirst = !!dep && (f.cargoKind !== dep.kind || f.cargo >= g.worth(f) * (g.eco?.hold(f) ?? Infinity) - 1e-6);
       f.order = unloadFirst ? { kind: 'home', then: { ...target } } : { ...target };
       f.state = 'move';
       f.path = null; f.repath = 0;
@@ -814,6 +826,10 @@ export function createGame(opts = {}) {
     if (!f || f.owner !== pid) return no('no fleet');
     if (!TYPES[type]) return no('no such type');
     if (f.state !== 'home' || f.battle) return no('only at home');
+    // as much as it was worth, in whole ships; what is over goes to the reserve
+    const n = Math.floor(g.worth(f) * g.size[type]), turn = g.size[type] / g.size[f.type];
+    P(pid).reserve += g.worth(f) - n / g.size[type];
+    f.dmg *= TYPES[type].hp / TYPES[f.type].hp / turn; f.monLost = Math.floor((f.monLost ?? 0) * turn); f.ships = f.start = n; f.fill = 0;
     f.type = type;
     return yes();
   };
@@ -1024,11 +1040,7 @@ export function createGame(opts = {}) {
   // that spot. Both only for the battle simulator (games/sim/): a game with people in it never has them.
   g.testHull = {};
   g.latecomer = (p, at) => { const q = addPlayer(p, g.players.length, at); for (const f of q.fleets) fleetById.set(f.id, f); return q; };
-  // g.size[type]: how many ships of it stand for one, each that much weaker, so a full fleet is worth the same (the battle simulator's
-  // "By size", docs/lms/battles.md). Set only there; in a game all are 1, nothing changes and it is not saved.
-  g.size = { dart: 1, lance: 1, ward: 1 };
-  g.capOf = (type) => RULES.cap * g.size[type];
-  const full = (u) => u.ships / g.size[u.type];
+  const full = g.worth;
 
   // ---------- battles ----------
   function newBattle(x, y, ms = null) {
@@ -1042,7 +1054,7 @@ export function createGame(opts = {}) {
     f.battle = b.id;
     if (f.state !== 'home') f.state = 'battle';
     f.mon = null;
-    f.start = f.ships; f.dmg = 0; f.fx = 0; f.path = null;
+    f.start = f.ships; f.dmg = 0; f.fx = 0; f.path = null; f.did = [0, 0, 0];
     const p = P(f.owner);
     if (p.double?.next) { p.double.battles.add(b.id); p.double.next = false; }
   }
@@ -1120,7 +1132,8 @@ export function createGame(opts = {}) {
     }
   }
 
-  function award(pid, ships, value, b, x, y) {
+  // ships: how many; worth: how many places of a fleet they were (RULES.size)
+  function award(pid, ships, worth, value, b, x, y) {
     const p = P(pid);
     let mult = 1;
     if (p.double?.battles.has(b.id)) mult *= 2;
@@ -1129,9 +1142,9 @@ export function createGame(opts = {}) {
       if (p.lastStand === 'using' && b.lastStand.has(pid)) mult *= 2;
       else mult = 0;
     }
-    const pts = ships * value * mult;
+    const pts = worth * value * mult;
     p.points += pts; p.kills += ships;
-    ev({ type: 'kill', pid, team: p.team, ships, pts, x, y, mult });
+    ev({ type: 'kill', pid, team: p.team, ships, worth, pts, x, y, mult });
   }
 
   const bonusGrid = createGrid();
@@ -1141,63 +1154,72 @@ export function createGame(opts = {}) {
     const ms = b.ms != null ? P(b.ms) : b.msEnd != null ? P(b.msEnd) : null;
     const msAlive = ms && !ms.defeated;
     const half = ms?.tpTo && rm ? 0.5 : 1;   // the rift: on its way, it is half at each end
-    // who hits whom
-    const hits = [];
-    // (the answer is the same for a whole team and type, and nobody loses ships before all have picked: looked up once each, or a
-    // battle of 1,200 fleets asks 1,200 x 1,200 times a step)
-    const foesOf = new Map(), picks = new Map(), seconds = new Map(), most = (list) => list.reduce((a, c) => (full(c) > full(a) ? c : a));   // the first of the biggest
-    const foes = (owner) => { const k = P(owner).team; let q = foesOf.get(k); if (!q) foesOf.set(k, q = units.filter((u) => hostile(u.owner, owner))); return q; };
-    const search = (owner, type) => {
-      const all = foes(owner);
-      if (!all.length) return msAlive && hostile(ms.id, owner) ? ms : null;
-      if (type) { const good = all.filter((u) => TYPES[type].beats === u.type); if (good.length) return most(good); }
-      return most(all);
+    // Who hits whom: a side's fire goes to all enemy fleets at once, split by the hit points they have left (Phex, 2026-12-28: "how about each one
+    // targets related to hitpoints left split among all types?", "4k hitpoints [Darts], 4k hitpoints lances and 2k hitpoints wards they get hit
+    // 40% 40% 20%"). Until rules 37 a type shot at the biggest fleet of the type it beats, so in a big battle all Darts were gone early.
+    // Nobody loses ships before all have shot. The sums are made once a side, so 1,200 fleets are 1,200 steps, not 1,200 x 1,200
+    const hpOf = (t) => TYPES[t.type].hp / g.size[t.type] * (g.testHull[t.owner] ?? 1), K = TYPE_IDS.length;
+    const life = new Map(), soft = new Map();   // hit points left; how much of a hit gets through
+    for (const t of units) {
+      life.set(t, Math.max(0, t.ships * hpOf(t) - t.dmg));
+      soft.set(t, effectNow(t, g.T).def * (g.T < P(t.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1));
+    }
+    const sides = new Map();   // team -> { owner: one of it, foes, all: their hit points, of: [per type], soft: [per type, the mean], fire: [per type], guns: who shot }
+    const side = (owner) => {
+      const k = P(owner).team; let q = sides.get(k); if (q) return q;
+      const foes = units.filter((u) => hostile(u.owner, owner)), of = Array(K).fill(0), through = Array(K).fill(0); let all = 0;
+      for (const t of foes) { const i = TYPE_IDS.indexOf(t.type), n = life.get(t); all += n; of[i] += n; through[i] += n * soft.get(t); }
+      sides.set(k, q = { owner, foes, all, of, soft: through.map((n, i) => (of[i] > 0 ? n / of[i] : 0)), fire: Array(K).fill(0), guns: [] }); return q;
     };
-    const pick = (owner, type) => { const k = `${P(owner).team} ${type}`; let q = picks.get(k); if (q === undefined) picks.set(k, q = search(owner, type)); return q; };
-    const second = (owner, t) => { const k = `${P(owner).team} ${t.id}`; let q = seconds.get(k); if (q === undefined) { const rest = foes(owner).filter((o) => o !== t); seconds.set(k, q = rest.length ? most(rest) : null); } return q; };
+    const shoot = (q, from, did, d, counter) => {
+      q.guns.push({ from, did });
+      for (let i = 0; i < K; i++) { if (!(q.of[i] > 0)) continue; const n = d * counter(TYPE_IDS[i]); q.fire[i] += n; did[i] += n * q.of[i] / q.all * q.soft[i]; }
+    };
+    const most = (list) => list.reduce((a, c) => (full(c) > full(a) ? c : a));   // the first of the biggest
+    const jams = [], hull = [];
     for (const u of units) {
       u.fx += dt;
       if (u.retreat > 0) continue;
-      const t = pick(u.owner, u.type);
-      if (!t) continue;
-      const fx = effectNow(u, g.T);
-      const over = g.T < u.overUntil ? 1.5 : 1;
+      const q = side(u.owner), fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
       const d = full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner);
-      hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
-      // Burster: a share splashes onto a second enemy fleet
-      if (!t.fleets && hasFlag(u, 'burst', g.T)) {
-        const other = second(u.owner, t);
-        if (other) hits.push({ from: u, to: other, d: d * RULES.burst * hitCounter(u, other.type, fx, g.T), splash: true });
+      if (!q.foes.length) { if (msAlive && hostile(ms.id, u.owner)) hull.push([u.owner, d * hitCounter(u, ms.type, fx, g.T)]); continue; }   // nobody left before it: the mothership
+      if (!(q.all > 0)) continue;
+      // Burster: against two or more fleets a share splashes on
+      const more = q.foes.length > 1 && hasFlag(u, 'burst', g.T) ? 1 + RULES.burst : 1;
+      shoot(q, u, u.did, d * more, (type) => hitCounter(u, type, fx, g.T));
+      // Jammer: the fleet it aims at, the biggest of the type it beats, has no effect for a moment
+      if (hasFlag(u, 'jam', g.T)) { const k = `aim ${u.type}`; q[k] ??= most(q.foes.some((t) => TYPES[u.type].beats === t.type) ? q.foes.filter((t) => TYPES[u.type].beats === t.type) : q.foes); jams.push(q[k]); }
+    }
+    if (msAlive) { const q = side(ms.id); if (q.foes.length && q.all > 0) shoot(q, ms, (ms.did ??= [0, 0, 0]), RULES.guns * RULES.dps * dt * testDmg(ms.id) * half, () => 1); }
+    for (const t of jams) t.jamUntil = g.T + RULES.jamS;
+    for (const [owner, d] of hull) {
+      const p = ms;
+      if (p.defeated) break;
+      p.hull -= d * half;
+      if (p.hull <= 0) {
+        p.hull = 0; p.defeated = true; p.lastStand = 'armed'; p.shieldOn = false;
+        if (p.tpTo) { const t = p.tpTo; p.tpTo = null; leaveEnd(p, false); ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why: 'beaten' }); }
+        P(owner).points += RULES.msKill;
+        ev({ type: 'msDown', pid: p.id, by: owner, x: p.x, y: p.y, team: p.team, pts: RULES.msKill });
+        if (P(owner).team !== p.team) g.war?.down(p, P(owner).team);
       }
     }
-    if (msAlive) {
-      const t = pick(ms.id, null);
-      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt * testDmg(ms.id) * half });
-    }
-    for (const h of hits) {
-      const owner = h.from.owner ?? h.from.id;
-      if (h.to.fleets) {   // the mothership's hull
-        const p = h.to;
-        if (p.defeated) continue;
-        p.hull -= h.d * half;
-        if (p.hull <= 0 && !p.defeated) {
-          p.hull = 0; p.defeated = true; p.lastStand = 'armed'; p.shieldOn = false;
-          if (p.tpTo) { const t = p.tpTo; p.tpTo = null; leaveEnd(p, false); ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why: 'beaten' }); }
-          P(owner).points += RULES.msKill;
-          ev({ type: 'msDown', pid: p.id, by: owner, x: p.x, y: p.y, team: p.team, pts: RULES.msKill });
-          if (P(owner).team !== p.team) g.war?.down(p, P(owner).team);
-        }
-        continue;
+    const under = new Map();   // team -> who shoots at it
+    for (const t of units) {
+      const i = TYPE_IDS.indexOf(t.type), tp = P(t.owner), hp = hpOf(t);
+      let at = under.get(tp.team); if (!at) under.set(tp.team, at = [...sides.values()].filter((q) => q.guns.length && hostile(t.owner, q.owner)));
+      if (!at.length) continue;
+      for (const q of at) t.dmg += q.fire[i] * life.get(t) / q.all * soft.get(t);
+      let killed = 0; const by = new Map();
+      while (t.dmg >= hp && t.ships > 0) {
+        t.dmg -= hp; t.ships--; killed++;
+        // everybody hit it: the ship counts for who has done the most to its type that has not counted yet, so over a battle each gets their share
+        let best = null; for (const q of at) for (const s of q.guns) if (!best || s.did[i] > best.did[i]) best = s;
+        best.did[i] -= hp; const owner = best.from.owner ?? best.from.id; by.set(owner, (by.get(owner) ?? 0) + 1); g.onKill?.(best.from, 1);   // onKill: the simulator's, who beat how many
       }
-      const t = h.to, tp = P(t.owner);
-      const def = effectNow(t, g.T).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1);
-      if (h.from.fleets == null && hasFlag(h.from, 'jam', g.T)) t.jamUntil = g.T + RULES.jamS;   // Jammer: no effect for a moment
-      t.dmg += h.d * def;
-      const hp = TYPES[t.type].hp / g.size[t.type] * (g.testHull[t.owner] ?? 1);
-      let killed = 0;
-      while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
-      if (killed) { award(owner, killed, TYPES[t.type].value / g.size[t.type], b, t.x, t.y); g.onKill?.(h.from, killed); }   // onKill: the simulator's, who beat how many
-      if (killed && P(owner).team !== tp.team) g.war?.lost(tp, killed);
+      if (!killed) continue;
+      for (const [owner, n] of by) award(owner, n, n / g.size[t.type], TYPES[t.type].value, b, t.x, t.y);
+      if ([...by.keys()].some((o) => P(o).team !== tp.team)) g.war?.lost(tp, killed / g.size[t.type]);
     }
     // beaten fleets go home with what is left: nothing, with defeatAt at 0, and they fill up from the reserve there
     for (const u of units) {
@@ -1366,7 +1388,7 @@ export function createGame(opts = {}) {
         u.fx += dt;
         if (u.retreat > 0) continue;
         const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
-        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1) * testDmg(u.owner);
+        hit += full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1) * testDmg(u.owner);
         m.by = u.owner;
       }
       if (m.kin.length) {
@@ -1410,12 +1432,12 @@ export function createGame(opts = {}) {
         continue;
       }
       // it hits back: the biggest fleet first, a share on the rest
-      const big = units.reduce((a, c) => (c.ships > a.ships ? c : a));
+      const big = units.reduce((a, c) => (full(c) > full(a) ? c : a));
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
         u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
-        const hp = TYPES[u.type].hp;
+        const hp = TYPES[u.type].hp / g.size[u.type];
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (defeatAt): home, whole again there. With none left it is out of reach on its way, as in the Rift (rift.js hurt)
         if (u.ships <= Math.floor(u.start * RULES.defeatAt)) { ev({ type: 'monsterBeat', fid: u.id, pid: u.owner, mid: m.id, x: u.x, y: u.y }); leaveMonster(u); }
@@ -1436,9 +1458,10 @@ export function createGame(opts = {}) {
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
       // docked fleets fill up from the reserve
       for (const f of p.fleets) {
-        if (f.state !== 'home' || f.battle || f.ships >= RULES.cap || p.reserve <= 0) { f.fill = 0; continue; }
+        const cap = g.capOf(f.type), cost = 1 / g.size[f.type];   // places of the reserve one ship takes
+        if (f.state !== 'home' || f.battle || f.ships >= cap || p.reserve < cost) { f.fill = 0; continue; }
         f.fill = (f.fill ?? 0) + RULES.dockRefill * dt;
-        while (f.fill >= 1 && f.ships < RULES.cap && p.reserve > 0) { f.fill--; f.ships++; p.reserve--; }
+        while (f.fill >= cost && f.ships < cap && p.reserve >= cost) { f.fill -= cost; f.ships++; p.reserve -= cost; }
       }
     }
     for (const b of g.bonuses) {
@@ -1502,10 +1525,10 @@ export function createGame(opts = {}) {
 
   // ---------- the whole game as plain data (JSON-safe), and back ----------
   // Not in it: the rocks and rings (the seed gives the same ones) and g.events.
-  const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
+  const copyFleet = (f) => ({ ...f, did: [...(f.did ?? [0, 0, 0])], order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
-    players: g.players.map(({ fleets, double, tpTo, comeback, ...p }) => ({ ...p, ...(comeback && { comeback: comeback.map((c) => [...c]) }), tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
+    players: g.players.map(({ fleets, double, tpTo, comeback, did, ...p }) => ({ ...p, ...(did && { did: [...did] }), ...(comeback && { comeback: comeback.map((c) => [...c]) }), tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
@@ -1525,7 +1548,7 @@ export function createGame(opts = {}) {
     g.helps = s.helps.map((h) => ({ ...h }));
     while (g.players.length < s.players.length) addPlayer({ team: s.players[g.players.length].team }, g.players.length, { x: 0, y: 0 });   // a chill world that grew
     nextId = s.nextId;   // the ids those fleets took come from the save below
-    s.players.forEach((p, i) => Object.assign(g.players[i], p, { tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
+    s.players.forEach((p, i) => Object.assign(g.players[i], p, { did: p.did ? [...p.did] : undefined, tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));

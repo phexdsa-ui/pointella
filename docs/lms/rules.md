@@ -28,7 +28,14 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: one mothership and **5 fleets**, sent by hand. A sidebar
   controls many fleets. Start with ships to fill the fleets twice; more
   arrive every few minutes.
-- **choice**: 20 ships a fleet, 100 in reserve, +40 every 2 min.
+- **Fleets by size** (rules 38, `RULES.size`): **40 Darts, 20 Lances or 10 Wards**. **Phex**, 2026-12-27: "some ratio between [Wards],
+  lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically less, basically setting the numbers of the
+  darts higher and reducing the hit points based on it"; 2026-12-29: "fleet changes and math should go live next release". A Dart has half the hit points and
+  attack of its place, a Ward twice, so a full fleet of any type is worth what it was: it hits monsters and pirates as hard, carries as much, brings
+  as many points. In code `g.worth(f)`, its ships counted in Lances: whatever compares or adds up fleets goes by that, not by ships.
+- **choice**: 100 places in reserve, +40 every 2 min. A Lance takes one place, two Darts share one, a Ward takes two. Darts changed to
+  Wards at home stay worth the same; what does not make a whole ship goes to the reserve.
+- **Drawn** (choice): a Ward 1.5 times as long, a Dart two thirds, on the map as in the 3D fight; 40 Darts stand closer, so a fleet is as wide as before.
 - **Phex**: the mothership **teleports once at the start**, then recharges.
   **choice**: 90 s recharge; no teleport while under attack.
 - **Phex**: fleets can attack motherships. A **defeated fleet loses 50%**
@@ -50,6 +57,12 @@ while building, open to change; Phex has not confirmed these).
 
 - **Phex**: 3 ship types in constellations with animated effects, each
   strong and weak against another.
+- **Who is shot at** (rules 38): all enemy fleets in the battle, split by the **hit points they have left**. **Phex**, 2026-12-28: "each one targets
+  related to hitpoints left split among all types", "if there are 4k hitpoints [Darts], 4k hitpoints lances and 2k hitpoints wards they get hit
+  40% 40% 20%". Before, a type shot at the biggest fleet of the type it beats, so in big battles the Darts were gone early. What beats what is
+  as before; a mothership's guns split their fire the same way, and a mothership is hit only when no enemy fleet is left before it.
+- **Whose ship it was** (choice): everybody hits everybody, so each ship lost counts for the fleet that has done the most damage to its
+  type and not been given a ship for it yet. Over a battle everybody gets the share they did. A monster still goes for the biggest fleet, by worth.
 - **choice**, the counter triangle: **Darts beat Lances, Lances beat
   Wards, Wards beat Darts** (×1.5 against, ×0.67 when beaten).
 
@@ -58,6 +71,10 @@ while building, open to change; Phex has not confirmed these).
 | Darts | fast | Swarm: every 4 s they dodge half the hits |
 | Lances | middle | Charge: a volley that hits 2.4× |
 | Wards | slow, tough | Pulse: the shield ring takes 60% less |
+
+Attack and hit points of a Lance's place (two Darts, one Lance, half a Ward): Darts 1.2 and 4, Lances 1.6 and 4, Wards 0.7 and 8. Darts had 1 and 3
+until rules 39. Then **Phex** (2026-12-29, on Darts alone losing clearest to a mix): "look into the darts", and picked 1.2 and 4
+([pooled-battles.md](pooled-battles.md), "Stronger Darts").
 
 - **Phex**: every fleet flies under a **flagship** = its weapon modifier,
   picked in a setup phase; more modifiers can be picked up on the map.
@@ -68,8 +85,8 @@ while building, open to change; Phex has not confirmed these).
 | ⇄ Shifter | While its effect is on, it beats the type that beats it |
 | ➹ Piercer | No weak side: full damage even against its counter |
 | ⬣ Bulwark | Takes 25% less damage, flies 15% slower |
-| ≋ Jammer | Fleets it hits lose their effect for a moment |
-| ✺ Burster | Part of its damage splashes onto a second enemy fleet |
+| ≋ Jammer | The fleet it aims at (the biggest of the type it beats) loses its effect for a moment |
+| ✺ Burster | Against two or more fleets part of its damage splashes on: so much more in all |
 
 - **choice**: lilac modifier orbs give a second flagship modifier for 90 s.
 
@@ -181,22 +198,17 @@ while building, open to change; Phex has not confirmed these).
 
 ## Controls and screens
 
-- **HUD, from Phex's sketch** (landscape): the minimap sits in the **top right
-  corner**, with ⌂ ⚡ All round its lower left. The fleets run down the
-  **right edge** under it, the skills sit to the right next to them, and the
-  chat line takes **2/5** of the width at the bottom left. The camera discs
-  are on the left. **choice**: the sides keep 8 px and no safe-area inset, so
-  the fleets reach the edge.
-- On an upright phone the camera discs stay in **one column**. They go to
-  two columns only while the chat is open, to stay off it (Phex: "any
-  reason why the buttons are in 2 columns in portrait?").
+- **HUD**: every side has its job, with the places, Galaxy and Station at the bottom right, what you do at the lower left and
+  the fleets down the right edge ([hud.md](hud.md#every-side-has-its-job)). From Phex's first sketch stay the minimap in the **top right
+  corner**, the fleets on the **right edge** under it and the chat line at the bottom left, **2/5** of the width on its side at most.
+- On an upright phone what you do stays in **one column** (Phex: "any reason why the buttons are in 2 columns in portrait?").
 - 👤 is now an **avatar frame** in the top left corner (Phex: "the profile
   button becomes an avatar frame. picture to upload. name be shown ...
   rounded a bit so the full screen button and the help button can be
   attached like on the other side at the minimap"; Phex picked A, the
   rounded tile, from [the mock](https://claude.ai/artifact/8aooSzELL93eVGjxgngpKC)).
   A rounded tile the minimap's size, level with it, your name on a pill
-  across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
+  across its foot, Menu and ⛶ right beside it. Tap it for your
   card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
   shows a dotted outline. A long name is cut short with … so it stays clear of ?.
   **No card since** (Phex sent the old card's screenshot; "no big card panels over a scene"): a tap on
@@ -206,24 +218,17 @@ while building, open to change; Phex has not confirmed these).
   under the frame step aside (**choice**).
   **Redesigned** (Phex: "the name bar looks dumb and by pressing it the other 2 disappear - like the menu
   where you can quit. needs a redesign"): your name now lies inside the frame's foot on a dark fade, in the
-  middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters). A tap
-  on the frame turns it into a field in the same place, and your discs (photo, picture, no picture, share,
-  tester, Wing, mercs) stand in a column under the frame where the camera discs were, a second column when
-  the first reaches the chat line. ⛶ and ? stay, and ? folds your discs and opens the menu (**choices**:
-  the look, the column, the order). Share uses the phone's share sheet, or copies the link (the
+  middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters).
+  **Since 2026-12-29** a tap on the frame opens one window for all about you, name, picture and the rest
+  ([hud.md](hud.md#your-own-window)). Share uses the phone's share sheet, or copies the link (the
   link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
   game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
   192 px square kept on this phone only (**choice**). It can also be your commander, dressed in the Hangar:
   the shirt disc ([../gear.md](../gear.md)).
-- The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
-  on the bottom? portrait make it full width. landscape its also looking
-  strange"): on an upright phone full width in the chat line's row, the
-  HUD above makes room (on short phones, under 700 px, it is lower: **choice**);
-  on its side in the bottom left corner, where the shut chat is.
-- **Shut and open are one box** (Phex: "it should be the same element in two different states"): shut, it
-  shows the last two lines ("maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed");
-  open, it grows up from the same place, as wide, and may lie over the camera discs and what else is above.
+- The **chat** shut is a line at the bottom left that shows the last two lines (Phex: "maybe always show 2 lines in
+  collapsed. either last 2 or 1 + actual typed"). **Since 2026-12-29** it opens as a panel from the left edge, with its
+  channels down the side ([hud.md](hud.md#the-chat)); before that it grew up from the line's own place.
 - A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
   clicks / touches elsewhere"); the touch still does its own job there.
 - **A text not sent yet** stays when the chat closes: the text field with Send and the newest chat line
@@ -232,7 +237,6 @@ while building, open to change; Phex has not confirmed these).
   back to the one line bar.
 - **Typing on its side**: the keyboard leaves a strip, and the whole chat fills it, over the rest of the HUD,
   its text field just above the keyboard (Phex: "the open chat window can overlay things and be larger").
-  The open chat is also taller on its side now (up to 60% of the height, 360 px).
 - 🛰 flies the camera to your mothership with no "Your mothership" pop-up (Phex: "useless").
 - Fleet discs (Phex, 2026-12-20): "default: all selected / single tap on fleet: select or unselect /
   double tap: select this fleet only / long tap: focus view on fleet. show menu / single or double tap
@@ -243,13 +247,22 @@ while building, open to change; Phex has not confirmed these).
   "double tap on an already selected fleet (side bar) should toggle to select all"); with all selected it
   picks that fleet only, so double taps go back and forth. **choice**: in a part group (say 2 of 5) a double
   tap on one of its fleets selects all too. Your own mothership wins a tap over your own fleets.
-- **Sending is a quick double tap** (Phex: "sending fleets needs to become a quick double tap with
-  visual pointella style feedback after the first tap"). With fleets picked, the first tap on the map
-  only aims: a ring of dots closes in on the spot (coral on an enemy, a monster or a pirate, amber on a
-  deposit, mint on your mothership, blue elsewhere) and dots run to it from each picked fleet. A second
-  tap on the same spot or the same target within 0.7 s sends; a tap elsewhere moves the aim; with no
-  second tap the ring fades. The window (0.7 s) and reach (48 px) are **choices**. The ring's 🎯 and
-  the sidebar still send in one tap.
+- <a id="sending"></a>**Sending: tap, and a ring opens there** (Phex, 2026-12-29: "can we open a circle with teleport button (not executing but
+  show the place in form of a transparent station and let the player adjust it and confirm) and a move button (default action at
+  top). 2nd tap on the blue circle triggers the default"; [mock-up](../mocks/lms/move-ring.jpg)). With fleets picked, the first
+  tap on the map aims: a ring of dots closes in on the spot and stays (coral on an enemy, a monster or a pirate, amber on a deposit,
+  mint on your mothership, blue elsewhere), dots run to it from each picked fleet, and three discs stand round it
+  (`games/lms/aim-ring.js`):
+  - **On top, lit, what the fleets do there**: Move, or Attack, Join (a fight), Mine, Home, Fetch, Go through (a portal), Fly there (a teammate) (**choice**).
+    A second tap on the circle or on the same target does it, soon or late, so a quick double tap still sends (Phex, before: "sending
+    fleets needs to become a quick double tap with visual pointella style feedback after the first tap"). Its reach is 48 px (**choice**).
+  - **Teleport**: puts the see-through station there (below).
+  - **Close**. A tap elsewhere moves the aim; with no fleet picked any more, or the spot off the screen, the ring goes (**choice**).
+  - In Rift Breach one tap still acts at once ([rift-breach.md](rift-breach.md)). The fleet ring's Send and the sidebar still send in one tap.
+- **Teleport shows the place first.** From that ring, or from Teleport on the left (then it stands in the middle of what you see),
+  a see-through station stands on the map with its cost. Drag it, or tap where it should go; a drag beside it moves the map.
+  On rocks it slips to the nearest free spot. **Teleport** under it confirms, **Cancel** or a second tap on the Teleport button puts
+  it away. Too little energy: the cost is crossed out and Teleport is off. Picked fleets come along. Rift Breach keeps its tap and hold.
 - Tap a fleet: a Pointella ring (✓ group, 🎯 send, ⌂ home, ⤺ retreat,
   ⚡, type, ✕). The type disc shows the fleet's type, and a tap opens an
   outer ring with the three types.
@@ -257,7 +270,7 @@ while building, open to change; Phex has not confirmed these).
   there. It shows teammates as dots, enemy teams as solid shapes, your own
   fights, and monsters near you (Phex picked B). Full screen in the browser;
   Android bars hidden in the app.
-- **Chat**, one line at the bottom left; open, it stays in that corner. Phex:
+- **Chat**, one line at the bottom left; open, a panel from the left edge. Phex:
   "event chat is meant to be match chat", "no events there. just human
   chat".
   - **Team**: your team's talk plus what happens to your team (Phex picked

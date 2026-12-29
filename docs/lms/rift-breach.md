@@ -193,7 +193,7 @@ is not quoted is a **choice**.
   impossible. (a) it claims all the time too close to rocks. (b) it needs a
   preview when hold. (c) it needs an autoarrange teleport when just pressing
   at the center or when clicking from zoomed out view". As built
-  (`g.tpSpot` in `rules.js`, `teleportAt` in `ui.js`, `drawTpPreview` in
+  (`g.tpSpot` in `rules.js`, `teleportAt` in `aim.js`, `drawTpPreview` in
   `view.js`): a tap goes to the spot itself when it is free, else to the
   free spot **nearest to the tap in the same anchor ring** (or HQ section),
   so rocks, a bonus ring or a teammate there no longer refuse it; a tap on
@@ -319,8 +319,7 @@ is not quoted is a **choice**.
   own goal.
 - **choice**, the HUD: the minimap becomes the **front strip**: the whole
   band in a wide rounded box at the top right (HQ, the anchor columns with
-  their levels, the enemy HQ, your view's box), with ⌂ and ⚡ All on the arc at its lower left
-  as now. Between the avatar and the strip, gauge rings for the clock,
+  their levels, the enemy HQ, your view's box), with Last ask beside it. Between the avatar and the strip, gauge rings for the clock,
   ships in reserve and anchors held. It gets
   a line in `HUD_PARTS` and goes through `tests/test-lms-hud.html`.
 - **choice**, new icons for [../icons.md](../icons.md) (drafts in the mock):
@@ -379,8 +378,8 @@ is not quoted is a **choice**.
   0.56 upright): the whole band with the HQ sections and each held anchor's
   ground in their colours, anchors as dots by level, teammates, enemies as
   triangles, your fleets and the view's box; a tap or drag looks there.
-  ⌂ ⚡ All sit in a row under its left end instead of on an arc. **choice**:
-  the sizes, the row. `tests/test-lms-hud.html` sweeps it at all eleven sizes.
+  Last ask stands beside it, upright under its left end. **choice**:
+  the sizes, the spot. `tests/test-lms-hud.html` sweeps it at all eleven sizes.
 
 ## How it is built
 

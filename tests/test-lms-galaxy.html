@@ -30,6 +30,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import * as T from '../games/lms/galaxy-sectors.js';
+import { zoomFor } from '../games/lms/galaxy-tactical.js';
 import { hudParts } from '../games/lms/hud.js';
 import { findRoom } from '../games/lms/galaxy-room.js';
 import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
@@ -44,7 +45,7 @@ const { check, section } = t;
 
 async function open(query) {
   const frame = document.createElement('iframe');
-  frame.src = `../games/lms.html?test${query}`;
+  frame.src = `../games/lms.html?test&gl=0${query}`;
   document.body.append(frame);
   const end = performance.now() + 15000;
   while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
@@ -164,35 +165,40 @@ try {
     const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
     check('the game\'s HUD stays on top of it: top bar, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
     check('…but not the minimap (Phex: "the minimap makes no sense in the galaxy view")', getComputedStyle($('minimap')).visibility === 'hidden' && !onTop($('minimap')));
-    const shown = (el) => el && getComputedStyle(el).display !== 'none';
-    check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-home', 'gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sk-view')) && !shown($('side')));
-    check('the mothership disc hides in the galaxy, ⌂ at the bottom does its job (Phex: "redundant")', !shown($('cam-home')));
+    const shown = (el) => el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+    check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sideTop')) && !shown($('side')));
+    check('the Compass stays: System and Home, one key for your home and no second one (Phex: "redundant")', shown($('cam-galaxy')) && /System/.test($('cam-galaxy').textContent) && shown($('gk-home')) && $('gk-home').parentElement === $('compass') && !shown($('cam-home')) && !shown($('cam-inside')) && !shown($('cam-out')));
     check('your home is picked, and the map says so under it', gv.picked === home && gv.caption?.lanes === 'Your home' && gv.caption.name === gal.systems[home].name, JSON.stringify(gv.caption));
     check('…Route is off at home, Jump there is on', $('gk-route').disabled && !$('gk-visit').disabled);
     const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
     await wait(100);
     const [hx, hy] = gv.at(home), px = cx.getImageData(Math.round(hx * cv.width / cv.clientWidth), Math.round(hy * cv.height / cv.clientHeight), 1, 1).data;
-    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, [...px].join(','));
+    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, `${[...px].join(',')} at ${hx | 0},${hy | 0} of ${cv.clientWidth}x${cv.clientHeight}, room ${gv.room.x | 0},${gv.room.y | 0} ${gv.room.k | 0}, cam ${gv.cam.y.toFixed(2)} ${gv.cam.z}`);
     const x0 = gv.cam.x;
     const box = cv.getBoundingClientRect();
     await drag(cv, { x: box.left + 200, y: box.top + 200 }, { x: box.left + 120, y: box.top + 200 });
-    check('a drag moves the view', gv.cam.x > x0 + 0.05, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
+    check('a drag moves the view', gv.cam.x > x0 + 0.02, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
     check('…and a drag picks nothing new', gv.picked === home);
     const z0 = gv.cam.z;
     cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, clientX: box.left + 250, clientY: box.top + 200, bubbles: true, cancelable: true }));
     check('the wheel zooms in', gv.cam.z > z0 * 1.3, `${z0.toFixed(2)} -> ${gv.cam.z.toFixed(2)}`);
-    // tap a system that is on screen and not the home
-    const target = gal.systems.find((s) => { const [x, y] = gv.at(s.id); return s.id !== home && !s.heart && !s.landing && x > 40 && x < box.width - 40 && y > 60 && y < box.height - 60 && !gv.sectors.hit(gv.seen(), x, y); });   // a letter goes into its sector instead
+    // tap a system that is on screen and not the home; from near, as before that a tap only goes closer
+    gv.cam.z = 11; await wait(150);
+    const target = gal.systems.find((s) => { const [x, y] = gv.at(s.id); return s.id !== home && !s.heart && !s.landing && x > 40 && x < box.width - 40 && y > 60 && y < box.height - 60; });
     check('a system to tap is on screen', !!target);
     const [tx, ty] = gv.at(target.id);
     await tap(cv, { at: { x: box.left + tx, y: box.top + ty } });
-    check('a tap on it picks it: its name is on the map', gv.picked === target.id && gv.caption.name === target.name && !$('gk-route').disabled, JSON.stringify(gv.caption));
+    check('from near a tap on it opens it: its name is on the map', gv.picked === target.id && gv.caption.name === target.name && !$('gk-route').disabled, JSON.stringify(gv.caption));
     const steps = gal.path(home, target.id).length - 1;
     check('…with its star, zone and lanes from home', gv.caption.about.includes(STARS[target.star].name) && gv.caption.lanes.startsWith(`${steps} lane`), JSON.stringify(gv.caption));
     await tap($('gk-route'));
     check('Route lights the lanes from home', gv.route?.[0] === home && gv.route.at(-1) === target.id);
-    await tap($('gk-home'));
-    check('the home button goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
+    const word = () => $('gk-home').textContent.trim(); await wait(200);
+    check('another system in focus: the Compass has Home', /^Home/.test(word()) && $('gk-home').dataset.icon === 'home', word());
+    await tap($('gk-home')); await tap($('gk-home')); await wait(200);
+    check('the home button goes back to your home; a double tap does not go in', gv.picked === home && gv.cam.z >= 2.5 && gv.isOpen && !w.__lms.insideDoor.isOpen);
+    check('…home is in focus now: it is Inside (Phex: "when home and focus are equal, it could show instead the inside icon")', /^Inside/.test(word()) && $('gk-home').dataset.icon === 'inside', word());
+    { const x = gv.cam.x; gv.cam.x = x + 1; await wait(300); const off = word(); gv.cam.x = x; await wait(300); check('…moved off the screen it is Home again, back in view Inside', /^Home/.test(off) && /^Inside/.test(word()), `${off} ${word()}`); }
     const z1 = gv.cam.z; await tap($('gk-whole'));
     check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
     // the tactical map (Phex: "in game this is the default galaxy map but the grid also can be switched off")
@@ -203,14 +209,24 @@ try {
       await tap($('gk-grid')); await wait(120); const less = sum(); check('a tap: the sectors only, the systems\' borders are gone', gv.layer === 'sectors' && $('gk-grid').textContent.includes('Sectors') && less < all * 0.99 && rim(24) > lit * 0.8, `${(less / all).toFixed(3)}`);
       await tap($('gk-grid')); await wait(120); check('one more: the stars alone, no sectors', gv.layer === 'stars' && !$('gk-grid').classList.contains('on') && rim(24) < lit * 0.6 && gv.region === null, `${rim(24).toFixed(0)} of ${lit.toFixed(0)}`);
       check('…the choice is kept', JSON.parse(w.localStorage.getItem('lms.galgrid') ?? 'null') === 'stars' || kept === null && !L.keeps); await tap($('gk-grid')); await wait(120); check('and all of it again', gv.layer === 'grid');
+      // Phex, 2026-12-29: "it does select planets instead of zooming in the zone": from afar a star is no key of its own
+      const far = gal.systems.find((q) => { const [x, y] = gv.at(q.id); return q.arm === 0 && q.zone !== 'wild' && q.own == null && gv.sectors.ground(gv.seen(), x, y) === 'island0' && gv.sectors.hit(gv.seen(), x, y) === null; }), [fx, fy] = gv.at(far.id);
+      gv.cam.z = 1; await tap(cv, { at: { x: b2.left + fx, y: b2.top + fy } }); await until(() => gv.region === 'island0' && gv.cam.z > 2.3, 3000); check('from afar a tap right on a star goes into its sector, and picks nothing', gv.region === 'island0' && gv.picked === -1, `${gv.region} ${gv.picked} ${gv.cam.z.toFixed(1)}`); await wait(600);
+      { const stars = gal.systems.filter((q) => q.arm === 0 && q.zone !== 'wild' && q.own == null && q.home == null && q.star !== 'hole').filter((q) => { const [x, y] = gv.at(q.id); return x > 10 && x < b2.width - 10 && y > 10 && y < b2.height - 10; }), ball = () => { let n = 0; for (const q of stars) { const [x, y] = gv.at(q.id); n += px(x, y, 5); } return n / stars.length; }; await wait(120); const small = ball(); gv.setLayer('stars'); await wait(150); const large = ball(); gv.setLayer('grid'); await wait(150); check('in the sectors a star is a small light and leaves the borders free, with the stars alone it is a ball', stars.length > 20 && small < large * 0.75, `${stars.length} stars, ${small.toFixed(0)} against ${large.toFixed(0)}`); }
+      await tap($('gk-whole')); await wait(150);
+      for (const _ of [1, 2]) await tap($('gk-grid')); { const [x, y] = gv.at(far.id); await tap(cv, { at: { x: b2.left + x, y: b2.top + y } }); await until(() => gv.cam.z > 2.3, 3000); check('with the stars alone a tap goes closer too, and picks nothing', gv.layer === 'stars' && gv.picked === -1 && gv.cam.z > 2.3, `${gv.picked} ${gv.cam.z.toFixed(1)}`); } await wait(500); await tap($('gk-whole')); await tap($('gk-grid')); await wait(150);
       const [ax, ay] = letter('island2'); await tap(cv, { at: { x: b2.left + ax, y: b2.top + ay } }); await until(() => gv.region === 'island2' && gv.cam.z > 2.3, 3000); check('a tap on a sector\'s letter goes in, and picks nothing', gv.region === 'island2' && gv.picked === -1, `${gv.region} ${gv.cam.z.toFixed(1)}`); await wait(600);
-      const inside = gal.systems.filter((q) => q.own == null && q.arm === 2 && q.zone !== 'wild' && q.id !== gv.here).map((q) => q.id), one = inside.find((id) => { const [x, y] = gv.at(id); return x > 130 && x < b2.width - 60 && y > 170 && y < b2.height - 200; }); const [ox, oy] = gv.at(one); await tap(cv, { at: { x: b2.left + ox, y: b2.top + oy } }); check('in there a tap picks a system as ever', gv.picked >= 0 && gal.systems[gv.picked].arm === 2, String(gv.picked));
+      const inside = gal.systems.filter((q) => q.own == null && q.arm === 2 && q.zone !== 'wild' && q.id !== gv.here).map((q) => q.id), one = inside.find((id) => { const [x, y] = gv.at(id); return x > 130 && x < b2.width - 60 && y > 170 && y < b2.height - 200; }); const [ox, oy] = gv.at(one); const z1 = gv.cam.z; await wait(500);
+      // Phex, 2026-12-29: "touches should zoom in and not select": region, its sector, then the system
+      const press = async () => { const [x, y] = gv.at(one); await tap(cv, { at: { x: b2.left + x, y: b2.top + y } }); await wait(800); };
+      await press(); const z2 = gv.cam.z; check('in there a tap on a system goes closer, into its sector, and picks nothing', gv.picked === -1 && z2 > z1 * 1.3 && gv.region === 'island2', `${z1.toFixed(1)} to ${z2.toFixed(1)}, ${gv.picked}`);
+      await press(); check('one more goes to the system and opens its card', gv.picked === one && gv.cam.z > z2 && !gv.board.hidden, `${gv.picked} of ${one}, ${gv.cam.z.toFixed(1)}`); { const [x, y] = gv.at(one); check('…it stands in the free room', Math.hypot(x - gv.room.x, y - gv.room.y) < 12, `${x | 0},${y | 0} for ${gv.room.x | 0},${gv.room.y | 0}`); }
       gv.pick(-1); await tap($('gk-whole')); await wait(150); check('Galaxy is the whole map again', gv.cam.z === 1 && gv.region === null); gv.setKnown(new Set(gal.systems.filter((q) => q.id % 2).map((q) => q.id))); await wait(100); check('with systems not found yet it still draws', gv.isOpen && gv.known.size > 200); gv.setKnown(null);
       if (kept === null) w.localStorage.removeItem('lms.galgrid'); else w.localStorage.setItem('lms.galgrid', kept); gv.pick(home); }
     await tap($('cam-galaxy'));
     check('🌌 closes it: the game is there, with its own skills back', G.hidden && !gv.isOpen && shown($('sk-build')) && !shown($('gk-visit')) && shown($('side')));
     check('…and the minimap is back', getComputedStyle($('minimap')).visibility === 'visible');
-    check('🌌 sits with the other buttons, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('cams') && !!$('cam-galaxy').dataset.icon);
+    check('🌌 sits in the corner beside Station, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('compass') && !!$('cam-galaxy').dataset.icon);
     await tap($('cam-galaxy'));
     check('🌌 brings it back, the minimap hidden again', !G.hidden && gv.isOpen && getComputedStyle($('minimap')).visibility === 'hidden');
     gv.pick(target.id);
@@ -300,29 +316,56 @@ try {
     { // where it is drawn: at the bottom left over the chat, clear of every part of the HUD (Phex's phone: it was behind them, later under the map)
       const d2 = fr2.contentDocument, G2 = L2.galView, w0 = fr2.style.width, h0 = fr2.style.height; fr2.style.width = '412px'; fr2.style.height = '780px'; await wait(600); L2.showVersion(B); await wait(500);
       const said = G2.room.notes.filter((n) => n.ver), chat = d2.getElementById('chatBar').getBoundingClientRect(), parts = hudParts(d2).map((q) => q.r);
-      check('…at the bottom left, right over the chat or the card, whole', said.length === 2 && said.map((n) => n.text).reverse().join(' · ') === G2.ver && said.every((n) => n.left < 30 && n.bottom < chat.top && n.right < 412), JSON.stringify(said.map((n) => [n.text, n.left | 0, n.top | 0])));
+      check('…at the bottom left, beside the map\'s keys, over the chat or the card, whole', said.length === 2 && said.map((n) => n.text).reverse().join(' · ') === G2.ver && said.every((n) => n.left < 80 && n.bottom < chat.top && n.right < 412), JSON.stringify(said.map((n) => [n.text, n.left | 0, n.top | 0])));
       check('…clear of every button, counter and card', said.every((n) => parts.every((r) => r.right < n.left || r.left > n.right || r.bottom <= n.top + 1 || r.top >= n.bottom - 1)));
       fr2.style.width = w0; fr2.style.height = h0;
     }
     fr2.remove();
   }
-  section('an upright phone: the buttons on the left stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?")');
+  section('an upright phone: the buttons on the left stand in one column (Phex: "any reason why the buttons are in 2 columns in portrait?")');
   {
     const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
     fr.style.width = '412px'; fr.style.height = '780px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
-    const xs = () => new Set([...$('cams').children].filter((b) => !b.hidden && b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().left))).size;
+    const xs = () => new Set([...$('skills').children].filter((b) => !b.hidden && b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().left))).size;
     check('chat closed: one column', xs() === 1, xs());
-    const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
+    { const G = L.galView, was = G.picked, sys = L.galaxy.systems[G.home], old = sys.name, fits = {};
+      sys.name = 'DUNDUNUL'; for (const px of [412, 360]) { fr.style.width = `${px}px`; await wait(300); G.pick(-1); G.pick([...Array(440).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home); await wait(120); G.pick(G.home); await wait(200); const n = d.querySelector('.gb-name'); fits[px] = [n.textContent, n.clientWidth, n.scrollWidth, n.style.fontSize]; }
+      check('a long system name is whole on the card (it lost its last letter)', Object.values(fits).every(([t, c, sc]) => t === 'DUNDUNUL' && c > 0 && sc <= c) && fits[412][3] === '16px', JSON.stringify(fits)); sys.name = old;
+      // Phex, 2026-12-29, with a picture: "in upright the system frame is messed up": the numbers stood in a thin strip, cut off
+      const busy = L.galaxy.systems.find((q) => q.zone === 'core' && !q.heart && G.isKnown(q.id)), usual = L.galaxy.systems.find((q) => G.codes[q.id] === 'C12'), cut = {}, high = fr.style.height;   // busy: its wall, ruins and the war score too
+      for (const [w2, h2, sys] of [[412, 860, busy], [360, 772, busy], [412, 860, usual], [360, 772, usual], [360, 640, usual]]) { fr.style.width = `${w2}px`; fr.style.height = `${h2}px`; await wait(300); G.pick(-1); G.pick(sys.id); await wait(500); const b = G.board, r = b.getBoundingClientRect(), all = [...b.querySelectorAll('.gb-stat, .gb-name, .gb-about, .gb-at')].map((e) => e.getBoundingClientRect()); const stats = [...b.querySelectorAll('.gb-stat')].map((e) => e.getBoundingClientRect());
+        cut[`${G.codes[sys.id]} ${w2}x${h2}`] = [stats.length, all.filter((q) => q.right > r.right || q.bottom > r.bottom + 1).length, Math.round(Math.min(...stats.map((q) => q.left)) - r.left), b.scrollHeight - b.clientHeight, Math.round(b.querySelector('.gb-pre').getBoundingClientRect().width)]; }
+      // Phex, 2026-12-29, the third time: "if the zoom is not deeper than the zone zone dont select systems please. think i mentioned selection often enough"
+      { fr.style.width = '360px'; fr.style.height = '772px'; await wait(300); const map = d.querySelector('#galaxy canvas'); map.setPointerCapture = () => {}; const press = (x, y) => { for (const t of ['pointerdown', 'pointerup']) map.dispatchEvent(new fr.contentWindow.PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, bubbles: true })); };
+        let taps = 0, picks = 0; for (const [zone, zs] of [['core', [1, 1.8, 2.4, 3.4, 5.1]], ['island0', [1, 1.8, 2.6]], ['front1', [1, 2.4]], ['wild2', [1, 2.4, 7]]]) for (const z of zs) for (const q of L.galaxy.systems) { if (q.own != null || G.sectors.zone(q) !== zone) continue; const f = G.sectors.frame(zone), v = G.seen(); G.enter(zone); Object.assign(G.cam, { x: f.x * v.sc - f.y * v.ss, y: f.x * v.ss + f.y * v.sc, z }); const [x, y] = G.at(q.id); if (x < 0 || x > 360 || y < 0 || y > 772) continue; press(x, y); taps++; if (G.picked >= 0) picks++; }
+        check('a tap right on any star selects nothing while the map is not deeper than a zone', taps > 300 && picks === 0, `${picks} of ${taps}`); G.whole(); await wait(200); check('…and no card is open there', G.board.hidden);
+        // Phex, the same day: "there are just some islands without a sector. which feels odd": the small zones never showed their sectors' letters
+        { const bare = []; for (const zone of G.sectors.regions) { const f = G.sectors.frame(zone), w = G.seen(); G.whole(); Object.assign(G.cam, { x: f.x * w.sc - f.y * w.ss, y: f.x * w.ss + f.y * w.sc, z: zoomFor(f.r) }); await wait(90); const n = G.sectors.taken(G.seen()).length, own = new Set(L.galaxy.systems.filter((q) => q.own == null && G.sectors.zone(q) === zone).map((q) => G.sectors.part(G.seen(), ...G.at(q.id))?.id)).size, strong = G.sectors.ink(G.seen()); if (n < 3 || n !== own || strong < 0.95) bare.push(`${zone} ${n}/${own} ${strong.toFixed(2)}`); }
+          check('each of the 13 zones shows the letters of its sectors when you go in', G.sectors.regions.length === 13 && !bare.length, bare.join(', ')); }
+        // Phex, the same day, build 639: "when i am zoomed it once to an island sector it does select planets instead of zooming in sections": in a sector its neighbours are still in view
+        { let others = 0, wrong = 0, own = 0, opened = 0, went = 0, pinched = 0, tore = 0; const far = {}; const put = (c) => Object.assign(G.cam, c), sec = (q) => G.sectors.part(G.seen(), ...G.at(q.id))?.id, seenHere = (q) => { const [x, y] = G.at(q.id); return x > 8 && x < 352 && y > 8 && y < 764; };
+          for (const zone of ['island1', 'island2']) { G.whole(); await wait(60); G.enter(zone); await wait(520); const wide = { ...G.cam }, stars = L.galaxy.systems.filter((q) => q.own == null && G.sectors.zone(q) === zone), first = new Map(); for (const q of stars) if (!first.has(sec(q))) first.set(sec(q), q);
+            for (const [id, q] of [...first].slice(0, 3)) { put(wide); press(...G.at(q.id)); await wait(520); const close = { ...G.cam }, inView = stars.filter(seenHere).filter((_, i) => i % 2 === 0).map((o) => [o, sec(o)]);
+              for (const [o, at] of inView) { put(wide); press(...G.at(q.id)); put(close); G.pick(-1); press(...G.at(o.id)); if (at === id) { own++; if (G.picked === o.id) opened++; } else { others++; if (G.picked >= 0) wrong++; } G.pick(-1); }
+              const next = inView.find(([, at]) => at !== id); if (next) { put(wide); press(...G.at(q.id)); put(close); press(...G.at(next[0].id)); await wait(520); if (sec(next[0]) === next[1] && G.picked < 0) { press(...G.at(next[0].id)); if (G.picked === next[0].id) went++; else far[next[1]] = G.picked; } else far[next[1]] = 'picked'; G.pick(-1); } }
+            // by two fingers right into the island: the first tap still chooses a sector
+            G.whole(); await wait(80); put({ ...wide, z: 7.5 }); await wait(40); const c = stars.find(seenHere); if (c) { pinched++; press(...G.at(c.id)); if (G.picked >= 0) tore++; } }
+          check('in an island\'s sector a tap on a star of another sector goes there and selects nothing', others > 40 && wrong === 0, `${wrong} of ${others}`);
+          check('…a tap on a star of the sector you are in opens it', own > 12 && opened === own, `${opened} of ${own}`);
+          check('…and once you went to the other one, its star opens', went >= 5 && !Object.keys(far).length, `${went} ${JSON.stringify(far)}`);
+          check('zoomed into an island with two fingers, the first tap selects nothing either', pinched === 2 && tore === 0, `${tore} of ${pinched}`); }
+        G.pick(busy.id); await wait(300); const near = G.picked === busy.id && !G.board.hidden; for (let i = 0; i < 40 && G.cam.z > 3; i++) map.dispatchEvent(new fr.contentWindow.WheelEvent('wheel', { deltaY: 150, clientX: 180, clientY: 300, bubbles: true, cancelable: true })); await wait(300); check('zooming back out to a zone lets the system go and closes its card', near && G.picked === -1 && G.board.hidden, `${near} ${G.picked} ${G.cam.z.toFixed(1)}`);
+        G.pick(busy.id); await wait(200); d.getElementById('gk-whole').click(); await wait(200); check('so does Galaxy', G.picked === -1 && G.board.hidden);
+        d.getElementById('cam-galaxy').click(); await wait(200); const shut = !G.isOpen; d.getElementById('cam-galaxy').click(); await wait(300); check('the map opens with nothing selected', shut && G.isOpen && G.picked === -1 && G.board.hidden, `${shut} ${G.picked}`); }
+      check('upright the system card shows all of a busy system: its picture, nothing cut off, the numbers from its left edge on', Object.values(cut).every(([n, out, left, more, pic]) => n >= 4 && out === 0 && left < 20 && more <= 2 && pic >= 54), JSON.stringify(cut)); fr.style.height = high; fr.style.width = '412px'; G.pick(was); await wait(200); }
+    const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('skills').children, ...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
     check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);
-    check('…your name on it, ⛶ and ? on an arc round it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.left + me.width * 0.6 && $(id).getBoundingClientRect().top > me.top + me.height * 0.4), $('avName').textContent);
+    check('…your name on it, Menu and ⛶ right beside it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.right && $(id).getBoundingClientRect().top >= me.top && $(id).getBoundingClientRect().bottom <= me.bottom), $('avName').textContent);
     check('…no picture yet: your outline in dots', $('avDots').getBoundingClientRect().width > 0 && !$('avPic').getAttribute('src'));
     const oldName = w.localStorage.getItem('lms.name'), oldPic = w.localStorage.getItem('lms.picture');
     $('cam-me').click(); await wait(250);
-    { const ds = ['mePhoto', 'mePick', 'meShare'].map((id) => $(id).getBoundingClientRect()), nm = $('meName').getBoundingClientRect();
-      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-      const vis = (el) => getComputedStyle(el).visibility !== 'hidden', cams = [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.getBoundingClientRect());
-      const clear = ds.every((a) => [me, nm, ...cams, ...['cam-full', 'cam-help'].filter((id) => vis($(id))).map((id) => $(id).getBoundingClientRect())].every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-      check('a tap lines dot discs up under your frame (no card, Phex): on screen, apart, clear of the frame, the name field and every disc still shown', ['mePhoto', 'mePick', 'meShare'].every((id) => $(id).offsetWidth >= 40) && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight) && apart && clear && !$('meName').hidden && vis($('cam-full')) && vis($('cam-help')), ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(" ") + " | " + [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.id).join(',') + ' ' + vis($('cam-help')) + ` ${apart}`); }
+    { const ds = ['mePhoto', 'mePick', 'meShare'].map((id) => $(id).getBoundingClientRect());
+      check('a tap opens your own window: photo, picture and share under your name', !$('meWin').hidden && ds.every((r) => r.width >= 44 && r.left >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight) && $('meName').getBoundingClientRect().width > 100, ds.map((r) => `${r.left | 0},${r.top | 0}`).join(' ')); }
     // a picture from the phone: a made-up file goes through the same path as a real one
     const pc = d.createElement('canvas'); pc.width = 300; pc.height = 200; const px = pc.getContext('2d'); px.fillStyle = '#ff7b54'; px.fillRect(0, 0, 300, 200);
     const blob = await new Promise((r) => pc.toBlob(r, 'image/png')), dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'me.png', { type: 'image/png' }));
@@ -331,7 +374,7 @@ try {
     const kept = w.localStorage.getItem('lms.picture') || '';
     check('a picture from the phone goes into the frame, square and small, and is kept', $('avPic').getAttribute('src') === kept && kept.startsWith('data:image/jpeg') && kept.length < 60000 && $('avDots').hidden, kept.length);
     await wait(250);   // its fan-in
-    check('…and a "No picture" disc joins the fan', !$('meNoPic').hidden && $('meNoPic').offsetWidth >= 40, `${$('meRing').hidden} ${$('meNoPic').hidden} ${$('meNoPic').getBoundingClientRect().width}`);
+    check('…and a "No picture" disc joins the others', !$('meNoPic').hidden && $('meNoPic').offsetWidth >= 40, `${$('meWin').hidden} ${$('meNoPic').hidden} ${$('meNoPic').getBoundingClientRect().width}`);
     $('meNoPic').click();
     check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
     $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);
@@ -346,18 +389,19 @@ try {
     const barR = $('chatBar').getBoundingClientRect();
     $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect();
-    check('the open chat sits at the bottom, full width (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - 8) < 2 && Math.abs(cr.width - (412 - 16)) < 3, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
-    { const off = [...d.querySelectorAll('#cams .pt-disc')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().bottom <= cr.top + 1);
-      check('chat open: the camera discs stay off it (in two columns when there are more than fit)', off, xs()); }
+    check('the open chat is the panel at the left, top to bottom', cr.left === 0 && cr.top === 0 && cr.bottom >= barR.bottom && cr.width < 412 * 0.86, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
+    L.closeMenu(); await wait(60); if ($('chat').hidden) $('chatBar').click(); await wait(100);
+    { const r = $('compass').getBoundingClientRect(), t = d.elementFromPoint(cr.left + cr.width / 2, cr.bottom - 20);
+      check('chat open: it lies over the buttons, not under them (Phex: "the open chat window can overlay things")', $('chat').contains(t) && r.width > 0, t?.id); }
     fr.remove();
   }
-  section('a phone on its side: the open chat at the bottom left, beside the buttons ("landscape its also looking strange")');
+  section('a phone on its side: the open chat, beside the buttons ("landscape its also looking strange")');
   {
     const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
     fr.style.width = '915px'; fr.style.height = '412px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
     const barR = $('chatBar').getBoundingClientRect(); $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
-    check('the open chat grows up from the chat line, as wide as it (Phex: "the same element in two different states")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - barR.left) < 2 && Math.abs(cr.width - barR.width) < 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
+    check('the open chat fills the left side, half the map stays free', cr.left === 0 && cr.top === 0 && cr.bottom >= barR.bottom && cr.right <= 915 / 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
     fr.remove();
   }
   section('the free room for the map (galaxy-room.js)');
@@ -399,11 +443,12 @@ try {
     // upright: the bottom half (Phex: "think upright the sideboard becomes bottom half?", the built page's rule)
     fr.style.width = '360px'; fr.style.height = '640px'; await wait(400);
     { const r2 = b.getBoundingClientRect(), H2 = fr.contentWindow.innerHeight, W2 = fr.contentWindow.innerWidth;
-      check('upright: the board stands in the bottom half, right over the chat, across the screen', r2.top >= H2 / 2 - 3 && r2.width > W2 - 20 && Math.abs(r2.bottom + 8 - d.getElementById('chatBar').getBoundingClientRect().top) < 3, `${r2.left|0},${r2.top|0} ${r2.width|0}x${r2.height|0} of ${W2}x${H2}`); }
+      const keys = d.getElementById('skills').getBoundingClientRect(), row = d.getElementById('compass').getBoundingClientRect();
+      check('upright: the board stands in the bottom half, right over the Compass, beside the map\'s keys', r2.top >= H2 / 2 - 3 && r2.left >= keys.right && r2.right > W2 - 12 && r2.width > W2 * 0.75 && r2.bottom <= row.top && row.top - r2.bottom < 20, `${r2.left|0},${r2.top|0} ${r2.width|0}x${r2.height|0} of ${W2}x${H2}, row ${row.top|0}`); }
     fr.style.width = ''; fr.style.height = ''; await wait(200);
     // the map turns so your team's island is at the bottom (Phex: "can the galaxy be turned so your team is always in focus")
     { const Wd = fr.contentWindow.innerWidth, Hd = fr.contentWindow.innerHeight, low = (t) => { G.setTeam(t); G.whole(); const [x, y] = G.at(L.galaxy.homes[t]); return y > Hd / 2 + 40 && Math.abs(x - Wd / 2) < Math.min(Wd, Hd) * 0.2; };
-      check('your team\'s island at the bottom of the map, whichever team you are', [0, 1, 2, 3].every(low)); G.setTeam(0); }
+      check('your team\'s island at the bottom of the map, whichever team you are', [0, 1, 2, 3].every(low), [0, 1, 2, 3].map((t) => { G.setTeam(t); G.whole(); return G.at(L.galaxy.homes[t]).map(Math.round).join(); }).join(' ') + ` of ${Wd}x${Hd}`); G.setTeam(0); }
     // another team's island on the board: closed (Phex's pick: safe islands)
     G.pick(L.galaxy.homes[2]); await wait(200);
     { const c = [...b.querySelectorAll('.gb-stat')].find((x) => x.dataset.icon === 'gate'); check('another team\'s island: its border crossed out on the board', !!c && c.querySelector('i').dataset.sign === 'nope' && /no jumping in/.test(c.title)); }

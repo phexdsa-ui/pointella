@@ -52,9 +52,10 @@ import { createStage } from '../src/engine/stage.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { dressKeys, lit } from '../ui/viewer.js';
+import { CANT_COPY, copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { createTools, disc, tile } from '../ui/workshop.js';
-import { dotIcon, drawIcon } from './lms/icons.js';
+import { dotIcon, drawIcon } from '../ui/icons.js';
 import { canDress } from '../src/chars/gear/gear.js';
 import { faceFile, readFace } from '../src/chars/face-file.js';
 import { write } from '../src/studio/file.js';
@@ -97,11 +98,11 @@ function fullMarks(F, given) {
   return out;
 }
 const textOf = (t) => tuneText(RIGGED[state.who].title, t);
-const undos = [];
-const keep = () => { undos.push(copyOf(state.tune)); if (undos.length > 60) undos.shift(); showKeys(); }; // before a change
+const undos = createUndos();
+const keep = () => { undos.push(copyOf(state.tune)); showKeys(); }; // before a change
 function changed({ rig = false } = {}) { // after one
   if (rig) reRig();
-  try { if (textOf(state.tune) === textOf(c.file)) localStorage.removeItem(KEEP(state.who)); else localStorage.setItem(KEEP(state.who), JSON.stringify({ ...tidyTune(state.tune), ...(state.file ? { file: state.file } : {}) })); } catch { /* no storage: the page still works */ }
+  store(KEEP(state.who), textOf(state.tune) === textOf(c.file) ? null : { ...tidyTune(state.tune), ...(state.file ? { file: state.file } : {}) });
   showKeys(); stale();
 }
 const own = () => c && state.tune ? Object.keys(tidyTune(state.tune).moods ?? {}).length : 0;
@@ -130,7 +131,7 @@ async function show(who) {
     tex.highlights.visible = false; // only the face here
     const file = { moods: {}, talk: {}, ...copyOf(RIGGED[who].tune), marks: fullMarks(F, RIGGED[who].tune.marks) };
     c = { who, tex, F, file, R: RIGGED[who] };
-    let kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP(who))); } catch { /* none */ }
+    const kept = recall(KEEP(who));
     if (kept?.marks && marksProblems(kept.marks).length) kept = null;
     talker = createTalker(); state.ready = true;
     state.file = kept?.file?.kind === 'pointella-face' ? kept.file : null; if (kept) delete kept.file; setTune(kept ? { moods: {}, talk: {}, ...kept } : file);
@@ -241,7 +242,7 @@ const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.
   list: () => ways().map(([id, word], k) => ({ word, icon: WAY_ICON[id], go: () => { state.way = k; showRing(); }, data: { way: id }, on: k === state.way })),
   title: () => { const w = way(); return w ? [w[1], w[4]().toFixed(w[7] ? 3 : 2)] : ['', '']; },
   dial: { now: () => { const w = way(); if (!w) return null; const [, word, a, b, get, , usual] = w, f = (x) => Math.max(0, Math.min(1, (x - a) / (b - a))); return { word, f: f(get()), zero: f(usual), say: get().toFixed(2) }; }, grab: () => { before = copyOf(state.tune); },
-    set: (f) => { const [, , a, b, , set, usual] = way(), x = a + (b - a) * f; set(Math.abs(x - usual) < (b - a) * 0.012 ? usual : x); }, drop: () => { undos.push(before); if (undos.length > 60) undos.shift(); changed({ rig: !!way()[7] }); } } });
+    set: (f) => { const [, , a, b, , set, usual] = way(), x = a + (b - a) * f; set(Math.abs(x - usual) < (b - a) * 0.012 ? usual : x); }, drop: () => { undos.push(before); changed({ rig: !!way()[7] }); } } });
 function setRing(id) { state.ring = id; state.way = 0; tools.again(); showRing(); if (id) tip('Slide along the dots. The small dot outside: as for everyone'); else tip(); }
 const showRing = () => tools.show(!!state.ring && !!way());
 const spot3 = new THREE.Vector3();
@@ -289,19 +290,19 @@ $('menu').onclick = () => setSheet(state.sheet ? null : 'menu');
 $('undo').onclick = () => { if (undos.length) { const t = undos.pop(); setTune(t); showMirror(); } };
 const nameOf = () => RIGGED[state.who].title, fileNow = () => write(faceFile(state.who, state.tune, { title: nameOf() }, state.file ?? {}));
 const FILES = {
-  save: ['Save', 'save', () => { const text = state.saved = fileNow(), a = document.createElement('a'); state.file = JSON.parse(text); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `${state.who}-face.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); tip(`${a.download} is in your downloads. Open brings it back`); }],
+  save: ['Save', 'save', () => { const text = state.saved = fileNow(); state.file = JSON.parse(text); tip(`${saveText(`${state.who}-face.json`, text)} is in your downloads. Open brings it back`); }],
   open: ['Open', 'store', () => $('file').click()],
-  copy: ['Copy', 'copy', async () => { state.saved = fileNow(); try { await navigator.clipboard.writeText(state.saved); tip(`${nameOf()}'s face is copied as text`); } catch { tip('This browser does not let the page copy. Use Save.', true); } }],
+  copy: ['Copy', 'copy', async () => { state.saved = fileNow(); if (await copyText(state.saved)) tip(`${nameOf()}'s face is copied as text`); else tip(CANT_COPY, true); }],
   reset: ['Reset', 'reset', () => { keep(); state.file = null; setTune(c.file); showMirror(); tip('The saved face. Undo brings yours back'); }],
 };
 for (const [id, [word, icon, go]] of Object.entries(FILES)) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon, () => { if (c) go(); })); }
 for (const [id, word, icon] of [['toGear', 'Gear', 'outfit'], ['toLips', 'Lip tool', 'mouth'], ['toTalk', 'Talking', 'chat']]) { const a = document.createElement('a'); a.className = 'pt-disc'; a.id = id; $('files').append(disc(a, word, icon)); }
-$('file').onchange = async () => {
-  const f = $('file').files[0]; $('file').value = ''; if (!f || !state.ready) return; const one = readFace(await f.text()); if (one.error) return tip(`${f.name}: ${one.error[0].toLowerCase()}${one.error.slice(1)}`, true);
+onFile($('file'), async (text, name) => {
+  if (!state.ready) return; const one = readFace(text); if (one.error) return tip(fileError(name, one.error), true);
   const who = one.who ?? state.who; if (who !== state.who) { await show(who); if (!state.ready || state.who !== who) return; }
-  const t = { moods: {}, talk: {}, ...one.tune, marks: fullMarks(c.F, one.tune.marks) }, bad = marksProblems(t.marks); if (bad.length) return tip(`${f.name}: these points do not fit together: ${bad[0]}`, true);
+  const t = { moods: {}, talk: {}, ...one.tune, marks: fullMarks(c.F, one.tune.marks) }, bad = marksProblems(t.marks); if (bad.length) return tip(`${name}: these points do not fit together: ${bad[0]}`, true);
   keep(); state.file = one.file; setTune(t); showMirror(); tip(`${nameOf()}'s face is here, as in the file`);
-};
+});
 for (const id of Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune)) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { setSheet(state.tab === 'moods' ? 'shelf' : null); show(id); }), g = b.firstChild; g.width = g.height = 184; drawIcon(g.getContext('2d'), 'face', 92, 92, 110, 0); b.lastChild.remove(); $('cast').append(b);
   if (canDress(id)) { const i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height); g.getContext('2d').clearRect(0, 0, 184, 184); g.getContext('2d').drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 184, 184); }; i.src = new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href; } }
 

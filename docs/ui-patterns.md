@@ -16,10 +16,10 @@ Every control is split the same way. Keep to it when adding one.
 | Layer | Where | Holds |
 | --- | --- | --- |
 | Tokens and brand classes | `ui/brand.css` (`--dot`, `--night-800`, `.pt-disc`, `.pt-chip`, `.pt-toast` ...), the same values for JS in `ui/brand.js` (`BRAND.color`, `MOODS`) | Colours, fonts, sizes, the basic controls. No page-specific placing. |
-| Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
-| Look and place | The page's own CSS (`games/lms/hud.css`) | Where each part sits (the HUD grid, the arcs), its size, its states. Only `var(--token)` colours, no new hex values for controls. |
+| Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#compass`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
+| Look and place | The page's own CSS (`games/lms/hud.css`) | Where each part sits (the HUD grid), its size, its states. Only `var(--token)` colours, no new hex values for controls. |
 | Behaviour | A module with a `create...()` factory (`createHud`, `createGauges`, `createChat`, `createGuide`, `createCenterNav`, `createFloatRing`) | It gets its elements passed in, returns a small API (`set`, `place`, `fit`, `toggle`, `open`, `close`), and keeps its own state. |
-| Game glue | `games/lms/ui.js` | Wires the game's state to the modules: reads `g`, calls the APIs, handles taps. |
+| Game glue | `games/lms/ui.js` and its parts: `fleet-bar.js` (sidebar and fleet ring), `skills-view.js` (skills, build ring), `asks-view.js` (help asks, Overview), `aim.js` (what a tap on the map means), `setup-view.js` (the start screen's choices), `minimap.js` (minimap, alarm edge) | Wires the game's state to the modules: reads `g`, calls the APIs, handles taps. A part gets `ui`: what the page shares, always as it is now (`ui.g`, `ui.ME`, `ui.view`). A name a part needs from the page gets a line in `ui` in `ui.js`. |
 | Checks | `tests/test-<name>.html`, and for the HUD `hudAudit()` + `HUD_PARTS` | What a person does (taps, holds, drags), and the layout rules. |
 
 **Rule of thumb:** when a control grows more than one function's worth of code
@@ -37,12 +37,12 @@ making a new one.
 ### 1. A disc (`.pt-disc`)
 
 The basic button. The brand's default is 56 px; inside the game the HUD sets
-its own size per place (`#skills .pt-disc` and `#cams .pt-disc` 44 px, the
-arcs 34 px, the fleets 48 px, the fleet ring 46 px, the build ring 50 px).
+its own size per place (`#skills .pt-disc` and `#cams .pt-disc` 44 px, a little less on a phone, the
+corner 56 px, beside the frame and the minimap 34 px, the fleets 48 px, the fleet ring 46 px, the build ring 50 px).
 Anything you tap in the HUD is at least 30 px (the HUD test checks it).
 
 - **Icon:** a dot icon, not a text glyph: `dotIcon(button, 'home')`
-  (`games/lms/icons.js`). Write the glyph in the markup (`⌂`) so the page reads
+  (`ui/icons.js`). Write the glyph in the markup (`⌂`) so the page reads
   before the module runs; `dotIcon` replaces it. Calling `dotIcon` again with
   the same key does nothing, so an update loop may call it every frame.
 - **States are classes and attributes, never inline colours:** `.on` (lit, the
@@ -60,24 +60,12 @@ Anything you tap in the HUD is at least 30 px (the HUD test checks it).
   ([lms/hud.md](lms/hud.md)). Not where Phex said "no text" (the counters, the
   build ring's middle). Longer words go to the hint pill (below) or the `title`.
 
-### 2. Discs on an arc round a fixed round thing (`.lms-arc`)
+### 2. A place on the screen: which side
 
-⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame. (Your own discs, picture,
-share, tester, Wing, mercs, no longer fan out on an arc: since Phex's "the name bar looks
-dumb" they stand in the camera discs' column under the frame, a CSS grid, `placeMe` in
-`ui.js`, [rules.md](lms/rules.md).) The holder is a box the
-size of the round thing; each disc gets `class="pt-disc lms-arc"` and three
-custom properties:
-
-```css
-#sideTop .pt-disc { --s: 34px; --d: calc(var(--mm) / 2 + 25px); }   /* size, distance from the middle */
-#homeAll { --a: 183deg; }                                          /* angle: 0 at the right, 90deg up */
-```
-
-`hud.css` places it: `left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2)`
-(and `sin` for `top`). To spread a changing number of discs evenly, set `--a`
-from JS (`placeMe()` in `ui.js`). Keep `--d` big enough that a disc clears the
-holder's rounded corner: the HUD test measures rounded shapes.
+Every side of the game's screen has one job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): what you do at the lower left, your fleets
+down the right edge, where you go at the bottom right, you at the top left, looking round at the top right. A new disc goes into
+that side's box (`#skills`, `#orders`, `#cams`, `#compass`, `#sideTop`) and `hud.js` finds its spot. (Discs on an arc
+round the minimap and the frame, `.lms-arc`, went with that plan.)
 
 ### 3. A ring of discs round a spot on the map (`.lms-ring`, `games/lms/ring.js`)
 
@@ -114,6 +102,9 @@ middle with `ui/center-rings.js`: see [rings.md](rings.md). They are sized
 in `vw` round the face, not round a spot on a map, so they don't use
 `ring.js` (**choice**).
 
+A ring of a few discs with words, whose discs change while it is open: `createAimRing(box)` in `games/lms/aim-ring.js` (the move
+ring and the one under the see-through station; its discs stand at the angles given, the first choice on top and lit).
+
 Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `ring.js` adds only its places and halos): the
 [Ship designer](ship-designer.md)'s tools round a part, with a dial of dots inside the ring for "how much". The arc stays in the game until a second page needs it
 (Phex picked "Keep them in the game for now", 2026-12-18; the second page came 2026-12-27).
@@ -136,7 +127,7 @@ A new option goes on one of these, never in a row of keys. `tests/test-viewers-t
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
-Words that belong to a control: the chat's tabs and Send (`.pt-chip`), the
+Words that belong to a control: the
 top bar's teams, the hint (`#hint.pt-toast`: a mood dot and one short line,
 `hint(text, ms)` in `ui.js`). The hint is where a control says what just
 happened or what to do next, so the controls themselves stay without words.
@@ -144,14 +135,15 @@ happened or what to do next, so the controls themselves stay without words.
 ### 5. A panel (night glass, `--radius-lg` or 18 px)
 
 Only for things you read: the open chat, the menu. Phex has said no cards over
-the scene (the avatar card became the fan, the build bar became the ring), so
-reach for a ring or an arc first.
+the scene (the build bar became the ring), so
+reach for a ring first. Two panels Phex picked from mock-ups since: the Overview from the left edge and your own window
+([lms/hud.md](lms/hud.md#your-own-window)); they lie over a veil (`.lms-veil`), a tap on it closes them.
 
 ### 6. Tabs (`.pt-tabs` + `.pt-tab`, `ui/brand.css`)
 
 For picking between views of one panel: Mine / Team, filters, a picker of
 kinds. Never pills for this. Shape and states in [brand.md](brand.md)
-(Components); first use: the game's menu and chat tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
+(Components); first use: the game's menu tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
 
 ### 7. Keys (`.pt-key`, `ui/brand.css`)
 
@@ -191,6 +183,21 @@ Now nothing is placed by hand:
 The story scene keeps its own full-screen layout, with the same keys, and is in
 that test too.
 
+### 8a. A page of models (`ui/model-page.js`)
+
+For models shown one at a time, with Play all: `createModelPage` loads them, turns the one on show and runs the shared keys (Highlights, Turn,
+Play all). The page says only what is in its list, how a thing is dressed (`make`) and how it moves (`onFrame`). Monsters and Buildings are
+made so. Ships has a tour and battles of its own and takes the look (`.vw-sky`, `.vw-name`) and `teamKeys` from there. `tests/test-beasts.html`,
+`test-builds.html` and `test-ships.html` check them.
+
+### 8b. A window
+
+A window of the game (Aerie, Wing, People, Mercs, Hall, Hangar, what you built, a commander's card, watching, the fight) starts with
+`createWindow` in `ui/window.js`: it is hidden, keeps its touches away from the map, draws its icons, and has the pieces every window
+needs: rows, keys, texts, icons, one line of message and tabs. How it looks stays in its own classes. A new window starts there too.
+Fixed words go through the text table ([languages](lms/languages.md)); names and what people write go in with `text` or `tag`, which
+never translate and never read HTML.
+
 ### 8b. A level track (`ui/level-track.js`, styles in `ui/workshop.css`)
 
 For levels, in place of a slider (Phex 2026-12-28: "that bar doesnt look really LMS"): the number in a ring of dots like the game's
@@ -201,11 +208,12 @@ all work. First used in the [Interior designer](interior-designer.md). The look 
 ### 9. Full screen
 
 A standard feature of every page (Phex 2026-12-27: "full screen should be a standard feature for all views. web sites not being able going
-fullscreen are annoying"). `games/lms/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
+fullscreen are annoying"). `ui/fullscreen.js` does it; the key is `full` from [icons.md](icons.md), lit while it is on, not there in
 our apps (full screen already) or where the browser has none. Where it sits (**choices**):
 
 - A viewer page: at the right end of its first row. `ui/viewer.js` puts it there by itself, unless the page has its own (`data-ic="full"`). A workshop: the last disc of its head, from there too. It looks whether one is there first: right after a new build an old page can run the file twice ([fresh-files.md](fresh-files.md)), and Phex saw two keys.
 - A mini-game: in the game bar and on the card between games (`games/kit.js`); the bar's key goes where a small phone has no room for it beside the stats. The dice table: in its header.
+- A page of ours in a frame over the game (the rooms, Brawl, the simulator): its key takes the whole game full screen, so the Compass over it stays.
 - A page with no controls at the top: `fullCorner()`, a small disc in the corner (the logo, the list of games).
 - The start page: beside its name and in the bar over an open page. Begun there, it stays from page to page; opened by its own link, a page
   ends it when it goes to the next one (browsers do that).
@@ -235,8 +243,7 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
   when the text changed (`c.dataset.h !== h` in `updateBuild`), a canvas
   resized only when its size changed.
 - **A tap elsewhere closes it.** One `pointerdown` listener on `document`
-  checks `contains(e.target)` (the chat; the avatar fan listens in the capture
-  phase, so it folds before the map takes the touch). A
+  checks `contains(e.target)` (the chat, in the capture phase, so it closes before the map takes the touch). A
   control's own taps call `e.stopPropagation()` so the map doesn't take them.
 - **A mode the whole page changes into** is an attribute on `<body>`
   (`data-mode="chill"`, `data-galaxy`), and the CSS hides or shows parts by it.
@@ -264,12 +271,12 @@ module on its own first, then the page with touches, then `hudAudit`.
   The halos are drawn exactly as before (the test compares them pixel for
   pixel with a copy of the old code).
 - `hud.css`: `.lms-ring` (one rule for both rings, sizes as custom
-  properties) and `.lms-arc` (one rule for the three arcs). Every disc sits
+  properties) and `.lms-arc` (one rule for the three arcs, gone since). Every disc sits
   where it sat before (measured at three sizes before and after).
 - `dotIcon` with the same key again does nothing, so the update loops lost
   their `if (b.dataset.icon !== key)` guards.
 
 Left as they are (**choice**): the halo looks of the two rings differ a little
 (the build ring's is lighter, so the spot shows through); the floater's and
-singer's halos are their own code (see above); `ui.js` is still one big file
-of game glue, split only where a control became its own module.
+singer's halos are their own code (see above). `ui.js` was split later (2026-12-29): six parts moved out, the online
+part, the galaxy, the windows and the start stay in it, because they change the same state.

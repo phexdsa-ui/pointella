@@ -78,7 +78,7 @@ into `SAVED`, and there they are for everybody, in the game too. All of this but
 **Phex** (2026-12-26): "lacking a full screen and i would also add an option to totally hide the UI inside (idea to leave it while being able
 to zoom, select, ...)", then "but how to see the HUD again?".
 
-- **Full screen**: a key in the fight's top bar and in the simulator's setup, lit while it is on (`games/lms/fullscreen.js`, the HUD's own key too).
+- **Full screen**: a key in the fight's top bar and in the simulator's setup, lit while it is on (`ui/fullscreen.js`, the HUD's own key too).
   Not in the apps, which are full screen already, nor where the browser has none.
 - **Hide**, over the camera's key at the left (beside it on a low screen): names, score, keys, fleets and frame rate go, only the battle stays. Fingers do what they did: move, zoom,
   turn, tilt, follow a fleet by a tap, two taps fly there. The key itself stays in its place as a faint eye and brings all of it back; a line
@@ -179,13 +179,13 @@ about 28 to 10 ms a frame and the triangles from 6 to 0.5 million. Near ships fl
 **Phex** (2026-12-25), after a first look: "a) sidebar showing own fleet state. also those flying (docked, joining, flying home,
 idle icon) b) the buttons are ugly c) more action - fleets engaging each other". So:
 
-- **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon with its word: Docked, Idle,
-  Flying, Joining (with the seconds to go), Flying home, Fighting, Retreating, Mining, No ships. The same icons sit on the fleet discs of the map's HUD
+- **Your fleets at the side**, all of them, also those not in the fight: type, ships, and an icon: Docked, Idle,
+  Flying, Joining, Flying home, Fighting, Retreating, Mining, No ships. The words are gone (Phex, 2026-12-29: "the fleet state text can be removed"), the seconds to its arrival stand on the state icon as a hologram, in the flagship icon's place while it flies (Phex: "the state icon could get a topper? but maybe visually more appealing. a holo?", picked from three; [mock](../mocks/lms/fleet-holo.jpg)); from 100 s on in minutes. The same icons sit on the fleet discs of the map's HUD
   ([hud.md](hud.md)). A tap (choice): a free fleet joins, one on its way in turns back, for one in the fight the camera follows it.
 - **Items** (**Phex**, 2026-12-26: "item activation like fortify has to be available"): Fortify at the left edge, with how many you have,
   golden while it runs, and then a golden shell round your fleets; Double where there are points. The same two as in the map's HUD.
 - **Speed buttons** (**Phex**, 2026-12-26: "speed buttons to the fleets"): each fleet at the side that can use its speed-up has one. One that
-  flies goes faster; a free one is sent into the fight and goes faster (choice). It counts down until it is ready again.
+  flies goes faster; a free one is sent into the fight and goes faster (choice). It counts down until it is ready again. On one that fights the same button is **Retreat**, for that fleet alone ([hud.md](hud.md#every-side-has-its-job), "The fleet slot").
 - **It goes on without you** (**Phex**, 2026-12-26: "dont end the battle just cause the fleets are all gone, the player may want to
   reengage"): while the monster, the enemy's station or their fleets are still there, the page stays, says so, and Join and Speed join send
   new fleets (not the beaten ones on their way home). Once they meet it goes on on the same page. It is over when you win, or when the enemy
@@ -300,11 +300,11 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   itself keeps its own hit points. Kept on the device. From the game your side starts with your colour and ships.
 - **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "all factions means i.e. Orb +
   Reef + Gravity"): a switch in each side's slot ("add a whole faction switch to the first side in each selection", read as: on the first page, one
-  for each side), and for all sides at once behind the fight's key Details. Off, **One kind**, as in the game: a fleet's twenty ships are all of its
+  for each side), and for all sides at once behind the fight's key Details. Off, **One kind**, as in the game: a fleet's ships are all of its
   type, behind its flagship. On, **All factions**: the side flies the three factions of its colour together, and its slot names them. The fleets
   take turns whose twelve ships and whose flagship they fly, the picked faction first; the other two send eight escorts of other kinds, among them
   four small flagships, so even one fleet shows all three. The first fleet of each side flies the picked faction's mothership in place of its
-  flagship. In the result such a side goes by its colour. Such fleets fly a little wider. Looks only: the rules still count twenty ships of the
+  flagship. In the result such a side goes by its colour. Such fleets fly a little wider. Looks only: the rules still count only ships of the
   fleet's type. Choices: One kind to begin with, only in the simulator, how many of each.
 - **Finer ships** (**Phex**: "add an option for higher quality models?", "can i simply get an control to adjust the details", "why is it
   limited to 800? if anything suggest a useful number (like all big) or up to all"): a slider in Options and behind the fight's key Details.
@@ -326,10 +326,9 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   a tap on it says so in words. No orders and no Docked there, since nobody comes back (**Phex**, the same day: "in game players could
   rejoin, in the sim not. so thats confusing in the sim only"). Which five, and hiding them behind the result, are choices.
 - **Fleets by size** (**Phex**, 2026-12-27, on Wards, Lances and Darts: "one [Ward] is way larger, so you got technically less, basically setting the numbers of the
-  darts higher and reducing the hit points based on it"): Options > Fleets, Even (20 of each, as in the game, to begin with) or By size: 40 Darts with 1.5 hit points
-  and half the attack, 20 Lances, 10 Wards with 16 and double. A full fleet is worth what it was. Points a ship go the same way, and today's rules then shoot at the fullest fleet,
-  not at the one with the most ships. Wards are drawn 1.5 times as long, Darts 0.66 (their number to the power of -0.6, a choice). In code: `CREWS` in `games/sim/battle.js`, `g.size` in
-  `games/lms/rules.js`, all 1 in the game, so `RULES_VERSION` is as it was. 60 battles by chance (still with home at half), 50 clear ones: by today's rules the same winner in 43 (another seed alone changes
+  darts higher and reducing the hit points based on it"): Options > Fleets, By size (as in the game since rules 38, [rules.md](rules.md), and to begin with) or Even, 20 of each: 40 Darts with half the hit points
+  and half the attack of a Lance's place, 20 Lances, 10 Wards with double. A full fleet is worth what it was. Points a ship go the same way. Wards are drawn 1.5 times as long, Darts 0.66 (their number to the power of -0.6, a choice). In code: `CREWS` in `games/sim/battle.js`, `g.size` in
+  `games/lms/rules.js`, from `RULES.size`; Even sets all to 1. Measured before the game had it: 60 battles by chance (still with home at half), 50 clear ones: by today's rules the same winner in 43 (another seed alone changes
   6 of the 60), about 9 points of the ships apart, points and time as before; by the pools the same winner in all 60. An even mix has 17% more ships to draw.
 - Keys: Setup, Slow (half speed), Details, Effects ([Extra effects](#extra-effects)), Again. Top left how fast it runs (**Phex**, 2026-12-25: "fps would help"): `ui/fps.js` as in
   Brawl; a tap opens the details, with ms a frame for the rules and the 3D view, the ships, the triangles, the maths

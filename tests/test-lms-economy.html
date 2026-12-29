@@ -78,7 +78,7 @@ try {
     run(g, 5);
     check('mining fills the hold and empties the deposit', f.cargo > 0 && f.cargoKind === 'ore' && ore.amt < amt0, `${f.cargo} ${ore.amt}`);
     check('it circles the deposit while it mines', Math.hypot(f.x - ore.x, f.y - ore.y) < ECO.mineR);
-    const hold = f.ships * ECO.hold.ward;
+    const hold = g.worth(f) * ECO.hold.ward;
     check('a full hold sends it home', runUntil(g, () => f.state !== 'mine', 400) && f.order?.kind === 'home' && Math.abs(f.cargo - hold) < 1e-6, `${f.state} ${f.cargo}/${hold}`);
     check('home, the cargo goes into the player\'s bank, a tenth into the team\'s (Phex: "10% of a players earnings go into team")', runUntil(g, () => p.ore > 0, 300) && Math.abs(p.ore - hold * 0.9) < 1e-6 && Math.abs(bank.ore - hold * 0.1) < 1e-6 && f.cargo === 0 && f.cargoKind === null, `${p.ore} ${bank.ore}`);
     check('a teammate shares the team bank, not the player\'s (Phex: "shared bank yes")', g.eco.bank(mate) === bank && mate.ore === 0 && g.banks.filter((b) => b !== bank).every((b) => b.ore === 0));
@@ -97,7 +97,7 @@ try {
     const f = p.fleets.find((x) => x.type === 'ward');
     g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
     runUntil(g, () => f.state === 'move' && f.order?.kind === 'home' && f.cargo > 0, 900);
-    const hold = f.ships * ECO.hold.ward;
+    const hold = g.worth(f) * ECO.hold.ward;
     check('(a full hold of ore, on its way home)', Math.abs(f.cargo - hold) < 1e-6, f.cargo);
     g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
     check('sent to the deposit again, full: it flies home first, the deposit next', f.order?.kind === 'home' && f.order.then?.kind === 'deposit' && f.order.then.id === ore.id, JSON.stringify(f.order));

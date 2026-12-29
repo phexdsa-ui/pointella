@@ -3,7 +3,7 @@
 // { sim: 'leave' }), ?team=0..3 &ships=<fleet> (yours), ?seed=, ?test (window.__sim, and the clock waits for it).
 import { FLAGS, RULES, TEAMS, TYPES } from '../lms/rules.js';
 import { FLEETS, TEAM_FLEETS, fleetPicture } from '../lms/fleets.js';
-import { dotIcons } from '../lms/icons.js';
+import { dotIcons } from '../../ui/icons.js';
 import { createFps } from '../../ui/fps.js';
 import { costText } from './cost.js';
 import { LATE } from './late.js';
@@ -12,13 +12,14 @@ import { VERSION } from '../../version.js';
 import { discLabel } from '../lms/hud.js';
 import { loadFleet, loadHigh, loadShipArt, shipArt } from '../lms/ship-art.js';
 import { createFightPage } from '../lms/fight-page.js';
-import { fullKey } from '../lms/fullscreen.js';
+import { fullKey } from '../../ui/fullscreen.js';
 import { apart, clean, count, createBattle, CREWS, FLAG_CHOICES, HP, HP_FIRST, HP_MAX, MATHS, MAX_N, MAX_SIDES, MIXES, resize, shipsOf, SIZES } from './battle.js';
 import { createShotEditor } from './shot-editor.js';
 import { manyBoard, mvpBadge, resultBoard } from './result.js';
 import { createMany } from './many.js';
 import { nameOf as setupName, readSetup, setupFile } from './sim-file.js';
 import { write } from '../../src/studio/file.js';
+import { copyText, fileError, onFile, recall, saveText } from '../../ui/desk.js';
 import { createSlider, logScale } from './slider.js';
 import { EFFECTS } from '../lms/fight-extra.js';
 
@@ -27,7 +28,7 @@ const ALL = TEAMS.flatMap((_, team) => TEAM_FLEETS[team].map((ships) => ({ team,
 const FIRST = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']].map(([team, ships]) => ({ team, ships, flag: 'mix', mix: 'mixed', n: { dart: 1, lance: 1, ward: 1 } }));
 
 let sides = FIRST.slice(0, 2);
-try { const had = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(had) && had.length >= 2 && had.length <= MAX_SIDES) sides = had; } catch { /* none, or a broken one */ }
+{ const had = recall(KEEP); if (Array.isArray(had) && had.length >= 2 && had.length <= MAX_SIDES) sides = had; }
 if (q.has('team')) sides = [{ ...sides[0], team: Number(q.get('team')), ships: q.get('ships') }, ...sides.slice(1)];
 const tidy = () => { sides = apart(sides.map((s, i) => clean(s, FIRST[i]))); };
 let at = -1; tidy();   // at: the side whose page is open, -1: none
@@ -36,7 +37,7 @@ const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private 
 // ---------- setting up (Phex, 2026-12-26, on the page before: "thats too overloaded"): four slots, one slider for all, a page for each side ----------
 const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer', MATHS_KEEP = 'lms.sim.maths', CREW_KEEP = 'lms.sim.ratio';
 let maths = MATHS.includes(had(MATHS_KEEP)) ? had(MATHS_KEEP) : MATHS[0];   // which rules a fight is fought by (Phex, 2026-12-27: "test it now", ./pools.js)
-let ratio = Object.hasOwn(CREWS, had(CREW_KEEP) ?? '') ? had(CREW_KEEP) : 'even';   // how many ships a fleet has (Phex, 2026-12-27: "some ratio ... would make sense?", battle.js CREWS)
+let ratio = Object.hasOwn(CREWS, had(CREW_KEEP) ?? '') ? had(CREW_KEEP) : 'size';   // how many ships a fleet has (Phex, 2026-12-27: "some ratio ... would make sense?", battle.js CREWS)
 let hp = HP_FIRST; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
 // Finer ships, 0 to 100: up to ALL_BIG more and more of the flagships, from there on of the others too, half of them at HALF
 const ALL_BIG = 33, HALF = 66;
@@ -100,7 +101,7 @@ const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
 for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'All factions', 'Each side flies all three factions of its colour, and a mothership leads it']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; if (fine && fp.isOpen) finer(); }, title).dataset.crew = id;
 for (const [id, icon, word, title] of [['today', 'attack', 'Today', 'The game\'s own rules: every fleet on its own'], ['pools', 'group', 'Pools', 'A test for large battles: all fleets of a side and type are worked out as one']]) choice('maths', icon, word, () => { maths = id; save(MATHS_KEEP, id); }, title).dataset.maths = id;
-for (const [id, icon, word, title] of [['even', 'group', 'Even', '20 ships in every fleet, as in the game'], ['size', 'ward', 'By size', '40 small Darts, 20 Lances or 10 big Wards; a full fleet is as strong as before']]) choice('ratio', icon, word, () => { ratio = id; save(CREW_KEEP, id); paint(); }, title).dataset.ratio = id;
+for (const [id, icon, word, title] of [['even', 'group', 'Even', '20 ships in every fleet'], ['size', 'ward', 'By size', 'As in the game: 40 small Darts, 20 Lances or 10 big Wards; every full fleet is equally strong']]) choice('ratio', icon, word, () => { ratio = id; save(CREW_KEEP, id); paint(); }, title).dataset.ratio = id;
 // Effects: the extra ones of the fight (../lms/fight-extra.js), a round switch each and one slider for all of them; kept on the device.
 // Choices: all on and Medium to begin with; only the simulator has them so far
 const FX_KEEP = 'lms.sim.fx', FX_AT = [[0, 'None'], [50, 'Medium'], [100, 'Max']], fxSet = { amount: 0.5, off: [] };
@@ -144,18 +145,18 @@ const KEPT = 'lms.sim.setups', KEPT_MAX = 20; let kept = [];
 try { kept = JSON.parse(had(KEPT)).map((x) => readSetup(x)).filter((x) => x.setup).map((x) => x.file).slice(0, KEPT_MAX); } catch { /* none yet */ }
 const setupNow = () => ({ sides: sides.map((s) => ({ ...s, n: { ...s.n } })), hp, maths, ratio, late: { ...lateSet } }), fileNow = () => setupFile(setupNow());
 function useSetup(x) { page(-1); sides = x.sides; hp = x.hp; maths = x.maths; ratio = x.ratio; save(HP_KEEP, hp); save(MATHS_KEEP, maths); save(CREW_KEEP, ratio); lateTo(x.late); cards(); paint(); }
-const small = (f) => [`${f.battle.hp}x`, ...(f.battle.maths === 'pools' ? ['pools'] : []), ...(f.battle.ratio === 'size' ? ['by size'] : []), ...(f.battle.late.how !== 'none' ? ['late'] : [])].join(' · ');
+const small = (f) => [`${f.battle.hp}x`, ...(f.battle.maths === 'pools' ? ['pools'] : []), ...(f.battle.ratio === 'even' ? ['even'] : []), ...(f.battle.late.how !== 'none' ? ['late'] : [])].join(' · ');
 function paintKept() {
   $('kept').replaceChildren(...kept.map((f, i) => { const row = document.createElement('div'); row.className = 'kp'; row.append(button('to', `${f.battle.sides.map((s) => `<i style="--c:${TEAMS[s.team].color}"></i>`).join('')}<span></span><small>${small(f)}</small>`, () => { useSetup(readSetup(f).setup); setups(false); hint(`${f.title} is set up`); }), button('no', '<i class="ti" data-ic="close"></i>', () => { kept.splice(i, 1); keepKept(); }, `Forget ${f.title}`)); row.querySelector('span').textContent = f.title; return row; })); dotIcons($('kept'));
 }
 function keepKept() { save(KEPT, JSON.stringify(kept)); paintKept(); }
 choice('files', 'ok', 'Keep', () => { const f = fileNow(), same = (x) => JSON.stringify(x.battle) === JSON.stringify(f.battle); kept = [f, ...kept.filter((x) => !same(x))].slice(0, KEPT_MAX); keepKept(); $('kept').scrollTop = 0; hint('Kept on this device'); }, 'Keep this setup on the device').dataset.file = 'keep';
 if (!window.Android) {   // the apps' pages have no downloads
-  choice('files', 'save', 'Save', () => { const f = fileNow(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([write(f)], { type: 'application/json' })); a.download = `${f.id}-battle.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); hint(`${a.download} is in your downloads`); }, 'This setup as a file').dataset.file = 'save';
+  choice('files', 'save', 'Save', () => { const f = fileNow(); hint(`${saveText(`${f.id}-battle.json`, write(f))} is in your downloads`); }, 'This setup as a file').dataset.file = 'save';
   choice('files', 'takeout', 'Open', () => $('file').click(), 'A setup from a file').dataset.file = 'open';
 }
-choice('files', 'copy', 'Copy', async () => { try { await navigator.clipboard.writeText(write(fileNow())); hint('This setup is copied as text'); } catch { hint('The browser does not let the page copy', 3000); } }, 'This setup as text').dataset.file = 'copy';
-$('file').addEventListener('change', async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const x = readSetup(await f.text()); if (x.error) return hint(`${f.name}: ${x.error[0].toLowerCase()}${x.error.slice(1)}`, 4000); useSetup(x.setup); setups(false); hint(`${setupName(x.setup)} is set up`); });
+choice('files', 'copy', 'Copy', async () => { if (await copyText(write(fileNow()))) hint('This setup is copied as text'); else hint('The browser does not let the page copy', 3000); }, 'This setup as text').dataset.file = 'copy';
+onFile($('file'), (text, name) => { const x = readSetup(text); if (x.error) return hint(fileError(name, x.error), 4000); useSetup(x.setup); setups(false); hint(`${setupName(x.setup)} is set up`); });
 function setups(open) { if (open) { options(false); manyMenu(false); paintKept(); } $('setups').hidden = !open; $('keepKey').classList.toggle('lit', open); $('main').classList.toggle('dim', open); }
 $('keepKey').addEventListener('click', () => setups($('setups').hidden));
 

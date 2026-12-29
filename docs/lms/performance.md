@@ -42,7 +42,7 @@ Where the time went at 100 a team:
 ## The open chat (PR 175)
 
 Phex: "chat open slows down extreme". Every chat line with a place carries a
-🎯 dot icon, and the icon loop (`games/lms/icons.js`) redrew every icon 15
+🎯 dot icon, and the icon loop (`ui/icons.js`) redrew every icon 15
 times a second, each with a layout read. 80 lines open took a frame from
 17 ms to 96 ms (headless). Now an IntersectionObserver keeps the icons on
 screen, and only those are drawn: hidden ones and lines scrolled out of the
@@ -254,6 +254,19 @@ per rock: rocks don't turn. On the PC that is slower than the pictures (rocks
 6.6 ms at a 6x slowed CPU, about 80 rocks on screen), so the phone's meter
 decides. Fewer dots on small rocks looked blotchy, so every dot is kept.
 `?gl=0` keeps the pictures. Checked by `test-lms-gl` ("rocks on the GPU").
+
+## Real worlds on the GPU (2026-12-28)
+
+The star system's bodies ([star-system.md](star-system.md), "Look") are worked out for every pixel they cover, so what they cost is their size on
+the screen, not their number (`games/lms/world-gl.js`):
+
+- **A budget of pixels a frame**, 900,000 at most (choice). Over it the worlds are drawn on a smaller sheet and laid over the map; dots, rocks,
+  ships and text stay sharp. Frames slower than 25 ms (the middle one of 1.2 s) lower it to 0.6, down to 120,000; if that did not help, something
+  else is slow and it goes back up for a minute.
+- **Rocks** are hundreds, many over each other. Their broken faces are worked out once, for 24 looks, into one picture; a frame only lights them.
+- The shaders are made in the background; until then the map shows its older dots.
+
+Headless they draw without an error at two pixels a dot; a phone's speed is not measured. Checked by `test-lms-worlds`.
 
 ## Huge battles (2026-12-26)
 

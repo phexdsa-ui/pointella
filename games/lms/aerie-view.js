@@ -15,32 +15,24 @@
 // Rows: what you can join now. The quick ones (a Rift Breach of 5, 10 or 25 a side, a battle) and the open
 // matches with how many are in and how many of your Wing. A row's key joins alone; the Wing key joins and calls
 // your Wing (Wing chat), and your Wing's members land on your side.
-import { dotIcons } from './icons.js';
+import { dotIcons } from '../../ui/icons.js';
+import { createWindow } from '../../ui/window.js';
 
 const MODE_ICON = { rift: 'rift', battle: 'attack' };
 const MODE_WORD = { rift: 'Rift Breach', battle: 'Battle' };
 
 export function createAerieView({ before, send = () => {}, onTeleport = () => {}, hallName = () => '', onBrawl = () => {}, onSim = () => {}, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'aerieBoard'; el.hidden = true;
-  el.innerHTML = `<div class="wg-in pt-panel">
-  <div class="wg-top"><i class="ti" data-ic="station"></i><b class="wg-name">The Aerie</b><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+  const win = createWindow({ id: 'aerieBoard', before, doc, say: '.wg-why', row: 'wg-row', html: `<div class="wg-in pt-panel">
+  <div class="wg-top"><i class="ti" data-ic="aerie"></i><b class="wg-name">The Aerie</b><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <div class="wg-rows ae-tele"></div>
   <div class="wg-rows ae-brawl"></div>
   <div class="wg-sum ae-head"><i class="ti" data-ic="play"></i><span class="n">Events</span></div>
   <div class="wg-pane"><div class="wg-rows ae-list"></div></div>
   <p class="wg-why" aria-live="polite"></p>
-</div>`;
-  before.parentNode.insertBefore(el, before);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  dotIcons(el);
+</div>` });
+  const { el, $, row, key, text, icon, say } = win;
   let open = false, state = { open: [], sizes: { rift: [5, 10, 25], battle: [null] } }, timer = 0;
 
-  const row = (cls) => { const r = doc.createElement('div'); r.className = `wg-row ${cls}`; return r; };
-  const key = (ic, title, fn, kind = '') => { const b = doc.createElement('button'); b.className = `pt-key ${kind}`; b.dataset.ic = ic; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; };
-  const text = (cls, s) => { const n = doc.createElement('span'); n.className = cls; n.textContent = s; return n; };
-  const icon = (ic) => { const i = doc.createElement('i'); i.className = 'ti'; i.dataset.ic = ic; return i; };
-  const say = (s) => { $('.wg-why').textContent = s; };
   const join = (m, what) => { say(`Joining ${what}…`); send({ t: 'event', ...m }); };
 
   function fill() {

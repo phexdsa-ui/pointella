@@ -144,7 +144,14 @@ public class DiceActivity extends Activity {
     }
 
     /** What an app on this page adds for its own page (AssetsActivity). */
-    protected void bridges(WebView web) { }
+    protected void bridges(WebView web) {
+        String name = getString(R.string.page_bridge); // by name: the shell does not know the app's classes
+        if (name.isEmpty()) return;
+        try {
+            Class<?> c = Class.forName(name);
+            web.addJavascriptInterface(c.getConstructor(android.app.Activity.class, WebView.class).newInstance(this, web), c.getSimpleName());
+        } catch (ReflectiveOperationException | LinkageError e) { Log.w(TAG, "no " + name, e); }
+    }
 
     private static final int ASK_NOTES = 41, ASK_FILE = 42, ASK_PHOTO = 43;
     private ValueCallback<Uri[]> picked; // the file field waiting for Android's picker

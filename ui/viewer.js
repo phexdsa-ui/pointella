@@ -6,8 +6,8 @@
 //   pickRow(el)          a .vw-pick row fades at the side where it goes on; returns show(key), which scrolls a key into view
 //   (by itself)          a full screen key at the right end of the page's first row, unless the page has its own (data-ic="full")
 //   onStage(el, size)    size(width, height) now and whenever the stage changes its size (the controls wrap, the phone turns)
-import { dotIcon, dotIcons } from '../games/lms/icons.js';
-import { fullKey } from '../games/lms/fullscreen.js';
+import { dotIcon, dotIcons } from './icons.js';
+import { fullKey } from './fullscreen.js';
 
 export function lit(el, on) {
   el.classList.toggle('on', !!on);

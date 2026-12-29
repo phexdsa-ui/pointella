@@ -20,6 +20,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
 | `film.js` | the film look: soft behind the focus, glow, developed like film ("The film look") | new |
+| `program.js` | starts a program for the graphics card from its two shaders, for code that draws with WebGL2 itself; quiet while the graphics memory is gone | the map, the galaxy, the face's dots |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
 | `version.js` | the engine's version | new |
 
@@ -71,6 +72,10 @@ has no zoom function") keeps what is between them in its place, so a pinch on th
 like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
 `view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. The System designer uses it; the fights still have their own, which also follow fleets.
 
+What the fingers mean is `mapFingers(canvas, to)` in `src/engine/map-fingers.js`: it only tells (pan, zoom, twist, tilt, orbit, glide, tap,
+double tap), the camera is the page's own. The 3D fights use it with `games/lms/fight-camera.js`, which also makes the shots, follows a
+fleet and flies to the end; `createMapView` uses it for the studio's maps. A page with a map in 3D takes one of the two.
+
 ## Light
 
 `light(scene, 'things')`, `'people'` (a whole character) or `'faces'`, so a thing looks the same on every page. The numbers are the ships page's, the characters page's and the talking frame's.
@@ -113,7 +118,7 @@ To look for flicker, turn the view by a hair a frame and compare the light in sm
 
 `worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every
 dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
-What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer and the System designer use it.
+What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer, the System designer and the game's map (`games/lms/world-gl.js`, WebGL2 without three.js) use it.
 
 ## Loading
 
@@ -150,6 +155,21 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
   Whoever reads them later (some tests, the gear's paint baking) loads with `{ plain: true }`.
 - Not packed: gear (Jade's dots read its pixels), see-through pictures, those under 128 px, and the battle map's own pictures.
 - `?squeeze=off` in a page's address shows it with plain pictures, to compare.
+
+## Seeded random
+
+`seeded(seed)` in `src/core/rng.js` is the one row of numbers behind the game's rules, the galaxy, the tracks, the simulator, the ships
+built by code and the story scenes. Its numbers never change: saved galaxies and running matches are made with them
+(`tests/test-rng.html`). `createRng(seed)` gives the same numbers with ranges, picks and forks. Four older places count
+differently and stay as they are, because what they make would change: `games/lms/mercs.js`, `games/lms/hall.js`,
+`games/head-shapes.js` and `src/story/intro/kit.js`.
+
+## Dots on a flat canvas
+
+`src/core/paint2d.js` has what everything drawn as dots needs: colours (`hex`, `mix`, `rgba`), `dotP`, `dot`, `glow`, points on a ball
+(`fib`) and `H`, a rough number that is always the same for the same dot. The map's worlds, monsters, buildings and signs use it; a new
+sign (a flag, a formation) starts from it instead of its own copy. Monsters keep their own `mix`, `dot` and `glow`: they round and
+hold a smallest size.
 
 ## Which pages are on it
 

@@ -5,12 +5,14 @@
 //   fightsOf(g)            [{ key, kind, id, x, y, units, ms, m }]   kind 'battle' (fleets, or fleets at a mothership ms:
 //                          a siege) or 'monster' (fleets at the monster m); units: the fleets in it
 //   fightOf(g, key)        that one, or null when it is over
-//   sidesOf(g, fight)      [{ team, ships, k }] by team, so nobody swaps places as ships fall, k its share; a monster's side has team -1 and its health as k
+//   sidesOf(g, fight)      [{ team, ships, k }] by team, so nobody swaps places as ships fall, k its share by what they are worth (g.worth); a monster's side has team -1 and its health as k
 //   targetOf(fight)        what g.send takes to go there
 //   headed(fight, f)       that fleet flies there now
 //   freeFor(g, fight, fleets)   those that can be sent there: not in it, not on their way, not in another battle, not retreating
-//   shotAt(g, fight, f)    whom fleet f shoots at, as the rules pick (rules.js fight()): { f } a fleet, { p } a mothership, { m } the
-//                          monster, or null; f may be the mothership's player too: whom its guns shoot at
+//   shotAt(g, fight, f, turn)   whom fleet f is seen shooting at: { f } a fleet, { p } a mothership, { m } the monster, or null; f may be the
+//                          mothership's player too: its guns. In the rules a side's fire goes to all enemies by the hit points they have left
+//                          (rules.js fight()); one fleet's shots are drawn at one of them, picked so that all together show that split.
+//                          turn: a whole number, another one picks again
 //   stillThere(g, was, team)   the fight `was` is over, but who team fights is still there: the monster alive, the enemy's mothership,
 //                          or enemy fleets where the battle was. Then that place as a fight with nobody in it: { ...was, units: [], quiet:
 //                          true, foes }; else null. targetOf, headed, freeFor and sidesOf take it like any other
@@ -40,8 +42,9 @@ export function sidesOf(g, fight) {
   const n = new Map();
   if (fight.ms && !fight.ms.defeated) n.set(fight.ms.team, 0);
   for (const f of fight.quiet ? fight.foes : fight.units) n.set(teamOf(g, f), (n.get(teamOf(g, f)) ?? 0) + f.ships);
-  const all = [...n.values()].reduce((a, b) => a + b, 0) || 1;
-  const out = [...n].map(([team, ships]) => ({ team, ships, k: ships / all })).sort((a, b) => a.team - b.team);
+  const w = new Map(); for (const f of fight.quiet ? fight.foes : fight.units) w.set(teamOf(g, f), (w.get(teamOf(g, f)) ?? 0) + g.worth(f));
+  const all = [...w.values()].reduce((a, b) => a + b, 0) || 1;
+  const out = [...n].map(([team, ships]) => ({ team, ships, k: (w.get(team) ?? 0) / all })).sort((a, b) => a.team - b.team);
   if (fight.m) out.push({ team: -1, ships: 0, k: Math.max(0, Math.min(1, fight.m.hp / g.monHp(fight.m.kind, fight.m))) });
   return out;
 }
@@ -57,17 +60,19 @@ export function stillThere(g, was, team) {
   if (was.kind === 'monster') { const m = g.M(was.id); return m?.alive ? { ...was, m, units: [], foes: [], quiet: true } : null; }
   const ms = was.ms && g.P(was.ms.id);
   if (ms) return by(g, ms, team) ? { ...was, ms, units: [], foes: [], quiet: true } : null;
-  const foes = g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && f.retreat <= 0 && !f.battle && teamOf(g, f) !== team && !g.P(f.owner).away && Math.hypot(f.x - was.x, f.y - was.y) <= RULES.battleR).sort((a, b) => b.ships - a.ships || a.id - b.id);
+  const foes = g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && f.retreat <= 0 && !f.battle && teamOf(g, f) !== team && !g.P(f.owner).away && Math.hypot(f.x - was.x, f.y - was.y) <= RULES.battleR).sort((a, b) => g.worth(b) - g.worth(a) || a.id - b.id);
   return foes.length ? { ...was, units: [], foes, quiet: true } : null;
 }
 export const nextAt = (g, was) => fightsOf(g).find((q) => (was.kind === 'monster' ? q.key === was.key : q.kind === 'battle' && (was.ms ? q.ms?.id === was.ms.id : !q.ms && Math.hypot(q.x - was.x, q.y - was.y) <= RULES.battleR))) ?? null;
 
-export function shotAt(g, fight, f) {
+export function shotAt(g, fight, f, turn = 0) {
   if (fight.m) return { m: fight.m };
-  const gun = !!f.fleets, pid = gun ? f.id : f.owner, foes = fight.units.filter((u) => g.hostile(u.owner, pid)), full = (u) => u.ships / (g.size?.[u.type] ?? 1), most = (list) => list.reduce((a, c) => (full(c) > full(a) ? c : a));
+  const gun = !!f.fleets, pid = gun ? f.id : f.owner, foes = fight.units.filter((u) => g.hostile(u.owner, pid)), life = (u) => g.worth(u) * TYPES[u.type].hp;
   if (!foes.length) return !gun && fight.ms && !fight.ms.defeated && g.hostile(fight.ms.id, pid) ? { p: fight.ms } : null;
-  const good = gun ? [] : foes.filter((u) => TYPES[f.type].beats === u.type);
-  return { f: most(good.length ? good : foes) };
+  // its place on a line as long as all their hit points: the golden step spreads neighbours evenly over it
+  let at = ((f.id * 0.6180339887 + turn * 0.3819660113) % 1) * foes.reduce((n, u) => n + life(u), 0);
+  for (const u of foes) { at -= life(u); if (at < 0) return { f: u }; }
+  return { f: foes.at(-1) };
 }
 
 const RUSH_S = 6;   // seconds it waits for a fleet to be on its way

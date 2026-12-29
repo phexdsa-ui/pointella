@@ -65,7 +65,8 @@ public class ResFilesTest {
         final List<String> gave = Collections.synchronizedList(new ArrayList<>()), took = new ArrayList<>(), kept = new ArrayList<>();
         Assets() { at.mkdirs(); }
         @Override public Set<String> all() { return here ? new HashSet<>(List.of(at.list())) : null; }
-        @Override public FileInputStream open(String sha, long size) throws IOException {
+        // one at a time: a page and the bundle behind it ask for the same file at once, and half a file must not go out (the real one renames)
+        @Override public synchronized FileInputStream open(String sha, long size) throws IOException {
             if (!here) throw new IOException("gone");
             File f = new File(at, sha);
             if (!f.exists()) { if (offline || !web.containsKey(sha)) throw new IOException("no network there"); Files.write(f.toPath(), web.get(sha)); }

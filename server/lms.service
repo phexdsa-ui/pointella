@@ -4,6 +4,7 @@ Description=Last Man Standing server
 WorkingDirectory=%h/app/server
 Environment=DATA_DIR=%h/data
 EnvironmentFile=%h/lms.env
+EnvironmentFile=-%h/translate.env
 ExecStart=/opt/node/bin/node --experimental-sqlite lms/main.js
 Restart=always
 RestartSec=2

@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: ship levels</title>
+<!--
+  Your ship's level in Chill (games/lms/levels.js, ship-level.js, docs/lms/inside.md): what brings points and what does not, the way
+  from 1 to 15, that it goes with you from system to system and through a save, that a phone can't give itself points, and that a
+  busy hour brings what the week to level 15 is counted with. The page side, with touches: test-lms-inside.html.
+-->
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait } from './test-touch.js';
+import { createGame, defaultPlayers } from '../games/lms/rules.js';
+import { NEED, MAX_LEVEL, XP, XP_MAX, xpOf, levelAt, levelNews } from '../games/lms/levels.js';
+import { carryOf, cleanCarry } from '../games/lms/travel.js';
+import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
+import { createShipLevel, SHIP_KEY } from '../games/lms/ship-level.js';
+import { LEVELS, ROOMS } from '../src/station/rooms.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const chill = (seed = 3) => { const g = createGame({ seed, teamSize: 25, mode: 'chill', players: defaultPlayers(25).map((p) => ({ ...p, bot: false, away: true })) }); g.seat(0, 'Ann'); g.events.length = 0; return g; };
+try {
+  section('the way from 1 to 15');
+  check('as many levels as the rooms know', MAX_LEVEL === LEVELS && NEED.length === MAX_LEVEL + 1);
+  check('each level needs more than the one before, and more each time', NEED.slice(3).every((n, i) => n - NEED[i + 2] > NEED[i + 2] - NEED[i + 1]), NEED.join(' '));
+  check('levelAt: exactly at the points', levelAt(0) === 1 && NEED.slice(2).every((n, i) => levelAt(n) === i + 2 && levelAt(n - 1) === i + 1));
+  const half = levelNews((NEED[4] + NEED[5]) / 2), top = levelNews(NEED[15] + 5000); check('how far the next one is', half.level === 4 && half.next === NEED[5] && half.k === 0.5 && top.level === 15 && top.next === null && top.k === 1, JSON.stringify([half, top]));
+
+  section('what brings points');
+  const one = (e) => xpOf(e).map(([pid, n]) => `${pid}:${n}`).join();
+  check('ore brought home, crystal more', one({ type: 'unload', pid: 2, kind: 'ore', n: 100 }) === '2:10' && one({ type: 'unload', pid: 2, kind: 'crystal', n: 100 }) === '2:40');
+  check('built and raised: a part of the cost', one({ type: 'built', pid: 1, kind: 'drill' }) === '1:14' && one({ type: 'upgraded', pid: 1, kind: 'drill', lv: 3 }) === '1:35', one({ type: 'upgraded', pid: 1, kind: 'drill', lv: 3 }));
+  check('a monster: everyone who fought it', one({ type: 'monsterDown', pid: 1, who: [1, 4] }) === `1:${XP.monster},4:${XP.monster}` && one({ type: 'monsterDown', who: [1], warden: true }) === `1:${XP.warden}`);
+  check('a drone at work brings none', one({ type: 'delivered', pid: 1, load: { ore: 40 } }) === '');
+
+  const g = chill(), p = g.P(0), f = p.fleets[0]; check('a new ship: level 1, no points', p.xp === 0 && levelAt(p.xp) === 1);
+  f.cargo = 40; f.cargoKind = 'ore'; g.eco.unload(p, f); check('a fleet unloads: the points are there', p.xp === 4, String(p.xp));
+  p.xp = NEED[2] - 1; g.events.length = 0; g.earn(0, 'found'); check('a system found: a level up, and the game says so', levelAt(p.xp) === 2 && g.events.some((e) => e.type === 'level' && e.pid === 0 && e.lv === 2), String(p.xp));
+  g.earn(1, 'found'); check('an empty seat earns nothing', g.P(1).xp === 0); check('…nor does anything else through that door', !g.earn(0, 'gold').ok);
+  p.xp = XP_MAX; g.earn(0, 'found'); check('there is an end to it', p.xp === XP_MAX); p.xp = 900;
+  { const b = createGame({ seed: 1, teamSize: 5 }); check('a battle has no levels', !b.earn(0, 'found').ok && b.P(0).xp === 0); }
+
+  section('it stays yours');
+  const c = carryOf(p, g.T, g); check('it goes with you like your bank', c.xp === 900); const h = chill(9); h.seat(5, 'Ann', cleanCarry(JSON.parse(JSON.stringify(c)))); check('…into the next system', h.P(5).xp === 900);
+  check('a broken carry is 0, a huge one is cut', cleanCarry({ xp: 'x' }).xp === 0 && cleanCarry({ xp: -4 }).xp === 0 && cleanCarry({ xp: 1e12 }).xp === XP_MAX && cleanCarry({}).xp === 0);
+  h.unseat(5); h.seat(5, 'Bob'); check('who sits down after you starts at 1', h.P(5).xp === 0);
+  const again = chill(); again.load(JSON.parse(JSON.stringify(g.save()))); check('saved and loaded the same', again.P(0).xp === 900);
+  check('the server can say it, a phone can not', COMMANDS.includes('earn') && cleanArgs(g, 'earn', [0, 'found']) === null && cleanArgs(g, 'earn', ['found']) === null);
+
+  section('on your frame');
+  const el = document.body.appendChild(document.createElement('i')), box = new Map(), rose = [], ship = createShipLevel({ el, store: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }, onRise: (r) => rose.push(`${r.level} ${r.opens}`) });
+  ship.seen(0, false); ship.seen(NEED[3], false); ship.seen(NEED[ROOMS.refinery.opens], false); check('a word for each rise, and which room opens', rose.join() === '3 null,4 Refinery', rose.join());
+  ship.seen(NEED[8], true); check('online is another number: no word for the difference', rose.length === 2 && el.querySelector('b').textContent === '8'); check('both are kept', JSON.parse(box.get(SHIP_KEY)).own === NEED[4] && JSON.parse(box.get(SHIP_KEY)).online === NEED[8] && ship.own() === NEED[4]);
+  check('a battle shows the last one seen', ship.news(true).level === 8 && ship.news(false).level === 8); ship.fresh(); ship.seen(NEED[12], true); check('another seat: no word either', rose.length === 2);
+  box.set(SHIP_KEY, '{broken'); check('a broken save is level 1, not an error', ship.news(false).level === 1); el.remove();
+
+  section('an hour of play');
+  // the fleets always out to the deposits near, a building whenever it can be paid: without monsters and new systems, which bring the rest
+  const w = chill(3), me = w.P(0); let pick = 1, look = 0; const rnd = () => (pick = (pick * 16807) % 2147483647) / 2147483647, way = (d) => Math.hypot(d.x - me.x, d.y - me.y);
+  for (let T = 0; T < 3600; T += 0.25) {
+    w.step(0.25); w.events.length = 0; if (Math.floor(T) % 300 === 0 && T % 1 === 0) await wait(0); if (T < look) continue; look = T + 6;
+    for (const x of me.fleets.filter((q) => q.ships >= 10 && q.state === 'home')) { const near = w.deposits.filter((d) => d.amt > 40).sort((a, b) => way(a) - way(b)).slice(0, 6); if (near.length) w.send(0, [x.id], { kind: 'deposit', id: near[Math.floor(rnd() * near.length)].id }); }
+    for (const kind of ['station', 'solar', 'turret', 'shipyard']) { const a = rnd() * 7; if (w.build(0, kind, me.x + Math.cos(a) * 500, me.y + Math.sin(a) * 500).ok) break; }
+  }
+  check('mining and building alone: 500 to 1,200 points, so a week of one to two hours a day with all the rest', me.xp > 500 && me.xp < 1200, `${me.xp} points, level ${levelAt(me.xp)}`);
+} catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
+t.done();
+</script>

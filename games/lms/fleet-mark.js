@@ -10,8 +10,8 @@
 //   drawMark(g, x, y, r, t, { on, points, waves })  on: selected; points: those outside a selected one (left out at
 //                                          home); waves: how many run round (4 a fleet, 6 the mothership)
 import { BRAND } from '../../ui/brand.js';
+import { hex as rgb, TAU } from '../../src/core/paint2d.js';
 
-const TAU = Math.PI * 2, rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const [BLUE, WHITE] = [BRAND.color.dot, BRAND.color.ink].map(rgb);
 // from blue to white in 13 steps, so a frame makes no new colour strings
 const TINTS = Array.from({ length: 13 }, (_, k) => `rgb(${BLUE.map((v, i) => Math.round(v + (WHITE[i] - v) * k / 12)).join()})`);

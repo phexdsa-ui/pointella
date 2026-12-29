@@ -7,6 +7,7 @@
 // discs a little inside the surface (depth only), so no mesh is needed.
 // The rig moves dots in the vertex shader (see sample.js rigWeights): jaw,
 // lids, brows, mouth corners, gaze, head turn round the neck, breathing.
+import { program } from '../engine/program.js';
 
 const RIG = `
 uniform float uJaw, uBlink, uBrow, uSmile, uBreath, uLidDrop; uniform vec2 uGaze;
@@ -95,18 +96,6 @@ void main() {
 const DFS = `#version 300 es
 precision mediump float; out vec4 o;
 void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; if (dot(q, q) > 1.0) discard; o = vec4(0.0); }`;
-
-function program(gl, vs, fs) {
-  const p = gl.createProgram();
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p, s);
-  }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  return p;
-}
 
 export const STILL = { jaw: 0, blink: 0, brow: 0, smile: 0, breath: 0, gaze: [0, 0], lidDrop: 0.07, headR: [1, 0, 0, 0, 1, 0, 0, 0, 1], pivot: [0, 0, 0] };
 

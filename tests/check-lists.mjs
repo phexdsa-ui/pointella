@@ -20,6 +20,7 @@ import { selfTest as affectedTest } from './affected.mjs';
 import { selfTest as sharesTest } from './shares.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
+import { RIGGED, SMALL } from '../src/chars/cast/rigged.js';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
@@ -51,7 +52,7 @@ export function parseError(source, module = true) {
 }
 
 // A page's own key, a viewer page's (viewer.js puts it in .vw-top).
-const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/viewer\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html);
+const hasFullKey = (html) => /data-ic="full"|fullKey\(|fullCorner\(/.test(html) || /ui\/(viewer|model-page)\.js/.test(html) && /class="vw-top"|workshop\.css/.test(html);
 const isModule = (src) => /^\s*(import|export)\b/m.test(src);
 
 // Inline <script> blocks of a page: { module, code, line }.
@@ -143,6 +144,7 @@ export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor
   const hit = (f) => globs.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*') + '$').test(f));
   const dirs = (vendor.match(/for d in ([^;]+);/) || [, ''])[1].trim().split(/\s+/);
   for (const m of vendor.matchAll(/cp [^\n]*examples\/jsm\/(\w+)\/[\w.-]+\.js /g)) dirs.push(m[1]);   // single addon files copied by name (the glTF loader)
+  for (const m of vendor.matchAll(/for f in [^\n]*examples\/jsm\/(\w+)\/\$f\.js"/g)) dirs.push(m[1]);   // a few files of one folder
   return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in ${gradlePath}`),
     ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
 }
@@ -245,6 +247,11 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
+  const inside = diceApkMissing({ read: rd, start: 'games/interior-designer.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  const lmsGlobs = [...(rd('android/lms/build.gradle.kts') || '').replace(/\/\/ .*$/gm, '').matchAll(/include\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => globRe(x[1])));
+  const crewFiles = SMALL.flatMap((id) => [`${id}-small.glb`, RIGGED[id].rigged, RIGGED[id].lines, 'views/face.json'].map((f) => `src/chars/cast/models/${id}/${f}`)), noCrew = crewFiles.filter((f) => !lmsGlobs.some((r) => r.test(f)));
+  check('... with the crew aboard, their small models downloaded once, when the rooms are first opened', !noCrew.length && BUNDLES.lms.some((b) => b.each && SMALL.every((id) => b.files.some((g) => globRe(g).test(`src/chars/cast/models/${id}/${id}-small.glb`)))), noCrew.join('\n'));
+  check('and every file of your mothership\'s rooms, which your frame opens', !inside.length, inside.join('\n'));
   const simGradle = rd('android/sim/build.gradle.kts') || '', simApp = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: simGradle, gradlePath: 'android/sim/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the battle simulator\'s own app carries every file its page loads', !simApp.length, simApp.join('\n'));
   check('... and writes its build into version.js before its pages become a set, for the fps details', simGradle.indexOf('"version.js").writeText') > 0 && simGradle.indexOf('"version.js").writeText') < simGradle.indexOf('listOf("web-set.mjs"'));
@@ -416,11 +423,21 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   check('every page written in parts has `parts` in tests.js', !lost.length, lost.join('\n'));
 }
 
+// ---- shared code reaches into no game (CLAUDE.md, "File layout"): the old ones that still do, by file. This list only gets shorter ----
+{
+  const OLD = { 'src/chars/gear/pieces.js': ['crest', 'wings'], 'src/chars/gear/portraits.mjs': ['commander'], 'src/chars/voices/lines.js': ['opening-lines', 'words'], 'src/chars/voices/render.mjs': ['rules'], 'src/chars/voices/visemes.mjs': ['rules'], 'src/station/view.js': ['galaxy'] };
+  const code = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'src', 'ui'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => /\.m?js$/.test(f) && !f.includes('/models/') && existsSync(join(ROOT, f)));
+  const seen = code.flatMap((f) => [...readFileSync(join(ROOT, f), 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"`][./]+\/games\/(?:[\w-]+\/)*([\w-]+)\.js/g)].map((m) => [f, m[1]]));
+  const bad = seen.filter(([f, n]) => !OLD[f]?.includes(n)).map((x) => x.join(' loads ')), gone = Object.entries(OLD).flatMap(([f, l]) => l.filter((n) => !seen.some(([a, b]) => a === f && b === n)).map((n) => `${f}: ${n}`));
+  check('src/ and ui/ load nothing out of a game, but for the old ones listed here', code.length > 100 && !bad.length, bad.join('\n'));
+  check('and that list names only what is still there', !gone.length, gone.join('\n'));
+}
+
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
 {
   const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
   const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
-  check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in games/lms/fullscreen.js)', !bad.length, bad.join(', '));
+  check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in ui/fullscreen.js)', !bad.length, bad.join(', '));
 }
 
 // ---- the checks catch what broke the start page (2026-12-14) ----

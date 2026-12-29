@@ -11,16 +11,17 @@
 //     goDock(): the hot link to the Merc dock (Phex: "mercs menu should get a hot link to the place"): your Aerie,
 //       its station in view and this page on its Dock tab; null hides the link
 //   mv.open(tab) ('mine' | 'dock') / mv.close() / mv.isOpen / mv.tab / mv.place(box) / mv.refresh()
-import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost, fmtLeft } from './mercs.js';
-import { dotIcons, res } from './icons.js';
+import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost } from './mercs.js';
+import { dotIcons, res } from '../../ui/icons.js';
 import { drawMothership } from './looks.js';
 import { shipArt } from './ship-art.js';
+import { left as leftText } from '../../ui/text.js';
+import { createWindow } from '../../ui/window.js';
 
 export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
 
 export function createMercView({ before, game, me, targetFor, hint = () => {}, roster = () => [], wingLevel = () => 0, colour = () => '#5b8cff', goDock = null, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'mercs'; el.hidden = true;
-  el.innerHTML = `<div class="mc-in pt-panel">
+  const win = createWindow({ id: 'mercs', before, doc, say: '.mc-why', tabs: '.mc-tabs', html: `<div class="mc-in pt-panel">
   <div class="mc-top"><i class="ti" data-ic="merc"></i><b class="mc-name">Mercs</b>
     <nav class="pt-tabs mc-tabs" role="tablist" hidden>
       <button class="pt-tab" role="tab" data-tab="dock" data-ic="merc-dock" title="The Merc dock: rent a crew"></button>
@@ -38,13 +39,10 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
   </div>
   <p class="mc-none" hidden><i class="ti big" data-ic="merc"></i><span>Rent crews at the Merc dock in your Aerie, up to ${MERC.crews}. It is one lane south of your home.</span></p>
   <p class="mc-why" aria-live="polite"></p>
-</div>`;
-  before.before(el);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  const $ = (s) => el.querySelector(s);
+</div>` });
+  const { el, $, key } = win;
   const g = () => game(), pid = () => me();
-  const key = (ic, title, fn, kind = '') => { const b = doc.createElement('button'); b.className = `pt-key ${kind}`; b.dataset.ic = ic; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; };
-  const why = (t) => { $('.mc-why').textContent = t || ''; };
+  const why = win.say;
   let armed = null;   // the crew whose Dismiss was tapped once
   let tab = 'mine', pick = { cap: 0, rank: 'veteran', hours: 1 };
   $('.mc-close').addEventListener('click', () => api.close());
@@ -52,10 +50,10 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
   const atDock = () => { const G = g(); return !!G?.merc && G.dock != null && G.dock === G.P(pid())?.team; };
   const show = (t) => {
     tab = t === 'dock' && atDock() ? 'dock' : 'mine';
-    for (const b of el.querySelectorAll('.mc-tabs .pt-tab')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    win.mark(tab);
     why(''); draw(true);
   };
-  for (const b of el.querySelectorAll('.mc-tabs .pt-tab')) b.addEventListener('click', () => show(b.dataset.tab));
+  win.onTab(show);
 
   // ---------- the Merc dock: today's captains, rank, hours, price, Rent ----------
   const chip = (text, on, fn, title = text, off = false) => { const b = doc.createElement('button'); b.className = `pt-chip${on ? ' on' : ''}`; b.innerHTML = text; b.title = title; b.setAttribute('aria-label', title); b.disabled = off; b.addEventListener('click', fn); return b; };
@@ -118,7 +116,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
     $('.mc-tabs').hidden = !dock;
     $('.mc-go').hidden = dock || !goDock;   // at the dock its tab is the place; elsewhere the hot link takes you there
     $('.mc-tabs [data-tab="mine"] b').textContent = `${list.length}/${MERC.crews}`;
-    for (const b of el.querySelectorAll('.mc-tabs .pt-tab')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    win.mark(tab);
     $('.mc-dock').hidden = tab !== 'dock';
     $('.mc-rows').hidden = tab === 'dock';
     if (tab === 'dock') { $('.mc-none').hidden = true; drawDock(); dotIcons(el); return; }
@@ -128,7 +126,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
       row.className = `mc-row ${st}`; row.dataset.crew = String(c.id);
       const rk = MERC.ranks[c.rank];
       row.innerHTML = `<span class="mc-chev">${'<i></i>'.repeat(rk.chev)}</span><span class="nm"></span>
-        <span class="mc-left" title="Rent left (play time)"><i class="ti" data-ic="time"></i>${fmtLeft(c.left)}</span>
+        <span class="mc-left" title="Rent left (play time)"><i class="ti" data-ic="time"></i>${leftText(c.left)}</span>
         <span class="mc-st"></span><span class="mc-keys"></span>`;
       row.querySelector('.nm').textContent = `${c.name} · ${rk.name}`;
       const stEl = row.querySelector('.mc-st'), keys = row.querySelector('.mc-keys');
@@ -136,7 +134,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
         stEl.innerHTML = `<i class="ti" data-ic="${MISSION_ICON[c.mission.kind]}"></i>${MISSION_NAMES[c.mission.kind]}`;
         keys.append(key('home', `Send ${c.name} home`, () => { const r = G.mercHome(pid(), c.id); why(r.ok ? '' : r.why); draw(true); }, 'mc-home'));
       } else if (st === 'break') {
-        stEl.innerHTML = `<i class="ti" data-ic="wait"></i>back in ${fmtLeft(c.breakUntil - G.T)}`;
+        stEl.innerHTML = `<i class="ti" data-ic="wait"></i>back in ${leftText(c.breakUntil - G.T)}`;
         stEl.classList.add('wait');
       } else {
         stEl.textContent = 'Ready';

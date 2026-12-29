@@ -7,7 +7,7 @@
 //   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
 //                               g.giveWing(pid, n): n ore out of your bank into your Wing bank (the server keeps it)
 //   teleportOf(gal, from, to)   the Aerie's teleporter goes there: your Aerie to your Wing halls and back, free
-//   carryOf(p, T, g)            what a person takes along: their own bank, their treasures, ships on their way home, their mercs (g.merc)
+//   carryOf(p, T, g)            what a person takes along: their own bank, their treasures, their ship's points (levels.js), ships on their way home, their mercs (g.merc)
 //   systemRecord(g)             a sleeping system's changes from its fresh state from its seed
 //   wakeSystem(g, rec)          a fresh game from the seed, back to how it was put to sleep
 //
@@ -19,6 +19,7 @@
 // "exploration phase". meaning players can teleport anywhere as they like for free"): explore lets a
 // jump go to any system and costs nothing. The server says which in every start message.
 
+import { XP_MAX } from './levels.js';
 import { MERC, RANK_IDS, MERC_LOOKS } from './mercs.js';
 
 export const JUMP = Object.freeze({
@@ -43,7 +44,7 @@ export const jumpCost = (gal, from, to, explore = false) => {
 
 const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 // T: the clock of the system they leave (ships lost in a battle zone take the time they still need along, war.js)
-export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) },
+export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) }, xp: p.xp ?? 0,
   ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }),
   ...(g?.merc?.crews[p.id]?.length && { mercs: g.merc.carry(p.id) }) });
 
@@ -51,14 +52,15 @@ export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map(
 export function cleanCarry(c) {
   if (!c || typeof c !== 'object') return null;
   const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  const half = (v) => n(v * 2) / 2;   // ships on their way home: a Dart is half a place (RULES.size)
   const found = {};
   if (c.found && typeof c.found === 'object') for (const [k, v] of Object.entries(c.found)) if (/^[\w-]{1,20}$/.test(k)) found[k] = n(v);
-  const comeback = Array.isArray(c.comeback) ? c.comeback.filter((e) => Array.isArray(e) && n(e[0]) > 0).slice(0, 50).map((e) => [n(e[0]), Math.min(n(e[1]), 3600)]) : [];
+  const comeback = Array.isArray(c.comeback) ? c.comeback.filter((e) => Array.isArray(e) && half(e[0]) > 0).slice(0, 50).map((e) => [half(e[0]), Math.min(n(e[1]), 3600)]) : [];
   // mercs (mercs.js): up to 3 crews, each checked; rent left at most 8 hours, a break at most 10 minutes
   const mercs = Array.isArray(c.mercs) ? c.mercs.filter((q) => q && typeof q === 'object' && RANK_IDS.includes(q.rank) && n(q.left) > 0).slice(0, MERC.crews).map((q) => ({
     name: typeof q.name === 'string' && q.name.trim() ? q.name.trim().slice(0, 24) : 'Merc', rank: q.rank, look: MERC_LOOKS.includes(q.look) ? q.look : 'clockwork',
     left: Math.min(n(q.left), 8 * 3600), paid: q.paid ? 1 : 0, rest: Math.min(n(q.rest), MERC.breakS) })) : [];
-  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
 }
 
 export function installJump(g, gal, here, explore = false) {

@@ -42,7 +42,7 @@ import { RIGGED } from '../src/chars/cast/rigged.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createMusic } from '../src/audio/music.js';
 import { createStage } from '../src/engine/stage.js';
-import { fullKey, enterFull } from '../games/lms/fullscreen.js';
+import { fullKey, enterFull } from '../ui/fullscreen.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), THEM = ['grimm', 'echo', 'viktor', 'rivet'], STEPS = 12, TYPE = 14; // letters a second without a voice
 const state = window.__shot = { ready: false, error: null, playing: false, ended: false, t: 0, frames: 0, fps: 0, hits: 0, line: null, chapter: null };

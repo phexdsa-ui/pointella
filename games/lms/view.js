@@ -22,7 +22,8 @@ import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow,
 import { BRAND } from '../../ui/brand.js';
 import { glDots } from './gl-dots.js';
 import { fleetShipOf, flagshipOf, loadShipArt, shipPainter } from './ship-art.js';
-import { drawSystem } from './stars.js';
+import { beltRock, drawSystem } from './stars.js';
+import { worldPainter } from './world-gl.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
@@ -36,7 +37,7 @@ import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace,
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
-import { drawIcon, BONUS_ICON } from './icons.js';
+import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
 import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
 import { fightsOf, sidesOf } from './fights.js';
 import { xyText } from './places.js';
@@ -68,6 +69,7 @@ export function createView(canvas, g, opts = {}) {
   // the motherships in 3D; dots until their models are there, and if this phone can't draw them
   const ships3D = (ok) => { if (ok && gd && !gd.lost) try { gd.setShips(shipPainter(gd.gl)); gd.setFx(fxPainter(gd.gl)); } catch (e) { console.warn('ships:', e?.message ?? e); } };
   loadShipArt().then(ships3D);
+  if (gd && !gd.lost && g.sys) gd.setWorlds(worldPainter);   // the star system's suns, planets and rocks; plain dots until its shaders are made
   // where a mothership points: it turns towards the fleet it sent last and leans into the turn (Phex's clip of ships
   // that turn; only the look, no rule)
   const helms = new Map(), HELM = { rate: 1.6, ease: 2.2, lean: 0.35, watch: 2.5 };
@@ -271,12 +273,13 @@ export function createView(canvas, g, opts = {}) {
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
     // far out a rock is one plain dot: all of them in one path and one fill (Rift Breach's ridges are hundreds)
-    const farRocks = [];
+    const farRocks = [], real = !!g.sys && !!ctx.glWorldsOn?.();   // real: in a star system they are lit by its star (world-gl.js)
     g.rocks.forEach((r, k) => {
       if (r.sun || r.edge || r.rift) return;   // the sun's core: drawn as the sun; the rift's edge and tear: by drawRift
       const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
       const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
+      if (real && r.r * P.z > 2) { beltRock(ctx, sx, sy, r.r * P.z, q.x, q.y, r.look ?? k + 1); return; }
       if (r.r * P.z < LOD) { farRocks.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
       drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
     });
@@ -574,7 +577,8 @@ export function createView(canvas, g, opts = {}) {
       const jammed = g.T < f.jamUntil;
       const fx = f.battle || f.state === 'monster' ? effectNow(f, g.T) : effectAt(f.type, T + f.idx * 0.7);
       const fight = !!f.battle;
-      const n = Math.min(f.ships, RULES.cap);
+      // 40 small Darts, 10 big Wards (RULES.size): a ship is drawn that much smaller or bigger, as in the 3D fight, and the Darts stand closer
+      const n = Math.min(f.ships, g.capOf(f.type)), big = g.size[f.type] ** -0.6, near2 = Math.min(1, big), ahead = near2 < 1 ? 9 : 0, form = (i) => { const [x, y] = formation(f.type, i, n); return [x * near2 + ahead, y * near2]; };
       const docked = f.state === 'home' && !f.battle;
       const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
       const cos = FX * f.hx, sin = f.hy;
@@ -598,7 +602,7 @@ export function createView(canvas, g, opts = {}) {
       // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
       const fdeco = ss >= 3 && !docked ? view.decoOf?.(f.owner)?.fleet : null;
       if (fdeco && (fdeco.trail || fdeco.glow)) for (let i = 0; i < n; i++) {
-        const [lx, ly] = formation(f.type, i, n), x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
+        const [lx, ly] = form(i), x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
         if (fdeco.glow) drawGlow(ctx, x, y, ss, head, fdeco.glow);
         if (fdeco.trail && f.state === 'move') drawTrail(ctx, x, y, ss, head, T, fdeco.trail, i);
       }
@@ -606,25 +610,25 @@ export function createView(canvas, g, opts = {}) {
       ctx.beginPath();
       const near3 = ss >= 4 && !docked && fleetShipOf(col, f.type, look3) >= 0 ? [] : null;   // in 3D once there is room
       for (let i = 0; i < n; i++) {
-        let [lx, ly] = formation(f.type, i, n);
+        let [lx, ly] = form(i);
         let hd = head;
         if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; hd += Math.sin(T * 9 + i) * 0.5; }
         if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; hd = head + Math.atan2(ly, lx) + Math.PI / 2; }
         const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
-        if (near3) { drawShipHD(ctx, x, y, ss * 0.65, col, hd, f.type, T, i, 'trail', look3); near3.push(x, y, hd); }
-        else if (ss < 3 || docked) dotPath(x, y, zr);
-        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6, col, hd, f.type, T, i, null, look3);   // close in: the hi-res hull
-        else drawShip(ctx, x, y, ss, col, hd, f.type);
+        if (near3) { drawShipHD(ctx, x, y, ss * 0.65 * big, col, hd, f.type, T, i, 'trail', look3); near3.push(x, y, hd); }
+        else if (ss < 3 || docked) dotPath(x, y, zr * big ** 0.5);
+        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6 * big, col, hd, f.type, T, i, null, look3);   // close in: the hi-res hull
+        else drawShip(ctx, x, y, ss * big, col, hd, f.type);
       }
-      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65, col, near3[i + 2], f.type, T, i / 3, 'hull', look3);
+      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65 * big, col, near3[i + 2], f.type, T, i / 3, 'hull', look3);
       else ctx.fill();
       // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
       if (f.flag && (!docked || P.z > 0.25)) {
         const model = !docked && flagshipOf(col, f.flag, look3) >= 0;
         // in 3D it is drawn bigger than its fleet's ships, so it shows at normal zoom, and keeps clear of them
         const fs = model ? Math.max(ss * 1.5, Math.min(7.5, P.z * 25)) : docked ? Math.min(ss, 3.9) : ss;   // docked: a bright dot
-        let [fl, fy] = FLAG_AT[f.type];
-        if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -20 : -14) - fs * 1.8 / (sc * 1.4));
+        let [fl, fy] = FLAG_AT[f.type]; if (f.type === 'dart') fl = -28;   // behind the last row of 40
+        if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -21 : -14) - fs * 1.8 / (sc * 1.4));
         const bow = model ? bowOf(f, head) : null, fx0 = sx + (fl * cos - fy * sin) * sc * 1.4, fy0 = sy + (fl * sin + fy * cos) * sc * 1.4;
         drawFlagship(ctx, fx0, fy0, fs, col, bow ? bow.a : head, f.flag, T, { fleet: look3, map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
         const crown = !docked && ss >= 4 ? view.decoOf?.(f.owner)?.flagship?.crown : null;
@@ -649,7 +653,7 @@ export function createView(canvas, g, opts = {}) {
       if (f.type === 'dart' && fx.on && (fight || f.state === 'move')) {
         ctx.fillStyle = alpha(col, 0.35);
         ctx.beginPath();
-        for (let i = 0; i < n; i += 2) { const [lx, ly] = formation('dart', i, n); const x = sx + ((lx - 16) * cos - ly * sin) * sc * 1.4, y = sy + ((lx - 16) * sin + ly * cos) * sc * 1.4; dotPath(x, y, zr * 0.6); }
+        for (let i = 0; i < n; i += 2) { const [lx, ly] = form(i); const x = sx + ((lx - 16) * cos - ly * sin) * sc * 1.4, y = sy + ((lx - 16) * sin + ly * cos) * sc * 1.4; dotPath(x, y, zr * 0.6); }
         ctx.fill();
       }
       if (f.type === 'lance') {
@@ -786,8 +790,8 @@ export function createView(canvas, g, opts = {}) {
   const startLap = () => { const m = view.parts; if (!m) { lap = null; return; } lapT = performance.now(); lap = (k) => { const t = performance.now(); m.set(k, (m.get(k) ?? 0) + t - lapT); lapT = t; }; };
   view.target = null;
   // the first tap of a send (Phex: "a quick double tap with visual pointella style feedback after the first
-  // tap"): a dotted ring closes in on the spot while the second tap can still come, and dots run from each
-  // picked fleet to it. view.aim = { x, y, t0 (s, performance.now), life, color, fids }
+  // tap"): a dotted ring closes in on the spot and stays, turning, as long as its ring of discs is open (aim-ring.js), and
+  // dots run from each picked fleet to it. view.aim = { x, y, t0 (s, performance.now), color, fids }
   view.aim = null;
   // a held teleport (ui.js teleportAt, Phex: "it needs a preview when hold"): view.tpPreview = { tx, ty (the
   // finger), x, y (where it lands), moved, wait } or { tx, ty, why }. The ghost of your mothership where it
@@ -817,19 +821,18 @@ export function createView(canvas, g, opts = {}) {
   }
   function drawAim() {
     const a = view.aim; if (!a) return;
-    const u = (performance.now() / 1000 - a.t0) / a.life;
-    if (u >= 1) { view.aim = null; return; }
-    const [sx, sy] = S(a.x, a.y), r = 64 - 40 * u, n = 18, spin = u * 2.2;
-    ctx.fillStyle = alpha(a.color, 0.95 - 0.35 * u); ctx.beginPath();
+    const age = performance.now() / 1000 - a.t0, u = Math.min(1, age / 0.45);
+    const [sx, sy] = S(a.x, a.y), r = 64 - 30 * (1 - (1 - u) ** 2), n = 18, spin = u * 1.4 + age * 0.5;
+    ctx.fillStyle = alpha(a.color, 0.95); ctx.beginPath();
     for (let k = 0; k < n; k++) { const t = k / n * 6.2832 + spin; dotPath(sx + Math.cos(t) * r, sy + Math.sin(t) * r, k % 3 === 0 ? 3.4 : 2.2); }
     dotPath(sx, sy, 4); ctx.fill();
     // where it is, in numbers, under the ring's widest (docs/lms/coordinates.md)
     ctx.font = '400 13px Bungee, Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = C.ink; ctx.fillText(xyText(a.x, a.y), sx, sy + 70);
-    ctx.fillStyle = alpha(a.color, 0.55 * (1 - u)); ctx.beginPath();
+    ctx.fillStyle = alpha(a.color, 0.5); ctx.beginPath();
     for (const id of a.fids) {
       const f = g.F(id), o = f && (f.state === 'home' ? g.P(f.owner) : f); if (!o) continue;
       const [fx, fy] = S(o.x, o.y), d = Math.hypot(sx - fx, sy - fy), m = Math.min(40, Math.floor(d / 22));
-      for (let k = 1; k < m; k++) { const v = ((k / m) + u * 0.6) % 1; dotPath(fx + (sx - fx) * v, fy + (sy - fy) * v, 1.8); }
+      for (let k = 1; k < m; k++) { const v = ((k / m) + age * 0.35) % 1; dotPath(fx + (sx - fx) * v, fy + (sy - fy) * v, 1.8); }
     }
     ctx.fill();
   }

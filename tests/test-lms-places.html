@@ -88,7 +88,6 @@ try {
   check('fleets are picked, as at the start', L.view.selected.size === 5 && nothing(at));
   await tap(map, { win, at }); await wait(60);
   check('a tap with fleets picked aims as before, no card', !!L.view.aim && !P.isOpen);
-  await until(() => !L.view.aim, 2000);
   const w0 = spotAt(at);
   await tap(map, { win, at, hold: 700 });
   check('held: the card of that spot', P.isOpen && near(P.spot.x, w0.x) && near(P.spot.y, w0.y) && !L.view.aim, JSON.stringify(P.spot));

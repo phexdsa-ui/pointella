@@ -94,7 +94,7 @@ try {
     const r = g.callMerc(0, c, 'hunt', { kind: 'monster', id: mo.id }, ['lance', 'lance', 'ward', 'ward', 'dart']);
     const s = g.P(r.seat);
     check('called: it takes a seat on your team, marked as your merc', r.ok && s.team === me.team && !s.away && s.merc.owner === 0 && s.name === 'Kettle', JSON.stringify(r));
-    check('…its fleets full, the types you picked; no reserve', s.fleets.map((f) => `${f.type}${f.ships}`).join(' ') === 'lance20 lance20 ward20 ward20 dart20' && s.reserve === 0);
+    check('…its fleets full, the types you picked; no reserve', s.fleets.map((f) => `${f.type}${f.ships}`).join(' ') === 'lance20 lance20 ward10 ward10 dart40' && s.reserve === 0);
     check('…it warps in by the monster', Math.hypot(s.x - mo.x, s.y - mo.y) < 1000, Math.round(Math.hypot(s.x - mo.x, s.y - mo.y)));
     check('…the crew is on its mission', g.merc.state(crew()) === 'mission' && crew().mission.kind === 'hunt');
     check('a second call of the same crew: refused', /on a mission/.test(g.callMerc(0, c, 'escort', { kind: 'me' }).why ?? ''));
@@ -227,12 +227,8 @@ try {
     check('three taps: three crews, the button then off', (L.g.merc.crews[L.ME] ?? []).length === 3 && $('tsMerc').disabled, $('hintText').textContent);
     check('Call bot aid is on in chill now (your ready crews)', !$('tsAid').disabled);
     L.closeMenu(); await wait(30);
-    await tap($('cam-me'));
-    check('the merc disc round your frame, with its dot icon', shown($('meMerc')) && $('meMerc').dataset.icon === 'merc');
-    await wait(250);
-    { const ds = [...$('meRing').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
-      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-      check('…five discs now: all on screen and apart (a second column when the first is full)', ds.length >= 5 && apart && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight), ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(' ') + ` ${apart}`); }
+    if (!shown($('meMerc'))) { await tap($('camsFold')); await wait(60); }   // a small window starts with the places folded
+    check('Mercs stands in the row of places, with its dot icon', shown($('meMerc')) && $('meMerc').dataset.icon === 'merc');
     await tap($('meMerc')); await wait(60);
     const page = $('mercs');
     check('a tap opens the Mercs page: three crews, 3/3', shown(page) && page.querySelectorAll('.mc-row').length === 3 && page.querySelector('.mc-n').textContent === '3/3');

@@ -22,7 +22,7 @@
 //
 // One loop draws every icon on the page at 15 frames a second, and skips the
 // ones that are hidden. A disabled or .used button draws its icon dim.
-import { BRAND } from '../../ui/brand.js';
+import { BRAND } from './brand.js';
 
 const TAU = Math.PI * 2;
 const B = BRAND.color;
@@ -53,6 +53,7 @@ const person = (d, x, y, s) => { d.c(x, y - 14 * s, 10 * s); d.p([[x - 18 * s, y
 // ---------- the list (the same as docs/icons.md) ----------
 export const SHAPES = {
   // ---- the HUD and moving round ----
+  aerie: I('Move round', 'The Aerie', "your team's harbour (docs/lms/mercs.md): the Aerie disc", [['steel', (d) => { d.p([[14, 62], [86, 62], [68, 80], [32, 80]]); d.l([[50, 80], [50, 94]], 9); }], ['lilac', (d) => d.a(50, 60, 30, Math.PI, TAU, 9)], ['amber', (d) => d.l([[50, 30], [50, 8]], 6)], ['rose', (d) => d.p([[53, 6], [78, 14], [53, 23]])], ['mint', (d) => d.c(50, 50, 8)]]),
   galaxy: I('Move round', 'Galaxy', '🌌 in a system', [['lilac', (d, t) => { for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, a = k * TAU / 4 + u * 2.6 + t * .4, r = 12 + u * 34; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); } d.l(pts, 7); } }], ['amber', (d) => d.c(50, 50, 12)], ['ink', (d) => d.c(50, 50, 5)]], { moves: true, loop: TAU / 4 / 0.4 }),
   system: I('Move round', 'Star system', '🌌 on the galaxy map', [['peri', (d) => d.e(50, 50, 42, 16, -0.35, 6)], ['amber', (d) => d.c(50, 50, 16)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 40, 50 + Math.sin(t) * 16 - Math.cos(t) * 14, 8)]], { moves: true, loop: TAU }),
   built: I('Move round', 'Built', '🏗 the built page', [['steel', (d) => { d.l([[18, 88], [18, 16], [84, 16]], 7); d.l([[18, 30], [32, 16]], 5); d.l([[72, 16], [72, 40]], 4); }], ['amber', (d) => { d.r(58, 40, 28, 22); }], ['sky', (d) => { d.r(30, 64, 54, 24); }]], { was: '🏗 emoji' }),
@@ -60,6 +61,7 @@ export const SHAPES = {
   grid: I('Move round', 'Map grid', 'the galaxy map\'s sectors and borders', [['peri', (d) => { d.p([[50, 6], [90, 28], [90, 72], [50, 94], [10, 72], [10, 28]]); d.g.globalCompositeOperation = 'destination-out'; d.p([[50, 17], [80, 34], [80, 66], [50, 83], [20, 66], [20, 34]]); d.g.globalCompositeOperation = 'source-over'; }], ['soft', (d) => { for (const [x, y] of [[50, 17], [80, 66], [20, 66]]) d.l([[50, 50], [x, y]], 6); }], ['amber', (d) => { d.c(36, 40, 6); d.c(64, 40, 6); d.c(50, 68, 6); }]]),
   me: I('Move round', 'You', 'camera to your mothership', [['dot', (d) => d.c(50, 50, 26)], ['ink', (d) => d.c(42, 42, 8)], ['team', (d) => d.o(50, 50, 40, 6)]]),
   station: I('Move round', 'My station', '🛰', [['dot', (d) => d.c(50, 50, 20)], ['steel', (d, t) => d.e(50, 50, 40, 14, -0.3 + Math.sin(t) * .05, 6)], ['mint', (d, t) => d.c(50 + Math.cos(t * 1.3) * 40, 50 + Math.sin(t * 1.3) * 14, 7)]], { moves: true, loop: TAU * 10, was: '🛰 emoji' }),
+  inside: I('Move round', 'Inside', 'your mothership\'s rooms', [['peri', (d) => d.o(50, 50, 43, 6)], ['sky', (d) => { for (const k of [1, 2, 3, 4]) { const a = -TAU / 4 + k * TAU / 5; d.c(50 + Math.cos(a) * 25, 50 + Math.sin(a) * 25, 8); } }], ['amber', (d) => d.c(50, 25, 9)], ['ink', (d) => d.c(50, 50, 6)]]),
   place: I('Move round', 'Keep a place', 'the coordinates\' card', [['steel', (d) => d.l([[28, 94], [28, 8]], 8)], ['rose', (d) => d.p([[34, 12], [88, 30], [34, 52]])], ['amber', (d) => d.c(28, 94, 6)]]),
   target: I('Move round', 'Go there', '🎯 a place in chat or a list', [['rose', (d) => { d.o(50, 50, 36, 7); d.o(50, 50, 18, 7); }], ['amber', (d) => d.c(50, 50, 7)], ['ink', (d) => { d.l([[50, 4], [50, 20]], 5); d.l([[50, 80], [50, 96]], 5); d.l([[4, 50], [20, 50]], 5); d.l([[80, 50], [96, 50]], 5); }]], { was: '🎯 emoji' }),
   full: I('Move round', 'Fullscreen', '⛶', [['sky', (d) => { d.l([[14, 36], [14, 14], [36, 14]], 8); d.l([[64, 86], [86, 86], [86, 64]], 8); }], ['soft', (d) => { d.l([[64, 14], [86, 14], [86, 36]], 8); d.l([[36, 86], [14, 86], [14, 64]], 8); }], ['ink', (d) => d.c(50, 50, 6)]], { was: 'one pale colour' }),
@@ -192,6 +194,7 @@ export const SHAPES = {
   guide: I('Menu tabs', 'Guide', 'the menu tab', [['lilac', (d) => d.o(50, 50, 40, 8)], ['amber', (d) => d.p([[50, 14], [60, 50], [40, 50]])], ['rose', (d) => d.p([[50, 86], [60, 50], [40, 50]])], ['ink', (d) => d.c(50, 50, 6)]], { was: 'word only' }),
   chat: I('Menu tabs', 'Chat', 'open the chat', [['dot', (d) => { d.rr(8, 14, 84, 56, 22); d.p([[24, 64], [18, 90], [46, 66]]); }], ['ink', (d) => { d.c(30, 42, 7); d.c(50, 42, 7); d.c(70, 42, 7); }]], { was: 'word only' }),
   match: I('Menu tabs', 'Match chat', 'the Match tab: everyone', [['peri', (d) => { person(d, 22, 60, .75); person(d, 78, 60, .75); person(d, 50, 64, .75); }], ['amber', (d) => { d.rr(26, 6, 48, 28, 12); d.p([[40, 30], [36, 42], [52, 32]]); }]], { was: 'word only' }),
+  translate: I('Menu tabs', 'Translate', 'what others write, in your language', [['dot', (d) => { d.rr(4, 8, 58, 46, 12); d.p([[16, 48], [12, 70], [36, 52]]); }], ['ink', (d) => { d.l([[20, 44], [33, 18], [46, 44]], 6); d.l([[25, 36], [41, 36]], 5); }], ['mint', (d) => { d.rr(42, 46, 54, 40, 12); d.p([[84, 80], [90, 98], [66, 84]]); }], ['ink', (d) => { d.l([[54, 60], [84, 60]], 5); d.l([[54, 73], [74, 73]], 5); }]]),
   say: I('Menu tabs', 'Send a line', 'Send in the chat', [['dot', (d) => d.p([[8, 46], [92, 12], [62, 90], [48, 56]])], ['ink', (d) => d.p([[48, 56], [92, 12], [56, 60]])]], { was: 'word only' }),
   unread: I('Menu tabs', 'New lines', 'a count on a tab', [['rose', (d) => d.c(50, 50, 34)], ['ink', (d) => d.c(50, 50, 10)]]),
   // ---- your picture ----

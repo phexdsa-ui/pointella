@@ -207,14 +207,28 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
 
 - **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
   ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
-- **Into a region**: a tap on its letter (or on ground with no star near) goes in: it is cut into its own sectors, A to G on an island, and the
-  rest steps back. Zooming in does the same. **Galaxy** goes back out. There is no small map: Phex took the minimap off the galaxy map (**choice**).
+- **Every tap goes one step closer** (Phex, 2026-12-29: "it does select planets instead of zooming in the zone", then "touches should zoom in and not
+  select"): from afar into the region, in there into its sector, then to the system, and only there its card opens (**choice**: the card with the last step,
+  or there would be no way to Route and Jump). Near enough already, by pinch or wheel, the steps before are left out.
+  **Nothing is selected while the map is not deeper than a whole region** (Phex: "if the zoom is not deeper than the zone zone dont select systems please.
+  think i mentioned selection often enough"): not by a tap, not when the map opens, and a selected system is let go on the way out (`tooFar` in
+  `galaxy-view.js`). In a sector its neighbours are still in view: a tap on one of
+  them goes there first and selects nothing (Phex: "when i am zoomed it once to an island sector it does select planets instead of zooming in
+  sections"), also after zooming in with two fingers. Only so close that a few systems fill the screen does a tap on any of them open it (**choice**). A tap on a
+  system's ground is a tap on the system; a tap beside the map closes the card. The same with "Stars". The region is cut into its own sectors, A to G on an island, and the
+  rest steps back. Zooming in does the same. **Galaxy** goes back out. Every one of the 13 zones shows its sectors' letters
+  while you see it whole, also the small ones between the islands (Phex: "there are just some islands without a sector. which feels odd"). There is no small map: Phex took the minimap off the galaxy map (**choice**).
+- **The system card upright** (Phex, with a picture: "in upright the system frame is messed up"): the system's picture with the little galaxy in its corner,
+  the name, number and kind beside it, the numbers over the whole width under both, only as tall as it has to be. With a lot to say the picture gets smaller,
+  and on the smallest phones the card scrolls (**choices**).
 - Online the number says how many of them your team has found: "12/80" (**choice**). A prize's dot has its holder's colour.
 - All that was there stays: walls, lanes, people, "You", the side board. The islands' own border dots and dust are drawn in "Stars" only; the rift
-  runs along the core's sector. Stars are a little smaller from afar, so the borders can be seen. From near no name lies on another one: come closer for the rest (**choices**).
+  runs along the core's sector. In the sectors a star is a small light, as in the designer, and grows to its
+  size as you come close, so every system's border can be seen (Phex, 2026-12-29: "somewhere the map adjustment from the galaxy designer got lost"). From near no name lies on another one: come closer for the rest (**choices**).
 - **Between the buttons** (Phex, with two pictures of the phone: "i think ingame this needs a bit of a tuning"): the whole galaxy lies in the largest
   free room of the screen (`games/lms/galaxy-room.js`): under no counter, button, text or card, and it moves over softly when a card opens. Upright the card
-  stands right over the chat, only as tall as it has to be; System, Built and Mail stand under your frame. The version, how much your team has found and the
+  stands over the places, only as tall as it has to be. A name that is too long gets smaller (it lost its last
+  letter; choice). The map's keys stand at the lower left, the places and System at the bottom right ([hud.md](hud.md#every-side-has-its-job)). The version, how much your team has found and the
   connection are short lines at the bottom left. `tests/test-lms-hud.html` holds it at eleven sizes.
 - **Calm from afar** (**choices**): a region where your team has found nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
   name (it is on the card) are drawn from near only.
@@ -238,7 +252,16 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   instead of thousands, and no garbage per frame. While the galaxy is open
   the game goes on but none of it is drawn, and its map is hidden. A
   resize (a phone's address bar) redraws at once: a blank frame after each
-  resize also flickered. The other
+  resize also flickered.
+- **Drawn on the GPU** (2026-12-29). It flickered once more, now with the sectors: Phex, with a recording: "something flickers.
+  after switching to another app and back its fine". Its stills show grounds, borders and glows in a wrong place, or missing, for a
+  single frame: the phone's browser mixes up the shapes of its own 2D drawing. So the map's dots go through `gl-dots.js` like the
+  system's map, and its sectors through `games/lms/galaxy-gl.js` (every shape made once, kept on the GPU), on a canvas under the 2D
+  one, which keeps only the texts. The look is the same. When the phone takes the GPU away (another app in front) the map makes a new
+  canvas; only when that fails five times within seconds it draws in 2D as before; so does `?gl=0`. The card's two small pictures are drawn without the GPU.
+  On Phex's phone: "no flicker"
+  (2026-12-29). Tests: `tests/test-lms-galaxy-gl.html`.
+- The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
 - **The game's own HUD stays** (Phex: "we want a consistant HUD just switch
@@ -279,8 +302,8 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
     `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,
     until the icon list's drawings come in). It is part of the galaxy view, not the HUD. 🌌 goes back to
     the game.
-- 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
-  redundant or?").
+- The Compass stays while the galaxy is open ([hud.md](hud.md#the-compass)): System and, where your ship's key was, ⌂ Home, which is Inside while your home system is in focus. There is
+  one key for home, not two (Phex: "the your mothership button is redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
   clearly recognizeable. different symbol. different color for insystem
   view and galaxy map"): in a system it shows the galaxy's spiral in lilac;

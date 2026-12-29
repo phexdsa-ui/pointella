@@ -35,11 +35,13 @@ multiplied, each kind ends at +50%. +20% attack and +20% hull are worth 20% more
 
 | Fleets | Today, a step | Pools, a step | Pools, every fleet worked out for the screen |
 | --- | --- | --- | --- |
-| 40 | 0.07 ms | 0.01 ms | 0.02 ms |
-| 400 | 0.3 ms | 0.01 ms | 0.06 ms |
-| 1,200 | 0.7 ms | 0.01 ms | 0.14 ms |
-| 4,000 | 2.4 ms | 0.01 ms | 0.4 ms |
-| 12,000 | 8.9 ms | 0.01 ms | 1.0 ms |
+| 40 | 0.17 ms | 0.01 ms | 0.02 ms |
+| 400 | 0.7 ms | 0.01 ms | 0.06 ms |
+| 1,200 | 1.5 ms | 0.01 ms | 0.14 ms |
+| 4,000 | 6.5 ms | 0.01 ms | 0.4 ms |
+| 12,000 | (8.9 ms by rules 37) | 0.01 ms | 1.0 ms |
+
+Today: rules 38 (2026-12-29), where all fire goes to all; rules 37 took about half of that. In a match nobody notices: the same ten minutes of bots take as long as before.
 
 A server needs no single fleet, so it has the whole gain. The simulator shows all of them. It asks each only for its ships (`ships`; at first it worked
 out kills and points too, at every step), and in a big fight it moves none on the map, since the 3D view places the groups by itself.
@@ -82,7 +84,39 @@ What it changes besides:
 - **Lances alone beat a mixed side** of as many fleets now (about 20% left); by today's rules they lose. They have the highest attack, and a mix no longer
   sends all its Darts' fire at them. One type against another is as before: Darts beat Lances, Lances Wards, Wards Darts.
 
-By today's rules, and so in the game, the Darts are gone after 39 s of 125: changing that is a rules change, for Phex to decide.
+**In the game too since rules 38** (**Phex**, 2026-12-29: "fleet changes and math should go live next release"), fleet by fleet instead of in pools
+([rules.md](rules.md), "Who is shot at"). "Today" in the tables above is the rule before that. By rules 38, with 1x hit points: one type against another as before
+(12 of 12 each way). Nine fleets of one type against a mix of nine, 30 fights each (corrected 2026-12-29: a first count took ships refilled at home for survivors
+and said nine Ward fleets had won 11 of 12 before):
+
+| Against the mix | Rules 37: wins | Winner has left | Rules 38: wins | Winner has left | Lasts |
+| --- | --- | --- | --- | --- | --- |
+| Wards | 6 of 30 | 11 to 12% | 0 of 30 | the mix 27% | 39 s, now 27 s |
+| Lances | 0 | the mix 61% | 17 of 30 | 17% either way | 8 s, now 15 s |
+| Darts | 0 | the mix 47% | 0 | the mix 66% | 10 s, now 8 s |
+
+Bots alone,
+four ten-minute matches: 28 motherships and 60 monsters beaten (before 28 and 65), points a team much the same.
+
+### Stronger Darts (rules 39)
+
+**Phex**, 2026-12-29: "look into the darts. its probably related to firepower getting lost more granular". Tried one by one, 60 fights each, nine fleets against nine,
+what the winner has left (no winner named: about even):
+
+| | Darts, the mix wins | Lances, the mix wins | Wards, the mix wins | Darts beat Lances |
+| --- | --- | --- | --- | --- |
+| Rules 37 | 47% | 61% | about even | 60 of 60, 51% |
+| Rules 38 | 66% | about even | 27% | 42 of 60, 8% |
+| 38, fire fading with every hit, not ship by ship | 66% | about even | 35% | 48 of 60, 16% |
+| Darts with 4 hit points | 55% | 26% | 35% | 60 of 60, 52% |
+| **Darts with attack 1.2 and 4 hit points (rules 39)** | 45% | 38% | 38% | 60 of 60, 63% |
+
+So it is not the small steps (nor the ship numbers: 64% with 20 Darts a fleet). It is the split fire: before, Darts shot at the Lances first, which they beat; now more than
+half of their fire lands on Wards, and then their numbers, the lowest of the three, count. Lances still beat Wards (67% left) and Wards Darts (82%) in all 60. Eight ten-minute
+matches of bots: 57 motherships beaten (52 by rules 38), 137 monsters (124).
+
+Since the fire goes to everybody (rules 38), four exactly equal sides often fall in the same moment, and nobody wins: 241 of 600 with one Dart fleet each, 33 of 240 with six
+mixed fleets each; before, never. The wins are shared evenly between the sides (86, 89, 84, 100).
 
 ## Coming and going
 
@@ -91,7 +125,6 @@ turned into its final numbers once, with what the account brings, and who retrea
 
 ## Where it differs
 
-- **Who is shot at.** Today all of a side and type shoot at the biggest enemy fleet of the type they beat. In the pools the fire is split by hit points left.
 - **No luck.** When an effect comes is averaged out, so equal sides would be gone in the same tick. Which fleet loses its last ship first is by the
   fight's seed. Should fleets go home early again (`RULES.defeatAt`), each does it up to 10 points of its health before or after that.
 - **Whole ships.** All of a pool are equally healthy; rounded alike, a hundred fleets would lose a ship in the same moment, and the counters and

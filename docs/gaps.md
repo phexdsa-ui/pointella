@@ -7,6 +7,18 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
+- Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server gets it with the next release.
+  Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
+- Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
+- Last Man Standing's chat panel ([lms/hud.md](lms/hud.md#the-chat)): not tried on a phone: does it end right at the keyboard, upright and on its side.
+- Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.
+- Last Man Standing's Compass in every view ([lms/hud.md](lms/hud.md#the-compass)): not tried on a phone: full screen from inside the ship's rooms, the keys over the 3D fight.
+- Last Man Standing's fleet slot, Speed or Retreat beside each fleet ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: easy to hit, no Retreat by mistake.
+- Last Man Standing's Overview ([lms/hud.md](lms/hud.md#the-overview)): not tried on a phone: is the thin tab easy to hit, does Android's back swipe from the left edge get in its way.
+- Last Man Standing's move ring and the see-through station ([lms/rules.md](lms/rules.md#sending)): not tried on a phone: does the finger hide the station while you drag it.
+- Last Man Standing's buttons, every side its job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: is the thin strip easy to hit, are the places
+  big enough on a small phone? Confirm the choices marked there.
 - Last Man Standing's Pre-Alpha notice and News ([lms/news.md](lms/news.md)): not tried on a phone.
 - Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
   Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.
@@ -29,11 +41,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's events ([lms/events.md](lms/events.md)): not tried on a phone (the time picker there). No push message when the game is shut:
   who is not playing finds the mail later. The list for everybody is empty: Phex's first event goes in `games/lms/calendar.js`. Confirm the
   choices marked there.
-- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. The text "What is kept of you" names no one to write to: a contact
-  address is Phex's to give, and nobody has checked what the law asks of such a text. After Delete my data the backups keep the old state up to
+- Last Man Standing's mail ([lms/mail.md](lms/mail.md)): not tried on a phone. Nobody has checked what the law
+  asks of the text "What is kept of you". After Delete my data the backups keep the old state up to
   seven days. No push message when the game is shut. Confirm the choices marked there.
-- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): the privacy page has no contact address of its own yet. On Phex's phone it
-  works (2026-12-28: sign in, "Back to the game", a second Google account, the players' list).
+- Last Man Standing's Google sign-in ([lms/google.md](lms/google.md)): on Phex's phone it works
+  (2026-12-28: sign in, "Back to the game", a second Google account, the players' list).
 - `tests/test-scene-view.html`, "given back: it goes on from where it was", can fail on a slow GitHub machine (twice on 2026-12-28, then passed): it looks at
   the letters only every 50 ms, so several slow frames can go by first. The scene itself is fine.
 - Last Man Standing's friends and blacklist ([lms/friends.md](lms/friends.md)): not tried on a phone. Nobody hears of a friend coming online
@@ -48,7 +60,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Full screen and Hide in the 3D fights ([lms/battles.md](lms/battles.md#full-screen-and-hide)): not tried on a phone yet, above all whether the faint eye is easy to find over a bright battle.
 - The 3D fight's shots that go to the action, full effects near the camera and the Darts' dashes ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone, above all the fps of 4 x 300 fleets at Max and whether the dashes are too fast or not fast enough.
 - The 3D fight's rings, camera modes and longer shots ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone. The editor for camera samples ([lms/battles.md](lms/battles.md#camera-samples)) is not tried on a phone either, and `SAVED` is empty until Phex sends some.
-- Fleets by size in the battle simulator ([lms/battles.md](lms/battles.md)): the look and the fps not tried on a phone; whether it goes into the game (a rules change, and there the map, the fill-up at home and monster fights need it too) is Phex's choice.
 - Fleets fight to the last ship (rules 35, [lms/rules.md](lms/rules.md)): not tried on a phone. To watch in the game: a lost fight costs up to twice the ships, so the reserve empties sooner, and monsters are easier, since a fleet stays twice as long and loses nothing. In eight ten-minute matches of bots only, 53 motherships were beaten instead of 27 with home at half. The simulator starts at 3x hit points instead of 10x for it, a choice for Phex.
 - Camera samples, Undo and Files ([lms/battles.md](lms/battles.md#camera-samples)): not tried on a phone (whether its browser lets the page read a copied text; if not, a field takes it).
 - Setups and Many fights in the battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): not tried on a phone (how long a hundred large fights take there); its app cannot save or open a file.
@@ -56,7 +67,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The gap simulator (**Phex**, 2026-12-27: "Gap Simulator on the list"): how many less developed players it takes to beat a highly developed one. Not started; it can use the account bonuses of "Joining late".
 - Your fleets at the side in the battle simulator ([lms/battles.md](lms/battles.md)): not tried on a phone.
 - The win screen of the battle simulator ([lms/battles.md](lms/battles.md), "The win screen"): not tried on a phone (how smoothly the flight runs, how the light looks); its choices wait on Phex, also whether Last Man Standing gets it.
-- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: whether the game splits its fire by the hit points left too (Phex's rule, in the pools only so far; even fights end slowly, Lances alone beat a mix), what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
+- Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
+- Last Man Standing's fleets by size and the split fire ([lms/rules.md](lms/rules.md), rules 38): not tried on a phone. Choices for Phex: a Ward takes two places of the reserve and a Dart half of one, whose ship it was, how big they are drawn; since rules 39 (stronger Darts) any type alone loses to a mix about equally.
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
@@ -83,7 +95,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
 - The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
   (planets into each other in 227, through the main belt in 154, through a loose belt in 82). Nothing in the game goes wrong by it, it only looks so. To decide: leave it, or let the game place them with more room (a rules change).
-- The Interior designer ([interior-designer.md](interior-designer.md)) runs on Phex's phone and does not flicker (2026-12-28). The stutter at the start Phex saw there is gone (Phex, 2026-12-28: "smooth"). Not tried there: the ring near a thing, dragging over the floor. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar, and the game itself does not show an interior yet.
+- Inside your mothership in Last Man Standing ([lms/inside.md](lms/inside.md)): not tried on a phone (two 3D pages at once: the game stands behind the rooms), nor in the app. To confirm: what brings points and how many, the points a level needs, and that everybody starts at level 1. Whether a week of a real person's playing ends near level 15 only players can show. Open from the galaxy plan: ship types, structures and flagships by level, rooms with effects. What you furnish stays on the device, others do not see it.
+- The Interior designer ([interior-designer.md](interior-designer.md)) runs on Phex's phone and does not flicker (2026-12-28). The stutter at the start Phex saw there is gone (Phex, 2026-12-28: "smooth"). Not tried there: the ring near a thing, dragging over the floor. To confirm: which level opens which chair and room, and each level's look ([Fifteen levels](interior-designer.md#fifteen-levels)), the 23 things, who of the crew sits and who walks. Not in it: Jade (dots, no small model), moving or adding rooms, ships of the game's own fleets in the hangar.
 - The engine's core ([engine.md](engine.md)): Brawl, the Characters page, the Character designer, the Ship designer, Gate Racer, the ships, monsters and buildings pages, the Face tool, the talking frame, the staged fight, the story scene, the opening, the dice table, the commander tab and Relic dealer (Phone check, "Back from another app"): leave them for another app for a while
   and come back: is the picture there? (Brawl's frames a second are fine on Phex's phone, 2026-12-25.) Confirm the note's words and times.
 - Last Man Standing's rings of dots round your fleets and mothership ([lms/hud.md](lms/hud.md)): not tried on a phone.
@@ -231,10 +244,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
-- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `games/lms/fullscreen.js` (there `ui/fullscreen.js`), `games/lms/icons.js` (`ui/icons.js`), `games/playfield.js`,
+- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
-- The realistic suns and planets (`src/engine/worlds.js`) are in the Galaxy and the System designer only: the game's own map keeps its dots.
+- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.
 - The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.

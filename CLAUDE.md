@@ -59,7 +59,7 @@ tests in the same pull request. No tests, no merge.
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html` (tools: `tests/test-viewers-tools.html`), a new one gets a line there.
 - Every page has a full screen key ([docs/ui-patterns.md](docs/ui-patterns.md), "Full screen"; Phex: "a standard feature for all views"):
-  a viewer page gets it by itself, others use `games/lms/fullscreen.js`; `tests/check-lists.mjs` fails without.
+  a viewer page gets it by itself, others use `ui/fullscreen.js`; `tests/check-lists.mjs` fails without.
 - Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
   [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
   map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;
@@ -94,8 +94,8 @@ horrible"): tools go on a ring round the thing in hand, what can be added on a
 shelf of pictures, what is there on a plan. That is a workshop, `ui/workshop.js`
 (docs/ui-patterns.md, "A workshop"); a new tool page starts from it.
 How the controls are built and how to add one (the layers, the shapes:
-disc, arc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
-`.lms-arc`): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
+disc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
+which side a button belongs to): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
 from those before inventing another way. In the game, icons come from the one
 list, [docs/icons.md](docs/icons.md), by key: coloured dot icons on controls,
 tabs and in text, no emoji; resources in any text show icon + colour.
@@ -159,6 +159,8 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
 - The root keeps only the entry pages (`index.html`, `404.html`: old addresses of what moved), the start page lists (`home.js`, `tests.js`),
   `test-errors.js`, `version.js` and the licence files. New JS goes in a
   folder: `src/` (face engine), `ui/` (shared controls), `games/`, `tests/`.
+- What more than one page or game uses lives in `src/` or `ui/`, never inside one game: `src/` and `ui/` import nothing from
+  `games/` (`tests/check-lists.mjs` names the few old ones that still do; that list only gets shorter).
 - The APK build copies every `**/*.js` and `**/*.html`, so a new folder
   needs no build change. Moving a file the app uses: also update the include
   list in its app's `build.gradle.kts` and the paths trigger in
