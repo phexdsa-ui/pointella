@@ -1225,3 +1225,4 @@ body[data-inside] #repairCard { width: min(320px, 100vw - 20px); }
 #flWhen .fw-at { display: block; margin: 6px 0 4px; font: 500 12px/1 var(--font-text); color: var(--ink-muted); }
 #flWhen small { display: block; margin-top: 8px; font: 500 12px/1.2 var(--font-text); color: var(--ink-muted); }
 body:has(#flWhen:not([hidden])) :is(#compass, #cams, #camsFold) { visibility: hidden; }   /* its time stands there on a small screen */
+#formAll.lit { border-color: var(--mood-mint); box-shadow: 0 0 12px rgba(94, 240, 160, .5); }

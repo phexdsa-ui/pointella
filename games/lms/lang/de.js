@@ -2226,5 +2226,13 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Put a flag here": "Hier eine Flagge setzen",
 "Flag": "Flagge",
 "Flags: mark a place for yourself or your team": "Flaggen: markier einen Ort für dich oder dein Team",
-"Your time, and under it UTC, the time of the events": "Deine Zeit und darunter UTC, die Zeit der Termine"
+"Your time, and under it UTC, the time of the events": "Deine Zeit und darunter UTC, die Zeit der Termine",
+"Together": "Zusammen",
+"Together: your fleets fly in formation, all as fast as the slowest": "Zusammen: deine Flotten fliegen in Formation, alle so schnell wie die langsamste",
+"Together: your fleets fly in formation": "Zusammen: deine Flotten fliegen in Formation",
+"Each fleet flies at its own speed": "Jede Flotte fliegt so schnell, wie sie kann",
+"Out of the formation: at full speed": "Raus aus der Formation: mit voller Geschwindigkeit",
+"{n} fleet together": {"one": "{n} Flotte zusammen", "other": "{n} Flotten zusammen"},
+"not in a formation": "nicht in einer Formation",
+"Break away": "Ausbrechen"
 } };

@@ -20,7 +20,7 @@ export const VERSION = `${RULES_VERSION}.36`;   // .36: flags on the map (plant,
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'plant', 'unplant', 'claim', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing', 'spendTreasure', 'earn', 'wreck', 'mend', 'mendSkip'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'plant', 'unplant', 'claim', 'together', 'breakAway', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing', 'spendTreasure', 'earn', 'wreck', 'mend', 'mendSkip'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -40,7 +40,7 @@ export function cleanArgs(g, name, a) {
   switch (name) {
     case 'send': {
       const to = cleanTarget(g, a[1]);
-      return to && Array.isArray(a[0]) && a[0].length <= 5 && a[0].every(Number.isInteger) ? [a[0], to] : null;
+      return to && Array.isArray(a[0]) && a[0].length <= 5 && a[0].every(Number.isInteger) ? [a[0], to, ...(a[2]?.form === true ? [{ form: true }] : [])] : null;
     }
     case 'boost': case 'retreat': case 'breaker': return Number.isInteger(a[0]) ? [a[0]] : null;
     case 'setType': return Number.isInteger(a[0]) && TYPE_IDS.includes(a[1]) ? [a[0], a[1]] : null;
@@ -60,7 +60,8 @@ export function cleanArgs(g, name, a) {
     case 'jump': return typeof g.jump === 'function' && Number.isInteger(a[0]) ? [a[0]] : null;
     case 'build': return STRUCT_IDS.includes(a[0]) && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
     case 'repair': case 'defend': case 'takeDown': case 'upgrade': return Number.isInteger(a[0]) ? [a[0]] : null;
-    case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
+    case 'together': return [a[0] === true];
+    case 'breakAway': case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
     case 'wreck': case 'mend': case 'mendSkip': return typeof g[name] === 'function' ? [] : null;   // the start (repair.js)
     // mercs (mercs.js): a test crew never comes from a phone; wingLevel is put in by the server (match.js), never the phone's
     case 'rentMerc': {
@@ -101,6 +102,7 @@ export function sum(g) {
   for (const f of g.fleets) { add(f.x); add(f.y); add(f.ships); add(f.state.length); }
   for (const m of g.monsters) add(m.hp);
   for (const m of g.marks ?? []) { add(m.id); add(m.x); add(m.y); add(m.who ?? -1); }
+  for (const q of g.forms ?? []) { add(q.id); add(q.x); add(q.y); add(q.at.length); }
   add(g.battles.length); add(g.rand.save()); add(g.T); add(g.over ? g.over.winner + 1 : 0);
   return h >>> 0;
 }

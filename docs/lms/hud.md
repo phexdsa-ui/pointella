@@ -43,7 +43,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
-| **Orders** | Speed, Home, All: for your fleets | `#orders` |
+| **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
 | **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |

@@ -90,6 +90,8 @@ export const SHAPES = {
   boost: I('Fleets', 'Speed up', '', [['amber', (d) => { d.p([[20, 20], [52, 50], [20, 80], [32, 50]]); d.p([[52, 20], [84, 50], [52, 80], [64, 50]]); }], ['coral', (d) => d.l([[6, 50], [22, 50]], 6)]]),
   retreat: I('Fleets', 'Retreat', '', [['lilac', (d) => { d.a(56, 54, 28, -Math.PI * .9, Math.PI * .5, 9); }], ['ink', (d) => d.arrow(26, 38, Math.PI * .55, 20)]]),
   send: I('Fleets', 'Send', '', [['dot', (d) => d.p([[12, 50], [88, 16], [66, 88], [52, 58]])], ['ink', (d) => d.p([[52, 58], [88, 16], [44, 52]])]]),
+  form: I('Fleets', 'Together', 'fleets flying in formation', [['mint', (d) => d.c(82, 50, 10)], ['dot', (d) => { d.c(54, 30, 9); d.c(54, 70, 9); d.c(26, 12, 9); d.c(26, 88, 9); }], ['soft', (d) => { d.l([[82, 50], [54, 30], [26, 12]], 3); d.l([[82, 50], [54, 70], [26, 88]], 3); }]]),
+  away: I('Fleets', 'Break away', 'out of the formation', [['coral', (d) => { d.l([[14, 86], [74, 26]], 9); d.arrow(80, 20, -0.8, 17); }], ['dot', (d) => { d.c(20, 38, 8); d.c(62, 82, 8); }]]),
   group: I('Fleets', 'In the group', '', [['dot', (d) => { d.c(34, 50, 16); d.c(66, 50, 16); }], ['mint', (d) => d.e(50, 50, 44, 30, 0, 6)]]),
   ungroup: I('Fleets', 'Not in the group', '', [['peri', (d) => { d.c(26, 50, 14); d.c(74, 50, 14); }], ['coral', (d) => d.l([[50, 14], [50, 86]], 6)]], { was: 'grey' }),
   shield: I('Fleets', 'Shield', '', [['sky', (d) => d.p([[50, 8], [86, 22], [82, 60], [50, 92], [18, 60], [14, 22]])], ['ink', (d) => d.p([[50, 22], [72, 30], [70, 54], [50, 76]])]]),

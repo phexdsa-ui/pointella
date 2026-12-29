@@ -2,6 +2,7 @@
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
 import { teamColor } from './view.js';
 import { BRAND } from '../../ui/brand.js';
+import { FORM } from './formation.js';
 import { createAimRing } from './aim-ring.js';
 import { bodyAt } from './planet-card.js';
 import { RIFT } from './rift.js';
@@ -103,17 +104,18 @@ export function createAim(ui) {
   const FIGHT = ['attack', txt('Attack')], MAIN = { point: ['send', txt('Move')], home: ['home', txt('Home')], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', txt('Join')], deposit: ['mine', txt('Mine')], portal: ['st-portal', txt('Go through')], bonus: ['send', txt('Fetch')] };
   const mainOf = (t) => (t.kind === 'ms' ? (ui.g.hostile(t.id, ui.ME) ? FIGHT : ['send', txt('Fly there')]) : MAIN[t.kind] ?? MAIN.point);
   function aimShow() {
-    const p = ui.g.P(ui.ME), wait = ui.g.eco ? 0 : Math.ceil(p.tpReady - ui.g.T), [icon, word] = mainOf(aimAt.t);
+    const p = ui.g.P(ui.ME), wait = ui.g.eco ? 0 : Math.ceil(p.tpReady - ui.g.T), [icon, word] = mainOf(aimAt.t), many = !p.together && FORM.kinds.includes(aimAt.t.kind) && [...ui.view.selected].filter((id) => ui.g.F(id)?.ships > 0).length > 1;   // switched on, every order is one already
     aimRing.show('aim', [
-      { id: 'main', icon, word, main: true, a: -Math.PI / 2, run: sendAim },
-      { id: 'tp', icon: 'teleport', word: p.tpTo ? txt('On its way') : wait > 0 ? `${wait} s` : txt('Teleport'), off: !!p.tpTo || wait > 0, a: 25 * Math.PI / 180, run: () => { const { x, y } = ui.view.aim; tpOpen({ x, y }); } },
+      { id: 'main', icon, word, main: true, a: -Math.PI / 2, run: () => sendAim() },
+      ...(many ? [{ id: 'form', icon: 'form', word: txt('Together'), a: -32 * Math.PI / 180, run: () => sendAim({ form: true }) }] : []),
+      { id: 'tp', icon: 'teleport', word: p.tpTo ? txt('On its way') : wait > 0 ? `${wait} s` : txt('Teleport'), off: !!p.tpTo || wait > 0, a: (many ? 34 : 25) * Math.PI / 180, run: () => { const { x, y } = ui.view.aim; tpOpen({ x, y }); } },
       { id: 'close', icon: 'close', word: txt('Close'), a: 155 * Math.PI / 180, run: closeAim },
     ]);
   }
-  function sendAim() { const { t, w } = aimAt; closeAim(); sendTo(t, w); }
-  function sendTo(t, w) {
-    const r = ui.g.send(ui.ME, [...ui.view.selected], t);
-    ui.hint(r.ok ? txn(r.sent, '{n} fleet {what}', '{n} fleets {what}', { what: WORD[t.kind] }) : r.why);
+  function sendAim(how = null) { const { t, w } = aimAt; closeAim(); sendTo(t, w, how); }
+  function sendTo(t, w, how = null) {
+    const r = how ? ui.g.send(ui.ME, [...ui.view.selected], t, how) : ui.g.send(ui.ME, [...ui.view.selected], t);
+    ui.hint(!r.ok ? r.why : r.broke ? txt('Out of the formation: at full speed') : r.formed ? txn(r.sent, '{n} fleet together', '{n} fleets together') : txn(r.sent, '{n} fleet {what}', '{n} fleets {what}', { what: WORD[t.kind] }));
     if (r.ok && (t.kind === 'point' || quickAction())) ui.view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
     ui.updateSide();
   }

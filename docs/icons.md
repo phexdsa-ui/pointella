@@ -112,6 +112,8 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `boost` | Speed up | amber, coral |  |  |
 | `retreat` | Retreat | lilac, ink |  |  |
 | `send` | Send | dot, ink |  |  |
+| `form` | Together | mint, dot, soft | fleets flying in formation ([lms/flags.md](lms/flags.md)) |  |
+| `away` | Break away | coral, dot | out of the formation |  |
 | `group` | In the group | dot, mint |  |  |
 | `ungroup` | Not in the group | peri, coral |  | grey |
 | `shield` | Shield | sky, ink |  |  |

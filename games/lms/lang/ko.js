@@ -2226,5 +2226,13 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Put a flag here": "여기에 깃발 세우기",
 "Flag": "깃발",
 "Flags: mark a place for yourself or your team": "깃발: 나 또는 팀을 위해 장소를 표시해요",
-"Your time, and under it UTC, the time of the events": "내 시간과 그 아래 이벤트 기준인 UTC"
+"Your time, and under it UTC, the time of the events": "내 시간과 그 아래 이벤트 기준인 UTC",
+"Together": "함께",
+"Together: your fleets fly in formation, all as fast as the slowest": "함께: 함대가 가장 느린 함대에 맞춰 대형을 이뤄 날아요",
+"Together: your fleets fly in formation": "함께: 함대가 대형을 이뤄 날아요",
+"Each fleet flies at its own speed": "함대마다 제 속도로 날아요",
+"Out of the formation: at full speed": "대형을 벗어나 전속력으로 날아요",
+"{n} fleet together": {"other": "함대 {n}개가 함께 날아요"},
+"not in a formation": "대형에 있지 않아요",
+"Break away": "대형 이탈"
 } };

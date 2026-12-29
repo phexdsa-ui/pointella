@@ -2226,5 +2226,13 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Put a flag here": "Cắm cờ ở đây",
 "Flag": "Cờ",
 "Flags: mark a place for yourself or your team": "Cờ: đánh dấu một nơi cho bạn hoặc cả đội",
-"Your time, and under it UTC, the time of the events": "Giờ của bạn, bên dưới là UTC, giờ của sự kiện"
+"Your time, and under it UTC, the time of the events": "Giờ của bạn, bên dưới là UTC, giờ của sự kiện",
+"Together": "Cùng bay",
+"Together: your fleets fly in formation, all as fast as the slowest": "Cùng bay: các hạm đội bay theo đội hình, nhanh bằng hạm đội chậm nhất",
+"Together: your fleets fly in formation": "Cùng bay: các hạm đội bay theo đội hình",
+"Each fleet flies at its own speed": "Mỗi hạm đội bay theo tốc độ riêng",
+"Out of the formation: at full speed": "Rời đội hình: bay hết tốc độ",
+"{n} fleet together": {"other": "{n} hạm đội cùng bay"},
+"not in a formation": "không ở trong đội hình",
+"Break away": "Tách đội"
 } };

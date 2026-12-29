@@ -2226,5 +2226,13 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Put a flag here": "Поставить здесь флаг",
 "Flag": "Флаг",
 "Flags: mark a place for yourself or your team": "Флаги: отметь место для себя или команды",
-"Your time, and under it UTC, the time of the events": "Твоё время, а под ним UTC, время событий"
+"Your time, and under it UTC, the time of the events": "Твоё время, а под ним UTC, время событий",
+"Together": "Вместе",
+"Together: your fleets fly in formation, all as fast as the slowest": "Вместе: твои флоты летят строем со скоростью самого медленного",
+"Together: your fleets fly in formation": "Вместе: твои флоты летят строем",
+"Each fleet flies at its own speed": "Каждый флот летит со своей скоростью",
+"Out of the formation: at full speed": "Вне строя: на полной скорости",
+"{n} fleet together": {"one": "{n} флот вместе", "few": "{n} флота вместе", "many": "{n} флотов вместе", "other": "{n} флота вместе"},
+"not in a formation": "не в строю",
+"Break away": "Выйти из строя"
 } };

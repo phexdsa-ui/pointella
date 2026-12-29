@@ -248,11 +248,11 @@ function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons
 const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
-const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-flag': 'flag', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
+const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-flag': 'flag', formAll: 'form', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-out': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
-const HUD_WORDS = { 'sk-build': txt('Build'), 'sk-teleport': txt('Teleport'), 'sk-flag': txt('Flag'), 'sk-shield': txt('Shield'), 'sk-breaker': txt('Breaker'), 'sk-fortify': txt('Fortify'), 'sk-double': txt('Double'), 'sk-help': txt('Ask help'), 'sk-view': txt('Map'),
+const HUD_WORDS = { 'sk-build': txt('Build'), 'sk-teleport': txt('Teleport'), 'sk-flag': txt('Flag'), formAll: txt('Together'), 'sk-shield': txt('Shield'), 'sk-breaker': txt('Breaker'), 'sk-fortify': txt('Fortify'), 'sk-double': txt('Double'), 'sk-help': txt('Ask help'), 'sk-view': txt('Map'),
   'cam-home': txt('Station'), 'cam-inside': txt('Inside'), 'cam-out': txt('Outside'), 'cam-target': txt('Last ask'), 'cam-built': txt('Built'), 'cam-aerie': txt('Aerie'), 'cam-mail': txt('Mail'), 'cam-full': txt('Full'), 'cam-help': txt('Menu'), homeAll: txt('Home'), boostAll: txt('Speed'), all: txt('All'),
   mePhoto: txt('Photo'), mePick: txt('Picture'), meNoPic: txt('Remove'), meShare: txt('Share'), meWing: txt('Wing'), meMerc: txt('Mercs') };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);

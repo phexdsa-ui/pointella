@@ -781,6 +781,7 @@ export function createView(canvas, g, opts = {}) {
     lap?.('chill');
     drawMarks(dt); drawFightMarks(); lap?.('marks');
     drawTarget();
+    drawForms();
     view.flags?.(ctx, T);   // flags on the map (marks-view.js)
     drawAim();
     drawTpPreview();
@@ -821,6 +822,11 @@ export function createView(canvas, g, opts = {}) {
     drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p) });
     ctx.globalAlpha = 1;
     ctx.fillStyle = C.ink; ctx.fillText(v.wait != null ? `${Math.round(v.wait)} s` : '', sx, sy - r * 2);
+  }
+  // formations of your team: a thin line of dots from the middle to each fleet (formation.js)
+  function drawForms() {
+    const team = g.P(me)?.team;
+    for (const q of g.forms ?? []) if (q.team === team) for (const [id] of q.at) { const f = g.F(id); if (f?.form === q.id) dottedLine(q.x, q.y, f.x, f.y, C[q.rally == null ? 'mood-mint' : 'mood-lilac'], { step: 13, size: 1.3, a: 0.45, off: (T * 1.2) % 1 }); }
   }
   function drawAim() {
     const a = view.aim; if (!a) return;

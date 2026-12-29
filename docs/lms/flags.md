@@ -42,3 +42,17 @@ Phex: "defense is usually associated with a blue flag". The other colours, all t
 - You take down your own. One whose planter has left, or is beaten, anyone in the team can (**choice**).
 - A time that runs out races down in hundredths ([hud.md](hud.md#the-time-of-day)).
 - A teammate's new flag is a line in the chat with the way there; all of the team's are in the Overview and, small, on the minimap.
+
+## Together: your own formation flight
+
+Phex: "Own formation flight - just for yourself so your fleets don't scatter. Enable/Disable and as move order on the ring. same rule for
+breaking formation". `games/lms/formation.js`; tests `server/test/formation.test.js`, `tests/test-lms-together.html`.
+
+- **The switch** Together stands beside Speed, Home and All, lit mint when on: then every order to two or more fleets is flown in formation. The
+  phone remembers it. **The key** Together on the move ring is for one order.
+- **The wedge**: the Ward in front, Lances behind it, Darts on the wings (**choice**). Its middle flies round the rocks at the slowest fleet's
+  speed; the others catch up, and it waits for them a little (12 s at most, **choice**), so a fleet that cannot come holds nobody up.
+- At a spot of the map they stop in the wedge. At an enemy they let go 560 units before it and arrive at the same speed.
+- **Breaking it**: any order to fleets in a formation, the same target again too, takes them out of it, at full speed. The one after that forms
+  again when the switch is on. Speed on all of them speeds the whole wedge up.
+- Home is always each at its own speed (**choice**).

@@ -4,7 +4,7 @@
 //
 //   const g = createGame({ seed, players });   players: [{ team, bot, name }]
 //   g.step(dt)                                 seconds; split into small steps
-//   g.send(pid, fleetIds, target)              target: { kind: 'point', x, y } | { kind: 'fleet', id }
+//   g.send(pid, fleetIds, target, { form })              target: { kind: 'point', x, y } | { kind: 'fleet', id }
 //                                              | { kind: 'ms', id } | { kind: 'battle', id }
 //                                              | { kind: 'bonus', id } | { kind: 'home' }
 //   g.boost(pid, fid)  g.retreat(pid, fid)  g.setType(pid, fid, type)
@@ -48,6 +48,7 @@ import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
 import { seeded } from '../../src/core/rng.js';
 import { installMarks } from './marks.js';
+import { installForms, FORM } from './formation.js';
 import { t as txt } from '../../ui/text.js';
 
 const WHY = Object.freeze({ attack: txt('not while under attack'), rocks: txt('too close to rocks'), ms: txt('too close to another mothership') });   // why no teleport; compared below
@@ -94,7 +95,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 41;   // 41: flags on the map (marks.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 41;   // 41: flags on the map (marks.js), formation flight (formation.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -527,7 +528,7 @@ export function createGame(opts = {}) {
   g.seat = (pid, name, carry) => {
     const p = P(pid);
     if (!chill || !p) return no(txt('not a chill seat'));
-    p.away = false; p.merc = null; if (name) p.name = name;
+    p.away = false; p.merc = null; p.together = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
@@ -743,7 +744,15 @@ export function createGame(opts = {}) {
     return null;
   }
 
-  g.send = (pid, ids, target) => {
+  // formation flight (formation.js, docs/lms/flags.md): g.together turns it on for all your orders, { form: true } is for one
+  g.boostX = RULES.boost;
+  const edgeClamp = (x, y) => { if (rm) return g.rift.clamp(x, y); const r = Math.hypot(x, y), k = r > R - 60 ? (R - 60) / r : 1; return { x: x * k, y: y * k }; };
+  const forms = installForms(g, { newId: () => nextId++, targetOf: (f) => targetPos(f), clamp: edgeClamp });
+  g.together = (pid, on) => { const p = P(pid); if (!p || p.away) return no(txt('not now')); p.together = !!on; return yes({ on: p.together }); };
+  // Break away: at full speed to where they were going
+  g.breakAway = (pid) => { let n = 0; for (const f of P(pid)?.fleets ?? []) if (forms.of(f) || (f.pace != null && f.state === 'move')) { forms.leave(f); f.path = null; f.repath = 0; n++; } return n ? yes({ n }) : no(txt('not in a formation')); };
+
+  g.send = (pid, ids, target, how = null) => {
     const p = P(pid);
     if (g.over) return no(txt('the game is over'));
     const fleets = ids.map(F).filter((f) => f && f.owner === pid);
@@ -758,7 +767,7 @@ export function createGame(opts = {}) {
     if (target.kind === 'ms' && target.id === pid) target = { kind: 'home' };
     if (target.kind === 'home' && fleets.every((f) => f.state === 'home')) return no(txt('already home'));
     let sent = 0;
-    const why = [];
+    const why = [], went = [], broke = !how?.form && fleets.some((f) => f.state === 'move' && forms.of(f));   // an order to a formation breaks it
     for (const f of fleets) {
       if (f.retreat > 0) { why.push('retreating'); continue; }
       if (f.state === 'battle') { why.push(txt('in battle: retreat first')); continue; }
@@ -772,12 +781,14 @@ export function createGame(opts = {}) {
       const unloadFirst = !!dep && (f.cargoKind !== dep.kind || f.cargo >= g.worth(f) * (g.eco?.hold(f) ?? Infinity) - 1e-6);
       f.order = unloadFirst ? { kind: 'home', then: { ...target } } : { ...target };
       f.state = 'move';
-      f.path = null; f.repath = 0;
+      f.path = null; f.repath = 0; forms.leave(f);
+      if (!unloadFirst) went.push(f);
       sent++;
     }
     if (!sent) return no(why[0] ?? txt('nothing to send'));
     if (target.kind === 'fleet' || target.kind === 'ms') { const t = targetPos(fleets[0]); if (t) ev({ type: 'order', pid, x: t.x, y: t.y }); }
-    return yes({ sent });
+    const formed = !broke && (how?.form || p.together) && FORM.kinds.includes(target.kind) && went.length > 1 && !!forms.start({ fleets: went, to: target, team: p.team, by: pid });
+    return yes({ sent, ...(broke && { broke }), ...(formed && { formed }) });
   };
 
   // chill: a build site (build.js); the team's bank pays, a convoy carries it there
@@ -797,9 +808,10 @@ export function createGame(opts = {}) {
   };
 
   // how fast a fleet flies now, and when it gets where it is going (null when it is not flying)
-  g.speedOf = (f) => TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
+  g.speedOf = (f) => Math.min(f.pace ?? Infinity, TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1));
   g.eta = (f) => {
     if (!f || f.state !== 'move') return null;
+    if (forms.of(f)) return forms.eta(f);
     const t = targetPos(f);
     if (!t) return null;
     let len = 0, ax = f.x, ay = f.y;
@@ -1041,10 +1053,7 @@ export function createGame(opts = {}) {
   };
 
   // flags on the map (marks.js, docs/lms/flags.md): g.plant, g.unplant, g.claim, g.marks
-  const marks = installMarks(g, { ev, yes, no, newId: () => nextId++, chill, clamp: (x, y) => {
-    if (rm) return g.rift.clamp(x, y);
-    const r = Math.hypot(x, y), k = r > R - 60 ? (R - 60) / r : 1; return { x: x * k, y: y * k };
-  } });
+  const marks = installMarks(g, { ev, yes, no, newId: () => nextId++, chill, clamp: edgeClamp });
 
   // ---------- testers (docs/lms/testers.md) ----------
   // g.testDmg[pid]: a tester's damage modifier in a game of their own (Phex: "i would add a damage modifier"). Set
@@ -1323,22 +1332,23 @@ export function createGame(opts = {}) {
       if (p.defeated) { f.state = 'hold'; f.order = null; return; }
       if (p.shieldOn && d < RULES.msR + 60) { f.state = 'hold'; f.order = null; ev({ type: 'blocked', fid: f.id, pid: f.owner, x: f.x, y: f.y }); return; }
     }
-    // follow the path
+    // follow the path; in a formation to its place there
+    const slot = forms.steer(f), to = slot ?? t;
     f.repath -= dt;
     if (!f.path || !f.path.length || f.repath <= 0) {
       const end = f.path?.[f.path.length - 1];
       let late = false;
-      if (!f.path || !end || Math.hypot(end.x - t.x, end.y - t.y) > 40 || f.repath <= -1) {
-        const np = g.findPath(f.x, f.y, t.x, t.y);
+      if (!f.path || !end || Math.hypot(end.x - to.x, end.y - to.y) > 40 || f.repath <= -1) {
+        const np = g.findPath(f.x, f.y, to.x, to.y);
         if (np) f.path = np;
-        else { late = true; if (!f.path?.length) f.path = [{ x: t.x, y: t.y }]; }   // over this tick's budget: try again soon
+        else { late = true; if (!f.path?.length) f.path = [{ x: to.x, y: to.y }]; }   // over this tick's budget: try again soon
       }
       f.repath = late ? 0.05 + (f.id % 7) * 0.05 : (o.kind === 'fleet' || o.kind === 'battle') && Math.hypot(t.x - f.x, t.y - f.y) < 900 ? 0.6 : 3;   // a far target can be looked at less often
     }
     let w = f.path[0];
     while (f.path.length > 1 && Math.hypot(w.x - f.x, w.y - f.y) < 18) { f.path.shift(); w = f.path[0]; }
-    if (f.path.length === 1) w = t;
-    const sp = TYPES[f.type].speed * (g.T < f.boostUntil ? RULES.boost : 1) * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
+    if (f.path.length === 1) w = to;
+    const own = TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1), sp = (slot ? own : Math.min(own, f.pace ?? own)) * (g.T < f.boostUntil ? RULES.boost : 1);
     const dx = w.x - f.x, dy = w.y - f.y, l = Math.hypot(dx, dy);
     if (l > 0.01) {
       const s = Math.min(l, sp * dt);
@@ -1465,7 +1475,7 @@ export function createGame(opts = {}) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
     if (sys && ride(g.T)) beltMoved(true);
-    marks.tick();
+    marks.tick(); forms.tick(dt);
     g.war?.step(dt);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
@@ -1559,7 +1569,7 @@ export function createGame(opts = {}) {
     ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
     ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
     ...(g.merc && { mercs: g.merc.save() }),
-    marks: marks.save(),
+    marks: marks.save(), forms: forms.save(),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1581,7 +1591,7 @@ export function createGame(opts = {}) {
     s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
     if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
     if (g.merc) g.merc.load(s.mercs);
-    marks.load(s.marks);
+    marks.load(s.marks); forms.load(s.forms);
     fleetById.clear(); for (const f of g.fleets) fleetById.set(f.id, f);   // a world that grew, ids from the save
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
