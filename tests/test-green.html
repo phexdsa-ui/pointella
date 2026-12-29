@@ -48,7 +48,7 @@ try {
   frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await until(() => R()?.who || R()?.error, 90000);
   check('she loads in her suit, with a Long coat key', R().who === 'femme-fatale' && !$('coat').hidden && !R().worn, R().error);
   await tap($('coat')); check('a tap on it: she wears the coat and the ponytail', await until(() => R().worn?.meshes.length === 2, 90000) && $('coat').classList.contains('on'), R().error);
-  const w = R().worn; await tap(one('[data-move="idle"]')); await wait(2500);
+  const w = R().worn, G0 = () => R().cur?.gun; await tap(one('[data-move="idle"]')); await wait(2500);
   check('the coat hangs: nothing is lost or thrown far', w.meshes.every((m) => m.skeleton.bones.every((b) => b.matrixWorld.elements.every(Number.isFinite) && Math.hypot(...b.matrixWorld.elements.slice(12, 15)) < 20)));
 
   section('nothing comes through (the green test, counted)');
@@ -70,6 +70,19 @@ try {
     for (const [m, most] of Object.entries(LIM)) { if (m === 'sad') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); await wait(500); let bad = 0, arms = 0; for (let i = 0; i < 5; i++) { await wait(220); for (const y of [0.9, -0.9]) { const r = side(y); bad += r.bad / 10; arms = Math.max(arms, r.arms); } } check(`${m}: forearms and hands stay out of the coat`, bad < most && arms > 1500, `${bad.toFixed(0)} of ${arms} pixels`); }
     await tap($('extras')); await tap(one('[data-move="idle"]')); await wait(900); const turns = w.arms.sides.map((s) => s.turn);
     check('standing, both arms are turned out a little, and not like wings', turns.every((a) => a > 0.03 && a < 0.42), turns.map((a) => (a * 57.3).toFixed(1)).join(' and ') + ' degrees'); }
+
+  { const G = (n) => w.arms.sides[n].room; check('her right arm hangs further off the coat than the left (Phex: "right arm a bit more off")', G(1) > G(0) + 0.1 && w.arms.sides[1].turn > w.arms.sides[0].turn, `${G(0)} and ${G(1)}`); }
+
+  section('her revolver (src/chars/gun/gunplay.js; Phex: "can we do such gunslinger moves?")');
+  { await tap($('gun')); check('the Gunslinger key: a gun and a holster', await until(() => R().view && G0()?.gun.visible && G0().holster.visible, 30000) && $('gun').classList.contains('on'), R().moveError);
+    const g = G0(), bone = (n) => S.scene.getObjectByProperty('isSkinnedMesh', true).skeleton.bones.find((b) => b.name === n), P = (o) => o.getWorldPosition(new THREE.Vector3()), up = () => new THREE.Vector3(0, 1, 0).applyQuaternion(g.gun.getWorldQuaternion(new THREE.Quaternion()));
+    const hand = () => P(bone('R_Hand')).distanceTo(P(g.gun)), at = (s) => { W().__rigged.gunAt = W().performance.now() - s * 1000; }, seen = async (s, ms = 120) => { at(s); await wait(ms); };
+    await seen(0.1); check('at first it sits in the holster, barrel down, the hand away from it', !g.now.hold && up().y < -0.9 && hand() > 1, `${up().y.toFixed(2)}, ${hand().toFixed(2)}`);
+    await seen(1.95); const near = hand(); check('drawn: in her hand and level, pointing forward', g.now.hold && up().z > 0.8 && near < 1, `${up().z.toFixed(2)}, ${near.toFixed(2)}`);
+    let most = 0, off = 0, back = 0; for (let x = 2.2; x < 3.3; x += 1 / 60) { g.step(x); if (g.now.spin > 0) { if (g.now.spin < most) back++; most = Math.max(most, g.now.spin); if (x > 2.4 && x < 3.15) off = Math.max(off, P(bone('R_Index3')).distanceTo(P(g.gun))); } }
+    check('it spins about three times, and stays on the trigger finger', most > 1000 && most <= 1081 && !back && off < 0.25, `${most.toFixed(0)} degrees, ${off.toFixed(2)} off the finger`);
+    await seen(3.75); check('and goes back into the holster', !g.now.hold && up().y < -0.9, up().y.toFixed(2)); await seen(4.8); check('then her arm is free again', g.now.k < 0.01 && w.arms.sides[1].led < 0.01);
+    await tap(one('[data-move="walk"]')); await wait(200); check('another move puts it away', !R().gun && !g.gun.visible && !g.holster.visible && !$('gun').classList.contains('on')); }
 
   section('the Green test key');
   await tap(one('[data-move="idle"]')); await wait(200); const was = w.meshes[0].material;

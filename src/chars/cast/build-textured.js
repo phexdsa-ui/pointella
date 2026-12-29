@@ -164,7 +164,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     turnTwist(mesh); if (worn && air) worn.step(air.dt, { wind: worn.wind(air) }); sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
   }
   const rest = restOf(mesh.skeleton.bones), made = { model, mesh };
-  if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y }); }
+  if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true }); }
   update();
   return {
     R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,

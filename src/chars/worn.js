@@ -36,7 +36,7 @@ export async function wear(c, files, { body = BODY, floor = null, pack = false, 
     c.mesh.parent.add(m); m.bind(c.mesh.skeleton, c.mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = m.castShadow = true; return m;
   });
   c.mesh.parent.updateMatrixWorld(true); if (stop) for (const m of meshes) if (m.name === 'coat') m.customDepthMaterial = createStop(c.mesh, m, { free: old.bones.length, bars: body.filter((x) => /Thigh|Calf/.test(x.from)) }).shadow(m.material);
-  const coat = meshes.find((m) => m.name === 'coat'), arms = room && coat ? armRoom(c.mesh, coat, { net: () => swing.at.filter((x) => x.p.name === 'coat') }) : null;
+  const coat = meshes.find((m) => m.name === 'coat'), arms = room && coat ? armRoom(c.mesh, coat, { ...(room === true ? {} : room), net: () => swing.at.filter((x) => x.p.name === 'coat') }) : null;
   const step = (dt, o) => { if (arms) { arms.step(fresh ? 0 : dt); turnTwist(c.mesh); } fresh = false; swing.step(dt, o); }; let fresh = true;
   const swing = createSwing(c.mesh, parts, { body, floor });
   // the air that goes by: a move shown on the spot says how far it would have gone (pose.gone, in leg lengths), so walking blows the coat back

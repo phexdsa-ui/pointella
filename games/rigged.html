@@ -60,6 +60,7 @@
       <button id="dress" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Outfit</span></button>
       <button id="extras" class="pt-key" data-ic="moves" aria-pressed="false"><span>Moves</span></button>
       <button id="coat" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Long coat</span></button>
+      <button id="gun" class="pt-key" data-ic="gunslinger" aria-pressed="false" hidden><span>Gunslinger</span></button>
       <button id="green" class="pt-key" data-ic="greentest" aria-pressed="false" hidden><span>Green test</span></button>
       <button id="look" class="pt-key" data-ic="textured" hidden><span>Textured</span></button>
       <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
@@ -76,6 +77,7 @@
 // ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
 // ?coat=1 shows Vesper in her long coat, which swings (docs/characters.md, "What swings"); the Long coat key puts it on and off.
+// ?gun=1 (with coat=1) draws, spins and holsters her revolver over and over (docs/characters.md, "Gunslinger"); the Gunslinger key does the same.
 // ?px=<n> draws n pixels a dot of the screen each way (else the screen's own, fewer on a slow phone).
 // ?outfit=1 opens the Outfit keys (docs/gear.md); ?gear=visor,jet&scheme=ember&glow=sky puts one on (else what was
 // worn last, kept in localStorage 'pointella-outfits'). Only textured characters with a colour map have an outfit.
@@ -167,7 +169,7 @@ async function show(who) {
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
   toKey($('cast').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
-  cur?.outfit?.dispose(); cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
+  setGun(false); cur?.gun?.dispose(); cur?.outfit?.dispose(); cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
   let c;
   try { c = await build(who); } catch (e) {
     if (mine !== asked) return;
@@ -186,11 +188,11 @@ async function show(who) {
   c.view = createView({ nose: [0, c.mid, 0], camera: { whole: true } }); c.whole = { dist: c.h * 2.35, y: c.mid + 0.4 }; headroom(c); // whole: the camera with all of it in the picture
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
-  cur = c; Object.assign(orbit, { yaw: 0.35, pitch: 0.08, zoom: 1 }); off.fill(0); aim(); Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
+  cur = state.cur = c; Object.assign(orbit, { yaw: 0.35, pitch: 0.08, zoom: 1 }); off.fill(0); aim(); Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('green').hidden = !c.model;
-  $('coat').hidden = !c.R.looks?.coat || !c.model; lit($('coat'), !!c.worn); state.worn = c.worn ?? null;
+  $('coat').hidden = !c.R.looks?.coat || !c.model; lit($('coat'), !!c.worn); state.worn = c.worn ?? null; $('gun').hidden = !c.worn; if (c.worn && state.gunFirst) { state.gunFirst = false; setGun(true); }
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   credit();
@@ -222,7 +224,16 @@ function showGreen() { // every frame: on what is there now
   const word = MORE[state.move]?.title ?? NAMES[state.move]?.[0] ?? state.move; if ($('name').textContent !== word) $('name').textContent = word; $('name').hidden = false;
   if (state.greenRun && performance.now() - t0 > GREEN_SECS * 1000) { const l = allMoves(); setMove(l[(l.indexOf(state.move) + 1) % l.length], true); }
 }
+// Her revolver (docs/characters.md, "Gunslinger"): on top of Idle; any other move, and the green test, puts it away
+state.gunFirst = q.get('gun') === '1';
+async function setGun(on) {
+  const c = cur; state.gun = on; lit($('gun'), on); if (!on) { c?.gun?.show(false, { arms: c.worn?.arms }); return; }
+  if (state.tour) setTour(false); if (state.green) setGreen(false); setMove('idle', true); state.gun = true; lit($('gun'), true);
+  try { c.gun ??= await (await import('../src/chars/gun/gunplay.js')).createGunplay(c); } catch (e) { if (c === cur) { setGun(false); state.moveError = String(e?.message ?? e); credit(); } return; }
+  if (c !== cur) { c.gun.dispose(); return; } c.gun.show(state.gun, { arms: c.worn?.arms }); state.gunAt = performance.now();
+}
 function setMove(m, keepTour = false) {
+  if (state.gun) setGun(false);
   if (!keepTour) state.greenRun = false;
   if (!keepTour && state.tour) setTour(false);
   const mine = ++wanted, go = () => { state.move = m; credit(); t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) lit(b, b.dataset.move === m); };
@@ -289,6 +300,7 @@ const toMove = pickRow($('extra'));
 dressKeys(document);
 $('look').onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); };
 $('green').onclick = () => setGreen(!state.green);
+$('gun').onclick = () => setGun(!state.gun);
 $('coat').onclick = () => { state.coat = !state.coat; show(state.who); };
 $('tour').onclick = () => setTour(!state.tour);
 const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
@@ -339,6 +351,7 @@ function frame(_, gap) {
     if (cur.worn) gone = at(t).gone;
     state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(at, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
   }
+  if (state.gun && cur.gun) cur.gun.step((now - state.gunAt) / 1000, { arms: cur.worn?.arms });
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU
     cur.update({ dt, gone, leg: cur.actor?.leg, move: state.move }); if (params) cur.face.set(params);
