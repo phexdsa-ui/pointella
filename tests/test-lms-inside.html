@@ -5,7 +5,7 @@
 <title>Last Man Standing: inside your mothership</title>
 <!--
   The rooms of your mothership in the game (docs/lms/inside.md; games/lms/inside-door.js, games/interior-designer.html?in=lms),
-  with touches: the disc under your frame opens them over the running game; a room, a thing put in, the crew aboard; back to
+  with touches: the disc Inside on the left opens them over the running game; a room, a thing put in, the crew aboard; back to
   the game, which went on; what was put in is still there, and the designer's own interiors are left alone; the keys of the
   first row beside each other on small screens. How two 3D pages at once run on a phone is for a phone to show.
 -->
@@ -29,23 +29,28 @@ async function inside() { // once the disc was tapped: the rooms are there
   R = L.insideDoor.frame.contentWindow; r$ = (s) => R.document.querySelector(s); safeCapture(R); R.document.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
   await until(() => R.__interior.resting(), 15000);
 }
-const fromFrame = async () => { if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); } await tap($('#meInside')); };
+const goIn = () => tap($('#cam-inside'));
 
 try {
   check('the address says it is the game\'s, and which room', /interior-designer\.html\?in=lms&level=1&/.test(insideUrl()) && /in=lms&level=4&xp=600&next=900&room=bridge$/.test(insideUrl('bridge', { level: 4, xp: 600, next: 900 })), insideUrl('bridge'));
 
-  section('from your frame');
+  section('from the left side');
   frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4&gl=0'; document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.g?.T > 0.2, 40000); const win = frame.contentWindow; L = win.__lms; $ = (s) => frame.contentDocument.querySelector(s); safeCapture(win);
-  $('#start').hidden = true; await tap($('#cam-me')); await wait(200);
+  $('#start').hidden = true; await until(() => L.galView?.isOpen, 8000); check('on the galaxy map it steps aside with Station', $('#cam-inside').getClientRects().length === 0); await tap($('#cam-galaxy')); await until(() => !L.galView.isOpen && $('#cam-inside').getClientRects().length, 5000);
   await until(() => $('#avLevel b')?.textContent, 3000); check('your ship\'s level stands on your frame: a new one is level 1', !$('#avLevel').hidden && $('#avLevel b').textContent === '1', $('#avLevel').textContent);
-  for (const [w, h] of [[360, 640], [640, 360]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); } await until(() => $('#meInside').getBoundingClientRect().width >= 43, 3000); const a = L.hudAudit(frame.contentDocument), bad = [...a.overlap, ...a.off, ...a.small]; check(`${w} by ${h}: your discs with it, no overlap, all on the screen`, !bad.length, bad.join(', ')); }
-  frame.style.width = ''; frame.style.height = ''; await wait(500); if (!$('#meRing').hidden) await tap($('#cam-me')); if ($('#meRing').hidden) { await tap($('#cam-me')); await wait(200); }
-  await until(() => $('#meInside').getBoundingClientRect().width >= 43, 3000); // it grows in
-  const disc = $('#meInside').getBoundingClientRect();
-  check('a disc of its own under your frame, with its word', !$('#meInside').hidden && disc.width >= 40 && disc.right <= win.innerWidth && disc.bottom <= win.innerHeight && /Inside/.test($('#meInside').textContent), JSON.stringify(disc));
+  for (const [w, h] of [[360, 640], [640, 360]]) {
+    frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500);
+    const audit = (what) => { const a = L.hudAudit(frame.contentDocument), bad = [...a.overlap, ...a.off, ...a.small]; check(`${w} by ${h}: ${what}, no overlap, all on the screen`, !bad.length, bad.join(', ')); };
+    if (!$('#meRing').hidden) await tap($('#cam-me')); await wait(300); audit('the left column with Inside');
+    await tap($('#cam-me')); await until(() => $('#meRing').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 3000); audit('your own discs, over the map'); await tap($('#cam-me')); await wait(200);
+  }
+  frame.style.width = ''; frame.style.height = ''; await wait(500);
+  const box = (id) => $(id).getBoundingClientRect(), disc = box('#cam-inside'), home = box('#cam-home');
+  check('on the left, right under Station, with its word (Phex: "it belongs to the the bottom or the left side panel")', disc.width >= 40 && Math.abs(disc.left - home.left) < 1 && disc.top >= home.bottom && disc.top - home.bottom < 24 && $('#cam-home').nextElementSibling.id === 'cam-inside' && /Inside/.test($('#cam-inside').textContent), JSON.stringify([home, disc]));
+  check('no tap on your frame first: it is not among your own discs', $('#meRing').hidden && !/Inside/.test($('#meRing').textContent));
   check('nothing of the rooms is loaded before the tap', !L.insideDoor.isOpen && !$('#inside'));
-  await tap($('#meInside')); check('a tap opens the rooms over the whole game, the discs fold', L.insideDoor.isOpen && $('#meRing').hidden && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
+  await goIn(); check('a tap opens the rooms over the whole game', L.insideDoor.isOpen && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
   const T = L.g.T; await inside();
   check('it is your mothership, at your level', /your mothership/i.test(r$('#name').textContent) && R.__interior.level === 1 && R.document.querySelectorAll('#tags button').length === 5, r$('#name').textContent);
   await until(() => L.g.T > T + 0.3, 8000); check('the game goes on behind it', L.g.T > T + 0.3, `${T} to ${L.g.T}`);
@@ -81,12 +86,14 @@ try {
   section('back to the game, and in again');
   await tap(r$('#leave')); await until(() => !L.insideDoor.isOpen, 3000); check('✕ goes back to the game, the rooms are gone from memory', !L.insideDoor.isOpen && !$('#inside'));
   const T2 = L.g.T; await until(() => L.g.T > T2 + 0.2, 8000); check('…which runs', L.g.T > T2 + 0.2);
-  await fromFrame(); await inside(); check('what you put in is still there', R.__interior.it.rooms.bridge.items.length === before + 1);
+  await goIn(); await inside(); check('what you put in is still there', R.__interior.it.rooms.bridge.items.length === before + 1);
   await tap(r$('#menu')); await wait(300); await tap(r$('[data-start="lived"]')); await until(() => R.__interior.id === 'lived', 5000); await tap(r$('#leave')); await until(() => !L.insideDoor.isOpen, 3000);
-  await fromFrame(); await inside(); check('another interior to start from: you still live in it next time', R.__interior.id === 'lived');
+  await goIn(); await inside(); check('another interior to start from: you still live in it next time', R.__interior.id === 'lived');
   check('the phone keeps your level of a game without a server', JSON.parse(localStorage.getItem(SHIP_KEY)).own >= NEED[4]);
   L.insideDoor.close(); L.insideDoor.open('hangar'); await inside(); check('the game can open one room', R.__interior.room === 'hangar'); L.insideDoor.close();
   check('no errors', !win.__errors?.length, JSON.stringify(win.__errors ?? []));
+  frame.src = '../games/lms.html?test&seed=4&gl=0'; await until(() => frame.contentWindow !== null && frame.contentWindow.__lms && frame.contentWindow.__lms !== L && frame.contentWindow.__lms.g?.T > 1, 40000);
+  { const l = frame.contentWindow.__lms, d = frame.contentDocument; await wait(700); check('a battle has Station and no Inside: no levels are earned there', l.g.mode !== 'chill' && d.querySelector('#cam-home').getClientRects().length > 0 && d.querySelector('#cam-inside').hidden, l.g.mode); }
 } catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
 frame?.remove(); restore(); t.done();
 </script>
