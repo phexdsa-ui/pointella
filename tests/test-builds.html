@@ -23,6 +23,7 @@ import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.
 import * as THREE from 'three';
 import { mirror } from '../src/ships/load-ship.js';
 import { litAt, plateFrames, runVaultLights } from '../src/story/vault-lights.js';
+import { BEAMS, beamList, createVaultBeams } from '../src/story/vault-beams.js';
 import { BUILDS, buildFiles } from '../src/builds/builds.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { STRUCT } from '../games/lms/build.js';
@@ -54,8 +55,14 @@ try {
     const m = await loadModel(BUILDS.vault, { ...buildFiles('vault'), model: buildFiles('vault').light }, dotsMaterial()), run = { value: 0 }, L = runVaultLights(m.model.children[0], run), r = new THREE.WebGLRenderer({ preserveDrawingBuffer: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100), gl = r.getContext();
     r.setPixelRatio(1); r.setSize(200, 200); scene.add(m.model, new THREE.AmbientLight(0xffffff, 1)); cam.position.set(6, 5, 24); cam.lookAt(0, 0, 0);
     const shot = (t) => { run.value = t; r.render(scene, cam); const b = new Uint8Array(160000); gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; }, other = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; return n; };
-    const a = shot(0.1), b = shot(0.5), c = shot(0.1), moved = other(a, b), all = 40000; r.dispose(); r.forceContextLoss();
-    check('…drawn live on all twenty plates: only the seams change, and the same moment looks the same', L.plates === 20 && L.lamps >= 20 && moved > 60 && moved < all * 0.12 && other(a, c) === 0, `${L.lamps} ${moved}`); }
+    const a = shot(0.1), b = shot(0.5), c = shot(0.1), moved = other(a, b), all = 40000;
+    const B = createVaultBeams(run), sum = (x) => { let n = 0; for (let i = 0; i < x.length; i += 4) n += x[i] + x[i + 1] + x[i + 2]; return n; }; m.model.children[0].add(B.mesh);
+    const asleep = shot(0.1), rest = sum(asleep) - sum(a); B.open.value = 1; const out = shot(0.1), full = sum(out) - sum(a), later = other(out, shot(0.9)); B.flash.fill(1); const hit = sum(shot(0.1)) - sum(a); B.dispose(); r.dispose(); r.forceContextLoss();
+    check('…drawn live on all twenty plates: only the seams change, and the same moment looks the same', L.plates === 20 && L.lamps >= 20 && moved > 60 && moved < all * 0.12 && other(a, c) === 0, `${L.lamps} ${moved}`);
+    const beams = beamList(), edge = beams.filter((x) => !x.search), pairs = new Set(edge.map((x) => x.plates.join()));
+    check('the Vault: light beams en masse, out of all thirty gaps and all twelve corners', edge.length === 30 * BEAMS.edge && pairs.size === 30 && edge.every((x) => x.plates.length === 2) && beams.length === edge.length + 12 * BEAMS.corner && beams.length > 300, String(beams.length));
+    check('…a faint glow asleep, far more light as it opens, and they move', rest > 0 && full > rest * 2.5 && later > 200, `${rest} ${full} ${later}`);
+    check('…and they flare round a plate that is hit', hit > full * 1.3, `${full} ${hit}`); }
   { const m = await loadModel(BUILDS.aerie, buildFiles('aerie'), dotsMaterial()); m.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(m.model).expandByScalar(0.05), p = m.dots.geometry.attributes.position, v = new THREE.Vector3(); let out = 0, low = 9, high = -9;
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (!box.containsPoint(v)) out++; low = Math.min(low, v.x); high = Math.max(high, v.x); }
@@ -76,6 +83,7 @@ try {
     check('tap its key: it loads and the key is lit', await until(() => s().build === id, 90000) && keyOf(id).classList.contains('on') && d().querySelectorAll('#builds .on').length === 1, s().error);
     const k = keyOf(id).getBoundingClientRect(); check('its key is in view', k.left >= 0 && k.right <= frame.clientWidth + 1);
     check('with its texture and glowing dots along its edges', s().textured && s().lines > 300, s().lines);
+    if (id === 'vault') { let on = false; s().stage.scene.traverse((o) => { if (o.name === 'Vault-beams') on = true; }); check('its light beams stand in the picture', on); }
     const f = s().frames; check('drawn frame after frame, the loading dots gone', await until(() => s().frames > f + 5, 20000) && el('load').hidden);
   }
   section('the keys');

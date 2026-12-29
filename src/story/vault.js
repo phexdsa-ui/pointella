@@ -14,6 +14,7 @@
 //   v.count, v.setScale(px)             how many dots; the drawing height in px
 import * as THREE from 'three';
 import { RUN, runVaultLights } from './vault-lights.js';
+import { createVaultBeams } from './vault-beams.js';
 
 const GOLD = [1, 0.78, 0.36], CREAM = [1, 0.95, 0.82], WHITE = [1, 1, 1], ROSE = [1, 0.31, 0.64], LILAC = [0.7, 0.53, 0.92], FILL = [0.42, 0.48, 0.7];
 
@@ -109,11 +110,12 @@ export function createVault({ radius = 10 } = {}) {
       worn.run.value += dt * (RUN.calm + (RUN.awake - RUN.calm) * open); // the lights in its seams run faster when it is awake
       worn.shell.setRotationFromMatrix(spin[0]); worn.cage.setRotationFromMatrix(spin[1]); worn.heart.setRotationFromMatrix(spin[2]);
       worn.plates.forEach((p, f) => { p.o.position.copy(p.at).addScaledVector(normals[f], 0.22 * open * (0.75 + 0.25 * Math.sin(t * 1.3 + f * 1.7)) + 0.12 * glow[f]); p.mat.emissiveIntensity = p.lit * (1 + glow[f] * 3); worn.lights.flash[f].value = glow[f]; });
+      worn.beams.open.value = open; worn.beams.flash.set(glow); // light out of its gaps
     }
     geo.attributes.position.needsUpdate = true; geo.attributes.aCol.needsUpdate = true;
   }
   function wear(model) {
-    const run = { value: 0 }, lights = runVaultLights(model, run);
+    const run = { value: 0 }, lights = runVaultLights(model, run), beams = createVaultBeams(run);
     const body = new THREE.Group(), [shell, cage, heart] = [0, 1, 2].map(() => new THREE.Group()), plates = []; body.scale.setScalar(R); body.add(shell, cage, heart);
     for (const o of [...model.children]) {
       const f = /^Plate-(\d+)$/.exec(o.name); (f ? shell : o.name.startsWith('Cage') ? cage : heart).add(o);
@@ -123,9 +125,9 @@ export function createVault({ radius = 10 } = {}) {
     }
     if (plates.filter(Boolean).length !== 20) throw new Error('the Vault\'s model has not its twenty plates');
     geo.attributes.aSize.array.forEach((_, i, a) => { if (part[i] < 3) { a[i] = 0; pos[i * 3 + 1] = 1e6; } }); geo.attributes.aSize.needsUpdate = true;
-    root.add(body); worn = { plates, shell, cage, heart, run, lights }; points.renderOrder = 1;
+    shell.add(beams.mesh); root.add(body); worn = { plates, shell, cage, heart, run, lights, beams }; points.renderOrder = 1;
     update(last, { open: 0 });
   }
   update(0, { open: 0 });
-  return { root, dots: R0, count, update, wear, get worn() { return worn; }, setScale(px, near) { mat.uniforms.uScale.value = px; if (near) mat.uniforms.uNear.value = near; }, plates: 20, glow, dispose() { geo.dispose(); mat.dispose(); } };
+  return { root, dots: R0, count, update, wear, get worn() { return worn; }, setScale(px, near) { mat.uniforms.uScale.value = px; if (near) mat.uniforms.uNear.value = near; }, plates: 20, glow, dispose() { geo.dispose(); mat.dispose(); worn?.beams.dispose(); } };
 }
