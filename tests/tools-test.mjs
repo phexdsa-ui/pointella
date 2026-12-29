@@ -2,7 +2,7 @@
 // fetched once, a refused one is said; the YouTube upload has its own test, run from here too.
 //   node tests/tools-test.mjs        needs python3 and curl; no browser, no key. GitHub: .github/workflows/checks.yml
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -28,6 +28,26 @@ check('Sogni: a clip and music are sent, on the subscription and the slow networ
 check('a refused one is said, and the run ends with 1', r.code === 1 && /bad FAILED refused/.test(r.s), r.s);
 r = await run('send', join(T, 'jobs.json'), out); check('sent again: only the refused one', r.log.filter((l) => l.create).length === 1, r.s);
 r = await run('get', out); check('fetched without a connection, as mp4 and mp3', r.code === 0 && r.log[0]?.socket === false && readFileSync(join(out, 'fly.mp4'), 'utf8').startsWith('media') && existsSync(join(out, 'song.mp3')), r.s);
+
+// the apps' big files, with a made-up GitHub: a folder a release, which refuses more than CAP files as the real one does
+const gh = join(T, 'gh'), bin = join(T, 'bin'), big = join(T, 'big'); for (const d of [gh, bin, big]) mkdirSync(d);
+writeFileSync(join(bin, 'gh'), `#!${process.execPath}
+const fs = require('fs'), a = process.argv.slice(2), at = (t) => process.env.GH + '/' + t, die = (s) => { console.error(s); process.exit(1); };
+if (a[0] === 'api') { const tag = a[1].match(/tags\\/(.+)$/)?.[1]; if (process.env.DOWN) die('HTTP 502');
+  if (tag) fs.existsSync(at(tag)) ? console.log(tag) : die('gh: Not Found (HTTP 404)');
+  else { const [, t, p] = a[1].match(/releases\\/([^/]+)\\/assets.*page=(\\d+)$/); console.log(fs.readdirSync(at(t)).slice((p - 1) * 100, p * 100).map((f) => f + ' ' + fs.statSync(at(t) + '/' + f).size).join('\\n')); }
+} else if (a[1] === 'create') fs.mkdirSync(at(a[2]));
+else { if (fs.readdirSync(at(a[2])).length >= +process.env.CAP) die('HTTP 422'); fs.copyFileSync(a[3], at(a[2]) + '/' + a[3].split('/').pop()); }`, { mode: 0o755 });
+const up = (env = {}) => { const p = spawnSync('bash', [join(ROOT, 'android/tools/upload-res.sh'), big], { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, GH: gh, CAP: 1000, RES_FULL: 150, ...env } }); return { code: p.status, s: p.stdout + p.stderr }; };
+const held = (t) => (existsSync(join(gh, t)) ? readdirSync(join(gh, t)) : []);
+mkdirSync(join(gh, 'res')); for (let i = 0; i < 148; i++) writeFileSync(join(gh, 'res', `old${i}`), 'o');
+for (const n of ['a', 'b', 'c', 'd']) writeFileSync(join(big, n), n); writeFileSync(join(big, 'old3'), 'o');
+let u = up({ DOWN: 1 }); check('big files: no list from GitHub, nothing is sent and no app goes out', u.code !== 0 && held('res').length === 148, u.s);
+u = up(); check('a full release: what no longer fits goes into the next one', u.code === 0 && held('res').length === 150 && held('res-2').join() === 'c,d', u.s);
+u = up(); check('sent again: nothing, both releases count', u.code === 0 && /^0 uploaded, 152 files/m.test(u.s), u.s);
+writeFileSync(join(big, 'e'), 'e'); u = up({ CAP: 1 }); check('a refused file stops the build', u.code === 1 && /missing in the releases: e/.test(u.s), u.s);
+const tagsOf = (f, re) => readFileSync(join(ROOT, f), 'utf8').match(re)[1].match(/res-\d+/g).join();
+check('the app looks in the same releases as the upload fills', tagsOf('android/tools/upload-res.sh', /^tags=\((.*)\)/m) === tagsOf('android/shell/src/main/java/com/phex/dotface/ResFiles.java', /TAGS = \{(.*?)\}/));
 srv.close(); rmSync(T, { recursive: true, force: true });
 
 const y = spawnSync('python3', [join(ROOT, 'tools/youtube/test-upload.py')], { encoding: 'utf8' }); check('YouTube: the upload against a made-up YouTube', y.status === 0, y.stdout + y.stderr);
