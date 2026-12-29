@@ -9,7 +9,7 @@
 //   pc.open(x, y) / pc.close() / pc.isOpen / pc.spot      the spot is on the map: it goes along when you look elsewhere
 //   pc.tick()             every frame: keeps it at its spot; closed when the spot has left the screen
 import { insets } from './hud.js';
-import { dotIcon, dotIcons } from './icons.js';
+import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { KEEP_NAME, longText } from './places.js';
 
 const GAP = 26, OUT = 60;   // px: from the spot to the card; how far off the screen the spot may be

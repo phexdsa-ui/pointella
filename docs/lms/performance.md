@@ -42,7 +42,7 @@ Where the time went at 100 a team:
 ## The open chat (PR 175)
 
 Phex: "chat open slows down extreme". Every chat line with a place carries a
-🎯 dot icon, and the icon loop (`games/lms/icons.js`) redrew every icon 15
+🎯 dot icon, and the icon loop (`ui/icons.js`) redrew every icon 15
 times a second, each with a layout read. 80 lines open took a frame from
 17 ms to 96 ms (headless). Now an IntersectionObserver keeps the icons on
 screen, and only those are drawn: hidden ones and lines scrolled out of the

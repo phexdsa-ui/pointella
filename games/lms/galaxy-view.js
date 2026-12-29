@@ -23,7 +23,7 @@ import { ZONES, STARS, SPECIALS, ARMS, ISLAND, FRONT, CORE, WILD, FRONT_STRETCH,
 import { TEAMS } from './rules.js';
 import { dangerOf, playOf } from './zones.js';
 import { RES_COLOUR } from './eco-view.js';
-import { dotIcon, dotSign } from './icons.js';
+import { dotIcon, dotSign } from '../../ui/icons.js';
 import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { planOf } from './system-plan.js';

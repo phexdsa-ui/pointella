@@ -15,7 +15,7 @@
 // Rows: what you can join now. The quick ones (a Rift Breach of 5, 10 or 25 a side, a battle) and the open
 // matches with how many are in and how many of your Wing. A row's key joins alone; the Wing key joins and calls
 // your Wing (Wing chat), and your Wing's members land on your side.
-import { dotIcons } from './icons.js';
+import { dotIcons } from '../../ui/icons.js';
 
 const MODE_ICON = { rift: 'rift', battle: 'attack' };
 const MODE_WORD = { rift: 'Rift Breach', battle: 'Battle' };

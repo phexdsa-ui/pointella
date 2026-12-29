@@ -10,7 +10,7 @@
 //   r.frame(t)            the halo's dots
 //   r.close()             r.kind: 'aim', 'tp' or null
 import { ringDisc, addHalo, drawHalo, keepOn, FLEET_HALO } from './ring.js';
-import { dotIcon, ti, dotIcons } from './icons.js';
+import { dotIcon, ti, dotIcons } from '../../ui/icons.js';
 
 const HALO = Object.freeze({ ...FLEET_HALO, fade: [0.1, 0.2, 0.75] });   // a light backing: the blue circle under it is what you tap
 const LOOK = { aim: { all: 66 + 34, right: 70 }, tp: { all: 88 + 14, right: 0, bottom: 10 } };   // the room each keeps to the screen's edge; aim: clear of the fleets

@@ -10,7 +10,7 @@
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { cleanSent, nameOf } from './commander.js';
 import { crestOk } from './wings.js';
-import { dotIcon, dotIcons } from './icons.js';
+import { dotIcon, dotIcons } from '../../ui/icons.js';
 
 export function createCommanderCard({ before, onWho = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'cmdCard'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Commander');

@@ -250,8 +250,8 @@ import { FEATURED, NEWS, NEWS_SHOWN, REPO } from './home.js';
 import { realErrors } from './tests/judge.js';
 import { checkFresh, freshButton } from './ui/fresh.js';
 import { viewKey, lit } from './ui/viewer.js';
-import { dotIcon, dotIcons } from './games/lms/icons.js';
-import { fullKey } from './games/lms/fullscreen.js';
+import { dotIcon, dotIcons } from './ui/icons.js';
+import { fullKey } from './ui/fullscreen.js';
 // The build under the name, so a new one is easy to spot (stamped by the Pages
 // workflow). Fetched fresh each time: a cached copy would show an old build.
 import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {

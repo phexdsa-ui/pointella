@@ -68,7 +68,7 @@ import { squeeze } from '../src/engine/squeeze.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { toolApp } from './game-app.js';
 import { cardLine, createColours, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
-import { dotIcon } from '../games/lms/icons.js';
+import { dotIcon } from '../ui/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const LEN = 10, KEEP = 'pointella.ship-designer', TABS = ['build', 'add', 'plan', 'paint', 'test', 'menu'], REACH = 30, SNAP = 70; // LEN: a ship is shown this long; REACH, SNAP: px round a spot that take a tap, a dragged part

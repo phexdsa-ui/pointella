@@ -62,7 +62,7 @@ import { light } from '../src/engine/lights.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { toolApp } from './game-app.js';
 import { cardLine, createLift, createPictures, createTools, disc, tile } from '../ui/workshop.js';
-import { dotIcon, drawIcon } from '../games/lms/icons.js';
+import { dotIcon, drawIcon } from '../ui/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const CAST = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && canDress(id)); // Jade is drawn in dots: his gear is made anew with every change, too slow to drag

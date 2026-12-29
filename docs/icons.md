@@ -373,7 +373,7 @@ the mode is built; until then they stay a plain list, because
 
 ## In the code (built 2026-12-19, Phex: "yes")
 
-- `games/lms/icons.js` holds the list (`SHAPES`, the same keys as above) and
+- `ui/icons.js` holds the list (`SHAPES`, the same keys as above) and
   draws it: `dotIcon(button, key)` on a control, `dotIcons(root)` for every
   `[data-ic]` under root (tabs, keys, `<i class="ti">` in text).
 - In text: `ti(key)` is an icon on the line, `res(key, n, word)` a resource

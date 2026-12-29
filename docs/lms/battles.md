@@ -78,7 +78,7 @@ into `SAVED`, and there they are for everybody, in the game too. All of this but
 **Phex** (2026-12-26): "lacking a full screen and i would also add an option to totally hide the UI inside (idea to leave it while being able
 to zoom, select, ...)", then "but how to see the HUD again?".
 
-- **Full screen**: a key in the fight's top bar and in the simulator's setup, lit while it is on (`games/lms/fullscreen.js`, the HUD's own key too).
+- **Full screen**: a key in the fight's top bar and in the simulator's setup, lit while it is on (`ui/fullscreen.js`, the HUD's own key too).
   Not in the apps, which are full screen already, nor where the browser has none.
 - **Hide**, over the camera's key at the left (beside it on a low screen): names, score, keys, fleets and frame rate go, only the battle stays. Fingers do what they did: move, zoom,
   turn, tilt, follow a fleet by a tap, two taps fly there. The key itself stays in its place as a faint eye and brings all of it back; a line

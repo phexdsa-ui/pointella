@@ -30,7 +30,7 @@ Everything below except the idea is a choice made while building, for Phex to co
 | `course.js` | the course: curves, gates, rocks, rifts. `RIM_RUN` is the plan of the first one; another course is another plan |
 | `rules.js` | 60 ticks a second, no picture; `RULE` has every number. The same seed and steering give the same race |
 | `view.js` | the picture; `PLACES`: how each place looks and what stands along it |
-| `models.js` | the battle map's light models ([lms/model-ships.md](lms/model-ships.md)) as three.js meshes |
+| `../../src/ships/pieces.js` (shared with our films) | the battle map's light models ([lms/model-ships.md](lms/model-ships.md)) as three.js meshes |
 | `sound.js` | engine, gates, rocks and rifts, made on the spot |
 
 - Places across the track are x to the right and y up, inside an ellipse. The track may turn about itself (`rolls`), the

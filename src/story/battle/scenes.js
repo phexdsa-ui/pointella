@@ -3,7 +3,7 @@
 //   const own = await createScenes(what armada.js hands over)
 //     own.chapters { whales, orbs, bridge, deck, kraken, swarm, song, land }, each { group, enter(), at(t, clock, faces) -> view }     own.show(group), null: none of them     own.skies     own.FACTS
 import * as THREE from 'three';
-import { loadPiece } from '../../../games/race/models.js';
+import { loadPiece } from '../../ships/pieces.js';
 import { BEASTS, movedGLSL } from '../../beasts/beasts.js';
 import { createDuel } from '../fight.js';
 import { clip, poseAt } from '../../chars/moves/play.js';

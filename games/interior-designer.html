@@ -266,7 +266,7 @@ $('file').onchange = async () => { const f = $('file').files[0]; $('file').value
 for (const [id, T] of Object.entries(INTERIORS)) { const b = tile('tile', T.title, { start: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); $('starts').append(b); }
 for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.textContent = R.title; b.onclick = () => { if (state.ready) enter(id); }; $('tags').append(b); }
 function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; if (IN) try { localStorage.setItem(WHICH, id); } catch { /* no storage: it starts at Home */ } state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(state.it); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
-import { dotIcon } from '../games/lms/icons.js'; const makeIcon = (b, icon) => { if (b.dataset.shows === icon) return; b.dataset.shows = icon; b.querySelector('canvas')?.remove(); dotIcon(b, icon); };
+import { dotIcon } from '../ui/icons.js'; const makeIcon = (b, icon) => { if (b.dataset.shows === icon) return; b.dataset.shows = icon; b.querySelector('canvas')?.remove(); dotIcon(b, icon); };
 
 // ---- the deck plan: the ship as a small map
 const deck = $('deck').firstChild, BLUE = css.getPropertyValue('--dot').trim() || '#408cff', SOFT = css.getPropertyValue('--dot-soft').trim() || '#8fbaff';

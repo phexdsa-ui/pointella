@@ -26,7 +26,7 @@ import { riftModel } from './rift-art.js';
 import { AERIE_MODEL } from './aerie-art.js';
 import { hallModel } from './hall-art.js';
 import { PRESETS } from './hall.js';
-import { drawIcon } from './icons.js';
+import { drawIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, MINT = TEAMS[0].color, ROSE = TEAMS[1].color;

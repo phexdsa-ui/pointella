@@ -15,7 +15,7 @@
 import { RULES, TEAMS, TYPES, TYPE_IDS } from './rules.js';
 import { FLEETS, fleetOk, fleetPicture, TEAM_FLEETS } from './fleets.js';
 import { sidesOf } from './fights.js';
-import { dotIcon } from './icons.js';
+import { dotIcon } from '../../ui/icons.js';
 import { MONSTER_COLOUR } from './monsters.js';
 
 export function createFightRings({ fleetOf, doc = document }) {
