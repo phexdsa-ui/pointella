@@ -4,7 +4,7 @@
 //
 // Copy it beside a node_modules that has three, three-mesh-bvh, @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp.
 // settings: { rigged: 'x.glb', body: 'x-tex.glb' (rodin-character.mjs), out: folder, arm: degrees the arms are lifted to lie in the coat's sleeves,
-//   coat: { file, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows, margin },
+//   coat: { file, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows, margin, fine: the longest edge },
 //   hair: { file, at, size, line: [[y, z], ...] the ponytail's middle from the ring down, in the file's own numbers, thick, points } }
 // Places are world units with the character ten tall, its middle at 0, facing +z.
 // What the files hold: places at rest, in the rigged mesh's own space; JOINTS_0 counts in the list `bones` of the scene's extras; the
@@ -45,7 +45,7 @@ async function open(s) { // a piece in the world
   const I = new Uint32Array(p.getIndices().getArray()), seen = new Map(), one = new Uint32Array(n); let m = 0; // points split by the texture are one
   for (let i = 0; i < n; i++) { const k = `${A[i * 3].toFixed(5)},${A[i * 3 + 1].toFixed(5)},${A[i * 3 + 2].toFixed(5)}`; if (!seen.has(k)) seen.set(k, m++); one[i] = seen.get(k); }
   const P = new Float32Array(m * 3); for (let i = 0; i < n; i++) P.set(pos.subarray(i * 3, i * 3 + 3), one[i] * 3);
-  const X = { d, p, raw: A, I, one, m, P, around: () => { const I = X.I, near = Array.from({ length: m }, () => new Set()); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = one[I[t + k]], b = one[I[t + (k + 1) % 3]]; if (a !== b) { near[a].add(b); near[b].add(a); } } return near.map((x) => Uint32Array.from(x)); } }; return X;
+  const X = { d, p, raw: A, I, one, m, P, around: () => { const { I, one, m } = X, near = Array.from({ length: m }, () => new Set()); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = one[I[t + k]], b = one[I[t + (k + 1) % 3]]; if (a !== b) { near[a].add(b); near[b].add(a); } } return near.map((x) => Uint32Array.from(x)); } }; return X;
 }
 
 // A generated coat has a lining, a second skin close inside the first; pushed off the body it comes through. Only the outside stays (its
@@ -63,7 +63,30 @@ function outside({ P, I, one }, { collar }) {
   // single wrong triangles in a fold go with their neighbours
   const on = new Map(); for (let t = 0; t < T; t++) for (let k = 0; k < 3; k++) { const i = J[t * 3 + k]; if (!on.has(i)) on.set(i, []); on.get(i).push(t); }
   for (let r = 0; r < 6; r++) { const was = bad.slice(); for (let t = 0; t < T; t++) { let x = 0, y = 0; for (let k = 0; k < 3; k++) for (const u of on.get(J[t * 3 + k])) { x += was[u]; y++; } bad[t] = x / y > 0.5 ? 1 : 0; } }
+  // what is left of the lining as loose strips
+  const up = new Map(), head = (i) => { while (up.get(i) !== i) { up.set(i, up.get(up.get(i))); i = up.get(i); } return i; }; for (let t = 0; t < T; t++) if (!bad[t]) for (let k = 0; k < 3; k++) if (!up.has(J[t * 3 + k])) up.set(J[t * 3 + k], J[t * 3 + k]);
+  for (let t = 0; t < T; t++) if (!bad[t]) for (let k = 0; k < 2; k++) up.set(head(J[t * 3 + k]), head(J[t * 3 + k + 1])); const part = new Map(); for (let t = 0; t < T; t++) if (!bad[t]) { const h = head(J[t * 3]), e = part.get(h) ?? { n: 0, y: -9 }; e.n++; e.y = Math.max(e.y, P[J[t * 3] * 3 + 1]); part.set(h, e); }
+  const main = Math.max(...[...part.values()].map((e) => e.n)); for (let t = 0; t < T; t++) if (!bad[t]) { const e = part.get(head(J[t * 3])); if (e.n < main && e.y < 1.8) bad[t] = 1; } console.log('pieces', [...part.values()].filter((e) => e.n > 200).map((e) => `${e.n} up to ${e.y.toFixed(1)}`).join(', '));
   for (let t = 0; t < T; t++) if (!bad[t]) good.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]); console.log('lining away:', T - good.length / 3, 'of', T); return Uint32Array.from(good);
+}
+// Cloth bends only where it has points: smooth leather comes as a few big triangles, so every edge longer than `most` is halved until none is.
+// An edge is halved for both its triangles at once, also across a seam of the texture, so no crack opens
+function finer(X, most) {
+  const P = [...X.P], one = [...X.one], more = X.p.listSemantics().filter((k) => k !== 'POSITION').map((k) => { const A = X.p.getAttribute(k); return { k, A, wide: A.getElementSize(), a: [...A.getArray()] }; }); let I = [...X.I], from = I.length / 3;
+  const long = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) > most;
+  for (let round = 0; round < 8; round++) {
+    const spot = new Map(), half = new Map(), out = []; let cuts = 0;
+    const middle = (i, j) => { const a = one[i], b = one[j]; if (!long(a, b)) return -1; const e = a < b ? `${a},${b}` : `${b},${a}`, h = i < j ? `${i},${j}` : `${j},${i}`; if (half.has(h)) return half.get(h);
+      if (!spot.has(e)) { spot.set(e, P.length / 3); for (let k = 0; k < 3; k++) P.push((P[a * 3 + k] + P[b * 3 + k]) / 2); }
+      const v = one.length; one.push(spot.get(e)); for (const { a, wide } of more) for (let k = 0; k < wide; k++) a.push((a[i * wide + k] + a[j * wide + k]) / 2); half.set(h, v); cuts++; return v; };
+    for (let t = 0; t < I.length; t += 3) { let v = [I[t], I[t + 1], I[t + 2]], e = [middle(v[0], v[1]), middle(v[1], v[2]), middle(v[2], v[0])]; const n = e.filter((x) => x >= 0).length;
+      if (!n) { out.push(...v); continue; } if (n === 3) { out.push(v[0], e[0], e[2], e[0], v[1], e[1], e[2], e[1], v[2], e[0], e[1], e[2]); continue; }
+      const s = n === 1 ? e.findIndex((x) => x >= 0) : (e.findIndex((x) => x < 0) + 1) % 3; v = [v[s], v[(s + 1) % 3], v[(s + 2) % 3]]; e = [e[s], e[(s + 1) % 3]]; // turned so the halved edges come first
+      if (n === 1) out.push(v[0], e[0], v[2], e[0], v[1], v[2]); else out.push(e[0], v[1], e[1], v[0], e[0], e[1], v[0], e[1], v[2]); }
+    I = out; if (!cuts) break;
+  }
+  const buf = X.d.getRoot().listBuffers()[0]; for (const { k, A, a } of more) X.p.setAttribute(k, X.d.createAccessor().setType(A.getType()).setArray(A.getArray().constructor.from(a, A.getNormalized() ? Math.round : (x) => x)).setNormalized(A.getNormalized()).setBuffer(buf));
+  Object.assign(X, { P: Float32Array.from(P), one: Uint32Array.from(one), m: P.length / 3, I: Uint32Array.from(I) }); console.log('finer:', from, 'to', I.length / 3, 'triangles');
 }
 const even = (near, D, wide, rounds, hold) => { for (let r = 0; r < rounds; r++) { const N = D.slice(); for (let i = 0; i < near.length; i++) { const l = near[i]; if (!l.length || hold?.[i]) continue; for (let k = 0; k < wide; k++) { let s = 0; for (const j of l) s += D[j * wide + k]; N[i * wide + k] = 0.5 * D[i * wide + k] + 0.5 * s / l.length; } } D.set(N); } };
 
@@ -99,8 +122,8 @@ async function under({ P, I, one }, s) {
 }
 
 if (C.coat) {
-  const s = { waist: [0.3, 1.1], columns: 14, rows: 6, margin: 0.06, collar: 3.0, ...C.coat }, X = await open(s), { P, m } = X, p = V(), q = V(), nn = V();
-  X.I = outside(X, s); const near = X.around();
+  const s = { waist: [0.3, 1.1], columns: 14, rows: 6, margin: 0.06, collar: 3.0, fine: 0.2, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
+  X.I = outside(X, s); finer(X, s.fine); const { P, m } = X, near = X.around();
   // out of the body, evenly: what sticks in is pushed, and its neighbours a little with it
   let most = 0; for (let r = 0; r < 6; r++) { const D = new Float32Array(m * 3); let stuck = 0; for (let i = 0; i < m; i++) { if (!near[i].length) continue; p.fromArray(P, i * 3); const [b, d] = nearest(p); if (d > 0.6) continue; nn.fromArray(dirs, b * 3); const out = q.copy(p).sub(V().fromArray(body, b * 3)).dot(nn); if (out < s.margin) { nn.multiplyScalar(s.margin - out).toArray(D, i * 3); stuck++; most = Math.max(most, s.margin - out); } }
     const F = D.slice(); even(near, F, 3, 12); for (let i = 0; i < m * 3; i++) P[i] += r < 5 ? F[i] * 1.6 : D[i]; console.log('round', r, 'inside', stuck, 'deepest', most.toFixed(2)); most = 0; }
@@ -111,13 +134,17 @@ if (C.coat) {
   even(near, D, wide, 40);
   // the skirt: lines from the waist down, spread round it from one front edge to the other
   const mid = (() => { let z = 0, c = 0; for (let i = 0; i < m; i++) if (P[i * 3 + 1] < s.waist[1] && P[i * 3 + 1] > s.waist[0]) { z += P[i * 3 + 2]; c++; } return z / c; })(), low = Array.from({ length: m }, (_, i) => P[i * 3 + 1]).reduce((a, b) => Math.min(a, b)), top = s.waist[0];
-  const turn = (i) => { let a = Math.atan2(P[i * 3], P[i * 3 + 2] - mid); return a < 0 ? a + 2 * Math.PI : a; }; // 0 in front, on over her left side, the back, her right side
+  const turnAt = (x, z) => { const a = Math.atan2(x, z - mid); return a < 0 ? a + 2 * Math.PI : a; }, turn = (i) => turnAt(P[i * 3], P[i * 3 + 2]); // 0 in front, on over her left side, the back, her right side
   const sleeve = (i) => used.some((b, k) => /arm|Clav/.test(names[b]) && D[i * wide + k] > 0.35), hem = low + 0.02, BANDS = 40, edge = Array.from({ length: BANDS }, () => [9, -9]), band = (y) => Math.max(0, Math.min(BANDS - 1, Math.floor((y - hem) / (s.waist[1] - hem) * BANDS)));
   for (let i = 0; i < m; i++) { const y = P[i * 3 + 1]; if (!near[i].length || y > s.waist[1] || sleeve(i)) continue; const a = turn(i), e = edge[band(y)]; e[0] = Math.min(e[0], a); e[1] = Math.max(e[1], a); }
   const edges = (y) => { const f = (y - hem) / (s.waist[1] - hem) * BANDS - 0.5, a = edge[Math.max(0, Math.min(BANDS - 1, Math.floor(f)))], b = edge[Math.max(0, Math.min(BANDS - 1, Math.floor(f) + 1))], k = Math.max(0, Math.min(1, f - Math.floor(f))); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
-  const across = (i, y) => { const [a, b] = edges(y); return Math.max(0, Math.min(1, (turn(i) - a) / (b - a))) * (s.columns - 1); }, down = (y) => Math.max(0, Math.min(1, (top - y) / (top - hem))) * (s.rows - 1);
+  const acrossAt = (x, y, z) => { const [a, b] = edges(y); return Math.max(0, Math.min(1, (turnAt(x, z) - a) / (b - a))) * (s.columns - 1); }, across = (i, y) => acrossAt(P[i * 3], y, P[i * 3 + 2]), down = (y) => Math.max(0, Math.min(1, (top - y) / (top - hem))) * (s.rows - 1);
   const sum = Array.from({ length: s.columns }, () => Array.from({ length: s.rows }, () => [0, 0, 0, 0]));
-  for (let i = 0; i < m; i++) { const y = P[i * 3 + 1]; if (!near[i].length || y > top + 0.3 || sleeve(i)) continue; const c = across(i, y), r = (top - y) / (top - hem) * (s.rows - 1), a = Math.round(c), b = Math.round(r); if (b < 0 || b >= s.rows) continue; const w = Math.max(0, 1 - 2 * Math.abs(c - a)) * Math.max(0, 1 - 2 * Math.abs(r - b)) + 1e-4, t = sum[a][b]; for (let k = 0; k < 3; k++) t[k] += P[i * 3 + k] * w; t[3] += w; }
+  // each point of the net lies on the cloth: the middle of the surface round it, by area (not of its points: smooth cloth has few)
+  const N = 6, tri = [V(), V(), V()], at3 = V(), cr = V(); for (let t = 0; t < X.I.length; t += 3) { const v = [0, 1, 2].map((k) => X.one[X.I[t + k]]); if (v.some(sleeve) || v.every((i) => P[i * 3 + 1] > top + 0.3)) continue; v.forEach((i, k) => tri[k].fromArray(P, i * 3)); const area = cr.copy(tri[1]).sub(tri[0]).cross(at3.copy(tri[2]).sub(tri[0])).length();
+    for (let u = 0; u < N; u++) for (let w = 0; u + w < N; w++) { const g = (u + 1 / 3) / N, h = (w + 1 / 3) / N; at3.set(0, 0, 0).addScaledVector(tri[0], 1 - g - h).addScaledVector(tri[1], g).addScaledVector(tri[2], h);
+      const c = acrossAt(at3.x, at3.y, at3.z), r = (top - at3.y) / (top - hem) * (s.rows - 1), a = Math.round(c), b = Math.round(r); if (b < 0 || b >= s.rows) continue; const e = area * (Math.max(0, 1 - 2 * Math.abs(c - a)) * Math.max(0, 1 - 2 * Math.abs(r - b)) + 1e-4), o = sum[a][b]; o[0] += at3.x * e; o[1] += at3.y * e; o[2] += at3.z * e; o[3] += e; } }
+  const none = sum.flatMap((r, a) => r.map((t, b) => (t[3] > 0 ? '' : `${a}_${b}`))).filter(Boolean); if (none.length) throw new Error(`no cloth at ${none.join(' ')}: fewer columns or rows`);
   const rows = sum.map((r) => r.map((t, k) => { const at = [t[0] / t[3], top - (top - hem) * k / (s.rows - 1), t[2] / t[3]]; return round(at); })), first = names.length;
   console.log('skirt', 'edges at the hem', edges(hem).map((x) => (x * 180 / Math.PI).toFixed(0)).join(' to '), 'lines', rows.length);
   const W = Array.from({ length: m }, (_, i) => { const y = P[i * 3 + 1], own = used.map((b, k) => [b, D[i * wide + k]]).filter((x) => x[1] > 0.01), k = sleeve(i) ? 0 : 1 - smooth(...s.waist, y); if (k <= 0) return own;
