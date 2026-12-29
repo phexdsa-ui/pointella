@@ -416,7 +416,7 @@ the [Character designer](designer.md) under Check; it plays every move, one afte
 Over all 97 moves the coat's faults went down by four fifths from the first round to the fifth, the one with the stop (average pixels a move, two views). A coat that is not drawn counts as no fault: look that there is cloth. Left: the hip in deep
 crouches, rolls and moves on the floor. The coat's top row gives way to a thigh that comes up (`giveWay` in `swing.js`), and hip and thigh are drawn in under it (`low`).
 
-Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.
+Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`. The Lip tool takes the same `&look=coat`.
 
 #### Gunslinger
 

@@ -106,6 +106,7 @@ try {
   await tap($('save')); check('Save: the same as a file', saved?.name === 'mechanic-lips.json' && await (await fetch(saved.url)).text() === copied);
   const into = putFixes(s().mouths, got, (k) => s().mouths[k]?.[0]); check('it goes into mouth.json, all other lines as they were', same(into.done, [key]) && !into.wrong.length && Object.keys(s().mouths).every((k) => k === key || into.mouth[k] === s().mouths[k]));
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+  await open('who=warrior&look=coat&voice=0'); check('?look opens the other look of a character, with that look\'s own mouth', s().who === 'warrior' && s().lookIs === 'coat' && !s().error, s().error); await open('who=warrior&voice=0'); check('without it the first look', s().lookIs === null && !s().error, s().error);
   await open('who=mechanic&voice=0');
   check('opened again: on the fixed line, with the fix', s().key === key && row() === mine && await until(() => /last time/.test($('tip').textContent), 3000), $('tip').textContent);
   localStorage.setItem(KEEP, JSON.stringify({ [key]: ['00000000', mine] })); await open('who=mechanic&voice=0');
