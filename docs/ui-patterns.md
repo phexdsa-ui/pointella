@@ -135,8 +135,9 @@ happened or what to do next, so the controls themselves stay without words.
 ### 5. A panel (night glass, `--radius-lg` or 18 px)
 
 Only for things you read: the open chat, the menu. Phex has said no cards over
-the scene (the avatar card became the fan, the build bar became the ring), so
-reach for a ring or an arc first.
+the scene (the build bar became the ring), so
+reach for a ring first. Two panels Phex picked from mock-ups since: the Overview from the left edge and your own window
+([lms/hud.md](lms/hud.md#your-own-window)); they lie over a veil (`.lms-veil`), a tap on it closes them.
 
 ### 6. Tabs (`.pt-tabs` + `.pt-tab`, `ui/brand.css`)
 
@@ -226,8 +227,7 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
   when the text changed (`c.dataset.h !== h` in `updateBuild`), a canvas
   resized only when its size changed.
 - **A tap elsewhere closes it.** One `pointerdown` listener on `document`
-  checks `contains(e.target)` (the chat; the avatar fan listens in the capture
-  phase, so it folds before the map takes the touch). A
+  checks `contains(e.target)` (the chat, in the capture phase, so it closes before the map takes the touch). A
   control's own taps call `e.stopPropagation()` so the map doesn't take them.
 - **A mode the whole page changes into** is an attribute on `<body>`
   (`data-mode="chill"`, `data-galaxy`), and the CSS hides or shows parts by it.

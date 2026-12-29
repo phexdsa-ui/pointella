@@ -141,28 +141,17 @@ try {
       check('no hole: the frame back at 8 px', Math.round(box($('avatar')).left) === 8, String(box($('avatar')).left)); }
   section('chill, the chat open');
     L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
-  section('your frame open (Phex: "the name bar looks dumb and by pressing it the other 2 disappear")');
+  section('your own window (its page: test-lms-own-window.html)');
     { const $ = (id) => d.getElementById(id), vis = (el) => !el.hidden && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
       if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
-      // the discs pop in (from 60% of their size): measured on a slow computer in the middle of that, they were "too small"
-      const popped = () => until(() => $('meRing').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 3000);
-      const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } await popped(); };
+      const meOpen = async () => { if ($('meWin').hidden) { await tap($('cam-me')); await wait(150); } };
       await meOpen();
-      await sweep(fr, 'your frame open', meOpen);
-      for (const [W, H] of [[412, 915], [640, 360]]) { await size(fr, W, H); await meOpen(); words(fr, `your frame open, ${W}×${H}`, ['Photo', 'Picture', 'Outfit']); }
-      for (const [W, H] of [[844, 390], [390, 844], [640, 360]]) {
-        await size(fr, W, H); await meOpen();
-        const fr0 = $('cam-me').getBoundingClientRect(), nm = $('meName').getBoundingClientRect(), help = $('cam-help').getBoundingClientRect();
-        const ds = [...$('meRing').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()), bar = $('chatBar').getBoundingClientRect();
-        check(`${W}×${H}: ⛶ and ? stay while your frame is open`, vis($('cam-full')) && vis($('cam-help')));
-        check(`${W}×${H}: the name field lies in the frame's foot, not across the map`, nm.left >= fr0.left && nm.right <= fr0.right && nm.bottom <= fr0.bottom && nm.top > fr0.top + fr0.height / 2, `${nm.left | 0}-${nm.right | 0} in ${fr0.left | 0}-${fr0.right | 0}`);
-        check(`${W}×${H}: your discs line up under the frame, clear of ? and above the chat line`, ds.length >= 4 && ds.every((r) => r.left >= fr0.left - 1 && r.top >= help.bottom - 1 && (!bar.height || r.bottom <= bar.top)) && new Set(ds.map((r) => Math.round(r.left))).size <= 2, ds.map((r) => `${r.left | 0},${r.top | 0}`).join(' '));
-      }
+      await sweep(fr, 'your own window open', meOpen);
       await tap($('cam-help')); await wait(120);
-      check('? while your frame is open: the menu opens and your discs fold', !$('start').hidden && $('meRing').hidden && $('meName').hidden);
+      check('Menu while your window is open: the menu opens and the window closes', !$('start').hidden && $('meWin').hidden);
       L.closeMenu(); await wait(60);
-      await meOpen(); await tap($('minimap')); await wait(80);
-      check('a touch elsewhere folds them, the camera discs come back', $('meRing').hidden && getComputedStyle($('cams')).visibility !== 'hidden'); }
+      await meOpen(); await tap($('meVeil')); await wait(80);
+      check('a touch elsewhere closes it', $('meWin').hidden && getComputedStyle($('cams')).visibility !== 'hidden'); }
     section('the chat: a touch elsewhere closes it, the keyboard going gives the HUD its height back');
     { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), hud = d.getElementById('hud');
       await size(fr, 844, 390);

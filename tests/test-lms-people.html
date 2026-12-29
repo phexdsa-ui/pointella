@@ -57,7 +57,7 @@ try {
   const token = w.localStorage.getItem(KEY);
   if (L.galView.isOpen) $('cam-galaxy').click();
   await tap($('cam-me')); await wait(100);
-  check('a Player disc beside your others', vis($('mePlayer')) && $('mePlayer').textContent.includes('Player'));
+  await tap($('meWin').querySelector('[data-me="friends"]')); check('your number and code, under Friends', vis($('mePlayer')) && /number and code/.test($('mePlayer').textContent));
   await tap($('mePlayer')); await tap(q('[data-tab="you"]'));
   check('the page has your name and number', await until(() => vis(q('.pp-name')) && /^#\d{4}$/.test(q('.pp-no').textContent), 3000), q('.pp-no').textContent);
   await tap(q('.pp-to-more')); if (!vis(q('.pp-new'))) await tap(q('.pp-f-code summary'));

@@ -38,6 +38,7 @@ import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { createAimRing } from './aim-ring.js';
 import { createOverview, overviewRows } from './overview.js';
+import { createOwnWindow } from './own-window.js';
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
@@ -219,12 +220,12 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
   'cam-home': 'Station', 'cam-inside': 'Inside', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
-  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
+  mePhoto: 'Photo', mePick: 'Picture', meNoPic: 'Remove', meShare: 'Share', meWing: 'Wing', meMerc: 'Mercs' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -1920,7 +1921,7 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
-for (const id of ['music', 'musicMenu']) musicButton($(id), music);
+for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
 addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
 
@@ -2195,27 +2196,20 @@ export const shareLink = (chillOn = g.mode === 'chill') => {
 };
 export const chillLink = () => shareLink(true);
 const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
-// a tap on your frame (Phex: no card over the scene): picture and share discs fan round it, the name pill
-// turns into a field (Enter or a touch elsewhere keeps it). A tap on the frame again, or anywhere else, folds it.
-const meOpen = () => !$('meRing').hidden;
+// a tap on your frame opens your own window (own-window.js); Enter in the name or closing it keeps the name typed
+const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value);
+const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
+  onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
+  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
+const meOpen = () => ownWin.isOpen;
 function openProfile() {
-  closeRing(); setMode(null);
-  $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
+  closeRing(); setMode(null); overview.close();
+  $('meName').value = myName();
   const sh = $('meShare');
   sh.dataset.link = shareLink();
   sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
-  $('mePlayer').hidden = !conn;   // who you are for the server
-  $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
-  placeMe();
-}
-function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then more columns
-  const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.round(av.height + 16);   // under the frame; what you do, on the left, steps aside meanwhile
-  const card = document.querySelector('.gal-board')?.getBoundingClientRect(), under = card?.height && card.left < av.right && card.top > av.bottom ? card.top : Infinity;   // the galaxy's system card, across a small screen
-  const floor = Math.min(bar.height ? bar.top : innerHeight, under) - 8, n = [...ring.children].filter((b) => !b.hidden).length;
-  const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
-  ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
+  ownWin.open();
 }
 // the name on the frame's foot: a long one gets smaller (down to 11 px), then two lines, so it is read whole where it can be
 function fitName() {
@@ -2226,15 +2220,8 @@ function fitName() {
   while (over() && s > 11) { s -= 0.5; el.style.fontSize = s + 'px'; }
   if (over()) { el.style.fontSize = '11px'; el.classList.add('two'); }
 }
-function closeProfile(keep = true) {
-  if (!meOpen()) return;
-  if (codeMode()) { keep = false; nameMode(); }
-  $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
-  if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
-  fitName();
-}
+function closeProfile(keep = true) { ownWin.close(keep); }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
-document.addEventListener('pointerdown', (e) => { if (meOpen() && !$('avatar').contains(e.target)) closeProfile(); }, true);
 // ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
 // The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
 const PIC_KEY = 'lms.picture';
@@ -2248,7 +2235,7 @@ function avDots() {   // no picture yet: your outline in dots, to tap
 function showAvatar() {
   let pic = ''; try { pic = (commander.picture && (localStorage.getItem(COMMANDER_PIC) || portraitOf(commander.who))) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
-  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
+  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
   if ($('avName').textContent !== n) $('avName').textContent = n;
   hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
@@ -2271,6 +2258,8 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => $('cam-inside').click(), meFriends: () => peopleView.open('friends'),
+  meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { insideDoor.tell(shipShow()); insideDoor.open(); });
 $('meMerc').addEventListener('click', () => { mercToggle(true); });
@@ -2289,7 +2278,7 @@ function saveName() {
   if (net) net.rename(n); else g.P(ME).name = n;
   hint(`You are ${n} now`, 2000); showAvatar(); return true;
 }
-$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (codeMode() ? tryCode() : saveName()) closeProfile(false); } });
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
@@ -2492,17 +2481,15 @@ const testerTab = createTesterTab({ $, hint,
   setSpeed: (v) => { speed = net ? 1 : v; }, onChange: () => showTester() });
 function showTester() {
   const on = isTester();
-  $('avBadge').hidden = !on; $('meTester').classList.toggle('on', on);
+  $('avBadge').hidden = !on; 
   $('meTester').title = on ? 'Tester: report a bug, game speed' : 'Testers: type the tester code';
   testerTab.show();
   if (!on && document.querySelector('#tabs [data-tab="tester"].on')) showTab(menuOpen ? (net ? 'who' : 'how') : 'setup');
 }
-function codeMode() { return $('meName').dataset.code === '1'; }
-function nameMode() { const f = $('meName'); delete f.dataset.code; f.placeholder = 'Your name'; f.setAttribute('aria-label', 'Your name'); f.removeAttribute('inputmode'); f.maxLength = 16; }
 function tryCode() {
-  const f = $('meName'), code = f.value.trim();
-  if (!unlock(code)) { hint('That is not the tester code', 2200); f.value = ''; return false; }
-  nameMode(); conn?.tester?.(code);   // online the server checks it too, and tells the others
+  const f = $('meCode'), code = f.value.trim(); f.value = '';
+  if (!unlock(code)) { hint('That is not the tester code', 2200); return false; }
+  conn?.tester?.(code);   // online the server checks it too, and tells the others
   showTester(); hint('Tester badge on: the Tester tab is in the menu', 3000);
   return true;
 }
@@ -2512,11 +2499,9 @@ function openTester() {
 }
 $('meTester').addEventListener('click', () => {
   if (isTester()) { closeProfile(); openTester(); return; }
-  const f = $('meName');
-  if (codeMode()) { nameMode(); f.value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value; return; }
-  f.dataset.code = '1'; f.value = ''; f.placeholder = 'Tester code'; f.setAttribute('aria-label', 'Tester code'); f.setAttribute('inputmode', 'numeric'); f.maxLength = 12;
-  f.focus();
+  const f = $('meCode').form; f.hidden = !f.hidden; if (!f.hidden) { $('meCode').value = ''; $('meCode').focus(); f.scrollIntoView({ block: 'nearest' }); }
 });
+$('meCode').form.addEventListener('submit', (e) => { e.preventDefault(); if (tryCode()) closeProfile(); });
 showTester();
 updateTop(); updateSkills();
 // ---------- the logo (logo.js, docs/lms/logo.md): a tap plays its film; by itself it plays once a visit, as the start screen opens ----------
@@ -2558,7 +2543,7 @@ $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().sto
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

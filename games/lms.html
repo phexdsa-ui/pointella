@@ -261,16 +261,6 @@
   <span id="avName" class="name">Player</span>
   <i id="avBadge" class="ti" data-ic="tester" title="Tester" hidden></i>
   <i id="avLevel" title="Your ship's level" hidden></i>
-  <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
-  <div id="meRing" hidden>
-    <button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button>
-    <button class="pt-disc me" id="mePick" title="A picture from the phone"></button>
-    <button class="pt-disc me" id="meCommander" title="Your commander: pick one, dress them"></button>
-    <button class="pt-disc me" id="meNoPic" title="No picture" hidden></button>
-    <button class="pt-disc me" id="meShare" title="Share the link"></button>
-    <button class="pt-disc me" id="meTester" title="Testers: type the tester code"></button>
-    <button class="pt-disc me" id="mePlayer" title="You: your number for friends, a recovery code for a new phone" hidden></button>
-  </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
   <button class="pt-disc av" id="cam-full" title="Fullscreen"></button>
@@ -289,7 +279,24 @@
 <div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
-<div id="ovVeil" hidden></div>
+<!-- all about you, one window (own-window.js, docs/lms/hud.md "Your own window") -->
+<div id="meVeil" class="lms-veil" hidden></div>
+<section id="meWin" class="pt-panel" role="dialog" aria-label="You" hidden>
+  <div class="mw-top"><span class="pt-tabs" role="tablist"><button class="pt-tab" role="tab" data-me="you" data-ic="me" title="You"><span>You</span></button><button class="pt-tab" role="tab" data-me="ship" data-ic="inside" title="Ship"><span>Ship</span></button><button class="pt-tab" role="tab" data-me="outfit" data-ic="outfit" title="Outfit"><span>Outfit</span></button><button class="pt-tab" role="tab" data-me="friends" data-ic="friend" title="Friends"><span>Friends</span><b></b></button><button class="pt-tab" role="tab" data-me="settings" data-ic="setup" title="Settings"><span>Settings</span></button></span><button class="pt-key" id="meClose" data-ic="close" title="Close" aria-label="Close"></button></div>
+  <div class="mw-pane" data-me="you" role="tabpanel">
+    <div class="mw-card mw-id"><span class="mw-pic"></span>
+      <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">
+      <div id="meRing"><button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button><button class="pt-disc me" id="mePick" title="A picture from the phone"></button><button class="pt-disc me" id="meNoPic" title="No picture" hidden></button><button class="pt-disc me" id="meShare" title="Share the link"></button></div></div>
+    <button class="mw-card" id="meShip"><i class="ti" data-ic="inside"></i><span><b></b><small></small></span></button>
+    <button class="mw-card" id="meWings"><i class="ti" data-ic="wing"></i><span><b>Your Wing</b><small>Its people, its hall</small></span></button>
+    <button class="mw-card" id="meLoot"><i class="ti" data-ic="treasure"></i><span><b></b><small>From the monsters you beat; they open as looks</small></span></button>
+  </div>
+  <div class="mw-pane" data-me="ship" role="tabpanel"><div class="mw-card mw-ship"><i class="ti" data-ic="inside"></i><span><b></b><span class="mw-bar"><i></i></span><small></small></span></div><button class="mw-card" id="meInside"><i class="ti" data-ic="inside"></i><span><b>Go inside</b><small>Your mothership's rooms, to walk through and furnish</small></span></button></div>
+  <div class="mw-pane" data-me="outfit" role="tabpanel"><button class="mw-card" id="meCommander" title="Your commander: pick one, dress them"><i class="ti" data-ic="outfit"></i><span><b>Your commander</b><small>Pick one, dress them, put them in your frame</small></span></button><button class="mw-card" id="meLooks"><i class="ti" data-ic="treasure"></i><span><b>Ship looks</b><small>The Hangar: what your treasures gave you</small></span></button></div>
+  <div class="mw-pane" data-me="friends" role="tabpanel"><button class="mw-card" id="meFriends"><i class="ti" data-ic="friend"></i><span><b>Friends</b><small></small></span></button><button class="mw-card" id="meMail"><i class="ti" data-ic="mail"></i><span><b>Mail</b><small></small></span></button><button class="mw-card" id="mePlayer" title="You: your number for friends, a recovery code for a new phone"><i class="ti" data-ic="me"></i><span><b>Your number and code</b><small>For friends, and to play on another phone</small></span></button><button class="mw-card" id="meBlocked"><i class="ti" data-ic="blocked"></i><span><b>Blocked</b><small>Who may not write to you</small></span></button><p class="mw-off">Friends and mail are there when you play online.</p></div>
+  <div class="mw-pane" data-me="settings" role="tabpanel"><button class="mw-card" id="meFull"><i class="ti" data-ic="full"></i><span><b>Full screen</b><small>On and off</small></span></button><div class="mw-card"><button class="pt-disc" id="musicMe" type="button" data-ic="music"></button><span><b>Music</b><small>On and off</small></span></div><button class="mw-card" id="meTester" title="Testers: type the tester code"><i class="ti" data-ic="tester"></i><span><b>Tester</b><small></small></span></button><form class="mw-code" hidden><input id="meCode" maxlength="12" autocomplete="off" inputmode="numeric" enterkeyhint="done" placeholder="Tester code" aria-label="Tester code"><button class="pt-key main" data-ic="ok" title="Use the code" aria-label="Use the code"></button></form><button class="mw-card" id="meMenu"><i class="ti" data-ic="menu"></i><span><b>Menu</b><small>How to play, news, leave the game</small></span></button></div>
+</section>
+<div id="ovVeil" class="lms-veil" hidden></div>
 <section id="overview" aria-label="Overview" hidden></section>
 <button id="ovTab" aria-controls="overview"></button>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>

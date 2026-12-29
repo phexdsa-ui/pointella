@@ -174,6 +174,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [hud-d2-upright.jpg](lms/hud-d2-upright.jpg), [hud-d2-chill.jpg](lms/hud-d2-chill.jpg), [hud-d2-battle.jpg](lms/hud-d2-battle.jpg): where the HUD's
   buttons stand, the fourth round ([../lms/hud.md](../lms/hud.md#every-side-has-its-job)). Phex: "do it all". The buttons are built; so is the thin tab on the left edge.
 - [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
+- [hud-own-window.jpg](lms/hud-own-window.jpg): one window for all about you, from your frame ([../lms/hud.md](../lms/hud.md#your-own-window)). Built.
 - [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
   ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six

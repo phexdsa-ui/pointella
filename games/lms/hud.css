@@ -71,22 +71,28 @@ body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !impo
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
-/* you (Phex: no card; "the name bar looks dumb and by pressing it the other 2 disappear"): a tap on your frame
-   turns the name on its foot into a field in the same place, and your discs (picture, share, tester, Wing, mercs)
-   line up in the camera discs' column under it, which steps aside. ⛶ and ? stay where they are. */
-#meRing { position: absolute; left: 0; top: calc(100% + 30px); display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), 44px);
-  grid-auto-columns: 44px; gap: 14px 8px; pointer-events: none; z-index: 7; }
-#meRing[hidden] { display: none; }
-#meRing .pt-disc.me { width: 44px; height: 44px; pointer-events: auto; background: rgba(10, 14, 31, .88); display: grid; place-items: center;
-  animation: lms-me-in .18s ease-out both; }
-#meRing .pt-disc.me[hidden] { display: none; }
-#meRing .pt-disc.me canvas.di { width: 28px; height: 28px; }
-@keyframes lms-me-in { from { opacity: 0; transform: translateY(-10px) scale(.6); } }
-#meName { position: absolute; left: 5px; right: 5px; bottom: 5px; z-index: 7; width: auto; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 999px;
-  background: rgba(10, 14, 31, .96); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); color: var(--ink); font: 500 11px var(--font-text); text-align: center; outline: none; }
-#meName::placeholder { color: var(--ink-muted); }
-#meName[hidden], #avatar.edit #avName { display: none; }
-#avatar.edit #cam-me { border-color: var(--mood-mint); }
+/* your own window (own-window.js): a tap on your frame; tabs, cards, everything about you */
+.lms-veil { position: fixed; inset: 0; z-index: 17; background: rgba(5, 7, 15, .6); } .lms-veil[hidden] { display: none; }
+#meWin { position: fixed; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100vw - 16px - var(--in-l, 0px) - var(--in-r, 0px))); height: min(620px, calc(100dvh - 16px - var(--in-t, 0px) - var(--in-b, 0px)));
+  max-width: none; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin: 0; }
+#meWin[hidden], #meWin [hidden] { display: none !important; }
+#meWin .mw-top { display: flex; gap: 8px; align-items: center; } #meWin .pt-tabs { flex: 1; min-width: 0; } #meClose { flex: none; width: 44px; padding: 0; }
+@media (max-width: 559px) { #meWin .pt-tab { min-width: 28px; padding: 0 2px; } #meWin .pt-tab:not(.on) span { display: none; } #meWin .pt-tab.on { flex: 0 0 auto; padding: 0 12px; } }
+#meWin .mw-pane { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; grid-auto-rows: max-content; align-content: start; }
+#meWin .mw-card { display: flex; align-items: center; gap: 12px; min-height: 64px; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--rim-strong); border-radius: 20px; background: rgba(18, 24, 48, .8); color: var(--ink); text-align: left; font: 500 13px/1.3 var(--font-text); }
+#meWin button.mw-card { cursor: pointer; } #meWin button.mw-card:active { background: var(--night-600); } #meWin button.mw-card:focus-visible { outline: 2px dotted var(--dot); outline-offset: -4px; }
+#meWin .mw-card > .ti { width: 36px; height: 36px; flex: none; } #meWin .mw-card > span:not(.mw-pic) { flex: 1; min-width: 0; }
+#meWin .mw-card b { display: block; font: 400 15px/1.2 var(--font-display); } #meWin .mw-card small { display: block; margin-top: 3px; color: var(--ink-soft); font: 500 13px/1.3 var(--font-text); }
+#meWin .mw-id { flex-wrap: wrap; justify-content: center; }
+.mw-pic { flex: none; width: 104px; height: 104px; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800) center / cover; }
+#meName, #meCode { flex: 1 1 150px; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; background: rgba(10, 14, 31, .96); border: 1.5px solid var(--dot); color: var(--ink); font: 500 16px var(--font-text); outline: none; }
+#meName:focus, #meCode:focus { box-shadow: var(--glow-dot); } #meName::placeholder, #meCode::placeholder { color: var(--ink-muted); }
+#meRing { flex: 1 1 100%; display: flex; justify-content: center; gap: 18px; padding-bottom: 16px; }
+#meRing .pt-disc.me, #musicMe { position: relative; width: 48px; height: 48px; flex: none; display: grid; place-items: center; } #meRing canvas.di, #musicMe canvas.di { width: 30px; height: 30px; }
+#meWin .mw-bar { display: block; position: relative; height: 5px; margin-top: 8px; background: radial-gradient(circle at 2.5px 2.5px, var(--rim-strong) 1.6px, transparent 2px) 0 0 / 7px 5px; }
+#meWin .mw-bar i { position: absolute; inset: 0 auto 0 0; background: radial-gradient(circle at 2.5px 2.5px, var(--mood-amber) 2px, transparent 2.4px) 0 0 / 7px 5px; }
+#meWin .mw-code { display: flex; gap: 8px; } #meWin .mw-off { margin: 8px; text-align: center; color: var(--ink-soft); font: 500 14px/1.4 var(--font-text); }
+@media (orientation: landscape) and (min-width: 560px) { #meWin .mw-pane { grid-template-columns: 1fr 1fr; } #meWin .mw-id { grid-row: span 3; flex-direction: column; flex-wrap: nowrap; } #meWin .mw-id #meName { flex: none; width: min(100%, 260px); text-align: center; } #meWin .mw-id #meRing { flex: none; } #meWin .mw-code, #meWin .mw-off { grid-column: 1 / 3; } }
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
 #top .pt-fresh { pointer-events: auto; height: 28px; margin: 0; }   /* Old files · reload (ui/fresh.js): a page from an old cached copy */
@@ -232,15 +238,14 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #camsFold .tri i { width: 3px; height: 3px; border-radius: 50%; } #camsFold .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
 #camsFold.new::after { content: ''; position: absolute; left: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
 /* the Overview (overview.js): a tab as thin as the strip, on the left edge over what you do; open it rides on the panel's edge */
-#ovTab { position: fixed; left: 0; top: 40%; width: 13px; height: 54px; box-sizing: border-box; padding: 0; display: grid; place-items: center; z-index: 2; border: 1px solid var(--rim-strong); border-left: 0; border-radius: 0 9px 9px 0; background: rgba(18, 24, 48, .95); cursor: pointer; }
+#ovTab { position: fixed; left: var(--in-l, 0px); top: 40%; width: 13px; height: 54px; box-sizing: border-box; padding: 0; display: grid; place-items: center; z-index: 2; border: 1px solid var(--rim-strong); border-left: 0; border-radius: 0 9px 9px 0; background: rgba(18, 24, 48, .95); cursor: pointer; }
 #ovTab::before { content: ''; position: absolute; inset: -4px -30px -4px 0; }
 #ovTab .tri { display: grid; grid-template-columns: 3px 3px; gap: 3px 1px; pointer-events: none; }
 #ovTab .tri i { width: 3px; height: 3px; border-radius: 50%; } #ovTab .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
 #ovTab .cnt { position: absolute; left: 6px; top: -9px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; font: 400 11px/18px var(--font-display); text-align: center; pointer-events: none; }
-#ovTab .cnt[hidden], #overview[hidden], #ovVeil[hidden] { display: none; }
+#ovTab .cnt[hidden], #overview[hidden] { display: none; }
 #ovTab.open { z-index: 19; left: calc(var(--ov-w) - 1px); top: 50% !important; height: 54px !important; }
 body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1000px) { body { --ov-w: 370px; } }
-#ovVeil { position: fixed; inset: 0; z-index: 17; background: rgba(5, 7, 15, .6); }
 #overview { position: fixed; left: 0; top: 0; bottom: 0; width: var(--ov-w); z-index: 18; box-sizing: border-box; display: flex; flex-direction: column; padding: max(12px, var(--in-t)) 14px max(10px, var(--in-b)) max(14px, var(--in-l)); background: var(--night-900); border-right: 1.5px solid var(--rim-strong); border-radius: 0 24px 24px 0; color: var(--ink); animation: ov-in .18s ease-out; }
 @keyframes ov-in { from { transform: translateX(-30%); opacity: 0; } }
 #overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
@@ -355,7 +360,7 @@ body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
@@ -381,7 +386,6 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 #asks .far:empty { display: none; }
 
 /* while you edit yourself, the camera discs step aside for your discs in their column; ⛶ and ? stay (Phex) */
-body:has(#avatar.edit) #skills { visibility: hidden; }
 
 /* icons in the menu's texts (icons.js ti): a fleet type's row, the guide's name */
 .ti.big { width: 30px; height: 30px; vertical-align: middle; }

@@ -71,11 +71,29 @@ Its rose number counts what runs.
 - The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
 - A tap beside the panel, on the tab or Escape closes it. On the galaxy map, in Watch and over a 3D fight there is no tab (choice).
 
+## Your own window
+
+A tap on your frame opens **one window for all about you** (Phex, on pictures of the game their players know: "thats what my players are
+used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the place of the discs that lined up under the frame.
+`games/lms/own-window.js`, markup `#meWin` in `games/lms.html`; test `tests/test-lms-own-window.html`.
+
+| Tab | What is in it |
+| --- | --- |
+| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), your treasures (Chill) |
+| Ship | the level and how near the next one is; Go inside (Chill) |
+| Outfit | your commander and the ship looks, both in the Hangar |
+| Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
+| Settings | full screen, music, the tester code, the menu |
+
+- The big pages (Hangar, People, Wing) stay full screen pages of their own: a card opens them and the window closes (choice).
+- The game goes on behind it. Enter in the name, the ✕, a tap beside it or Escape closes it and keeps the name typed.
+- Upright only the open tab has its word, the others their icon (as in the mock-up).
+
 ## The rules the test holds
 
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
-chill, chill with the chat open, chill with your frame open, chill with a long name and big numbers, the
+chill, chill with the chat open, chill with your own window open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
 (the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
 window and the skills sit at the bottom again:
@@ -83,10 +101,9 @@ window and the skills sit at the bottom again:
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
   way, so a disc may sit by a corner of the frame but not on it.
   Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
-  name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
-  foot while your frame is open, and a tester's badge
+  name stays inside, on two lines at most). The allowed overlaps: a tester's badge
   ([testers.md](testers.md)) sits on the frame's top left corner, your ship's level
-  ([inside.md](inside.md)) on its top right one. The open chat, the card of a
+  ([inside.md](inside.md)) on its top right one. The open chat, your own window, the card of a
   spot ([coordinates.md](coordinates.md)) and the planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
   stay on screen.
 - **Everything is on screen.**
@@ -166,7 +183,7 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
   focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
   as whole like 3x").
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
-- The ⚡ pills on flying fleets step aside while the Overview, a fleet ring, the move ring, the build ring, the open chat or your
+- The ⚡ pills on flying fleets step aside while the Overview, your own window, a fleet ring, the move ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
 ## Your marks on the map

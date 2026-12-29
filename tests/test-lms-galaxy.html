@@ -318,11 +318,8 @@ try {
     check('…no picture yet: your outline in dots', $('avDots').getBoundingClientRect().width > 0 && !$('avPic').getAttribute('src'));
     const oldName = w.localStorage.getItem('lms.name'), oldPic = w.localStorage.getItem('lms.picture');
     $('cam-me').click(); await wait(250);
-    { const ds = ['mePhoto', 'mePick', 'meShare'].map((id) => $(id).getBoundingClientRect()), nm = $('meName').getBoundingClientRect();
-      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-      const vis = (el) => getComputedStyle(el).visibility !== 'hidden', cams = [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.getBoundingClientRect());
-      const clear = ds.every((a) => [me, nm, ...cams, ...['cam-full', 'cam-help'].filter((id) => vis($(id))).map((id) => $(id).getBoundingClientRect())].every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-      check('a tap lines dot discs up under your frame (no card, Phex): on screen, apart, clear of the frame, the name field and every disc still shown', ['mePhoto', 'mePick', 'meShare'].every((id) => $(id).offsetWidth >= 40) && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight) && apart && clear && !$('meName').hidden && vis($('cam-full')) && vis($('cam-help')), ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(" ") + " | " + [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.id).join(',') + ' ' + vis($('cam-help')) + ` ${apart}`); }
+    { const ds = ['mePhoto', 'mePick', 'meShare'].map((id) => $(id).getBoundingClientRect());
+      check('a tap opens your own window: photo, picture and share under your name', !$('meWin').hidden && ds.every((r) => r.width >= 44 && r.left >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight) && $('meName').getBoundingClientRect().width > 100, ds.map((r) => `${r.left | 0},${r.top | 0}`).join(' ')); }
     // a picture from the phone: a made-up file goes through the same path as a real one
     const pc = d.createElement('canvas'); pc.width = 300; pc.height = 200; const px = pc.getContext('2d'); px.fillStyle = '#ff7b54'; px.fillRect(0, 0, 300, 200);
     const blob = await new Promise((r) => pc.toBlob(r, 'image/png')), dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'me.png', { type: 'image/png' }));
@@ -331,7 +328,7 @@ try {
     const kept = w.localStorage.getItem('lms.picture') || '';
     check('a picture from the phone goes into the frame, square and small, and is kept', $('avPic').getAttribute('src') === kept && kept.startsWith('data:image/jpeg') && kept.length < 60000 && $('avDots').hidden, kept.length);
     await wait(250);   // its fan-in
-    check('…and a "No picture" disc joins the fan', !$('meNoPic').hidden && $('meNoPic').offsetWidth >= 40, `${$('meRing').hidden} ${$('meNoPic').hidden} ${$('meNoPic').getBoundingClientRect().width}`);
+    check('…and a "No picture" disc joins the others', !$('meNoPic').hidden && $('meNoPic').offsetWidth >= 40, `${$('meWin').hidden} ${$('meNoPic').hidden} ${$('meNoPic').getBoundingClientRect().width}`);
     $('meNoPic').click();
     check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
     $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);

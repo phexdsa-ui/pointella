@@ -201,11 +201,9 @@ while building, open to change; Phex has not confirmed these).
   under the frame step aside (**choice**).
   **Redesigned** (Phex: "the name bar looks dumb and by pressing it the other 2 disappear - like the menu
   where you can quit. needs a redesign"): your name now lies inside the frame's foot on a dark fade, in the
-  middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters). A tap
-  on the frame turns it into a field in the same place, and your discs (photo, picture, no picture, share,
-  tester) stand in a column under the frame, what you do steps aside meanwhile, a second column when
-  the first reaches the chat line. ⛶ and ? stay, and ? folds your discs and opens the menu (**choices**:
-  the look, the column, the order). Share uses the phone's share sheet, or copies the link (the
+  middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters).
+  **Since 2026-12-29** a tap on the frame opens one window for all about you, name, picture and the rest
+  ([hud.md](hud.md#your-own-window)). Share uses the phone's share sheet, or copies the link (the
   link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
   game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a

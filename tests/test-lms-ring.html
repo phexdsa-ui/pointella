@@ -176,12 +176,6 @@ try {
   check('✕ folds it: no ring, 🛠 off, no range on the map', br.hidden && !$('sk-build').classList.contains('on') && L.view.plan === null);
   check('keepOn keeps room at the bottom when asked', (() => { const d = doc.createElement('div'); const r = keepOn(d, { x: 200, y: 770 }, { all: 100, bottom: 40 }, 400, 780); return r.y === 640 && r.x === 200; })());
 
-  section('the page: your own discs');
-  await tap($('cam-me'), { win }); await wait(400);
-  const fan = [...doc.querySelectorAll('#meRing .pt-disc')].filter((el) => !el.hidden);
-  check('a tap on the frame lines its discs up under it, 44 px', fan.length >= 2 && fan.every((el) => near(el.getBoundingClientRect().width, 44) && el.getBoundingClientRect().top > $('cam-me').getBoundingClientRect().bottom), fan.map((el) => Math.round(el.getBoundingClientRect().top)).join());
-  await tap($('cam-me'), { win }); await wait(100);
-  check('…a tap on the frame again folds it', $('meRing').hidden);
   const audit = L.hudAudit(doc);
   check('the HUD check still finds nothing overlapping', !audit.overlap.length && !audit.off.length && !audit.small.length, JSON.stringify(audit));
   frame.remove();
