@@ -26,14 +26,15 @@ The repo's text of a skill is the one that counts; it changes by pull request. T
 - **Look by eye**: `tests/face-shots.mjs` (faces), `hud-shots.mjs` (the game's HUD), `tools/model-kit/look.mjs` (models), `tools/film/film.mjs stills`.
 - **3D models** (`tools/model-kit/`, [docs/model-kit.md](docs/model-kit.md)): `sogni.mjs` (picture, model), `sogni-clips.mjs` (video, music), `finish.mjs` (into
   the repo's form; its maths `geometry.mjs`), `game.mjs` (light for the map), `match.mjs`, `roll.mjs`, `tip.mjs`, `skin.mjs`, `relic.mjs`, `spheres.mjs` (fixes and
-  looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people). By script in Blender: `tools/blender/` ([docs/blender.md](docs/blender.md)).
+  looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people), `eyes.mjs` (clean eyes),
+  `dress.mjs`, `outfit.mjs` (coat, hair, layers that swing), `tripo-body.mjs`, `tripo-gold.mjs`, `tripo-hair.mjs`, `tone.mjs`, `slim.mjs` (a Tripo body made ready). By script in Blender: `tools/blender/` ([docs/blender.md](docs/blender.md)).
 - **Characters**: `tools/face-put.mjs`, `tools/character-fits.mjs` (what the Face tool and the Character designer saved), `src/chars/cast/bake.mjs`, `bake-small.mjs`,
   `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
 - **Voices** (`src/chars/voices/`, [docs/voices.md](docs/voices.md)): `render.mjs` (runs `qwen.py`), `visemes.mjs` (runs `visemes.py`), `fix-mouth.mjs`.
 - **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
   (promo), `tools/battle-film/film.mjs`, `shots.mjs`, `cut.py` (fights), `media/sounds/make.py` (effects), `tools/music/loop.py`, `seam.py`, `media/music/cut.py` (music).
 - **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`.
-- **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
+- **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `check-system.mjs`, `check-scene.mjs`, `check-battle.mjs`, `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
   often). The studio on the PC: `tools/studio/start.mjs` (runs `terminal.py`).
 - **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`,
   icons `dice-icon.py`, `game-icons.py`, `lms-icon.py`, `sim-icon.py`.
