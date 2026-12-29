@@ -15,12 +15,13 @@ When a feature is started it gets its own doc; its entry here then keeps Phex's 
 ## Order of work
 
 Confirmed by Phex on 2026-12-29: "order as above with the studio on parallel. but I would prefer an analysis for duplicates and things to
-move in the core first". So the features wait for that analysis. Each step builds on the one before.
+move in the core first", then "and when the cleanup is done we do a release. then afterwards we start the roadmap". So: analysis, cleanup,
+release, features. Each step builds on the one before.
 
 | Step | What | Features |
 | --- | --- | --- |
-| First | An analysis of the code: what is there twice, and what should move into the core ([engine.md](../engine.md)) | |
-| 0. Now | The next release, then a short round of trying it on the phone | |
+| First | An analysis of the code: what is there twice, and what should move into the core ([engine.md](../engine.md)). Then the cleanup | |
+| 0. Then | The release, when the cleanup is done, and a short round of trying it on the phone | |
 | 1. A good start | Languages first, because every later text then comes in all of them; repairing the mothership as the first guided steps | 1, 5 |
 | 2. Fighting together | Flags, your own formation flight, rally leaders. A mock-up comes first ("will need a mock for sure") | 3, 4, 2 |
 | 3. Growing | Level and power, stats and badges with their page, Dot Coins and the action points | 12, 13, 7 |
