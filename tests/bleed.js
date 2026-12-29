@@ -21,10 +21,10 @@ const material = () => new THREE.ShaderMaterial({
 });
 
 export function createBleed(three) {
-  const M = material();
+  const plain = material(), stopped = new Map(), of = (o) => { const s = o.userData.stop; if (!s) return plain; if (!stopped.has(s)) stopped.set(s, s.into(material())); return stopped.get(s); }; // cloth with a stop behind it (src/chars/backstop.js) keeps it
   function pass(scene, cam, show, skip, w, h) {
-    const bones = show[0].skeleton.bones; M.uniforms.uSkip.value.fill(0); bones.forEach((b, i) => { if (skip?.test(b.name) && i < 256) M.uniforms.uSkip.value[i] = 1; });
-    const was = [], on = new Set(show); scene.traverse((o) => { if (o.isMesh || o.isPoints) { was.push([o, o.visible, o.material]); if (on.has(o)) { o.visible = true; o.material = M; } else o.visible = false; } });
+    const bones = show[0].skeleton.bones; for (const M of new Set(show.map(of))) { M.uniforms.uSkip.value.fill(0); bones.forEach((b, i) => { if (skip?.test(b.name) && i < 256) M.uniforms.uSkip.value[i] = 1; }); }
+    const was = [], on = new Set(show); scene.traverse((o) => { if (o.isMesh || o.isPoints) { was.push([o, o.visible, o.material]); if (on.has(o)) { o.visible = true; o.material = of(o); } else o.visible = false; } });
     const T = new THREE.WebGLRenderTarget(w, h), bg = scene.background, env = three.shadowMap.enabled, clear = three.getClearColor(new THREE.Color()).clone(), alpha = three.getClearAlpha(), px = new Uint8Array(w * h * 4);
     scene.background = null; three.shadowMap.enabled = false; three.setClearColor(0, 0); three.setRenderTarget(T); three.clear(); three.render(scene, cam); three.readRenderTargetPixels(T, 0, 0, w, h, px);
     three.setRenderTarget(null); three.setClearColor(clear, alpha); three.shadowMap.enabled = env; scene.background = bg; T.dispose(); for (const [o, v, m] of was) { o.visible = v; o.material = m; }
