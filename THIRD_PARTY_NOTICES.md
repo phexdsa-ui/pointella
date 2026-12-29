@@ -45,6 +45,10 @@ The moves behind the Moves key of the rigged characters page (`src/chars/moves/m
 turned into the same form. They are part of our characters, not a pack of their own, and the MIT
 licence of this repository does not cover them: whoever wants to reuse them asks Hyper3D.
 
+The moves in `src/chars/moves/made.bin` and `made.js` were made from words with Kimodo-SOMA-RP-v1.1 by NVIDIA
+(https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.1, NVIDIA Open Model License), run with kimodo.cpp
+(https://github.com/localai-org/kimodo.cpp). Neither the model nor that program is part of this repository.
+
 ## In the Android app (APK)
 
 For the dice table (`games/dice.html`), in the dice app,

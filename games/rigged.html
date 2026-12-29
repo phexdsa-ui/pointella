@@ -98,6 +98,7 @@ import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleG
 import { createStage } from '../src/engine/stage.js';
 import { createOrbit } from '../src/engine/orbit.js';
 import { createStudio } from '../src/chars/studio.js';
+import { createGround } from '../src/chars/ground.js';
 import { createGreen } from '../src/chars/green.js';
 import { createFlow, turned } from '../src/chars/moves/flow.js';
 import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
@@ -154,7 +155,7 @@ const stage3 = state.stage = createStage({ canvas: texCanvas, host: $('stage'), 
 // the dots' own canvas: its memory taken away, a character in dots is built again when it is back
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cur && !cur.model) { cur.outfit?.dispose(); cur.dispose?.(); cur = null; } });
 canvas.addEventListener('webglcontextrestored', () => { if (wantedWho && !textured(wantedWho)) show(wantedWho); });
-const studio = state.studio = createStudio(stage3), green = createGreen(stage3.scene); let greenOf = null;
+const studio = state.studio = createStudio(stage3), green = createGreen(stage3.scene), ground = state.ground = createGround(stage3.scene); let greenOf = null;
 const textured = (who) => RIGGED[who].texture && state.look === 'textured';
 const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not talk yet
 state.coat = q.get('coat') === '1';
@@ -213,7 +214,7 @@ function greet(who) {
   if (state.who === who && !state.loading) sayLine(who); else show(who);
 }
 function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
-function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${state.move in MORE ? 'move from Rodin' : 'drag or pinch'}`; }
+function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${MORE[state.move]?.path ? 'move made with Kimodo' : state.move in MORE ? 'move from Rodin' : 'drag or pinch'}`; }
 let wanted = 0; // the newest move asked for: one that loads must not come after another was tapped
 // The green test (docs/characters.md): the body flat green, what is worn flat violet, through every move; a tap on a move stays with that one
 const GREEN_SECS = 2.5, allMoves = () => ['idle', ...Object.keys(SHOWS), ...Object.keys(MORE)].filter((m) => !cur?.R.stiff || m in MOVES);
@@ -347,11 +348,11 @@ function frame(_, gap) {
   const hips = state.gun && cur.gun ? cur.gun.body(gunT) : null; // they throw the coat back
   let gone = null; const shared = state.move in SHOWS, more = state.move in MORE, turns = {};
   if (params) talkTurns(turns, t, params, !!state.line);
-  if (cur.R.stiff) { cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
+  if (cur.R.stiff) { ground.step(null); cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
     // Idle, Look around and Swing are turns on top of the calm standing move; every move goes over into the next (flow.js)
     const at = shared ? (s) => showPose(state.move, s).pose : more ? (s) => morePose(state.move, s).pose : (s) => turned(poseAt('idle', s), MOVES[state.move](s));
     const moved = hips ? (s) => { const p = at(s); return { ...p, hip: [p.hip[0] + hips.x, ...p.hip.slice(1)] }; } : at; if (hips) for (const [b, l] of Object.entries(hips.turns)) turns[b] = [...(turns[b] ?? []), ...l];
-    if (cur.worn) gone = at(t).gone;
+    const path = MORE[state.move]?.path; if (cur.worn || path) gone = at(t).gone; ground.step(path ? gone : null, cur.actor.leg, cur.actor.floor);
     state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(moved, t, dt, state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
   }
   if (state.gun && cur.gun) cur.gun.step(gunT, { arms: cur.worn?.arms, swing: cur.worn?.swing });
