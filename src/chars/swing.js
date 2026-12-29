@@ -1,0 +1,124 @@
+// Hair, straps and coats that swing (docs/characters.md, "What swings"): rows of points with weight that hang on a bone, are held
+// together like cloth and pushed out of the body. Every point is a bone of the skeleton, so the graphics chip bends the model as
+// always and a coat of 300 000 triangles costs no more than a sleeve.
+//   addSwing(mesh, parts)     a rigged model at rest, before anything is tied to it: the bones. Returns its parts for createSwing
+//     part { name, on: 'Head', rows: [[x, y, z], ...][], ring, stiff, drag, thick }   world places at rest
+//       rows    hanging lines from the top down; the first point of each stays on the bone `on` (or on[i], one for each line)
+//       ring    false: lines on their own (a ponytail, straps); 'open': neighbours held together (a coat); 'closed': the last one to the first
+//       stiff   0 a silk scarf ... 1 a board: how much it goes back to its own shape
+//       drag    how much air it catches; thick: how far it stays off the body
+//   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2 }]: what it can't go through
+//     .step(dt, { wind })     after the pose, before the skin moves. wind: the air that goes by, world units a second [x, y, z]
+//     .rest()                 hangs as at rest from here on (another move of another place, a jump in time)
+//     .points(name)           where a part's points are, for tests
+import * as THREE from 'three';
+
+const G = 56;                 // world units: a character is 10 tall, so this is 9.81 m/s2 for 1.75 m
+const TICK = 1 / 120, MOST = 5; // a fixed small step; at most so many a frame (a slow phone gets slower cloth, no wild one)
+const ROUNDS = 5, FAR = 2.5;  // how often lengths are put right a step; a root that jumps further than this in a frame starts at rest
+
+const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ma = new THREE.Matrix4(), mb = new THREE.Matrix4();
+
+export function addSwing(mesh, parts) {
+  if (mesh.userData.swing) return mesh.userData.swing;
+  const old = mesh.skeleton, bones = [...old.bones], inverses = old.boneInverses.map((m) => m.clone()), by = Object.fromEntries(bones.map((b) => [b.name, b]));
+  mesh.updateWorldMatrix(true, false); for (const b of bones) b.updateWorldMatrix(true, false);
+  const made = parts.map((p) => {
+    const lines = p.rows.map((row, r) => {
+      const on = by[Array.isArray(p.on) ? p.on[r] : p.on], from = bones.indexOf(on);
+      return { on, bones: row.map((at, i) => {
+        const b = new THREE.Bone(); b.name = `${p.name}_${r}_${i}`; on.add(b); b.position.fromArray(at).applyMatrix4(ma.copy(on.matrixWorld).invert()); b.updateMatrixWorld(true);
+        bones.push(b); inverses.push(new THREE.Matrix4().makeTranslation(-b.position.x, -b.position.y, -b.position.z).multiply(inverses[from])); return b; // turned as the bone it hangs on
+      }), home: row.map(() => new THREE.Vector3()) };
+    });
+    for (const L of lines) L.bones.forEach((b, i) => L.home[i].copy(b.position));
+    return { ring: false, stiff: 0.2, drag: 0.6, thick: 0.05, ...p, lines };
+  });
+  mesh.skeleton = new THREE.Skeleton(bones, inverses); old.dispose(); mesh.userData.swing = made;
+  return made;
+}
+
+export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
+  const by = Object.fromEntries(mesh.skeleton.bones.map((b) => [b.name, b])), P = [], links = [], all = [];
+  for (const p of parts) {
+    const at = p.lines.map((L) => L.bones.map((b, i) => { P.push({ p, L, i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
+    all.push({ p, at });
+  }
+  const spots = () => { for (const x of P) x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); };
+  spots();
+  const link = (a, b, soft) => { if (a.w + b.w) links.push({ a, b, long: a.aim1.distanceTo(b.aim1), soft }); };
+  for (const { p, at } of all) at.forEach((row, r) => {
+    row.forEach((x, i) => { if (i) { link(row[i - 1], x, 1); x.top = row[i - 1].top + row[i - 1].aim1.distanceTo(x.aim1); } if (i > 1) link(row[i - 2], x, 0.25); });
+    const next = at[r + 1] ?? (p.ring === 'closed' ? at[0] : null); if (!p.ring || !next) return;
+    row.forEach((x, i) => { if (!next[i]) return; link(x, next[i], 0.7); if (i) { link(row[i - 1], next[i], 0.3); link(x, next[i - 1], 0.3); } }); // across, and slanted against shearing
+  });
+  const solid = body.map((c) => ({ a: by[c.from], b: by[c.to], r: c.r, r2: c.r2 ?? c.r, off: c.off ? new THREE.Vector3(...c.off) : null, a0: new THREE.Vector3(), a1: new THREE.Vector3(), b0: new THREE.Vector3(), b1: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3() })).filter((c) => c.a && c.b);
+  const limbs = () => { for (const c of solid) { c.a1.setFromMatrixPosition(c.a.matrixWorld); c.b1.setFromMatrixPosition(c.b.matrixWorld); if (c.off) { c.a1.add(c.off); c.b1.add(c.off); } } };
+  // where the limbs are at rest, seen from the hip: the cloth starts round those and the limbs move into the pose, so no leg starts outside
+  const hip = by.Hip ?? mesh.skeleton.bones[0]; limbs(); ma.copy(hip.matrixWorld).invert(); for (const c of solid) { c.ha = c.a1.clone().applyMatrix4(ma); c.hb = c.b1.clone().applyMatrix4(ma); }
+  let left = 0, fresh = true;
+
+  function rest() { spots(); limbs(); for (const x of P) { x.now.copy(x.aim1); x.was.copy(x.aim1); x.aim0.copy(x.aim1); } for (const c of solid) { c.a0.copy(c.ha).applyMatrix4(hip.matrixWorld); c.b0.copy(c.hb).applyMatrix4(hip.matrixWorld); } fresh = false; left = 0; }
+
+  // out of a limb: a capsule that may be thicker at one end
+  function push(x) {
+    for (const c of solid) {
+      va.copy(c.B).sub(c.A); const k = Math.max(0, Math.min(1, vb.copy(x.now).sub(c.A).dot(va) / va.lengthSq())), r = c.r + (c.r2 - c.r) * k + x.p.thick;
+      vb.copy(c.A).addScaledVector(va, k); vc.copy(x.now).sub(vb); const d = vc.length();
+      if (d < r && d > 1e-5) { x.now.addScaledVector(vc, (r - d) / d); x.was.lerp(x.now, 0.35); } // rubs a little
+    }
+    if (floor !== null && x.now.y < floor + x.p.thick) { x.now.y = floor + x.p.thick; x.was.lerp(x.now, 0.5); }
+  }
+
+  const settle = (wind) => { rest(); for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind); };
+  const done = () => { for (const x of P) x.aim0.copy(x.aim1); for (const c of solid) { c.a0.copy(c.a1); c.b0.copy(c.b1); } };
+
+  function tick(s, wind) {
+    for (const c of solid) { c.A.lerpVectors(c.a0, c.a1, s); c.B.lerpVectors(c.b0, c.b1, s); }
+    for (const x of P) {
+      x.aim.lerpVectors(x.aim0, x.aim1, s); if (!x.w) { x.was.copy(x.now); x.now.copy(x.aim); continue; }
+      va.copy(x.now).sub(x.was); x.was.copy(x.now); // how far it went in the last step
+      const air = 1 - Math.exp(-x.p.drag * 3 * TICK); va.x += (wind[0] * TICK - va.x) * air; va.y += (wind[1] * TICK - va.y) * air; va.z += (wind[2] * TICK - va.z) * air;
+      x.now.add(va); x.now.y -= G * TICK * TICK;
+      x.now.lerp(x.aim, x.p.stiff * x.p.stiff * 0.5 / (1 + x.i * 0.6)); // back to its own shape, less so further down
+    }
+    for (let n = 0; n < ROUNDS; n++) {
+      for (const { a, b, long, soft } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6, k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
+      for (const x of P) if (x.w) push(x);
+    }
+    for (const x of P) if (x.w) { const top = x.L.top ??= P.find((y) => y.L === x.L && !y.i); va.copy(x.now).sub(top.now); const d = va.length(); if (d > x.top * 1.02) x.now.copy(top.now).addScaledVector(va, x.top * 1.02 / d); } // never longer than it is
+  }
+
+  // the bones: each stands at its point and turns with the piece below it (and with its neighbour, where there is one)
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
+  const frame = (down, side, out) => { Y.copy(down).normalize(); Z.crossVectors(side, Y); if (Z.lengthSq() < 1e-8) return false; Z.normalize(); X.crossVectors(Y, Z); out.makeBasis(X, Y, Z); return true; };
+  const down0 = new THREE.Vector3(), down1 = new THREE.Vector3(), side0 = new THREE.Vector3(), side1 = new THREE.Vector3();
+  function pose() {
+    for (const { p, at } of all) at.forEach((row, r) => row.forEach((x, i) => {
+      const a = row[Math.max(0, i - 1)], b = row[Math.min(row.length - 1, i + 1)]; down0.copy(b.aim1).sub(a.aim1); down1.copy(b.now).sub(a.now);
+      const l = p.ring && (at[r - 1] ?? (p.ring === 'closed' ? at.at(-1) : null)), n = p.ring && (at[r + 1] ?? (p.ring === 'closed' ? at[0] : null)), s = l?.[i] ?? x, e = n?.[i] ?? x;
+      let turned = false;
+      if (s !== e) { side0.copy(e.aim1).sub(s.aim1); side1.copy(e.now).sub(s.now); turned = frame(down0, side0, ma) && frame(down1, side1, mb); if (turned) qa.setFromRotationMatrix(mb).multiply(qb.setFromRotationMatrix(ma).invert()); }
+      if (!turned) qa.setFromUnitVectors(down0.normalize(), down1.normalize());
+      const on = x.L.on; on.getWorldQuaternion(qb); x.b.quaternion.copy(qb).invert().multiply(qa).multiply(qb); // a turn in the world, seen from the bone it hangs on
+      x.b.position.copy(x.now).applyMatrix4(x.L.inv); x.b.updateMatrixWorld(true);
+    }));
+  }
+
+  return {
+    parts, solid,
+    // how deep the worst thread of a part lies inside a limb, as a share of its thickness (0: none): tests
+    inside(name, limb = /Thigh|Calf/) { let most = 0; const s0 = new THREE.Vector3(), s1 = new THREE.Vector3(), ray = new THREE.Ray(); for (const { a, b, soft } of links) { if (a.p.name !== name || soft < 0.5) continue; for (const c of solid) { if (!limb.test(c.a.name)) continue; va.copy(c.b1).sub(c.a1); const l = va.length(); ray.origin.copy(c.a1); ray.direction.copy(va).divideScalar(l); const d = Math.sqrt(ray.distanceSqToSegment(a.now, b.now, s0, s1)), k = s0.distanceTo(c.a1) / l; if (k <= 1) most = Math.max(most, 1 - d / (c.r + (c.r2 - c.r) * k)); } } return most; },
+    rest() { fresh = true; }, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,
+    step(dt, { wind = [0, 0, 0] } = {}) {
+      for (const p of parts) for (const L of p.lines) L.inv = (L.inv ?? new THREE.Matrix4()).copy(L.on.matrixWorld).invert();
+      if (fresh) settle(wind); else {
+        spots(); limbs(); if (P.some((x) => !x.w && x.aim1.distanceTo(x.aim0) > FAR)) { settle(wind); done(); return pose(); }
+        left = Math.min(left + dt, MOST * TICK); const n = Math.floor(left / TICK + 1e-6); left -= n * TICK;
+        for (let i = 1; i <= n; i++) tick(i / n, wind);
+        if (!n) return pose();
+      }
+      done(); pose();
+    },
+  };
+}
