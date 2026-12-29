@@ -9,8 +9,12 @@
 //   v.update(t, { open, flare })        open 0 (asleep) .. 1 (plates out); flare: a plate index
 //                                       hit just now (it flashes white and swings further)
 //   v.dots                              its dots at rest, in root space (a burst uses them)
+//   v.wear(model)                       its textured model (src/builds/models/vault/, tools/blender/vault.py) instead of the dots of
+//                                       its plates, cage and crystal: nodes Plate-0 .. 19 in the order of `faces`, Cage-0, Heart-0
 //   v.count, v.setScale(px)             how many dots; the drawing height in px
 import * as THREE from 'three';
+import { RUN, runVaultLights } from './vault-lights.js';
+import { createVaultBeams } from './vault-beams.js';
 
 const GOLD = [1, 0.78, 0.36], CREAM = [1, 0.95, 0.82], WHITE = [1, 1, 1], ROSE = [1, 0.31, 0.64], LILAC = [0.7, 0.53, 0.92], FILL = [0.42, 0.48, 0.7];
 
@@ -74,6 +78,7 @@ export function createVault({ radius = 10 } = {}) {
   });
   const points = new THREE.Points(geo, mat); points.frustumCulled = false;
   const root = new THREE.Group(); root.add(points);
+  let worn = null; // its model: { plates: [{ o, at, mat }], shell, cage, heart }
   const glow = new Float32Array(20); // each plate's flash after a hit
   const v = new THREE.Vector3(), tilt = RINGS.map(([, x, z]) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, 0, z)));
   let last = 0;
@@ -84,7 +89,8 @@ export function createVault({ radius = 10 } = {}) {
     if (flare >= 0) glow[flare % 20] = 1;
     const spin = [new THREE.Matrix4().makeRotationY(t * 0.12), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(t * 0.3, t * 0.45, 0)), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-t * 0.5, -t * 0.35, t * 0.2))];
     for (let i = 0; i < count; i++) {
-      const p = part[i]; v.set(R0[i * 3], R0[i * 3 + 1], R0[i * 3 + 2]);
+      const p = part[i]; if (worn && p < 3) continue;
+      v.set(R0[i * 3], R0[i * 3 + 1], R0[i * 3 + 2]);
       let k = 1;
       if (p === 0) { // a plate: out along its normal, breathing, further and white when hit
         const f = plate[i], n = normals[f], out = R * (0.22 * open * (0.75 + 0.25 * Math.sin(t * 1.3 + f * 1.7)) + 0.12 * glow[f]);
@@ -100,8 +106,28 @@ export function createVault({ radius = 10 } = {}) {
       }
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
     }
+    if (worn) {
+      worn.run.value += dt * (RUN.calm + (RUN.awake - RUN.calm) * open); // the lights in its seams run faster when it is awake
+      worn.shell.setRotationFromMatrix(spin[0]); worn.cage.setRotationFromMatrix(spin[1]); worn.heart.setRotationFromMatrix(spin[2]);
+      worn.plates.forEach((p, f) => { p.o.position.copy(p.at).addScaledVector(normals[f], 0.22 * open * (0.75 + 0.25 * Math.sin(t * 1.3 + f * 1.7)) + 0.12 * glow[f]); p.mat.emissiveIntensity = p.lit * (1 + glow[f] * 3); worn.lights.flash[f].value = glow[f]; });
+      worn.beams.open.value = open; worn.beams.flash.set(glow); // light out of its gaps
+    }
     geo.attributes.position.needsUpdate = true; geo.attributes.aCol.needsUpdate = true;
   }
+  function wear(model) {
+    const run = { value: 0 }, lights = runVaultLights(model, run), beams = createVaultBeams(run);
+    const body = new THREE.Group(), [shell, cage, heart] = [0, 1, 2].map(() => new THREE.Group()), plates = []; body.scale.setScalar(R); body.add(shell, cage, heart);
+    for (const o of [...model.children]) {
+      const f = /^Plate-(\d+)$/.exec(o.name); (f ? shell : o.name.startsWith('Cage') ? cage : heart).add(o);
+      const m = o.isMesh ? o : o.getObjectByProperty('isMesh', true);
+      if (f) { const mat = m.material; plates[+f[1]] = { o, at: o.position.clone(), mat, lit: mat.emissiveIntensity }; }
+      else if (o.name.startsWith('Heart')) { m.material = m.material.clone(); Object.assign(m.material, { transparent: true, opacity: 0.6, depthWrite: false }); } // the white core shines through it
+    }
+    if (plates.filter(Boolean).length !== 20) throw new Error('the Vault\'s model has not its twenty plates');
+    geo.attributes.aSize.array.forEach((_, i, a) => { if (part[i] < 3) { a[i] = 0; pos[i * 3 + 1] = 1e6; } }); geo.attributes.aSize.needsUpdate = true;
+    shell.add(beams.mesh); root.add(body); worn = { plates, shell, cage, heart, run, lights, beams }; points.renderOrder = 1;
+    update(last, { open: 0 });
+  }
   update(0, { open: 0 });
-  return { root, dots: R0, count, update, setScale(px, near) { mat.uniforms.uScale.value = px; if (near) mat.uniforms.uNear.value = near; }, plates: 20, glow, dispose() { geo.dispose(); mat.dispose(); } };
+  return { root, dots: R0, count, update, wear, get worn() { return worn; }, setScale(px, near) { mat.uniforms.uScale.value = px; if (near) mat.uniforms.uNear.value = near; }, plates: 20, glow, dispose() { geo.dispose(); mat.dispose(); worn?.beams.dispose(); } };
 }

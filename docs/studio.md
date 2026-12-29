@@ -1,10 +1,75 @@
-# The studio's tools and their file
+# The Pointella studio
 
-Three tools to shape the world by hand: the **galaxy**, a **star system** in it, and the **interior** of a player's station. They are made
-apart and are to be joined later in one Pointella studio. The idea behind them (Phex, on a call, 2026-12-27): AI makes, and people
-cross-check, adjust and extend. First for a PC or a tablet, still usable on a phone.
+`games/studio.html`, on the start page under Resources: one program to shape the world by hand, with Claude beside you. **Phex** (2026-12-29):
+"the focus is a PC tool which has a claude console, a preview and clear working tools presented as toolbars. the mobile resolutions will join the
+smaller tools and hopefully result also in a clear interconnected picture with one style of editing". The idea behind it (Phex, on a call,
+2026-12-27, written down from speech): an AI supported studio with the human in the loop, so people can cross-check, adjust and extend what AI
+created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio/pc-mock.jpg), beginning with the station's rooms
+([as built](mocks/studio/built-1.jpg)). What is not in quotes below is a **choice** made while building.
 
-What is written here about the file is a **choice** the three tools share.
+## What is where
+
+| Part | |
+| --- | --- |
+| Toolbar at the left | Nine tools, the same for every piece: Pick (V), Move (G), Turn (R), Size (S), Paint (P), Add (A), Double (D), Remove (Del), Story (T) |
+| World | Every kind of piece; the open one unfolds into its places and things. Coral or amber: something to look at. Lilac: new from Claude, nobody looked yet |
+| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over |
+| Preview | The tool itself, live. A tap takes a thing, a drag does what the tool in hand says, beside the thing it turns the view. Under it: turn round, from above, the whole |
+| Values | Place, turn, size, level and colour of what is picked, its story, and what the check finds. A room or the whole ship has colours and a story too |
+| Shelf | Comes with Add: pictures by kind, tap or drag one in |
+| Claude | The console, below or at the side, or folded |
+
+- Ctrl+Z takes a step back, Ctrl+S saves the file, Esc lets go. "Only the preview" clears the rest away.
+- On a phone: the picture, the toolbar under it, and World, Values and Claude as sheets from below. On its side the sheets come at the right.
+- Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
+- The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
+
+**Moved in: the station.** Galaxy, star system, ship, character, face, scene and battle open in the preview too, with their own keys for now;
+the toolbars rest and Claude is not told about them. They move in one after the other.
+
+## On the PC
+
+```
+node tools/studio/start.mjs        [--port 4173] [--no-open] [-- more for Claude Code]
+```
+
+It shows an address and opens it. It needs Node and python3 (Linux or macOS; Windows has no such terminal yet) and Claude Code; nothing else to install.
+
+- **The console is the real, unchanged Claude Code**, running in this folder. You sign in to it yourself with your own subscription, and it counts
+  against your plan like in any terminal. The studio never sees the sign-in. `ANTHROPIC_API_KEY` is kept from it, so nothing is billed as paid calls.
+- **It knows the standards**: it starts in the repo, so it reads `CLAUDE.md` and the docs that names, and `tools/studio/claude.md` tells it how the studio
+  works. It asks before it acts, as Claude Code always does.
+- **It knows what you mean by "this"**: with each message goes a line about what is open, what is picked and what the check says (a hook of Claude Code that reads `.studio/now.txt`).
+- **The piece is a file**, `.studio/piece.json`. You change something: it is written there. Claude changes it: the preview shows it, one step back undoes it.
+  When both do at the same moment, Claude's comes in first and yours is one step back.
+- **Mock-ups first**: when you look for an idea, Claude writes two or three whole pieces to `.studio/mock-ups/`. They stand as A, B, C over the preview,
+  you look at each in the picture itself, and take one or put them away.
+- Only this computer can reach it (127.0.0.1), only with the key in the address, and no other website. `.studio/` is not in git.
+
+On the site there is no console: the panel says how to start one, and has Copy and Paste for working with Claude elsewhere.
+
+| File | |
+| --- | --- |
+| `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
+| `games/studio/bridge.js` | Its line to the program |
+| `games/studio/interior.js` | How the station moved in |
+| `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
+| `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
+
+`tests/test-studio.html` uses all of it with a made-up program, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-viewers-tools.html` that nothing overlaps.
+
+## How a tool moves in
+
+Its page opened with `?in=studio` puts its own keys away and offers `window.studioTool`. What that must have is written at the top of
+`games/studio/interior.js`: the tree, what is picked with its values, the tools, the shelf, the bar's options, the checks, the file. Then
+`moved: true` in the list in `studio.js`. The frame knows nothing about stations, so nothing in it changes for the next one, except the words that tell
+Claude what is picked (`send`).
+
+# The file and the desk
+
+What the tools share, in the studio and on their own.
+What is written here about the file is a **choice** the tools share.
 The star system tool is the [System designer](system-designer.md). Each tool is an Android app of its own too: [game-apps.md](game-apps.md#the-tools).
 
 ## The file
@@ -32,7 +97,7 @@ The star system tool is the [System designer](system-designer.md). Each tool is 
   [scene editor](story-scene.md) (`pointella-scene`).
 - The [Face tool](characters.md#the-face-tool) too (`pointella-face`); `node tools/face-put.mjs <file>` puts a face in.
 - So do the [battle simulator](lms/battles.md#the-battle-simulator)'s setups (`pointella-battle`) and its [camera samples](lms/battles.md#camera-samples) (`pointella-shots`; `node tools/shots-put.mjs <file>` puts them in).
-- The [Interior designer](interior-designer.md) is the first of the three.
+- The [Interior designer](interior-designer.md) was the first.
 
 ## The desk
 

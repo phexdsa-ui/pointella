@@ -17,13 +17,14 @@ import { RIFT } from './rift.js';
 import { WAR } from './war.js';
 import { buildGalaxy } from './galaxy.js';
 import { GUIDE } from './guide.js';
-import { drawMothership, drawFlagship, drawShipHD, drawPopcorn, drawRimShip } from './looks.js';
+import { drawMothership, drawFlagship, drawShipHD, drawPlace, drawPopcorn, drawRimShip } from './looks.js';
 import { drawMonster, drawTreasure } from './monsters.js';
 import { drawPlanet, drawSun } from './stars.js';
 import { drawDeposit } from './eco-view.js';
 import { structModel, drawStruct } from './struct-art.js';
 import { riftModel } from './rift-art.js';
-import { AERIE_MODEL } from './aerie-art.js';
+import { dome, drawRiftAnchor, drawRiftHq } from './rift-view.js';
+import { AERIE_DIR, AERIE_MODEL } from './aerie-art.js';
 import { hallModel } from './hall-art.js';
 import { PRESETS } from './hall.js';
 import { drawIcon } from '../../ui/icons.js';
@@ -190,7 +191,7 @@ const chill = [
       steps: [['ore', 'Give ore to the Wing bank on the Wing page.'], ['outfit', 'Founder and stewards shape it: heart, orbits, works, light.'], ['treasure', 'It is where treasures are opened.']] },
   ]),
   chapter('mercs', 'Aerie and mercs', 'merc', [
-    { id: 'aerie', name: 'The Aerie', draw: (g, w, h, t) => drawStruct(g, structModel(AERIE_MODEL), w, h, t, { team: [111, 226, 184], zoom: 1.1 }), about: 'Your team\'s great station, one system south of home. Calm, and full of doors.',
+    { id: 'aerie', name: 'The Aerie', draw: (g, w, h, t) => drawPlace(g, AERIE_MODEL, w / 2, h / 2, min(w, h) * 0.46, MINT, AERIE_DIR + sin(t * 0.3) * 0.25) || drawStruct(g, structModel(AERIE_MODEL), w, h, t, { team: [111, 226, 184], zoom: 1.1 }), about: 'Your team\'s great station, one system south of home. Calm, and full of doors.',
       steps: [['merc-dock', 'The Merc dock.'], ['zone', 'The event board: battles and Rift Breaches you can join from here.'], ['teleport', 'A free teleporter to your Wing\'s hall and back.']] },
     { id: 'merc', name: 'Hire a crew', draw: (g, w, h, t) => { const s = min(w, h); drawMothership(g, w * 0.34, h / 2, s * 0.17, t, MINT, { hull: 1 }); drawMothership(g, w * 0.72, h / 2, s * 0.12, t, MINT, { look: 'clockwork', hull: 1 }); dots(g, w * 0.72, h / 2, s * 0.26, C['mood-amber'], 30, 1.8, t * 0.4); }, about: `Up to ${MERC.crews} crews fly for you. You rent them by the hour and call them for one mission at a time.`,
       steps: [['merc', `A ${rents.rookie.name}: ${cost(rents.rookie.rent)} an hour. A ${rents.veteran.name} is as strong as you: ${cost(rents.veteran.rent)}.`], ['target', 'Missions: hunt a monster, guard a spot, escort, break a raid, or aid your fight. :merc: is at the bottom.'], ['time', `After a mission they rest ${MERC.breakS / 60} minutes.`]] },
@@ -221,12 +222,18 @@ const battle = [
 ];
 
 // ---------- Rift Breach ----------
-const anchorPic = (lv) => (g, w, h, t) => drawStruct(g, riftModel(`rb-anchor-${lv}`), w, h, t, { team: [111, 226, 184], zoom: 1.05 });
+const inRing = (w, h) => [w / 2, h * 0.66, min(w * 0.42, h * 0.5)];   // where it stands in its picture
+const hqPic = (broken) => (g, w, h, t) => {
+  const [x, y, r] = inRing(w, h);
+  if (drawRiftHq(g, x, y, r * 0.95, '#ff7ab0', 0.26 + sin(t * 0.3) * 0.25)) dome(g, x, y, r, 1.1, t, broken);
+  else drawStruct(g, riftModel(broken ? 'rb-hq-breached' : 'rb-hq'), w, h, t, { team: [255, 122, 176], zoom: 1.1 });
+};
+const anchorPic = (lv) => (g, w, h, t) => drawRiftAnchor(g, lv, w / 2, h * 0.72, min(w, h) * 0.5, MINT, t * 0.2) || drawStruct(g, riftModel(`rb-anchor-${lv}`), w, h, t, { team: [111, 226, 184], zoom: 1.05 });
 const rift = [
   chapter('goal', 'The goal', 'play', [
-    { id: 'goal', name: 'Take the other headquarters', draw: (g, w, h, t) => drawStruct(g, riftModel('rb-hq'), w, h, t, { team: [255, 122, 176], zoom: 1.1 }), about: 'Two teams, left against right, with a rift between you. Win by taking the other HQ.',
+    { id: 'goal', name: 'Take the other headquarters', draw: hqPic(false), about: 'Two teams, left against right, with a rift between you. Win by taking the other HQ.',
       steps: [['rift', 'Fight your way along the lanes from anchor to anchor.'], ['time', 'No HQ taken when the clock ends: the team with more anchors wins.'], ['map', 'Every match draws a new map. You always start on the left.']] },
-    { id: 'hq', name: 'Breaching an HQ', draw: (g, w, h, t) => drawStruct(g, riftModel('rb-hq-breached'), w, h, t, { team: [255, 122, 176], zoom: 1.1 }), about: 'It cannot be taken while its team holds the way to it.',
+    { id: 'hq', name: 'Breaching an HQ', draw: hqPic(true), about: 'It cannot be taken while its team holds the way to it.',
       steps: [['rift', 'Take an anchor next to it first.'], ['attack', `Then hold its ring with fleets for ${RIFT.hqTakeS} s.`], ['defend', 'Yours is breached? One of your fleets in the ring stops it.']] },
   ]),
   chapter('fleets', 'Your fleets', 'send', [send(true), ring, counters, losses('rift')]),

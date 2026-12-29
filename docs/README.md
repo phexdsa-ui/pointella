@@ -21,7 +21,7 @@ request keeps these true and extends them: what to update is listed in
 | [ship-designer.md](ship-designer.md) | The Ship designer: a ship from parts that snap together, shaped, painted, flown and tried in a fight; its file, and how the finished models are made from it. |
 | [system-designer.md](system-designer.md) | The System designer: a star system of Last Man Standing shaped by hand: planets, belts, what there is to gather, lairs, places and stories; its check, its file, and how an AI helps. |
 | [interior-designer.md](interior-designer.md) | The Interior designer: a station's five rooms in solid 3D with dots on them, 23 things to furnish them, ship levels, and the check of what stands in the way. |
-| [studio.md](studio.md) | The studio's three tools (galaxy, star system, station interior) and the file they share. |
+| [studio.md](studio.md) | The Pointella studio: a PC program with toolbars, a live preview and the real Claude Code as its console; the file and the desk all tools share. |
 | [galaxy-designer.md](galaxy-designer.md) | The Galaxy designer: the whole galaxy looked at in four styles (dots, realistic, neon, and a tactical map in sectors), adjusted and extended by hand, what lies in the void, ideas from Claude taken one at a time, what its check knows, its file. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the Lip tool that fixes a mouth shape by hand; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
@@ -33,6 +33,7 @@ request keeps these true and extends them: what to update is listed in
 | [ships.md](ships.md) | Ships: textured models from pictures with glowing dot highlights on top; how a ship is made from a view sheet with Tripo, or from one picture with Sogni. |
 | [model-kit.md](model-kit.md) | From a picture to a ship, building or gear piece in the repo: the tools (`tools/model-kit`), the steps, what was tried; a character model of your own from a picture or words (`character.mjs`). |
 | [beasts.md](beasts.md) | Monsters and space whales: nine moving 3D models, their page and how they swim and fight on the map. |
+| [blender.md](blender.md) | How stations and other hard, repeating things are built in Blender by script: the pieces, the textures, the light copy for the map. |
 | [builds.md](builds.md) | Buildings: station, turret, warp portal, drill and a wrecked ship as textured models with glowing dots, and their page. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key, viewer page); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus, of the dice table and of the floater and singer (https://github.com/phexdsa-ui/pointella-floater): floater ring, singer ring, center rings (tap / hold the middle), dice rings. |

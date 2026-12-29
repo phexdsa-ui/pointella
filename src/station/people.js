@@ -6,7 +6,7 @@
 //     C.set(interior, level)        the captains take the chairs that are open, the lowest level first; the others walk (walks.js)
 //     C.update(dt, shown)           every frame; shown: { hall, bridge, ... } 0..1, how much of each room is there
 //     C.scale(px)                   the drawing's height in px over 2 tan(half the view angle)      C.around(texture)
-//     C.list                        [{ id, title, sits, there, group, at }]    C.dots()  who is where, for the small map      C.ready, C.error
+//     C.list                        [{ id, title, sits, there, group, at }]    C.dots()  who is where, for the small map      C.ready, C.error, C.away = true: nobody to be seen
 import * as THREE from 'three';
 import { RIGGED, SMALL } from '../chars/cast/rigged.js';
 import { buildTextured } from '../chars/cast/build-textured.js';
@@ -61,7 +61,7 @@ export function createPeople({ root, around = null, still = false, seed = 7, war
     P.group.position.set(x, up * k - P.ground, z); P.group.rotation.y = yaw;
   }
   const C = {
-    list, ready: false, pieces: {}, /* how long the pieces of work were, ms (tests) */ error: null, get walks() { return walks; }, get clock() { return clock; },
+    list, ready: false, away: false, pieces: {}, /* how long the pieces of work were, ms (tests) */ error: null, get walks() { return walks; }, get clock() { return clock; },
     load(onStep = () => {}) {
       asked ??= (async () => {
         await loadMore();
@@ -78,7 +78,7 @@ export function createPeople({ root, around = null, still = false, seed = 7, war
       list.forEach((P, n) => {
         let k = 0, at = null, place = null; const w = walkers.indexOf(P);
         if (P.sits) { place = interior.rooms[P.sits.room].items[P.sits.i]; k = place ? shown[P.sits.room] : 0; } else if (P.there && w >= 0) { at = walks.at(w, clock); if (at) k = at.room ? shown[at.room] : shown.hall * at.out + shown[at.near] * (1 - at.out); }
-        P.at = at; const on = k > 0.02; P.group.visible = P.c.highlights.visible = on; if (!on) return;
+        P.at = at; const on = k > 0.02 && !C.away; P.group.visible = P.c.highlights.visible = on; if (!on) return;
         const m = P.c.model.material; if (m.transparent !== k < 0.99) { m.transparent = k < 0.99; m.needsUpdate = true; } m.opacity = k; P.c.highlights.material.uniforms.uSize.value = SIZE * k;
         if (whole && P.posed && (tick + n) % 2) return; P.posed = true; // the whole ship: everybody is small, every second picture will do
         if (place) { const s = PARTS[place.part].seat, a = (place.turn ?? 0) * Math.PI / 180, z = place.size ?? 1, q = [place.at[0] + (s[0] * Math.cos(a) + s[2] * Math.sin(a)) * z, place.at[1] + (s[2] * Math.cos(a) - s[0] * Math.sin(a)) * z], [x0, z0] = inShip(P.sits.room, q), [x1, z1] = inShip(P.sits.room, [q[0] + Math.cos(a), q[1] - Math.sin(a)]); sit(P, clock, 'sitLong', [x0, s[1] * z, z0], Math.atan2(x1 - x0, z1 - z0), 1); }

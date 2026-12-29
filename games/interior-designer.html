@@ -22,6 +22,7 @@
 #ring.plain .mid { top: 50px; } #page.levels #sheet { background: #000; border-color: transparent; padding-top: 8px; } #page.levels #sheet .part { gap: 2px; } #opens { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: var(--ink-muted); min-height: 2.8em; } .vw.ringed #deck { display: none; }
 @media (orientation: landscape) and (max-height: 560px) { #deck { width: 84px; height: 84px; } #finds { max-height: none; } }
 #ways button { position: absolute; left: 0; top: 0; z-index: 1; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; touch-action: manipulation; display: flex; align-items: flex-end; justify-content: center; font: 500 12px/16px var(--font-text); color: var(--lit); text-shadow: 0 0 8px var(--lit); white-space: nowrap; } #ways button:focus-visible { outline: 3px dotted var(--dot-soft); } /* the keys themselves are light in the picture (src/station/holo-keys.js) */
+.studio #head, .studio #bar, .studio #ring, .studio #sheet, .studio #deck, .studio #tip, .studio #ways { display: none !important; } /* the studio's own bars do this */
 </style>
 </head>
 <body>
@@ -53,6 +54,7 @@
 <script type="module">
 // The Interior designer (docs/interior-designer.md). ?from=<an interior's id>&room=<a room, or ship>&tab=build|add|plan|paint|level|check|menu&level=1..15;
 // tests read window.__interior. A changed interior is kept on this device under the one it came from until Reset.
+// ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/interior.js.
 // ?in=lms: your own mothership, over the running game (games/lms/inside-door.js): kept apart from the designer's, &fix is the repair at the start (repair.js), &level, &xp and &next are your ship's (Levels only shows what the others bring), ✕ sends { inside: 'leave' }.
 import * as THREE from 'three';
 import { KINDS, PARTS } from '../src/station/parts.js';
@@ -73,10 +75,11 @@ import { createMirror } from '../src/engine/mirror.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { CANT_COPY, copyText, createUndos, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
+import { plug } from './studio/interior.js';
 import { cardLine, createColours, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x)), IDS = Object.keys(ROOMS);
-const IN = q.get('in') === 'lms', KEEP = IN ? 'lms.inside' : 'pointella.interior-designer', WHICH = 'lms.inside.from', TABS = ['build', 'add', 'plan', 'paint', 'level', 'check', 'menu'], still = matchMedia('(prefers-reduced-motion: reduce)').matches, START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
+const IN = q.get('in') === 'lms', STUDIO = q.get('in') === 'studio', KEEP = IN ? 'lms.inside' : 'pointella.interior-designer', WHICH = 'lms.inside.from', TABS = ['build', 'add', 'plan', 'paint', 'level', 'check', 'menu'], still = matchMedia('(prefers-reduced-motion: reduce)').matches, START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
 const clampLevel = (n) => Math.max(1, Math.min(LEVELS, Math.round(+n) || LEVELS)); let own = IN ? { level: clampLevel(q.get('level')), xp: +q.get('xp') || 0, next: +q.get('next') || 0 } : null; // in the game: your ship's own level
 const state = window.__interior = { id: null, file: null, it: null, room: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: null, kind: 'seat', ring: null, area: 'floor', level: clampLevel(q.get('level')), finds: [], ready: false, error: null, frames: 0, saved: null };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 6 }), css = getComputedStyle(document.documentElement);
@@ -88,11 +91,12 @@ const engine = state.stage = createStage({ canvas: $('view'), host: $('stage'), 
 lightStation(scene); scene.background = new THREE.Color('#010207'); const signs = state.signs = createSigns({ scene }), keys = state.keys = createHoloKeys({ scene }); const glow = createGlow(engine), mirror = createMirror(engine), around = createSurroundings(engine), mirrored = () => around.get('room', stationSurroundings, 0), marks = $('marks').getContext('2d'), canvas = $('view');
 
 // ---- changes, kept on the device
+let studio = null; // what the studio works with, only in it
 const undos = createUndos(), kept = () => recall(KEEP, {}), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const items = (room = state.room) => state.it.rooms[room].items, item = () => items()[state.sel];
-const remember = (was = state.it) => { undos.push({ id: state.id, room: state.room, it: copyOf(was) }); };
+const remember = (was = state.it) => { undos.push({ id: state.id, room: state.room, it: copyOf(was), file: state.file }); };
 const asFile = () => wrap('interior', state.it, { base: state.file?.base ?? { from: state.id } }, state.file ?? (IN ? { id: 'mothership', title: 'Your mothership' } : { id: state.id, title: INTERIORS[state.id].title }));
-function keep() { const all = kept(); if (same(state.it, START[state.id]) && !state.opened) delete all[state.id]; else all[state.id] = asFile(); store(KEEP, all); }
+function keep() { const all = kept(); if (same(state.it, START[state.id]) && !state.opened && !state.file?.story) delete all[state.id]; else all[state.id] = asFile(); store(KEEP, all); }
 // ---- the start in the game: what is still broken is dark with a red light, until it is repaired (games/lms/repair.js: 0 the core, 1 the hangar, 4 the bridge)
 let fix = IN && /^[0-6]$/.test(q.get('fix') ?? '') ? +q.get('fix') : null; const RED = { floor: '#1a1416', walls: '#2a1c20', trim: '#4a3034', light: '#ff5a4a' }, wrecked = (id) => fix !== null && fix < ({ hall: 1, hangar: 2, bridge: 5 }[id] ?? 6);
 function worn(it) { if (fix === null || fix > 5) return it; const red = (part) => ({ ...part, paint: { ...part?.paint, ...RED } }); return { ...it, hall: wrecked('hall') ? red(it.hall) : it.hall, rooms: Object.fromEntries(Object.entries(it.rooms).map(([id, R]) => [id, wrecked(id) ? red(R) : R])) }; }
@@ -100,7 +104,7 @@ const showFix = state.showFix = () => { state.fix = fix; $('page').classList.tog
 $('core').onclick = () => parent.postMessage({ inside: 'mend' }, location.origin);
 if (IN) addEventListener('message', (e) => { if (e.source !== parent || e.data?.inside !== 'fix') return; const n = e.data.fix; fix = Number.isInteger(n) ? n : null; if (state.it) station?.set(worn(state.it)); showFix(); });
 function drawCore(now) { if ($('core').hidden) return; const p = toScreen(v.set(0, 0.6, 0)), c = $('core').firstChild.getContext('2d'), s = still ? 0 : now / 1000, r = 96 + (still ? 0 : 6 * Math.sin(s * 4)); $('core').style.transform = `translate(${Math.round(p.x - 64)}px, ${Math.round(p.y - 64)}px)`; c.clearRect(0, 0, 256, 256); c.fillStyle = SOFT; c.shadowColor = BLUE; c.shadowBlur = 14; for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + s * 0.8; c.beginPath(); c.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4.4, 0, 7); c.fill(); } }
-function setIt(it, { sel = state.sel, live = false } = {}) { state.it = tidyInterior(it); state.sel = sel; station?.set(worn(state.it)); look(); if (!live) { keep(); showAll(); } }
+function setIt(it, { sel = state.sel, live = false } = {}) { state.it = tidyInterior(it); state.sel = sel; station?.set(worn(state.it)); look(); studio?.tell(); if (!live) { keep(); showAll(); } }
 function setItems(list, opts) { setIt({ ...state.it, rooms: { ...state.it.rooms, [state.room]: { ...state.it.rooms[state.room], items: list } } }, opts); }
 function change(n, live) { const list = items().slice(); list[state.sel] = { ...list[state.sel], ...n, by: 'person' }; for (const k in n) if (n[k] === undefined) delete list[state.sel][k]; setItems(list, { live }); }
 const lived = () => { try { return localStorage.getItem(WHICH); } catch { return null; } }; // in the game: the interior you live in
@@ -121,11 +125,11 @@ let told = false, comp = 0, compAt = 0; const compassTop = () => {
   $('bar').style.right = by > 0 ? `${Math.ceil(by)}px` : ''; return comp;
 };
 const lowest = () => Math.min($('tip').offsetTop || engine.height, compassTop()) - 6;
-function shipFit() { const w = engine.width, h = engine.height, m = Math.min(w, h), top = 64, low = lowest(), free = Math.max(60, low - top), k = Math.min(1, free / (0.75 * m)); return { k, up: Math.max(0, h / 2 + 0.435 * m * k - low) }; }
+function shipFit() { const w = engine.width, h = engine.height, m = Math.min(w, h), top = STUDIO ? 16 : 64, low = lowest(), free = Math.max(60, low - top), k = Math.min(1, free / (0.75 * m)); return { k, up: Math.max(0, h / 2 + 0.435 * m * k - low) }; }
 // a room's keys have a place of their own: beneath it, and beside it on a screen too low for that. { k, up: the room smaller and higher; at: the middle of each key's glass }
 const KEYS = { half: 25, high: 88 };
 function roomFit() {
-  const w = engine.width, h = engine.height, m = Math.min(w, h), top = 60, low = lowest(), x = w / 2, beside = h < 560 && w > h * 1.4, under = beside ? 0 : KEYS.high, k = Math.min(1, Math.max(60, low - top - under) / (0.74 * m)), up = Math.max(0, h / 2 + 0.33 * m * k + under - low);
+  const w = engine.width, h = engine.height, m = Math.min(w, h), top = STUDIO ? 16 : 60, low = lowest(), x = w / 2, beside = h < 560 && w > h * 1.4, under = beside || STUDIO ? 0 : KEYS.high, k = Math.min(1, Math.max(60, low - top - under) / (0.74 * m)), up = Math.max(0, h / 2 + 0.33 * m * k + under - low);
   if (beside) { const y = h / 2 - up - 4, d = 0.56 * m * k + 62; return { k, up, gap: 104, at: { left: [x - d, y], out: [x - d - 104, y], right: [x + d, y] } }; }
   const y = Math.min(low - KEYS.high / 2, h / 2 - up + 0.36 * m * k + KEYS.high / 2) - 8, gap = Math.min(118, (w - 116) / 2); return { k, up, gap, at: { left: [x - gap, y], out: [x, y], right: [x + gap, y] } };
 }
@@ -148,23 +152,27 @@ const spotAt = (x, y, it) => { const P = PARTS[it.part]; if (P.on !== 'wall') re
   let best = null; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2, R = ROOMS[state.room], s = settle(state.room, { ...it, at: [Math.cos(a) * R.reach, Math.sin(a) * R.reach] }), p = toScreen(station.place(state.room, [s.at[0], P.lift, s.at[1]], v)), d = Math.hypot(p.x - x, p.y - y); if (!best || d < best.d) best = { d, at: s.at }; } return best.at; };
 $('stage').addEventListener('pointerdown', (e) => {
   idle = 0; if (e.target !== canvas || !state.ready) return; fly &&= null; if (hand) { if (hand.carry && hand.moved) e.stopPropagation(); else hand = null; return; } // a second finger moves and zooms the picture
-  const [x, y] = here(e); hand = { id: e.pointerId, x, y, moved: false, carry: state.tab === 'build' && !!state.ring && state.sel !== null && hitThing(x, y) === state.sel }; if (state.tab === 'plan') e.stopPropagation();
-  if (hand.carry) { hand.was = copyOf(state.it); const s = spotAt(x, y, item()); hand.off = s && PARTS[item().part].on !== 'wall' ? [item().at[0] - s[0], item().at[1] - s[1]] : [0, 0]; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } }
+  const [x, y] = here(e); hand = { id: e.pointerId, x, y, moved: false, way: studio?.way, carry: studio ? grabbed(x, y) : state.tab === 'build' && !!state.ring && state.sel !== null && hitThing(x, y) === state.sel }; if (state.tab === 'plan') e.stopPropagation();
+  if (hand.carry) { hand.was = copyOf(state.it); const s = spotAt(x, y, item()); hand.from = s && fromIt(s); hand.off = s && PARTS[item().part].on !== 'wall' ? [item().at[0] - s[0], item().at[1] - s[1]] : [0, 0]; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } }
 }, true);
 $('stage').addEventListener('pointermove', (e) => {
   if (!hand || hand.id !== e.pointerId) return; const [x, y] = here(e); if (!hand.moved && Math.hypot(x - hand.x, y - hand.y) > 7) { hand.moved = true; if (hand.carry) state.carrying = true; }
-  if (!hand.carry) return; e.stopPropagation(); if (!hand.moved) return; const s = spotAt(x, y, item()); if (!s) return; const n = settle(state.room, { ...item(), at: [s[0] + hand.off[0], s[1] + hand.off[1]] }); change({ at: n.at, turn: n.turn }, true); const bad = wrongHere(state.sel); tip(bad?.what ?? null, !!bad);
+  if (!hand.carry) return; e.stopPropagation(); if (!hand.moved) return; const s = spotAt(x, y, item()); if (!s) return; if (hand.way === 'turn' || hand.way === 'size') return shape(hand, s); const n = settle(state.room, { ...item(), at: [s[0] + hand.off[0], s[1] + hand.off[1]] }); change({ at: n.at, turn: n.turn }, true); const bad = wrongHere(state.sel); tip(bad?.what ?? null, !!bad);
 }, true);
 for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => {
   if (!hand || hand.id !== e.pointerId) return; const h = hand; hand = null; state.carrying = false;
   if (h.moved) { if (h.carry && !same(h.was, state.it)) { remember(h.was); keep(); showAll(); const bad = wrongHere(state.sel); tip(bad?.what, !!bad); } return; }
   if (end === 'pointercancel' || $('page').classList.contains('fixing')) return; if (!state.room) { const room = signAt(h.x, h.y) ?? station.hit(aimRay(h.x, h.y))?.room; if (room) enter(room); return; }
-  const i = hitThing(h.x, h.y), now = performance.now(); if (i !== null) { tapped = null; return hold(i); }
+  const i = hitThing(h.x, h.y), now = performance.now(); if (studio?.way === 'paint' && !studio.looking) { const s = station.floor(aimRay(h.x, h.y), state.room, 0); if (i !== null) return studio.paint(i); if (s && Math.hypot(...s) < ROOMS[state.room].reach) return studio.paint('floor'); } if (i !== null) { tapped = null; return hold(i); }
   if (tapped && now - tapped.t < 320 && Math.hypot(h.x - tapped.x, h.y - tapped.y) < 26) { tapped = null; return goTo(null); } tapped = { t: now, x: h.x, y: h.y }; if (state.ring) { setRing(null); state.sel = null; station.hold(null); showKeys(); }
 }, true);
+// in the studio a drag does what its tool says: Turn follows the finger round the thing, Size the finger's way from its middle
+const fromIt = ([x, z]) => { const a = item().at; return { a: Math.atan2(a[1] - z, x - a[0]) * 180 / Math.PI, d: Math.max(0.3, Math.hypot(x - a[0], z - a[1])) }; }, roundIt = (it) => { const P = PARTS[it.part]; return (typeof P.foot === 'number' ? P.foot : Math.max(...P.foot) / 2) * (it.size ?? 1) + 0.45; };
+function grabbed(x, y) { if (state.sel === null || !state.room || studio.looking || !['move', 'turn', 'size'].includes(studio.way)) return false; const on = hitThing(x, y) === state.sel, s = on || studio.way === 'move' ? null : station.floor(aimRay(x, y), state.room, 0), it = item(); if (studio.way === 'turn' && layer(it) === 'wall') return false; return on || (!!s && layer(it) !== 'wall' && Math.hypot(s[0] - it.at[0], s[1] - it.at[1]) < roundIt(it) + 0.35); }
+function shape(h, s) { const now = fromIt(s), it = h.was.rooms[state.room].items[state.sel]; if (h.way === 'turn') change({ turn: Math.round(((it.turn ?? 0) + now.a - h.from.a) / 5) * 5 }, true); else { const k = (it.size ?? 1) * now.d / h.from.d; change({ size: Math.abs(k - 1) < 0.03 ? 1 : k }, true); if (layer(it) === 'wall') change(settle(state.room, item()), true); } const bad = wrongHere(state.sel); tip(bad?.what ?? null, !!bad); }
 const wrongHere = (i) => state.finds.find((f) => f.how === 'wrong' && f.at.room === state.room && (f.at.i === i || (f.what.includes(' stand in each other') && meetsAt(f, i)))), meetsAt = (f, i) => { const n = tidyInterior(state.it); n.rooms[state.room].items.splice(i, 1); return !checkInterior(n).some((g) => g.what === f.what && g.at.i === f.at.i); };
-function hold(i) { near(i); state.sel = i; if (state.tab !== 'build') setTab('build'); setRing('tools'); const bad = wrongHere(i); tip(bad?.what ?? about(i), !!bad); }
-const near = (i) => { if (engine.width > 700 || state.close) return; state.close = { zoom: orbit.zoom, slid: slid.clone() }; orbit.zoom = Math.min(orbit.zoom, 0.6); station.middle({ room: state.room, i }, slid).sub(v.set(ROOMS[state.room].x, 0.2, ROOMS[state.room].z)); fly = null; }, far = () => { if (!state.close) return; orbit.zoom = state.close.zoom; slid.copy(state.close.slid); state.close = null; }; // on a phone the eye comes nearer to the thing in hand
+function hold(i) { near(i); state.sel = i; if (state.tab !== 'build') setTab('build'); setRing('tools'); const bad = wrongHere(i); tip(bad?.what ?? (STUDIO ? null : about(i)), !!bad); }
+const near = (i) => { if (STUDIO || engine.width > 700 || state.close) return; state.close = { zoom: orbit.zoom, slid: slid.clone() }; orbit.zoom = Math.min(orbit.zoom, 0.6); station.middle({ room: state.room, i }, slid).sub(v.set(ROOMS[state.room].x, 0.2, ROOMS[state.room].z)); fly = null; }, far = () => { if (!state.close) return; orbit.zoom = state.close.zoom; slid.copy(state.close.slid); state.close = null; }; // on a phone the eye comes nearer to the thing in hand
 const about = (i) => { const P = PARTS[items()[i].part]; return `${P.title}: ${P.about[0].toLowerCase()}${P.about.slice(1)}. Drag it to move it`; };
 
 // ---- pictures of the things and of whole interiors
@@ -207,7 +215,7 @@ let turned = null; const tools = createTools({ box: $('ring'), page: $('page'), 
   title: () => { const d = DIALS[state.ring], it = item(); return d ? [d.word, d.say(d.now())] : [PARTS[it.part].title, it.level > 1 ? `from level ${it.level}` : '']; },
   dial: { now: () => { const d = DIALS[state.ring]; return d && { word: d.word, f: d.to(d.now()), zero: d.to(d.plain), say: d.say(d.now()) }; }, grab: () => { turned = copyOf(state.it); }, set: (f) => { const d = DIALS[state.ring]; change({ [state.ring]: d.of(f) }, true); if (layer(item()) === 'wall') change(settle(state.room, item()), true); }, drop: () => { if (!same(turned, state.it)) { remember(turned); keep(); } showAll(); const bad = wrongHere(state.sel); tip(bad?.what ?? null, !!bad); } } });
 function setRing(to) { state.ring = to; $('ring').classList.toggle('plain', to === 'tools'); if (!to) far(); tools.again(); station?.hold(to && state.sel !== null ? { room: state.room, i: state.sel } : null); showRing(); if (DIALS[to]) tip(to === 'level' ? 'Slide along the dots: before that level it is not there' : 'Slide along the dots'); else if (!to) tip(); }
-const showRing = () => tools.show(!!state.ring && state.tab === 'build' && !!state.it && state.sel !== null);
+const showRing = () => { studio?.tell(); tools.show(!STUDIO && !!state.ring && state.tab === 'build' && !!state.it && state.sel !== null); };
 
 // ---- the plan: the room from above, a card for every thing, a line of dots to where it stands
 let before = null, cards = [], planIs = '';
@@ -244,6 +252,7 @@ function showFinds() { $('finds').replaceChildren(...(state.finds.length ? state
 
 // ---- the dock
 function tip(text = null, bad = false) {
+  studio?.say(text, bad);
   const n = state.finds.length; $('tip').textContent = text ?? (!state.ready ? '' : state.tab === 'add' ? 'Drag a thing into the room, or tap it' : state.tab === 'plan' ? 'Tap a card, or a thing in the room' : state.tab === 'paint' || state.tab === 'level' ? '' : state.tab === 'check' ? (n ? 'Tap one to go there' : '') : state.tab === 'menu' ? 'Interiors to start from. What you change stays on this device'
     : state.room ? (items().length ? 'Tap a thing for its tools' : 'An empty room: add a thing') : 'Tap a room to go in');
   $('tip').classList.toggle('bad', bad);
@@ -270,7 +279,7 @@ function setTab(id, area = null) {
 $('menu').onclick = () => setTab(state.tab === 'build' ? 'menu' : 'build');
 if (IN) addEventListener('message', (e) => { if (e.source === parent && e.data?.inside === 'level') { const rose = e.data.level > own.level; own = { level: clampLevel(e.data.level), xp: +e.data.xp || 0, next: +e.data.next || 0 }; if (state.tab !== 'level') state.level = own.level; if (state.ready) showAll(); if (rose) tip(`Your ship is level ${own.level} now`); } }); // it rose while you were in here
 if (IN) { $('leave').hidden = false; $('leave').onclick = () => parent.postMessage({ inside: 'leave' }, location.origin); }
-$('undo').onclick = () => { const u = undos.pop(); if (!u) return; far(); if (u.id !== state.id) show(u.id); if (u.room !== state.room) goTo(u.room); state.ring = null; station.hold(null); setIt(u.it, { sel: null }); tip('One step back'); };
+$('undo').onclick = () => { const u = undos.pop(); if (!u) return; far(); if (u.id !== state.id) show(u.id); if (u.room !== state.room) goTo(u.room); state.file = u.file; state.ring = null; station.hold(null); setIt(u.it, { sel: null }); tip('One step back'); };
 const text = () => write(asFile());
 function take(t) { const r = openFile(t, 'interior'), it = r.error ? null : tidyInterior(r.content); if (!it) return tip(r.error ?? 'There is nothing in this file', true); remember(); const { interior, ...head } = r.file; const from = Object.hasOwn(INTERIORS, head.base?.from ?? '') ? head.base.from : state.id; if (from !== state.id) { state.id = from; if (IN) try { localStorage.setItem(WHICH, from); } catch { /* no storage */ } } state.file = { ...head, interior: null }; state.opened = true; state.ring = null; setIt(it, { sel: null }); goTo(null); setTab('build'); tip(`${head.title} is open`); }
 { const files = [['save', 'Save', 'save', () => { state.saved = text(); saveText(`${asFile().id}-interior.json`, state.saved); tip('Saved as a file'); }], ['open', 'Open', 'store', () => $('file').click()],
@@ -288,7 +297,7 @@ function drawDeck(t) { const w = $('deck').clientWidth, k = Math.min(2, devicePi
 $('deck').onclick = (e) => { if (!state.ready) return; const r = $('deck').getBoundingClientRect(), s = r.width / 2 / 33, x = (e.clientX - r.left - r.width / 2) / s, z = (e.clientY - r.top - r.height / 2) / s; if (!e.detail && !e.clientX) { const on = IDS.filter((id) => !closed(id)); return goTo(on[(on.indexOf(state.room) + 1) % on.length]); } if (Math.hypot(x, z) < 9) return goTo(null); enter(IDS.reduce((a, b) => (Math.hypot(ROOMS[b].x - x, ROOMS[b].z - z) < Math.hypot(ROOMS[a].x - x, ROOMS[a].z - z) ? b : a))); };
 
 // ---- drawing
-let clock = 0, wayFit = null; const ease = (u) => u * u * (3 - 2 * u);
+let clock = 0, wayFit = null, crewOn = q.get('crew') !== '0'; const ease = (u) => u * u * (3 - 2 * u);
 const signScale = () => engine.height * engine.pixels / (2 * HALF), hull = (pts) => { const p = pts.map(toScreen), x = p.map((q) => q.x), y = p.map((q) => q.y), a = Math.min(...x), b = Math.min(...y); return { x: a, y: b, w: Math.max(...x) - a, h: Math.max(...y) - b }; };
 const boxesOf = (id) => signs.corners(id).map(hull); state.boxesOf = boxesOf; // its name and its sign on the page
 const FINGER = 36, wide = (r) => { const w = Math.max(FINGER, r.w), h = Math.max(FINGER, r.h); return { x: r.x - (w - r.w) / 2, y: r.y - (h - r.h) / 2, w, h }; }; // what a finger meets: never smaller than this
@@ -306,7 +315,7 @@ function draw(now) {
 // ---- the keys beneath a room: left, out, right
 const ways = [...$('ways').children]; let wayIs = '';
 function drawWays(dt) {
-  const shown = !!state.room && !$('page').classList.contains('fixing') && state.tab === 'build' && !state.ring && !fly, F = state.room && shown ? roomFit() : wayFit; wayFit = F; $('ways').hidden = !shown; if (shown) { const B = beside(state.room, (id) => !closed(id)), is = `${state.room} ${B.left} ${B.right} ${Object.values(F.at).flat().map(Math.round)}`; keys.set({ ...B, out: state.room });
+  const shown = !STUDIO && !!state.room && !$('page').classList.contains('fixing') && state.tab === 'build' && !state.ring && !fly, F = state.room && shown ? roomFit() : wayFit; wayFit = F; $('ways').hidden = !shown; if (shown) { const B = beside(state.room, (id) => !closed(id)), is = `${state.room} ${B.left} ${B.right} ${Object.values(F.at).flat().map(Math.round)}`; keys.set({ ...B, out: state.room });
     if (is !== wayIs) { wayIs = is; for (const b of ways) { const to = b.dataset.wayTo, id = B[to], wide = Math.min(F.gap - 4, 100), [x, y] = F.at[to]; b.hidden = to !== 'out' && !id; if (b.hidden) continue; b.textContent = to === 'out' ? 'Leave' : ROOMS[id].title; b.setAttribute('aria-label', to === 'out' ? 'Leave: the whole ship' : `To the ${to}: ${ROOMS[id].title}`); b.style.setProperty('--lit', ROOMS[id ?? state.room].paint.light); b.style.width = `${wide}px`; b.style.height = `${KEYS.high}px`; b.style.transform = `translate(${Math.round(x - wide / 2)}px, ${Math.round(y - KEYS.half - 8)}px)`; } } }
   if (F) keys.update(cam, dt, clock, { shown, at: F.at, half: KEYS.half, w: engine.width, h: engine.height, far: cam.position.distanceTo(at) * 0.6, scale: signScale() });
 }
@@ -314,20 +323,31 @@ for (const b of ways) { const to = b.dataset.wayTo; b.onclick = () => { if (!sta
 function drawMarks(now) {
   marks.clearRect(0, 0, engine.width, engine.height); const dot = (x, y, r, a) => { marks.globalAlpha = a; marks.beginPath(); marks.arc(x, y, r, 0, 7); marks.fill(); };
   if (state.tab === 'plan') { marks.fillStyle = SOFT; for (const { i, b, side } of cards) cardLine(dot, $('stage'), b, side, [toScreen(station.middle({ room: state.room, i }, v))], i === state.sel); }
+  if (studio && !state.aim && !fly && state.room && state.sel !== null && item()) return drawHold(dot, now);
   const it = state.aim ?? (state.carrying ? item() : null); if (it) { const P = PARTS[it.part], r = (typeof P.foot === 'number' ? P.foot : Math.max(...P.foot) / 2) * (it.size ?? 1) + 0.2, bad = !state.aim && wrongHere(state.sel); marks.fillStyle = bad ? css.getPropertyValue('--mood-coral').trim() : BLUE; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2 + now / 1400, p = P.on === 'wall' ? [it.at[0], P.lift + Math.cos(a) * r, it.at[1] + Math.sin(a) * r * 0.9] : [it.at[0] + Math.cos(a) * r, 0.03, it.at[1] + Math.sin(a) * r], s = toScreen(station.place(state.room, p, v)); dot(s.x, s.y, 2.6, 0.95); } } marks.globalAlpha = 1;
+}
+// the thing in hand in the studio: a ring of dots round it, and what its tool does (four ways to go, a bead to turn it by, four corners to pull)
+function drawHold(dot, now) {
+  const it = item(), P = PARTS[it.part], r = roundIt(it), wall = P.on === 'wall', way = studio.way, bad = wrongHere(state.sel), on = (a, k = 1) => toScreen(station.place(state.room, wall ? [it.at[0], P.lift + Math.cos(a) * r * k, it.at[1] + Math.sin(a) * r * k * 0.9] : [it.at[0] + Math.cos(a) * r * k, 0.03, it.at[1] - Math.sin(a) * r * k], v));
+  marks.fillStyle = bad ? css.getPropertyValue('--mood-coral').trim() : BLUE; for (let k = 0; k < 40; k++) { const s = on(k / 40 * Math.PI * 2 + (still ? 0 : now / 5000)); dot(s.x, s.y, 1.9, 0.9); } marks.fillStyle = SOFT; const bead = (a, k, b) => { const s = on(a, k); dot(s.x, s.y, b, 1); }, a = (it.turn ?? 0) * Math.PI / 180;
+  if (way === 'move') for (let k = 0; k < 4; k++) { bead(k * Math.PI / 2, 1.16, 4.5); bead(k * Math.PI / 2, 1.34, 3); bead(k * Math.PI / 2, 1.48, 1.8); } else if (way === 'turn' && !wall) { bead(a, 1, 8); for (const k of [0.25, 0.5, 0.75]) bead(a, k, 2.2); } else if (way === 'size') for (let k = 0; k < 4; k++) bead(Math.PI / 4 + k * Math.PI / 2, 1, 6);
+  marks.globalAlpha = 1;
 }
 // tests: where things are on the page
 const onPage = (x, y) => { const r = canvas.getBoundingClientRect(); return { x: r.left + x, y: r.top + y }; };
 state.whereIs = (i) => { for (let y = 14; y < engine.height; y += 12) for (let x = 14; x < engine.width; x += 12) if (hitThing(x, y) === i && hitThing(x + 5, y + 5) === i) return onPage(x + 2, y + 2); return null; };
 state.floorAt = (x, z) => { const p = toScreen(station.place(state.room, [x, 0, z], v)); return onPage(p.x, p.y); }; state.go = goTo; state.text = text; state.openRing = (i, to = 'tools') => { hold(i); setRing(to); }; state.resting = () => !fly;
 
+if (STUDIO) { $('page').classList.add('studio'); studio = window.studioTool = plug({ state, undos, asFile, remember, keep, setIt, setItems, change, closed, goTo, hold, put, setRing, showAll, show, take, text, picture, judge: () => { const bad = state.sel === null ? null : wrongHere(state.sel); tip(bad?.what ?? null, !!bad); }, undo: () => $('undo').onclick(), reset: () => $('reset').onclick(), shield: () => station.upgrades.raise(),
+  crew: () => crewOn, setCrew(on) { crewOn = on; if (on) { if (!state.crewCame) { state.crewCame = true; station.people.load(); } } station.people.away = !on; }, eye(above) { fly = null; orbit.pitch = above ? 1.5 : viewOf(state.room).pitch; orbit.zoom = 1; slid.set(0, 0, 0); },
+  lift(id, x, y) { const s = state.room && !studio.looking && inRoom(id, x, y); state.aim = s ? settle(state.room, { part: id, at: s }) : null; return !!s; }, drop(id, good) { const s = state.aim; state.aim = null; if (good && s) put(id, s.at); } }); }
 dressKeys(document); $('level').value = state.level; setKind(state.kind);
 engine.start();
 (async function start() {
   try {
     await step(0.2, 'Building the rooms…'); station = state.station = createStation({ scene, around: mirrored(), still, mirror: mirror.uniforms, warm: glow.warm }); station.scale(engine.height * engine.pixels / (2 * HALF), engine.pixels);
     await step(0.7, 'Moving in…'); show([q.get('from'), IN && lived()].find((id) => id && Object.hasOwn(INTERIORS, id)) ?? 'home'); const first = q.get('room') ?? location.hash.slice(1), tab = state.tab; goTo(Object.hasOwn(ROOMS, first) && !(own && closed(first)) ? first : null, { at_once: true });
-    await step(1, 'Ready'); station.update(0, 0); await glow.warm([scene]); state.ready = true; setTab(tab); tip(); showFix(); draw(performance.now()); $('load').hidden = true; /* the first picture takes longest: it is drawn before the loading row goes */ if (q.get('crew') !== '0') station.people.load(); // crew=0: nobody aboard (tests of the layout)
+    await step(1, 'Ready'); station.update(0, 0); await glow.warm([scene]); state.ready = true; setTab(tab); tip(); showFix(); draw(performance.now()); $('load').hidden = true; /* the first picture takes longest: it is drawn before the loading row goes */ if (crewOn) { state.crewCame = true; station.people.load(); } studio?.tell(); // crew=0: nobody aboard (tests of the layout)
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the station: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
