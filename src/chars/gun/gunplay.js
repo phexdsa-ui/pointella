@@ -28,7 +28,7 @@ const KEYS = [
   { t: 1.98, k: 1, at: [0, 0, 0], up: -86, side: 0, fist: 0.85, finger: 0.2 }, // the grip
   { t: 2.06, k: 1, at: [-0.1, 0.85, 0.05], up: -72, side: 0, fist: 0.95, finger: 0.3 }, // out
   { t: 2.15, k: 1, at: [-0.2, 0.95, 1.35], up: 2, side: 0, fist: 1, finger: 0.55 }, // level
-  { t: 2.21, k: 1, at: [-0.2, 1.05, 1.22], up: 13, side: 0, fist: 1, finger: 0.75 }, // the kick of a shot
+  { t: 2.22, k: 1, at: [-0.2, 1.08, 1.12], up: 21, side: 0, fist: 1, finger: 0.75 }, // the kick of a shot
   { t: 2.4, k: 1, at: [-0.2, 0.95, 1.35], up: 1, side: 0, fist: 1, finger: 0.5 },
   { t: 2.75, k: 1, at: [-0.2, 0.95, 1.4], up: 0, side: 0, fist: 0.9, finger: 0.5 },
   { t: 2.91, k: 1, at: [-0.24, 1.15, 1.45], up: 12, side: 0, fist: 0.15, finger: 0.55 }, // the fist opens, the gun turns
@@ -58,6 +58,32 @@ function curveAt(KEYS, t) { // a curve through the keys that never swings past t
   return curve;
 }
 
+export const SHOT = 2.16; // when it goes off: level, just before the kick
+const SMOKE = { puffs: 16, secs: 1.7 };
+
+// The shot: a flash for two pictures and smoke that shoots out, slows down, grows and rises. Everything follows from the time since the shot,
+// so it looks the same at any frame rate. In her world (stage), so the smoke stays where it was when the gun moves on
+function makeShot(stage, size) {
+  const dot = (stops) => { const k = document.createElement('canvas'); k.width = k.height = 64; const x = k.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([at, c]) => g.addColorStop(at, c)); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const soft = dot([[0, 'rgba(255,255,255,0.75)'], [0.45, 'rgba(255,255,255,0.32)'], [1, 'rgba(255,255,255,0)']]), hot = dot([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,214,130,0.95)'], [0.6, 'rgba(255,120,30,0.35)'], [1, 'rgba(255,90,0,0)']]);
+  const sprite = (map, more) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, ...more })); o.visible = false; o.frustumCulled = false; stage.add(o); return o; };
+  const rand = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }; // the same smoke each time
+  const puffs = Array.from({ length: SMOKE.puffs }, (_, i) => ({ o: sprite(soft, { color: 0xb9bcc6, rotation: rand(i, 1) * 6 }), fast: 0.05 + 1.65 * rand(i, 2), off: V(rand(i, 3) - 0.5, rand(i, 4) - 0.5, rand(i, 5) - 0.5), late: rand(i, 6) * 0.06, big: 0.5 + rand(i, 7) * 0.6 })), flash = [0, 1, 2].map(() => sprite(hot, { blending: THREE.AdditiveBlending }));
+  const from = V(), way = V(); let known = false;
+  return {
+    get smoke() { return puffs.filter((p) => p.o.visible).length; }, get flash() { return flash[0].visible; }, from,
+    step(t, muzzle) { // t: seconds since the shot (below 0: not yet), muzzle(from, way): where the barrel ends and points, in stage
+      if (t < 0 || t > SMOKE.secs) { if (t < 0) known = false; for (const o of [...flash, ...puffs.map((p) => p.o)]) o.visible = false; return; }
+      if (!known) { muzzle(from, way); known = true; }
+      flash.forEach((o, i) => { o.visible = t < 0.05; o.position.copy(from).addScaledVector(way, (0.12 + i * 0.22) * size); o.scale.setScalar((0.62 - i * 0.16) * size); });
+      for (const p of puffs) { const x = t - p.late, k = x / (SMOKE.secs - p.late); p.o.visible = x > 0 && k < 1; if (!p.o.visible) continue;
+        const gone = 1 - Math.exp(-x * 5); p.o.position.copy(from).addScaledVector(way, p.fast * gone * size * 0.75).addScaledVector(p.off, (0.12 + 0.75 * gone) * size * 0.6); p.o.position.y += 0.42 * x * x * size; // it rises
+        p.o.scale.setScalar(size * p.big * (0.2 + 0.95 * Math.sqrt(k))); p.o.material.opacity = 0.62 * (1 - k) ** 1.6; }
+    },
+    dispose() { for (const o of [...flash, ...puffs.map((p) => p.o)]) { o.removeFromParent(); o.material.dispose(); } soft.dispose(); hot.dispose(); },
+  };
+}
+
 export async function createGunplay(c) {
   const model = await loadGlb(new URL(GUN.file, import.meta.url).href); c.actor?.home(); // she may be in the middle of a move
   const mesh = c.mesh, stage = mesh.parent, B = Object.fromEntries(mesh.skeleton.bones.map((b) => [b.name, b])), P = (n) => B[n].getWorldPosition(V()); mesh.updateWorldMatrix(true, true);
@@ -84,6 +110,9 @@ export async function createGunplay(c) {
   stage.add(gun);
   // a fast spin smears: faint copies of the gun over the way it turned since the last picture
   const ghosts = [1, 2, 3, 4].map((i) => { const m = model.clone(); m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.42 - i * 0.08; o.material.depthWrite = false; o.castShadow = false; } }); const g = new THREE.Group(); g.add(m); g.visible = false; gun.add(g); return g; }); let last = 0;
+  const muzzle = (() => { const v = V(), sum = V(); let n = 0; gun.updateMatrixWorld(true); const g = gun.matrixWorld.clone().invert(), all = []; model.traverse((o) => { if (o.isMesh) { const A = o.geometry.attributes.position; for (let i = 0; i < A.count; i++) all.push(v.fromBufferAttribute(A, i).applyMatrix4(o.matrixWorld).applyMatrix4(g).clone()); } }); // the far end of the barrel
+    const top = all.reduce((m, x) => Math.max(m, x.y), -9); for (const x of all) if (x.y > top - 0.02) { sum.add(x); n++; } return sum.divideScalar(n).setY(top); })();
+  const shot = makeShot(stage, 1 / stage.getWorldScale(V()).x);
   const M = new THREE.Matrix4(), MT = new THREE.Matrix4(), thighQ = new THREE.Quaternion(), restT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(thighRest)), hipQ = new THREE.Quaternion(), restQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(hipRest)), q = new THREE.Quaternion(), p = new THREE.Quaternion(), a = V(), b = V(), e = V(), g = V();
   const moveBy = () => { hip.updateWorldMatrix(true, false); M.copy(hipRest).invert().premultiply(hip.matrixWorld); hipQ.setFromRotationMatrix(new THREE.Matrix4().extractRotation(hip.matrixWorld)).multiply(restQ.clone().invert());
     MT.copy(thighRest).invert().premultiply(thigh.matrixWorld); thighQ.setFromRotationMatrix(new THREE.Matrix4().extractRotation(thigh.matrixWorld)).multiply(restT.clone().invert()); };
@@ -100,7 +129,7 @@ export async function createGunplay(c) {
   }
 
   const G = {
-    gun, holster, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, k: 0 }, KEYS,
+    gun, holster, shot, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, k: 0 }, KEYS,
     body(t) { const h = hipsAt(((t % G.secs) + G.secs) % G.secs), leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
     step(t, { arms = null, swing = null } = {}) {
       t = ((t % G.secs) + G.secs) % G.secs; const s = keyAt(t), k = s.k; moveBy(); if (arms) arms.sides[1].led = k; { const o = hipsAt(t).coat; swing?.sweep('coat', -1, o, 2.4); if (stopper) { stopper.r = STOPPER * Math.min(1, Math.max(0, 1 - (o - 0.75) * 5, Math.min(0.6, (o - 0.8) * 5))); stopper.limb = o < 0.75; } } // while the coat goes over it, it is not in its way; behind it, the coat stays there
@@ -115,10 +144,11 @@ export async function createGunplay(c) {
         const slip = ease((t - LEAVE + 0.08) / 0.08); if (slip > 0) { a.copy(gun.position); q.copy(gun.quaternion); inHolster(); gun.position.lerp(a, 1 - slip); gun.quaternion.slerp(q, 1 - slip); gun.updateMatrixWorld(true); }
       }
       const turned = Math.min(60, Math.abs(spin - last)); last = spin; ghosts.forEach((o, i) => { o.visible = turned > 5 && spin > 0; o.quaternion.setFromAxisAngle(V(1, 0, 0), -turned * (i + 1) / 5 * RAD); });
+      shot.step(t - SHOT, (from, way) => { gun.updateMatrix(); from.copy(muzzle).applyMatrix4(gun.matrix); way.set(0, 1, 0).applyQuaternion(gun.quaternion); });
       G.now = { hold, spin, k };
     },
-    show(on, { arms = null, swing = null } = {}) { if (!on) swing?.sweep('coat', -1, 0); gun.visible = belt.visible = holster.visible = on; if (stopper) { stopper.r = on ? STOPPER : 0; stopper.limb = true; } last = 0; if (!on && arms) arms.sides[1].led = 0; G.now = { hold: false, spin: 0, k: 0 }; },
-    dispose() { if (stopper) stopper.r = 0; for (const o of [gun, belt, holster]) { o.removeFromParent(); o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); } },
+    show(on, { arms = null, swing = null } = {}) { if (!on) swing?.sweep('coat', -1, 0); gun.visible = belt.visible = holster.visible = on; if (stopper) { stopper.r = on ? STOPPER : 0; stopper.limb = true; } last = 0; shot.step(-1); if (!on && arms) arms.sides[1].led = 0; G.now = { hold: false, spin: 0, k: 0 }; },
+    dispose() { shot.dispose(); if (stopper) stopper.r = 0; for (const o of [gun, belt, holster]) { o.removeFromParent(); o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); } },
   };
   moveBy(); inHolster(); return G;
 }

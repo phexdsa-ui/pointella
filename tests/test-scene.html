@@ -237,6 +237,11 @@ try {
     check('noses on the other fleet: straight across, left team to the right, right team to the left', s().core.phase !== 'approach' || fls().every((f) => f.heading[0] * (f.f.team ? -1 : 1) > 0.99), fls().map((f) => f.heading[0].toFixed(2)).join(' '));
   } else check('they come in from both sides (already in here)', true);
   check('the vault wakes: its plates open', await until(() => s().core.open > 0.8, 300000), s().core.open);
+  { const V = s().vault, far = () => V.worn.plates.map((p) => p.o.position.distanceTo(p.at));
+    check('it wears its textured model: twenty plates, a cage and a crystal, its dots only the core and the rings', await until(() => V.worn, 120000) && V.worn.plates.length === 20 && V.worn.cage.children.length > 0 && V.worn.heart.children.length > 0, String(!!V.worn));
+    { const r0 = V.worn.run.value; check('…the lights in its seams run', V.worn.lights.plates === 20 && await until(() => V.worn.run.value > r0 + 0.2, 60000), V.worn.run.value); }
+    check('…light beams shoot out of its gaps as it opens', await until(() => V.worn.beams.open.value > 0.8, 60000) && V.worn.beams.count > 300 && V.worn.shell.children.includes(V.worn.beams.mesh), V.worn.beams.open.value);
+    check('…and every plate of it swings out', await until(() => Math.min(...far()) > 0.08, 60000), far().map((x) => x.toFixed(2)).join(' ')); }
   check('they turn on it: every nose on the vault', await until(() => s().core.phase === 'fight' && fls().every((f) => f.facing > 0.95), 300000), fls().map((f) => f.facing.toFixed(2)).join(' '));
   { const hx = fls().map((f) => Math.abs(f.heading[0])), front = fls().filter((f) => f.f.slot < 3).map((f) => Math.abs(f.heading[0]));
     check('a real turn, not straight across any more: ward and lances clearly, the fleet on average', front.length === 6 && front.every((x) => x < 0.9) && hx.reduce((a, b) => a + b) / hx.length < 0.93, fls().map((f) => f.heading[0].toFixed(2)).join(' ')); }

@@ -1,19 +1,24 @@
 # Regal mothership
 
-A ship of the Regal faction ([docs/ships.md](../../../../docs/ships.md), "The fleet"): pearl-white plates, polished gold, black slots.
+A ship of the Regal fleet: smooth white shells, polished gold, blue gems. Built by code in Blender since 2026-12-29 ([docs/blender.md](../../../../docs/blender.md)), after its picture; before that it was a model made from the picture.
 
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from the first Crown's picture |
-| `regal-mothership.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
-| `models-full/ships/regal-mothership.glb` | the full model, about 700,000 faces, 4K texture: step 3 with `--texture 4096 --faces 700000` |
-| `regal-mothership-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
+| `regal-mothership.glb` | the ship: tiling plates with relief, shine and lights |
+| `regal-mothership-light.glb` | the light copy for the map's pictures and the fights |
+| `regal-mothership-low.glb` | the cut-down mesh the highlights sit on |
 
 ## Steps
 
-1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), 700 000 faces, 4K texture.
-2. The picture laid back onto the model, on both sides, and its gold made metal ([docs/model-kit.md](../../../../docs/model-kit.md), "Laying the picture back on").
-3. `tools/model-kit/finish.mjs --kind ship --gain 1 --maps --engines "-0.004,0.01,0.04;0.144,0.02,0.02;-0.178,0.02,0.02;0.061,0.085,0.02;-0.11,0.097,0.02;0.059,-0.073,0.02;-0.097,-0.077,0.02"`: upright, nose to +z, brought down to 300 000 faces and 2K,
-   relief and metal kept; and the light copy for the highlights.
-
-Drawn as "Crown". Its first picture had soft, flowing towers, and the model of it looked melted; this one is the same ship with hard plates and clean towers.
+```
+python3 tools/blender/textures.py <tmp>
+python3 tools/blender/textures_builds.py <tmp>
+python3 tools/blender/textures_regal.py <tmp>
+python3 tools/blender/regal.py <tmp> <tmp> regal-mothership
+python3 tools/blender/low.py <tmp>/regal-mothership.blend hull:260,14000,.14,.05 <tmp>/regal-mothership-light.glb 1024
+node tools/blender/pack.mjs <tmp>/regal-mothership.glb src/ships/models/regal-mothership/regal-mothership.glb
+node tools/blender/pack.mjs <tmp>/regal-mothership-light.glb src/ships/models/regal-mothership/regal-mothership-light.glb 1024
+node tools/blender/pack.mjs --lines <tmp>/regal-mothership-light-lines.glb src/ships/models/regal-mothership/regal-mothership-low.glb
+node tools/model-kit/game.mjs src/ships/game 1024 regal-mothership
+```

@@ -2,14 +2,25 @@
 
 An upright gate with a swirl of light in it.
 
+Built by code in Blender after its design picture, since 2026-12-29 (Phex: "buildings and dice ships"); before that a Sogni model from the picture.
+How: [docs/blender.md](../../../../docs/blender.md).
+
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | the picture made on Sogni with Z-Image Turbo (2026-12-22) |
-| `portal.glb` | textured model from that one picture, about 259 000 faces, 2K texture |
-| `portal-low.glb` | the same mesh cut to about 19 500 faces, for the highlights |
+| `portal.glb` | the full model, 27 000 faces as drawn |
+| `portal-light.glb` | about 14 000 faces with one picture of its own (1024 px), baked from the full one: the map's meshes come from it |
+| `portal-low.glb` | the large pieces, whose edges glow in the highlights |
 
-## Steps (Sogni, 2026-12-22)
+## Steps
 
-1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), shape resolution 1536, 300 000 faces, 2K texture.
-2. Levelled by its mirror plane, the swirl to +z, colour texture only, brightened 1.1 times, compressed. The model had a closed back behind the swirl; those faces are cut away, so it is open from behind.
-3. Cut down for the highlights with meshoptimizer.
+```
+python3 tools/blender/textures.py <tmp>
+python3 tools/blender/textures_builds.py <tmp>
+python3 tools/blender/builds.py <tmp> <tmp> portal
+python3 tools/blender/low.py <tmp>/portal.blend hull:260,14000,.3,.022 <tmp>/portal-light.glb 1024
+node tools/blender/pack.mjs <tmp>/portal.glb src/builds/models/portal/portal.glb
+node tools/blender/pack.mjs <tmp>/portal-light.glb src/builds/models/portal/portal-light.glb 1024
+node tools/blender/pack.mjs --lines <tmp>/portal-light-lines.glb src/builds/models/portal/portal-low.glb
+node tools/model-kit/game.mjs src/ships/game 512 portal
+```
