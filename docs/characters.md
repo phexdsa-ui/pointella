@@ -452,6 +452,11 @@ throws shadows, so an arm darkens the coat behind it. The skeleton's plain mesh 
 one. It costs 18 MB of graphics memory; a phone that is too slow and already draws fewer pixels goes without the shadow. How strong the lamps are is a
 choice made while building.
 
+A face stands in softer light than the body (`uClear` in `face-rig.js`, switched on by `dress`): no thrown shadow, a little less of the warm lamp, more light
+from all round and a flatter normal map, all fading out at the face's border. In the body's light the lips got black edges and orange patches and the cheek a
+ragged dark side (Phex, 2026-12-29: "guess Novas face (lips, mouth) are broken"). The four numbers were set by eye on Nova and looked at on all fourteen
+characters. Pages with their own light (Face tool, Lip tool, films) are unchanged. `tests/test-flow.html` counts the black points round the mouth.
+
 ### More moves
 
 90 moves from Hyper3D Rodin (2026-12-23) play on every character that is not `stiff`: standing and

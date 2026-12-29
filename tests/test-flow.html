@@ -92,6 +92,21 @@ try {
   await tap(d().querySelector('#fights [data-move="walk"]')); check('tap Walk: a foot stands', await until(() => s().move === 'walk' && (s().flow.held.L || s().flow.held.R), 8000));
   await tap(d().querySelector('#bar [data-move="swing"]')); check('tap Swing: it goes on', await until(() => s().move === 'swing', 4000));
   { const ext = three().getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => s().stage.lost, 5000); ext.restoreContext(); const f = s().frames; check('the graphics memory taken and given back: she is drawn again, with what she mirrors', await until(() => !s().stage.lost && s().frames > f + 3, 20000) && !!s().stage.scene.environment); }
+  section('the light on a face'); // Phex: "guess Novas face (lips, mouth) are broken": black edges on her lips, a ragged shadow on her cheek
+  for (const id of ['mechanic', 'warrior']) {
+    frame.src = `../games/rigged.html?who=${id}&voice=0`; const ok = await until(() => s()?.who === id && s().frames > 3, 90000); check(`${id} loads`, ok, s()?.error); if (!ok) continue;
+    let face = null, body = null; s().stage.scene.traverse((o) => { if (o.geometry?.attributes.aJaw) face = o; if (o.isSkinnedMesh && !body) body = o; });
+    check('the face is a part of its own', !!face); if (!face) continue;
+    // a picture of the mouth alone, from the front left where the page's camera stands
+    const G = face.geometry.attributes, v = face.position.clone(), mid = v.clone().set(0, 0, 0), sk = body.skeleton, head = sk.bones.find((b) => b.name === 'Head'); let k = 0;
+    for (let i = 0; i < G.position.count; i++) if (G.aJaw.getX(i) > 0.2) { face.getVertexPosition(i, v); mid.add(v.applyMatrix4(face.matrixWorld)); k++; }
+    mid.divideScalar(k); const cam = s().stage.cam.clone(), way = head.getWorldPosition(v.clone()); way.set(mid.x - way.x, 0, mid.z - way.z).normalize();
+    cam.fov = 13; cam.aspect = 1; cam.near = 0.05; cam.position.set(mid.x + way.x * 2.6 + way.z * 0.7, mid.y + 0.2, mid.z + way.z * 2.6 - way.x * 0.7); cam.lookAt(mid); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    const shot = () => { three().render(s().stage.scene, cam); const x = document.createElement('canvas'); x.width = x.height = 120; const g = x.getContext('2d'); g.drawImage(d().getElementById('tex'), 0, 0, 120, 120); return g.getImageData(0, 0, 120, 120).data; };
+    S().shadows = true; const a = shot(); let all = 0, black = 0;
+    for (let y = 40; y < 80; y++) for (let x = 30; x < 100; x++) { const i = (y * 120 + x) * 4; if (a[i + 3] < 200) continue; all++; if (a[i] + a[i + 1] + a[i + 2] < 60) black++; }
+    check('the lips and what is round them lie in soft light: next to nothing is black', all > 2500 && black < all * 0.03, `${black} of ${all} points`); // 301 and 154 of 2800 without uClear
+  }
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
 } catch (e) { check('the checks ran to the end', false, e.stack); }
 t.done();
