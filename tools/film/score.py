@@ -248,5 +248,5 @@ for f,s in S:
         duck=np.ones(N);duck[i:i+len(v)]=.4;k=int(.12*SR);duck=np.convolve(duck,np.ones(k)/k,'same') if False else np.interp(np.arange(N),[0,i-k,i,i+len(v),i+len(v)+2*k,N],[1,1,.42,.42,1,1]);out*=duck[:,None];out[i:i+len(v)]+=v[:,None]
 fade=np.interp(np.arange(N)/SR,[0,END_-1.2,END_],[1,1,0]);out*=fade[:,None]
 o=(np.clip(out,-1,1)*32767).astype('<i2')
-subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(SR),'-ac','2','-i','-','-b:a','160k',OUT],input=o.tobytes(),check=True)
+subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(SR),'-ac','2','-i','-','-c:a','libmp3lame','-b:a','160k',OUT],input=o.tobytes(),check=True)
 print(film);[print(a,round(20*np.log10(np.sqrt((out[a*SR:(a+4)*SR]**2).mean())+1e-9),1),end=' | ') for a in range(0,int(END_),4)];print()

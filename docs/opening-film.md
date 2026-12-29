@@ -82,7 +82,11 @@ A tap still shows the keys. `src/story/look.js`; the lengths and limits are choi
 - **The sound is one file a film**, `media/films/<name>.mp3`: voices, blows, alarms, whales and music, made by a script for exactly this cut
   (`tools/film/film.mjs info`, then `tools/film/score.py`; how to call them stands at their top). Made again on 2026-12-29 all three came out as long as the ones here; battle the same,
   opening and pirates close to it, because a few shots changed since. The film
-  follows the sound's clock, so they stay together on a slow phone. **A changed shot list needs its sound made again** (`tests/test-film.html` sees a changed length only).
+  follows the sound's clock, so they stay together on a slow phone. **A changed shot list needs its sound made again** (`tests/test-film.html` sees a changed length and a line that is not
+  where the shot list has it, not a blow that moved).
+- **The sound has one bit rate** (`-b:a 160k`, as `score.py` makes it), never a varying one. Phex (2026-12-29): "the voice of grimm in the intro is off. as is the next". The
+  lines were in the right place, but the files had been made smaller with a varying bit rate, and in such an mp3 a browser only guesses where a second lies. After a tap for the
+  sound, or on after a pause, everything was heard up to 0.7 seconds late.
 - **Mouths** follow the lines' own voice files (`readVoice` in `src/chars/voice.js`).
 - **The released game** has its own copy of the sound under `/lms/` (`server/live-site.sh`).
 - **Over the game**: `games/lms/story-door.js`. `first('battle', then)` opens a film once on a device and runs `then` after it, watched, skipped or not wanted.
