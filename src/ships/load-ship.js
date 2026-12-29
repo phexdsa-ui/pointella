@@ -95,9 +95,14 @@ export function mirror(ship, env, strength = 0.45) {
 }
 
 // ship: { model, dots } as loadShip gives them; highlights: a team dotsMaterial whose uniforms are shared
+// a line of light of a model built by code (tools/blender/kit.py TEAL): it has no picture, all of it is the team's
+function teamLine(material, team) {
+  material.onBeforeCompile = (sh) => { sh.uniforms.uTeam = team; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTeam;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = uTeam * 1.1;'); };
+  material.customProgramCacheKey = () => 'team-line';
+}
 export function teamShip(ship, team, highlights, { paint = true } = {}) {
   const group = ship.model.clone(true);
-  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
+  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.name === 'teal') { o.material = o.material.clone(); teamLine(o.material, team); } else if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
   const g = ship.dots.geometry, geo = new THREE.BufferGeometry();
   geo.setAttribute('position', g.attributes.position); geo.setAttribute('aCol', g.attributes.aCol);
   const mat = highlights.clone(); mat.uniforms = { ...highlights.uniforms, uTeam: team };

@@ -42,7 +42,7 @@ try {
     const m = await loadModel(S, buildFiles(id), dotsMaterial()); m.root.updateMatrixWorld(true);
     check('loaded: textured, 10 long at its longest side, in the middle', m.textured && Math.abs(Math.max(...m.size.toArray()) - 10) < 0.05 && new THREE.Box3().setFromObject(m.model).getCenter(new THREE.Vector3()).length() < 0.05);
     const team = { value: new THREE.Color(1, 0, 0) }, one = teamShip(m, team, dotsMaterial(3.4, { team }), { paint: S.paint !== false });
-    let own = 0, all = 0; one.root.traverse((o) => { if (o.isMesh) { all++; let k = false; m.model.traverse((p) => { if (p.material === o.material) k = true; }); if (k) own++; } });
+    let own = 0, all = 0; one.root.traverse((o) => { if (o.isMesh && (S.paint === false || o.material.map || o.material.name === 'teal')) { all++; let k = false; m.model.traverse((p) => { if (p.material === o.material) k = true; }); if (k) own++; } });
     check(S.paint === false ? 'its glow keeps its own colours in a team' : 'its glowing parts take the team colour', all > 0 && own === (S.paint === false ? all : 0), `${own} of ${all}`);
   }
 
@@ -69,7 +69,7 @@ try {
     let parts = 0; const shapes = new Set(); m.model.traverse((o) => { if (o.isMesh) { parts++; shapes.add(o.geometry); } });
     check('the Aerie: its lines lie on it, from end to end', out === 0 && Math.max(high - low, box.max.z - box.min.z) > 5, `${out} of ${p.count} outside`);
     check('…its parts are used many times: far fewer shapes than pieces', parts > shapes.size * 2, `${shapes.size} shapes, ${parts} pieces`);
-    check('…and its metal mirrors, a plain building does not', mirror(m, new THREE.Texture()) && !mirror(await loadModel(BUILDS.drill, buildFiles('drill'), dotsMaterial()), new THREE.Texture())); }
+    check('…and its metal mirrors, a plain building does not', mirror(m, new THREE.Texture()) && !mirror(await loadModel(BUILDS.rig, buildFiles('rig'), dotsMaterial()), new THREE.Texture())); }
 
   check('on the published site they come from the repo, else from beside the page', REPO === repoRoot('../', 'phexdsa-ui.github.io') && ids.every((id) => buildFiles(id).model === `${repoRoot('../')}src/builds/models/${id}/${id}.glb`));
 
@@ -83,6 +83,7 @@ try {
     check('tap its key: it loads and the key is lit', await until(() => s().build === id, 90000) && keyOf(id).classList.contains('on') && d().querySelectorAll('#builds .on').length === 1, s().error);
     const k = keyOf(id).getBoundingClientRect(); check('its key is in view', k.left >= 0 && k.right <= frame.clientWidth + 1);
     check('with its texture and glowing dots along its edges', s().textured && s().lines > 300, s().lines);
+    if (id === 'portal' || id === 'network') { const o = s().live[0], a = o?.quaternion.clone(); await until(() => o && o.quaternion.angleTo(a) > 0.02, 20000); check(id === 'portal' ? 'its swirl turns' : 'its plasma turns', s().live.length === 1 && o.quaternion.angleTo(a) > 0.02, s().live.map((x) => x.name).join()); }
     if (id === 'vault') { let on = false; s().stage.scene.traverse((o) => { if (o.name === 'Vault-beams') on = true; }); check('its light beams stand in the picture', on); }
     const f = s().frames; check('drawn frame after frame, the loading dots gone', await until(() => s().frames > f + 5, 20000) && el('load').hidden);
   }

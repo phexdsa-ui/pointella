@@ -46,7 +46,7 @@ const BEAST_LODS = [20000, 6000, 1500];   // a beast bends: enough corners along
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
   const [, whole, level] = id.match(/^(.+)-(\d)$/) ?? [], leave = BUILDS[whole]?.levels?.[level], home = leave ? whole : id;   // one level of a building: some of its parts, the picture of all
-  const S = SHIPS[home] ?? BUILDS[home] ?? BEASTS[home], tall = !SHIPS[home], beast = Object.hasOwn(BEASTS, id), LODS = S?.map ? MAP_LODS : beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
+  const S = SHIPS[home] ?? BUILDS[home] ?? BEASTS[home], tall = !SHIPS[home], beast = Object.hasOwn(BEASTS, id), own = tall && !!S?.map, LODS = own ? MAP_LODS : beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
   const d = await io.read(join(REPO, beast ? 'src/beasts/models' : tall ? 'src/builds/models' : 'src/ships/models', home, S.map ?? S.model));
   await d.transform(dequantize(), flatten());
   if (leave) for (const n of d.getRoot().listNodes()) if (leave.some((x) => n.getName().startsWith(x))) n.dispose();
@@ -74,7 +74,7 @@ for (const id of IDS) {
   const attrs = new Float32Array(count * 5); for (let i = 0; i < count; i++) { attrs.set(nor.subarray(i * 3, i * 3 + 3), i * 5); attrs[i * 5 + 3] = U[i * 2]; attrs[i * 5 + 4] = U[i * 2 + 1]; }
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
-    let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, Math.min(n * 3, idx.length), (S.map ? [0, 0.03, 0.12] : Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
+    let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, Math.min(n * 3, idx.length), (own ? [0, 0.03, 0.12] : Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
     if (!i && HIGH && o.length > 18000 * 3) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, 14000 * 3, 0.03, ['Permissive', 'Prune']);
     else if (!i && (beast || !SMALL ? o.length > 40000 * 3 : tall && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast || !SMALL ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
     idx = o; lists.push(o); errs.push(e.toFixed(3));
@@ -95,7 +95,7 @@ for (const id of IDS) {
   for (const l of lists) for (const i of l) { buf.writeUInt16LE(map.get(i), at); at += 2; }
   writeFileSync(join(OUT, `${id}.bin`), buf);
   const skin = parts.find((p) => p.getMaterial()?.getName() !== 'engine-glow').getMaterial(), tex = skin.getBaseColorTexture();
-  if (beast || S.map) {
+  if (beast || own) {
     const px = Number(PX), raw = async (t) => (t ? sharp(Buffer.from(t.getImage())).removeAlpha().resize(px, px).raw().toBuffer() : null), [N3, MR, E] = await Promise.all([raw(skin.getNormalTexture()), raw(skin.getMetallicRoughnessTexture()), raw(skin.getEmissiveTexture())]);
     if (!N3 || !MR) throw new Error(`${id} has no relief: finish it with --maps`);
     const o = Buffer.alloc(px * px * (E ? 4 : 3)); for (let i = 0, j = 0; i < MR.length; i += 3, j += E ? 4 : 3) { o[j] = N3[i]; o[j + 1] = N3[i + 1]; o[j + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); if (E) o[j + 3] = 255 - Math.min(255, Math.max(E[i], E[i + 1], E[i + 2]) * (S.map ? 2 : 1)) / 2; }   // finish.mjs --ember: what shines by itself

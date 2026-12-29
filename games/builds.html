@@ -46,13 +46,13 @@ import { createVaultBeams } from '../src/story/vault-beams.js';
 import { createModelPage, teamKeys } from '../ui/model-page.js';
 
 const q = new URLSearchParams(location.search), TEAM = { value: new THREE.Color() }, DOTS = dotsMaterial(3.4, { team: TEAM });
-const state = window.__builds = { build: null, wanted: null, loading: false, team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, lines: 0, textured: false, frames: 0, spin: true, highlights: true, tour: false, error: null };
+const state = window.__builds = { build: null, wanted: null, loading: false, team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, lines: 0, textured: false, frames: 0, spin: true, highlights: true, tour: false, error: null, live: [] };
 const setTeam = teamKeys(document.getElementById('teams'), SHIP_TEAMS, (T) => { state.team = T.id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray(); });
 setTeam(state.team);
 const run = { value: 0 }, seen = new Set(), page = createModelPage({ state, kind: 'build', list: BUILDS, files: buildFiles, dots: DOTS,
   make: (a, id) => { if (mirror(a, around.get('room', () => new RoomEnvironment(), 0.02), 0.8)) seen.add(a.root); if (id === 'vault' && !state.vaultLights) { const plates = a.model.children[0]; state.vaultLights = runVaultLights(plates, run); state.vaultBeams = createVaultBeams(run); state.vaultBeams.open.value = 0.25; plates.add(state.vaultBeams.mesh); }
-    return teamShip(a, TEAM, DOTS, { paint: BUILDS[id].paint !== false }); }, // what its file calls metal mirrors a room
-  onFrame: (dt) => { run.value += dt * RUN.calm * 1.6; }, // the Vault's edge lights and beams
+    const one = teamShip(a, TEAM, DOTS, { paint: BUILDS[id].paint !== false }); state.live = []; one.root.traverse((o) => { if (/^(Swirl|Heart)-/.test(o.name) && id !== 'vault') state.live.push(o); }); return one; }, // what its file calls metal mirrors a room
+  onFrame: (dt) => { run.value += dt * RUN.calm * 1.6; for (const o of state.live) o.rotateY(dt * (o.name.startsWith('Swirl') ? 0.9 : 0.35)); }, // a portal's swirl, the network's plasma; // the Vault's edge lights and beams
   onBack: () => around.again([...seen]),
   onTour: () => setTeam(SHIP_TEAMS[(SHIP_TEAMS.findIndex((t) => t.id === state.team) + 1) % SHIP_TEAMS.length].id), // each in the next team's colour
 }), around = createSurroundings(state.stage);

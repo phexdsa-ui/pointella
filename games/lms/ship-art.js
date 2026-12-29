@@ -45,6 +45,7 @@ export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   //
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
 export const PLACES = Object.freeze(['aerie']);   // what stands in the galaxy and no team builds; each with a relief and lights of its own, like a beast
+export const LIT_BUILDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'network', 'dock', 'grid']);   // built by code (tools/blender/builds.py): a relief and lights of their own too
 const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS, ...PLACES, ...Object.keys(BEASTS)];
 const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length + PLACES.length, MOVES = Object.values(BEASTS), OWN = new Set(['portal', 'anchor', 'gateway', 'network', ...PLACES].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
 
@@ -89,7 +90,7 @@ const asked = () => { try { return new URLSearchParams(location.search).get('shi
 const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
 const pictureOf = (url) => steady(async () => { const p = new Image(); p.src = url; await p.decode(); return p; });
 async function load(id) {
-  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${pictureName(id)}.webp`)), Object.hasOwn(BEASTS, id) || PLACES.includes(id) || RIFT_PLACES.includes(id) ? pictureOf(file(`${pictureName(id)}-relief.webp`)) : null]);
+  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${pictureName(id)}.webp`)), Object.hasOwn(BEASTS, id) || PLACES.includes(id) || RIFT_PLACES.includes(id) || LIT_BUILDS.includes(id) ? pictureOf(file(`${pictureName(id)}-relief.webp`)) : null]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   return { ...readShip(await r.arrayBuffer()), picture, relief };
 }
@@ -179,6 +180,7 @@ void main() {
     vec3 T = (a * v.y - b * u.y) * s, B = (b * u.x - a * v.x) * s; float big = max(dot(T, T), dot(B, B));
     if (big > 0.0) { vec2 q = (m.rg * 2.0 - 1.0) * inversesqrt(big); n = normalize(n * 0.8 + T * q.x - B * q.y); }
   }
+  if (fine > 0.5) c = mix(c, team.rgb * max(c.g, 0.75), (1.0 - gain.z) * smoothstep(0.05, 0.14, min(c.g, c.b) - c.r));   // a teal or blue line of light on a building is its team's (violet and amber ones stay)
   float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0 + shine * 30.0) * (0.22 + shine * 0.6), side = 1.0 - max(0.0, n.z);
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
   vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, mix(team.rgb * 1.25, c * 1.5, gain.z), glow);
