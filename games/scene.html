@@ -123,7 +123,8 @@ import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
-import { dotsMaterial, dropShip, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
+import { BUILDS, buildFiles } from '../src/builds/builds.js';
+import { dotsMaterial, dropShip, loadModel, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
 import { createBattle } from '../src/ships/battle.js';
@@ -269,6 +270,9 @@ const FLEET = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'da
 const CORE = { z: 72, R: 11, k: 0.62, approach: 6, turn: 2.4, tough: 16 }; // vault depth and size, ship scale, seconds to come in and to turn, its toughness in ships' worth
 const TEAM_DOTS = dotsMaterial(4, { team: { value: new THREE.Color() } }); // the base of the team highlights (uTime, uScale shared)
 let vault = null;
+async function dressVault(v) { // its textured model when it has come; until then, and if it does not, its dots
+  try { const m = await loadModel(BUILDS.vault, { model: buildFiles('vault').light, lines: buildFiles('vault').lines }, DOTS); mirror(m, around('room')); v.wear(m.model.children[0]); } catch (e) { console.warn('vault:', e?.message ?? e); }
+}
 const look = new THREE.Object3D();
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 function slotOf(fl) { // its place in its side's formation, round the vault: ward nearest, lances beside it, darts out wide; in front of it, so turning on it is a real turn
@@ -302,7 +306,7 @@ function placeCore(fl, t, P = CORE_TIMES) {
 function startCore() {
   const S = state.scene; stopBattles();
   bossRoot.position.copy(bossPlace(CORE.z)); bossRoot.visible = true; bossPlane.visible = false;
-  if (!vault) { vault = createVault({ radius: CORE.R }); bossRoot.add(vault.root); }
+  if (!vault) { vault = createVault({ radius: CORE.R }); bossRoot.add(vault.root); state.vault = vault; dressVault(vault); }
   const story = S.mode === 'story';
   vault.root.visible = !story; vault.root.scale.setScalar(1); Object.assign(boss, { hp: 1, down: 0 }); // a story's vault appears later
   const T = S.teams.map((id) => SHIP_TEAMS.find((t) => t.id === id) ?? SHIP_TEAMS[0]);
