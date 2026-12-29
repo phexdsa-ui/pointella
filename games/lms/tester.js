@@ -139,8 +139,8 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
       g, me, sys: net?.sys ?? null, sysName, errors: win.__pageErrors ?? [], screen: `${win.innerWidth}x${win.innerHeight} @${win.devicePixelRatio || 1} · ${nav.userAgent}` });
   };
   async function copy(t) {
-    try { if (nav.share) { await nav.share({ title: txt('Last Man Standing tester report'), text: t }); return 'shared'; } } catch { /* closed or refused: copy instead */ }
-    try { await nav.clipboard.writeText(t); return 'copied'; } catch { return ''; }
+    try { if (nav.share) { await nav.share({ title: txt('Last Man Standing tester report'), text: t }); return txt('shared'); } } catch { /* closed or refused: copy instead */ }
+    try { await nav.clipboard.writeText(t); return txt('copied'); } catch { return ''; }
   }
   // Send: online to the server (and copied, to keep), offline shared or copied
   $('tsSend').addEventListener('click', async () => {

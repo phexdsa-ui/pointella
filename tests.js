@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-languages.html', title: 'Languages', group: 'lms', limit: 120000, about: 'The game in German, French, Polish, Russian, Korean and Vietnamese: the key that picks one, its own letters, nothing left in English, and every word fits its button.' },
   { file: 'tests/test-map-fingers.html', title: 'Fingers over a map', group: 'resources', about: 'What fingers and a mouse mean over a 3D map (src/engine/map-fingers.js), shared by the 3D fights and the studio: tap, double tap, move, glide, zoom, turn, tilt.' },
   { file: 'tests/test-text.html', title: 'Words, times and numbers', group: 'lms', about: 'The text table of the game (ui/text.js, docs/lms/languages.md): gaps, plural forms, a text without a translation, clocks, waiting times and short numbers, in English and in Polish.' },
   { file: 'tests/test-rng.html', title: 'Seeded random and graphics programs', group: 'resources', about: 'The numbers every seeded galaxy, match and scene is made with stay the same; a wrong shader is named, lost graphics memory is no error.' },

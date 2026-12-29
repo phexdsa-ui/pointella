@@ -9,8 +9,8 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/factions/*.webp", "games/playfield.js", "test-errors.js",
-                "ui/brand.js", "ui/icons.js", "ui/text.js", "ui/window.js", "ui/fullscreen.js", "ui/ring.js", "ui/desk.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf",
+        include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/lang/*.js", "games/lms/lang/*.css", "games/lms/factions/*.webp", "games/playfield.js", "test-errors.js",
+                "ui/brand.js", "ui/icons.js", "ui/text.js", "ui/window.js", "ui/fullscreen.js", "ui/ring.js", "ui/desk.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf", "media/fonts/*.woff2",
                 "src/promo/clock.js") // the promo player's clock (docs/promo.md): does nothing without ?clock
         // the update bubble, shared with the dice apps and Pointella's floater
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css", "ui/fresh.js")

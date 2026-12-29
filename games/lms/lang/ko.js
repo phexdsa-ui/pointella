@@ -1444,13 +1444,13 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Not for that": "거기엔 안 맞아요",
 "Not yours yet": "아직 내 것이 아니에요",
 "Breaker": "파괴",
-"Ask help": "도움 요청",
+"Ask help": "도움",
 "Map": "지도",
 "Inside": "안",
 "Outside": "밖",
-"Last ask": "마지막 요청",
+"Last ask": "요청",
 "Built": "지은 것",
-"Full": "전체",
+"Full": "전체 화면",
 "Menu": "메뉴",
 "All": "전체",
 "Photo": "사진",
@@ -2140,5 +2140,7 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "This page came from an old copy (build {a}); build {b} is out. Tap to load it.": "이 페이지는 오래된 사본(빌드 {a})이에요. 빌드 {b}이(가) 나왔어요. 눌러서 불러오세요.",
 "Leave fullscreen": "전체 화면 나가기",
 "joins a battle {a} from the Aerie: come along": "에어리에서 전투 참가: {a}. 함께 가요",
-"joins Rift Breach {a} from the Aerie: come along": "에어리에서 균열 돌파 참가: {a}. 함께 가요"
+"joins Rift Breach {a} from the Aerie: come along": "에어리에서 균열 돌파 참가: {a}. 함께 가요",
+"copied": "복사됨",
+"shared": "공유됨"
 } };

@@ -11,12 +11,12 @@
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
 <script src="../src/promo/clock.js"></script>
-<script src="lms/lang/pick.js"></script>
 <!-- three.js only for the chill opening's live 3D (lms/opening-3d.js loads it when the scene plays); the app serves it from the APK -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/update-bubble.css">
 <link rel="stylesheet" href="lms/hud.css">
+<script src="lms/lang/pick.js"></script><!-- after the style sheets: a language's own letters go over the brand's fonts -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
     font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }

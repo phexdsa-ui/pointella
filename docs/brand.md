@@ -102,6 +102,8 @@ games, apps or brands: write "this game" or "the helper app" instead.
   tap. It is round like the dots. It replaces `system-ui`.
 - **Bungee** (`--font-display`) for game titles, scores, counters and small
   uppercase tags (`LEADERBOARD`, `SETUP`). Never for sentences.
+- Last Man Standing in Polish, Vietnamese, Russian and Korean puts other round fonts under these two names, for letters they do not
+  have ([lms/languages.md](lms/languages.md), "Letters"; my choice). Styles keep naming only these two.
 - Both are OFL, in `media/fonts/`. On Android, copy them to `res/font/`.
 
 | Style | Font | Size / line | Weight | Use |

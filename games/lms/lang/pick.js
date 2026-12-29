@@ -1,5 +1,5 @@
 // Which language the game speaks (docs/lms/languages.md): the player's own choice, else the phone's, else English. A plain script in the
-// page's head: the language's texts are there before any other file of the game runs. ?lang=de tries one without keeping it.
+// page's head, after its style sheets: the language's texts are there before any other file of the game runs. ?lang=de tries one without keeping it.
 // Test pages and our films stay in English unless they ask for one.
 (() => {
   const NAMES = { en: 'English', de: 'Deutsch', fr: 'Français', pl: 'Polski', ru: 'Русский', ko: '한국어', vi: 'Tiếng Việt' }, KEY = 'lms.language';
@@ -14,5 +14,7 @@
   document.documentElement.lang = id;
   if (id === 'en') return;
   const src = document.currentScript.src, at = src.indexOf('pick.js');
+  const letters = { pl: 'latin', vi: 'latin', ru: 'ru', ko: 'ko' }[id];   // the letters the brand's two fonts do not have
+  if (letters) document.write(`<link rel="stylesheet" href="${src.slice(0, at)}letters-${letters}.css${src.slice(at + 7)}">`);
   document.write(`<script src="${src.slice(0, at)}${id}.js${src.slice(at + 7)}"><\/script>`);   // with the build's ?v= of this file (docs/fresh-files.md)
 })();

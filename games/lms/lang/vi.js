@@ -958,7 +958,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Go to the Merc dock in your Aerie": "Tới bến lính đánh thuê ở Tổ Ưng",
 "Play time: it runs while you play, breaks too, not while you are away": "Giờ chơi: chạy khi bạn chơi, cả lúc nghỉ, không chạy khi bạn vắng",
 "The price, from your own bank": "Giá, từ ngân hàng của bạn",
-"Mercs": "Lính đánh thuê",
+"Mercs": "Lính thuê",
 "Dock": "Bến",
 "Rank": "Bậc",
 "Hours": "Số giờ",
@@ -1448,9 +1448,9 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Map": "Bản đồ",
 "Inside": "Bên trong",
 "Outside": "Bên ngoài",
-"Last ask": "Lời gọi cuối",
+"Last ask": "Lời gọi",
 "Built": "Đã xây",
-"Full": "Đầy",
+"Full": "Toàn màn",
 "Menu": "Menu",
 "All": "Tất cả",
 "Photo": "Ảnh",
@@ -2140,5 +2140,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "This page came from an old copy (build {a}); build {b} is out. Tap to load it.": "Trang này từ bản sao cũ (bản dựng {a}); đã có bản dựng {b}. Chạm để tải.",
 "Leave fullscreen": "Thoát toàn màn hình",
 "joins a battle {a} from the Aerie: come along": "tham gia trận chiến {a} từ Tổ Ưng: đi cùng nào",
-"joins Rift Breach {a} from the Aerie: come along": "tham gia Phá Khe Nứt {a} từ Tổ Ưng: đi cùng nào"
+"joins Rift Breach {a} from the Aerie: come along": "tham gia Phá Khe Nứt {a} từ Tổ Ưng: đi cùng nào",
+"copied": "đã được sao chép",
+"shared": "đã được chia sẻ"
 } };
