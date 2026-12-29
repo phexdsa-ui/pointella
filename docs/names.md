@@ -8,7 +8,7 @@ checks the user name". `tools/names.mjs` does, the same file in all four repos; 
 - **When**: before every commit (`.githooks/`), and on GitHub for every pull request and every push to `main` or `live` (workflow **Names**), for commits
   made where the hooks are off.
 - **The names are never in the repo**, because it is public. They come from, in this order:
-  1. the variable `POINTELLA_NAMES`, commas between the names (a cloud environment's setting; on GitHub the repo secret `NAME_CHECK`)
+  1. the variable `POINTELLA_NAMES`, commas between the names (a cloud environment's setting; on GitHub the repo secret `NAME_CHECK`, set in all four repos on 2026-12-29)
   2. the file `~/.config/pointella/names`, one a line.
 
   Without either it says so and checks only authors and home folders.
