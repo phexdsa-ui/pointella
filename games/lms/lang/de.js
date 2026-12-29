@@ -2085,6 +2085,8 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Relic": "Relikt",
 "Swing": "Schwung",
 "Walk": "Gehen",
+"Gunslinger": "Revolverheld",
+"Green test": "Grüner Test",
 "Punch": "Schlag",
 "Kick": "Tritt",
 "Moves": "Bewegungen",
