@@ -12,12 +12,14 @@ Phex closed the list with "think thats it for now. plenty other things I got pla
 
 When a feature is started it gets its own doc; its entry here then keeps Phex's words and links there.
 
-## Order of work (proposed)
+## Order of work
 
-**Proposed**, not confirmed by Phex. Each step builds on the one before.
+Confirmed by Phex on 2026-12-29: "order as above with the studio on parallel. but I would prefer an analysis for duplicates and things to
+move in the core first". So the features wait for that analysis. Each step builds on the one before.
 
 | Step | What | Features |
 | --- | --- | --- |
+| First | An analysis of the code: what is there twice, and what should move into the core ([engine.md](../engine.md)) | |
 | 0. Now | The next release, then a short round of trying it on the phone | |
 | 1. A good start | Languages first, because every later text then comes in all of them; repairing the mothership as the first guided steps | 1, 5 |
 | 2. Fighting together | Flags, your own formation flight, rally leaders. A mock-up comes first ("will need a mock for sure") | 3, 4, 2 |
@@ -183,7 +185,7 @@ there everything is active. With leaderboards and rewards"
 
 ## Open questions for Phex
 
-- Does the order of work fit?
+None right now.
 
 ## Later
 
