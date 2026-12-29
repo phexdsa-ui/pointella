@@ -31,6 +31,7 @@
     <div class="part" data-part="check">
       <div id="tries" class="discs"></div>
       <div id="found" class="tiles" role="group" aria-label="Where something goes through"></div>
+      <div class="vw-sliders" id="arms" role="group" aria-label="How far the arms hang off the body"><label><span>Left arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label><label><span>Right arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label></div>
       <div class="vw-sliders" style="grid-template-columns: minmax(0, 1fr)"><label><span>Moment</span><b id="when">0.0 s</b><input id="moment" type="range" min="0" max="1" step="0.01" value="0"></label></div>
     </div>
     <div class="part" data-part="menu"><div id="cast" class="tiles" role="group" aria-label="Characters"></div><div id="files" class="discs"></div></div>
@@ -52,10 +53,11 @@ import { GEAR, SLOTS, SLOT_TABS, slotsOf, canDress, gearFor, cleanOutfit, toggle
 import { FITS } from '../src/chars/gear/fits.js';
 import { characterFile, readCharacter, withCharacter } from '../src/chars/gear/character-file.js';
 import { write } from '../src/studio/file.js';
-import { LIMITS, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+import { LIMITS, tidyArms, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
 import { spread, pick } from '../src/chars/gear/clear.js';
 import { createCheck, titleOf, secsOf, MOVE_LIST, THROUGH } from '../src/chars/gear/check.js';
 import { createStage } from '../src/engine/stage.js';
+import { createGreen } from '../src/chars/green.js';
 import { createOrbit } from '../src/engine/orbit.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
@@ -136,7 +138,7 @@ function changed() {
   { const t = tidyFits(state.fits); store(KEEP, fitsText(t) === fitsText(FITS) ? null : t); }
 }
 const settled = () => { if (check) { check.rest(); state.settle = true; } }; // what already touches when nothing moves, after every change
-function setFits(all) { state.fits = copyOf(all); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
+function setFits(all) { state.fits = copyOf(all); showArms(); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
 const fileFit = () => FITS[state.who]?.[state.piece] ?? null, same = (a, b) => JSON.stringify(tidyFit(a)) === JSON.stringify(tidyFit(b));
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, touched = (id) => !!tidyFit(state.fits[state.who]?.[id]);
 function showKeys() {
@@ -173,7 +175,7 @@ async function show(who) {
   }
   c = made; c.actor = createActor(c); check = state.check = createCheck({ actor: c.actor, outfit: c.outfit }); state.outfit = c.outfit;
   c.outfit.clear.off = state.raw; settled(); state.ready = true; $('load').hidden = true;
-  for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
+  showArms(); for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
   const link = c.outfit.worn[q.get('piece')] && state.tab === 'build' && !state.opened; state.opened = true; choose(state.piece); fillGear(); if (link) hold(state.piece);
   if (state.kept) { state.kept = false; tip('Your changes from last time are here. Reset, in a piece\'s ring, takes it back.'); }
 }
@@ -258,12 +260,25 @@ function look(f) { // the worst moment of a move, standing still
 }
 function setMove(m, at = 0) { state.move = m; state.at = at; state.settle = true; $('moment').max = secsOf(m).toFixed(2); moment(); }
 function moment() { $('moment').value = state.at; $('when').textContent = `${state.at.toFixed(1)} s`; }
+// The arms' space (Phex: "a general model shoulder (arm) modifier technique designers use"): how far each arm hangs off the body, in every move
+const ARMS = [...$('arms').querySelectorAll('input')]; let armsWere = null;
+const armsNow = () => tidyArms(state.fits[state.who]?.arms) ?? [0, 0];
+function showArms() { const a = armsNow(); ARMS.forEach((i, k) => { i.value = a[k]; i.previousElementSibling.textContent = `${a[k]}°`; }); if (c?.actor) { c.actor.space = a; state.settle = true; } }
+ARMS.forEach((i, k) => {
+  i.oninput = () => { if (!state.ready) return showArms(); stopCheck(); armsWere ??= snap(); const a = armsNow(); a[k] = +i.value; const P = state.fits[state.who] ??= {}; if (tidyArms(a)) P.arms = tidyArms(a); else delete P.arms; showArms(); };
+  i.onchange = () => { if (!armsWere) return; const was = armsWere; armsWere = null; if (JSON.stringify(was.fits[state.who]?.arms) === JSON.stringify(state.fits[state.who]?.arms)) return; remember(was); changed(); tip(`${k ? 'Right' : 'Left'} arm ${armsNow()[k]}° off the body, in every move`); };
+});
 $('moment').oninput = () => { state.playing = false; showTries(); state.at = +$('moment').value; state.settle = true; moment(); };
 const TRY = {
   play: () => { if (!state.ready) return; stopCheck(); state.playing = !state.playing; showTries(); },
   raw: () => { state.raw = !state.raw; if (c) c.outfit.clear.off = state.raw; state.settle = true; stopCheck(); state.found = null; fillFound(); showTries(); tip(state.raw ? 'The moves as recorded, nothing is turned out of the way' : null); },
 };
-function showTries() { lit($('run'), !!state.checking); $('run').querySelector('span').textContent = state.checking ? 'Stop' : 'Check all'; lit($('play'), state.playing); lit($('raw'), state.raw); }
+// The green test (Phex: "worth adding that test to the character tool"): the body flat green, what is worn flat violet, and every move one after the other
+const nextMove = () => { setMove(MOVE_LIST[(MOVE_LIST.indexOf(state.move) + 1) % MOVE_LIST.length]); tip(titleOf(state.move)); };
+const green = createGreen(world); let greenOf = '';
+const showGreen = () => { const on = state.green && state.tab === 'check' && !!c && state.ready; if (!on) { if (green.on) green.off(); greenOf = ''; return; } const ids = Object.keys(c.outfit.worn), now = `${state.who} ${asked} ${ids}`; if (now === greenOf) return; greenOf = now; green.show([c.model], ids.flatMap((id) => c.outfit.partsOf(id))); };
+TRY.green = () => { if (!state.ready) return; stopCheck(); state.green = !state.green; state.playing = state.green; showTries(); tip(state.green ? 'Green inside the violet is the body coming through. Tap Play to stop at a move' : null); };
+function showTries() { lit($('green'), !!state.green); lit($('run'), !!state.checking); $('run').querySelector('span').textContent = state.checking ? 'Stop' : 'Check all'; lit($('play'), state.playing); lit($('raw'), state.raw); }
 function stopCheck() { state.stop = true; }
 TRY.run = async () => {
   if (state.checking) return stopCheck(); if (!state.ready) return;
@@ -272,7 +287,7 @@ TRY.run = async () => {
   state.checking = 0; state.checkMs = performance.now() - t0; showTries(); if (mine !== check) return;
   state.settle = true; state.found = found; fillFound(); if (found?.length) look(found[0]); tip(found ? worst() : null);
 };
-for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
+for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film'], ['green', 'Green test', 'greentest']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
 
 // ---- the dock
 const nextPose = () => { const all = Object.keys(POSES); state.pose = all[(all.indexOf(state.pose) + 1) % all.length]; focus = null; showBar(); };
@@ -326,7 +341,7 @@ function draw(now) {
   if (!c || !state.ready) { engine.three.clear(); $('spot').hidden = true; marks.clearRect(0, 0, engine.width, engine.height); return; }
   if (pics.waiting && !state.checking && !state.playing && !drag) pics.next();
   if (!state.checking) {
-    if (state.tab === 'check') { if (state.playing) { state.at += dt; if (state.at >= secsOf(state.move)) state.at = 0; moment(); } check.pose(state.move, state.at, { settle: state.settle }); state.settle = false; }
+    if (state.tab === 'check') { if (state.playing) { state.at += dt; if (state.at >= secsOf(state.move)) { state.at = 0; if (state.green) nextMove(); } moment(); } check.pose(state.move, state.at, { settle: state.settle }); state.settle = false; }
     else { const [, m, t] = POSES[state.pose]; if (m) check.pose(m, t); else { c.actor.home(); if (c.outfit.grips) c.actor.grip('R'); c.outfit.tick(t); } }
   }
   c.update();
@@ -335,7 +350,7 @@ function draw(now) {
   const k = drag || tools.held ? 0 : 1 - Math.exp(-gap * 9); eye.p.lerp(focus.p, k); for (const d of ['tall', 'wide']) eye[d] += (focus[d] - eye[d]) * k;
   orbit.place(cam, Math.max(eye.tall * Math.min(1, cam.aspect), eye.wide / Math.max(1, cam.aspect)), { room: 1.1 }); cam.position.add(eye.p); cam.updateMatrixWorld();
   const scale = engine.height * engine.pixels / (2 * Math.tan(cam.fov * Math.PI / 360)); c.outfit.scale(scale); c.highlights.material.uniforms.uScale.value = scale; // the dots' size in world units
-  engine.draw(); state.frames++;
+  showGreen(); engine.draw(); state.frames++;
   if (state.tab === 'plan') layCards(); drawMarks(); if (tools.shown) { const p = midOf(state.piece).reduce((a, b) => (b.far < a.far ? b : a)); tools.draw(now, p, { w: engine.width, h: engine.height, away: !!drag?.moved || (orbit.held && !tapped) }); }
   let through = null; if (state.tab === 'check' && !state.checking && !state.playing) through = check.depths().filter((d) => d.deep > THROUGH).sort((a, b) => b.deep - a.deep)[0] ?? null; dotAt($('spot'), through?.spot); state.through = through;
 }
@@ -343,7 +358,7 @@ function draw(now) {
 state.where = () => { const o = c.outfit.partsOf(state.piece)[0], r = canvas.getBoundingClientRect(), [x, y] = toScreen(v.copy(pointsOf(o)[0]).applyMatrix4(o.matrixWorld)); return { x: r.left + x, y: r.top + y }; };
 state.fileText = text;
 
-state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
+state.setMove = setMove; Object.defineProperty(state, 'actor', { get: () => c?.actor }); state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
 
 dressKeys(document); setMove('block'); setTab(state.tab);
 engine.start();

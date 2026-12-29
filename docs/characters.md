@@ -342,6 +342,104 @@ fight each other?" A move is made once and plays on every rigged character. `src
   point. Without it a punch pulled a long shred out of the hip.
 - A new move: a line in `bake.mjs`, bake, and an entry in `SHOWS` if it gets a key.
 
+### Smooth moves
+
+Phex: "absolute smooth and realistic movements" (2026-12-29; the first step of the trial with Vesper, [gaps.md](gaps.md)).
+
+- **Between recorded poses** a bone goes along a curve, not a straight line (`poseAt`, `play.js`). A recording has 30 poses a second, a
+  phone shows 60 or 120.
+- **Where a move goes round** some recordings jumped in their last pose (Walk's hips by 5 cm). `closed` spreads what is missing over
+  the last 8 poses.
+- **Another move does not cut in**: on the Characters page the body goes on with the swing it had and that dies away in about 0.4 s
+  (`createFlow`, `src/chars/moves/flow.js`). Idle, Look around and Swing are turns on top of the living `idle` move (a choice), so a
+  character stands a little turned and relaxed there; measure gear with `actor.home()`.
+- **A foot that stands stays on its spot** until it is lifted, the knee follows (`flow.js`). A move shown on the spot carries `gone`, how far
+  it would have walked, so the foot stands on that moving ground. Jog, the hurt walk and a few others still slide: their recorded way does not
+  fit the speed of their feet.
+- **Wrists and upper arms** turn along their length with two more bones each (`src/chars/twist.js`; `twist: true` in `rigged.js`), so a glove
+  keeps its thickness. Only Vesper has it: hard arm guards like Nova's would wind up like cloth.
+
+Brawl, the fights and the scenes have the curves and the closed rounds; the rest is on the Characters page only. Checks: `tests/test-flow.html`.
+
+### What swings
+
+Vesper's long coat and ponytail (the trial of 2026-12-29, Phex picked "The whole trial with Vesper"). The key **Long coat** on the Characters page,
+or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/chars/cast/rigged.js`: its own body, skeleton and worn pieces, in
+`models/<id>/<look>/`; the first look stays as it is, and gear is not offered with the coat (it is measured on the body without it).
+
+- **Its own pieces.** A coat, hair or strap that is one mesh with the body can't move. Body, coat and hair are three models.
+- **`tools/model-kit/dress.mjs`** puts them on: `node tools/model-kit/dress.mjs dress.json` (the settings are beside the models, about a minute). It takes the
+  lining away, closes holes, pushes the coat out of the body, and makes rows of swinging points from the waist down.
+- **`src/chars/swing.js`** moves those points (threads with a fixed length, held together like cloth, kept out of legs and trunk; about 1 ms a frame for
+  the coat on a computer without a graphics card, not measured on a phone). Every point is a bone, so the graphics chip bends the cloth.
+- **`src/chars/backstop.js`** is a stop behind the cloth (Phex: "top engines must have some serious cloth movement routine which avoids such colissions
+  in the first place"). At rest each fitted point of the coat takes the spot of skin beneath it; in every pose the graphics chip compares the two and pushes
+  a point that has sunk in back out. What hangs free only keeps out of the legs' round bars there, at every point and not only at the swinging lines: a skin stop
+  on it tore the hem to rags. The numbers in `STOP` are choices, set with the green test and by eye. A material that draws the cloth otherwise asks
+  `mesh.userData.stop.into(material)` for it.
+- **`src/chars/arm-room.js`** keeps her arms out of the coat (Phex: "her arms swing through the coat"). The moves are recorded without one, so her hands
+  sank into its wide hips, even in Idle. It knows how wide the coat is at every height, adds how far the swinging cloth is out right now, and turns an arm out
+  at the shoulder by just what is missing (`ROOM`). An arm before or behind her is left alone. The green test did not see this: it left her hands out and
+  never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
+  47 177 pixels before, about 7 000 after (with the slimmer coat). Left: hip hop, a few kicks and falls.
+  How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
+- **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
+
+What went wrong, and what mends it:
+
+| Seen | Cause | Mended by |
+|---|---|---|
+| Her chest comes through when an arm goes up | the automatic rig ties the side of the bust to the upper arm | `armpit`: further from the arm's bone than the arm is thick, a point follows the spine |
+| Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
+| Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
+| The body in spikes under the coat | it was drawn in before it was tied to the bones | the depth is kept beside it (`_TUCK`), the page draws it in after the tying |
+| A bustle at hips and back (Phex: "shouldnt the coat simply be less bulky especially at her backside?") | the generated coat stands off the hips, and the round bars for her thighs were thicker than her legs | `slim` takes it in from the waist down; the bars have her legs' real width (`BODY` in `worn.js`) |
+| Jagged patches in smooth leather | a few big triangles between far bones | long edges are split |
+
+#### The green test
+
+Phex: "model rendered without any lightning or shadows in one bright color. run with the clothes through the test animations". The body in flat green, what is
+worn in flat violet, its inside dark blue: green inside the violet is the body coming through, or a hole. The key **Green test** is on the Characters page and in
+the [Character designer](designer.md) under Check; it plays every move, one after the other, and a tap on a move (in the designer: Play) stays there.
+`src/chars/green.js` draws it; `tests/bleed.js` counts the pixels, and `tests/test-green.html` fails when they get many.
+
+Over all 97 moves the coat's faults went down by four fifths from the first round to the fifth, the one with the stop (average pixels a move, two views). A coat that is not drawn counts as no fault: look that there is cloth. Left: the hip in deep
+crouches, rolls and moves on the floor. The coat's top row gives way to a thigh that comes up (`giveWay` in `swing.js`), and hip and thigh are drawn in under it (`low`).
+
+Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.
+
+**Blue patches in the folds** (Phex: "and can we fix that section?"): where a raised arm folds the coat, the bones turn its smooth normals away from
+the eye, and those catch the blue rim light at full strength. `lined()` in `worn.js` leans such normals back to the eye and weakens the rim light on the coat (it
+throws no shadow, so it shone into every fold), most on the inside. `tests/test-green.html` counts the blue pixels.
+
+#### Gunslinger
+
+Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips throws the coat back
+behind the holster (Phex: "she got to move the coat back with a swing of her hips"; `sweep` in `swing.js`: it flies out, up and back over the holster by its own weight), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
+on the trigger finger, back into the holster, a second swing of her hips that throws the coat closed, over and over. From the throw to that second swing the coat's
+right half keeps one shape (Phex: "let it stay there till end of the scene and then move it back with another hip move"), all of it behind her (Phex, with a line
+drawn from her belt over the gun to her hip: "it needs to go to the full backside and fold. the yellow line as top", then "it got to go a hand wide higher"). `src/chars/gun/coat-back.js` works it out:
+every row of points runs along that line (`LINE`) round her hip to the back and hangs down there in folds (`FOLD`). Her hips stay turned out meanwhile (a choice),
+and the gun still aims straight ahead. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
+moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
+turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
+the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
+`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. The shot has no sound. Open: the spin over the open palm, walking with the holster.
+
+#### The arms' space
+
+Phex: "a general model shoulder (arm) modifier technique designers use". How many degrees further off the body a character's arms hang, left and right, in every
+move: two sliders in the [Character designer](designer.md) under Check, kept as `arms` in `src/chars/gear/fits.js` and laid on by `createActor` (`play.js`, `space`).
+A hanging arm turns by all of it, a level one by half, a raised one not at all. It is the fixed setting for wide bodies and gear; `arm-room.js` is the one that
+looks where the coat is and turns no further than it must.
+
+### The studio
+
+The light on the Characters page for the textured look (`src/chars/studio.js`): soft lamps that leather and metal mirror, and one warm lamp that
+throws shadows, so an arm darkens the coat behind it. The skeleton's plain mesh throws the shadow, since it has far fewer triangles than the textured
+one. It costs 18 MB of graphics memory; a phone that is too slow and already draws fewer pixels goes without the shadow. How strong the lamps are is a
+choice made while building.
+
 ### More moves
 
 90 moves from Hyper3D Rodin (2026-12-23) play on every character that is not `stiff`: standing and
@@ -463,6 +561,8 @@ so no hairline opens beside the mouth, and the paint is read inside each triangl
 an eye the skin over it is drawn down to the lower lid and the eye pressed flat behind the line; wide,
 narrow and the look to the side bend the same patch. Each eye's corners and lids are marks (`eyes`),
 from the face lines for the dots and measured for the textured models.
+`lidSkin` in the marks (the Face tool: Skin over the eye) says how much of the skin over an eye comes down with it; low brows need less, or a shut eye pulls them
+along (Vesper's second head, 0.5).
 
 **Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its
 own (`splitFace`), a small part of the body's points, on the same skeleton.

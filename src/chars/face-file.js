@@ -10,7 +10,7 @@ import { open, wrap } from '../studio/file.js';
 
 const num = (x) => Number.isFinite(x) && Math.abs(x) < 10, pts = (a, n) => (Array.isArray(a) && a.length && a.every((p) => Array.isArray(p) && p.length === n && p.every(num)) ? a.map((p) => p.slice()) : null);
 const only = (o, keys) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => keys.includes(k) && num(v)));
-const MARKS = ['seam', 'corner', 'cx', 'chin', 'eye', 'brow', 'jawWidth', 'depth', 'chinFade'];
+const MARKS = ['seam', 'corner', 'cx', 'chin', 'eye', 'brow', 'jawWidth', 'depth', 'chinFade', 'lidSkin'];
 export function cleanTune(x) { // only what the face rig knows; null when there are no points in it
   if (!x || typeof x.marks !== 'object' || !x.marks) return null; const read = { seamLine: (v) => { const L = pts(v, 2); return L?.length > 1 ? L : null; }, eyes: (v) => { const E = pts(v, 6); return E?.length < 3 ? E : null; } };
   const marks = Object.fromEntries(Object.entries(x.marks).map(([k, v]) => [k, read[k] ? read[k](v) : MARKS.includes(k) && num(v) ? v : null]).filter(([, v]) => v !== null)); // in the file's order

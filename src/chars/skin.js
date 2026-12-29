@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { steady } from '../res/steady.js';
 import { inOne } from '../engine/slice.js';
+import { turnTwist } from './twist.js';
 
 // The four views (front, left, back, right .jpg in dir), each with the box of
 // its figure (pixels darker than near-white). Tripo's "left" faces screen-right.
@@ -136,7 +137,7 @@ export function poseBones(rest, turns) {
 const B = new THREE.Matrix4(), T = new THREE.Matrix4();
 let boneW = new Float32Array(0);
 export function skinDots(mesh, bound, pos, dir) {
-  mesh.skeleton.update();
+  turnTwist(mesh); mesh.skeleton.update();
   const bm = mesh.skeleton.boneMatrices, nb = bm.length / 16;
   if (boneW.length < bm.length) boneW = new Float32Array(bm.length);
   for (let i = 0; i < nb; i++) { B.fromArray(bm, i * 16); T.copy(mesh.matrixWorld).multiply(mesh.bindMatrixInverse).multiply(B).multiply(mesh.bindMatrix); boneW.set(T.elements, i * 16); }
