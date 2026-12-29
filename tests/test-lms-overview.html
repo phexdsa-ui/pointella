@@ -66,7 +66,8 @@ try {
 
   section('its keys');
   await tap(keyOf('Fleet 2')); await settle(); check('Speed: that fleet is faster, the panel stays, the key says Go now', me.fleets[1].boostUntil > g.T && !(me.fleets[3].boostUntil > g.T) && ov.isOpen && keyOf('Fleet 2').textContent === 'Go', keyOf('Fleet 2')?.textContent);
-  await tap(keyOf('Fleet 2')); await wait(60); check('Go: looks at it and closes', !ov.isOpen && $('overview').hidden && Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 60);
+  await tap(keyOf('Fleet 2')); const away = Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y); await wait(60);   // at the tap: the fleet flies on
+  check('Go: looks at it and closes', !ov.isOpen && $('overview').hidden && away < 60, `${away | 0} away`);
   await openIt(); await tap(keyOf('at home')); await wait(100); check('Send: the fleets at home are picked, the panel closes', !ov.isOpen && L.view.selected.size === 3 && L.view.selected.has(me.fleets[0].id) && !L.view.selected.has(me.fleets[1].id)); L.view.selected.clear();
   me.ore = 900; me.ice = 500; { let r; for (let a = 0; a < 6.2 && !r?.ok; a += 0.4) r = g.build(L.ME, 'turret', me.x + 700 * Math.cos(a), me.y + 700 * Math.sin(a)); await openIt(); const s = g.structs.find((x) => x.owner === L.ME && !x.built); check('a site: its row under Building', !!r?.ok && !!s && !!row('Turret'), JSON.stringify(r)); if (s && row('Turret')) { await tap(keyOf('Turret')); await wait(60); check('…Go looks at it', Math.hypot(L.view.cam.x - s.x, L.view.cam.y - s.y) < 60 && !ov.isOpen); } }
 

@@ -42,19 +42,23 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
 | Top left | you | your frame, Menu, ⛶ |
 | Top right | looking round | the minimap, Map (in Chill), Last ask (in a battle) |
 | Lower left, over the chat | what you **do** (`#skills`) | Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; on the galaxy map its own keys |
-| Right edge | your fleets (`#side`, `#orders`) | the fleets, at their head All, Home, Speed. Phex: "the fleets stay as they are" |
-| Bottom right | where you **go** (`#cams`, `#corner`) | the row of places: Inside, Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station, in a battle Map and Station |
+| Right edge | your fleets (`#side`, `#orders`) | the fleets, over or beside them All, Home, Speed. Phex: "the fleets stay as they are" |
+| Bottom right | where you **go** (`#cams`, `#corner`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
 | Lowest | talking | the chat line |
 
 - **Upright** there is one lane only, the row of places right over the chat; the corner stands up the right edge under the fleets
   (Phex: "so there is no 2nd deep lane mid screen"). A short phone has no room for that: there Galaxy and Station stand side by side over the row (choice).
+- **Upright** All, Home and Speed stand right beneath the minimap and the fleets in the middle between them and the corner (Phex: "red section should
+  stick at the top beneath the minimap. yellow section should be centered between the top and bottom buttons").
+- **Station is Inside** while your mothership is in the middle of the screen (Phex: "the inside could be simply a toggle when the mothership is focused
+  and centered"): a tap on Station flies there, the same key then opens the rooms ([inside.md](inside.md)). 36 px off the middle turn it on, 72 px off;
+  far zoomed out it stays Station, and a double tap does not go in (choice). Only in Chill.
 - **On its side and on a computer** the row and the corner are one line, left of the fleets where they reach down to it. On a phone on its side
   what you do lies in rows and the orders stand left of the fleets.
 - **The strip** at the row's outer end folds the places away and back (Phex: "make it seriously thin"): 12 px, a finger's room beside
   it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
   screen the row folds by itself while you build, the ring needs the room (choice).
 - A single place needs no row and no strip: in a battle online Mail stands alone (choice).
-- With the chat's second line a short phone moves the fleets up by a few pixels, off the corner (choice).
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
 

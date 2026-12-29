@@ -5,7 +5,7 @@
 <title>Last Man Standing: inside your mothership</title>
 <!--
   The rooms of your mothership in the game (docs/lms/inside.md; games/lms/inside-door.js, games/interior-designer.html?in=lms),
-  with touches: the disc Inside on the left opens them over the running game; a room, a thing put in, the crew aboard; back to
+  with touches: the key Inside in the corner opens them over the running game; a room, a thing put in, the crew aboard; back to
   the game, which went on; what was put in is still there, and the designer's own interiors are left alone; the keys of the
   first row beside each other on small screens. How two 3D pages at once run on a phone is for a phone to show.
 -->
@@ -47,7 +47,7 @@ try {
   }
   frame.style.width = ''; frame.style.height = ''; await wait(500);
   const box = (id) => $(id).getBoundingClientRect(), disc = box('#cam-inside'), home = box('#cam-home');
-  check('at the bottom, the first of the places, near Station, with its word (Phex: "it belongs to the the bottom or the left side panel")', disc.width >= 36 && $('#cams').firstElementChild.id === 'cam-inside' && disc.top > win.innerHeight * 0.7 && /Inside/.test($('#cam-inside').textContent), JSON.stringify([home, disc]));
+  check('in the corner at the bottom, in Station\'s place while your mothership is centred, with its word (Phex: "it belongs to the the bottom", "simply a toggle")', disc.width >= 36 && !home.width && $('#cam-inside').parentElement.id === 'corner' && disc.top > win.innerHeight * 0.7 && /Inside/.test($('#cam-inside').textContent), JSON.stringify([home, disc]));
   check('no tap on your frame first: it is not among your own discs', $('#meWin').hidden && !/Inside/.test($('#meRing').textContent));
   check('nothing of the rooms is loaded before the tap', !L.insideDoor.isOpen && !$('#inside'));
   await goIn(); check('a tap opens the rooms over the whole game', L.insideDoor.isOpen && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
