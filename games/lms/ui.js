@@ -733,7 +733,7 @@ function updateTop() {
   const p = g.P(ME);
   if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
   if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
-  gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
+  gauges.set('ships', Math.floor(p.reserve), null, 1 - (p.nextShips - g.T) / RULES.replenishS);
   gauges.check(); placesShow(); insideShow(); hud.check();
 }
 
@@ -1859,7 +1859,7 @@ function showEnd() {
   $('endTitle').textContent = o.winner === mine ? 'YOU WIN' : 'GAME OVER';
   // Rift Breach: how it ended and the anchors each team held (choice)
   const RIFT_WHY = { hq: 'took the HQ', time: 'more anchors at the end', held: 'held anchors longer' };
-  const line = (r) => (g.rift ? `${r.anchors} anchors${r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : ''}` : `${r.points} points${r.alive ? '' : ' · down'}`);
+  const line = (r) => (g.rift ? `${r.anchors} anchors${r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : ''}` : `${Math.floor(r.points)} points${r.alive ? '' : ' · down'}`);
   $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${line(r)}</span></div></div>`).join('');
   $('end').hidden = false;
 }

@@ -203,7 +203,7 @@ export function createRift(g, m, ctx) {
   // damage d (in ship health) to fleet f: whole ships go; empty, it goes home
   const hurt = (f, d) => {
     f.dmg += d;
-    const hp = TYPES[f.type].hp;
+    const hp = TYPES[f.type].hp / g.size[f.type];
     let n = 0;
     while (f.dmg >= hp && f.ships > 0) { f.dmg -= hp; f.ships--; n++; }
     if (f.ships <= 0 && f.state !== 'home') { f.ships = 0; f.battle = null; f.state = 'move'; f.order = { kind: 'home' }; f.path = null; f.dmg = 0; }
@@ -211,7 +211,7 @@ export function createRift(g, m, ctx) {
   };
   const shoot = (s, x, y, foes, dps, dt, kind) => {
     if (!foes.length) return;
-    const t = foes.reduce((a, c) => (c.ships > a.ships ? c : a));
+    const t = foes.reduce((a, c) => (g.worth(c) > g.worth(a) ? c : a));
     const n = hurt(t, dps * dt);
     if (g.T - s.shotAt >= 1) { s.shotAt = g.T; ev({ type: 'riftShot', kind, x, y, tx: t.x, ty: t.y, fid: t.id, team: g.P(t.owner).team, n }); }
   };
@@ -255,7 +255,8 @@ export function createRift(g, m, ctx) {
       // level 3: your fleets in its ring mend, and the team gets ships
       if (lv >= 3) {
         s.mend += dt;
-        if (s.mend >= RIFT.mendS) { s.mend -= RIFT.mendS; for (const f of fl[s.own]) if (!f.battle && f.ships < RULES.cap) f.ships++; }
+        if (s.mend >= RIFT.mendS) { s.mend -= RIFT.mendS; for (const f of fl[s.own]) if (!f.battle && f.ships < g.capOf(f.type)) {   // a Lance's worth each time: two Darts, a Ward every other time
+          f.mend = (f.mend ?? 0) + g.size[f.type]; const n = Math.min(Math.floor(f.mend), g.capOf(f.type) - f.ships); f.ships += n; f.mend %= 1; } }
         st.yard[s.own] += RIFT.yardPerMin / 60 * dt;
       }
     }

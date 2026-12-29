@@ -17,7 +17,7 @@ export const XP = Object.freeze({
   cost: 0.2,         // built or raised: this much of what it cost
   repaired: 150,     // an ancient ruin
   monster: 120, warden: 400, pirate: 5,
-  kill: 1, mothership: 60,   // the battle zones and the core: a ship, a mothership
+  kill: 1, mothership: 60,   // the battle zones and the core: a Lance (two Darts, half a Ward), a mothership
   found: 60,         // a system your team did not know (the server says it: g.earn)
 });
 
@@ -30,7 +30,7 @@ export function xpOf(e) {
     case 'repaired': return [[e.pid, XP.repaired]];
     case 'monsterDown': return (e.who ?? []).map((pid) => [pid, e.warden ? XP.warden : XP.monster]);   // everyone who fought it
     case 'pirateDown': return [[e.pid, XP.pirate]];
-    case 'kill': return [[e.pid, Math.round(e.ships * XP.kill)]];
+    case 'kill': return [[e.pid, (e.worth ?? e.ships) * XP.kill]];
     case 'msDown': return [[e.by, XP.mothership]];
     default: return [];
   }
@@ -38,5 +38,5 @@ export function xpOf(e) {
 export function levelAt(xp) { let n = 1; while (n < MAX_LEVEL && xp >= NEED[n + 1]) n++; return n; }
 export function levelNews(xp = 0) {
   const level = levelAt(xp), from = NEED[level], next = level < MAX_LEVEL ? NEED[level + 1] : null;
-  return { level, xp, from, next, k: next === null ? 1 : (xp - from) / (next - from) };
+  return { level, xp: Math.floor(xp), from, next, k: next === null ? 1 : (xp - from) / (next - from) };
 }

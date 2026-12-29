@@ -39,7 +39,7 @@ export function createSectorBoard(gal) {
   function slab(cx, p, v, a, grid, close) {
     const px = 1 / v.k, ink = inkOf(cx, p), line = (path, w, alpha) => { cx.lineWidth = w * px; cx.globalAlpha = alpha * a; cx.stroke(path); }; cx.strokeStyle = cx.fillStyle = ink;
     cx.globalAlpha = 0.13 * a; cx.fill(p.edge, 'evenodd'); cx.globalAlpha = (close ? 0.3 : 0.26) * a * Math.max(0, Math.min(1, (9 - v.z) / 4)); if (cx.globalAlpha > 0.01) cx.fill(p.dots);
-    if (grid) { if (close) { cx.lineCap = 'round'; cx.setLineDash([0, 4.6 * px]); line(p.fine, 1.7, 0.75); cx.setLineDash([]); cx.lineCap = 'butt'; } else line(p.fine, 0.9, 0.5); }
+    if (grid) { if (close) { cx.lineCap = 'round'; cx.setLineDash([0, 4.6 * px]); line(p.fine, 2, 0.95); cx.setLineDash([]); cx.lineCap = 'butt'; } else line(p.fine, 1, 0.8); }
     line(p.edge, 8, 0.1); line(p.edge, 4.5, 0.2); line(p.edge, 1.7, 0.95);
   }
   // which letters stand where on the screen, and how large

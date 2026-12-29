@@ -42,7 +42,7 @@ has not confirmed it).
   holds an amount and fills again at its own pace (ore 400 at 2/s, ice 300
   at 1.5/s, gas 250 at 1/s, energy 300 at 3/s; **choice**).
 - **Mining**: tap a deposit with fleets selected ("off to mine"). The fleet
-  circles it and fills its hold (a ship carries Dart 2, Lance 3, Ward 5 and
+  circles it and fills its hold (by a Lance's place in the fleet, so 40 Darts carry 40, 20 Lances 60, 10 Wards 100: 2, 3 and 5 a place; it
   gathers 0.25 a second; **choice**), then flies home by itself.
 - **Sent to mine with a load** (Phex: "when sending to mine, dont fly there with fully loaded fleets"):
   a fleet with a full hold, or with a load of another kind, docks at home first, banks it, and then

@@ -6,7 +6,7 @@
 <!--
   Last Man Standing (games/lms.html, games/lms/*.js), Phex's fleet game.
     1. the rules on their own (rules.js, no page): ship types beat each other
-       in a circle and their effects loop; five fleets of 20 and a reserve
+       in a circle and their effects loop; five fleets of 40 Darts, 20 Lances or 10 Wards and a reserve
        that fills them twice; fleets fly at their type's speed and round the
        rocks to a bonus; hostile fleets meet in a battle; a beaten fleet comes
        home with half; retreat takes 3 s and costs 10%; points per ship;
@@ -64,6 +64,8 @@ const small = (teams = [0, 1], { rocks = false, flags = NOFLAGS } = {}) => {
 };
 // puts a fleet out in the open, waiting
 const place = (g, f, x, y) => { f.state = 'hold'; f.order = null; f.x = x; f.y = y; f.battle = null; return f; };
+// a full fleet of another type
+const retype = (g, f, type) => { f.type = type; f.ships = f.start = g.capOf(type); return f; };
 const kills = (g) => g.events.filter((e) => e.type === 'kill');
 
 try {
@@ -141,8 +143,8 @@ try {
   section('motherships and fleets at the start');
   const g0 = createGame({ seed: 7 });
   check('four teams of four, sixteen motherships', g0.players.length === 16 && new Set(g0.players.map((p) => p.team)).size === 4);
-  check('five fleets each, 20 ships, docked at home', g0.players.every((p) => p.fleets.length === 5 && p.fleets.every((f) => f.ships === 20 && f.state === 'home')));
-  check('enough ships to fill the fleets twice', g0.players.every((p) => p.reserve + p.fleets.reduce((s, f) => s + f.ships, 0) === 200));
+  check('five full fleets each (40 Darts, 20 Lances or 10 Wards), docked at home', g0.players.every((p) => p.fleets.length === 5 && p.fleets.every((f) => f.ships === { dart: 40, lance: 20, ward: 10 }[f.type] && f.state === 'home')));
+  check('enough ships to fill the fleets twice', g0.players.every((p) => p.reserve + p.fleets.reduce((s, f) => s + g0.worth(f), 0) === 200));
   check('the three types are all there', new Set(g0.P(0).fleets.map((f) => f.type)).size === 3);
   const ringed = g0.bonuses.filter((b) => !b.loose);
   check('nine bonuses lie in no-teleport rings', ringed.length === 9 && ringed.every((b) => g0.inZone(b.x, b.y)));
@@ -261,20 +263,20 @@ try {
     check('hostile fleets close by start a battle', g.battles.length === 1 && mine.battle && theirs.battle === mine.battle);
     const b = g.battles[0];
     for (let i = 0; i < 1200 && g.battles.length; i++) g.step(0.05);
-    check('Wards beat Darts', theirs.state === 'home' && mine.ships > 10);
+    check('Wards beat Darts', theirs.state === 'home' && mine.ships > 5, mine.ships);
     check('the beaten fleet fought to its last ship and is home with none', theirs.ships === 0, theirs.ships);
     const ks = kills(g).filter((k) => k.pid === 0);
-    check('points per ship killed (Darts 1 each)', ks.length && g.P(0).points === ks.reduce((s, e) => s + e.ships * TYPES.dart.value, 0) && g.P(0).points >= 10, g.P(0).points);
+    check('points by the ships killed (two Darts 1)', ks.length && g.P(0).points === ks.reduce((s, e) => s + e.ships / 2 * TYPES.dart.value, 0) && g.P(0).points >= 10, g.P(0).points);
     check('the battle is over, the winner waits there', !g.battles.length && mine.state === 'hold' && b);
     check('with no ships it can\'t be sent', !g.send(1, [theirs.id], { kind: 'point', x: 0, y: 500 }).ok);
     run(g, 10);
     const again = g.send(1, [theirs.id], { kind: 'point', x: 0, y: 500 });
-    check('it fills up from the reserve and can be sent again', theirs.ships === 20 && again.ok, theirs.ships);
+    check('it fills up from the reserve and can be sent again', theirs.ships === 40 && again.ok, theirs.ships);
     // refill at home
     const g2 = small();
-    const f2 = g2.P(0).fleets[0]; f2.ships = 10;
+    const f2 = g2.P(0).fleets[0]; f2.ships = 20;   // half of its 40 Darts: ten places of the reserve
     run(g2, 5);
-    check('at home a fleet fills up from the reserve', f2.ships === 20 && g2.P(0).reserve === 90);
+    check('at home a fleet fills up from the reserve', f2.ships === 40 && g2.P(0).reserve === 90, `${f2.ships} ${g2.P(0).reserve}`);
   }
   {
     const g = small();
@@ -282,8 +284,9 @@ try {
     const r = g.retreat(0, f.id);
     run(g, 2.8);
     check('⤺ retreat takes some seconds', r.ok && f.state === 'hold' && f.retreat > 0);
-    run(g, 0.4);
-    check('…then it is home, 10% fewer', f.state === 'home' && f.ships === 18, f.ships);
+    run(g, 0.25);
+    const back = g.events.find((e) => e.type === 'retreat' && e.fid === f.id);
+    check('…then it is home, 10% fewer', f.state === 'home' && back?.lost === g.capOf(f.type) * 0.1 && f.ships < g.capOf(f.type), `${back?.lost} ${f.ships}`);
     // retreat from a fight
     const a = place(g, g.P(0).fleets[1], 0, 0), e = place(g, g.P(1).fleets[1], 80, 0);
     run(g, 0.2);
@@ -301,7 +304,7 @@ try {
     const r = g.double(0);
     for (let i = 0; i < 1200 && g.battles.length; i++) g.step(0.05);
     const ks = kills(g).filter((k) => k.pid === 0);
-    check('2x points for the fight you are in', r.ok && r.now === 1 && ks.length && ks.every((k) => k.mult === 2 && k.pts === k.ships * TYPES[e.type].value * 2));
+    check('2x points for the fight you are in', r.ok && r.now === 1 && ks.length && ks.every((k) => k.mult === 2 && k.pts === k.worth * TYPES[e.type].value * 2));
     check('2x is used up', !g.double(0).ok && !g.P(0).double);
     const g2 = small();
     g2.double(0);
@@ -365,7 +368,7 @@ try {
       const g = small([0, 1], { flags: [flag, flag, flag, flag, flag] });
       g.P(1).fleets.forEach((f) => { f.flag = null; });
       const a = place(g, g.P(0).fleets[1], 0, 0), e = place(g, g.P(1).fleets[1], 80, 0);
-      a.type = mine; e.type = theirs;
+      retype(g, a, mine); retype(g, e, theirs);
       run(g, s);
       const sum = (pid) => kills(g).filter((k) => k.pid === pid).reduce((n, k) => n + k.ships, 0);
       return { lost: sum(1), killed: sum(0), g, a, e };
@@ -377,16 +380,16 @@ try {
     check('≋ Jammer: the fleets it hits lose their effect', jam.g.T < jam.e.jamUntil);
     const sh = loss('shift', 'lance', 'dart', 8), shPlain = loss(null, 'lance', 'dart', 8);
     check('⇄ Shifter Lances do better against Darts', sh.killed > shPlain.killed, `${sh.killed} vs ${shPlain.killed}`);
-    // two enemy fleets in one fight: only a Burster hurts the smaller one it is not aiming at
+    // two enemy fleets in one fight: both are hit, a Burster's hits splash on
     const second = (flag) => {
       const g = small([0, 1], { flags: [flag, null, null, null, null] });
       const a = place(g, g.P(0).fleets[0], 0, 0), e1 = place(g, g.P(1).fleets[0], 80, 0), e2 = place(g, g.P(1).fleets[3], 60, 40);
-      a.type = 'lance'; e1.type = 'lance'; e2.type = 'lance'; e2.ships = 12;
+      for (const f of [a, e1, e2]) retype(g, f, 'lance');
       run(g, 1.2);
-      return !!(a.battle && e2.battle === a.battle) && (12 - e2.ships) * TYPES.lance.hp + e2.dmg;
+      return !!(a.battle && e2.battle === a.battle) && [e1, e2].reduce((n, e) => n + (20 - e.ships) * TYPES.lance.hp + e.dmg, 0);
     };
     const splash = second('burst'), none = second(null);
-    check('✺ Burster: its hits splash onto a second enemy fleet', splash > 0.5 && none === 0, `${splash} vs ${none}`);
+    check('✺ Burster: against two fleets its hits splash on, more damage in all', splash > none * (1 + RULES.burst * 0.8) && none > 0, `${splash} vs ${none}`);
   }
 
   section('players a team: 2 to 100, the map grows with them');
@@ -594,12 +597,12 @@ try {
     run(g, 6);
     check('send a fleet at a monster: it flies there and fights it', r.ok && f.state === 'monster' && f.mon === m.id, `${f.state}`);
     check('…the monster takes damage', m.hp < MONSTERS.kraken.hp);
-    check('…and shoots ships down', f.ships < RULES.cap && f.monLost === RULES.cap - f.ships, `${f.ships} ${f.monLost}`);
+    check('…and shoots ships down', f.ships < g.capOf(f.type) && f.monLost === g.capOf(f.type) - f.ships, `${f.ships} ${f.monLost}`);
     run(g, 60);
     check('a fleet that loses half its ships to it flies home', f.state === 'move' && f.order?.kind === 'home' || f.state === 'home', `${f.state}`);
     check('…the monster heals when left alone', (() => { const h = m.hp; run(g, 2); return m.hp > h || m.hp === MONSTERS.kraken.hp; })());
     run(g, 120);
-    check('…and at home its lost ships come back: no losses', f.state === 'home' && f.ships === RULES.cap && !f.monLost && g.events.some((e) => e.type === 'whole' && e.fid === f.id), `${f.state} ${f.ships}`);
+    check('…and at home its lost ships come back: no losses', f.state === 'home' && f.ships === g.capOf(f.type) && !f.monLost && g.events.some((e) => e.type === 'whole' && e.fid === f.id), `${f.state} ${f.ships}`);
   }
   {
     const g = small([0, 1]);
@@ -620,7 +623,7 @@ try {
     // the type it is weak against hits it 1.5x
     const hit = (kind, type) => {
       const g = small([0, 1]), m = g.monsters[0], f = g.P(0).fleets[0];
-      m.kind = kind; m.hp = MONSTERS[kind].hp; f.type = type;
+      m.kind = kind; m.hp = MONSTERS[kind].hp; retype(g, f, type);
       place(g, f, m.x + 40, m.y); f.state = 'monster'; f.mon = m.id; f.start = f.ships;
       g.step(0.05);
       return MONSTERS[kind].hp - m.hp;
@@ -659,7 +662,7 @@ try {
     check('then it burns', p1.lastStand === 'spent' && g.events.some((e) => e.type === 'burn'));
     const n = kills(g).length;
     place(g, w, 0, -1200); place(g, g.P(0).fleets[3], 80, -1200);
-    g.P(0).fleets[3].ships = 20; g.P(0).fleets[3].type = 'dart';
+    retype(g, g.P(0).fleets[3], 'dart');
     run(g, 0.1);
     for (let i = 0; i < 1200 && w.battle; i++) g.step(0.05);
     const later = kills(g).slice(n).filter((k) => k.pid === 1);
@@ -710,7 +713,7 @@ try {
       g.step(0.05); bots.step(0.05);
       for (const e of g.events) types.add(e.type);
       g.events.length = 0;
-      if (i % 200 === 0) for (const f of g.fleets) if (!Number.isFinite(f.x) || f.ships < 0 || f.ships > RULES.cap) bad = `fleet ${f.id}`;
+      if (i % 200 === 0) for (const f of g.fleets) if (!Number.isFinite(f.x) || f.ships < 0 || f.ships > g.capOf(f.type)) bad = `fleet ${f.id}`;
     }
     check('bots play 5 minutes: battles, kills, retreats, pickups, teleports', ['battle', 'kill', 'beaten', 'pickup', 'teleport'].every((k) => types.has(k)), [...types].join(' '));
     check('…and nothing breaks', !bad, bad);
@@ -818,7 +821,7 @@ try {
   check('⤺ in its ring starts fleet 3\'s retreat', me.fleets[2].retreat > 0);
   if (!ring().hidden) await tap(rbtn('close'), { win });
   await until(() => me.fleets[2].state === 'home', 3000);
-  check('…and it is home soon, 10% fewer', me.fleets[2].state === 'home' && me.fleets[2].ships === 18);
+  check('…and it is home soon, 10% fewer', me.fleets[2].state === 'home' && me.fleets[2].ships === L.g.capOf(me.fleets[2].type) * 0.9, me.fleets[2].ships);
   L.speed = 1;
 
   // All
@@ -1404,7 +1407,7 @@ try {
     check('nobody fights people: other seats are not hostile, their motherships can\'t be shot', !g.hostile(0, 1) && !g.breaker(0, 1).ok);
     place(g, a.fleets[0], 0, 0); place(g, b.fleets[0], 30, 0);
     run(g, 3);
-    check('…two fleets of different colours meet: no battle', !g.battles.length && a.fleets[0].ships === RULES.cap && b.fleets[0].ships === RULES.cap);
+    check('…two fleets of different colours meet: no battle', !g.battles.length && a.fleets[0].ships === g.capOf(a.fleets[0].type) && b.fleets[0].ships === g.capOf(b.fleets[0].type));
     check('no fight skills: shield, ×2 and help asks are refused', !g.shield(0).ok && !g.double(0).ok && !g.help(0, 'defend').ok && /chill/.test(g.shield(0).why));
     g.T = RULES.gameS * 3; run(g, 1);
     check('…and it never ends, whatever the clock says', !g.over);
@@ -1426,7 +1429,7 @@ try {
     const hurt = (mode) => {
       const h = createGame({ seed: 5, mode, players: [{ team: 0, name: 'A', flags: NOFLAGS }, { team: 1, name: 'B', flags: NOFLAGS }] });
       const mm = h.monsters[0], f = h.P(0).fleets[0];
-      mm.kind = 'kraken'; mm.hp = 1e6; f.type = 'dart';
+      mm.kind = 'kraken'; mm.hp = 1e6; retype(g, f, 'dart');
       place(h, f, mm.x + 40, mm.y); f.state = 'monster'; f.mon = mm.id; f.start = f.ships;
       h.step(0.05);
       return f.dmg;
@@ -1444,7 +1447,7 @@ try {
     place(g, f, m.x + 60, m.y); g.send(1, [f.id], { kind: 'monster', id: m.id }); run(g, 3);
     const lost = f.monLost;
     g.unseat(1);
-    check('g.unseat: they leave, their fleets are home again, whole', b.away && b.fleets.every((x) => x.state === 'home' && x.ships === RULES.cap) && lost > 0 && g.events.some((e) => e.type === 'seatOut' && e.pid === 1));
+    check('g.unseat: they leave, their fleets are home again, whole', b.away && b.fleets.every((x) => x.state === 'home' && x.ships === g.capOf(x.type)) && lost > 0 && g.events.some((e) => e.type === 'seatOut' && e.pid === 1));
     check('a battle game has no seats to take', !createGame({ seed: 5 }).seat(1, 'Zed').ok);
     const copy = createGame({ seed: 5, mode: 'chill', players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
     g.P(0).treasures = 3; g.P(0).found = { maw: 3 };
@@ -1497,12 +1500,12 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 37 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31; Rift Breach jumps hit at both ends, a stopped one half the recharge 32; only fleets hold a Rift ring 33; flagships changed at home in chill 34; fleets fight to the last ship 35; every planet a way of its own 36; ship levels 37)', RULES_VERSION === 37);
+    check('a rules change: RULES_VERSION is 38 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31; Rift Breach jumps hit at both ends, a stopped one half the recharge 32; only fleets hold a Rift ring 33; flagships changed at home in chill 34; fleets fight to the last ship 35; every planet a way of its own 36; ship levels 37; fleets by size and fire split by hit points 38)', RULES_VERSION === 38);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;
       const m = g.monsters[0], f = g.P(0).fleets[0];
-      m.kind = 'kraken'; f.type = 'lance';
+      m.kind = 'kraken'; retype(g, f, 'lance');
       place(g, f, m.x + 100, m.y); f.state = 'monster'; f.mon = m.id; f.start = f.ships;
       return { g, m, f, full: g.monHp('kraken') };
     };

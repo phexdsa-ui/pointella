@@ -52,9 +52,10 @@ export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map(
 export function cleanCarry(c) {
   if (!c || typeof c !== 'object') return null;
   const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  const half = (v) => n(v * 2) / 2;   // ships on their way home: a Dart is half a place (RULES.size)
   const found = {};
   if (c.found && typeof c.found === 'object') for (const [k, v] of Object.entries(c.found)) if (/^[\w-]{1,20}$/.test(k)) found[k] = n(v);
-  const comeback = Array.isArray(c.comeback) ? c.comeback.filter((e) => Array.isArray(e) && n(e[0]) > 0).slice(0, 50).map((e) => [n(e[0]), Math.min(n(e[1]), 3600)]) : [];
+  const comeback = Array.isArray(c.comeback) ? c.comeback.filter((e) => Array.isArray(e) && half(e[0]) > 0).slice(0, 50).map((e) => [half(e[0]), Math.min(n(e[1]), 3600)]) : [];
   // mercs (mercs.js): up to 3 crews, each checked; rent left at most 8 hours, a break at most 10 minutes
   const mercs = Array.isArray(c.mercs) ? c.mercs.filter((q) => q && typeof q === 'object' && RANK_IDS.includes(q.rank) && n(q.left) > 0).slice(0, MERC.crews).map((q) => ({
     name: typeof q.name === 'string' && q.name.trim() ? q.name.trim().slice(0, 24) : 'Merc', rank: q.rank, look: MERC_LOOKS.includes(q.look) ? q.look : 'clockwork',

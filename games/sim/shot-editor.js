@@ -74,7 +74,8 @@ export function createShotEditor({ fp, hint }) {
   function mark(which) { stop(); const v = cam().record(draft.kind, fid); if (!v) { hint('Tap a fleet first'); return; } remember('mark'); draft[which] = v; hint(which === 'a' ? (draft.b ? 'Start set' : 'Start set. Now fly to where it ends') : (draft.a ? 'End set. Try it' : 'End set. Now fly to where it starts'), 2600); }
   function choose(id) { if (id == null || whole()) return; stop(); fid = id; cam().mark = id; paint(); }   // a tap on a fleet
   function other() {
-    stop(); if (whole()) { if (draft.a) cam().peek(draft, 0); return; } const id = cam().fits(draft.kind); if (id == null) { hint('No fleet is left'); return; }
+    stop(); if (whole()) { if (draft.a) cam().peek(draft, 0); return; } let id = null; for (let i = 0; i < 8 && (id == null || id === fid); i++) id = cam().fits(draft.kind) ?? id;   // picked by chance: not the same one again
+    if (id == null) { hint('No fleet is left'); return; }
     fid = id; cam().mark = id; if (draft.a ?? draft.b) cam().peek(full() ? draft : { ...draft, a: draft.a ?? draft.b, b: draft.a ?? draft.b }, 0, id); else { cam().follow(id); cam().follow(null); toIt(id); }
   }
   // a first look at a fleet: from behind it, with whom it shoots at in the picture

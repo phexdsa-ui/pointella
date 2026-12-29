@@ -76,7 +76,7 @@ export function drawCargo(g, game, v) {
       }
     }
     if (!f.cargo || !f.cargoKind) continue;
-    const full = f.cargo / Math.max(1, f.ships * ECO.hold[f.type]), col = RGB[f.cargoKind], r = Math.max(10, 52 * z), n = 18;
+    const full = f.cargo / Math.max(1, game.worth(f) * ECO.hold[f.type]), col = RGB[f.cargoKind], r = Math.max(10, 52 * z), n = 18;
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + i / n * TAU, on = i / n < full;
       g.fillStyle = on ? rgba(col, 0.95) : 'rgba(159,176,212,0.28)';
