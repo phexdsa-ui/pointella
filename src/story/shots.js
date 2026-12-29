@@ -17,6 +17,7 @@ export const BEAT = 2 / 3;
 const by = (P, id, dx, dy, dz, fov, up = 0) => { const h = P.spot(id, 'Head'); return { eye: [h[0] + dx, h[1] + dy, h[2] + dz], look: [h[0], h[1] - 0.25 + up, h[2]], fov, focus: Math.hypot(dx, dy, dz) + 1.4 }; }; // close to a face
 const SEEN = [[4, 9], [9, 12.6], [12.6, 21]]; // when the fight's own camera looks at duel n (hall.js)
 const hit = (n, i, before = 1) => (F) => Math.max(SEEN[n][0], F.hits.filter((h) => h.n === n && h.kind !== 'land' && h.t > SEEN[n][0] && h.t < SEEN[n][1])[i].t - before * BEAT); // the i-th blow of duel n that is seen, `before` beats ahead of it
+const out = (n) => (F) => F.hits.findLast((h) => h.n === n && h.kind === 'hit').t - 0.5 * BEAT; // the blow that knocks Nyx (0) or Spike (1) down. 'bout' is the fight with both still up, 'nyx' the camera on Nyx (hall.js)
 const H = (id, at, rate = 1) => ({ set: 'hall', id, at, rate }), X = (id, at, rate = 1) => ({ set: 'space', id, at, rate });
 const STATION = (k, v) => ({ film: { ...v.film, light: 0.5, dark: 0.75 }, eye: [mix(-26, -14, k), mix(15, 11, k), mix(92, 78, k)], look: [-4, -1, 0], fov: 32 });
 
@@ -57,21 +58,21 @@ export const SHOTS = [
   { beats: 2, ...H('grimm', 2), status: INSIDE, cam: (k, v, P) => by(P, 'echo', -2.2 + 0.4 * k, -0.1, 5.2, 24) },
   { beats: 8, ...H('grimm', 0.6), status: INSIDE, lines: [[0.67, 'grimm', 'Nothing personal. We just want your core.']] },
   // inside and outside at once
-  { beats: 4, ...H('fight', 0.9), status: INSIDE },
-  { beats: 3, ...H('fight', hit(0, 2)), status: INSIDE },
+  { beats: 4, ...H('bout', 0.9), status: INSIDE },
+  { beats: 3, ...H('bout', hit(0, 2)), status: INSIDE },
   { beats: 3, ...B('clash', 5.2), count: [183, 351, 151, 335], cam: (k, v, A) => ({ ...near(A, 11, 0.8, 3.5, -4, 0.5, -1), fov: 40 }) },
-  { beats: 3, ...H('fight', hit(1, 3)), status: INSIDE },
+  { beats: 3, ...H('bout', hit(1, 3)), status: INSIDE },
   { beats: 7, ...B('swarm', 0), status: HELD, lines: [[0.4, 'raider', MORE, 'radio']] },
-  { beats: 2, ...H('fight', hit(2, 1)), status: DEEPER },
+  { beats: 2, ...H('bout', hit(2, 1)), status: DEEPER },
   { beats: 2, screen: 'Core unguarded', status: { spread: 9, way: 0.72, on: 0.25, shield: 0.55 } },
   { beats: 1, ...B('clash', 6.6), count: [117, 316, 104, 306], cam: () => ({ eye: [-40, -14, 6], look: [20, 6, -60], fov: 40 }) },
-  { beats: 1, ...H('fight', hit(0, 3, 0.5)), status: DEEPER },
+  { beats: 1, ...H('bout', hit(0, 3, 0.5)), status: DEEPER },
   { beats: 1, ...B('clash', 7.4), count: [104, 306, 88, 295], cam: (k, v, A) => ({ ...near(A, -3, 5, 6, 3, 0, -2), fov: 44 }) },
-  { beats: 1, ...H('fight', hit(1, 1, 0.5)), status: DEEPER },
+  { beats: 1, ...H('fight', out(1)), status: DEEPER },
   { beats: 1, ...B('clash', 8.7), count: [88, 295, 71, 284], cam: () => ({ eye: [-10, 20, 0], look: [-30, 2, -76], fov: 48 }) },
   { beats: 1, ...H('grimm', 1.5), status: DEEPER, cam: (k, v, P) => by(P, 'grimm', 0.9, 0.3, 5.6, 17, 0.6) },
   { beats: 1, ...B('clash', 2.4), count: [71, 284, 58, 276], cam: () => ({ eye: [6, 3, 8], look: [30, 4, -40], fov: 30 }) },
-  { beats: 1, ...H('fight', hit(0, 0, 0.5)), status: DEEPER },
+  { beats: 1, ...H('nyx', out(0)), status: DEEPER },
   { beats: 1, ...B('clash', 9.2), count: [58, 276, 41, 266], cam: () => ({ eye: [-60, 0, -8], look: [-10, 6, -76], fov: 34 }) },
   { beats: 5, ...H('fight', (F) => F.last - 1.4 * BEAT), status: DEEPER },
   // the core is gone, and with it the shields
@@ -99,18 +100,18 @@ export const PIRATES = [
   { beats: 2, ...H('grimm', 1), status: INSIDE, cam: (k, v, P) => by(P, 'viktor', 2.1 - 0.4 * k, -0.1, 5.4, 24) },
   { beats: 2, ...H('grimm', 2), status: INSIDE, cam: (k, v, P) => by(P, 'echo', -2.2 + 0.4 * k, -0.1, 5.2, 24) },
   { beats: 8, ...H('grimm', 0.6), status: INSIDE, lines: [[0.67, 'grimm', 'Nothing personal. We just want your core.']] },
-  { beats: 4, ...H('fight', 0.9), status: INSIDE },
-  { beats: 2, ...H('fight', hit(0, 2)), status: INSIDE },
-  { beats: 2, ...H('fight', hit(1, 3)), status: INSIDE },
+  { beats: 4, ...H('bout', 0.9), status: INSIDE },
+  { beats: 2, ...H('bout', hit(0, 2)), status: INSIDE },
+  { beats: 2, ...H('bout', hit(1, 3)), status: INSIDE },
   { beats: 2, ...X('chase', 5.4) },
-  { beats: 2, ...H('fight', hit(2, 1)), status: DEEPER },
+  { beats: 2, ...H('bout', hit(2, 1)), status: DEEPER },
   { beats: 2, screen: 'Core unguarded', status: { spread: 9, way: 0.72, on: 0.25, shield: 0.55 } },
-  { beats: 1, ...H('fight', hit(0, 3, 0.5)), status: DEEPER },
-  { beats: 1, ...H('fight', hit(1, 1, 0.5)), status: DEEPER },
+  { beats: 1, ...H('bout', hit(0, 3, 0.5)), status: DEEPER },
+  { beats: 1, ...H('fight', out(1)), status: DEEPER },
   { beats: 1, ...X('chase', 1.2), cam: (k) => ({ eye: [mix(-8, 4, k), 3, 30], look: [2, 2, -40], fov: 50 }) },
   { beats: 1, ...H('grimm', 1.5), status: DEEPER, cam: (k, v, P) => by(P, 'grimm', 0.9, 0.3, 5.6, 17, 0.6) },
   { beats: 1, ...X('chase', 12.25) },
-  { beats: 1, ...H('fight', hit(0, 0, 0.5)), status: DEEPER },
+  { beats: 1, ...H('nyx', out(0)), status: DEEPER },
   { beats: 5, ...H('fight', (F) => F.last - 1.4 * BEAT), status: DEEPER },
   { beats: 4, ...H('core', 0.8), status: LOST },
   { beats: 6, ...H('core', 3.75), status: LOST },
