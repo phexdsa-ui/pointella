@@ -71,7 +71,7 @@ export async function loadModel(S, f, material, { step = async () => {}, len = 1
   const dots = new THREE.Points(geo, material);
   const root = new THREE.Group(); root.add(group, dots);
   let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
-  return { root, model: group, dots, textured, lines: E.pos.length / 3, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
+  return { root, model: group, dots, textured, code: !!S.code, lines: E.pos.length / 3, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
 }
 
 export function teamPaint(material, team) {
@@ -100,9 +100,14 @@ function teamLine(material, team) {
   material.onBeforeCompile = (sh) => { sh.uniforms.uTeam = team; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTeam;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = uTeam * 1.1;'); };
   material.customProgramCacheKey = () => 'team-line';
 }
+// the ice blue lamps and rings of a ship built by code (the Gravity fleet's): as bright as they are, in the team's colour
+function teamLight(material, team) {
+  material.onBeforeCompile = (sh) => { sh.uniforms.uTeam = team; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTeam;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = uTeam * max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));'); };
+  material.customProgramCacheKey = () => 'team-light';
+}
 export function teamShip(ship, team, highlights, { paint = true } = {}) {
   const group = ship.model.clone(true);
-  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.name === 'teal') { o.material = o.material.clone(); teamLine(o.material, team); } else if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
+  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.name === 'teal') { o.material = o.material.clone(); teamLine(o.material, team); } else if (o.isMesh && ship.code && o.material?.name === 'core') { o.material = o.material.clone(); teamLight(o.material, team); } else if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
   const g = ship.dots.geometry, geo = new THREE.BufferGeometry();
   geo.setAttribute('position', g.attributes.position); geo.setAttribute('aCol', g.attributes.aCol);
   const mat = highlights.clone(); mat.uniforms = { ...highlights.uniforms, uTeam: team };

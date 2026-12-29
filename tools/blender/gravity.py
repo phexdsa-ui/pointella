@@ -89,7 +89,7 @@ def guard():
     P['Shell']=take();T['Shell']=[at()];blade([(1.0,.03,-.20),(.78,.13,-.22),(.52,.22,-.20),(.22,.28,-.16)],[(1.0,.03,-.20),(.74,.06,-.21),(.48,.12,-.19),(.22,.17,-.15)],[.005,.025,.03,.03],gold=.12);P['Jaw']=take();T['Jaw']=[at()];return P,T
 def jam():
     P={};T={};core();P['Core']=take();T['Core']=[at()];d=unit([.45,0,.89]);o=np.array([-.10,0,.17]);rod(FR(o,d,X),[(.10,-.06),(.10,.0),(.06,.05),(.055,.12),(.09,.15)],28,STEEL,WHITE_,cap=False);D=FR(o+d*.17,d);q=lambda x:.55*x**1.6
-    r=np.linspace(.07,.30,10);rod(D,[(.09,-.01)]+[(x,q(x)-.014) for x in r],64,STEEL,WHITE_,cap=False);rod(D,[(x,q(x)-.006) for x in r[::-1]],64,ONYX,WHITE_,cap=False);rod(D,[(.095,.05),(.10,.03),(.09,.0)][::-1],40,STEEL,WHITE_,cap=False);rod(D,[(.092,.045),(.05,.056),(.001,.06)],40,CORE,WHITE_)
+    r=np.linspace(.07,.30,10);rod(D,[(.05,-.02)]+[(x,q(x)-.018) for x in r]+[(.306,q(.30)-.010)]+[(x,q(x)-.004) for x in r[::-1]],64,STEEL,WHITE_);rod(D,[(.095,.05),(.10,.03),(.09,.0)][::-1],40,STEEL,WHITE_,cap=False);rod(D,[(.092,.045),(.05,.056),(.001,.06)],40,CORE,WHITE_)
     for i in range(44):                                       # its ribs stand out over the rim
         t=i*TAU/44;x=np.linspace(.095,.345,9);V=[];h0=q(x)-.02;h1=q(x)+.045*np.sin(np.linspace(.35,2.6,9))
         for s in (-1,1): V.append(np.stack([D(np.array([a*math.cos(t)-s*.0055*math.sin(t)]),np.array([a*math.sin(t)+s*.0055*math.cos(t)]),np.array([h]))[0] for a,h in zip(np.r_[x,x[::-1]],np.r_[h0,h1[::-1]])]))

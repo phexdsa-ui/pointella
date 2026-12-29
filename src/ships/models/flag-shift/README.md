@@ -1,16 +1,25 @@
 # Shifter
 
-A flagship of Last Man Standing (`shift` in `FLAGS`, `games/lms/rules.js`), Terran look: a smooth egg-shaped hull, half graphite, half violet.
+A ship of the Terran fleet: worn graphite plates, teal lines. Built by code in Blender since 2026-12-29 ([docs/blender.md](../../../../docs/blender.md)), after its picture; before that it was a model made from the picture.
 
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-22), made on Sogni with Z-Image Turbo |
-| `flag-shift.glb` | textured model from that one picture, about 296 000 faces, 2K texture |
-| `flag-shift-low.glb` | the same mesh cut to about 19 300 faces, for the highlights |
+| `flag-shift.glb` | the ship: tiling plates with relief, shine and lights |
+| `flag-shift-light.glb` | the light copy for the map's pictures and the fights |
+| `flag-shift-low.glb` | the cut-down mesh the highlights sit on |
 
-## Steps (Sogni, 2026-12-22)
+## Steps
 
-1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), shape resolution 1536, 300 000 faces, 2K texture.
-2. Levelled by its mirror plane, nose to +z (so `turn: 0`), colour texture only, brightened 1.0 times,
-   a glowing disc added in each of its two engine nozzles, compressed.
-3. Cut down for the highlights with meshoptimizer.
+```
+python3 tools/blender/textures.py <tmp>
+python3 tools/blender/textures_builds.py <tmp>
+python3 tools/blender/textures_regal.py <tmp>
+python3 tools/blender/terran.py <tmp> <tmp> flag-shift
+python3 tools/blender/low.py <tmp>/flag-shift.blend hull:260,14000,.14,.05 <tmp>/flag-shift-light.glb 1024
+node tools/blender/pack.mjs <tmp>/flag-shift.glb src/ships/models/flag-shift/flag-shift.glb
+node tools/blender/pack.mjs <tmp>/flag-shift-light.glb src/ships/models/flag-shift/flag-shift-light.glb 1024
+node tools/blender/pack.mjs --lines <tmp>/flag-shift-light-lines.glb src/ships/models/flag-shift/flag-shift-low.glb
+node tools/model-kit/game.mjs src/ships/game 512 flag-shift
+node tools/model-kit/game.mjs --high src/ships/game-high 1024 flag-shift
+```

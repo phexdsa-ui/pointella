@@ -65,9 +65,9 @@ for (const id of IDS) {
   // the nose to +x, then the middle to 0 and the longest side to 1
   const a = (S.turn ?? Math.PI / 2) + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
   for (let i = 0; i < count * 3; i += 3) for (const [from, to] of [[P, pos], [N, nor]]) { to[i] = from[i] * c + from[i + 2] * s; to[i + 1] = from[i + 1]; to[i + 2] = -from[i] * s + from[i + 2] * c; }
-  if (S.map && !tall) {   // a ship built by code (tools/blender) has its fire in its picture: what burns orange and looks astern is an engine
+  if (S.map && !tall) {   // a ship built by code (tools/blender) has its fire in its picture: what burns orange, teal or blue and looks astern is an engine
     const { data, info } = await sharp(Buffer.from(parts[0].getMaterial().getEmissiveTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    for (let i = 0; i < count; i++) { const at = (Math.min(info.height - 1, U[i * 2 + 1] * info.height | 0) * info.width + Math.min(info.width - 1, U[i * 2] * info.width | 0)) * 3; if (nor[i * 3] < -0.5 && data[at] > 150 && data[at] > data[at + 2] * 1.6) glow[i] = 1; }
+    for (let i = 0; i < count; i++) { const at = (Math.min(info.height - 1, U[i * 2 + 1] * info.height | 0) * info.width + Math.min(info.width - 1, U[i * 2] * info.width | 0)) * 3; if (nor[i * 3] < -0.5 && (data[at] > 150 && data[at] > data[at + 2] * 1.6 || data[at + 1] > 130 && data[at + 1] > data[at] * 2)) glow[i] = 1; }
   }
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
   const half = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2, mid = lo.map((v, i) => (v + hi[i]) / 2);

@@ -130,7 +130,7 @@ while building:
 ## Buildings and ships built by code
 
 `LIT_BUILDS` in `ship-art.js`: the ten buildings from `tools/blender/builds.py` have a relief and lights of their own, like the Aerie; their teal lines take the team's colour in the shader, violet and amber stay.
-The Dice ships' meshes come from their light copies (`map` in `src/ships/ships.js`); `game.mjs` finds their engines by what burns orange and looks astern.
+The Dice, Regal, Terran (but the heavy cruiser) and Gravity (but frigate, destroyer, cruiser) ships' meshes come from their light copies (`map` in `src/ships/ships.js`); `game.mjs` finds their engines by what burns orange, teal or ice blue and looks astern.
 
 ## The Aerie
 

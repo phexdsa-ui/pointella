@@ -27,7 +27,7 @@ export const PAGES = [
   { id: 'systems', calls: 6, triangles: 82, points: 6.2, sent: 0, memory: 2, code: 1 },
   { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
-  { id: 'scene', calls: 7, triangles: 688, points: 59.4, sent: 0, memory: 175, code: 1.8 },
+  { id: 'scene', calls: 16, triangles: 688, points: 59.4, sent: 0, memory: 218, code: 1.8 }, // the Vault is a real model: its plates' pictures (43 MB), their lights and the beams
   { id: 'pirates', calls: 24, triangles: 705, points: 0.1, sent: 12.4, memory: 107, code: 1.5 }, // Grimm twice, once for his own shadow; what the film look draws into
   { id: 'film', calls: 81, triangles: 493, points: 2.6, sent: 73.6, memory: 351, code: 3.2 }, // the boarding in the opening film: people on the deck, fleets behind them; all sets of the film are in memory
   { id: 'intro', calls: 42, triangles: 735, points: 0.3, sent: 29.3, memory: 227, code: 3.3 }, // the pirates' story in its fight: two whole characters, four small ones, the hall; the station, the planet and the ships of its other chapters are in memory too

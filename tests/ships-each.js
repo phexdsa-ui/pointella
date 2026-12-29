@@ -3,7 +3,7 @@
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
 import { share } from './parts.js';
 import { SHIPS } from '../src/ships/ships.js';
-import { dotsMaterial, loadShip, mirror } from '../src/ships/load-ship.js';
+import { dotsMaterial, loadShip, mirror, teamShip } from '../src/ships/load-ship.js';
 import * as THREE from 'three';
 
 // The fleets' ships (flags: false) and the flagships (true), each shared out over PARTS pages of about the same length
@@ -51,13 +51,21 @@ export async function checkEachShip(all) {
         sh.model.traverse((o) => { if (!o.isMesh) return; const uv = o.geometry.attributes.uv, w = m.map.image.width, t = o.material.map, v = new THREE.Vector2(); for (let i = 0; i < uv.count; i++) { v.fromBufferAttribute(uv, i); t.updateMatrix(); v.applyMatrix3(t.matrix); if (v.x * w > 1792 && v.y * w > 1024 && v.y * w < 1280) lit++; } });
         check('... and it has lights the team colour takes (bright, bluish)', B > 200 && B - R > 25 && lit > 20, `${R},${G},${B}, ${lit} corners lit`);
       }
-      for (const id of ids.filter((x) => x.startsWith('dice-'))) { // built in Blender: tiling plates with relief and shine, brass, fire in the engines; its light copy lies as it does
-        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh), names = new Set(), box = new THREE.Box3().setFromObject(sh.model); let faces = 0;
-        sh.model.traverse((o) => { if (o.isMesh) { names.add(o.material.name); faces += o.geometry.index.count / 3; } });
-        check(`${SHIPS[id].title}: its file has relief and shine, brass and fire`, SHIPS[id].code && !!m.normalMap && !!m.metalnessMap && names.has('gold') && names.has('ember'), [...names].join());
+      const HAS = { dice: ['gold', 'ember'], terran: ['teal'], regal: ['gold', 'ember'], gravity: ['core'] }; // what each fleet built in Blender shows: brass or gold and fire, teal lines, ice blue rings
+      for (const id of ids.filter((x) => SHIPS[x].map)) { // tiling plates with relief and shine; its light copy's highlights lie as it does
+        const S = SHIPS[id], look = S.look ?? S.set, sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh), names = new Map(), box = new THREE.Box3().setFromObject(sh.model);
+        sh.model.traverse((o) => { if (o.isMesh) names.set(o.material.name, o.material); });
+        check(`${S.title}: its file has relief and shine, and its fleet's ${HAS[look].join(' and ')}`, S.code && !!m.normalMap && !!m.metalnessMap && HAS[look].every((n) => names.has(n)), [...names.keys()].join());
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const p = sh.dots.geometry.attributes.position, v = new THREE.Vector3(), wide = box.clone().expandByScalar(0.08); let out = 0; for (let i = 0; i < p.count; i++) if (!wide.containsPoint(v.fromBufferAttribute(p, i))) out++;
         check('... its highlights lie on it', out === 0, `${out} of ${p.count} outside`);
+        const lamp = { terran: 'teal', gravity: 'core' }[look];
+        if (lamp) { let took = false; teamShip(sh, { value: new THREE.Color('#ff4fa3') }, dotsMaterial()).root.traverse((o) => { if (o.isMesh && o.material.name === lamp) took = /^team-/.test(o.material.customProgramCacheKey()); }); check(`... its ${lamp} lights take the team colour`, took); }
+        if (look === 'regal') { // white hull and real gold
+          const mean = (tex) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0, 64, 64); const q = g.getImageData(0, 0, 64, 64).data, t = [0, 0, 0]; for (let i = 0; i < q.length; i++) if (i % 4 < 3) t[i % 4] += q[i] / 4096; return t; };
+          const w = mean(names.get('hull').map), g = mean(names.get('gold').map), k = mean(names.get('gold').metalnessMap);
+          check('... its hull is white, its gold is metal', Math.min(...w) > 190 && Math.max(...w) - Math.min(...w) < 25 && g[0] - g[2] > 60 && k[2] > 200, [w, g, k].map((x) => x.map(Math.round)).join(' / '));
+        }
       }
       for (const id of ids.filter((x) => x.startsWith('aexes-'))) { // red hull, neutral steel: only the engines may take the team colour
         const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
@@ -78,17 +86,6 @@ export async function checkEachShip(all) {
         check('... it has aqua lights or lit engines', lit > 60 || lamps === 1, `${lit} lit, ${lamps} engines`);
         check('... and no plate, pearl or glass takes the team colour', wrong < n * 0.004, `${wrong} of ${n}`);
         check('... its hull is dark', dark > n * 0.5, `${dark} of ${n}`);
-      }
-      for (const id of ids.filter((x) => x.startsWith('regal-'))) { // white hull and real gold: the white takes no team colour, the gold is metal
-        const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh);
-        check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
-        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
-        const px = (tex) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0, 256, 256); return g.getImageData(0, 0, 256, 256).data; }, p = px(m.map), q = px(m.metalnessMap); let white = 0, blue = 0, gold = 0, metal = 0;
-        for (let i = 0; i < p.length; i += 4) { const hi = Math.max(p[i], p[i + 1], p[i + 2]), lo = Math.min(p[i], p[i + 1], p[i + 2]); if (hi > 150 && hi - lo < 25) white++; if (hi > 110 && p[i + 2] - p[i] > 25) blue++; if (p[i] > 150 && p[i] - p[i + 2] > 70) { gold++; if (q[i + 2] > 128) metal++; } }
-        check('... its hull is white with gold, and the gold is metal', white > 12000 && gold > 400 && metal > gold * 0.8, `${white} white, ${gold} gold, ${metal} of it metal, of 65536`);
-        if (!['regal-shift', 'regal-burst'].includes(id)) check('... no spot of the hull takes the team colour', blue < 60, `${blue} bluish of 65536`); // those two have a blue crystal, too dark to take the team colour
-        let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; });
-        if (id === 'regal-shift') check('... no nozzles, but a blue crystal', blue > 300 && lamps === 0, `${blue} bluish`); else check('... its engines glow', lamps === 1, lamps);
       }
       for (const id of ids.filter((x) => x.startsWith('relic-'))) { // bronze hull; its lamps are its only light, and they are the team's
         const sh = await loadShip(id, dotsMaterial(), { plain: true }), m = mat(sh); let lamps = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'lamps') lamps = o.material; });
