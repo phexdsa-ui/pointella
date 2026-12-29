@@ -115,6 +115,7 @@ try {
   check('the presets: six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
   check('the hall is drawn in dots', await until(() => H.model?.n > 500, 3000));
   check('a preview: tier keys I to IV', qa('#hall .hl-tiers .pt-key').length === 4 && !q('#hall .hl-tiers').hidden);
+  { const l = q('#hall .hl-left').lastElementChild.getBoundingClientRect(), b = q('#hall .hl-build').getBoundingClientRect(); check('the build key with its cost stands clear of the keys beside it', b.left >= l.right, `${l.right} ${b.left}`); }
   check('…its pieces turn solid as they arrive', await until(() => H.model?.pieces?.length > 5, 20000), String(H.model?.pieces?.length));
   check('…it opens at tier IV, the whole hall', H.tier === 4);
   await tap(q('#hall .hl-tiers [data-tier="2"]')); await wait(50);
