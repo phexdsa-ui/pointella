@@ -399,6 +399,7 @@ What went wrong, and what mends it:
 
 | Seen | Cause | Mended by |
 |---|---|---|
+| The skirt flickers and jumps, after a kick even when he stands (Phex: "his skirt is flickering and jumping around like crazy") | Cloth on the wrong side of a leg was brought back at full strength, and a hair further out not at all: it was thrown to and fro | The rule comes in gradually, the further on the wrong side the more (`clear` in `swing.js`), and the threads between points push gently |
 | Her chest comes through when an arm goes up | the automatic rig ties the side of the bust to the upper arm | `armpit`: further from the arm's bone than the arm is thick, a point follows the spine |
 | Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
 | Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
@@ -451,6 +452,11 @@ The light on the Characters page for the textured look (`src/chars/studio.js`): 
 throws shadows, so an arm darkens the coat behind it. The skeleton's plain mesh throws the shadow, since it has far fewer triangles than the textured
 one. It costs 18 MB of graphics memory; a phone that is too slow and already draws fewer pixels goes without the shadow. How strong the lamps are is a
 choice made while building.
+
+A face stands in softer light than the body (`uClear` in `face-rig.js`, switched on by `dress`): no thrown shadow, a little less of the warm lamp, more light
+from all round and a flatter normal map, all fading out at the face's border. In the body's light the lips got black edges and orange patches and the cheek a
+ragged dark side (Phex, 2026-12-29: "guess Novas face (lips, mouth) are broken"). The four numbers were set by eye on Nova and looked at on all fourteen
+characters. Pages with their own light (Face tool, Lip tool, films) are unchanged. `tests/test-flow.html` counts the black points round the mouth.
 
 ### More moves
 
