@@ -30,7 +30,8 @@ through them and it flies with them. Then the game's name.
 - **Calm scenes are calm**: one thing in the picture, ten beats and more. Shots get shorter towards the middle, down to one beat, and long again.
 - **After a raid, not a horror film** (Phex: "lights flickering and failing. sparks"): the lamps fail, cables spit, smoke hangs, the crew stands up.
 - **Everything has a reason** (Phex on the first cut: the kraken "needs a reason to be shown ... a distress call for support, explorers being delayed by
-  monsters"; "please no unmotivated moving characters who look like they are on a sunday walk"): who is in a picture wants something there. What far away
+  monsters"; "please no unmotivated moving characters who look like they are on a sunday walk"): who is in a picture wants something there. No ship flies
+  into a monster (Phex: "one of the ships is sinking in a monster in the more monsters scene"): the cruiser turns away in front of the maw. What far away
   people say comes over the radio, with their name before it. The call goes from the station to the explorers, not the other way round (Phex on the second cut:
   "i think you misstook what i meant with the explorers", and yes to the story above). Lines only the films have are in `src/story/film-lines.js`.
 - **The mothership as a hologram** (Phex: "can we use the mothership design as holo signs"; then, with a picture of the [Interior designer's](interior-designer.md)
