@@ -6,6 +6,7 @@ His second look ([what swings](../../../../../../docs/characters.md#what-swings)
 2. Four models with Tripo H3.5: body (4K colour, skeleton), skirt, coat, hair. About 320 to 345 credits, an estimate with every try in it; Phex allowed 350.
 3. Made light: `tripo-body.mjs` the body, `slim.mjs` the clothes, `tripo-hair.mjs` takes the hair off its white stand, `tone.mjs` gives it his own hair's tone.
 4. `tripo-gold.mjs`: Tripo gave colour only, so gold becomes metal and leather a little glossy by its colour.
+   Then `eyes.mjs`: the eyes were a blur (Phex: "it looks like he didnt get the eye treatment"); clean grey blue ones, fitted to his lids.
 5. `node tools/model-kit/outfit.mjs outfit.json` (`<work>` is the folder with the light models): `body.glb`, `body-rigged.glb`, `skirt.glb`, `cape.glb`, `hair.glb`.
    The coat over the skirt went through it everywhere, and Phex: "it was more a cape than a coat". So the coat is laid out flat to a cape: its back, with its
    own gold border along both edges, on a net of its own at the shoulders. No new model. Phex: "it's fine".

@@ -566,6 +566,11 @@ from the face lines for the dots and measured for the textured models.
 `lidSkin` in the marks (the Face tool: Skin over the eye) says how much of the skin over an eye comes down with it; low brows need less, or a shut eye pulls them
 along (Vesper's second head, 0.5).
 
+**The eyes** (Phex: "it looks like he didnt get the eye treatment"): every generator smears the eyes, a new character always gets them painted again.
+`tools/model-kit/eyes.mjs` does it, once the `eyes` marks in `face.js` are measured: each eye gets a finer spot of its own in a free corner of the texture (Ivan: about 100 dots
+wide, 45 before), and on it a white, an iris, a pupil and a lash line that fit the lids. `node eyes.mjs in.glb out.glb face.js <nose x,y> [r,g,b of the iris]`, before the clothes are put on.
+Then look at it with `tests/face-shots.mjs`: shut without white, half shut, aside, every mood. Marks moved afterwards: run it again on the file without eyes.
+
 **Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its
 own (`splitFace`), a small part of the body's points, on the same skeleton.
 
