@@ -471,6 +471,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },
     get here() { return here; }, get people() { return people; },
     el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick,
+    get atHome() { if (picked !== home || (tact !== 'stars' && cam.z < AFAR)) return false; const [x, y] = at(home); return x > 0 && x < W && y > 0 && y < H; },   // your home is what you look at
     open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); pick(id); draw(); },
     close() { el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },
   };

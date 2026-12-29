@@ -192,8 +192,12 @@ try {
     check('…with its star, zone and lanes from home', gv.caption.about.includes(STARS[target.star].name) && gv.caption.lanes.startsWith(`${steps} lane`), JSON.stringify(gv.caption));
     await tap($('gk-route'));
     check('Route lights the lanes from home', gv.route?.[0] === home && gv.route.at(-1) === target.id);
-    await tap($('gk-home'));
-    check('the home button goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
+    const word = () => $('gk-home').textContent.trim(); await wait(200);
+    check('another system in focus: the Compass has Home', /^Home/.test(word()) && $('gk-home').dataset.icon === 'home', word());
+    await tap($('gk-home')); await tap($('gk-home')); await wait(200);
+    check('the home button goes back to your home; a double tap does not go in', gv.picked === home && gv.cam.z >= 2.5 && gv.isOpen && !w.__lms.insideDoor.isOpen);
+    check('…home is in focus now: it is Inside (Phex: "when home and focus are equal, it could show instead the inside icon")', /^Inside/.test(word()) && $('gk-home').dataset.icon === 'inside', word());
+    { const x = gv.cam.x; gv.cam.x = x + 1; await wait(300); const off = word(); gv.cam.x = x; await wait(300); check('…moved off the screen it is Home again, back in view Inside', /^Home/.test(off) && /^Inside/.test(word()), `${off} ${word()}`); }
     const z1 = gv.cam.z; await tap($('gk-whole'));
     check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
     // the tactical map (Phex: "in game this is the default galaxy map but the grid also can be switched off")

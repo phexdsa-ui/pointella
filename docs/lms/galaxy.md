@@ -289,7 +289,7 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
     `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,
     until the icon list's drawings come in). It is part of the galaxy view, not the HUD. 🌌 goes back to
     the game.
-- The Compass stays while the galaxy is open ([hud.md](hud.md#the-compass)): System and, where your ship's key was, ⌂ Home. There is
+- The Compass stays while the galaxy is open ([hud.md](hud.md#the-compass)): System and, where your ship's key was, ⌂ Home, which is Inside while your home system is in focus. There is
   one key for home, not two (Phex: "the your mothership button is redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
   clearly recognizeable. different symbol. different color for insystem

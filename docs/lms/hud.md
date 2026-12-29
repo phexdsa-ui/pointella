@@ -61,7 +61,7 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 | You look at | First key | Second key |
 | --- | --- | --- |
 | the map, in Chill | Galaxy | Station; Inside while your mothership is centred |
-| the galaxy map | System: back to the map | Home: your home system (there is no second ⌂ among the Actions, Phex: "redundant") |
+| the galaxy map | System: back to the map | Home: your home system; Inside while that is the one in focus (Phex: "when home and focus are equal, it could show instead the inside icon"): picked, near and on the screen (there is no second ⌂ among the Actions, Phex: "redundant") |
 | your ship's rooms | Galaxy | Outside: back to the map |
 | another system, Watch | Galaxy | Station: back to your own system, at your mothership |
 | a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
