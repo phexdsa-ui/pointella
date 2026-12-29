@@ -424,7 +424,7 @@ and where it tucks the edge in. The coat hangs on 250 points (Phex: "try 250 poi
 the front edge, and there they begin above the belt (Phex, with dots drawn on a picture: "you need the points higher up"), so the fold starts there. Her hips stay turned out meanwhile (a choice),
 and the gun still aims straight ahead. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
-turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
+turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster leans by 30 degrees, the grip ahead (Phex: "try to mount the holster different - so the guns head is further ahead (turn by >30 degree)"; that the head is the grip end is our reading). It sits on the outside of her right thigh, moves with
 the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
 `stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with a gold rim, three turns. The shot has no sound. Open: walking with the holster.
 

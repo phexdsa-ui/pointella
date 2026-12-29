@@ -15,7 +15,8 @@ import { loadGlb } from '../sample.js';
 const V = (...a) => new THREE.Vector3(...a), RAD = Math.PI / 180;
 // the revolver's own places (lastword.glb: 1 long, the barrel up y, its sights towards -z)
 const GUN = { file: '../gear/models/lastword.glb', size: 1.9, grip: V(0, -0.38, 0.045), guard: V(0, -0.215, -0.012) };
-const HIP = { y: -0.28, z: 0.06, off: 0.13, tilt: -86 }; // the holster, on the outside of her right thigh and under the coat: where the trigger guard is, how far off the leg, how the barrel hangs
+const HIP = { y: -0.28, z: 0.06, off: 0.13, tilt: -120 }; // the holster, on the outside of her right thigh and under the coat: where the trigger guard is, how far off the leg, how the barrel hangs (back, so the grip is ahead, near her hand: Phex, "so the guns head is further ahead (turn by >30 degree)")
+const CANT = HIP.tilt + 86, hung = (up, share = 1) => up + CANT * share, out = (d, x = 0, z = 0) => [x, -Math.sin(HIP.tilt * Math.PI / 180) * d, -Math.cos(HIP.tilt * Math.PI / 180) * d + z]; // the hand turns with the holster (share: how much of it), and the gun comes out along its barrel
 // The show: at a time, where the guard is (off the holster), where the barrel points (degrees up, and to her left), how closed the fingers and
 // the trigger finger are, and how much the arm is led (k). Times from films of trick shooters: a draw takes 0.15 s, a spin a third of one
 const KEYS = [
@@ -26,10 +27,10 @@ const KEYS = [
   { t: 0.74, k: 1, at: [-0.55, 0.5, 0.75], up: -50, side: 0, fist: 0.75, finger: 0.6 }, // round her hip
   { t: 0.95, k: 1, at: [-0.55, 0.45, -0.45], up: -65, side: -10, fist: 0.7, finger: 0.6 }, // behind the holster
   { t: 1.08, k: 1, at: [-0.5, 0.42, -0.5], up: -65, side: -10, fist: 0.2, finger: 0.2 }, // lets go
-  { t: 1.4, k: 1, at: [-0.14, 0.24, 0.26], up: -62, side: 4, fist: 0.12, finger: 0.05 }, // the hand hovers
-  { t: 1.9, k: 1, at: [-0.14, 0.22, 0.25], up: -62, side: 4, fist: 0.16, finger: 0.05 },
-  { t: 1.98, k: 1, at: [0, 0, 0], up: -86, side: 0, fist: 0.85, finger: 0.2 }, // the grip
-  { t: 2.06, k: 1, at: [-0.1, 0.85, 0.05], up: -72, side: 0, fist: 0.95, finger: 0.3 }, // out
+  { t: 1.4, k: 1, at: [-0.14, 0.24, 0.26], up: hung(-62, 0.6), side: 4, fist: 0.12, finger: 0.05 }, // the hand hovers
+  { t: 1.9, k: 1, at: [-0.14, 0.22, 0.25], up: hung(-62, 0.6), side: 4, fist: 0.16, finger: 0.05 },
+  { t: 1.98, k: 1, at: [0, 0, 0], up: HIP.tilt, side: 0, fist: 0.85, finger: 0.2 }, // the grip
+  { t: 2.06, k: 1, at: out(0.85, -0.1), up: hung(-72), side: 0, fist: 0.95, finger: 0.3 }, // out
   { t: 2.15, k: 1, at: [-0.2, 0.95, 1.35], up: 2, side: 0, fist: 1, finger: 0.55 }, // level
   { t: 2.22, k: 1, at: [-0.2, 1.08, 1.12], up: 21, side: 0, fist: 1, finger: 0.75 }, // the kick of a shot
   { t: 2.4, k: 1, at: [-0.2, 0.95, 1.35], up: 1, side: 0, fist: 1, finger: 0.5 },
@@ -41,10 +42,10 @@ const KEYS = [
   { t: 4.8, k: 1, at: [-0.2, 1.12, 1.4], up: 4, side: 8, roll: 90, fist: 0.06, finger: 0.05 }, // and spins there
   { t: 4.98, k: 1, at: [-0.2, 1.05, 1.3], up: 2, side: 4, roll: 60, fist: 0.9, finger: 0.4 }, // the hand closes round the grip
   { t: 5.29, k: 1, at: [-0.05, 1.1, 0.35], up: -60, side: 0, fist: 0.75, finger: 0.4 }, // caught over the holster
-  { t: 5.41, k: 1, at: [0, 0.8, 0.02], up: -86, side: 0, fist: 0.95, finger: 0.3 },
-  { t: 5.59, k: 1, at: [0, 0, 0], up: -86, side: 0, fist: 0.9, finger: 0.2 }, // back in
-  { t: 5.77, k: 1, at: [0, 0, 0.02], up: -84, side: 0, fist: 0.3, finger: 0.1 },
-  { t: 6, k: 1, at: [-0.2, 0.3, 0.35], up: -60, side: 6, fist: 0.15, finger: 0.1 },
+  { t: 5.41, k: 1, at: out(0.8), up: HIP.tilt, side: 0, fist: 0.95, finger: 0.3 },
+  { t: 5.59, k: 1, at: [0, 0, 0], up: HIP.tilt, side: 0, fist: 0.9, finger: 0.2 }, // back in
+  { t: 5.77, k: 1, at: [0, 0, 0.02], up: hung(-84), side: 0, fist: 0.3, finger: 0.1 },
+  { t: 6, k: 1, at: [-0.2, 0.3, 0.35], up: hung(-60, 0.6), side: 6, fist: 0.15, finger: 0.1 },
   { t: 6.24, k: 1, at: [-0.7, 0.7, 0.45], up: -42, side: 0, fist: 0.2, finger: 0.2 }, // out of the way again
   { t: 6.65, k: 0.95, at: [-0.78, 0.75, 0.4], up: -42, side: 0, fist: 0.2, finger: 0.2 },
   { t: 7.2, k: 0, at: [-0.2, 0.3, 0.3], up: -60, side: 0, fist: 0.25, finger: 0.25 },
@@ -172,7 +173,7 @@ export async function createGunplay(c) {
         const now = q.clone().multiply(heldIn).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), spin * RAD)); const y = (t - PALM.from) / (PALM.to - PALM.from), over = ease((t - PALM.from + 0.06) / 0.12) * (1 - ease((t - PALM.to) / 0.08)); if (y > 0 && y < 1) flat = -PALM.turns * 360 * (0.4 * ease(y) + 0.6 * y);
         if (over > 0) { now.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), flat * RAD)); guard.addScaledVector(b.set(1, 0, 0).applyQuaternion(now), PALM.lift * PALM_UP * over); }
         place(guard.lerp(tip, on), now);
-        const slip = ease((t - LEAVE + 0.08) / 0.08); if (slip > 0) { a.copy(gun.position); q.copy(gun.quaternion); inHolster(); gun.position.lerp(a, 1 - slip); gun.quaternion.slerp(q, 1 - slip); gun.updateMatrixWorld(true); }
+        const slip = ease((t - LEAVE + 0.08) / 0.08); if (slip > 0) { const from = gun.position.clone(), was = gun.quaternion.clone(); inHolster(); gun.position.lerp(from, 1 - slip); gun.quaternion.slerp(was, 1 - slip); gun.updateMatrixWorld(true); }
       }
       const turned = Math.min(60, Math.abs(spin + flat - last)), way = Math.sign(spin + flat - last); last = spin + flat; ghosts.forEach((o, i) => { o.visible = turned > 5 && (spin > 0 || flat < 0); o.quaternion.setFromAxisAngle(V(1, 0, 0), -way * turned * (i + 1) / 5 * RAD); });
       shot.step(t - SHOT, (from, way) => { gun.updateMatrix(); from.copy(muzzle).applyMatrix4(gun.matrix); way.set(0, 1, 0).applyQuaternion(gun.quaternion); });
