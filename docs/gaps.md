@@ -181,6 +181,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
   relaxed standing pose is liked.
+- The studio ([studio.md](studio.md)): the page on a phone, and a talk with Claude in its console on Phex's PC (Claude Code starts in it; signing in and a whole change by it were not tried).
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
   and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
 - Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Idea, not built: a page whose files did not change keeps its pass.
@@ -249,6 +250,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
   ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
   their second look; gunslinger, next: a sound for the shot, the spin over the palm, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
+- The studio ([studio.md](studio.md)): seven tools still have to move in; no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.

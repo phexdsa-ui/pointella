@@ -199,6 +199,11 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [grimm-blender.jpg](story/grimm-blender.jpg): a picture of the storyboard "Nothing personal", made in Blender: Grimm close up, Echo and Viktor behind him.
   The goal of the live shot ([../story-scene.md](../story-scene.md), "A shot like the film's"), which lays it over its own picture to compare.
 
+## Studio
+
+- [pc-mock.jpg](studio/pc-mock.jpg): the studio as a PC program ([../studio.md](../studio.md)). Phex: "go"
+- [built-1.jpg](studio/built-1.jpg): its first step as built, with the station's rooms
+
 ## Systems
 
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
