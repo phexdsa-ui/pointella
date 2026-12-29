@@ -5,6 +5,7 @@ import { BRAND } from '../../ui/brand.js';
 import { createAimRing } from './aim-ring.js';
 import { bodyAt } from './planet-card.js';
 import { RIFT } from './rift.js';
+import { inLang, t as txt, tn as txn } from '../../ui/text.js';
 
 export function createAim(ui) {
   const { $ } = ui;
@@ -33,7 +34,7 @@ export function createAim(ui) {
   function teleportAt(w) {
     ui.view.tpPreview = null;
     const spot = ui.g.tpSpot(ui.ME, w.x, w.y, { reach: tpReach() });
-    if (spot.why) { ui.hint(`Teleport: ${spot.why}`, 2600); return; }
+    if (spot.why) { ui.hint(txt('Teleport: {why}', { why: inLang(spot.why) }), 2600); return; }
     teleportTo(spot);
   }
   // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
@@ -42,7 +43,7 @@ export function createAim(ui) {
     const group = tpGroup();
     const r = ui.g.teleport(ui.ME, spot.x, spot.y, group);
     const wait = r.ok ? Math.round(r.at - ui.g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
-    ui.hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
+    ui.hint(r.ok ? txt('Teleport in {wait} s{more}{more2}. Tap it to stop', { wait, more: group.length ? txn(group.length, ', {n} fleet along', ', {n} fleets along') : '', more2: r.cost ? txt(', {cost} energy', { cost: r.cost }) : '' }) : txt('Teleport: {why}', { why: inLang(r.why) }), r.ok ? Math.min(6, wait) * 1000 : 2600);
     if (r.ok) ui.setMode(null);
   }
   let tpHold = null;   // { timer, on }: a hold in teleport mode
@@ -56,7 +57,7 @@ export function createAim(ui) {
     return ui.view.toWorld(W / 2 - (near && W >= H ? 150 : 0), H / 2 - (near && W < H ? 140 : 0));
   }
   function tpOpen(w) {
-    if (ui.mode !== 'teleport') ui.setMode('teleport', 'Drag the station where you want it, then press Teleport');
+    if (ui.mode !== 'teleport') ui.setMode('teleport', txt('Drag the station where you want it, then press Teleport'));
     tpPlace(w);
   }
   function tpPlace(w) { tpAt = w; tpPreview(w); tpShow(); }
@@ -64,8 +65,8 @@ export function createAim(ui) {
   function tpShow() {
     const v = ui.view.tpPreview, p = ui.g.P(ui.ME), cost = v && !v.why ? Math.ceil(ui.g.eco?.tpCost(p, v.x, v.y, tpGroup().length) ?? 0) : 0, poor = cost > (p.energy ?? 0);
     aimRing.show('tp', [
-      { id: 'go', icon: 'ok', word: v?.why ? 'Not here' : 'Teleport', cost, poor, main: true, off: !v || !!v.why || poor, a: 42 * Math.PI / 180, run: () => { const s = tpSpotNow(); if (s) teleportTo(s); } },
-      { id: 'no', icon: 'close', word: 'Cancel', a: 138 * Math.PI / 180, run: () => ui.setMode(null) },
+      { id: 'go', icon: 'ok', word: v?.why ? txt('Not here') : txt('Teleport'), cost, poor, main: true, off: !v || !!v.why || poor, a: 42 * Math.PI / 180, run: () => { const s = tpSpotNow(); if (s) teleportTo(s); } },
+      { id: 'no', icon: 'close', word: txt('Cancel'), a: 138 * Math.PI / 180, run: () => ui.setMode(null) },
     ]);
   }
   // What a tap at world point w means.
@@ -90,7 +91,7 @@ export function createAim(ui) {
     return { kind: 'point', x: w.x, y: w.y };
   }
   const lastOwnTap = { id: null, t: 0 };
-  const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
+  const WORD = { home: txt('coming home'), ms: txt('attacking the mothership'), fleet: txt('attacking the fleet'), battle: txt('joining the fight'), bonus: txt('fetching the bonus'), monster: txt('off to fight the monster'), deposit: txt('off to mine'), portal: txt('off through the portal'), pirate: txt('chasing the pirate'), point: txt('flying there') };
 
   let selectHints = 0;
   const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
@@ -99,20 +100,20 @@ export function createAim(ui) {
   let aimAt = null;
   function closeAim() { aimAt = null; ui.view.aim = null; if (aimRing.kind === 'aim') aimRing.close(); }
   // what the picked fleets would do there: the ring's first disc, and a second tap on the circle
-  const FIGHT = ['attack', 'Attack'], MAIN = { point: ['send', 'Move'], home: ['home', 'Home'], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', 'Join'], deposit: ['mine', 'Mine'], portal: ['st-portal', 'Go through'], bonus: ['send', 'Fetch'] };
-  const mainOf = (t) => (t.kind === 'ms' ? (ui.g.hostile(t.id, ui.ME) ? FIGHT : ['send', 'Fly there']) : MAIN[t.kind] ?? MAIN.point);
+  const FIGHT = ['attack', txt('Attack')], MAIN = { point: ['send', txt('Move')], home: ['home', txt('Home')], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', txt('Join')], deposit: ['mine', txt('Mine')], portal: ['st-portal', txt('Go through')], bonus: ['send', txt('Fetch')] };
+  const mainOf = (t) => (t.kind === 'ms' ? (ui.g.hostile(t.id, ui.ME) ? FIGHT : ['send', txt('Fly there')]) : MAIN[t.kind] ?? MAIN.point);
   function aimShow() {
     const p = ui.g.P(ui.ME), wait = ui.g.eco ? 0 : Math.ceil(p.tpReady - ui.g.T), [icon, word] = mainOf(aimAt.t);
     aimRing.show('aim', [
       { id: 'main', icon, word, main: true, a: -Math.PI / 2, run: sendAim },
-      { id: 'tp', icon: 'teleport', word: p.tpTo ? 'On its way' : wait > 0 ? `${wait} s` : 'Teleport', off: !!p.tpTo || wait > 0, a: 25 * Math.PI / 180, run: () => { const { x, y } = ui.view.aim; tpOpen({ x, y }); } },
-      { id: 'close', icon: 'close', word: 'Close', a: 155 * Math.PI / 180, run: closeAim },
+      { id: 'tp', icon: 'teleport', word: p.tpTo ? txt('On its way') : wait > 0 ? `${wait} s` : txt('Teleport'), off: !!p.tpTo || wait > 0, a: 25 * Math.PI / 180, run: () => { const { x, y } = ui.view.aim; tpOpen({ x, y }); } },
+      { id: 'close', icon: 'close', word: txt('Close'), a: 155 * Math.PI / 180, run: closeAim },
     ]);
   }
   function sendAim() { const { t, w } = aimAt; closeAim(); sendTo(t, w); }
   function sendTo(t, w) {
     const r = ui.g.send(ui.ME, [...ui.view.selected], t);
-    ui.hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
+    ui.hint(r.ok ? txn(r.sent, '{n} fleet {what}', '{n} fleets {what}', { what: WORD[t.kind] }) : r.why);
     if (r.ok && (t.kind === 'point' || quickAction())) ui.view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
     ui.updateSide();
   }
@@ -142,12 +143,12 @@ export function createAim(ui) {
     // In Rift Breach also its start end: the mothership is half at each end while it travels
     const tp = ui.g.P(ui.ME).tpTo, me = ui.g.P(ui.ME), reachTp = Math.max(150, 40 / ui.view.cam.z);
     if (tp && (Math.hypot(w.x - tp.x, w.y - tp.y) < reachTp || (ui.g.rift && Math.hypot(w.x - me.x, w.y - me.y) < reachTp))) {
-      ui.g.cancelTeleport(ui.ME); ui.hint(ui.g.rift ? `Teleport stopped · :teleport: ${Math.ceil(me.tpReady - ui.g.T)} s` : 'Teleport stopped', 1600); return;
+      ui.g.cancelTeleport(ui.ME); ui.hint(ui.g.rift ? txt('Teleport stopped · :teleport: {tpReady} s', { tpReady: Math.ceil(me.tpReady - ui.g.T) }) : txt('Teleport stopped'), 1600); return;
     }
     if (ui.mode === 'breaker') {
       const t = nearest(ui.g.players.filter((p) => ui.g.hostile(p.id, ui.ME)), w, Math.max(120, 30 / ui.view.cam.z));
-      const r = t ? ui.g.breaker(ui.ME, t.id) : { ok: false, why: 'tap an enemy mothership' };
-      ui.hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
+      const r = t ? ui.g.breaker(ui.ME, t.id) : { ok: false, why: txt('tap an enemy mothership') };
+      ui.hint(r.ok ? txt('{name}\'s shield is down', { name: t.name }) : txt('Shieldbreaker: {why}', { why: inLang(r.why) }));
       if (r.ok) ui.setMode(null);
       return;
     }
@@ -163,7 +164,7 @@ export function createAim(ui) {
     if (ui.mode === 'help') {
       const mine = Math.hypot(w.x - ui.g.P(ui.ME).x, w.y - ui.g.P(ui.ME).y) < Math.max(140, 30 / ui.view.cam.z);
       ui.g.help(ui.ME, mine ? 'defend' : 'attack', w.x, w.y);
-      ui.hint(mine ? 'Asked your team to defend you' : 'Asked your team to attack there');
+      ui.hint(mine ? txt('Asked your team to defend you') : txt('Asked your team to attack there'));
       ui.setMode(null);
       return;
     }
@@ -194,7 +195,7 @@ export function createAim(ui) {
       if (ui.planetCard?.isOpen) { ui.planetOpen(-1); return; }   // a tap on empty map shuts the card
       if (was && Math.hypot(was.x - sx, was.y - sy) < AIM_PX) return;   // on its own spot: only shut
       ui.placeCard.open(w.x, w.y);   // empty map: where it is (Phex: "coordinates (at postings, when clicking places)")
-      if (selectHints++ < 2) ui.hint('Select fleets in the sidebar first');   // the first two times (choice): the card is the answer now
+      if (selectHints++ < 2) ui.hint(txt('Select fleets in the sidebar first'));   // the first two times (choice): the card is the answer now
       return;
     }
     // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the

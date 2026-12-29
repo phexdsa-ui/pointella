@@ -10,6 +10,9 @@ started from `games/lms/ui.js`.
 
 ## When it plays
 
+Since the start is a repair ([repair-start.md](repair-start.md)) a new player gets that instead, and this scene plays only from **Replay**; what
+follows about the first game holds for a test page with `?opening`.
+
 - The first Chill game on a device: Play on the Chill tab, online or offline, or the chill link (`?chill`,
   `?galaxy`). `localStorage` `lms.opening` keeps that it was seen (or skipped).
 - From a tap: Start (and Replay) go full screen and the scene plays at once. On the chill link no tap came

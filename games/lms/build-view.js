@@ -17,9 +17,11 @@ import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
 import { STRUCT, STRUCT_IDS, kOf } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
-import { ti, res } from '../../ui/icons.js';
+import { ti } from '../../ui/icons.js';
+import { res } from './words.js';
 import { drawBuildModel, drawRimShip } from './looks.js';
 import { dotP, TAU } from '../../src/core/paint2d.js';
+import { t as txt } from '../../ui/text.js';
 
 const C = BRAND.color;
 export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'], network: C.dot, rig: C['mood-amber'], dock: C['mood-sky'], grid: C['mood-rose'] ?? C['mood-coral'] });
@@ -162,8 +164,8 @@ export function drawPirates(g, game, v) {
 export function reachOf(kind) {
   const K = STRUCT[kind];
   if (!K) return null;
-  if (K.range) return { r: K.range, word: 'fire range' };
-  if (kind === 'drill') return { r: K.near, word: 'mining reach' };
+  if (K.range) return { r: K.range, word: txt('fire range') };
+  if (kind === 'drill') return { r: K.near, word: txt('mining reach') };
   return null;
 }
 // a range as dots: a faint disc for the area, a ring of dots on its edge spaced by screen pixels, so it reads the
@@ -204,6 +206,6 @@ const costText = (c) => Object.entries(c).map(([k, n]) => res(k, n)).join(' ');
 export function buildPills(p, bank, gate = null, ruins = []) {
   return STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
     const K = STRUCT[k], from = K.one ? bank : p, can = Object.entries(K.cost).every(([r, n]) => (from[r] ?? 0) >= n);
-    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}">${ti(`st-${k}`)} ${K.name} <small>${costText(K.cost)}</small></button>`;
+    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? txt(' (the team bank pays)') : ''}">${ti(`st-${k}`)} ${K.name} <small>${costText(K.cost)}</small></button>`;
   }).join('');
 }

@@ -28,7 +28,7 @@ export const NAME = 'Pointella Dice'; // until the app names itself
 // (-1.25 chin .. 1.25 above the head).
 export const worldY = (y) => (50 - y) / 40;
 
-export function startDiceUpdate({ el, react = () => {}, redraw = () => {}, win = window }) {
+export function startDiceUpdate({ el, words, react = () => {}, redraw = () => {}, win = window }) {
   let name = NAME;
   const effects = plainEffects();
   const scan = createUpdateScan({ effects });
@@ -47,7 +47,7 @@ export function startDiceUpdate({ el, react = () => {}, redraw = () => {}, win =
   const run = () => { if (!raf) raf = win.requestAnimationFrame(frame); };
 
   const notice = createUpdateNotice({
-    el,
+    el, words,
     name: () => name,
     skipKey: SKIP_KEY,
     app: { update: () => win.Android?.update?.() }, // the app's bridge can come after the page

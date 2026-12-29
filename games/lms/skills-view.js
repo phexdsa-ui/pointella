@@ -1,5 +1,6 @@
 // The skills and what is built: the skill keys, the build ring at a spot, bringing resources home, fortify and double.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { isStarter, priceOf } from './repair.js';
 import { RULES } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcon, dotSign } from '../../ui/icons.js';
@@ -7,6 +8,7 @@ import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { RIFT } from './rift.js';
+import { t as txt, inLang, tn as txn } from '../../ui/text.js';
 
 export function createSkills(ui) {
   const { $ } = ui;
@@ -25,15 +27,16 @@ export function createSkills(ui) {
      RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
   let buildKind = null, buildAt = null;
   const payer = (kind) => (teamPays(kind) ? ui.g.eco.bank(ui.g.P(ui.ME)) : ui.g.P(ui.ME));
-  const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
+  const costOf = (kind) => priceOf(ui.g.P(ui.ME), kind, STRUCT[kind].cost), first = (kind) => isStarter(ui.g.P(ui.ME), kind);   // the start's first solar array (repair.js): cheaper, beside the limits
+  const canPay = (kind) => Object.entries(costOf(kind)).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
   // what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
   // left) or wait (every convoy and drone is out); why says it in words for the hint
   function buildState(k) {
     const L = ui.g.bld.limits(ui.g.P(ui.ME).team), spot = buildAt ? ui.g.bld.spot(ui.ME, k, buildAt.x, buildAt.y).why : null;
-    if (spot) return { s: 'nope', why: `Not here: ${spot}` };
-    if (L.cmdUsed >= L.cmd) return { s: 'nope', why: `Command full: ${L.cmdUsed} of ${L.cmd} structures` };
-    if (L.logUsed >= L.log) return { s: 'wait', why: `Wait: ${L.logUsed} of ${L.log} convoys and drones are out` };
-    if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
+    if (spot) return { s: 'nope', why: txt('Not here: {why}', { why: spot }) };
+    if (!first(k) && L.cmdUsed >= L.cmd) return { s: 'nope', why: txt('Command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }) };
+    if (!first(k) && L.logUsed >= L.log) return { s: 'wait', why: txt('Wait: {logUsed} of {log} convoys and drones are out', { logUsed: L.logUsed, log: L.log }) };
+    if (!canPay(k)) return { s: 'short', why: txt('Not enough to pay for it') };
     return { s: 'go', why: '' };
   }
   // a touch on another control folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
@@ -55,7 +58,7 @@ export function createSkills(ui) {
     if (ui.mode === 'build') { closeBuild(); ui.unhint(); return; }
     ui.closeRing();
     const L = ui.g.bld.limits(ui.g.P(ui.ME).team);
-    setMode('build', `Build: touch where it goes (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`);
+    setMode('build', txt('Build: touch where it goes (command {cmdUsed}/{cmd}, logistics {logUsed}/{log})', { cmdUsed: L.cmdUsed, cmd: L.cmd, logUsed: L.logUsed, log: L.log }));
   });
   function openBuild(w) {
     buildAt = { x: w.x, y: w.y };
@@ -68,7 +71,7 @@ export function createSkills(ui) {
     const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === ui.g.gate) && (!STRUCT[k].ruin || ui.g.ruins?.some((r) => r.kind === k)));   // planet structures: from the planet card
     kinds.forEach((k, i) => {
       const K = STRUCT[k], b = ringDisc(i, kinds.length);
-      b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
+      b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? txt(' (the team bank pays)') : ''}`;
       b.style.setProperty('--k', KIND_COLOUR[k]);
       const c = document.createElement('span'); c.className = 'cost'; b.append(c);
       dotIcon(b, `st-${k}`);
@@ -85,19 +88,19 @@ export function createSkills(ui) {
       });
       box.append(b);
     });
-    const abort = document.createElement('button'); abort.className = 'pt-disc abort'; abort.title = 'Stop building';
+    const abort = document.createElement('button'); abort.className = 'pt-disc abort'; abort.title = txt('Stop building');
     dotIcon(abort, 'close');
     abort.addEventListener('click', (e) => { e.stopPropagation(); closeBuild(); ui.unhint(); });
     box.append(abort);
     const mid = document.createElement('button'); mid.className = 'pt-disc mid';
-    mid.title = 'Pick a structure on the ring, then press here to build it';
+    mid.title = txt('Pick a structure on the ring, then press here to build it');
     mid.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!buildKind) { ui.hint('Pick a structure on the ring first', 1800); return; }
+      if (!buildKind) { ui.hint(txt('Pick a structure on the ring first'), 1800); return; }
       const kind = buildKind, st = buildState(kind);
       if (st.s !== 'go') { ui.hint(`${STRUCT[kind].name}: ${st.why}`, 2600); return; }
       const r = ui.g.build(ui.ME, kind, buildAt.x, buildAt.y);
-      ui.hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way${STRUCT[kind].fix ? `, then the repair takes ${Math.round(STRUCT[kind].fix / 3600)} h` : ''}` : `${STRUCT[kind].name}: ${r.why}`, 2600);
+      ui.hint(r.ok ? txt('{name}: a convoy is on its way{more}', { name: STRUCT[kind].name, more: STRUCT[kind].fix ? txt(', then the repair takes {fix} h', { fix: Math.round(STRUCT[kind].fix / 3600) }) : '' }) : `${STRUCT[kind].name}: ${r.why}`, 2600);
       if (r.ok) closeBuild();
     });
     box.append(mid);
@@ -114,7 +117,7 @@ export function createSkills(ui) {
       // Phex: "resource + red costs what we miss / green costs if all is fine": all there, every number green; else
       // what you have in its resource's colour, what you miss red
       const all = canPay(k);
-      const h = Object.entries(STRUCT[k].cost).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
+      const h = Object.entries(costOf(k)).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
         return `<b class="${all ? 'ok' : have ? 'has' : 'no'}"${!all && have ? ` style="color:${RES_DOT[r]}"` : ''}><i style="background:${RES_DOT[r]}"></i>${n}</b>`; }).join('');
       if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
       // every disc carries its own state (Phex: "the forbidden signs are not shown"): ⊘ where it can't go here (or your
@@ -151,21 +154,21 @@ export function createSkills(ui) {
   }
   $('sk-teleport').addEventListener('click', () => {
     const p = ui.g.P(ui.ME);
-    if (p.tpTo) { ui.g.cancelTeleport(ui.ME); ui.hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
-    if (ui.g.T < p.tpReady) { ui.hint(`Teleport ready in ${Math.ceil(p.tpReady - ui.g.T)} s`); return; }
-    if (ui.g.rift) { setMode('teleport', 'Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time'); return; }
+    if (p.tpTo) { ui.g.cancelTeleport(ui.ME); ui.hint(txt('Teleport stopped'), 1600); return; }   // tapping 🌀 while it charges stops it too
+    if (ui.g.T < p.tpReady) { ui.hint(txt('Teleport ready in {tpReady} s', { tpReady: Math.ceil(p.tpReady - ui.g.T) })); return; }
+    if (ui.g.rift) { setMode('teleport', txt('Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time')); return; }
     if (ui.mode === 'teleport') { setMode(null); return; }
     ui.tpOpen(ui.tpStart());
   });
-  $('sk-shield').addEventListener('click', () => { const r = ui.g.shield(ui.ME); ui.hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
+  $('sk-shield').addEventListener('click', () => { const r = ui.g.shield(ui.ME); ui.hint(r.ok ? txt('Shield up for {shieldS} s: it drops when you start an attack', { shieldS: RULES.shieldS }) : txt('Shield: {why}', { why: inLang(r.why) }), 3000); });
   // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
   // tap a shielded enemy mothership and ✸ comes up on it; tap ✸ to break the shield. The ✸ in the skills only shows its recharge.
   $('sk-breaker').addEventListener('click', () => {
     const p = ui.g.P(ui.ME);
-    ui.hint(ui.g.T < p.breakerReady ? `Shieldbreaker ready in ${Math.ceil(p.breakerReady - ui.g.T)} s` : 'Shieldbreaker: tap a shielded enemy mothership, then :breaker: on it', 2600);
+    ui.hint(ui.g.T < p.breakerReady ? txt('Shieldbreaker ready in {breakerReady} s', { breakerReady: Math.ceil(p.breakerReady - ui.g.T) }) : txt('Shieldbreaker: tap a shielded enemy mothership, then :breaker: on it'), 2600);
   });
   let brkPid = null;
-  function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); ui.hint(`${t.name} has a shield: tap :breaker: to break it`, 2200); }
+  function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); ui.hint(txt('{name} has a shield: tap :breaker: to break it', { name: t.name }), 2200); }
   function closeBrk() { brkPid = null; $('brk').hidden = true; }
   function updateBrk() {
     if (brkPid === null) return;
@@ -173,25 +176,25 @@ export function createSkills(ui) {
     if (!t || !t.shieldOn || t.defeated || ui.g.over) { closeBrk(); return; }
     const left = Math.max(0, me.breakerReady - ui.g.T), b = $('brk'), p = ui.view.toScreen(t.x, t.y);
     b.disabled = left > 0;
-    b.querySelector('span').textContent = left > 0 ? `${Math.ceil(left)} s` : 'Break';
+    b.querySelector('span').textContent = left > 0 ? `${Math.ceil(left)} s` : txt('Break');
     b.style.left = `${Math.round(p.x)}px`; b.style.top = `${Math.round(p.y - Math.max(46, RULES.msR * ui.view.cam.z + 34))}px`;
   }
   $('brk').addEventListener('click', (e) => {
     e.stopPropagation();
     const t = brkPid === null ? null : ui.g.P(brkPid);
-    const r = t ? ui.g.breaker(ui.ME, t.id) : { ok: false, why: 'no target' };
-    ui.hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
+    const r = t ? ui.g.breaker(ui.ME, t.id) : { ok: false, why: txt('no target') };
+    ui.hint(r.ok ? txt('{name}\'s shield is down', { name: t.name }) : txt('Shieldbreaker: {why}', { why: inLang(r.why) }));
     if (r.ok) closeBrk(); else updateBrk();
     updateSkills();
   });
-  const useFortify = () => { const r = ui.g.fortify(ui.ME); ui.hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); };
+  const useFortify = () => { const r = ui.g.fortify(ui.ME); ui.hint(r.ok ? txt('Fortify: your fleets take half the damage for {fortifyS} s', { fortifyS: RULES.fortifyS }) : txt('Fortify: {why}', { why: inLang(r.why) }), 3000); updateSkills(); };
   $('sk-fortify').addEventListener('click', useFortify);
-  const useDouble = () => { const r = ui.g.double(ui.ME); ui.hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); };
+  const useDouble = () => { const r = ui.g.double(ui.ME); ui.hint(r.ok ? (r.now ? txn(r.now, '2x points in your {n} fight', '2x points in your {n} fights') : txt('2x points in your next fight')) : `2x: ${r.why}`, 3000); updateSkills(); };
   $('sk-double').addEventListener('click', useDouble);
   // the same two in a fight in 3D (fight-page.js); 2x only where there are points
-  const fightItems = () => { const p = ui.g.P(ui.ME); return [{ id: 'fortify', icon: 'fortify', label: 'Fortify', title: $('sk-fortify').title, n: p.fortifyN, left: p.fortifyUntil - ui.g.T, total: RULES.fortifyS, run: useFortify },
-    ...(ui.g.mode === 'chill' || ui.g.rift ? [] : [{ id: 'double', icon: 'double', label: 'Double', title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
-  $('sk-help').addEventListener('click', () => setMode('help', 'Tap your mothership (defend me) or a target (attack there)'));
+  const fightItems = () => { const p = ui.g.P(ui.ME); return [{ id: 'fortify', icon: 'fortify', label: txt('Fortify'), title: $('sk-fortify').title, n: p.fortifyN, left: p.fortifyUntil - ui.g.T, total: RULES.fortifyS, run: useFortify },
+    ...(ui.g.mode === 'chill' || ui.g.rift ? [] : [{ id: 'double', icon: 'double', label: txt('Double'), title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
+  $('sk-help').addEventListener('click', () => setMode('help', txt('Tap your mothership (defend me) or a target (attack there)')));
   let wide = false;
   $('sk-view').addEventListener('click', () => { if (ui.fightPage.isOpen) { ui.toMap(); wide = false; } wide = !wide; if (wide) ui.view.fit(); else ui.focusHome(); });
 
@@ -222,6 +225,6 @@ export function createSkills(ui) {
 
   return {
     setMode, foldBuild, openBuild, updateBuild, openBrk, closeBrk, updateBrk, fightItems, updateSkills,
-    get swallowTap() { return swallowTap; }, set swallowTap(v) { swallowTap = v; }, get brkPid() { return brkPid; },
+    get swallowTap() { return swallowTap; }, set swallowTap(v) { swallowTap = v; }, get brkPid() { return brkPid; }, get buildKind() { return buildKind; },
   };
 }

@@ -18,7 +18,6 @@
 //     .points(name)           where a part's points are, for tests
 import * as THREE from 'three';
 
-const UP = new THREE.Vector3(0, 1, 0);
 const G = 56;                 // world units: a character is 10 tall, so this is 9.81 m/s2 for 1.75 m
 const TICK = 1 / 120, MOST = 5; // a fixed small step; at most so many a frame (a slow phone gets slower cloth, no wild one)
 const ROUNDS = 5, FAR = 2.5, MOST_GIVE = 0.8;  // how often lengths are put right a step; a root that jumps further than this in a frame starts at rest
@@ -55,13 +54,13 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   spots();
   // for a coat that is thrown back: each point's place at rest, round the hip
   const turnAt = new THREE.Vector3().setFromMatrixPosition((by.Hip ?? mesh.skeleton.bones[0]).matrixWorld), swept = new Map();
-  function sweep(name, side, k, turn = 1.1, hold = 0, shape = null, round = 0) { swept.set(name, { side, k, turn, hold, shape, round }); } // hold: 0 to 1, how much it keeps to a given shape ({ from, rows }, gun/coat-back.js) instead, turned about her by round (radians) from the waist down
+  function sweep(name, side, k, turn = 1.1, hold = 0, shape = null) { swept.set(name, { side, k, turn, hold, shape }); } // hold: 0 to 1, how much it keeps to a given shape ({ from, rows }, gun/coat-back.js) instead
   function sweeps() { // where to, as an offset in the world: turned about her, most at the coat's front edge and not at all at the middle of the back
     for (const { p, at } of all) { const s = swept.get(p.name); at.forEach((row, n) => { for (const x of row) {
       x.by.set(0, 0, 0); if (!s || s.k <= 0 || !x.w) continue; x.rest ??= x.home.clone().applyMatrix4(x.L.at0).sub(turnAt); const r = x.rest; if (r.x * s.side <= 0) continue;
       const w = Math.atan2(r.x * s.side, r.z), share = Math.max(0, 1 - w / Math.PI), low = Math.min(1, x.i), a = s.turn * share * low * s.k * s.side, wide = 1 + share * low * (0.5 * s.k + 0.8 * Math.sin(Math.PI * Math.min(1, s.k))); // half way it flies out, over what she wears at her hip
       va.set((r.x * Math.cos(a) + r.z * Math.sin(a)) * wide, r.y + (x.i ? 0.38 + 0.08 * x.i : 0) * share * s.k, (r.z * Math.cos(a) - r.x * Math.sin(a)) * wide).sub(r).applyQuaternion(qa.setFromRotationMatrix(ma.copy(x.L.on.matrixWorld).multiply(mb.copy(x.L.at0).invert()))); x.by.copy(va); x.pull = s.k;
-      const to = s.hold > 0 && s.shape?.rows[n - s.shape.from]?.[x.i]; if (to) { const h = s.hold * Math.min(1, r.x * s.side / 0.4); vb.fromArray(to).applyAxisAngle(UP, s.round * Math.min(1, x.i / 2)).applyMatrix4(x.L.on.matrixWorld).sub(x.aim1); x.by.lerp(vb, h); x.pull += 3 * h; } } }); }
+      const to = s.hold > 0 && s.shape?.rows[n - s.shape.from]?.[x.i]; if (to) { const h = s.hold * Math.min(1, r.x * s.side / 0.4); vb.fromArray(to).applyMatrix4(x.L.on.matrixWorld).sub(x.aim1); x.by.lerp(vb, h); x.pull += 3 * h; } } }); }
   }
   const link = (a, b, soft) => { if (a.w + b.w) links.push({ a, b, long: a.aim1.distanceTo(b.aim1), soft }); };
   for (const { p, at } of all) at.forEach((row, r) => {

@@ -32,6 +32,7 @@ export function xpOf(e) {
     case 'pirateDown': return [[e.pid, XP.pirate]];
     case 'kill': return [[e.pid, (e.worth ?? e.ships) * XP.kill]];
     case 'msDown': return [[e.by, XP.mothership]];
+    case 'shipFlies': return [[e.pid, e.pts]];   // the start is done: enough for level 2 (repair.js)
     default: return [];
   }
 }

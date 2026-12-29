@@ -6,7 +6,7 @@ import { BRAND } from '../../ui/brand.js';
 import { dotIcons } from '../../ui/icons.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
-import { countdown, t as words } from '../../ui/text.js';
+import { countdown, t as words, inLang } from '../../ui/text.js';
 
 export function createMinimap(ui) {
   const { $ } = ui;
@@ -232,7 +232,7 @@ export function createMinimap(ui) {
         b.addEventListener('pointerdown', (e) => e.stopPropagation());
         b.addEventListener('click', () => {
           const r = ui.g.boost(ui.ME, f.id);
-          ui.hint(r.ok ? `Fleet ${f.idx + 1}: speed up` : `Fleet ${f.idx + 1}: ${r.why}`);
+          ui.hint(r.ok ? words('Fleet {n}: speed up', { n: f.idx + 1 }) : words('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) }));
         });
         box.append(b);
       }

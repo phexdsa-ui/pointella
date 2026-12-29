@@ -15,6 +15,9 @@
 #tags button { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 14px; background: none; color: transparent; font: 500 1px/1 var(--font-text); overflow: hidden; pointer-events: none; } #tags button:focus-visible { outline: 3px dotted var(--dot-soft); } /* the names are in the picture (src/station/signs.js); these lie over them for the keyboard and a screen reader */
 #finds i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-soft); flex: none; } #finds .look i { background: var(--mood-amber); } #finds .wrong i { background: var(--mood-coral); }
 #deck { position: absolute; right: max(10px, var(--in-r)); top: calc(max(10px, var(--in-t)) + 60px); width: 104px; height: 104px; z-index: 2; border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1.5px solid var(--rim); cursor: pointer; touch-action: manipulation; padding: 0; } #deck canvas { width: 100%; height: 100%; display: block; }
+/* the start in the game (docs/lms/repair-start.md): a wreck to repair, nothing to furnish yet; the core is one big round key */
+#page.fixing :is(#menu, #undo, #deck, #bar, #ways, #tags, #tip, #sum) { visibility: hidden; }
+#core { position: absolute; left: 0; top: 0; z-index: 2; width: 128px; height: 128px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; touch-action: manipulation; } #core[hidden] { display: none; } #core canvas { width: 100%; height: 100%; display: block; } #core:focus-visible { outline: 3px dotted var(--dot-soft); }
 #finds { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; } #finds button, #finds p { margin: 0; display: flex; align-items: center; gap: 10px; text-align: left; min-height: 44px; padding: 6px 14px; border-radius: 16px; border: 0; background: var(--night-700); color: var(--ink); font: 400 14px/1.3 var(--font-text); } #finds button { cursor: pointer; } #finds em { color: var(--ink-muted); }
 #ring.plain .mid { top: 50px; } #page.levels #sheet { background: #000; border-color: transparent; padding-top: 8px; } #page.levels #sheet .part { gap: 2px; } #opens { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: var(--ink-muted); min-height: 2.8em; } .vw.ringed #deck { display: none; }
 @media (orientation: landscape) and (max-height: 560px) { #deck { width: 84px; height: 84px; } #finds { max-height: none; } }
@@ -32,6 +35,7 @@
     <div id="ways" role="group" aria-label="From room to room" hidden><button type="button" data-way-to="left"></button><button type="button" id="whole" data-way-to="out"></button><button type="button" data-way-to="right"></button></div>
     <button id="deck" type="button" aria-label="Deck plan: tap a room to fly there"><canvas></canvas></button>
     <div id="tip" aria-live="polite"></div>
+    <button id="core" type="button" aria-label="The core: tap to wake it" hidden><canvas width="256" height="256"></canvas></button>
     <div class="cards" id="left" data-part="plan" role="group" aria-label="Things in the room, left"></div><div class="cards" id="right" data-part="plan" role="group" aria-label="Things in the room, right"></div>
     <div id="ring" class="pt-ring" role="group" aria-label="Tools for the thing in hand" hidden></div>
     <div id="bar"></div>
@@ -51,7 +55,7 @@
 // The Interior designer (docs/interior-designer.md). ?from=<an interior's id>&room=<a room, or ship>&tab=build|add|plan|paint|level|check|menu&level=1..15;
 // tests read window.__interior. A changed interior is kept on this device under the one it came from until Reset.
 // ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/interior.js.
-// ?in=lms: your own mothership, over the running game (games/lms/inside-door.js): kept apart from the designer's, &level, &xp and &next are your ship's (Levels only shows what the others bring), ✕ sends { inside: 'leave' }.
+// ?in=lms: your own mothership, over the running game (games/lms/inside-door.js): kept apart from the designer's, &fix is the repair at the start (repair.js), &level, &xp and &next are your ship's (Levels only shows what the others bring), ✕ sends { inside: 'leave' }.
 import * as THREE from 'three';
 import { KINDS, PARTS } from '../src/station/parts.js';
 import { AREAS, HALL, LEVELS, LIMITS, RIM, ROOMS, roomOpen, captainsAt, checkInterior, findPlace, layer, open as isOpen, settle, tidyInterior } from '../src/station/rooms.js';
@@ -93,7 +97,14 @@ const items = (room = state.room) => state.it.rooms[room].items, item = () => it
 const remember = (was = state.it) => { undos.push({ id: state.id, room: state.room, it: copyOf(was), file: state.file }); };
 const asFile = () => wrap('interior', state.it, { base: state.file?.base ?? { from: state.id } }, state.file ?? (IN ? { id: 'mothership', title: 'Your mothership' } : { id: state.id, title: INTERIORS[state.id].title }));
 function keep() { const all = kept(); if (same(state.it, START[state.id]) && !state.opened && !state.file?.story) delete all[state.id]; else all[state.id] = asFile(); store(KEEP, all); }
-function setIt(it, { sel = state.sel, live = false } = {}) { state.it = tidyInterior(it); state.sel = sel; station?.set(state.it); look(); studio?.tell(); if (!live) { keep(); showAll(); } }
+// ---- the start in the game: what is still broken is dark with a red light, until it is repaired (games/lms/repair.js: 0 the core, 1 the hangar, 4 the bridge)
+let fix = IN && /^[0-6]$/.test(q.get('fix') ?? '') ? +q.get('fix') : null; const RED = { floor: '#1a1416', walls: '#2a1c20', trim: '#4a3034', light: '#ff5a4a' }, wrecked = (id) => fix !== null && fix < ({ hall: 1, hangar: 2, bridge: 5 }[id] ?? 6);
+function worn(it) { if (fix === null || fix > 5) return it; const red = (part) => ({ ...part, paint: { ...part?.paint, ...RED } }); return { ...it, hall: wrecked('hall') ? red(it.hall) : it.hall, rooms: Object.fromEntries(Object.entries(it.rooms).map(([id, R]) => [id, wrecked(id) ? red(R) : R])) }; }
+const showFix = state.showFix = () => { state.fix = fix; $('page').classList.toggle('fixing', fix !== null && fix < 6); $('core').hidden = fix !== 0 || !state.ready || !!state.room; };
+$('core').onclick = () => parent.postMessage({ inside: 'mend' }, location.origin);
+if (IN) addEventListener('message', (e) => { if (e.source !== parent || e.data?.inside !== 'fix') return; const n = e.data.fix; fix = Number.isInteger(n) ? n : null; if (state.it) station?.set(worn(state.it)); showFix(); });
+function drawCore(now) { if ($('core').hidden) return; const p = toScreen(v.set(0, 0.6, 0)), c = $('core').firstChild.getContext('2d'), s = still ? 0 : now / 1000, r = 96 + (still ? 0 : 6 * Math.sin(s * 4)); $('core').style.transform = `translate(${Math.round(p.x - 64)}px, ${Math.round(p.y - 64)}px)`; c.clearRect(0, 0, 256, 256); c.fillStyle = SOFT; c.shadowColor = BLUE; c.shadowBlur = 14; for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + s * 0.8; c.beginPath(); c.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4.4, 0, 7); c.fill(); } }
+function setIt(it, { sel = state.sel, live = false } = {}) { state.it = tidyInterior(it); state.sel = sel; station?.set(worn(state.it)); look(); studio?.tell(); if (!live) { keep(); showAll(); } }
 function setItems(list, opts) { setIt({ ...state.it, rooms: { ...state.it.rooms, [state.room]: { ...state.it.rooms[state.room], items: list } } }, opts); }
 function change(n, live) { const list = items().slice(); list[state.sel] = { ...list[state.sel], ...n, by: 'person' }; for (const k in n) if (n[k] === undefined) delete list[state.sel][k]; setItems(list, { live }); }
 const lived = () => { try { return localStorage.getItem(WHICH); } catch { return null; } }; // in the game: the interior you live in
@@ -107,6 +118,7 @@ let raised = null; // the whole ship stands between the title and the hint, neve
 let told = false, comp = 0, compAt = 0; const compassTop = () => {
   if (!IN) return Infinity; const now = performance.now(), wide = engine.height < engine.width; if (now - compAt <= 250) return comp; compAt = now;
   let r = null; try { r = parent.document.getElementById('compass')?.getBoundingClientRect(); } catch { /* not in the game */ }
+  try { const c = parent.document.getElementById('repairCard')?.getBoundingClientRect(); if (c?.height) return comp = wide ? Infinity : c.top; } catch { /* not in the game */ } // the crew's card at the start
   comp = !wide && r?.height ? r.top : Infinity; $('tip').style.right = !wide && r?.width > 80 && !told ? `${Math.round(engine.width - r.left + 8)}px` : '';
   // on its side the Compass may reach the keys at the foot (the fleets and their slots push it in): they move left of it
   const keys = [...$('bar').children].filter((b) => b.offsetWidth), long = keys.length ? keys.at(-1).offsetLeft + keys.at(-1).offsetWidth - keys[0].offsetLeft : 0, by = wide && r?.width && long ? engine.width - 2 * (r.left - 10) + long : 0;
@@ -150,7 +162,7 @@ $('stage').addEventListener('pointermove', (e) => {
 for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => {
   if (!hand || hand.id !== e.pointerId) return; const h = hand; hand = null; state.carrying = false;
   if (h.moved) { if (h.carry && !same(h.was, state.it)) { remember(h.was); keep(); showAll(); const bad = wrongHere(state.sel); tip(bad?.what, !!bad); } return; }
-  if (end === 'pointercancel') return; if (!state.room) { const room = signAt(h.x, h.y) ?? station.hit(aimRay(h.x, h.y))?.room; if (room) enter(room); return; }
+  if (end === 'pointercancel' || $('page').classList.contains('fixing')) return; if (!state.room) { const room = signAt(h.x, h.y) ?? station.hit(aimRay(h.x, h.y))?.room; if (room) enter(room); return; }
   const i = hitThing(h.x, h.y), now = performance.now(); if (studio?.way === 'paint' && !studio.looking) { const s = station.floor(aimRay(h.x, h.y), state.room, 0); if (i !== null) return studio.paint(i); if (s && Math.hypot(...s) < ROOMS[state.room].reach) return studio.paint('floor'); } if (i !== null) { tapped = null; return hold(i); }
   if (tapped && now - tapped.t < 320 && Math.hypot(h.x - tapped.x, h.y - tapped.y) < 26) { tapped = null; return goTo(null); } tapped = { t: now, x: h.x, y: h.y }; if (state.ring) { setRing(null); state.sel = null; station.hold(null); showKeys(); }
 }, true);
@@ -275,7 +287,7 @@ function take(t) { const r = openFile(t, 'interior'), it = r.error ? null : tidy
 onFile($('file'), take);
 for (const [id, T] of Object.entries(INTERIORS)) { const b = tile('tile', T.title, { start: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); $('starts').append(b); }
 for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.textContent = R.title; b.onclick = () => { if (state.ready) enter(id); }; $('tags').append(b); }
-function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; if (IN) try { localStorage.setItem(WHICH, id); } catch { /* no storage: it starts at Home */ } state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(state.it); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
+function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; if (IN) try { localStorage.setItem(WHICH, id); } catch { /* no storage: it starts at Home */ } state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(worn(state.it)); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
 import { dotIcon } from '../ui/icons.js'; const makeIcon = (b, icon) => { if (b.dataset.shows === icon) return; b.dataset.shows = icon; b.querySelector('canvas')?.remove(); dotIcon(b, icon); };
 
 // ---- the deck plan: the ship as a small map
@@ -296,14 +308,14 @@ function draw(now) {
   if (fly) { fly.t = Math.min(1, fly.t + gap / 1.3); const u = ease(fly.t); orbit.yaw = fly.yaw + fly.by * u; orbit.pitch = fly.pitch + (fly.up - fly.pitch) * u; size = fly.size + (fly.big - fly.size) * u; at.lerpVectors(fly.at, aim(), u); if (fly.t >= 1) fly = null; } else { const k = 1 - Math.exp(-dt * 8); at.lerp(aim(), k); size += (viewOf(state.room).size - size) * k; }
   if (!still && !fly && !state.room && idle > 2.5) orbit.yaw += dt * 0.06; const plan = state.tab === 'plan'; if (plan) { const wide = Math.max(120, engine.width - 2 * 100), high = engine.height - 200; orbit.zoom = Math.min(engine.width, engine.height) / Math.min(wide, high) * (ROOMS[state.room].reach * 2) / (viewOf(state.room).size * 2 * 1.15) * 1.02; }
   orbit.place(cam, size * 2, { room: 1.15 }); cam.position.add(at); cam.updateMatrixWorld(); { const to = state.room ? (state.tab === 'build' ? roomFit().up : 0) : shipFit().up; raised = raised === null || still ? to : raised + (to - raised) * (1 - Math.exp(-dt * 6)); if (raised > 0.5) { cam.matrixWorld.extractBasis(side, above, v); cam.position.addScaledVector(above, -raised * 2 * cam.position.distanceTo(at) * HALF / engine.height); cam.updateMatrixWorld(); } }
-  if (IN) { const busy = state.tab !== 'build' || !!state.ring; if (busy !== told) { told = busy; parent.postMessage({ inside: 'busy', on: busy }, location.origin); } }
-  clearNear(cam, RIM + 7); station.update(dt, clock); signs.update(cam, dt, clock, { shown: !state.room, scale: signScale() }); if (state.room || fly) { keys.group.visible = false; mirror.draw(scene, cam); } else mirror.off(); drawWays(dt); glow.draw(); if (plan) layCards(); drawMarks(now); if (!$('tags').hidden) placeTags(); if (!$('deck').hidden && state.frames % 3 === 0) drawDeck(clock);
+  drawCore(now); if (IN) { const busy = state.tab !== 'build' || !!state.ring; if (busy !== told) { told = busy; parent.postMessage({ inside: 'busy', on: busy }, location.origin); } }
+  clearNear(cam, RIM + 7); station.update(dt, clock); signs.update(cam, dt, clock, { shown: !state.room && !$('page').classList.contains('fixing'), scale: signScale() }); if (state.room || fly) { keys.group.visible = false; mirror.draw(scene, cam); } else mirror.off(); drawWays(dt); glow.draw(); if (plan) layCards(); drawMarks(now); if (!$('tags').hidden) placeTags(); if (!$('deck').hidden && state.frames % 3 === 0) drawDeck(clock);
   if (tools.shown) { const p = toScreen(station.middle({ room: state.room, i: state.sel }, v)); tools.draw(now, p, { w: engine.width, h: engine.height, away: !!hand?.moved || !!fly || (orbit.held && !hand) }); } state.frames++;
 }
 // ---- the keys beneath a room: left, out, right
 const ways = [...$('ways').children]; let wayIs = '';
 function drawWays(dt) {
-  const shown = !STUDIO && !!state.room && state.tab === 'build' && !state.ring && !fly, F = state.room && shown ? roomFit() : wayFit; wayFit = F; $('ways').hidden = !shown; if (shown) { const B = beside(state.room, (id) => !closed(id)), is = `${state.room} ${B.left} ${B.right} ${Object.values(F.at).flat().map(Math.round)}`; keys.set({ ...B, out: state.room });
+  const shown = !STUDIO && !!state.room && !$('page').classList.contains('fixing') && state.tab === 'build' && !state.ring && !fly, F = state.room && shown ? roomFit() : wayFit; wayFit = F; $('ways').hidden = !shown; if (shown) { const B = beside(state.room, (id) => !closed(id)), is = `${state.room} ${B.left} ${B.right} ${Object.values(F.at).flat().map(Math.round)}`; keys.set({ ...B, out: state.room });
     if (is !== wayIs) { wayIs = is; for (const b of ways) { const to = b.dataset.wayTo, id = B[to], wide = Math.min(F.gap - 4, 100), [x, y] = F.at[to]; b.hidden = to !== 'out' && !id; if (b.hidden) continue; b.textContent = to === 'out' ? 'Leave' : ROOMS[id].title; b.setAttribute('aria-label', to === 'out' ? 'Leave: the whole ship' : `To the ${to}: ${ROOMS[id].title}`); b.style.setProperty('--lit', ROOMS[id ?? state.room].paint.light); b.style.width = `${wide}px`; b.style.height = `${KEYS.high}px`; b.style.transform = `translate(${Math.round(x - wide / 2)}px, ${Math.round(y - KEYS.half - 8)}px)`; } } }
   if (F) keys.update(cam, dt, clock, { shown, at: F.at, half: KEYS.half, w: engine.width, h: engine.height, far: cam.position.distanceTo(at) * 0.6, scale: signScale() });
 }
@@ -335,7 +347,7 @@ engine.start();
   try {
     await step(0.2, 'Building the rooms…'); station = state.station = createStation({ scene, around: mirrored(), still, mirror: mirror.uniforms, warm: glow.warm }); station.scale(engine.height * engine.pixels / (2 * HALF), engine.pixels);
     await step(0.7, 'Moving in…'); show([q.get('from'), IN && lived()].find((id) => id && Object.hasOwn(INTERIORS, id)) ?? 'home'); const first = q.get('room') ?? location.hash.slice(1), tab = state.tab; goTo(Object.hasOwn(ROOMS, first) && !(own && closed(first)) ? first : null, { at_once: true });
-    await step(1, 'Ready'); station.update(0, 0); await glow.warm([scene]); state.ready = true; setTab(tab); tip(); draw(performance.now()); $('load').hidden = true; /* the first picture takes longest: it is drawn before the loading row goes */ if (crewOn) { state.crewCame = true; station.people.load(); } studio?.tell(); // crew=0: nobody aboard (tests of the layout)
+    await step(1, 'Ready'); station.update(0, 0); await glow.warm([scene]); state.ready = true; setTab(tab); tip(); showFix(); draw(performance.now()); $('load').hidden = true; /* the first picture takes longest: it is drawn before the loading row goes */ if (crewOn) { state.crewCame = true; station.people.load(); } studio?.tell(); // crew=0: nobody aboard (tests of the layout)
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the station: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
