@@ -32,6 +32,7 @@ await fresh({ steady: true }); pinch((k) => [[100 - 50 * k, 150 + 30 * k], [200 
 await fresh(); down(1, 100, 100); down(2, 200, 100); up(2, 200, 100); up(1, 100, 100); check('it knows how many fingers hold it; two are never a tap', all('hold').map((l) => l[1]).join() === '1,2,1,0' && f.held === 0 && !all('tap').length, seen());
 await fresh(); c.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: c.getBoundingClientRect().left + 40, clientY: 50, cancelable: true })); check('the wheel zooms to the pointer', all('zoom')[0]?.[1] > 1 && Math.abs(all('zoom')[0][2] - 40) < 1);
 await fresh({ ready: false }); down(1, 100, 100); move(1, 150, 100); up(1, 150, 100); check('nothing there yet: nothing moves', seen() === '', seen());
+await fresh(); down(1, 100, 100); f.drop(); move(1, 150, 100); up(1, 150, 100); check('left with a finger still on it: that finger does nothing any more', f.held === 0 && seen() === '', seen());
 await fresh(); f.free(); down(1, 100, 100); move(1, 150, 100); up(1, 150, 100); check('freed, it no longer listens', !log.length);
 c.remove(); t.done();
 </script>

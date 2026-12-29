@@ -125,7 +125,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // one beside lets it go; two taps fly to that spot. With a mouse: the wheel zooms, the right button or Shift turns and tilts
   let toEditor = null;   // a tap goes to the camera sample editor instead
   const cam = () => f3.camera;
-  mapFingers(canvas, {
+  const fingers = mapFingers(canvas, {
     ready: () => !!f3, hold: (n) => { if (n) views(false); f3?.camera.hold(n); }, grab: (x, y) => f3?.camera.grab(x, y), turns: () => cam().fid != null, steady: () => cam().fid != null, level: () => cam().flat,
     pan: (from, by) => cam().pan(by.x, by.y), orbit: (dx, dy) => cam().orbit(dx, dy), zoom: (k, x, y) => cam().zoom(k, x, y), twist: (a, x, y) => cam().twist(a, x, y), tilt: (dy) => cam().tilt(dy), glide: (v) => cam().pan(v.x * 130, v.y * 130),
     twice: (x, y) => { if (!f3.victory) cam().dive(x, y); },   // who flies there is nobody to follow
@@ -174,7 +174,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
       f3 = got; f3.show(game(), still, me()); paintView(); once('lms-fight-touch', 'One finger moves. Two fingers zoom, turn and tilt', 6000); $('.fp-wait').textContent = '';
     } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
   }
-  function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; pts.clear(); if (from) onLeave(); }
+  function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; fingers.drop(); if (from) onLeave(); }
   function paint(fight) {
     rings.see(game(), fight); rings.paint(game(), fight, game().P(me())?.team);
     if (keys) return;

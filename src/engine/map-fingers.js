@@ -13,7 +13,7 @@
 //     to.steady()             true: two fingers do not move it (it follows something)      to.level()   true: it cannot tilt
 //     to.glide(v)             let go while moving, px a ms { x, y }
 //     to.tap(x, y)            a short tap; the second of two comes as to.twice(x, y) instead
-//   fingers.held              how many are on it      fingers.free()   no longer listens
+//   fingers.held   how many are on it      fingers.drop()   forgets them: the view was left      fingers.free()   no longer listens
 const SLACK = 9, TAP_MS = 350, TWIST = 0.16;   // px a finger may tremble; ms of a tap; rad before two fingers turn it
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -64,5 +64,6 @@ export function mapFingers(canvas, to) {
   for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, up, opts);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), opts);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (!ready()) return; const p = spot(e); tell('wheel'); tell('zoom', Math.exp(e.deltaY * 0.0012), p.x, p.y); }, { ...opts, passive: false });
-  return { get held() { return pts.size; }, free() { off.abort(); pts.clear(); pinch = tap = null; } };
+  const fingers = { get held() { return pts.size; }, drop() { pts.clear(); pinch = tap = fling = null; }, free() { off.abort(); fingers.drop(); } };
+  return fingers;
 }
