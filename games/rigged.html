@@ -77,6 +77,7 @@
 // ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
 // ?coat=1 shows Vesper in her long coat, which swings (docs/characters.md, "What swings"); the Long coat key puts it on and off.
+// Ivan comes in his skirt and cape by himself (rigged.js, first); ?coat=0: without.
 // ?gun=1 (with coat=1) draws, spins and holsters her revolver over and over (docs/characters.md, "Gunslinger"); the Gunslinger key does the same.
 // ?px=<n> draws n pixels a dot of the screen each way (else the screen's own, fewer on a slow phone).
 // ?outfit=1 opens the Outfit keys (docs/gear.md); ?gear=visor,jet&scheme=ember&glow=sky puts one on (else what was
@@ -157,8 +158,11 @@ canvas.addEventListener('webglcontextrestored', () => { if (wantedWho && !textur
 const studio = state.studio = createStudio(stage3), green = createGreen(stage3.scene); let greenOf = null;
 const textured = (who) => RIGGED[who].texture && state.look === 'textured';
 const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not talk yet
-state.coat = q.get('coat') === '1';
-const lookNow = (who) => (state.coat && RIGGED[who].looks?.coat ? 'coat' : null);
+// The look with a coat or a cape: what its key was set to for this character, else what the link says, else the look that comes first (rigged.js, first).
+// Gear only fits the other look: someone who is dressed, or being dressed, comes in that one.
+state.coats = {};
+const dressed = (who) => !!linked || state.dressing || !!cleanOutfit(who, kept()[who]).gear.length;
+const lookNow = (who) => { const L = RIGGED[who].looks?.coat; return L && (state.coats[who] ?? (q.has('coat') ? q.get('coat') === '1' : !!L.first && !dressed(who))) ? 'coat' : null; };
 const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who), look: lookNow(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
 
 let cur = null, t0 = performance.now();
@@ -301,7 +305,7 @@ dressKeys(document);
 $('look').onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); };
 $('green').onclick = () => setGreen(!state.green);
 $('gun').onclick = () => setGun(!state.gun);
-$('coat').onclick = () => { state.coat = !state.coat; show(state.who); };
+$('coat').onclick = () => { state.coats[state.who] = !cur?.worn; show(state.who); };
 $('tour').onclick = () => setTour(!state.tour);
 const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
 $('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };
