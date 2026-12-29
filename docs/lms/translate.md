@@ -40,7 +40,7 @@ language asked for.
   writes it for programs (`westeurope`). Settings, Secrets and variables, Actions.
 - The next release puts both on the server (`live.yml`, `server/vps-deploy.sh`: through the ssh pipe into `~/translate.env`, readable by `lms` only);
   without the secret the server keeps what it has. Its log says `[translate] on`.
-- The unit reads that file since this change: `vps-deploy.sh` puts the current `server/lms.service` in place.
+- **Translator key** (`.github/workflows/translate-check.yml`, `server/translate-check.mjs`) asks Microsoft for two lines with it: run it by hand after a new key.
 
 ## What leaves
 
