@@ -12,9 +12,9 @@ import { turnTwist } from './twist.js';
 
 // how each part hangs (choices, set by eye)
 const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16 } };
-// what hair and cloth can't go through: the limbs as round bars (Vesper's legs, measured at their thickest); world units, a character is 10 tall
+// what hair and cloth can't go through: the limbs as round bars (Vesper's legs: her thigh's half width and depth at the hip and at the knee; thicker bars gave the coat a bustle); world units, a character is 10 tall
 export const BODY = [...['L', 'R'].flatMap((S) => [
-  { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.86, r2: 0.48 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.5, r2: 0.42 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
+  { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.6, r2: 0.46 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.5, r2: 0.42 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
 { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.7 }, { from: 'Spine02', to: 'NeckTwist01', r: 0.7, r2: 0.36 }, { from: 'NeckTwist01', to: 'Head', r: 0.36, r2: 0.6 }];
 
 // the inside of a coat: darker, a plum lining (a choice)

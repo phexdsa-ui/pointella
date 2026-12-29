@@ -5,7 +5,7 @@
 // Copy it beside a node_modules that has three, three-mesh-bvh, @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp.
 // settings: { rigged: 'x.glb', body: 'x-tex.glb' (rodin-character.mjs), out: folder, arm: degrees the arms are lifted to lie in the coat's sleeves,
 //   low: down to where the body is drawn in under the coat (hip and upper thigh too: in a crouch they are thicker than the coat is wide)
-//   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows, margin, fine: the longest edge, holes: the longest rim that is closed, soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
+//   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows, slim: { hip, back, front, hem }: taken in, as shares of its width, margin, fine: the longest edge, holes: the longest rim that is closed, soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
 //   hair: { file, at, size, line: [[y, z], ...] the ponytail's middle from the ring down, in the file's own numbers, thick, points } }
 // Places are world units with the character ten tall, its middle at 0, facing +z.
 // What the files hold: places at rest, in the rigged mesh's own space; JOINTS_0 counts in the list `bones` of the scene's extras; the
@@ -106,6 +106,12 @@ function outside({ P, I, one }, { collar, lining, open }) {
   const main = Math.max(...[...part.values()].map((e) => e.n)); for (let t = 0; t < T; t++) if (!bad[t]) { const e = part.get(head(J[t * 3])); if (e.n < main && e.y < 1.8) bad[t] = 1; } console.log('pieces', [...part.values()].filter((e) => e.n > 200).map((e) => `${e.n} up to ${e.y.toFixed(1)}`).join(', '));
   for (let t = 0; t < T; t++) if (!bad[t]) good.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]); console.log('lining away:', T - good.length / 3, 'of', T); return Uint32Array.from(good);
 }
+// Generated coats stand off the hips like a bustle: taken in from the waist down, to `hip` of its width and `back`, `front` of its depth at the
+// hip, and to `hem` of both at the hem. The sleeves, out to the sides, stay
+function slim(P, { from = 1.9, full = 0.6, till = -1.2, hip = 0.86, back = 0.78, front = 0.86, hem = 0.92 }) {
+  let low = 9; for (let i = 1; i < P.length; i += 3) low = Math.min(low, P[i]);
+  for (let i = 0; i < P.length; i += 3) { const y = P[i + 1], x = Math.abs(P[i]); if (y > from) continue; const own = y > -0.5 ? 1 - smooth(1.36, 1.5, x) : 1, a = (1 - smooth(full, from, y)) * own, b = 1 - smooth(low, till, y), k = (at) => 1 + ((at + (hem - at) * b) - 1) * a; P[i] *= k(hip); P[i + 2] *= k(P[i + 2] < 0 ? back : front); }
+}
 // Small holes, from the generator or where a bit of lining was all there was, are closed: a fan over each loop of open edges that is no
 // longer than `most`, in the leather's colour at its rim (one point of the picture: the rim's own places in it may lie far apart)
 function mend(X, most) {
@@ -197,7 +203,7 @@ async function under({ P, I, one }, s) {
 
 if (C.coat) {
   const s = { waist: [0.75, 1.35], soft: 5, columns: 14, rows: 6, margin: 0.1, collar: 3.0, fine: 0.2, holes: 2.5, tuck: 0.2, low: -1.8, open: 0.52, lining: false, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
-  X.I = outside(X, s); mend(X, s.holes); if (s.faces) light(X, s.faces); finer(X, s.fine); const { P, m } = X, near = X.around();
+  if (s.slim) slim(X.P, s.slim); X.I = outside(X, s); mend(X, s.holes); if (s.faces) light(X, s.faces); finer(X, s.fine); const { P, m } = X, near = X.around();
   // out of the body, evenly: what sticks in is pushed, and its neighbours a little with it
   // the coat has two layers, the leather and its lining: what moves one moves the other as far, or the lining would come through. So the
   // push is a field in the room (a net of BOX wide cells: the furthest push asked for near there, evened out), not a push for each point

@@ -381,7 +381,7 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   sank into its wide hips, even in Idle. It knows how wide the coat is at every height, adds how far the swinging cloth is out right now, and turns an arm out
   at the shoulder by just what is missing (`ROOM`). An arm before or behind her is left alone. The green test did not see this: it left her hands out and
   never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
-  47 177 pixels before, about 10 000 after. Left: hip hop, a few kicks and falls.
+  47 177 pixels before, about 7 000 after (with the slimmer coat). Left: hip hop, a few kicks and falls.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
 What went wrong, and what mends it:
@@ -392,6 +392,7 @@ What went wrong, and what mends it:
 | Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
 | Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
 | The body in spikes under the coat | it was drawn in before it was tied to the bones | the depth is kept beside it (`_TUCK`), the page draws it in after the tying |
+| A bustle at hips and back (Phex: "shouldnt the coat simply be less bulky especially at her backside?") | the generated coat stands off the hips, and the round bars for her thighs were thicker than her legs | `slim` takes it in from the waist down; the bars have her legs' real width (`BODY` in `worn.js`) |
 | Jagged patches in smooth leather | a few big triangles between far bones | long edges are split |
 
 #### The green test
