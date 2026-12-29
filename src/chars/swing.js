@@ -58,7 +58,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     for (const { p, at } of all) { const s = swept.get(p.name); for (const row of at) for (const x of row) {
       x.by.set(0, 0, 0); if (!s || s.k <= 0 || !x.w) continue; x.rest ??= x.home.clone().applyMatrix4(x.L.at0).sub(turnAt); const r = x.rest; if (r.x * s.side <= 0) continue;
       const w = Math.atan2(r.x * s.side, r.z), share = Math.max(0, 1 - w / Math.PI), low = Math.min(1, x.i), a = s.turn * share * low * s.k * s.side, wide = 1 + share * low * (0.5 * s.k + 0.8 * Math.sin(Math.PI * Math.min(1, s.k))); // half way it flies out, over what she wears at her hip
-      va.set((r.x * Math.cos(a) + r.z * Math.sin(a)) * wide, r.y + (x.i ? 0.2 + 0.13 * x.i : 0) * share * s.k, (r.z * Math.cos(a) - r.x * Math.sin(a)) * wide).sub(r).applyQuaternion(qa.setFromRotationMatrix(ma.copy(x.L.on.matrixWorld).multiply(mb.copy(x.L.at0).invert()))); x.by.copy(va); x.pull = s.k; } }
+      va.set((r.x * Math.cos(a) + r.z * Math.sin(a)) * wide, r.y + (x.i ? 0.38 + 0.08 * x.i : 0) * share * s.k, (r.z * Math.cos(a) - r.x * Math.sin(a)) * wide).sub(r).applyQuaternion(qa.setFromRotationMatrix(ma.copy(x.L.on.matrixWorld).multiply(mb.copy(x.L.at0).invert()))); x.by.copy(va); x.pull = s.k; } }
   }
   const link = (a, b, soft) => { if (a.w + b.w) links.push({ a, b, long: a.aim1.distanceTo(b.aim1), soft }); };
   for (const { p, at } of all) at.forEach((row, r) => {

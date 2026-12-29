@@ -44,7 +44,7 @@ const KEYS = [
 const TAKE = 1.98, LEAVE = 4.15, SPIN = { from: 2.81, to: 3.77, turns: 3 }; // in the hand between the first two; on the finger while it spins, forwards
 // Before that her hips throw the coat back (Phex: "she got to move the coat back with a swing of her hips"): first to her left, then fast to the
 // right. x: how far to her left (leg lengths), turn: her right side forward, tip: her left side up (degrees), coat: how far its right front is behind the holster
-const HIPS = [[0.2, 0, 0, 0, 0], [0.55, 0.09, 18, -5, 0], [0.62, 0.06, 13, -3, 0.05], [0.82, -0.15, -28, 10, 1.3], [0.98, -0.14, -24, 9, 1.2], [1.35, -0.05, -7, 3, 1.1], [1.8, -0.03, -4, 2, 1.1], [4.6, -0.03, -4, 2, 1.1], [5.1, 0, 0, 0, 0], [5.75, 0, 0, 0, 0]].map(([t, x, turn, tip, coat]) => ({ t, x, turn, tip, coat }));
+const HIPS = [[0.2, 0, 0, 0, 0], [0.55, 0.09, 18, -5, 0], [0.62, 0.06, 13, -3, 0.05], [0.82, -0.15, -28, 10, 1.3], [0.98, -0.14, -24, 9, 1.05], [1.35, -0.05, -7, 3, 0.98], [1.8, -0.03, -4, 2, 0.97], [4.6, -0.03, -4, 2, 0.97], [5.1, 0, 0, 0, 0], [5.75, 0, 0, 0, 0]].map(([t, x, turn, tip, coat]) => ({ t, x, turn, tip, coat }));
 const STOPPER = 0.36; // how thick the holster is for the coat
 const FINGERS = ['Index', 'Mid', 'Ring', 'Pinky', 'Thumb'], CURL = [1.2, 1.4, 0.9], POINT = [0.35, 1.0, 0.9];
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -103,7 +103,7 @@ export async function createGunplay(c) {
     gun, holster, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, k: 0 }, KEYS,
     body(t) { const h = hipsAt(((t % G.secs) + G.secs) % G.secs), leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
     step(t, { arms = null, swing = null } = {}) {
-      t = ((t % G.secs) + G.secs) % G.secs; const s = keyAt(t), k = s.k; moveBy(); if (arms) arms.sides[1].led = k; { const o = hipsAt(t).coat; swing?.sweep('coat', -1, o, 2.4); if (stopper) { stopper.r = STOPPER * Math.min(1, Math.max(0, 1 - (o - 0.75) * 5, Math.min(0.6, (o - 0.9) * 5))); stopper.limb = o < 0.75; } } // while the coat goes over it, it is not in its way; behind it, the coat stays there
+      t = ((t % G.secs) + G.secs) % G.secs; const s = keyAt(t), k = s.k; moveBy(); if (arms) arms.sides[1].led = k; { const o = hipsAt(t).coat; swing?.sweep('coat', -1, o, 2.4); if (stopper) { stopper.r = STOPPER * Math.min(1, Math.max(0, 1 - (o - 0.75) * 5, Math.min(0.6, (o - 0.8) * 5))); stopper.limb = o < 0.75; } } // while the coat goes over it, it is not in its way; behind it, the coat stays there
       const by = 1 - ease(s.at.length() / 0.9), turn = hipQ.clone().multiply(aim(s.up, s.side)).slerp(thighQ.clone().multiply(slant).multiply(aim(s.up, s.side)), by), palmQ = turn.clone().multiply(heldIn.clone().invert()), at = home.clone().add(s.at).applyMatrix4(M).lerp(home.clone().add(s.at).applyMatrix4(MT), by); // near the holster it goes with her thigh, else with her hips
       if (k > 0) lead(at.clone().sub(guardIn.clone().applyQuaternion(palmQ)), palmQ, k);
       for (const f of fingers) { const own = f.f === 'Index', to = own ? POINT[f.k - 1] * s.finger * 1.6 : CURL[f.k - 1] * s.fist * (f.f === 'Thumb' ? 0.45 : 1); q.setFromAxisAngle(f.axis, to); f.b.quaternion.copy(f.rest).multiply(q); } hand.updateMatrixWorld(true);
