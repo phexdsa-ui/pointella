@@ -17,6 +17,7 @@ smaller (12.6 MB against 84 and 93), because one part is used many times. For cr
 | `shipkit.py`, `terran.py` | plated warships (hulls by cross-sections, hatches, vents, guns, lamps); the Terran fleet but its heavy cruiser ([ships.md](ships.md)) |
 | `smoothkit.py`, `textures_regal.py`, `regal.py`, `gravity.py` | smooth hulls (`Body`, `blade`, `fang`, `bulb`, `claw_`) with polished edges; the nine Regal and seven Gravity ships |
 | `builds.py`, `textures_builds.py` | the ten plain buildings ([builds.md](builds.md)): dark steel (`TINT`, `WEAR`), `TEAL` lines of light, solar cells, rock, the portal's swirl |
+| `hall.py`, `textures_hall.py` | a Wing hall's 23 pieces ([lms/wings.md](lms/wings.md), "The pieces in 3D"): gears, truss, books, trees, tentacles; what a Wing paints is a material of its own; made light by `tools/model-kit/hall.mjs`, not `low.py` |
 | `low.py` | a light copy: plain shapes, one picture baked from the full parts (colour, light, relief, shine); every part stays a node |
 | `station_low.py`, `vault_low.py`, `anchor_low.py`, `hq_low.py` | those plain shapes |
 | `pack.mjs` | packs a model for the repo; `--lines`: only its shape |

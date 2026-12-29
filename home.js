@@ -272,6 +272,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-29', title: 'Wing halls in solid 3D', pic: 'thumbs/wing-hall.jpg', text: 'The nine hearts, ten works and four trophies of a Wing\'s hall are real models now: turning gears, a caged star, a garden under glass. They wear your Wing\'s colours and metal.', page: 'games/lms.html?hall' },
   { date: '2026-12-29', title: 'Four fleets and ten buildings, built by code', pic: 'thumbs/regal-code.jpg', text: 'The Dice and Regal fleets, eight Terran and seven Gravity ships and ten buildings are new: true edges, polished gold, lights that glow. On the Ships and Buildings pages, on the map and in the 3D fights.', page: 'games/ships.html?ship=regal-mothership' },
   { date: '2026-12-29', title: 'The Aerie, the Vault and Rift Breach in 3D', pic: 'thumbs/aerie.jpg', text: 'Your team\'s great station, built plate by plate in Blender: ring, spire, landing pads, six berths and the teleporter gate. It stands in Last Man Standing\'s Aerie. The rift anchor, the headquarters and the Vault, whose plates swing open, came the same way.', page: 'games/builds.html?build=aerie' },
   { date: '2026-12-28', title: 'Pre-Alpha: everything is changing', pic: 'thumbs/lms-logo.jpg', text: 'Where Last Man Standing stands, in Phex\'s own words: rapid development, no overall concept yet, the goal, and what it means if money ever comes into it. Ideas and testers are welcome.', page: 'games/lms.html?news' },

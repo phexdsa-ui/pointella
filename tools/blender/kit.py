@@ -125,7 +125,7 @@ def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9,swap={}):
         def img(k,data):
             t=N.nodes.new('ShaderNodeTexImage');a,*b_=k.split('-');t.image=bpy.data.images.load(f"{tex}/{'-'.join([swap.get(a,a),*b_])}.png");t.image.colorspace_settings.name='Non-Color' if data else 'sRGB';return t.outputs['Color']
         if n in ('core','rose','ember','lilac','swirl'):
-            b.inputs['Base Color'].default_value={'core':(.02,.10,.18,1),'rose':(.18,.02,.14,1),'ember':(.2,.07,.01,1),'lilac':(.30,.2,.5,1),'swirl':(.05,.03,.1,1)}[n];b.inputs['Alpha'].default_value=.55 if n=='lilac' else 1;N.links.new(img(n+'-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value={'core':2.4,'rose':2.4,'ember':1.7,'lilac':.7,'swirl':1.5}[n];b.inputs['Roughness'].default_value=.25
+            b.inputs['Base Color'].default_value={'core':(.02,.10,.18,1),'rose':(.18,.02,.14,1),'ember':(.2,.07,.01,1),'lilac':(.30,.2,.5,1),'swirl':(.05,.03,.1,1)}[n];b.inputs['Alpha'].default_value=swap.get('glass',(.55,.7))[0] if n=='lilac' else 1;N.links.new(img(n+'-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value={'core':2.4,'rose':2.4,'ember':1.7,'lilac':swap.get('glass',(.55,.7))[1],'swirl':1.5}[n];b.inputs['Roughness'].default_value=.25
             if swap.get(n)=='sapphire': b.inputs['Base Color'].default_value=(.0,.018,.10,1);b.inputs['Roughness'].default_value=.06
             continue
         if n=='teal': b.inputs['Base Color'].default_value=(.02,.25,.2,1);b.inputs['Emission Color'].default_value=(.0,.62,.42,1);b.inputs['Emission Strength'].default_value=1.;continue

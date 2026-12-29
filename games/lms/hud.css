@@ -696,6 +696,10 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hall .hl-right { right: 14px; }
 #hall .hl-build { gap: 6px; padding: 0 14px; font: 400 14px/1 var(--font-display); }
 #hall .hl-build .ti, #hall .hl-cost .ti { width: 20px; height: 20px; vertical-align: middle; }
+@media (max-width: 480px) { /* a dear hall's key beside the four: no overlap */
+  #hall .hl-keys { gap: 5px; } #hall .hl-left { left: 10px; } #hall .hl-right { right: 10px; }
+  #hall .hl-build { gap: 4px; padding: 0 8px; font-size: 13px; } #hall .hl-build .ti, #hall .hl-cost .ti { width: 17px; height: 17px; }
+}
 #hall .hl-cost { display: inline-flex; align-items: center; gap: 4px; }
 #hall .hl-side { flex: 1 1 45%; min-width: 0; max-width: 560px; margin: 8px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; box-sizing: border-box; }
 #hall .hl-tabs { flex: none; overflow-x: auto; }
