@@ -211,6 +211,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [built-4.jpg](studio/built-4.jpg): a ship in it
 - [built-5.jpg](studio/built-5.jpg): a scene in it
 - [built-6.jpg](studio/built-6.jpg): a battle in it
+- [built-7.jpg](studio/built-7.jpg): a character in it
+- [built-8.jpg](studio/built-8.jpg): a face in it
 
 ## Systems
 

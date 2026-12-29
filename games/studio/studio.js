@@ -1,7 +1,7 @@
 // The Pointella studio (games/studio.html, docs/studio.md): a preview, one set of tools for every piece, the world as a tree, the values of what
 // is picked, and Claude's console. ?piece=interior|galaxy|...   Tests read window.__studio.
-// A tool that has moved in (moved: true) is opened with ?in=studio and offers window.studioTool (what it is asked for: games/studio/interior.js);
-// the others open as they are, with their own keys, until they move in too.
+// A tool is opened with ?in=studio and offers window.studioTool (what it is asked for: games/studio/interior.js);
+// its own keys are away then.
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { fullKey } from '../../ui/fullscreen.js';
 import { CANT_COPY, copyText, onFile, recall, saveText, store } from '../../ui/desk.js';
@@ -9,10 +9,10 @@ import { createLift } from '../../ui/workshop.js';
 import { connect } from './bridge.js';
 
 const PIECES = [
-  { id: 'galaxy', title: 'Galaxy', icon: 'galaxy', page: 'galaxy-designer.html', moved: true }, { id: 'system', title: 'Star system', icon: 'planet', page: 'system-designer.html', moved: true },
-  { id: 'interior', title: 'Station', icon: 'station', page: 'interior-designer.html', moved: true }, { id: 'ship', title: 'Ship', icon: 'ships', page: 'ship-designer.html', moved: true },
-  { id: 'character', title: 'Character', icon: 'people', page: 'designer.html', moved: true }, { id: 'face', title: 'Face', icon: 'face', page: 'face.html' },
-  { id: 'scene', title: 'Scene', icon: 'film', page: 'scene-editor.html', moved: true }, { id: 'battle', title: 'Battle', icon: 'attack', page: 'battle-sim.html', moved: true }];
+  { id: 'galaxy', title: 'Galaxy', icon: 'galaxy', page: 'galaxy-designer.html' }, { id: 'system', title: 'Star system', icon: 'planet', page: 'system-designer.html' },
+  { id: 'interior', title: 'Station', icon: 'station', page: 'interior-designer.html' }, { id: 'ship', title: 'Ship', icon: 'ships', page: 'ship-designer.html' },
+  { id: 'character', title: 'Character', icon: 'people', page: 'designer.html' }, { id: 'face', title: 'Face', icon: 'face', page: 'face.html' },
+  { id: 'scene', title: 'Scene', icon: 'film', page: 'scene-editor.html' }, { id: 'battle', title: 'Battle', icon: 'attack', page: 'battle-sim.html' }];
 // the same nine for everything; a way is what a finger does in the picture, the others act at once
 const TOOLS = [{ id: 'pick', word: 'Pick', icon: 'target', key: 'v', way: true }, { id: 'move', word: 'Move', icon: 'moves', key: 'g', way: true }, { id: 'turn', word: 'Turn', icon: 'turn', key: 'r', way: true }, { id: 'size', word: 'Size', icon: 'range', key: 's', way: true }, { id: 'paint', word: 'Paint', icon: 'paint', key: 'p', way: true }, null,
   { id: 'add', word: 'Add', icon: 'plus', key: 'a' }, { id: 'double', word: 'Double', icon: 'copy', key: 'd' }, { id: 'remove', word: 'Remove', icon: 'takedown', key: 'delete' }, null, { id: 'story', word: 'Story', icon: 'chat', key: 't' }];
@@ -30,11 +30,11 @@ const drawn = new Map(); function fill(box, is, make) { const s = JSON.stringify
 let sayEnd = 0; function say(text, bad = false) { clearTimeout(sayEnd); $('said').textContent = text ?? ''; $('said').classList.toggle('bad', bad); $('said').hidden = !text || !$('mocks').hidden; if (text && !bad) sayEnd = setTimeout(() => { $('said').hidden = true; }, 4200); }
 
 // ---- the preview: one piece at a time
-let turn = 0; const PASS = ['room', 'seed', 'galaxy', 'system', 'region', 'style', 'ship', 'mode', 'voice', 'full', 'test', 'ships', 'team', 'who', 'gear', 'pose']; // what the studio's address may say about the piece it opens with
+let turn = 0; const PASS = ['room', 'seed', 'galaxy', 'system', 'region', 'style', 'ship', 'mode', 'voice', 'full', 'test', 'ships', 'team', 'who', 'gear', 'pose', 'tab', 'mood']; // what the studio's address may say about the piece it opens with
 function openPiece(id, at = '') { // at: more for its address, as another piece says it
   const P = PIECES.find((p) => p.id === id) ?? PIECES[2], me = ++turn; if (S.piece === P && !at) return; S.piece = P; S.tool = null; S.ready = false; S.mock = null; S.shelf = false; sheet(null); say(null); keep();
-  const extra = q.get('px') ? `px=${q.get('px')}&crew=0` : ''; frame.src = `${P.page}?${P.moved ? 'in=studio&' : ''}${me === 1 && P.id === q.get('piece') ? PASS.filter((k) => q.has(k)).map((k) => `${k}=${encodeURIComponent(q.get(k))}&`).join('') : ''}${at && `${at}&`}${extra}`; draw();
-  frame.onload = () => { if (me !== turn) return; const w = frame.contentWindow; w.addEventListener('keydown', onKey); if (!P.moved) { S.ready = true; return draw(); }
+  const extra = q.get('px') ? `px=${q.get('px')}&crew=0` : ''; frame.src = `${P.page}?in=studio&${me === 1 && P.id === q.get('piece') ? PASS.filter((k) => q.has(k)).map((k) => `${k}=${encodeURIComponent(q.get(k))}&`).join('') : ''}${at && `${at}&`}${extra}`; draw();
+  frame.onload = () => { if (me !== turn) return; const w = frame.contentWindow; w.addEventListener('keydown', onKey);
     const wait = () => { if (me !== turn) return; const t = w.studioTool; if (!t?.ready) return void setTimeout(wait, 60); S.tool = t; S.ready = true; let last = null; t.on(() => { if (me !== turn) return; if (t.asks) { S.shelf = t.asks === 'add'; t.asks = null; } if (t.said !== last) { last = t.said; say(last?.text, last?.bad); } draw(); send(); }); draw(); send(true); showMocks(); }; wait(); };
 }
 
@@ -58,12 +58,12 @@ function sheet(id, stay = false) { if (!id || (app.dataset.sheet === id && !stay
 // ---- drawing all of it from what the tool says
 function draw() {
   const t = S.tool, P = S.piece, looking = !!t?.looking, p = t?.picked(), way = t?.way;
-  document.title = `${t?.title ?? P.title} · Pointella studio`; $('name').children[0].textContent = t?.title ?? P.title; $('name').children[1].textContent = t ? (t.tree().find((n) => n.open)?.title ?? '') : S.ready ? 'with its own keys for now' : 'opening…';
+  document.title = `${t?.title ?? P.title} · Pointella studio`; $('name').children[0].textContent = t?.title ?? P.title; $('name').children[1].textContent = t ? (t.tree().find((n) => n.open)?.title ?? '') : 'opening…';
   fill($('file'), [!!t, t?.steps > 0], () => [key('store', 'Open', () => $('open').click(), { off: !t, title: 'Open a file', id: 'open' }), key('save', 'Save', save, { off: !t, title: 'Save as a file (Ctrl+S)', id: 'save' }), Object.assign(key('copy', 'Copy', async () => say(await copyText(S.tool.text()) ? 'Copied: paste it anywhere' : CANT_COPY), { off: !t, title: 'Copy the piece as text', id: 'copy' }), { className: 'pc' }), key('undo', 'Undo', () => S.tool.undo(), { off: !(t?.steps > 0), title: 'One step back (Ctrl+Z)', id: 'undo' })]);
   fill($('tools'), [way, S.shelf, TOOLS.map((x) => x && can(x.id))], () => TOOLS.map((x) => (x ? key(x.icon, x.word, () => use(x.id), { shown: true, on: x.way ? !S.shelf && way === x.id : x.id === 'add' ? S.shelf : undefined, off: !can(x.id), title: `${x.word} (${x.key === 'delete' ? 'Del' : x.key.toUpperCase()})`, id: x.id }) : sep())));
   const nodes = t?.tree() ?? []; fill($('tree').querySelector('.body'), [P.id, nodes], () => PIECES.flatMap((x) => { const mine = x === P && t; return mine ? nodes.map((n) => node(n, () => { t.go(n.id); if (phone.matches && !n.place) sheet(null); })) : [node({ id: x.id, title: x.title, icon: x.icon, depth: 0, on: x === P }, () => openPiece(x.id))]; }));
   { const on = nodes.find((n) => n.on)?.id; if (on !== S.at) { S.at = on; $('tree').querySelector('.node.on')?.scrollIntoView({ block: 'nearest' }); } }
-  const O = t && !looking ? t.options() : []; fill($('opts'), [O, way === 'paint' && [t.brush, !!t.brushes], !!t, S.ready], () => (t ? [...(way === 'paint' ? [brush(t), sep()] : []), ...O.map((o) => option(t, o))] : [el('label', '', S.ready ? 'This tool has not moved in yet: its keys are in the picture' : 'Opening…')]));
+  const O = t && !looking ? t.options() : []; fill($('opts'), [O, way === 'paint' && [t.brush, !!t.brushes], !!t, S.ready], () => (t ? [...(way === 'paint' ? [brush(t), sep()] : []), ...O.map((o) => option(t, o))] : [el('label', '', 'Opening…')]));
   const V = t?.views() ?? []; $('cam').hidden = !V.length; fill($('cam'), V, () => V.map((v) => key(v.icon, v.word, () => t.view(v.id), { on: v.on, id: v.id })));
   drawShelf(t); drawProps(p, looking); drawMocks(); const C = t?.checks() ?? [], bad = C.filter((c) => c.how === 'wrong').length, fresh = nodes.filter((n) => n.fresh).length;
   fill($('foot'), [C.length, bad, fresh, S.claude, t?.steps, !!t], () => { const f = (c, x) => { const s = el('span', '', x); s.style.setProperty('--c', `var(--${c})`); return s; }; return [...(t ? [f(bad ? 'mood-coral' : C.length ? 'mood-amber' : 'mood-mint', C.length ? `${one(C.length, 'thing')} to look at` : 'All fits together'), ...(fresh ? [f('mood-lilac', `${fresh} new from Claude`)] : [])] : []), f(S.claude === 'running' ? 'mood-mint' : 'rim-strong', { running: 'Claude is here', ended: 'Claude has left', none: 'Claude: on the PC' }[S.claude]), el('em', '', 'Kept on this device')]; });
@@ -93,7 +93,7 @@ function drawShelf(t) {
 let fields = [], shapeIs = '';
 function drawProps(p, looking) {
   const box = $('props').querySelector('.body'); $('props').querySelector('h2').textContent = p?.title ?? S.piece.title; const is = JSON.stringify([S.piece.id, p && [p.title, p.thing, p.values.map((v) => [v.key, v.max])], S.tool?.tree().find((n) => n.on)?.id, looking]);
-  if (is !== shapeIs) { shapeIs = is; fields = []; if (!p) { box.replaceChildren(el('p', 'about', S.ready ? 'This tool still has its values in the picture. It moves in later.' : '')); return; }
+  if (is !== shapeIs) { shapeIs = is; fields = []; if (!p) { box.replaceChildren(el('p', 'about', '')); return; }
     const story = el('textarea'); story.id = 'story'; story.placeholder = 'What should people know about it?'; story.setAttribute('aria-label', 'Story'); story.disabled = looking; story.onchange = () => S.tool.set('story', story.value); fields.push({ i: story, get: (x) => x.story });
     box.replaceChildren(el('p', 'about', p.about), ...p.values.map((v) => { if (v.kind === 'text' || v.kind === 'pick') return wordy(v, looking); const all = v.kind === 'numbers' ? v.value.map((_, k) => k) : [null], row = el('div'), ins = all.map((k) => { const i = el('input'); i.setAttribute('aria-label', v.names ? `${v.word}, ${v.names[k]}` : v.word); i.dataset.key = v.key; i.disabled = looking; if (v.kind === 'colour') i.type = 'color'; else { i.type = 'number'; i.step = 'any'; i.inputMode = 'decimal'; if (v.min !== undefined) i.min = v.min; if (v.max !== undefined) i.max = v.max; } if (v.names) i.title = v.names[k];
       const give = (live) => { if (i.value === '') return live ? null : draw(); S.tool.set(v.key, k === null ? (v.kind === 'colour' ? i.value : +i.value) : ins.map((x) => +x.value), live); }; i.oninput = () => give(true); i.onchange = () => { give(false); i.value = String(k === null ? now(v.key).value : now(v.key).value[k]); }; i.onkeydown = (e) => { if (v.step && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); i.value = String(Math.round((+i.value + (e.key === 'ArrowUp' ? v.step : -v.step)) * 100) / 100); give(false); i.value = String(k === null ? now(v.key).value : now(v.key).value[k]); } else if (e.key === 'Enter') i.blur(); };
