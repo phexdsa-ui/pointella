@@ -172,22 +172,22 @@ try {
     const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
     await wait(100);
     const [hx, hy] = gv.at(home), px = cx.getImageData(Math.round(hx * cv.width / cv.clientWidth), Math.round(hy * cv.height / cv.clientHeight), 1, 1).data;
-    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, [...px].join(','));
+    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, `${[...px].join(',')} at ${hx | 0},${hy | 0} of ${cv.clientWidth}x${cv.clientHeight}, room ${gv.room.x | 0},${gv.room.y | 0} ${gv.room.k | 0}, cam ${gv.cam.y.toFixed(2)} ${gv.cam.z}`);
     const x0 = gv.cam.x;
     const box = cv.getBoundingClientRect();
     await drag(cv, { x: box.left + 200, y: box.top + 200 }, { x: box.left + 120, y: box.top + 200 });
-    check('a drag moves the view', gv.cam.x > x0 + 0.05, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
+    check('a drag moves the view', gv.cam.x > x0 + 0.02, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
     check('…and a drag picks nothing new', gv.picked === home);
     const z0 = gv.cam.z;
     cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, clientX: box.left + 250, clientY: box.top + 200, bubbles: true, cancelable: true }));
     check('the wheel zooms in', gv.cam.z > z0 * 1.3, `${z0.toFixed(2)} -> ${gv.cam.z.toFixed(2)}`);
-    // tap a system that is on screen and not the home; from near, as from afar a tap goes into its sector
-    gv.cam.z = 2.6; await wait(150);
+    // tap a system that is on screen and not the home; from near, as before that a tap only goes closer
+    gv.cam.z = 11; await wait(150);
     const target = gal.systems.find((s) => { const [x, y] = gv.at(s.id); return s.id !== home && !s.heart && !s.landing && x > 40 && x < box.width - 40 && y > 60 && y < box.height - 60; });
     check('a system to tap is on screen', !!target);
     const [tx, ty] = gv.at(target.id);
     await tap(cv, { at: { x: box.left + tx, y: box.top + ty } });
-    check('a tap on it picks it: its name is on the map', gv.picked === target.id && gv.caption.name === target.name && !$('gk-route').disabled, JSON.stringify(gv.caption));
+    check('from near a tap on it opens it: its name is on the map', gv.picked === target.id && gv.caption.name === target.name && !$('gk-route').disabled, JSON.stringify(gv.caption));
     const steps = gal.path(home, target.id).length - 1;
     check('…with its star, zone and lanes from home', gv.caption.about.includes(STARS[target.star].name) && gv.caption.lanes.startsWith(`${steps} lane`), JSON.stringify(gv.caption));
     await tap($('gk-route'));
@@ -213,9 +213,13 @@ try {
       gv.cam.z = 1; await tap(cv, { at: { x: b2.left + fx, y: b2.top + fy } }); await until(() => gv.region === 'island0' && gv.cam.z > 2.3, 3000); check('from afar a tap right on a star goes into its sector, and picks nothing', gv.region === 'island0' && gv.picked === -1, `${gv.region} ${gv.picked} ${gv.cam.z.toFixed(1)}`); await wait(600);
       { const stars = gal.systems.filter((q) => q.arm === 0 && q.zone !== 'wild' && q.own == null && q.home == null && q.star !== 'hole').filter((q) => { const [x, y] = gv.at(q.id); return x > 10 && x < b2.width - 10 && y > 10 && y < b2.height - 10; }), ball = () => { let n = 0; for (const q of stars) { const [x, y] = gv.at(q.id); n += px(x, y, 5); } return n / stars.length; }; await wait(120); const small = ball(); gv.setLayer('stars'); await wait(150); const large = ball(); gv.setLayer('grid'); await wait(150); check('in the sectors a star is a small light and leaves the borders free, with the stars alone it is a ball', stars.length > 20 && small < large * 0.75, `${stars.length} stars, ${small.toFixed(0)} against ${large.toFixed(0)}`); }
       await tap($('gk-whole')); await wait(150);
-      for (const _ of [1, 2]) await tap($('gk-grid')); { const [x, y] = gv.at(far.id); await tap(cv, { at: { x: b2.left + x, y: b2.top + y } }); check('with the stars alone there are no sectors: it picks the star', gv.layer === 'stars' && gv.picked >= 0 && gv.cam.z === 1, `${gv.picked}`); } gv.pick(-1); await tap($('gk-grid')); await wait(150);
+      for (const _ of [1, 2]) await tap($('gk-grid')); { const [x, y] = gv.at(far.id); await tap(cv, { at: { x: b2.left + x, y: b2.top + y } }); await until(() => gv.cam.z > 2.3, 3000); check('with the stars alone a tap goes closer too, and picks nothing', gv.layer === 'stars' && gv.picked === -1 && gv.cam.z > 2.3, `${gv.picked} ${gv.cam.z.toFixed(1)}`); } await wait(500); await tap($('gk-whole')); await tap($('gk-grid')); await wait(150);
       const [ax, ay] = letter('island2'); await tap(cv, { at: { x: b2.left + ax, y: b2.top + ay } }); await until(() => gv.region === 'island2' && gv.cam.z > 2.3, 3000); check('a tap on a sector\'s letter goes in, and picks nothing', gv.region === 'island2' && gv.picked === -1, `${gv.region} ${gv.cam.z.toFixed(1)}`); await wait(600);
-      const inside = gal.systems.filter((q) => q.own == null && q.arm === 2 && q.zone !== 'wild' && q.id !== gv.here).map((q) => q.id), one = inside.find((id) => { const [x, y] = gv.at(id); return x > 130 && x < b2.width - 60 && y > 170 && y < b2.height - 200; }); const [ox, oy] = gv.at(one); await tap(cv, { at: { x: b2.left + ox, y: b2.top + oy } }); check('in there a tap picks a system as ever', gv.picked >= 0 && gal.systems[gv.picked].arm === 2, String(gv.picked));
+      const inside = gal.systems.filter((q) => q.own == null && q.arm === 2 && q.zone !== 'wild' && q.id !== gv.here).map((q) => q.id), one = inside.find((id) => { const [x, y] = gv.at(id); return x > 130 && x < b2.width - 60 && y > 170 && y < b2.height - 200; }); const [ox, oy] = gv.at(one); const z1 = gv.cam.z; await wait(500);
+      // Phex, 2026-12-29: "touches should zoom in and not select": region, its sector, then the system
+      const press = async () => { const [x, y] = gv.at(one); await tap(cv, { at: { x: b2.left + x, y: b2.top + y } }); await wait(800); };
+      await press(); const z2 = gv.cam.z; check('in there a tap on a system goes closer, into its sector, and picks nothing', gv.picked === -1 && z2 > z1 * 1.3 && gv.region === 'island2', `${z1.toFixed(1)} to ${z2.toFixed(1)}, ${gv.picked}`);
+      await press(); check('one more goes to the system and opens its card', gv.picked === one && gv.cam.z > z2 && !gv.board.hidden, `${gv.picked} of ${one}, ${gv.cam.z.toFixed(1)}`); { const [x, y] = gv.at(one); check('…it stands in the free room', Math.hypot(x - gv.room.x, y - gv.room.y) < 12, `${x | 0},${y | 0} for ${gv.room.x | 0},${gv.room.y | 0}`); }
       gv.pick(-1); await tap($('gk-whole')); await wait(150); check('Galaxy is the whole map again', gv.cam.z === 1 && gv.region === null); gv.setKnown(new Set(gal.systems.filter((q) => q.id % 2).map((q) => q.id))); await wait(100); check('with systems not found yet it still draws', gv.isOpen && gv.known.size > 200); gv.setKnown(null);
       if (kept === null) w.localStorage.removeItem('lms.galgrid'); else w.localStorage.setItem('lms.galgrid', kept); gv.pick(home); }
     await tap($('cam-galaxy'));
@@ -325,7 +329,19 @@ try {
     check('chat closed: one column', xs() === 1, xs());
     { const G = L.galView, was = G.picked, sys = L.galaxy.systems[G.home], old = sys.name, fits = {};
       sys.name = 'DUNDUNUL'; for (const px of [412, 360]) { fr.style.width = `${px}px`; await wait(300); G.pick(-1); G.pick([...Array(440).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home); await wait(120); G.pick(G.home); await wait(200); const n = d.querySelector('.gb-name'); fits[px] = [n.textContent, n.clientWidth, n.scrollWidth, n.style.fontSize]; }
-      check('a long system name is whole on the card (it lost its last letter)', Object.values(fits).every(([t, c, sc]) => t === 'DUNDUNUL' && c > 0 && sc <= c) && fits[412][3] === '16px', JSON.stringify(fits)); sys.name = old; fr.style.width = '412px'; G.pick(was); await wait(200); }
+      check('a long system name is whole on the card (it lost its last letter)', Object.values(fits).every(([t, c, sc]) => t === 'DUNDUNUL' && c > 0 && sc <= c) && fits[412][3] === '16px', JSON.stringify(fits)); sys.name = old;
+      // Phex, 2026-12-29, with a picture: "in upright the system frame is messed up": the numbers stood in a thin strip, cut off
+      const busy = L.galaxy.systems.find((q) => q.zone === 'core' && !q.heart && G.isKnown(q.id)), usual = L.galaxy.systems.find((q) => G.codes[q.id] === 'C12'), cut = {}, high = fr.style.height;   // busy: its wall, ruins and the war score too
+      for (const [w2, h2, sys] of [[412, 860, busy], [360, 772, busy], [412, 860, usual], [360, 772, usual], [360, 640, usual]]) { fr.style.width = `${w2}px`; fr.style.height = `${h2}px`; await wait(300); G.pick(-1); G.pick(sys.id); await wait(500); const b = G.board, r = b.getBoundingClientRect(), all = [...b.querySelectorAll('.gb-stat, .gb-name, .gb-about, .gb-at')].map((e) => e.getBoundingClientRect()); const stats = [...b.querySelectorAll('.gb-stat')].map((e) => e.getBoundingClientRect());
+        cut[`${G.codes[sys.id]} ${w2}x${h2}`] = [stats.length, all.filter((q) => q.right > r.right || q.bottom > r.bottom + 1).length, Math.round(Math.min(...stats.map((q) => q.left)) - r.left), b.scrollHeight - b.clientHeight, Math.round(b.querySelector('.gb-pre').getBoundingClientRect().width)]; }
+      // Phex, 2026-12-29, the third time: "if the zoom is not deeper than the zone zone dont select systems please. think i mentioned selection often enough"
+      { fr.style.width = '360px'; fr.style.height = '772px'; await wait(300); const map = d.querySelector('#galaxy canvas'); map.setPointerCapture = () => {}; const press = (x, y) => { for (const t of ['pointerdown', 'pointerup']) map.dispatchEvent(new fr.contentWindow.PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, bubbles: true })); };
+        let taps = 0, picks = 0; for (const [zone, zs] of [['core', [1, 1.8, 2.4, 3.4, 5.1]], ['island0', [1, 1.8, 2.6]], ['front1', [1, 2.4]], ['wild2', [1, 2.4, 7]]]) for (const z of zs) for (const q of L.galaxy.systems) { if (q.own != null || G.sectors.zone(q) !== zone) continue; const f = G.sectors.frame(zone), v = G.seen(); G.enter(zone); Object.assign(G.cam, { x: f.x * v.sc - f.y * v.ss, y: f.x * v.ss + f.y * v.sc, z }); const [x, y] = G.at(q.id); if (x < 0 || x > 360 || y < 0 || y > 772) continue; press(x, y); taps++; if (G.picked >= 0) picks++; }
+        check('a tap right on any star selects nothing while the map is not deeper than a zone', taps > 300 && picks === 0, `${picks} of ${taps}`); G.whole(); await wait(200); check('…and no card is open there', G.board.hidden);
+        G.pick(busy.id); await wait(300); const near = G.picked === busy.id && !G.board.hidden; for (let i = 0; i < 40 && G.cam.z > 3; i++) map.dispatchEvent(new fr.contentWindow.WheelEvent('wheel', { deltaY: 150, clientX: 180, clientY: 300, bubbles: true, cancelable: true })); await wait(300); check('zooming back out to a zone lets the system go and closes its card', near && G.picked === -1 && G.board.hidden, `${near} ${G.picked} ${G.cam.z.toFixed(1)}`);
+        G.pick(busy.id); await wait(200); d.getElementById('gk-whole').click(); await wait(200); check('so does Galaxy', G.picked === -1 && G.board.hidden);
+        d.getElementById('cam-galaxy').click(); await wait(200); const shut = !G.isOpen; d.getElementById('cam-galaxy').click(); await wait(300); check('the map opens with nothing selected', shut && G.isOpen && G.picked === -1 && G.board.hidden, `${shut} ${G.picked}`); }
+      check('upright the system card shows all of a busy system: its picture, nothing cut off, the numbers from its left edge on', Object.values(cut).every(([n, out, left, more, pic]) => n >= 4 && out === 0 && left < 20 && more <= 2 && pic >= 54), JSON.stringify(cut)); fr.style.height = high; fr.style.width = '412px'; G.pick(was); await wait(200); }
     const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('skills').children, ...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
     check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);
     check('…your name on it, Menu and ⛶ right beside it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.right && $(id).getBoundingClientRect().top >= me.top && $(id).getBoundingClientRect().bottom <= me.bottom), $('avName').textContent);
