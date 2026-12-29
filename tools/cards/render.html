@@ -1,0 +1,72 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Draws one model of the repo on a see-through picture. window.shoot(kind, id, opts) -> PNG data URL. See render.mjs.
+import * as THREE from 'three';
+import { SHIPS, SHIP_TEAMS, shipFiles } from '/src/ships/ships.js';
+import { BUILDS, buildFiles } from '/src/builds/builds.js';
+import { dotsMaterial, loadModel, teamShip } from '/src/ships/load-ship.js';
+import { RIGGED } from '/src/chars/cast/rigged.js';
+import { buildTextured } from '/src/chars/cast/build-textured.js';
+import { buildRigged } from '/src/chars/cast/build-rigged.js';
+import { poseBones, skinDots, MOVES } from '/src/chars/skin.js';
+import { createView } from '/src/chars/character.js';
+import { STILL } from '/src/chars/render.js';
+import { BEASTS, beastFiles } from '/src/beasts/beasts.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadGlb } from '/src/chars/sample.js';
+import { teamPaint, mirror } from '/src/ships/load-ship.js';
+import { GEAR } from '/src/chars/gear/gear.js';
+import { makePiece, measure } from '/src/chars/gear/pieces.js';
+const S = 1100;
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.outputColorSpace = THREE.SRGBColorSpace; R.setPixelRatio(1); R.setSize(S, S);
+const lit = (a, b) => { const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(...a)); const k = new THREE.DirectionalLight(0xfff2e0, b); k.position.set(-4, 6, 8); s.add(k); const r = new THREE.DirectionalLight(0x6f9bff, 1.6); r.position.set(6, 2, -8); s.add(r); return s; };
+const out = (cv) => cv.toDataURL('image/png');
+// looks at an object from yaw, pitch; as near as its box allows
+function look(scene, obj, yaw, pitch, w = S, h = S, fov = 26) {
+  R.setSize(w, h); const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), cam = new THREE.PerspectiveCamera(fov, w / h, .01, 500), t = Math.tan(fov * Math.PI / 360);
+  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)), rt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = dir.clone().cross(rt);
+  const seen = []; obj.traverse((o) => { const p = o.geometry?.attributes.position; if (!p) return; const n = Math.max(1, Math.floor(p.count / 4000)), v = new THREE.Vector3(); for (let i = 0; i < p.count; i += n) seen.push(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).sub(c).clone()); });
+  let r = 0; for (const p of seen) { const z = p.dot(dir); r = Math.max(r, z + Math.abs(p.dot(up)) / t, z + Math.abs(p.dot(rt)) / (t * w / h)); }
+  r *= 1.08; cam.position.copy(c).addScaledVector(dir, r); cam.lookAt(c); return { cam, r };
+}
+const teamOf = (id) => ({ value: new THREE.Color(SHIP_TEAMS.find((t) => t.id === id).color).convertSRGBToLinear() });
+const room = () => new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .03).texture;
+let body = null; // the captain at rest: the gear is made in the size of a body
+const glow = { value: new THREE.Color('#6bbfff') };
+window.shoot = async (kind, id, { team = 'mint', yaw = -.72, pitch = .38, w = S, h = S, file, G } = {}) => {
+  R.toneMapping = THREE.NoToneMapping; R.toneMappingExposure = 1;
+  if (kind === 'fleet') { // a ship of the new fleets, lit as in the parade (ships/parade/src/parade.html); G: its fleet in fleets.json
+    const s = new THREE.Scene(), g = new THREE.Group(), m = await loadGlb(file), k = new THREE.DirectionalLight(0xfff2e0, 3.2), r = new THREE.DirectionalLight(G.rim ?? 0x6f9bff, 2.6);
+    k.position.set(4, 6, 8); r.position.set(-6, 3, -8); s.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.5), k, r); g.add(m); s.add(g);
+    const env = room(); m.traverse((o) => { if (!o.isMesh) return; const M = o.material; M.envMap = env; M.envMapIntensity = G.mirror; for (const t of [M.map, M.normalMap, M.roughnessMap]) if (t) t.anisotropy = 8;
+      if (G.team) { if (M.emissiveMap) { M.emissive.set(G.team); M.emissiveIntensity *= G.emit ?? 1; } teamPaint(M, { value: new THREE.Color(G.team) }); } });
+    g.scale.setScalar(10 / Math.max(...new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).toArray())); s.updateMatrixWorld(true);
+    R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = G.expo * 1.1; const { cam } = look(s, g, yaw, pitch); R.render(s, cam); return out(R.domElement);
+  }
+  if (kind === 'ship' || kind === 'build' || kind === 'beast') {
+    const E = { ship: SHIPS, build: BUILDS, beast: BEASTS }[kind][id], T = teamOf(team), D = dotsMaterial(2.3, { team: T }), m = await loadModel(E, { ship: shipFiles, build: buildFiles, beast: beastFiles }[kind](id, '/'), D, { len: 10 });
+    mirror(m, room(), .5); const s = lit([0xbfd4ff, 0x1a1020, 1.7], 3.2), t = teamShip(m, T, D, { paint: kind !== 'beast' && E.paint !== false }); t.dots.visible = false; s.children[1].position.x = yaw < 0 ? 4 : -4; s.children[2].position.x = yaw < 0 ? -6 : 6; s.add(t.root); s.updateMatrixWorld(true);
+    const { cam } = look(s, t.root, yaw, pitch); D.uniforms.uScale.value = S * 1.23; t.dots.material.uniforms.uScale.value = S * 1.23; t.dots.material.uniforms.uTime.value = 1; R.render(s, cam); return out(R.domElement);
+  }
+  if (kind === 'char') {
+    const W = 1000, H = 1500; let c, cv, ctx = null;
+    const s = lit([0xdfe8ff, 0x2a1c26, 1.4], 2.6);
+    if (RIGGED[id].texture) c = await buildTextured(s, id, {}); else { cv = Object.assign(document.createElement('canvas'), { width: W, height: H }); ctx = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); c = await buildRigged(ctx, id, { density: 260 }); }
+    const v = createView({ nose: [0, c.mid, 0], yaw, camera: { target: [0, 0, 0], pitch: .06, dist: c.h * 2.35 } });
+    poseBones(c.rest, MOVES.idle(1.2)); v.update(W, H);
+    if (ctx) { skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir); c.draw.update(c.dots.pos, c.dots.dir); c.draw(v, STILL, 1.2); return out(cv); }
+    c.update(); R.setSize(W, H); const T = v.target, cam = new THREE.PerspectiveCamera(2 * Math.atan(1 / (v.focal * 2 / H)) * 180 / Math.PI, W / H, .1, 400); cam.position.fromArray(v.position); cam.lookAt(...T);
+    c.highlights.material.uniforms.uScale.value = v.focal; R.render(s, cam); const u = out(R.domElement); c.dispose(); return u;
+  }
+  if (kind === 'gear') {
+    body ??= measure(await buildTextured(new THREE.Scene(), 'captain', {}));
+    const s = lit([0xdfe8ff, 0x3a3040, 2], 3), g = new THREE.Group(), p = await makePiece(id, 'captain', body, glow, {}); p.shine(); p.tick(1);
+    // one of a pair is enough; a thing for the hand stands up
+    for (const q of p.parts.slice(0, 1)) { if (q.bone === 'R_Hand') q.object.quaternion.identity(); q.object.position.set(0, 0, 0); g.add(q.object); }
+    s.add(g); s.updateMatrixWorld(true); const { cam } = look(s, g, yaw, pitch, w, h); p.scale(h / 2 / Math.tan(13 * Math.PI / 180)); R.render(s, cam); return out(R.domElement);
+  }
+};
+window.list = () => ({ ship: Object.entries(SHIPS).map(([id, s]) => ({ id, title: s.title, set: s.set, look: s.look })), beast: Object.entries(BEASTS).map(([id, s]) => ({ id, title: s.title, about: s.about })), build: Object.entries(BUILDS).map(([id, s]) => ({ id, title: s.title, about: s.about })), char: Object.entries(RIGGED).map(([id, s]) => ({ id, title: s.title })), gear: Object.entries(GEAR).map(([id, s]) => ({ id, title: s.name })) });
+window.ready = true;
+</script>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Real names stay out of the repo (docs/names.md). On with: node tools/names.mjs setup
+exec node tools/names.mjs staged

@@ -172,6 +172,11 @@ It needs a model that is the same left and right. A soft, flowing picture gives 
 again. Editing one good ship's crisp picture into its sister gave clean, matching models every time. The scripts (Python with OpenCV, and a
 browser for the bake) lie in the project's files, not in the repo yet ([gaps.md](gaps.md)).
 
+## Clips and music
+
+`sogni-clips.mjs` sends video clips (from a first picture) and music to Sogni and fetches them later; the jobs stand in a file, its top says how. Moved here
+2026-12-29 from the scripts of the battle video and the parade, put together into one; run with a made-up Sogni only (`tests/tools-test.mjs`), not yet for real.
+
 ## What was tried
 
 All 21 raw models from 2026-12-22 whose files were kept (3 Rim ships, 15 flagships, station, turret, portal) come out

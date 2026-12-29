@@ -35,7 +35,8 @@ few samples off is a different sound at the seam. `tests/test-music.html` compar
 
 ## Adding or changing a loop
 
-1. Make a loop that repeats exactly (a FLAC or WAV).
+1. Make a loop that repeats exactly (a FLAC or WAV): a take of two minutes from Sogni (`tools/model-kit/sogni-clips.mjs`), cut with
+   `tools/music/loop.py`; `tools/music/seam.py` says how the seam sounds against the track's own beats.
 2. `python3 media/music/cut.py loop.flac media/music/<name>.mp3` sets its loudness (-16 LUFS), adds the
    quarter seconds and prints its length.
 3. Put the length in `TRACKS`, and the file in `android/lms/build.gradle.kts` if Last Man Standing plays it.

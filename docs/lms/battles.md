@@ -243,6 +243,11 @@ it until it is over, before the nearest got them anew each frame. And the engine
 ([engine.md](../engine.md), "Speed control"). A new effect in a list asks `next()` for its place and is left out at -1.
 The match goes on while you look.
 
+## The battle film
+
+Fights filmed at Max, frame by frame, with their own sound: `tools/battle-film/film.mjs` records a shot of `shots.mjs` (its fleets, when it begins, its camera), `cut.py`
+puts the shots, our rift loop and the logo together. A shot looks the same each time. The film of 2026-12-26 on Phex's channel was made with them.
+
 ## The battle simulator
 
 **Phex** (2026-12-25): "and i need a battle simulator in the aerie. duel to massbattle".

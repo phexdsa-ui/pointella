@@ -79,7 +79,9 @@ A tap still shows the keys. `src/story/look.js`; the lengths and limits are choi
 - **The scenes**: the station's halls and people in `src/story/intro/` ([intro.md](intro.md)), fleets in `src/story/battle/armada.js`, whales, the Orb
   planet, bridge, deck and monsters in `src/story/battle/scenes.js`. `src/story/film.js` puts together what a film needs.
 - **Everything follows from the time**: `window.__cut.paint(t, dt)` draws second `t`, whatever was drawn before. `?still=1` loads and waits (recording, tests).
-- **The sound is one file a film**, `media/films/<name>.mp3`: voices, blows, alarms, whales and music, made by a script for exactly this cut. The film
+- **The sound is one file a film**, `media/films/<name>.mp3`: voices, blows, alarms, whales and music, made by a script for exactly this cut
+  (`tools/film/film.mjs info`, then `tools/film/score.py`; how to call them stands at their top). Made again on 2026-12-29 all three came out as long as the ones here; battle the same,
+  opening and pirates close to it, because a few shots changed since. The film
   follows the sound's clock, so they stay together on a slow phone. **A changed shot list needs its sound made again** (`tests/test-film.html` sees a changed length only).
 - **Mouths** follow the lines' own voice files (`readVoice` in `src/chars/voice.js`).
 - **The released game** has its own copy of the sound under `/lms/` (`server/live-site.sh`).
@@ -89,5 +91,5 @@ A tap still shows the keys. `src/story/look.js`; the lengths and limits are choi
 
 ## Another film
 
-1. The story in one sentence, then its shots in beats. 2. Scenes that are there already first. 3. Its entry in `FILMS`. 4. Stills of every shot, looked at.
-5. The sound. 6. `tests/test-film.html` goes over it by itself; who must be seen is in its `SEEN` list.
+1. The story in one sentence, then its shots in beats. 2. Scenes that are there already first. 3. Its entry in `FILMS`. 4. Stills of every shot (`tools/film/film.mjs stills`), looked at.
+5. The sound. As a video file, up to 4K: `tools/film/film.mjs video`. 6. `tests/test-film.html` goes over it by itself; who must be seen is in its `SEEN` list.

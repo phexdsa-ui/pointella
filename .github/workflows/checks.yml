@@ -37,6 +37,9 @@ jobs:
       - name: The studio's program on the PC
         run: node tests/studio-start.mjs
 
+      - name: The name check, and the tools that talk to other services
+        run: node tests/names-test.mjs && node tests/tools-test.mjs
+
   server:
     runs-on: ubuntu-latest
     steps:
