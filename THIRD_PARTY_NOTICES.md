@@ -56,6 +56,7 @@ in the APK:
 | --- | --- | --- | --- |
 | three.js (`three`: build, examples/jsm geometries, math, environments) | 0.170.0 | npm | MIT |
 | cannon-es (`cannon-es`) | 0.20.0 | npm | MIT |
+| xterm.js (`@xterm/xterm`, `@xterm/addon-fit`), kept in `tools/studio/xterm/` with its license: the studio's console, on the PC only | 6.0.0, 0.11.0 | npm | MIT |
 
 ## Fonts
 

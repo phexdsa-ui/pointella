@@ -5,7 +5,7 @@
 <title>Pointella: nothing overlaps in the tools</title>
 <!--
   The tools' half of test-viewers.html (what is measured is written there): every view and every ring of the
-  designers, the scene editor, the Face tool and the Lip tool at six sizes, no control on another, all on screen, words whole.
+  designers, the studio, the scene editor, the Face tool and the Lip tool at six sizes, no control on another, all on screen, words whole.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -56,6 +56,13 @@ try {
   }
 
   if (mine(3)) {
+  section('The studio');
+  for (const [room, sheets] of [['bridge', [null, 'tree', 'props', 'con', 'shelf']], ['ship', [null]]]) {
+    check(`it loads with the station, ${room}`, await open(`games/studio.html?piece=interior&px=0.5&room=${room}`, () => W().__studio?.tool && W().__studio.piece.id === 'interior'));
+    if (room === 'bridge') W().__studio.tool.go('thing bridge 2');
+    for (const s of sheets) { W().document.getElementById('app').classList.toggle('talk', s === 'con'); if (s === 'shelf') d().querySelector('#tools [data-key=add]').click(); else if (s) d().querySelector(`#dock [data-key=${s}]`).click(); await wait(400); await sizes(`The studio, ${room}${s ? `, ${s}` : ''}`, () => (s && !d().getElementById(s).getClientRects().length ? `${s} is not open` : null)); if (s && s !== 'shelf' && d().getElementById('app').dataset.sheet) d().querySelector(`#dock [data-key=${s}]`).click(); }
+  }
+
   section('System designer');
   for (const tab of ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu']) {
     check(`it loads on ${tab}`, await open(`games/system-designer.html?system=21&tab=${tab}`, () => W().__systems?.ready && W().__systems.tab === tab));

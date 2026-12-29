@@ -123,7 +123,10 @@ the [Character designer](designer.md), the [Interior designer](interior-designer
 | Colours | A field of dots to slide a finger over, and Strength | `createColours()` |
 | Plan | A card for every part with a picture and its state, a line of dots to where it sits; free places are cards too | `tile('card', …)`, `cardLine()` |
 
-A new option goes on one of these, never in a row of keys. `tests/test-viewers-tools.html` checks each view and each ring on six sizes.
+**The studio** ([studio.md](studio.md)) is the exception, by Phex's word (2026-12-29): "clear working tools presented as toolbars". There the same nine tools stand in a bar at the left
+(a phone: under the picture), the piece's own options over the preview, and numbers at the right. The tools on their own stay workshops.
+
+In a workshop a new option goes on one of these, never in a row of keys. `tests/test-viewers-tools.html` checks each view and each ring on six sizes.
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
