@@ -5,7 +5,7 @@
 // Copy it beside a node_modules that has three, three-mesh-bvh, @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp.
 // settings: { rigged: 'x.glb', body: 'x-tex.glb' (rodin-character.mjs), out: folder, arm: degrees the arms are lifted to lie in the coat's sleeves,
 //   low: down to where the body is drawn in under the coat (hip and upper thigh too: in a crouch they are thicker than the coat is wide)
-//   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows, slim: { hip, back, front, hem }: taken in, as shares of its width, margin, fine: the longest edge, holes: the longest rim that is closed, soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
+//   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows (or lines, levels: where each is, 0 to 1, and rise: where it comes free higher up), slim: { hip, back, front, hem }: taken in, as shares of its width, margin, fine: the longest edge, holes: the longest rim that is closed, soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
 //   hair: { file, at, size, line: [[y, z], ...] the ponytail's middle from the ring down, in the file's own numbers, thick, points } }
 // Places are world units with the character ten tall, its middle at 0, facing +z.
 // What the files hold: places at rest, in the rigged mesh's own space; JOINTS_0 counts in the list `bones` of the scene's extras; the
@@ -227,29 +227,34 @@ if (C.coat) {
   even(near, D, wide, s.soft);
   // the skirt: lines from the waist down, spread round it from one front edge to the other
   const mid = (() => { let z = 0, c = 0; for (let i = 0; i < m; i++) if (P[i * 3 + 1] < s.waist[1] && P[i * 3 + 1] > s.waist[0]) { z += P[i * 3 + 2]; c++; } return z / c; })(), low = Array.from({ length: m }, (_, i) => P[i * 3 + 1]).reduce((a, b) => Math.min(a, b)), top = s.waist[0];
+  // where the coat comes free of the body, higher up on some lines (`rise`: [share across, how much higher] ...): a front that folds from above the belt
+  const riseAt = (u) => { const l = s.rise; if (!l) return 0; let i = 0; while (i < l.length - 2 && u >= l[i + 1][0]) i++; return l[i][1] + (l[i + 1][1] - l[i][1]) * smooth(l[i][0], l[i + 1][0], u); }, high = s.waist[1] + Math.max(0, ...(s.rise ?? []).map((x) => x[1]));
   const turnAt = (x, z) => { const a = Math.atan2(x, z - mid); return a < 0 ? a + 2 * Math.PI : a; }, turn = (i) => turnAt(P[i * 3], P[i * 3 + 2]); // 0 in front, on over her left side, the back, her right side
-  const sleeve = (i) => used.some((b, k) => /arm|Clav/.test(names[b]) && D[i * wide + k] > 0.35), hem = low + 0.02, BANDS = 40, edge = Array.from({ length: BANDS }, () => [9, -9]), band = (y) => Math.max(0, Math.min(BANDS - 1, Math.floor((y - hem) / (s.waist[1] - hem) * BANDS)));
-  for (let i = 0; i < m; i++) { const y = P[i * 3 + 1]; if (!near[i].length || y > s.waist[1] || sleeve(i)) continue; const a = turn(i), e = edge[band(y)]; e[0] = Math.min(e[0], a); e[1] = Math.max(e[1], a); }
-  const edges = (y) => { const f = (y - hem) / (s.waist[1] - hem) * BANDS - 0.5, a = edge[Math.max(0, Math.min(BANDS - 1, Math.floor(f)))], b = edge[Math.max(0, Math.min(BANDS - 1, Math.floor(f) + 1))], k = Math.max(0, Math.min(1, f - Math.floor(f))); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
-  const acrossAt = (x, y, z) => { const [a, b] = edges(y); return Math.max(0, Math.min(1, (turnAt(x, z) - a) / (b - a))) * (s.columns - 1); }, across = (i, y) => acrossAt(P[i * 3], y, P[i * 3 + 2]), down = (y) => Math.max(0, Math.min(1, (top - y) / (top - hem))) * (s.rows - 1);
+  const sleeve = (i) => used.some((b, k) => /arm|Clav/.test(names[b]) && D[i * wide + k] > 0.35), hem = low + 0.02, BANDS = 40, edge = Array.from({ length: BANDS }, () => [9, -9]), band = (y) => Math.max(0, Math.min(BANDS - 1, Math.floor((y - hem) / (high - hem) * BANDS)));
+  for (let i = 0; i < m; i++) { const y = P[i * 3 + 1]; if (!near[i].length || y > high || sleeve(i)) continue; const a = turn(i), e = edge[band(y)]; e[0] = Math.min(e[0], a); e[1] = Math.max(e[1], a); }
+  const edges = (y) => { const f = (y - hem) / (high - hem) * BANDS - 0.5, a = edge[Math.max(0, Math.min(BANDS - 1, Math.floor(f)))], b = edge[Math.max(0, Math.min(BANDS - 1, Math.floor(f) + 1))], k = Math.max(0, Math.min(1, f - Math.floor(f))); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+  // where the lines and the rows are, as shares (0 to 1): even, or as given (`lines`, `levels`: closer together where it has to fold)
+  const evenly = (n) => Array.from({ length: n }, (_, i) => i / (n - 1)), lines = s.lines ?? evenly(s.columns), levels = s.levels ?? evenly(s.rows); s.columns = lines.length; s.rows = levels.length;
+  const among = (list, v) => { v = Math.max(0, Math.min(1, v)); let i = 0; while (i < list.length - 2 && v >= list[i + 1]) i++; return i + (v - list[i]) / (list[i + 1] - list[i]); };
+  const shareAt = (x, y, z) => { const [a, b] = edges(y); return Math.max(0, Math.min(1, (turnAt(x, z) - a) / (b - a))); }, share = (i) => shareAt(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), across = (i) => among(lines, share(i)), down = (y, up) => among(levels, (top + up - y) / (top + up - hem));
   const sum = Array.from({ length: s.columns }, () => Array.from({ length: s.rows }, () => [0, 0, 0, 0]));
   // each point of the net lies on the cloth: the middle of the surface round it, by area (not of its points: smooth cloth has few)
-  const N = 6, tri = [V(), V(), V()], at3 = V(), cr = V(); for (let t = 0; t < X.I.length; t += 3) { const v = [0, 1, 2].map((k) => X.one[X.I[t + k]]); if (v.some(sleeve) || v.every((i) => P[i * 3 + 1] > top + 0.3)) continue; v.forEach((i, k) => tri[k].fromArray(P, i * 3)); const area = cr.copy(tri[1]).sub(tri[0]).cross(at3.copy(tri[2]).sub(tri[0])).length();
+  const N = 6, tri = [V(), V(), V()], at3 = V(), cr = V(); for (let t = 0; t < X.I.length; t += 3) { const v = [0, 1, 2].map((k) => X.one[X.I[t + k]]); if (v.some(sleeve) || v.every((i) => P[i * 3 + 1] > top + 0.3 + high - s.waist[1])) continue; v.forEach((i, k) => tri[k].fromArray(P, i * 3)); const area = cr.copy(tri[1]).sub(tri[0]).cross(at3.copy(tri[2]).sub(tri[0])).length();
     for (let u = 0; u < N; u++) for (let w = 0; u + w < N; w++) { const g = (u + 1 / 3) / N, h = (w + 1 / 3) / N; at3.set(0, 0, 0).addScaledVector(tri[0], 1 - g - h).addScaledVector(tri[1], g).addScaledVector(tri[2], h);
-      const c = acrossAt(at3.x, at3.y, at3.z), r = (top - at3.y) / (top - hem) * (s.rows - 1), a = Math.round(c), b = Math.round(r); if (b < 0 || b >= s.rows) continue; const e = area * (Math.max(0, 1 - 2 * Math.abs(c - a)) * Math.max(0, 1 - 2 * Math.abs(r - b)) + 1e-4), o = sum[a][b]; o[0] += at3.x * e; o[1] += at3.y * e; o[2] += at3.z * e; o[3] += e; } }
+      const u0 = shareAt(at3.x, at3.y, at3.z), up = riseAt(u0), c = among(lines, u0), r = at3.y > top + up ? (top + up - at3.y) / (top - hem) * (s.rows - 1) : down(at3.y, up), a = Math.round(c), b = Math.round(r); if (b < 0 || b >= s.rows) continue; const e = area * (Math.max(0, 1 - 2 * Math.abs(c - a)) * Math.max(0, 1 - 2 * Math.abs(r - b)) + 1e-4), o = sum[a][b]; o[0] += at3.x * e; o[1] += at3.y * e; o[2] += at3.z * e; o[3] += e; } }
   const none = sum.flatMap((r, a) => r.map((t, b) => (t[3] > 0 ? '' : `${a}_${b}`))).filter(Boolean); if (none.length) throw new Error(`no cloth at ${none.join(' ')}: fewer columns or rows`);
-  const rows = sum.map((r) => r.map((t, k) => { const at = [t[0] / t[3], top - (top - hem) * k / (s.rows - 1), t[2] / t[3]]; return round(at); })), first = names.length;
+  const trunk = ['Hip', 'Waist', 'Spine01'].map((name) => ({ name, y: bone(name).getWorldPosition(V()).y })), tops = lines.map((u) => top + riseAt(u)), rows = sum.map((r, n) => r.map((t, k) => { const at = [t[0] / t[3], tops[n] - (tops[n] - hem) * levels[k], t[2] / t[3]]; return round(at); })), first = names.length;
   console.log('skirt', 'edges at the hem', edges(hem).map((x) => (x * 180 / Math.PI).toFixed(0)).join(' to '), 'lines', rows.length);
   // at most three bones of the body, and the fourth goes out gently: a bone that drops out from one point to the next tears the cloth. Between
   // the trunk and the skirt it goes over to the skirt's top row, which hangs on the hip and gives way to a thigh (swing.js)
   const few = (i) => { const l = used.map((b, k) => [b, D[i * wide + k]]).sort((x, z) => z[1] - x[1]), off = l[3]?.[1] ?? 0, t = l.slice(0, 3).reduce((x, z) => x + z[1] - off, 0) || 1; return l.slice(0, 3).map(([b, w]) => [b, (w - off) / t]); };
-  const W = Array.from({ length: m }, (_, i) => { const y = P[i * 3 + 1], own = few(i), k = sleeve(i) ? 0 : 1 - smooth(...s.waist, y); if (k <= 0) return own;
-    if (y >= top) { const e = new Map(own.map(([b, w]) => [b, w * (1 - k)])); const c = across(i, y), a = Math.min(s.columns - 2, Math.floor(c)), u = c - a; e.set(first + a * s.rows, k * (1 - u)); e.set(first + (a + 1) * s.rows, k * u);
+  const W = Array.from({ length: m }, (_, i) => { const y = P[i * 3 + 1], own = few(i), up = y > hem ? riseAt(share(i)) : 0, k = sleeve(i) ? 0 : 1 - smooth(s.waist[0] + up, s.waist[1] + up, y); if (k <= 0) return own;
+    if (y >= top + up) { const e = new Map(own.map(([b, w]) => [b, w * (1 - k)])); const c = across(i), a = Math.min(s.columns - 2, Math.floor(c)), u = c - a; e.set(first + a * s.rows, k * (1 - u)); e.set(first + (a + 1) * s.rows, k * u);
       const l = [...e].sort((x, z) => z[1] - x[1]), off = l[4]?.[1] ?? 0, t = l.slice(0, 4).reduce((x, z) => x + z[1] - off, 0) || 1; return l.slice(0, 4).map(([b, w]) => [b, (w - off) / t]); }
-    const c = across(i, y), r = down(y), a = Math.min(s.columns - 2, Math.floor(c)), b = Math.min(s.rows - 2, Math.floor(r)), u = c - a, v = r - b, B = (x, z) => first + x * s.rows + z; // between four points
+    const c = across(i), r = down(y, up), a = Math.min(s.columns - 2, Math.floor(c)), b = Math.min(s.rows - 2, Math.floor(r)), u = c - a, v = r - b, B = (x, z) => first + x * s.rows + z; // between four points
     return [[B(a, b), (1 - u) * (1 - v)], [B(a + 1, b), u * (1 - v)], [B(a, b + 1), (1 - u) * v], [B(a + 1, b + 1), u * v]]; });
   if (C.body) await under(X, s);
-  await write(X, W, { name: 'coat', on: 'Hip', ring: 'open', rows }, 'coat');
+  await write(X, W, { name: 'coat', on: s.rise ? tops.map((y) => trunk.filter((t) => t.y <= Math.max(y, trunk[0].y)).at(-1).name) : 'Hip', ring: 'open', rows, ...(s.levels ? { deep: levels.map((x) => +(x * 6).toFixed(2)) } : {}) }, 'coat');
 }
 
 if (C.hair) {
