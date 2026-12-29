@@ -545,6 +545,16 @@ export function drawBuildModel(g, kind, x, y, r, colour, dir, ring = true) {
   return true;
 }
 
+// what stands in the galaxy and no team builds (ship-art.js PLACES: the Aerie) in 3D, half its length `half`, in its own light;
+// false while its model is not there
+export function drawPlace(g, id, x, y, half, colour, dir) {
+  const k = buildModel(id);
+  if (k < 0) return false;
+  glow(g, x, y, half * 1.3, hex(colour), 0.22);
+  putShip(g, { k, heading: dir, rgb: hex(colour) }, x, y, half);
+  return true;
+}
+
 // a flagship and its modifier, alive. s: its size in px. s < 4: a bright dot
 export function drawFlagship(g, x, y, s, colour, dir, flag, t, o = {}) {
   const base = typeof colour === 'string' ? hex(colour) : colour, acc = hex(FLAG_COLOUR[flag] ?? C.ink), c = Math.cos(dir), sn = Math.sin(dir), W = [255, 255, 255];

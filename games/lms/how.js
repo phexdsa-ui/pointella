@@ -17,13 +17,13 @@ import { RIFT } from './rift.js';
 import { WAR } from './war.js';
 import { buildGalaxy } from './galaxy.js';
 import { GUIDE } from './guide.js';
-import { drawMothership, drawFlagship, drawShipHD, drawPopcorn, drawRimShip } from './looks.js';
+import { drawMothership, drawFlagship, drawShipHD, drawPlace, drawPopcorn, drawRimShip } from './looks.js';
 import { drawMonster, drawTreasure } from './monsters.js';
 import { drawPlanet, drawSun } from './stars.js';
 import { drawDeposit } from './eco-view.js';
 import { structModel, drawStruct } from './struct-art.js';
 import { riftModel } from './rift-art.js';
-import { AERIE_MODEL } from './aerie-art.js';
+import { AERIE_DIR, AERIE_MODEL } from './aerie-art.js';
 import { hallModel } from './hall-art.js';
 import { PRESETS } from './hall.js';
 import { drawIcon } from '../../ui/icons.js';
@@ -190,7 +190,7 @@ const chill = [
       steps: [['ore', 'Give ore to the Wing bank on the Wing page.'], ['outfit', 'Founder and stewards shape it: heart, orbits, works, light.'], ['treasure', 'It is where treasures are opened.']] },
   ]),
   chapter('mercs', 'Aerie and mercs', 'merc', [
-    { id: 'aerie', name: 'The Aerie', draw: (g, w, h, t) => drawStruct(g, structModel(AERIE_MODEL), w, h, t, { team: [111, 226, 184], zoom: 1.1 }), about: 'Your team\'s great station, one system south of home. Calm, and full of doors.',
+    { id: 'aerie', name: 'The Aerie', draw: (g, w, h, t) => drawPlace(g, AERIE_MODEL, w / 2, h / 2, min(w, h) * 0.46, MINT, AERIE_DIR + sin(t * 0.3) * 0.25) || drawStruct(g, structModel(AERIE_MODEL), w, h, t, { team: [111, 226, 184], zoom: 1.1 }), about: 'Your team\'s great station, one system south of home. Calm, and full of doors.',
       steps: [['merc-dock', 'The Merc dock.'], ['zone', 'The event board: battles and Rift Breaches you can join from here.'], ['teleport', 'A free teleporter to your Wing\'s hall and back.']] },
     { id: 'merc', name: 'Hire a crew', draw: (g, w, h, t) => { const s = min(w, h); drawMothership(g, w * 0.34, h / 2, s * 0.17, t, MINT, { hull: 1 }); drawMothership(g, w * 0.72, h / 2, s * 0.12, t, MINT, { look: 'clockwork', hull: 1 }); dots(g, w * 0.72, h / 2, s * 0.26, C['mood-amber'], 30, 1.8, t * 0.4); }, about: `Up to ${MERC.crews} crews fly for you. You rent them by the hour and call them for one mission at a time.`,
       steps: [['merc', `A ${rents.rookie.name}: ${cost(rents.rookie.rent)} an hour. A ${rents.veteran.name} is as strong as you: ${cost(rents.veteran.rent)}.`], ['target', 'Missions: hunt a monster, guard a spot, escort, break a raid, or aid your fight. :merc: is at the bottom.'], ['time', `After a mission they rest ${MERC.breakS / 60} minutes.`]] },

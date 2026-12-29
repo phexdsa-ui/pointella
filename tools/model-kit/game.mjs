@@ -2,7 +2,7 @@
 // with no 3D library.
 //   <id>.bin    the mesh, three times: near, middle, far (the same corners, fewer and fewer triangles)
 //   <id>.webp   its texture
-//   <id>-relief.webp   a beast's fine relief (its normal map: r across, g up) and its shine (b), as wide as the texture
+//   <id>-relief.webp   a beast's, or a building's with a light copy of its own (entry's map): its fine relief (its normal map: r across, g up) and its shine (b), as wide as the texture
 //
 //   PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> [<ship id> ...]
 //   e.g. … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
@@ -40,11 +40,12 @@ const SMALL = Number(PX) < 1024;   // a flagship, never large on screen: lighter
 const SHIP_LODS = HIGH ? [14000, 5000, 1400] : Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
 
 const BUILD_LODS = [10000, 4000, 1000];   // a building stands still and is looked at close up: finer
+const MAP_LODS = [14000, 5000, 1400];   // a building with a light copy of its own (entry's map): near is that copy as it is
 const BEAST_LODS = [20000, 6000, 1500];   // a beast bends: enough corners along its arms
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
-  const S = SHIPS[id] ?? BUILDS[id] ?? BEASTS[id], tall = !SHIPS[id], beast = Object.hasOwn(BEASTS, id), LODS = beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
-  const d = await io.read(join(REPO, beast ? 'src/beasts/models' : tall ? 'src/builds/models' : 'src/ships/models', id, S.model));
+  const S = SHIPS[id] ?? BUILDS[id] ?? BEASTS[id], tall = !SHIPS[id], beast = Object.hasOwn(BEASTS, id), LODS = S?.map ? MAP_LODS : beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
+  const d = await io.read(join(REPO, beast ? 'src/beasts/models' : tall ? 'src/builds/models' : 'src/ships/models', id, S.map ?? S.model));
   await d.transform(dequantize(), flatten());
   const parts = [];
   for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (m) { transformMesh(m, n.getWorldMatrix()); parts.push(...m.listPrimitives()); } }
@@ -69,7 +70,7 @@ for (const id of IDS) {
   const attrs = new Float32Array(count * 5); for (let i = 0; i < count; i++) { attrs.set(nor.subarray(i * 3, i * 3 + 3), i * 5); attrs[i * 5 + 3] = U[i * 2]; attrs[i * 5 + 4] = U[i * 2 + 1]; }
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
-    let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
+    let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, Math.min(n * 3, idx.length), (S.map ? [0, 0.03, 0.12] : Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
     if (!i && HIGH && o.length > 18000 * 3) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, 14000 * 3, 0.03, ['Permissive', 'Prune']);
     else if (!i && (beast || !SMALL ? o.length > 40000 * 3 : tall && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast || !SMALL ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
     idx = o; lists.push(o); errs.push(e.toFixed(3));
@@ -90,10 +91,10 @@ for (const id of IDS) {
   for (const l of lists) for (const i of l) { buf.writeUInt16LE(map.get(i), at); at += 2; }
   writeFileSync(join(OUT, `${id}.bin`), buf);
   const skin = parts.find((p) => p.getMaterial()?.getName() !== 'engine-glow').getMaterial(), tex = skin.getBaseColorTexture();
-  if (beast) {
+  if (beast || S.map) {
     const px = Number(PX), raw = async (t) => (t ? sharp(Buffer.from(t.getImage())).removeAlpha().resize(px, px).raw().toBuffer() : null), [N3, MR, E] = await Promise.all([raw(skin.getNormalTexture()), raw(skin.getMetallicRoughnessTexture()), raw(skin.getEmissiveTexture())]);
     if (!N3 || !MR) throw new Error(`${id} has no relief: finish it with --maps`);
-    const o = Buffer.alloc(px * px * (E ? 4 : 3)); for (let i = 0, j = 0; i < MR.length; i += 3, j += E ? 4 : 3) { o[j] = N3[i]; o[j + 1] = N3[i + 1]; o[j + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); if (E) o[j + 3] = 255 - Math.max(E[i], E[i + 1], E[i + 2]) / 2; }   // finish.mjs --ember: what shines by itself
+    const o = Buffer.alloc(px * px * (E ? 4 : 3)); for (let i = 0, j = 0; i < MR.length; i += 3, j += E ? 4 : 3) { o[j] = N3[i]; o[j + 1] = N3[i + 1]; o[j + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); if (E) o[j + 3] = 255 - Math.min(255, Math.max(E[i], E[i + 1], E[i + 2]) * (S.map ? 2 : 1)) / 2; }   // finish.mjs --ember: what shines by itself
     await sharp(o, { raw: { width: px, height: px, channels: E ? 4 : 3 } }).webp({ quality: 85 }).toFile(join(OUT, `${id}-relief.webp`));
   }
   await sharp(Buffer.from(tex.getImage())).resize(Number(PX), Number(PX)).webp({ quality: 82 }).toFile(join(OUT, `${id}.webp`));

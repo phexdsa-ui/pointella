@@ -7,6 +7,8 @@
 //   about   one short line under its name in Play all
 //   model, lines, angle, minLen, turn    as for a ship (src/ships/ships.js)
 //   paint   false: its own glow keeps its colours, only the highlights take the team colour
+//   map     its light copy with a picture of its own, which the map's is made from (tools/blender/low.py; game.mjs); none: the model itself
+//   same    its lines stand where the model does: not fitted to it by their height
 import { repoRoot } from '../res/keep.js';
 
 export const BUILDS = {
@@ -26,6 +28,7 @@ export const BUILDS = {
   forge: { title: 'Ancient forge', kind: 'forge', icon: 'st-forge', about: 'Repaired, it makes antimatter', model: 'forge.glb', lines: 'forge-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   beacon: { title: 'Ancient beacon', kind: 'beacon', icon: 'st-beacon', about: 'Repaired, it shows the whole core', model: 'beacon.glb', lines: 'beacon-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   bastion: { title: 'Ancient bastion', kind: 'bastion', icon: 'st-bastion', about: 'Repaired, its guns help your fleets', model: 'bastion.glb', lines: 'bastion-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  aerie: { title: 'Aerie', icon: 'aerie', about: 'Your team\'s harbour, with the Merc dock', model: 'aerie.glb', lines: 'aerie-low.glb', map: 'aerie-light.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
   wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 

@@ -19,7 +19,7 @@
 //   flagshipOf(colour, flag, fleet)   its flagship's number; -1 for another colour and until that model is loaded
 //   fleetShipOf(colour, type, fleet)  its Dart's, Lance's or Ward's number, likewise
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
-//   buildModel(kind)       a building's (BUILD_IDS), likewise
+//   buildModel(kind)       a building's (BUILD_IDS) or a place's (PLACES: the Aerie), likewise
 //   beastModel(id)         a monster's or a whale's (BEASTS), likewise
 //   FACTIONS               the usual fleet of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
@@ -43,8 +43,9 @@ export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   //
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
-const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS, ...Object.keys(BEASTS)];
-const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length, MOVES = Object.values(BEASTS), OWN = new Set(['portal', 'anchor', 'gateway', 'network'].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
+export const PLACES = Object.freeze(['aerie']);   // what stands in the galaxy and no team builds; each with a relief and lights of its own, like a beast
+const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS, ...PLACES, ...Object.keys(BEASTS)];
+const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length + PLACES.length, MOVES = Object.values(BEASTS), OWN = new Set(['portal', 'anchor', 'gateway', 'network', ...PLACES].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
 
 // the fleets a player can pick besides those four: nine each (mothership, flagships, Dart, Lance, Ward), each ship loaded the first time it is to be drawn
 const EXTRA = Object.keys(FLEETS).filter((id) => !FACTIONS.some((f) => f.id === id)), EXTRA0 = LIST.length, NINE = 1 + FLAG_IDS.length + TYPES3.length;
@@ -82,7 +83,7 @@ const asked = () => { try { return new URLSearchParams(location.search).get('shi
 const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
 const pictureOf = (url) => steady(async () => { const p = new Image(); p.src = url; await p.decode(); return p; });
 async function load(id) {
-  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${id}.webp`)), Object.hasOwn(BEASTS, id) ? pictureOf(file(`${id}-relief.webp`)) : null]);
+  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${id}.webp`)), Object.hasOwn(BEASTS, id) || PLACES.includes(id) ? pictureOf(file(`${id}-relief.webp`)) : null]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   return { ...readShip(await r.arrayBuffer()), picture, relief };
 }

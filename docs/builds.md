@@ -31,7 +31,10 @@ Sogni"). Phex picked "buildings" as the next set after the ships.
 | Ancient forge | core ruin | stepped pyramid, a plasma sphere in claws |
 | Ancient beacon | core ruin | stone tower with an amber crystal |
 | Ancient bastion | core ruin | round stone fort, two bronze twin guns |
+| Aerie | your team's harbour | ring on eight spokes round a spire, a pier with six berths, a gate; built in Blender ([blender.md](blender.md)) |
 | Wrecked ship | not one you build | our heavy cruiser, torn open, engines dead |
+
+A model whose file says what is metal (the Aerie) mirrors a room on the page.
 
 All but the wreck follow the game's own designs (`games/lms/struct-art.js`), so they
 read as the same buildings. The map draws light

@@ -1,5 +1,5 @@
 // Last Man Standing: the Aerie's great ring station in its own system, a 3D model of dots like the
-// structures (struct-art.js): a wide turning ring on spokes round a tall spire, the Merc dock as a long pier
+// structures (struct-art.js) until its textured model is there (ship-art.js, made in Blender): a wide turning ring on spokes round a tall spire, the Merc dock as a long pier
 // off the ring with six berths, a captain's mothership moored at each (Phex: "blue a huge system intended for
 // more in the future", "called mercs. belongs in the aerie"; mock docs/mocks/lms/mercs.jpg, "The Merc dock").
 // Tapped, it opens the Mercs page on its Dock tab (ui.js). Opposite the dock stands the teleporter's arch (wings.md
@@ -12,10 +12,12 @@
 
 import { dotBuilder as B, addModels, structModel, drawStruct } from './struct-art.js';
 import { TEAMS } from './rules.js';
+import { drawPlace } from './looks.js';
 
 const TAU = Math.PI * 2;
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const AERIE_MODEL = 'aerie';
+export const AERIE_DIR = 2.2;   // in 3D it stands still (choice), its pier to the lower right, where the map writes MERC DOCK
 
 function aerie() {
   const b = B();
@@ -59,7 +61,8 @@ export function drawAerie(g, game, { S, z, t, W, H: Ht }) {
   const st = game.station; if (!st) return;
   const [sx, sy] = S(st.x, st.y), r = st.r * z, col = TEAMS[st.team]?.color ?? '#5ef0a0';
   if (sx < -r * 2 || sy < -r * 2 || sx > W + r * 2 || sy > Ht + r * 2) return;
-  if (r > 26) {
+  if (r > 9 && drawPlace(g, AERIE_MODEL, sx, sy, r * 1.05, col, AERIE_DIR)) { /* in 3D (docs/lms/model-ships.md, "The Aerie"); until its model is there, with ?ships=0 and far out: dots */ }
+  else if (r > 26) {
     const w = r * 2.6;
     g.save(); g.translate(sx - w / 2, sy - w / 2);
     drawStruct(g, structModel(AERIE_MODEL), w, w, t * 0.5, { pitch: 0.45, zoom: 0.95, step: r > 120 ? 1 : r > 60 ? 2 : 3, team: hexRgb(col), dot: Math.max(0.8, w / 340) });

@@ -10,7 +10,7 @@
 //   loadShip(id, material, { step, len, full })   full: the full model instead of the light copy (entries with `full`)
 //     returns { root, model, dots, textured, lines, size }
 //   loadModel(entry, { model, lines }, material, { step, len })   the same for a model of another
-//                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen
+//                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen, same
 //   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
 //                             team colour; the rest of the hull keeps the ship's own colour
 //   mirror(ship, env)         a ship whose file says what is metal (finish.mjs --maps) mirrors env, a prepared
@@ -63,7 +63,7 @@ export async function loadModel(S, f, material, { step = async () => {}, len = 1
   const b0 = new THREE.Box3().setFromObject(group), s = len / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
   group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
   const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = S.turn ?? Math.PI / 2; lg.updateMatrixWorld(true);
-  { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
+  if (S.same) { lg.scale.copy(group.scale); lg.position.copy(group.position); lg.updateMatrixWorld(true); } else { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
     lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
   const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });
   const geo = new THREE.BufferGeometry();

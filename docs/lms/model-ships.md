@@ -127,6 +127,13 @@ while building:
   others about 15,000 triangles close up and 512 px (0.35 to 0.7 MB each, all
   about 8 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
 
+## The Aerie
+
+Its station ([mercs.md](mercs.md)) is one model too, built in Blender ([blender.md](../blender.md)); 13,000 triangles and 1024 px,
+0.9 MB. It is no building of a team, so it stands in `PLACES` (`ship-art.js`), with a relief and lights of its own like
+a beast. Choices made while building: it stands still, its pier to the lower right, where the map writes MERC DOCK; the team
+shows in the glow behind it and its ring of dots; 3D from 9 px of radius up. Until its model is there it is the dot station.
+
 ## Monsters and whales
 
 `ship-art.js` draws them too, with two things a ship has not: they move (the

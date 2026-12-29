@@ -267,6 +267,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-29', title: 'The Aerie in 3D', pic: 'thumbs/aerie.jpg', text: 'Your team\'s great station, built plate by plate in Blender: ring, spire, landing pads, six berths and the teleporter gate. It stands in Last Man Standing\'s Aerie and on the Buildings page.', page: 'games/builds.html?build=aerie' },
   { date: '2026-12-28', title: 'Pre-Alpha: everything is changing', pic: 'thumbs/lms-logo.jpg', text: 'Where Last Man Standing stands, in Phex\'s own words: rapid development, no overall concept yet, the goal, and what it means if money ever comes into it. Ideas and testers are welcome.', page: 'games/lms.html?news' },
   { date: '2026-12-28', title: 'Every tool is an app', pic: 'thumbs/ship-designer.jpg', text: 'The Ship, Character, Galaxy, System and Interior designer, the Scene editor, the Face tool and the Lip tool are Android apps of their own now. Get them under Resources; what you save lands in your downloads.' },
   { date: '2026-12-28', title: 'A station that grows', pic: 'thumbs/interior-levels.jpg', text: 'Slide through 15 levels in the Interior designer: from a bare grey hull to gold, with rooms that open one by one and a shield that builds itself cell by cell.', page: 'games/interior-designer.html' },

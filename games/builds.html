@@ -14,7 +14,7 @@
 <div class="vw">
   <div class="vw-top">
     <div id="builds" class="vw-pick"></div>
-    <p class="vw-credit">Made with Sogni · drag to turn</p>
+    <p class="vw-credit">Made with Sogni and Blender · drag to turn</p>
   </div>
   <div class="vw-stage" id="stage">
     <canvas id="gl"></canvas>
@@ -38,17 +38,21 @@
 import * as THREE from 'three';
 import { BUILDS, buildFiles } from '../src/builds/builds.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
-import { dotsMaterial, teamShip } from '../src/ships/load-ship.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createSurroundings } from '../src/engine/surroundings.js';
+import { dotsMaterial, mirror, teamShip } from '../src/ships/load-ship.js';
 import { createModelPage, teamKeys } from '../ui/model-page.js';
 
 const q = new URLSearchParams(location.search), TEAM = { value: new THREE.Color() }, DOTS = dotsMaterial(3.4, { team: TEAM });
 const state = window.__builds = { build: null, wanted: null, loading: false, team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, lines: 0, textured: false, frames: 0, spin: true, highlights: true, tour: false, error: null };
 const setTeam = teamKeys(document.getElementById('teams'), SHIP_TEAMS, (T) => { state.team = T.id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray(); });
 setTeam(state.team);
-createModelPage({ state, kind: 'build', list: BUILDS, files: buildFiles, dots: DOTS,
-  make: (a, id) => teamShip(a, TEAM, DOTS, { paint: BUILDS[id].paint !== false }),
+const seen = new Set(), page = createModelPage({ state, kind: 'build', list: BUILDS, files: buildFiles, dots: DOTS,
+  make: (a, id) => { if (mirror(a, around.get('room', () => new RoomEnvironment(), 0.02), 0.8)) seen.add(a.root); return teamShip(a, TEAM, DOTS, { paint: BUILDS[id].paint !== false }); }, // what its file calls metal mirrors a room
+  onBack: () => around.again([...seen]),
   onTour: () => setTeam(SHIP_TEAMS[(SHIP_TEAMS.findIndex((t) => t.id === state.team) + 1) % SHIP_TEAMS.length].id), // each in the next team's colour
-}).start();
+}), around = createSurroundings(state.stage);
+page.start();
 </script>
 </body>
 </html>
