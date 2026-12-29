@@ -141,7 +141,7 @@ used to purchase temporary elite perks."
 | Call to arms | "increased PvP bonus everywhere" |
 | Core specialists | "bonus in all core fights" |
 
-**Proposed:** Hero only in PvE, or very short, because in PvP it could decide every fight.
+Hero counts everywhere at full strength, also against players: Phex picked that on a card (2026-12-29) over PvE only and over a very short time in PvP.
 
 *There already:* Wings ([wings.md](wings.md)).
 
@@ -184,7 +184,6 @@ there everything is active. With leaderboards and rewards"
 ## Open questions for Phex
 
 - Does the order of work fit?
-- Hero: only in PvE, very short, or as strong in PvP too?
 
 ## Later
 
