@@ -385,6 +385,16 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
+**Clothes in layers: Ivan's skirt and cape** (key **Skirt and cape**, `?who=warrior&coat=1`; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
+Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
+
+- **`tools/model-kit/outfit.mjs`** puts on a skirt, a cape made of a sleeveless coat, and long hair. Each hangs on its own net of points.
+- **`over`** in `swing.js`: a part worn over another one names it, and each of its points stays on the outer side of the other's nearest point, `gap` off it.
+  The cape stays outside the skirt that way, waistband too. It gets a stop as well (hip and thighs, thicker than the skirt).
+- **`bars`** of a look in `rigged.js`: the round bars of that body. Ivan's hair stood on end with Vesper's, whose head is another size.
+- `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
+- Checks: `tests/test-outfit.html`.
+
 What went wrong, and what mends it:
 
 | Seen | Cause | Mended by |

@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: skirt, cape and hair</title>
+<!--
+  Clothes in layers (tools/model-kit/outfit.mjs, src/chars/swing.js `over`, worn.js; docs/characters.md, "What swings"): a part worn over
+  another one stays on its outer side; then Ivan on the Characters page with touches: his key has its own name and no revolver, he wears
+  skirt, cape and hair, nothing is thrown far, his body stays under the skirt and the skirt under the cape (counted in pixels), and they
+  come off again. How smooth it runs is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, until, wait, keepStorage, frameErrors } from './test-touch.js';
+import { createBleed } from './bleed.js';
+import { addSwing, createSwing } from '../src/chars/swing.js';
+import * as THREE from 'three';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), $ = (id) => frame.contentDocument.getElementById(id), one = (q) => frame.contentDocument.querySelector(q), R = () => frame.contentWindow.__rigged;
+
+try {
+  section('a part over another one');
+  { // two rows of threads behind a hip, the outer one 0.3 further back; wind from behind blows the light outer one into the inner one
+    const blown = (over) => {
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([0, 9, 0, 0, 5, 0, 1, 5, 0], 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(12).fill(0), 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+      const hip = new THREE.Bone(), mesh = new THREE.SkinnedMesh(G, new THREE.MeshBasicMaterial()); hip.name = 'Hip'; hip.position.y = 5; mesh.add(hip); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton([hip]));
+      const rows = (z) => [-0.4, 0, 0.4].map((x) => [0, 1, 2, 3].map((i) => [x, 5 - i, z]));
+      const parts = addSwing(mesh, [{ name: 'under', on: 'Hip', ring: 'open', stiff: 1, drag: 0, thick: 0.05, rows: rows(-0.6) }, { name: 'cape', on: 'Hip', ring: 'open', stiff: 0.02, drag: 0.9, thick: 0.05, rows: rows(-0.9), ...(over ? { over: 'under', gap: 0.1 } : {}) }]);
+      const S = createSwing(mesh, parts, { body: [], floor: 0 }), of = (n) => S.at.filter((x) => x.p.name === n && x.i > 0);
+      let least = 9; for (let i = 0; i < 150; i++) { S.step(1 / 60, { wind: [0, 0, 25] }); if (i > 30) for (const c of of('cape')) { let u = null, d = 9; for (const x of of('under')) { const e = x.now.distanceTo(c.now); if (e < d) { d = e; u = x; } } if (d < 0.8) least = Math.min(least, u.now.z - c.now.z); } }
+      return least; };
+    const without = blown(false), kept = blown(true);
+    check('blown at it, the outer part stays outside; without the setting it goes through', without < 0 && kept > 0, `${without.toFixed(2)} without, ${kept.toFixed(2)} with`); }
+
+  section('Ivan in his skirt and cape');
+  frame.src = '../games/rigged.html?who=warrior&voice=0&px=1&gun=1'; await until(() => R()?.who || R()?.error, 90000);
+  check('his key says what it puts on', R().who === 'warrior' && !$('coat').hidden && $('coat').textContent.trim() === 'Skirt and cape' && !R().worn, $('coat').textContent.trim());
+  await tap($('coat')); check('a tap on it: skirt, cape and hair', await until(() => R().worn?.meshes.length === 3, 90000) && R().worn.meshes.map((m) => m.name).sort().join() === 'cape,hair,skirt', R().worn?.meshes.map((m) => m.name).join() ?? R().error);
+  check('the revolver is Vesper\'s: no key for it here', $('gun').hidden && !R().gun);
+  const w = R().worn, S = R().stage, B = createBleed(S.three), by = (n) => w.meshes.find((m) => m.name === n), model = S.scene.getObjectsByProperty('isSkinnedMesh', true).filter((m) => m.visible && !w.meshes.includes(m)); await wait(2000);
+  const back = S.cam.clone(), l = Math.hypot(S.cam.position.x, S.cam.position.z), behind = (y) => { back.position.set(Math.sin(y) * l, S.cam.position.y, Math.cos(y) * l); back.lookAt(0, 0, 0); back.updateMatrixWorld(); return back; };
+  const LIMITS = { idle: [900, 300], walk: [900, 300], punch: [1100, 500], kick: [1500, 900] }; // pixels of 400 x 640: his body through the skirt, the skirt through the cape
+  for (const [m, [skin, fur]] of Object.entries(LIMITS)) {
+    await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); let a = 0, b = 0, cloth = 0, far = 0;
+    for (let i = 0; i < 6; i++) { await wait(260); a = Math.max(a, B.look(S.scene, S.cam, { body: model, cloth: [by('skirt')], w: 400, h: 640 }).bad); for (const y of [2.6, -2.6]) { const r = B.look(S.scene, behind(y), { body: [by('skirt')], cloth: [by('cape')], skip: null, w: 400, h: 640 }); b = Math.max(b, r.bad); cloth = Math.max(cloth, r.cloth); }
+      for (const mesh of w.meshes) for (const k of mesh.skeleton.bones) { const e = k.matrixWorld.elements; far = Math.max(far, e.every(Number.isFinite) ? Math.hypot(e[12], e[13], e[14]) : 1e9); } }
+    check(`${m}: his body stays under the skirt, the skirt under the cape`, a < skin && b < fur && cloth > 5000 && far < 20, `${a} and ${b} pixels, cape ${cloth}`); }
+  await tap($('coat')); check('another tap takes them off', await until(() => R().who && !R().worn && !R().loading, 90000));
+  frame.src = '../games/rigged.html?who=femme-fatale&coat=1&voice=0&px=1'; await wait(300); await until(() => R()?.worn || R()?.error, 90000);
+  check('Vesper keeps her Long coat and her revolver', $('coat').textContent.trim() === 'Long coat' && !$('gun').hidden, $('coat').textContent.trim());
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' '));
+} catch (e) { check('the test ran to its end', false, e.stack); }
+restore(); frame.src = 'about:blank';
+t.done();
+</script>

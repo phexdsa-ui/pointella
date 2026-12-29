@@ -249,6 +249,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
   ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
   their second look; gunslinger, next: the hip shot with smoke, the spin over the palm, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
+- Ivan's second look with skirt and cape ([characters.md](characters.md#what-swings)): not tried on a phone (18 MB to load, two cloths and the hair at once); fur comes through the cape at the waist in six wild moves;
+  whether he replaces his first look is Phex's choice.
+- `tests/test-green.html`: "a swing of her hips throws the coat back" fails on a computer without a graphics card, also before Ivan's cape came in.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
