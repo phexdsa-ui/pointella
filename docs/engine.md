@@ -20,6 +20,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
 | `film.js` | the film look: soft behind the focus, glow, developed like film ("The film look") | new |
+| `program.js` | starts a program for the graphics card from its two shaders, for code that draws with WebGL2 itself; quiet while the graphics memory is gone | the map, the galaxy, the face's dots |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
 | `version.js` | the engine's version | new |
 
@@ -150,6 +151,14 @@ memory. The story scene's pictures went from 783 MB to 209 MB, Bärchen's from 9
   Whoever reads them later (some tests, the gear's paint baking) loads with `{ plain: true }`.
 - Not packed: gear (Jade's dots read its pixels), see-through pictures, those under 128 px, and the battle map's own pictures.
 - `?squeeze=off` in a page's address shows it with plain pictures, to compare.
+
+## Seeded random
+
+`seeded(seed)` in `src/core/rng.js` is the one row of numbers behind the game's rules, the galaxy, the tracks, the simulator, the ships
+built by code and the story scenes. Its numbers never change: saved galaxies and running matches are made with them
+(`tests/test-rng.html`). `createRng(seed)` gives the same numbers with ranges, picks and forks. Four older places count
+differently and stay as they are, because what they make would change: `games/lms/mercs.js`, `games/lms/hall.js`,
+`games/head-shapes.js` and `src/story/intro/kit.js`.
 
 ## Which pages are on it
 

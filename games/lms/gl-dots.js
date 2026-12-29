@@ -20,6 +20,7 @@
 //   c.glWorld({ x, y, r, ... })        one, in CSS px, in its place among the dots; c.glWorldsOn(): they are there; gd.worlds, gd.rocks: how many the last frame
 //   c.glDot(x, y, r, [r, g, b, a])     a plain dot, for models drawn dot by dot (looks.js rocks); c.glOn(): the GPU is there
 import { ROOM } from './ship-art.js';
+import { program } from '../../src/engine/program.js';
 
 const VS = `#version 300 es
 in vec2 corner;            // the quad, -1..1
@@ -98,10 +99,7 @@ export function glDots(canvas) {
   if (canvas.__glDots) return canvas.__glDots;
   const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: false });
   if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const prog = program(gl, VS, FS);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const aCorner = gl.getAttribLocation(prog, 'corner'), aDot = gl.getAttribLocation(prog, 'dot'), aCol = gl.getAttribLocation(prog, 'colour');
@@ -126,9 +124,7 @@ export function glDots(canvas) {
   const gd = { gl, count: 0, pics: 0, fx: 0, worlds: 0, rocks: 0, lost: false, canvas };
   gd.setShips = (painter) => {
     if (pic || gd.lost) return;
-    const p = gl.createProgram();
-    gl.attachShader(p, sh(gl.VERTEX_SHADER, PIC_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, PIC_FS)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const p = program(gl, PIC_VS, PIC_FS);
     const va = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(va);
     const at = (name) => gl.getAttribLocation(p, name), ac = at('corner');

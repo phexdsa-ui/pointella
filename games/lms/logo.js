@@ -14,6 +14,7 @@
 // stillLogo(el): keeps the still logo drawn in el. playLogo(el): plays the film over the whole page and lands on el.
 // readyLogo(): makes the film's pictures ahead, so playLogo starts without a hitch.
 import { TEAMS } from './rules.js';
+import { seeded } from '../../src/core/rng.js';
 
 export const END = 5.9;           // seconds: from here on the picture stands still
 export const HIT = 1.5;           // the clash
@@ -30,7 +31,6 @@ const mix = (a, b, k) => a + (b - a) * k;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const tint = (h, to, k) => { const a = rgb(h), b = rgb(to); return `rgb(${a.map((v, i) => Math.round(mix(v, b[i], k))).join(',')})`; };
 const rgba = (h, a) => `rgba(${rgb(h).join(',')},${a})`;
-function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const flick = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 
@@ -67,7 +67,7 @@ export async function makeLogo({ layout = 'stack', detail = 1 } = {}) {
   for (const l of letters) { l.cx = l.x + l.w / 2; l.cy = l.y + CAP / 2; l.d = Math.hypot(l.cx - man.x, l.cy - man.y); }
 
   // --- dots on the letters: where the sparks land
-  const step = 5.2 / Math.sqrt(detail), rand = rng(7), dots = [];
+  const step = 5.2 / Math.sqrt(detail), rand = seeded(7), dots = [];
   for (const l of letters) {
     const c = canvas(l.w + 4, CAP + 4), g = c.getContext('2d', { willReadFrequently: true }); g.font = font; g.fillText(l.ch, 2, CAP + 2);
     const d = g.getImageData(0, 0, c.width, c.height).data;

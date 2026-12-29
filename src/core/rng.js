@@ -1,4 +1,8 @@
 // Seeded random generator (mulberry32). Same seed, same sequence.
+//   createRng(seed)   with ranges, picks and forks. seed: a number, a text, or none for a new one
+//   seeded(seed)      only the numbers, 0 to 1: the game's rules, the galaxy, scenes and tracks are made with it. Its sequence must
+//                     never change (saved galaxies and running matches depend on it; tests/test-rng.html holds the first numbers).
+//                     .save() where it stands, .load(at) goes on from there
 
 function hashString(str) {
   let h = 2166136261; // FNV-1a
@@ -90,4 +94,18 @@ export function createRng(seed) {
     next, range, int, chance, sign, pick, gauss, unitVec, fork, reset,
     get seed() { return origin; },
   };
+}
+
+export function seeded(seed = 1) {
+  let a = seed >>> 0;
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  next.save = () => a;
+  next.load = (v) => { a = v >>> 0; };
+  return next;
 }

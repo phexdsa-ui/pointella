@@ -83,3 +83,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   .vw-pick { justify-content: flex-start; }
   .vw-dots.stack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* a page of models (ui/model-page.js): the night behind them, and in Play all the name over the one on show */
+.vw-sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 35%, rgba(60,110,230,.2), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(40,200,170,.14), transparent 70%), #04050b; }
+.vw-name { margin: 0; font: 400 clamp(20px, 7vmin, 30px)/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); }
+.vw-name small { display: block; font: 500 15px/1.4 var(--font-text, Fredoka, sans-serif); letter-spacing: .02em; opacity: .75; text-shadow: none; }

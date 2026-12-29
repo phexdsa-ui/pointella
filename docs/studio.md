@@ -33,3 +33,17 @@ The star system tool is the [System designer](system-designer.md). Each tool is 
 - The [Face tool](characters.md#the-face-tool) too (`pointella-face`); `node tools/face-put.mjs <file>` puts a face in.
 - So do the [battle simulator](lms/battles.md#the-battle-simulator)'s setups (`pointella-battle`) and its [camera samples](lms/battles.md#camera-samples) (`pointella-shots`; `node tools/shots-put.mjs <file>` puts them in).
 - The [Interior designer](interior-designer.md) is the first of the three.
+
+## The desk
+
+What every tool does the same way is in `ui/desk.js`; a tool writes none of it again:
+
+| | |
+| --- | --- |
+| `createUndos(60)` | the steps to take back, the oldest forgotten |
+| `recall(key, {})`, `store(key, what)` | what is kept on the device; an empty one leaves nothing behind |
+| `saveText(name, text)`, `onFile(input, take)`, `fileError(name, error)` | files out and in, and the line for a wrong one |
+| `copyText(text)`, `CANT_COPY` | copying, and what to say when the browser refuses |
+
+What a step or a kept thing holds is the tool's own. The keys on the device stayed as they were, so work kept before is still there.
+`tests/test-desk.html` checks it, each tool's own page the rest.

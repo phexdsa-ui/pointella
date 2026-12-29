@@ -19,6 +19,7 @@ import { manyBoard, mvpBadge, resultBoard } from './result.js';
 import { createMany } from './many.js';
 import { nameOf as setupName, readSetup, setupFile } from './sim-file.js';
 import { write } from '../../src/studio/file.js';
+import { copyText, fileError, onFile, recall, saveText } from '../../ui/desk.js';
 import { createSlider, logScale } from './slider.js';
 import { EFFECTS } from '../lms/fight-extra.js';
 
@@ -27,7 +28,7 @@ const ALL = TEAMS.flatMap((_, team) => TEAM_FLEETS[team].map((ships) => ({ team,
 const FIRST = [[0, 'gravity'], [2, 'dice'], [1, 'terran'], [3, 'alien']].map(([team, ships]) => ({ team, ships, flag: 'mix', mix: 'mixed', n: { dart: 1, lance: 1, ward: 1 } }));
 
 let sides = FIRST.slice(0, 2);
-try { const had = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(had) && had.length >= 2 && had.length <= MAX_SIDES) sides = had; } catch { /* none, or a broken one */ }
+{ const had = recall(KEEP); if (Array.isArray(had) && had.length >= 2 && had.length <= MAX_SIDES) sides = had; }
 if (q.has('team')) sides = [{ ...sides[0], team: Number(q.get('team')), ships: q.get('ships') }, ...sides.slice(1)];
 const tidy = () => { sides = apart(sides.map((s, i) => clean(s, FIRST[i]))); };
 let at = -1; tidy();   // at: the side whose page is open, -1: none
@@ -151,11 +152,11 @@ function paintKept() {
 function keepKept() { save(KEPT, JSON.stringify(kept)); paintKept(); }
 choice('files', 'ok', 'Keep', () => { const f = fileNow(), same = (x) => JSON.stringify(x.battle) === JSON.stringify(f.battle); kept = [f, ...kept.filter((x) => !same(x))].slice(0, KEPT_MAX); keepKept(); $('kept').scrollTop = 0; hint('Kept on this device'); }, 'Keep this setup on the device').dataset.file = 'keep';
 if (!window.Android) {   // the apps' pages have no downloads
-  choice('files', 'save', 'Save', () => { const f = fileNow(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([write(f)], { type: 'application/json' })); a.download = `${f.id}-battle.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); hint(`${a.download} is in your downloads`); }, 'This setup as a file').dataset.file = 'save';
+  choice('files', 'save', 'Save', () => { const f = fileNow(); hint(`${saveText(`${f.id}-battle.json`, write(f))} is in your downloads`); }, 'This setup as a file').dataset.file = 'save';
   choice('files', 'takeout', 'Open', () => $('file').click(), 'A setup from a file').dataset.file = 'open';
 }
-choice('files', 'copy', 'Copy', async () => { try { await navigator.clipboard.writeText(write(fileNow())); hint('This setup is copied as text'); } catch { hint('The browser does not let the page copy', 3000); } }, 'This setup as text').dataset.file = 'copy';
-$('file').addEventListener('change', async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const x = readSetup(await f.text()); if (x.error) return hint(`${f.name}: ${x.error[0].toLowerCase()}${x.error.slice(1)}`, 4000); useSetup(x.setup); setups(false); hint(`${setupName(x.setup)} is set up`); });
+choice('files', 'copy', 'Copy', async () => { if (await copyText(write(fileNow()))) hint('This setup is copied as text'); else hint('The browser does not let the page copy', 3000); }, 'This setup as text').dataset.file = 'copy';
+onFile($('file'), (text, name) => { const x = readSetup(text); if (x.error) return hint(fileError(name, x.error), 4000); useSetup(x.setup); setups(false); hint(`${setupName(x.setup)} is set up`); });
 function setups(open) { if (open) { options(false); manyMenu(false); paintKept(); } $('setups').hidden = !open; $('keepKey').classList.toggle('lit', open); $('main').classList.toggle('dim', open); }
 $('keepKey').addEventListener('click', () => setups($('setups').hidden));
 

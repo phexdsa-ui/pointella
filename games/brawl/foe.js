@@ -5,6 +5,7 @@
 //   foe.plan                                 the name of what it is up to, for tests and tuning
 // see: ticks until it sees something; block, low: how often it blocks what it sees, how often it ducks for a sweep; idle: ticks between two
 // ideas; combo: how often it goes on after a blow that landed, at every step; punish: how often it answers a miss or a blocked blow; dodge: how often it dashes back or rolls from what it does not block
+import { seeded } from '../../src/core/rng.js';
 export const LEVELS = {
   easy: { title: 'Easy', see: 24, block: 0.25, low: 0.3, idle: [34, 80], combo: 0.35, punish: 0.2, air: 0.1, hyper: 0.3, bold: 0.4, breaks: 0.05, dodge: 0.05 },
   normal: { title: 'Normal', see: 16, block: 0.55, low: 0.55, idle: [20, 50], combo: 0.65, punish: 0.55, air: 0.35, hyper: 0.6, bold: 0.6, breaks: 0.25, dodge: 0.2 },
@@ -26,8 +27,7 @@ const PLANS = {
   ultra: { near: 8.5, steps: [[0, [TURN('d', 'f')]], [22, [{ type: 'circle', full: true }]]] },
 };
 export function createFoe(level = 'normal', { seed = 1 } = {}) {
-  const L = LEVELS[level] ?? LEVELS.normal; let s = seed >>> 0 || 1;
-  const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const L = LEVELS[level] ?? LEVELS.normal; const rnd = seeded(seed >>> 0 || 1);
   const chance = (p) => rnd() < p, pick = (o) => { let sum = 0; for (const v of Object.values(o)) sum += v; let r = rnd() * sum; for (const [k, v] of Object.entries(o)) if ((r -= v) <= 0) return k; return Object.keys(o)[0]; };
   const seen = []; let rest = 40, plan = null, step = 0, wait = 0, walk = 0, guard = 0, low = false, judged = -1, stick = '', heldSeq = -1;
   const F = {

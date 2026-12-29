@@ -33,6 +33,7 @@ import { steady, steadyFetch } from '../../src/res/steady.js';
 import { keepFetch, repoRoot } from '../../src/res/keep.js';
 import { readLight } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
+import { program } from '../../src/engine/program.js';
 
 export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS[id] })));   // the fleet each team flies until its player picks another
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
@@ -184,10 +185,7 @@ void main() {
 }`;
 
 export function shipPainter(gl) {
-  const p = gl.createProgram();
-  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+  const p = program(gl, VS, FS);
   const U = Object.fromEntries(['turn', 'tilt', 'place', 'aspect', 'team', 'gain', 'bend', 'colours', 'relief', 'fine'].map((n) => [n, gl.getUniformLocation(p, n)])), A = (n) => gl.getAttribLocation(p, n);
   const own = [], up = (k) => (own[k] ??= upload(shipArt.ships[k]));   // on the graphics card the first time it is drawn
   function upload(s) {
