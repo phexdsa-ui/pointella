@@ -19,6 +19,7 @@ export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
   ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
+  ['time of day', '#dayClock'],   // yours and UTC, under your frame (day-clock.js)
   ['avatar disc', '#cam-full, #cam-help'],
   ['own window', '#meWin'],   // a tap on your frame (own-window.js), over the rest; badge: testers (docs/lms/testers.md)
   ['minimap', '#minimap'], ['map disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
@@ -153,7 +154,7 @@ export function createHud(doc = document) {
   // what you do: a column right over the chat line, as tall as fits under your frame, then more columns; on a low screen in rows
   function placeActions({ laneTop }) {
     const at = $('skills'), H = window.innerHeight, up = upright(), n = shown('#skills > .pt-disc').length, narrow = !up && window.innerWidth < 700, s = up ? 42 : narrow ? 40 : 44, pitch = s + 16;
-    const under = box($('cam-me')).bottom + 16, foot = chatTop() - 10 - LABEL, room = Math.floor((foot - under - 50 - s) / pitch) + 1;
+    const under = (box($('dayClock')) ?? box($('cam-me'))).bottom + 12, foot = chatTop() - 10 - LABEL, room = Math.floor((foot - under - 50 - s) / pitch) + 1;
     const rows = !up && low() && n < 4 ? 1 : Math.max(1, Math.min(n || 1, low() ? 2 : 9, room));
     css(at, { '--s': s, '--b': H - foot, '--rows': String(rows), '--gx': narrow ? 12 : 18 });
     // the Overview's tab: on the edge right over what you do, as tall as the gap to your frame lets it (overview.js)
