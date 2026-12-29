@@ -361,7 +361,7 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
 function watchPlace() {   // the bar under the avatar and the minimap
   if (!watchView.isOn) return;
   const av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
+  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, $('dayClock').getBoundingClientRect().bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
