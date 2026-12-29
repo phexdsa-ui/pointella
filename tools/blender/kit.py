@@ -6,14 +6,15 @@ class Mesh:
     def add(s,v,f,uv,c,m,sm):                               # f: quads (k,4); uv per vertex; c rgb or per vertex
         v=np.asarray(v,float);f=np.asarray(f,int);c=np.broadcast_to(np.asarray(c,float),(len(v),3))
         s.v.append(v);s.f.append(f+s.n);s.uv.append(np.asarray(uv,float)[f]);s.c.append(c[f]);s.m.append(np.full(len(f),m));s.sm.append(np.broadcast_to(sm,(len(f),)));s.n+=len(v)
-G=Mesh(); HULL,PAINT,TECH,CORE,LAMP,GOLD,ROSE,EMBER,GLASS=range(9)   # GLASS: lilac, you see through it
+G=Mesh(); HULL,PAINT,TECH,CORE,LAMP,GOLD,ROSE,EMBER,GLASS,TEAL,SWIRL=range(11)   # GLASS: lilac, you see through it; TEAL: a line of light that takes the team's colour; SWIRL: a portal's picture, over 0..1
+WEAR=[1.12];TINT=[np.ones(3)]                              # how bright a plate's edges are worn; what colour the plates are
 def take():                                                 # the pieces so far as one part; the next part starts empty
     d=dict(v=np.concatenate(G.v),f=np.concatenate(G.f),uv=np.concatenate(G.uv).reshape(-1,2),c=np.concatenate(G.c).reshape(-1,3),m=np.concatenate(G.m),sm=np.concatenate(G.sm));G.__init__();return d
 def rnd(a,b): return R.uniform(a,b)
 def grid(nu,nv): i=np.arange(nu)[:,None]*(nv+1)+np.arange(nv)[None,:]; i=i.ravel(); return np.stack([i,i+nv+1,i+nv+2,i+1],1)
-def slab(P,u0,u1,v0,v1,h0,h1,ch=.004,nu=1,nv=1,mat=HULL,c=(1,1,1),edge=1.12,uvs=None,back=False):
+def slab(P,u0,u1,v0,v1,h0,h1,ch=.004,nu=1,nv=1,mat=HULL,c=(1,1,1),edge=None,uvs=None,back=False):
     """a plate with chamfered edges on the surface P(u,v,h) (u, v in units of length)"""
-    ch=min(ch,(u1-u0)*.3,(v1-v0)*.3,abs(h1-h0)*.8); o=rnd(0,1),rnd(0,1); c=np.asarray(c,float)
+    edge=edge or WEAR[0];ch=min(ch,(u1-u0)*.3,(v1-v0)*.3,abs(h1-h0)*.8); o=rnd(0,1),rnd(0,1); c=np.asarray(c,float)
     U,V=np.meshgrid(np.linspace(u0+ch,u1-ch,nu+1),np.linspace(v0+ch,v1-ch,nv+1),indexing='ij');U=U.ravel();V=V.ravel()
     uv=lambda a,b:(uvs(a,b) if uvs else np.stack([a*K+o[0],b*K+o[1]],1)); f=grid(nu,nv)
     top=P(U,V,np.full(len(U),h1)); p=top[f[0]]; up=P(U[:1],V[:1],np.array([h1+.01]))[0]-top[0]; flip=np.dot(np.cross(p[1]-p[0],p[2]-p[1]),up)<0
@@ -38,7 +39,7 @@ def lathe(pts,mat=TECH,seg=96,c=(1,1,1),smooth=True,k=K,turns=None):   # profile
     P,L,kr,s=around(pts);U=np.linspace(0,TAU*kr,seg+1);t=turns or max(1,round(TAU*kr*k));off=rnd(0,1)
     for a,b in zip(s[:-1],s[1:]):
         u,v=np.meshgrid(U,[a,b],indexing='ij');u=u.ravel();v=v.ravel();G.add(P(u,v,np.zeros(len(u))),grid(seg,1),np.stack([u/(TAU*kr)*t,v*k+off],1),c,mat,True)
-WHITE=lambda:np.array([1,.985,.95])*rnd(.68,1.0)*(np.array([1,.86,.62]) if R.random()<.05 else 1)
+WHITE=lambda:np.array([1,.985,.95])*rnd(.68,1.0)*(np.array([1,.86,.62]) if R.random()<.05 else 1)*TINT[0]
 NAVY=lambda:np.array([1,1,1])*rnd(.7,1)
 def cover(pts,rows,kr=None,h=(.008,.02),length=(.10,.30),navy=.1,gap=.005,a0=0,a1=TAU,split=.35,step=.06,base=-.012,skip=.0):
     """worn plates over a surface of revolution, in rows"""
@@ -119,11 +120,12 @@ def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9,swap={}):
     """parts {name: take()} as Blender objects, put {name: [(x,y,z,turn),..]} where they stand (one mesh, many places): textures, shade in the corners baked into its colours (Cycles), glb"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MT=[];S=bpy.context.scene;obs={}
-    for n in ('hull','paint','tech','core','lamp','gold','rose','ember','lilac'):
+    for n in ('hull','paint','tech','core','lamp','gold','rose','ember','lilac','teal','swirl'):
         mt=bpy.data.materials.new(n);mt.use_nodes=True;N=mt.node_tree;b=N.nodes['Principled BSDF'];MT.append(mt)
         def img(k,data):
             t=N.nodes.new('ShaderNodeTexImage');a,*b_=k.split('-');t.image=bpy.data.images.load(f"{tex}/{'-'.join([swap.get(a,a),*b_])}.png");t.image.colorspace_settings.name='Non-Color' if data else 'sRGB';return t.outputs['Color']
-        if n in ('core','rose','ember','lilac'): b.inputs['Base Color'].default_value={'core':(.02,.10,.18,1),'rose':(.18,.02,.14,1),'ember':(.2,.07,.01,1),'lilac':(.30,.2,.5,1)}[n];b.inputs['Alpha'].default_value=.55 if n=='lilac' else 1;N.links.new(img(n+'-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value={'core':2.4,'rose':2.4,'ember':1.7,'lilac':.7}[n];b.inputs['Roughness'].default_value=.25;continue
+        if n in ('core','rose','ember','lilac','swirl'): b.inputs['Base Color'].default_value={'core':(.02,.10,.18,1),'rose':(.18,.02,.14,1),'ember':(.2,.07,.01,1),'lilac':(.30,.2,.5,1),'swirl':(.05,.03,.1,1)}[n];b.inputs['Alpha'].default_value=.55 if n=='lilac' else 1;N.links.new(img(n+'-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value={'core':2.4,'rose':2.4,'ember':1.7,'lilac':.7,'swirl':1.5}[n];b.inputs['Roughness'].default_value=.25;continue
+        if n=='teal': b.inputs['Base Color'].default_value=(.02,.25,.2,1);b.inputs['Emission Color'].default_value=(.0,.62,.42,1);b.inputs['Emission Strength'].default_value=1.;continue
         if n=='lamp': b.inputs['Base Color'].default_value=(.3,.12,.03,1);b.inputs['Emission Color'].default_value=(1,.24,.02,1);b.inputs['Emission Strength'].default_value=1.3;continue
         N.links.new(img(n,0),b.inputs['Base Color']);s=N.nodes.new('ShaderNodeSeparateColor');N.links.new(img(n+'-r',1),s.inputs[0]);N.links.new(s.outputs[1],b.inputs['Roughness']);N.links.new(s.outputs[2],b.inputs['Metallic'])
         q=N.nodes.new('ShaderNodeNormalMap');N.links.new(img(n+'-n',1),q.inputs['Color']);N.links.new(q.outputs[0],b.inputs['Normal'])

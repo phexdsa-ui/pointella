@@ -2,7 +2,6 @@
 # Built nose to +x, up +z, about two long; every die, arm and engine that stands more than once is one part in many places.
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from dicekit import *
-FR=lambda o,z,x=None:(lambda z,x:frame(o,x,np.cross(z,x),z))(unit(z),unit(x if x is not None else (np.cross(Y,z) if abs(unit(z)[1])<.9 else X)))
 def cube(what=None,seg=3,r=.13,**o): return die(N6,1.,r,what,seg=seg,**o)   # half a side = 1
 def dart():
     P={};T={}

@@ -13,6 +13,7 @@ def turn(a,b,roll=0.):                                       # the rotation that
     else: K_=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]);M=np.eye(3)+K_+K_@K_/(1+c)
     K_=np.array([[0,-b[2],b[1]],[b[2],0,-b[0]],[-b[1],b[0],0]]);return (np.eye(3)+math.sin(roll)*K_+(1-math.cos(roll))*K_@K_)@M
 def at(p=(0,0,0),s=1.,M=None): T=np.eye(4);T[:3,:3]=(np.eye(3) if M is None else M)*s;T[:3,3]=p;return T
+FR=lambda o,z,x=None:(lambda z,x:frame(o,x,np.cross(z,x),z))(unit(z),unit(x if x is not None else (np.cross(Y,z) if abs(unit(z)[1])<.9 else X)))   # a flat surface at o that faces z
 def solid(N,D):                                              # the corners and faces (seen from outside, against the clock) of the body behind these planes
     N=np.asarray(N,float);D=np.broadcast_to(np.asarray(D,float),(len(N),));V=[]
     for t in itertools.combinations(range(len(N)),3):
@@ -55,7 +56,7 @@ def inset(p,d,q,m=3):                                        # a flat shape (poi
         o+=[ce+q*np.array([math.cos(s),math.sin(s)]) for s in np.linspace(s0,s1,m+1)]
     return np.array(o)
 def loft(F,rings,mat=HULL,c=(1,1,1),k=.35,cap=True):         # rings [(points in the plane, height)] from outside in, on the surface F; each has the same even number of points
-    n=len(rings[0][0]);v=np.concatenate([F(p[:,0],p[:,1],np.full(n,h)) for p,h in rings]);uv=np.concatenate([p for p,_ in rings]);i=np.arange(n);j=(i+1)%n;f=[np.stack([a*n+i,a*n+j,(a+1)*n+j,(a+1)*n+i],1) for a in range(len(rings)-1)]
+    n=len(rings[0][0]);v=np.concatenate([F(p[:,0],p[:,1],np.full(n,h)) for p,h in rings]);m0=rings[-1][0].mean(0);top=max(h for _,h in rings);uv=np.concatenate([p+(p-m0)/np.maximum(np.linalg.norm(p-m0,axis=1),1e-6)[:,None]*(top-h) for p,h in rings]);i=np.arange(n);j=(i+1)%n;f=[np.stack([a*n+i,a*n+j,(a+1)*n+j,(a+1)*n+i],1) for a in range(len(rings)-1)]
     if cap: p,h=rings[-1];m=p.mean(0);v=np.r_[v,F(m[:1],m[1:],np.array([h]))];uv=np.r_[uv,m[None]];z=len(v)-1;b=(len(rings)-1)*n;e=np.arange(0,n,2);f.append(np.stack([np.full(len(e),z),b+e,b+e+1,b+(e+2)%n],1))
     raw(v,np.concatenate(f),mat,c,k,uv)
 def plate(F,p,h0,h1,q,b,mat=HULL,c=(1,1,1),k=.35,d=0.,hole=None,deep=0.,m=3):   # a raised plate with a soft rim; hole: how far in from the edge it opens, deep: down to there
