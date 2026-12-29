@@ -399,6 +399,7 @@ What went wrong, and what mends it:
 
 | Seen | Cause | Mended by |
 |---|---|---|
+| The skirt flickers and jumps, after a kick even when he stands (Phex: "his skirt is flickering and jumping around like crazy") | Cloth on the wrong side of a leg was brought back at full strength, and a hair further out not at all: it was thrown to and fro | The rule comes in gradually, the further on the wrong side the more (`clear` in `swing.js`), and the threads between points push gently |
 | Her chest comes through when an arm goes up | the automatic rig ties the side of the bust to the upper arm | `armpit`: further from the arm's bone than the arm is thick, a point follows the spine |
 | Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
 | Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
