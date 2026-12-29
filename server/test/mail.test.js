@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createPeople } from '../lms/people.js';
 import { createSocial } from '../lms/social.js';
 import { createMail, cleanMail, MAIL } from '../lms/mail.js';
+import { createGroups, GROUPS } from '../lms/groups.js';
 import { openDisk } from '../lms/disk.js';
 import { createLobby } from '../lms/match.js';
 import { NEWS } from '../../games/lms/calendar.js';
@@ -15,7 +16,7 @@ async function world(news = []) {
   const disk = await openDisk(':memory:'); let clock = 1e12; const now = () => clock;
   const people = createPeople({ disk, now }), social = createSocial({ disk, people, now }), make = () => createMail({ disk, people, social, now, news });
   const [ann, bob, cat] = ['Ann', 'Bob', 'Cat'].map((n, i) => { people.touch(T(i + 1), n, 0); return T(i + 1); });
-  return { disk, people, social, make, mail: make(), ann, bob, cat, id: (t) => people.of(t).id, later: (ms) => { clock += ms; }, befriend(a, b) { social.act(a, { do: 'ask', who: people.of(b).id }); social.act(b, { do: 'accept', who: people.of(a).id }); } };
+  return { disk, now, people, social, make, mail: make(), ann, bob, cat, id: (t) => people.of(t).id, later: (ms) => { clock += ms; }, befriend(a, b) { social.act(a, { do: 'ask', who: people.of(b).id }); social.act(b, { do: 'accept', who: people.of(a).id }); } };
 }
 
 test('a letter: cleaned, unread, read, kept, deleted; there after a restart', async () => {
@@ -116,4 +117,57 @@ test('delete my data: nothing of the person is left, in lists, mails, the Wing, 
   const next = createLobby({ seed: () => 5, disk, news: [], ...seal }), old = phone(next, { gal: gx.seed, galAt: Date.now() + 1e6 });
   old.say({ t: 'galcopy', data: seal.seal(copy) }); assert.ok(!next.galaxy.people.has(ann.token)); assert.equal(next.galaxy.wings.of(ann.token), null);
   assert.notEqual(phone(next, { token: ann.token }).token, ann.token, 'the old key is a stranger');
+});
+
+// ---------- group chats (groups.js) ----------
+async function circle() {
+  const w = await world(), make = (more = {}) => createGroups({ disk: w.disk, people: w.people, social: w.social, now: w.now, mates: () => [], ...more });
+  w.befriend(w.ann, w.bob); return { ...w, makeGroups: make, groups: make() };
+}
+test('a group: friends and the Wing only, what is said, unread, after a restart, the head goes on', async () => {
+  const { groups, makeGroups, ann, bob, cat, id, befriend } = await circle();
+  assert.match(groups.act(ann, { do: 'make', name: ' ', who: [id(bob)] }).why, /name/); assert.match(groups.act(ann, { do: 'make', name: 'Raid', who: [] }).why, /Tick/);
+  assert.match(groups.act(ann, { do: 'make', name: 'Raid', who: [id(cat)] }).why, /None/, 'a stranger does not come in');
+  const r = groups.act(ann, { do: 'make', name: 'Heart\u0000 raid, 19:00', who: [id(bob), id(cat)] });
+  assert.ok(r.ok && r.said === '1 could not come in'); assert.deepEqual(new Set(r.touched), new Set([ann, bob]));
+  const g = r.g; assert.equal(groups.act(cat, { do: 'say', g, text: 'x' }).ok, false); assert.equal(groups.open(cat, g), null);
+  assert.deepEqual(new Set(groups.act(ann, { do: 'say', g, text: 'who\ncomes?' }).touched), new Set([ann, bob]));
+  assert.deepEqual([groups.list(bob)[0].unread, groups.list(bob)[0].last.text, groups.list(ann)[0].unread, groups.list(ann)[0].last.name], [1, 'who comes?', 0, 'You']);
+  groups.act(bob, { do: 'seen', g }); const again = makeGroups();
+  assert.equal(again.list(bob)[0].unread, 0); assert.deepEqual(again.open(bob, g).lines.map((x) => [x.name, x.me]), [['Ann', false]]);
+  assert.ok(!JSON.stringify([again.open(bob, g), again.list(bob), again.wing(bob)]).includes(ann), 'no key in it');
+  assert.match(again.act(bob, { do: 'set', g, name: 'Mine', who: [] }).why, /leads/);
+  befriend(ann, cat); assert.ok(again.act(ann, { do: 'set', g, name: 'Raid', who: [id(bob), id(cat)] }).ok);
+  assert.deepEqual([again.open(cat, g).people.length, again.list(cat)[0].unread], [3, 0]);
+  again.act(ann, { do: 'leave', g }); assert.equal(again.open(bob, g).head, true, 'the next in line leads'); assert.equal(again.open(ann, g), null);
+  again.act(bob, { do: 'set', g, name: 'Raid', who: [] }); assert.equal(again.open(cat, g), null, 'taken out');
+});
+test('a group: blocked people are not heard, limits, 30 days, the last one out, a person deleted', async () => {
+  const { groups, disk, social, ann, bob, id, later } = await circle();
+  const { g } = groups.act(ann, { do: 'make', name: 'Two', who: [id(bob)] });
+  for (let i = 0; i < GROUPS.minute; i++) assert.ok(groups.act(ann, { do: 'say', g, text: `n${i}` }).ok);
+  assert.match(groups.act(ann, { do: 'say', g, text: 'x' }).why, /Slow down/);
+  social.act(bob, { do: 'block', who: id(ann) }); later(60000);
+  assert.deepEqual(groups.act(ann, { do: 'say', g, text: 'hey' }).touched, [ann]); assert.deepEqual([groups.open(bob, g).lines.length, groups.list(bob)[0].last], [0, null]);
+  for (let k = 0; k < 6; k++) { for (let i = 0; i < GROUPS.minute; i++) groups.act(ann, { do: 'say', g, text: `m${k}` }); later(60000); }
+  assert.equal(groups.open(ann, g).lines.length, GROUPS.lines); assert.equal(disk.all('groupline').length, GROUPS.lines);
+  groups.erase(id(ann)); assert.ok(!JSON.stringify([disk.all('group'), disk.all('groupline')]).includes(id(ann))); assert.ok(!JSON.stringify(disk.all('groupline')).includes('Ann'));
+  later(31 * DAY); groups.sweep(); assert.equal(disk.all('groupline').length, 0);
+  groups.act(bob, { do: 'leave', g }); assert.equal(disk.all('group').length, 0);
+});
+test('delete read: read mails go, kept and new ones stay', async () => {
+  const { mail, ann, bob, id } = await world([{ id: 'a', at: 1e12, title: 'Hello', text: 'x' }]);
+  for (const x of ['one', 'two', 'three']) mail.send(ann, id(bob), x, { near: true });
+  const by = (t) => mail.view(bob).list.find((x) => x.text === t).n; mail.act(bob, { do: 'read', n: by('one') }); mail.act(bob, { do: 'read', n: by('two') }); mail.act(bob, { do: 'keep', n: by('two'), on: true }); mail.act(bob, { do: 'read', n: 'news:a' });
+  assert.ok(mail.act(bob, { do: 'tidy' }).ok); assert.deepEqual(mail.view(bob).list.map((x) => x.text), ['three', 'two']);
+});
+test('groups through the lobby: made, heard at once, unread for who looks elsewhere', async () => {
+  const lobby = createLobby({ seed: () => 5, disk: await openDisk(':memory:'), news: [] }), [ann, bob] = [phone(lobby), phone(lobby)];
+  ann.say({ t: 'galaxy', name: 'Ann', team: 0 }); bob.say({ t: 'galaxy', name: 'Bob', team: 0 });
+  ann.say({ t: 'people' }); const who = ann.last('people').met[0].id; ann.say({ t: 'people', do: 'ask', who }); bob.say({ t: 'people', do: 'accept', who: bob.last('people').asks[0].id });
+  ann.say({ t: 'groups', do: 'make', name: 'Raid', who: [who] }); const g = ann.last('groups').g;
+  assert.deepEqual([ann.last('groups').done, ann.last('group').group.head, bob.last('groups').list[0].name], ['make', true, 'Raid']);
+  ann.say({ t: 'groups', do: 'say', g, text: 'hi' }); assert.deepEqual([bob.last('groupline').line.text, bob.last('groupline').line.me, ann.last('groupline').line.me], ['hi', false, true]);
+  bob.say({ t: 'groups' }); assert.equal(bob.last('groups').list[0].unread, 1); bob.say({ t: 'groups', do: 'open', g }); assert.deepEqual([bob.last('groups').list[0].unread, bob.last('group').group.lines.length], [0, 1]);
+  ann.say({ t: 'erase', sure: true }); assert.equal(bob.last('groups').list[0].n, 1);
 });

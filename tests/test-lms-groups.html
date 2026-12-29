@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing group chats</title>
+<!--
+  Group chats (docs/lms/mail.md, "Groups"; games/lms/group-list.js, server/lms/groups.js) with touches: Groups in the
+  chat's side, a new group, talking in it, what is new, the list beside it, Settings, leaving, Delete read. As
+  test-lms-mail.html. The server's own checks: server/test/mail.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+let lobby = createLobby({ seed: () => 5, disk: mapDisk(), news: [] });
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null, w, d, $, q, L;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test&server=ws://game.test/lms${query}`;
+  document.body.append(frame);
+  frame.contentWindow.WebSocket = FakeSocket;
+  await until(() => { if (frame.contentWindow) frame.contentWindow.WebSocket = FakeSocket; return frame.contentWindow?.__lms?.peopleView; }, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; $ = (id) => d.getElementById(id); q = (s) => d.querySelector(`#people ${s}`); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+}
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button:not(.at, .gl-lines .who), #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+// a second phone, by hand
+function phone(name, team) {
+  const p = { got: [], last: (k) => p.got.findLast((m) => m.t === k) };
+  const c = lobby.connect((text) => { const m = JSON.parse(text); p.got.push(m); if (m.t === 'welcome') p.token = m.token; });
+  p.say = (m) => c.message(JSON.stringify(m)); p.close = () => c.close();
+  p.say({ t: 'hello', v: VERSION }); p.say({ t: 'galaxy', name, team }); return p;
+}
+const says = (sel) => [...d.querySelectorAll(`#people ${sel}`)].filter(vis).map((x) => x.textContent);
+const keyOf = (root, word) => [...root.querySelectorAll('.pt-key')].find((b) => vis(b) && b.textContent.trim() === word);
+try {
+  section('nobody yet');
+  await open('&galaxy');
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000));
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  const token = w.localStorage.getItem(KEY), me = lobby.galaxy.people.get(token), P = L.peopleView;
+  const groupKey = () => $('chatGroups'), pick = (name) => [...d.querySelectorAll('#people .gl-pick')].find((b) => vis(b) && b.querySelector('b').textContent === name), item = (x) => [...d.querySelectorAll('#people .pp-item')].find((r) => vis(r) && r.textContent.includes(x));
+  await tap($('chatBar')); await wait(150);
+  check('Groups stands at the bottom of the chat\'s side', vis(groupKey()) && groupKey().getBoundingClientRect().top > d.querySelector('#chat [data-chat="team"]').getBoundingClientRect().bottom + 40 && groupKey().textContent === 'Groups');
+  await tap(groupKey());
+  check('with no group yet a tap starts a new one, and says who can come in', await until(() => vis(q('.pp-group-form')) && /friends/.test(q('.pp-group-form').textContent), 3000) && $('chat').hidden);
+  await tap(q('.pp-close'));
+
+  section('a new group');
+  const bob = phone('Bob', me.team), cat = phone('Cat', me.team);
+  const befriend = (p) => { p.say({ t: 'people' }); const mine = p.last('people').met.find((x) => x.name !== 'Bob' && x.name !== 'Cat').id; p.say({ t: 'people', do: 'ask', who: mine }); const his = lobby_id(p); P.open('friends'); return his; };
+  const lobby_id = (p) => { p.say({ t: 'me' }); return p.last('me').id; };
+  for (const p of [bob, cat]) { const his = befriend(p); L.net.people({ do: 'accept', who: his }); await until(() => p.last('people').friends?.length, 3000); }
+  await wait(100); await tap(q('.pp-close'));
+  await tap($('chatBar')); await wait(100); await tap(groupKey());
+  check('your friends to tick', await until(() => pick('Bob') && pick('Cat'), 3000));
+  await tap(keyOf(d, 'Make the group')); check('without a name it stays', /name/.test(q('.pp-say').textContent));
+  q('.pp-group-form input').value = 'Heart raid, 19:00'; await tap(pick('Bob')); await tap(pick('Cat')); await tap(pick('Cat'));
+  check('ticked, and counted with you', pick('Bob').classList.contains('on') && !pick('Cat').classList.contains('on') && /2 of 50/.test(q('.pp-group-form').textContent));
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  frame.style.width = ''; frame.style.height = ''; await wait(100);
+  await tap(keyOf(d, 'Make the group'));
+  check('it opens, empty', await until(() => vis(q('.pp-group')) && q('.pp-group .gl-name').textContent === 'Heart raid, 19:00' && /2 people/.test(q('.pp-group').textContent) && /Nothing said/.test(q('.gl-lines').textContent), 3000));
+  check('Bob has it too, Cat has not', bob.last('groups').list[0]?.name === 'Heart raid, 19:00' && !cat.last('groups')?.list.length);
+
+  section('talking');
+  const field = q('.gl-write input'), lines = () => [...d.querySelectorAll('#people .gl-lines .msg')];
+  field.value = 'meet at C00'; await tap(q('.gl-write button'));
+  check('your line: at the right, its place a key', await until(() => lines().at(-1)?.classList.contains('mine') && !!lines().at(-1).querySelector('.at'), 3000) && field.value === '' && bob.last('groupline').line.text === 'meet at C00');
+  const g = bob.last('groups').list[0].id;
+  bob.say({ t: 'groups', do: 'say', g, text: '<b>five</b> fleets' });
+  check('Bob\'s line comes in at once, as text, with his tile', await until(() => lines().at(-1)?.querySelector('.tx').textContent === '<b>five</b> fleets', 3000) && lines().at(-1).querySelector('.pt-mood').dataset.ini === 'B' && !lines().at(-1).querySelector('.tx b'));
+  check('looked at, it is not new', !P.unread);
+  for (let i = 0; i < 12; i++) bob.say({ t: 'groups', do: 'say', g, text: `line ${i} and some more words so that it takes room` });
+  check('the newest stays in sight', await until(() => lines().length === 14 && q('.gl-lines').scrollTop > 0 && q('.gl-lines').scrollHeight - q('.gl-lines').scrollTop - q('.gl-lines').clientHeight < 3, 3000));
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340], [1100, 700]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(150);
+    const l = q('.gl-lines').getBoundingClientRect(), s = q('.gl-write').getBoundingClientRect(), m = q('.pp-mail').getBoundingClientRect(), wide = W >= 680;
+    check(`${W}x${H}: lines over the text field, all on the screen${wide ? ', the list beside them' : ''}`, fits() && l.height > 80 && l.bottom <= s.top && s.bottom <= H && (wide ? vis(q('.pp-mail')) && m.right <= l.left : !vis(q('.pp-mail'))), `${l.top | 0}-${l.bottom | 0} ${s.bottom | 0} list ${m.left | 0}-${m.right | 0}`); }
+  frame.style.width = ''; frame.style.height = ''; await wait(100);
+
+  section('what is new');
+  await tap(q('.pp-close')); bob.say({ t: 'groups', do: 'say', g, text: 'where are you' });
+  check('shut: a pill says who and where', await until(() => /Bob in Heart raid/.test($('hintText').textContent), 3000), $('hintText').textContent);
+  await tap($('chatBar')); await wait(100);
+  check('a 1 on Groups, a dot on Mail', groupKey().querySelector('b').textContent === '1' && $('cam-mail').classList.contains('new'));
+  await tap(groupKey());
+  check('Groups opens the mail, the groups over the letters, this one new', await until(() => item('Heart raid')?.classList.contains('new'), 3000) && /Bob: where are you/.test(item('Heart raid').textContent) && [...d.querySelectorAll('#people .pp-mail h3')].map((x) => x.textContent).join() === 'Groups,Letters');
+  await tap(item('Heart raid'));
+  check('opened, it is read', await until(() => lines().at(-1)?.textContent.includes('where are you') && !P.unread && !$('cam-mail').classList.contains('new'), 3000));
+
+  section('Settings, and leaving');
+  await tap(keyOf(q('.pp-group'), 'Settings')); await wait(50);
+  check('its name and its people ticked', q('.pp-group-form input').value === 'Heart raid, 19:00' && pick('Bob').classList.contains('on') && !pick('Cat').classList.contains('on'));
+  q('.pp-group-form input').value = 'Gate guard'; await tap(pick('Cat')); await tap(keyOf(d, 'Save'));
+  check('another name and one more', await until(() => vis(q('.pp-group')) && q('.pp-group .gl-name').textContent === 'Gate guard' && /3 people/.test(q('.pp-group').textContent), 3000) && cat.last('groups').list[0].name === 'Gate guard');
+  await tap(keyOf(q('.pp-group'), 'Settings')); await wait(50); await tap(keyOf(d, 'Leave'));
+  check('Leave asks once more', /Tap again/.test(q('.pp-say').textContent) && lobby && bob.last('groups').list[0].n === 3);
+  await tap(keyOf(d, 'Leave'));
+  check('gone from your list, Bob leads now', await until(() => vis(q('.pp-mail')) && !item('Gate guard') && bob.last('group').group.head === true, 3000));
+
+  section('Delete read');
+  const mine = bob.last('group') && (bob.say({ t: 'people' }), bob.last('people').friends[0].id);
+  bob.say({ t: 'mail', do: 'send', who: mine, text: 'first' }); await until(() => item('first'), 3000); await tap(item('first')); await wait(100); await tap(keyOf(q('.pp-letter'), 'Back'));
+  bob.say({ t: 'mail', do: 'send', who: mine, text: 'second' }); await until(() => item('second'), 3000);
+  await tap(keyOf(d, 'Delete read')); check('it asks once more', !!item('first')); await tap(keyOf(d, 'Delete read'));
+  check('the read one went, the new one stays', await until(() => !item('first') && item('second'), 3000));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore();
+t.done();
+</script>

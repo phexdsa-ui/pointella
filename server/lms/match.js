@@ -59,6 +59,7 @@ import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
+import { createGroups } from './groups.js';
 import { createEvents } from './events.js';
 import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
 import { sectorCodes, longText, findPlaces } from '../../games/lms/places.js';
@@ -328,6 +329,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // the mail (mail.js, docs/lms/mail.md)
   const mail = people && createMail({ disk, people, social, now, news });
   const tellMail = (token, more = {}) => socks.get(token)?.({ t: 'mail', kept: !!people, ...mail?.view(token), ...more });
+  // the group chats (groups.js, docs/lms/mail.md): a list for everyone in them, the open one for who looks at it
+  const groups = people && createGroups({ disk, people, social, now, mates: (t) => { const id = gx?.wings.of(t); return id == null ? [] : gx.wings.members(id); } });
+  const tellGroups = (token, more = {}) => socks.get(token)?.({ t: 'groups', kept: !!people, ...(groups && { list: groups.list(token), wing: groups.wing(token) }), ...more });
   const codes = gx ? sectorCodes(gx.gal) : [];
   const sysName = (sys, x, y) => longText({ name: gx.gal.systems[sys].name, code: codes[sys], x, y });
   // the events (events.js, docs/lms/events.md); a place someone typed, as the game writes it: a system is needed
@@ -555,7 +559,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     step(dt) {
       triesIn -= dt; if (triesIn <= 0) { triesIn = 60; tries = 0; }
       if (events && (startIn -= dt) <= 0) { startIn = 5; for (const [t, title] of events.due()) { tellMail(t, { got: { starts: title } }); tellEvents(t); } }
-      if (mail && (sweepIn -= dt) <= 0) { sweepIn = 3600; mail.sweep(); }
+      if (mail && (sweepIn -= dt) <= 0) { sweepIn = 3600; mail.sweep(); groups.sweep(); }
       saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
       for (const m of matches) m.step(dt);
@@ -828,6 +832,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           }
           const r = mail.act(token, m); if (!r.ok) no(r.why); tellMail(token);
         },
+        // the group chats (groups.js): do undefined asks for the list, open { g } for one, else make, set, say, seen, leave
+        groups(m) {
+          if (!people) { say({ t: 'groups', kept: false }); return; }
+          if (m.do === undefined) { tellGroups(token); return; }
+          const show = (t, g) => socks.get(t)?.({ t: 'group', g, group: groups.open(t, g) });
+          if (m.do === 'open') { groups.act(token, { do: 'seen', g: m.g }); show(token, m.g); tellGroups(token); return; }
+          const r = groups.act(token, m);
+          if (!r.ok) { say({ t: 'no', name: 'groups', why: r.why }); return; }
+          if (r.line) { for (const t of r.touched) socks.get(t)?.({ t: 'groupline', g: r.g, line: groups.line(t, r.line) }); return; }
+          for (const t of r.touched) { tellGroups(t, t === token ? { done: m.do, g: r.g, ...(r.said && { said: r.said }) } : {}); if (m.do !== 'seen' && t !== token) show(t, r.g); }
+          if (m.do === 'make' || m.do === 'set') show(token, r.g);
+        },
         // the events (events.js): do undefined asks for them, else make, answer, invite, cancel
         calendar(m) {
           if (!people) { say({ t: 'calendar', kept: false }); return; }
@@ -842,7 +858,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!people || m.sure !== true) return;
           const id = people.of(token)?.id, was = token;
           watching?.unwatch(send); watching = null; match?.leave(was);
-          if (id) { mail.erase(id); social.erase(id); events.erase(id); }
+          if (id) { mail.erase(id); social.erase(id); events.erase(id); for (const t of groups.erase(id)) tellGroups(t); }
           const told = gx?.erase(was) ?? [];
           people.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
           for (const x of matches) x.gone(was);
