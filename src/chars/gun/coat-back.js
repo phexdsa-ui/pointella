@@ -1,15 +1,19 @@
-// The coat thrown back behind the holster: where each point of its right half hangs (Phex: "can you use the angle where its at its max at short after
-// 1s", "let it stay there till end of the scene"), taken from the picture at 1.07 s, where its front edge is furthest back. Row by row from the middle
-// of her back to the right front edge, each from the waist down, as seen from the hip bone
-export const BACK = { from: 8, rows: [
-  [[0.0136,0.0077,-0.0648],[0.0206,-0.0582,-0.083],[0.0205,-0.1283,-0.0742],[0.0183,-0.195,-0.0517],[0.0152,-0.2666,-0.0532],[0.0135,-0.3367,-0.0644],[0.0139,-0.4056,-0.0741]],
-  [[-0.0143,0.0077,-0.0633],[-0.0101,-0.0558,-0.0877],[-0.0061,-0.1236,-0.0697],[-0.0083,-0.1942,-0.0608],[0.0039,-0.2613,-0.0822],[0.0059,-0.3306,-0.0993],[0.0008,-0.3997,-0.1107]],
-  [[-0.0434,0.0076,-0.0617],[-0.0458,-0.0526,-0.0954],[-0.0332,-0.1211,-0.0845],[-0.0272,-0.189,-0.0823],[-0.0189,-0.2553,-0.1043],[-0.0303,-0.3271,-0.1087],[-0.0308,-0.3924,-0.1357]],
-  [[-0.0734,0.0073,-0.0507],[-0.0833,-0.0504,-0.0848],[-0.0711,-0.1182,-0.0733],[-0.0619,-0.1894,-0.0766],[-0.0541,-0.2507,-0.1097],[-0.0469,-0.3118,-0.1426],[-0.0294,-0.3731,-0.1747]],
-  [[-0.0962,0.0066,-0.0269],[-0.1179,-0.0451,-0.0637],[-0.111,-0.1184,-0.0787],[-0.0761,-0.1726,-0.1046],[-0.0397,-0.2256,-0.1355],[-0.0327,-0.2868,-0.1749],[-0.0463,-0.3483,-0.2078]],
-  [[-0.1062,0.0056,0.0046],[-0.139,-0.0381,-0.0359],[-0.0861,-0.095,-0.0675],[-0.0589,-0.1404,-0.1182],[-0.0558,-0.1992,-0.1621],[-0.069,-0.2657,-0.19],[-0.0897,-0.3325,-0.2014]],
-  [[-0.099,0.0046,0.0365],[-0.1318,-0.0128,-0.0185],[-0.0944,-0.0604,-0.0796],[-0.0894,-0.1181,-0.1251],[-0.0932,-0.1852,-0.1541],[-0.1029,-0.2554,-0.1643],[-0.1143,-0.3249,-0.1632]],
-  [[-0.0812,0.0038,0.0615],[-0.1266,-0.0038,0.0079],[-0.1205,-0.0543,-0.0617],[-0.1089,-0.1182,-0.094],[-0.0911,-0.1843,-0.1151],[-0.0795,-0.2529,-0.1279],[-0.0794,-0.323,-0.1366]],
-  [[-0.0563,0.0033,0.0758],[-0.1171,-0.0099,0.0411],[-0.1397,-0.053,-0.0256],[-0.1127,-0.1197,-0.0603],[-0.1099,-0.1874,-0.0849],[-0.1148,-0.2509,-0.1157],[-0.1133,-0.311,-0.1521]],
-  [[-0.0467,0.0026,0.0985],[-0.098,-0.0206,0.0555],[-0.1369,-0.0481,0.0017],[-0.1343,-0.1139,-0.0562],[-0.1278,-0.1731,-0.1],[-0.1224,-0.2326,-0.1375],[-0.1193,-0.2913,-0.1743]],
-] };
+// The coat thrown back behind the holster: where each point of its right half hangs (Phex, with a yellow line drawn from her belt over the gun to her
+// hip: "it needs to go to the full backside and fold. the yellow line as top", and it stays there till the end of the scene). Every row goes from its
+// place at the waist round her hip to the back, along that line, and what is left of it hangs down there in folds, one beside the other.
+// { from, rows }: rows from the middle of her back to the right front edge, each from the waist down, as seen from the hip bone (a tenth of a world unit)
+const WAIST = [[-0.14, -0.63], [-0.43, -0.6], [-0.73, -0.5], [-0.96, -0.27], [-1.06, 0.03], [-1, 0.37], [-0.81, 0.62], [-0.56, 0.78], [-0.47, 1]]; // where the rows hang: x, z
+const LONG = 0.69, POINTS = 7, RAD = Math.PI / 180; // from point to point
+const HIPS = { x: 1.22, z: 1.0, at: 0.05 };          // how wide the coat lies round her
+const LINE = [[0, 0.05], [30, 0], [100, -0.24], [180, -0.55]]; // the yellow line: at an angle (0: in front of her, 90: at her right side, 180: behind her), how high
+const FOLD = { last: 176, step: 2.6, deep: 0.3, layer: 0.03 }; // where the rows hang down: the first one, how much further to her right the next, how deep a fold is, how much further out each lies
+
+const high = (deg) => { let i = 0; while (i < LINE.length - 2 && deg > LINE[i + 1][0]) i++; const [a, y] = LINE[i], [b, z] = LINE[i + 1]; return y + (z - y) * Math.max(0, Math.min(1, (deg - a) / (b - a))); };
+function row([x, z], n) {
+  const from = Math.atan2(-x / HIPS.x, (z - HIPS.at) / HIPS.z) / RAD, to = Math.max(from, FOLD.last - n * FOLD.step), out = 1 + n * FOLD.layer, end = n % 2 ? FOLD.deep : 0, path = [[x, 0.05, z]];
+  const at = (k) => { const a = from + (to - from) * k, w = 1 + (out - 1) * Math.min(1, k * 2) + end * k * k * k; return [-Math.sin(a * RAD) * HIPS.x * w, high(a) - high(from) + 0.05, Math.cos(a * RAD) * HIPS.z * w + HIPS.at]; };
+  if (to - from > 4) for (let k = 0.04; k < 1.001; k += 0.04) path.push(at(k)); const [ex, ey, ez] = path.at(-1), l = Math.hypot(ex, ez) || 1; path.push([ex + ex / l * 0.5, ey - 5, ez + ez / l * 0.9]); // down, a little outwards
+  const points = [path[0]]; let need = LONG; for (let i = 1; i < path.length && points.length < POINTS; i++) { let a = path[i - 1]; const b = path[i]; for (;;) { const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (d < need || points.length >= POINTS) { need -= d; break; } a = a.map((v, k) => v + (b[k] - v) * need / d); points.push(a); need = LONG; } }
+  return points.map((p) => p.map((v) => v / 10));
+}
+export const BACK = { from: 9, rows: WAIST.map(row) };
