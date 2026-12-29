@@ -42,7 +42,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/cast/models/grimm/grimm.glb", "src/chars/cast/models/grimm/grimm-low.glb", "src/chars/cast/models/grimm/grimm-tex.glb", "src/chars/cast/models/echo/echo.glb", "src/chars/cast/models/echo/echo-low.glb", "src/chars/cast/models/echo/echo-small.glb", "src/chars/cast/models/viktor/viktor.glb", "src/chars/cast/models/viktor/viktor-low.glb", "src/chars/cast/models/viktor/viktor-small.glb", "src/chars/cast/models/rivet/rivet.glb", "src/chars/cast/models/rivet/rivet-low.glb", "src/chars/cast/models/rivet/rivet-small.glb",
                 "src/chars/cast/models/grimm/views/face.json", "src/chars/cast/models/echo/views/face.json", "src/chars/cast/models/viktor/views/face.json", "src/chars/cast/models/rivet/views/face.json")
         // the battle simulator, opened from the Aerie (games/lms/sim-door.js, docs/lms/battles.md)
-        include("games/battle-sim.html", "games/sim/*.js", "src/studio/file.js", "src/ships/game-high/*")
+        include("games/battle-sim.html", "games/sim/*.js", "games/studio/battle.js", "src/studio/file.js", "src/ships/game-high/*")
         // your mothership's rooms (games/lms/inside-door.js, docs/lms/inside.md) and the crew's small models
         include("games/interior-designer.html", "games/studio/interior.js", "src/station/*.js", "ui/level-track.js", "ui/workshop.js", "ui/viewer.css", "ui/workshop.css",
                 "src/chars/cast/models/captain/captain-small.glb", "src/chars/cast/models/mechanic/mechanic-small.glb", "src/chars/cast/models/raider/raider-small.glb",

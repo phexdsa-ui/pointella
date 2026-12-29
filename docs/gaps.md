@@ -245,7 +245,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
-- The studio ([studio.md](studio.md)): three tools still have to move in (character, face, battle); no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
+- The studio ([studio.md](studio.md)): two tools still have to move in (character, face); no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.

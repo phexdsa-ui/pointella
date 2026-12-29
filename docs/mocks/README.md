@@ -207,6 +207,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [built-3.jpg](studio/built-3.jpg): a star system in it
 - [built-4.jpg](studio/built-4.jpg): a ship in it
 - [built-5.jpg](studio/built-5.jpg): a scene in it
+- [built-6.jpg](studio/built-6.jpg): a battle in it
 
 ## Systems
 
