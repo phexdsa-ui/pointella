@@ -112,7 +112,7 @@ const chill = [
   ]),
   chapter('ship', 'Your ship\'s level', 'inside', [
     { id: 'level', name: 'It grows with what you do', draw: discs(['inside', 'upgrade']), about: `${MAX_LEVEL} levels, about a week of playing. The number sits on your frame's corner, its dots show how near the next one is. You never lose a level.`,
-      steps: [['ore', 'Bring home ore, ice and gas: about a point for ten. Rare ones bring more.'], ['build', 'Build and raise: a fifth of what it cost.'], ['monster', `A monster beaten: ${XP.monster} points for everyone who fought it. A pirate: ${XP.pirate}.`], ['galaxy', `A system your team did not know: ${XP.found}.`], ['inside', 'Tap your frame, then :inside:. Rooms, chairs and docked ships open with your level, and you furnish them.']] },
+      steps: [['ore', 'Bring home ore, ice and gas: about a point for ten. Rare ones bring more.'], ['build', 'Build and raise: a fifth of what it cost.'], ['monster', `A monster beaten: ${XP.monster} points for everyone who fought it. A pirate: ${XP.pirate}.`], ['galaxy', `A system your team did not know: ${XP.found}.`], ['inside', 'Tap :inside: on the left. Rooms, chairs and docked ships open with your level, and you furnish them.']] },
   ]),
   chapter('fleets', 'Your fleets', 'send', [send(false), ring, counters, losses('chill')]),
   chapter('gather', 'Gather', 'ore', [

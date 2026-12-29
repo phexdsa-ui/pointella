@@ -2,7 +2,9 @@
 
 **Phex** (2026-12-28), about the [Interior designer](../interior-designer.md)'s rooms: "oh yes i want them ingame".
 
-- **Inside** is one of your own discs under your frame (tap the frame), next to Outfit. It opens your mothership full screen over
+- **Inside** is a disc on the left side, right under Station: the two ways to your ship sit together. (It was under your own frame
+  first. **Phex**, 2026-12-29: "an inside button behind the own frame is dumb. it belongs to the the bottom or the left side panel".) Only in Chill, and not over the galaxy map, where Station steps aside too: a battle has no
+  levels, and on small phones there is no room for one more (choices). It opens your mothership full screen over
   the game: the whole ship from above, the five rooms, your crew walking about. ✕ at the top goes back to the game.
 - It is the Interior designer's own page (`games/interior-designer.html?in=lms`) in a frame, opened by `games/lms/inside-door.js`
   the way the Aerie opens Brawl. The game goes on and you stay online; its map is not drawn meanwhile. A new thing or
@@ -14,7 +16,7 @@
 - In the app the crew (8 MB of small models) downloads once, when the rooms are first opened. The app has no downloads
   folder for pages, so its menu has Copy but not Save.
 
-The disc, its word, its place and that both furnishings are kept apart are choices, for Phex to confirm.
+The disc, its word, that it sits under Station and that both furnishings are kept apart are choices, for Phex to confirm.
 
 ## Ship levels
 
@@ -22,7 +24,7 @@ The disc, its word, its place and that both furnishings are kept apart are choic
 So the rooms, the captains' chairs and the docked ships open with your ship's level, which grows with what you do in Chill.
 
 - **The number** stands on the top right corner of your frame, in a ring of dots that fills up to the next level. A word tells when
-  you rise, and which room opens. A battle or a Rift has no level of its own; the rooms are shown as you last had them.
+  you rise, and which room opens. A battle or a Rift has no level of its own.
 - **What brings points** (`XP` in `games/lms/levels.js`; all choices): a unit of ore 0.1, energy 0.06, ice 0.12, gas 0.15, crystal 0.4,
   antimatter 0.8, when a fleet brings it home; a fifth of the cost of what you build or raise; a ruin repaired 150; a monster beaten 120
   for everyone who fought it, a Warden 400; a pirate 5; a ship of another team 1, a mothership 60; a system new to your team 60.
