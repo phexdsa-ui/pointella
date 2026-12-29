@@ -20,17 +20,9 @@
 //               them into places on its screen. In a boss scene a ship circles
 //               the boss instead: { ship, at (where on the circle), radius,
 //               height, speed, dir }, all but dir from 0 to 1.
+import { seeded } from '../core/rng.js';
 
-// Same seed, same scene (mulberry32).
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export const rng = seeded; // same seed, same scene
 
 // What they say, in turns: the first speaker opens, the other answers, and so
 // on. Each turn picks one line of its list. {n} is the number of ships.

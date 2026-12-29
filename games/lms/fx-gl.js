@@ -27,6 +27,7 @@
 //   growth  living flesh creeping over the ground: roots with light running through them, egg pods between
 //   stones  a ring of broken stones, floating
 //   rock    one lump of rock, tumbling by t; f: how much it glows from the heat below it
+import { program } from '../../src/engine/program.js';
 export const FX = Object.freeze({ arm: 0, shadow: 1, shock: 2, blast: 3, flame: 4, beam: 5, pull: 6, bolts: 7, wasp: 8, smoke: 9, aura: 10, light: 11, rift: 12, web: 13, tear: 14, disc: 15, nest: 16, growth: 17, stones: 18, rock: 19 });
 const FLAT = Math.cos(0.72);   // what lies on the map's ground, seen from the ships' slant (TILT in ship-art.js)
 const LINES = new Set([FX.arm, FX.flame, FX.beam, FX.light]), ON_GROUND = new Set([FX.shock, FX.shadow, FX.rift, FX.web, FX.tear, FX.disc, FX.nest, FX.growth, FX.stones]);
@@ -290,10 +291,7 @@ void main() {
 }`;
 
 export function fxPainter(gl) {
-  const p = gl.createProgram();
-  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+  const p = program(gl, VS, FS);
   const vao = gl.createVertexArray(), quad = gl.createBuffer(), inst = gl.createBuffer(), size = gl.getUniformLocation(p, 'size');
   gl.bindVertexArray(vao);
   const corner = gl.getAttribLocation(p, 'corner');

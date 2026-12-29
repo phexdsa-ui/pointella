@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-rng.html', title: 'Seeded random and graphics programs', group: 'resources', about: 'The numbers every seeded galaxy, match and scene is made with stay the same; a wrong shader is named, lost graphics memory is no error.' },
   { file: 'tests/test-desk.html', title: 'The tools\' desk', group: 'resources', about: 'What every studio tool shares (ui/desk.js, docs/studio.md): undo steps, keeping on the device, saving, opening and copying, also on a device that keeps nothing or a browser that refuses.' },
   { file: 'tests/test-lms-galaxy-gl.html', title: 'Last Man Standing galaxy map on the GPU', group: 'lms', limit: 90000, about: 'The galaxy map drawn on the GPU (games/lms/galaxy-gl.js, gl-dots.js): no shape goes to the 2D canvas, only texts, so a phone cannot mix them up; borders, ground and night where they belong, a tap on a sector goes in, the GPU taken away and a new canvas in its place, ?gl=0 with the same picture in 2D.' },
   { file: 'tests/test-lms-sizes.html', title: 'Last Man Standing fleets by size', group: 'lms', limit: 60000, about: '40 Darts, 20 Lances or 10 Wards a fleet, all worth the same: refill from the reserve, cargo, monsters, points. A side\'s fire goes to all enemies by the hit points they have left, and every ship lost counts for somebody.' },

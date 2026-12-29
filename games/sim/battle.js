@@ -24,6 +24,7 @@ import { createCost } from './cost.js';
 import { bonusOf, createLate } from './late.js';
 import { grown } from './pools.js';
 import { poolFight } from './pool-fight.js';
+import { seeded } from '../../src/core/rng.js';
 
 //                              late: { how, level } who joins the running fight (late.js), also battle.late, to be set in the fight; join(level): your fleets
 //                              that are not in it come in full, with that account; leave(): they retreat; both -> how many; came, went: players so far
@@ -46,7 +47,6 @@ export const MATHS = Object.freeze(['today', 'pools']);
 export const CREWS = Object.freeze({ even: N(1, 1, 1), size: RULES.size });
 export const shipsOf = (side, crew = 'size') => TYPE_IDS.reduce((a, t) => a + side.n[t] * RULES.cap * CREWS[crew][t], 0);
 export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
-const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
 
 export const mixById = (id) => MIXES.find((m) => m.id === id);
