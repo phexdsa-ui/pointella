@@ -158,6 +158,7 @@ async function openLine(key) {
   if (audio.src) URL.revokeObjectURL(audio.src);
   audio.src = blob; env = envelopeOf(buf.getChannelData(0), buf.sampleRate); spoken = spokenOf(env); undos.length = 0;
   Object.assign(state, { opening: false, key, text: line.text, recording, dur: buf.duration, pos: 0, blocks: blocksOf(state.fixes[key]?.[1] ?? mouths[key][1]) });
+  track = null; // the mouth follows this line's shapes from here
   $('strip').setAttribute('aria-valuemax', buf.duration.toFixed(2));
   if (recording !== mouths[key][0]) tip('This line was recorded again: its shapes have to be made anew first', true); else tip(known ? '' : TIP);
   pick(firstSound()); sayWords(true);

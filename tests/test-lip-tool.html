@@ -53,6 +53,9 @@ try {
   const KEEP = 'pointella.lipTool.mechanic'; localStorage.removeItem(KEEP);
   const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/lips.html?${query}`; return until(() => (s()?.key && $('load').hidden) || s()?.error, 120000); };
   await open('who=mechanic');
+  // (Phex: "lip sync tool doesn't show lips moving anymore") a line opened and played with nothing changed on it, then the next one, whose shapes are its own
+  const moves = async () => { const seen = { jaw: 0, wide: 0, low: 1 }, id = s().key; await tap($('play')); await until(() => { const p = s().params; seen.jaw = Math.max(seen.jaw, p.jawOpen); seen.wide = Math.max(seen.wide, p.mouthWide); if (seen.jaw > 0.12) seen.low = Math.min(seen.low, p.jawOpen); return !s().playing; }, 15000); check(`the lips move while a line plays (${id})`, seen.jaw > 0.12 && seen.wide > 0.12 && seen.low < seen.jaw * 0.6, `jaw ${seen.jaw.toFixed(2)} down to ${seen.low.toFixed(2)}, wide ${seen.wide.toFixed(2)}`); };
+  { const first = s().key; await moves(); await tap($('after')); await until(() => s().key !== first && !s().opening, 20000); await moves(); await tap($('before')); await until(() => s().key === first && !s().opening, 20000); }
   check('it loads', s()?.ready && !s().error, s()?.error);
   check('a key for every talking character with a face file', [...$('cast').children].map((b) => b.dataset.who).join() === Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune).join());
   check('all of the character\'s recorded lines are in the list', $('line').options.length === String(VOICED.mechanic).split(' ').filter(Boolean).length, $('line').options.length);
