@@ -1,7 +1,7 @@
 // Last Man Standing: the group chats on the People page's Mail tab (docs/lms/mail.md, "Groups"; people-view.js opens it).
 // Phex: "one button to open group chat which opens a chat in the mail function".
 //
-//   const groups = createGroupList({ page, form, ask, say, twice, key, text, pills, ago, friends, colorOf, onPerson, show, onList, doc })
+//   const groups = createGroupList({ page, form, ask, say, twice, key, text, pills, ago, friends, colorOf, onPerson, show, onList, dress, doc })
 //     page, form            the elements of one group's chat, and of making or changing one
 //     ask(m)                a message to the server, { t: 'groups', do, ... }; show('group' | 'group-form' | 'mail') turns the page
 //     onList()              the list changed: draw it again
@@ -13,7 +13,7 @@
 
 const PEOPLE = 50;
 
-export function createGroupList({ page, form, ask, say, twice, key, text, pills, ago, friends, colorOf, onPerson, show, onList, doc = document }) {
+export function createGroupList({ page, form, ask, say, twice, key, text, pills, ago, friends, colorOf, onPerson, show, onList, dress = () => {}, doc = document }) {
   let list = null, wing = [], at = null, group = null, picked = new Set(), editing = null, wanted = false;   // list: null until the server said; group: the open one whole; editing: the group being changed, null: a new one; wanted: start() waits for the list
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); n.className = cls; n.append(...kids); return n; };
   const tile = (name, team) => { const n = el('span', 'pt-mood'); n.dataset.ini = [...name][0]?.toUpperCase() ?? ''; n.style.color = colorOf(team) || 'var(--dot-soft)'; return n; };
@@ -29,10 +29,11 @@ export function createGroupList({ page, form, ask, say, twice, key, text, pills,
   function row(x) {
     const name = el(x.who && !x.me ? 'button' : 'b', 'who', x.me ? 'You' : x.name), said = text('span', 'tx', x.text);
     if (x.who && !x.me) { name.type = 'button'; name.title = `${x.name}: friend, block, report`; name.addEventListener('click', () => onPerson(x.who, x.name)); }
-    pills(said);
+    pills(said); if (!x.me) dress(said, x.text, pills, () => { if (stay) down(); });
     const when = text('i', '', ago(Date.now() - x.at)); when.dataset.at = x.at;
     return el('div', x.me ? 'msg mine' : 'msg', when, tile(x.name, x.team), el('span', '', name, said));
   }
+  let stay = true; lines.addEventListener('scroll', () => { if (lines.clientHeight) stay = low(); });   // at the newest line: a translated one that needs more room keeps it there
   function draw() {
     if (!group) { title.textContent = list?.find((g) => g.id === at)?.name ?? ''; count.textContent = ''; lines.replaceChildren(text('p', 'pp-about', 'Looking…')); return; }
     title.textContent = group.name; count.textContent = `${group.people.length} ${group.people.length === 1 ? 'person' : 'people'}`;

@@ -246,6 +246,7 @@ nothing in the game uses the new drawings yet.
 | `guide` | How to play | lilac, amber, rose, ink | the menu tab (the games' tabs: `galaxy`, `attack`, `rift`; Who's in: `team`) | word only |
 | `chat` | Chat | dot, ink | open the chat | word only |
 | `match` | Match chat | peri, amber | the Match tab: everyone | word only |
+| `translate` | Translate | dot, mint, ink | what others write, in your language | new |
 | `say` | Send a line | dot, ink | Send in the chat | word only |
 | `unread` | New lines | rose, ink | a count on a tab |  |
 

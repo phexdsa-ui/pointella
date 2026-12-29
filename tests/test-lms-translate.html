@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: chat in your language</title>
+<!--
+  Translate in the chat (docs/lms/translate.md; games/lms/translate.js) with touches, over a lobby of the page's own with a
+  played Microsoft: off at first, on, back to the words as written, group chats, and the phone's own ways when the server
+  can't: the app's bridge and the browser's translator. The server's own checks: server/test/translate.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { createTranslate } from '../server/lms/translate.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+const DE = { 'Hallo zusammen': 'Hello everybody', 'Greift M12 an': 'Attack M12', 'Wer kommt mit?': 'Who comes along?' }, HTML = 'Fett <b>nicht</b>';
+let asked = [], refuse = false;
+const service = async (url, o) => { const text = JSON.parse(o.body)[0].Text; asked.push(text); if (refuse) return { ok: false, status: 403 };
+  const en = /^(hello|on my way)/.test(text); return { ok: true, status: 200, json: async () => [{ detectedLanguage: { language: en ? 'en' : 'de' }, translations: [{ text: en ? text : DE[text] ?? `EN ${text}` }] }] }; };
+const lobbyWith = (yes) => createLobby({ seed: () => 5, disk: mapDisk(), news: [], ...(yes && { translate: createTranslate({ key: 'k', get: service }) }) });
+let lobby = lobbyWith(true), before = () => {};   // before(w): what the page finds on its phone
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+const dressed = (win) => {   // English phone; no translator but what before() gives it
+  if (win.dressed) return; win.dressed = true;
+  Object.defineProperty(win.navigator, 'language', { value: 'en-US', configurable: true });
+  for (const k of ['Translator', 'LanguageDetector']) Object.defineProperty(win, k, { value: undefined, writable: true, configurable: true });
+  before(win);
+};
+let frame = null, w, d, $, q, L;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test&server=ws://game.test/lms${query}`;
+  document.body.append(frame);
+  frame.contentWindow.WebSocket = FakeSocket; dressed(frame.contentWindow);
+  await until(() => { if (frame.contentWindow) { frame.contentWindow.WebSocket = FakeSocket; dressed(frame.contentWindow); } return frame.contentWindow?.__lms?.peopleView; }, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; $ = (id) => d.getElementById(id); q = (s) => d.querySelector(`#people ${s}`); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+}
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button:not(.at, .gl-lines .who), #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+// a second phone, by hand
+function phone(name, team) {
+  const p = { got: [], last: (k) => p.got.findLast((m) => m.t === k) };
+  const c = lobby.connect((text) => { const m = JSON.parse(text); p.got.push(m); if (m.t === 'welcome') p.token = m.token; });
+  p.say = (m) => c.message(JSON.stringify(m)); p.close = () => c.close();
+  p.say({ t: 'hello', v: VERSION }); p.say({ t: 'galaxy', name, team }); return p;
+}
+const keyOf = (root, word) => [...root.querySelectorAll('.pt-key')].find((b) => vis(b) && b.textContent.trim() === word);
+const lines = (k = 'match') => [...d.querySelectorAll(`#chat .lines.${k} .msg`)], words = (row) => row?.querySelector('.tx')?.firstChild?.textContent ?? '', latest = (k) => words(lines(k).at(-1));
+const key = () => $('chatTranslate'), back = (row) => row?.querySelector('.tr');
+async function begin() {
+  await open('&galaxy'); const ok = await until(() => L.net?.sys != null && L.running, 20000);
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  return ok;
+}
+const mate = (name = 'Bob') => phone(name, lobby.galaxy.people.get(w.localStorage.getItem(KEY)).team);
+const says_ = (p, text) => p.say({ t: 'say', to: 'match', text });
+const onOff = async (on) => { if ($('chat').hidden) { await tap($('chatBar')); await wait(120); } if ((key().getAttribute('aria-pressed') === 'true') !== on) await tap(key()); };
+try {
+  localStorage.removeItem('lms.translate');
+  section('off at first');
+  check('online in your home', await begin());
+  let bob = mate();
+  says_(bob, 'Hallo zusammen'); await until(() => lines().length, 3000);
+  await tap($('chatBar')); await wait(150); await tap(d.querySelector('#chat [data-chat="match"]'));
+  const bottom = (el) => el.getBoundingClientRect().bottom;
+  check('Translate stands under Groups at the bottom of the side, and says Off', vis(key()) && key().getBoundingClientRect().top >= bottom($('chatGroups')) && bottom(key()) <= bottom($('chat')) && key().querySelector('em').textContent === 'Off');
+  check('the line is as Bob wrote it, nobody was asked', latest() === 'Hallo zusammen' && asked.length === 0);
+
+  section('on');
+  await tap(key());
+  check('the line turns into English', await until(() => latest() === 'Hello everybody', 3000), latest());
+  check('it says what it was, the key says On', back(lines().at(-1))?.textContent === 'Translated from German' && key().querySelector('em').textContent === 'On');
+  await tap(back(lines().at(-1))); check('a tap shows it as written', latest() === 'Hallo zusammen' && back(lines().at(-1)).textContent === 'As written');
+  await tap(back(lines().at(-1))); check('and back, asked only once', latest() === 'Hello everybody' && asked.length === 1);
+  says_(bob, 'hello there'); await until(() => latest() === 'hello there', 3000); await wait(150);
+  check('English stays, without a key under it', latest() === 'hello there' && !back(lines().at(-1)));
+  L.net.chat('Ich bin da', 'match'); await until(() => latest() === 'Ich bin da', 3000); await wait(150);
+  check('your own line stays as you wrote it', latest() === 'Ich bin da' && !asked.includes('Ich bin da'));
+  says_(bob, HTML); await until(() => latest().startsWith('EN'), 3000);
+  check('what comes back goes in as text only', latest() === `EN ${HTML}` && !lines().at(-1).querySelector('.tx b'));
+  says_(bob, 'Greift M12 an');
+  check('a place in it is a key again', await until(() => !!lines().at(-1).querySelector('.tx .at') && /Attack/.test(latest()), 3000), lines().at(-1)?.textContent);
+  const list = d.querySelector('#chat .lines.match'); check('the newest line stays in sight', list.scrollHeight - list.scrollTop - list.clientHeight < 4);
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) {
+    frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(150);
+    const side = d.querySelector('#chat .bar'), tabs = [...side.querySelectorAll('.pt-tab')].filter(vis).map((b) => b.getBoundingClientRect());
+    side.scrollTop = 9999; const r = key().getBoundingClientRect();
+    check(`${W}x${H}: the side's keys never overlap, Translate can be reached`, tabs.every((a, i) => !i || a.top >= tabs[i - 1].bottom - 0.5) && r.bottom <= w.innerHeight + 1 && key().scrollWidth <= key().clientWidth + 1, `${r.bottom} ${key().scrollWidth}/${key().clientWidth}`);
+  }
+  frame.style.width = ''; frame.style.height = ''; await wait(120);
+  await tap($('chatClose')); says_(bob, 'Wer kommt mit?');
+  check('shut, the chat line shows it in English too, without the small key', await until(() => /Who comes along\?/.test($('chatBar').textContent), 3000) && !$('chatBar').querySelector('.tr'), $('chatBar').textContent);
+  await onOff(false); check('off: all as written again', latest() === 'Wer kommt mit?' && !lines().some((r) => back(r)));
+  await onOff(true); check('on again: at once, nobody asked twice', latest() === 'Who comes along?' && new Set(asked).size === asked.length);
+
+  section('a group chat');
+  const P = L.peopleView; bob.say({ t: 'people' }); bob.say({ t: 'people', do: 'ask', who: bob.last('people').met[0].id });
+  bob.say({ t: 'me' }); L.net.people({ do: 'accept', who: bob.last('me').id }); await until(() => bob.last('people').friends?.length, 3000);
+  bob.say({ t: 'groups', do: 'make', name: 'Raid', who: [bob.last('people').friends[0].id] }); const g = bob.last('groups').g;
+  bob.say({ t: 'groups', do: 'say', g, text: 'Hallo zusammen' }); await wait(150);
+  await tap($('chatGroups')); const item = () => [...d.querySelectorAll('#people .pp-item')].find((r) => vis(r) && r.textContent.includes('Raid')); await until(item, 3000); await tap(item());
+  const gl = () => [...d.querySelectorAll('#people .gl-lines .msg')];
+  check('its lines are translated too', await until(() => words(gl()[0]) === 'Hello everybody' && !!back(gl()[0]), 3000), gl()[0]?.textContent);
+  bob.say({ t: 'groups', do: 'say', g, text: 'Wer kommt mit?' });
+  check('and a new one', await until(() => words(gl().at(-1)) === 'Who comes along?', 3000));
+  await tap(q('.pp-close'));
+
+  section('nobody can');
+  const cat = mate('Cat'); refuse = true; says_(cat, 'Keiner da'); await onOff(true);
+  check('the line stays, a pill says so once', await until(() => /No translation right now/.test($('hintText').textContent), 3000) && latest() === 'Keiner da', `${$('hintText').textContent} | ${latest()} | ${cat.last('no')?.why}`); cat.close();
+
+  section('a server without a key: the app on the phone');
+  bob.close(); lobby = lobbyWith(false); refuse = false; asked = []; const told = [];
+  before = (win) => { win.PhoneTranslate = { ask(n, text, to) { told.push([text, to]); setTimeout(() => win.__lmsTranslated(text.startsWith('hello') ? { n, same: true } : text === 'Kein Netz' ? { n, no: true } : { n, text: DE[text], from: 'de' }), 30); } }; };
+  forget(); check('in again', await begin()); bob = mate();
+  check('Translate is still on after a reload', await until(() => L.running, 3000) && key().getAttribute('aria-pressed') === 'true');
+  says_(bob, 'Hallo zusammen'); check('the app translates', await until(() => latest() === 'Hello everybody', 3000) && told[0].join() === 'Hallo zusammen,en-US' && !asked.length, JSON.stringify(told));
+  says_(bob, 'Kein Netz'); await wait(200); check('it has no Wi-Fi for the language: the line stays', latest() === 'Kein Netz');
+
+  section('the browser\'s own translator');
+  bob.close(); lobby = lobbyWith(false); let tapped = false, made = 0;
+  before = (win) => {
+    win.LanguageDetector = { create: async () => ({ detect: async (x) => [{ detectedLanguage: x.startsWith('hello') ? 'en' : 'de', confidence: 0.9 }] }) };
+    win.Translator = { create: async (o) => { if (!tapped) throw new win.DOMException('a tap first', 'NotAllowedError'); made++; return { translate: async (x) => `${o.sourceLanguage}>${o.targetLanguage} ${DE[x]}` }; } };
+  };
+  forget(); check('in again', await begin()); bob = mate();
+  says_(bob, 'Hallo zusammen'); await until(() => lines().length, 3000); await wait(150);
+  check('a language to fetch waits for a tap', latest() === 'Hallo zusammen' && made === 0);
+  tapped = true; await tap($('chatBar'));
+  check('any tap fetches it, and the line turns', await until(() => latest() === 'de>en Hello everybody', 3000), latest());
+  says_(bob, 'Wer kommt mit?'); check('the next line uses the same one', await until(() => latest() === 'de>en Who comes along?', 3000) && made === 1);
+
+  section('nothing that could');
+  bob.close(); lobby = lobbyWith(false); before = () => {};
+  forget(); check('in again', await begin()); await tap($('chatBar')); await wait(150);
+  check('no Translate key', !vis(key()) && vis($('chatGroups')));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore();
+t.done();
+</script>

@@ -60,6 +60,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/google.md](lms/google.md) | Last Man Standing: signing in with Google: one account a player, the page in the browser, why there is a number, signing out other phones, how it was switched on. |
 | [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
 | [lms/mail.md](lms/mail.md) | Last Man Standing: mail (players, the Wing, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
+| [lms/translate.md](lms/translate.md) | Last Man Standing: the chat in your language: Microsoft Translator on the server, the phone itself when that can't, the free amount, the key. |
 | [lms/events.md](lms/events.md) | Last Man Standing: events for everybody and for a Wing: yes, maybe, no, invitations, the countdown and the mail when one starts. |
 | [lms/coordinates.md](lms/coordinates.md) | Last Man Standing: coordinates: every system's sector number, a spot's numbers, the card of a spot, coordinates in the chat that take you there, places you keep. |
 | [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator (two to four sides) in the Aerie and as its own app. |

@@ -5,6 +5,7 @@
 //   const pv = createPeopleView({ before, send, onCopy, sysText, onGo })
 //     send(m): { t: 'google', do } | { t: 'others' } | { t: 'me' } | { t: 'code' } | { t: 'recover', code } | { t: 'people', do, ... } to the server; false: not connected
 //     onCopy(text)          to the clipboard
+//     dress(node, text, pills, shown)   another person's words in a group chat, to be translated (translate.js)
 //     pills(node)           coordinates in a text become keys (chat.js); leads(): you may write to your whole Wing
 //     here()                the place you look at, as text; onAerie(): to your team's Aerie
 //     sysText(sys)          a system as text; onGo(sys): to that system
@@ -33,7 +34,7 @@ import { createGroupList } from './group-list.js';
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
 const ago = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
 
-export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, doc = document }) {
+export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, dress = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'people'; el.hidden = true;
   el.innerHTML = `<div class="pp-in pt-panel">
   <div class="pp-top"><i class="ti" data-ic="friend"></i><b class="pp-title">People</b><button class="pt-key pp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -109,7 +110,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
         <button class="pt-btn pp-g-off" hidden>Disconnect Google</button>
       </details>
       <details class="pp-fold pp-f-kept"><summary>What is kept of you</summary>
-        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, your groups and what you write there, and your answers to events. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, your groups and what you write there, and your answers to events. When somebody reads the chat with Translate on, the lines they read, also yours, go to Microsoft Translator, without your name; it does not keep them. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Mail goes after 30 days unless you keep it. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
         <button class="pt-btn pp-erase">Delete my data</button>
       </details>
       <details class="pp-fold pp-f-players"><summary>Players on this phone</summary>
@@ -303,7 +304,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   }
   const dates = createEventList({ list: $('.pp-events'), form: $('.pp-new-event'), ask, say, twice, key, text, pills, friends: () => state.friends, here, doc,
     onAerie: () => { api.close(); onAerie(); }, onPerson: (who, name) => api.person(who, name), onForm: (on) => show(on ? 'new-event' : 'events') });
-  const groups = createGroupList({ page: $('.pp-group'), form: $('.pp-group-form'), ask, say, twice, key, text, pills, ago, friends: () => state.friends, colorOf: (t) => (t == null ? '' : colorOf(t)), onPerson: (who, name) => api.person(who, name), show: (t) => show(t), onList: () => mails(), doc });
+  const groups = createGroupList({ page: $('.pp-group'), form: $('.pp-group-form'), ask, say, twice, key, text, pills, ago, friends: () => state.friends, colorOf: (t) => (t == null ? '' : colorOf(t)), onPerson: (who, name) => api.person(who, name), show: (t) => show(t), onList: () => mails(), dress, doc });
   const SUB = ['one', 'group', 'group-form', 'letter', 'new-mail', 'new-event', 'more', 'wait', 'switch'], MINE = ['more', 'wait', 'switch'];   // pages under a tab
   function show(t) {
     if (!SUB.includes(t)) { tab = t; one = null; letter = null; groups.left(); }
