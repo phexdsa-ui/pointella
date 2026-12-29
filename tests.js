@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-studio-galaxy.html', title: 'The studio: the galaxy', group: 'resources', limit: 240000, about: 'The galaxy in the Pointella studio (games/studio/galaxy.js) with touches: Pick, Move, Turn, Size, Paint, Add, Double, Remove and Story on systems, regions and the void, all four sides or one, lanes and arms, values and names, Claude\'s file and mock-ups, from a system into the System designer, the phone.' },
   { file: 'tests/test-studio.html', title: 'The Pointella studio', group: 'resources', limit: 180000, about: 'The studio (games/studio.html): nine tools that are the same for every piece used by touch and by key on the station, the world, the values, stories, the shelf, the phone\'s sheets, a tool that has not moved in yet, and Claude\'s console against a made-up program: what it is told, its changes in the preview, mock-ups to pick from, both changing at once, Undo.' },
   { file: 'tests/test-map-fingers.html', title: 'Fingers over a map', group: 'resources', about: 'What fingers and a mouse mean over a 3D map (src/engine/map-fingers.js), shared by the 3D fights and the studio: tap, double tap, move, glide, zoom, turn, tilt.' },
   { file: 'tests/test-text.html', title: 'Words, times and numbers', group: 'lms', about: 'The text table of the game (ui/text.js, docs/lms/languages.md): gaps, plural forms, a text without a translation, clocks, waiting times and short numbers, in English and in Polish.' },
