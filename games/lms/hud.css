@@ -123,12 +123,12 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 
 /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
    the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ or ⤺ is in the slot beside it and in its ring. */
-#side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
+#side { margin: var(--down, auto) 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: var(--fg, 8px); pointer-events: none !important; }
 #side .row { position: relative; top: var(--dy, 0px); }   /* upright: in the middle between the orders and the corner (hud.js) */
 @media (orientation: portrait) and (max-height: 680px) { #side { gap: 5px; } }
 #side > * { pointer-events: auto; }
 #side .row { display: flex; }
-#side .fl { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rim-strong);
+#side .fl { position: relative; width: var(--fl, 48px); height: var(--fl, 48px); border-radius: 50%; border: 2px solid var(--rim-strong);
   background: rgba(18, 24, 48, .78); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; touch-action: none; }
 #side .fl .ic { font-size: 15px; line-height: 1; margin: -14px 0 0 -7px; }
 #side .fl .n { position: absolute; bottom: 7px; left: 0; right: 7px; font: 400 12px/1 var(--font-display); }
@@ -160,8 +160,10 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #all { font: 400 11px/1 var(--font-display) !important; }
 #all.on { color: #fff; }
 #boostAll[disabled] { opacity: .35; }
-@media (max-height: 420px) { #side { gap: 6px; } #side .fl { width: 44px; height: 44px; } }
-@media (max-height: 380px) { #side .fl { width: 40px; height: 40px; } #side .fl .n { bottom: 5px; } }
+@media (max-height: 420px) { #side { gap: var(--fg, 6px); } #side .fl { width: var(--fl, 44px); height: var(--fl, 44px); } }
+@media (max-height: 380px) { #side .fl { width: var(--fl, 40px); height: var(--fl, 40px); } #side .fl .n { bottom: 5px; } }
+#side.tight :is(.st, .fg) { width: min(18px, calc(var(--fl) / 2)); height: min(18px, calc(var(--fl) / 2)); right: -8px; } #side.tight .st { bottom: -1px; } #side.tight .fg { top: -1px; }   /* small fleets: their icons stay apart */
+#side.tight :is(.st, .fg) canvas.di { width: 12px; height: 12px; } #side.tight .fl .n { bottom: 4px; }
 /* the small word under an icon disc (Phex: "need a small font description beneath game icons"; discLabel in hud.js) */
 .lms-lbl { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); z-index: 1; white-space: nowrap;   /* a tap on the word is a tap on its disc, not on the map under it */
   font: 500 10px/10px var(--font-text); letter-spacing: 0; color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f, 0 1px 2px #05070f; }
@@ -375,6 +377,8 @@ body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { dis
   border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
 #minimap { width: var(--mm); height: var(--mm); }
 @media (max-width: 560px), (max-height: 420px) { #edgeR { --mm: 96px; } }
+@media (orientation: landscape) and (max-height: 380px) { #edgeR { --mm: 84px; } }   /* room for the orders under it */
+@media (orientation: landscape) and (max-height: 345px) { #edgeR { --mm: 76px; } }
 /* Rift Breach: the minimap becomes the front strip, the whole band in a wide rounded box (docs/lms/rift-breach.md);
    Map and Last ask beside it, upright in a row under its left end (choice) */
 body[data-mode=rift] #minimap { width: calc(var(--mm) * 2.3); height: calc(var(--mm) * 0.74); border-radius: 18px; }

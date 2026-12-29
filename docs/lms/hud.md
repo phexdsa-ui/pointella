@@ -61,7 +61,7 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 | You look at | First key | Second key |
 | --- | --- | --- |
 | the map, in Chill | Galaxy | Station; Inside while your mothership is centred |
-| the galaxy map | System: back to the map | Home: your home system (there is no second ⌂ among the Actions, Phex: "redundant") |
+| the galaxy map | System: back to the map | Home: your home system; Inside while that is the one in focus (Phex: "when home and focus are equal, it could show instead the inside icon"): picked, near and on the screen (there is no second ⌂ among the Actions, Phex: "redundant") |
 | your ship's rooms | Galaxy | Outside: back to the map |
 | another system, Watch | Galaxy | Station: back to your own system, at your mothership |
 | a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
@@ -83,7 +83,7 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
 | Top left | you | your frame, Menu, ⛶ |
 | Top right | looking round | the minimap, Map (in Chill), Last ask (in a battle) |
 | Lower left, over the chat | what you **do** (`#skills`) | Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; on the galaxy map its own keys |
-| Right edge | your fleets (`#side`, `#orders`) | the fleets, over or beside them All, Home, Speed. Phex: "the fleets stay as they are" |
+| Right edge | your fleets (`#side`, `#orders`) | the fleets, over them All, Home, Speed. Phex: "the fleets stay as they are" |
 | Bottom right | where you **go** (`#cams`, `#compass`) | the row of places: Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station (which turns into Inside), in a battle Map and Station |
 | Lowest | talking | the chat line |
 
@@ -101,7 +101,9 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
   and centered"): a tap on Station flies there, the same key then opens the rooms ([inside.md](inside.md)). 36 px off the middle turn it on, 72 px off;
   far zoomed out it stays Station, and a double tap does not go in (choice). Only in Chill.
 - **On its side and on a computer** the row and the corner are one line, left of the fleets where they reach down to it. On a phone on its side
-  what you do lies in rows and the orders stand left of the fleets.
+  what you do lies in rows, and All, Home and Speed stand in a row beneath the minimap, as upright (left of the fleets Phex found them
+  "displaced", beside the minimap: "i dont like it. doesnt it fit beneath the minimap with some minor adjustments?", [mock](../mocks/lms/orders-side.jpg)). For that the fleets
+  move down (Phex: "fleet can also move a bit down") and get smaller where they must, 44 to 31 px, and under 380 px of height the minimap shrinks too (choice; `packFleets`).
 - **The strip** at the row's outer end folds the places away and back (Phex: "make it seriously thin"): 12 px, a finger's room beside
   it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
   screen the row folds by itself while you build, the ring needs the room (choice). In a small window (under 560 px wide, not upright) it starts folded and a tap opens it for the moment (choice).

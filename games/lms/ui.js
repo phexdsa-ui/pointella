@@ -1457,8 +1457,9 @@ function shipShow() {
 }
 // Station and Inside are one key (Phex: "the inside could be simply a toggle when the mothership is focused and centered"):
 // while your mothership is in the middle of the screen, and not tiny, it opens the rooms; else it takes you there
-let insideAt = 0;   // when it turned into Inside: a double tap on Station doesn't go in
+let galHomeFn = () => {}, insideAt = 0;   // when it turned into Inside: a double tap on Station doesn't go in
 function insideShow() {
+  if (galView?.isOpen) { galHomeFn(); return; }
   const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
   const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
   if (on === was) return;
@@ -2450,17 +2451,20 @@ function makeGalaxy() {
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump'], ['gk-grid', 'grid', '', 'Grid']];
   for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $(id === 'gk-home' ? 'compass' : 'skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
-  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
+  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); galHomeFn(); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
   // the star system in amber, ringed amber
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.place(); hud.gauges.fit(); };
+  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); insideAt = 0; hud.place(); hud.gauges.fit(); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.place(); hud.gauges.fit(); };   // the map's discs and the thumb come and go: place them, the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
-  $('gk-home').addEventListener('click', () => galView.goHome());
+  // Home is Inside while your home is the system in focus: picked, near and on the screen (Phex: "when home and focus are equal, it could show instead the inside icon")
+  let homeIn = false; galHomeFn = () => { const me = g.P(ME), on = g.mode === 'chill' && !!me && !me.away && galView.atHome; if (on === homeIn) return; homeIn = on; if (on) insideAt = performance.now();
+    const k = $('gk-home'); dotIcon(k, on ? 'inside' : 'home'); discLabel(k, on ? 'Inside' : 'Home'); k.title = on ? 'Inside your mothership: its rooms' : 'Your home system'; k.setAttribute('aria-label', k.title); };
+  $('gk-home').addEventListener('click', () => { if (!homeIn) { galView.goHome(); galHomeFn(); } else if (performance.now() - insideAt > 350) { closeGal(); goInside(); } });
   $('gk-whole').addEventListener('click', () => galView.whole());
   // the tactical map's layers (Phex: "in game this is the default galaxy map but the grid also can be switched off"): each tap one less, then all again
   const GRID = { grid: ['Grid', 'The map: sectors and every system\'s border. Tap: sectors only'], sectors: ['Sectors', 'The map: sectors only. Tap: the stars alone'], stars: ['Stars', 'The map: the stars alone. Tap: sectors and every system\'s border'] };

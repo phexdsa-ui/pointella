@@ -350,6 +350,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     return made;
   }
   // a little galaxy: the zones' rings, the picked system lit, you in mint
+  let nameFit = '';
   function drawWhere() {
     const S = 44, d = Math.min(2, devicePixelRatio || 1); if (where.width !== S * d) { where.width = S * d; where.height = S * d; }
     wx.setTransform(d, 0, 0, d, 0, 0); wx.clearRect(0, 0, S, S);
@@ -377,16 +378,22 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     let top, bottom;
     if (up) {
       // upright: right over the row of places, beside the map's keys, as tall as it has to be and never more than the lower half
-      const left = keys ? Math.round(keys.right + 10) : 8; top = Math.round(H / 2); bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
+      const left = keys ? Math.round(keys.right + 10) : 8; top = Math.round(H / 2); const thin = column && comp.left - 10 - left < 320, headEl = board.querySelector('.gb-head');   // a thin card: the name over the pictures, or it has no room
+      bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
       Object.assign(board.style, { left: `${left}px`, right: `${column ? Math.round(W - comp.left + 10) : 8}px`, width: 'auto', top: 'auto', bottom: `${Math.round(H - bottom)}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gap: H < 760 ? '4px 10px' : '8px 10px', padding: H < 760 ? '7px 10px' : '10px 12px', gridTemplateColumns: `${H < 760 ? 84 : 112}px 44px minmax(0, 1fr)`,
-        gridTemplateAreas: '"pre where head" "pre stats stats" "pre rows rows"' });
+        gridTemplateAreas: thin ? '"head head head" "pre where stats" "pre rows rows"' : '"pre where head" "pre stats stats" "pre rows rows"' });
+      Object.assign(headEl.style, thin ? { flexFlow: 'row wrap', justifyContent: 'flex-start', alignItems: 'center', gap: '2px 8px' } : { flexFlow: 'column', justifyContent: 'center', alignItems: '', gap: '2px' }); headEl.lastChild.style.flexBasis = thin ? '100%' : '';
     } else {
       const right = mm ? Math.max(8, W - mm.right) : 8, clear = Math.max(0, ...['cam-me', 'cam-full', 'cam-help'].map((id) => rect(id)?.right ?? 0)) + 8, bw = Math.max(190, Math.min(300, W * 0.4, W - right - clear));   // never on your frame and its buttons (a narrow window)
       top = mm ? mm.top : 10; if (gz && gz.right > W - right - bw) top = Math.max(top, gz.bottom + 6);   // below the counters where they reach over
       bottom = sk ? sk.top - 10 : H - 10;
+      Object.assign(board.querySelector('.gb-head').style, { flexFlow: 'column', justifyContent: 'center', alignItems: '', gap: '2px' }); board.querySelector('.gb-about').style.flexBasis = '';
       Object.assign(board.style, { gap: '8px 10px', padding: '10px 12px', left: 'auto', right: `${right}px`, width: `${bw}px`, top: `${top}px`, bottom: 'auto', maxHeight: `${Math.max(120, bottom - top)}px`,
         gridTemplateColumns: '44px minmax(0, 1fr)', gridTemplateAreas: '"pre pre" "where head" "stats stats" "rows rows"' });
     }
+    // a long name gets smaller until it fits
+    const nm = board.querySelector('.gb-name'), room = `${picked}|${nm.textContent}|${board.clientWidth}|${up}`;
+    if (nameFit !== room && nm.clientWidth) { nameFit = room; let px = 16; do nm.style.fontSize = `${px}px`; while (nm.scrollWidth > nm.clientWidth && --px >= 9); }
     // the preview: the system up close, drawn with the map's own dots into its canvas
     const PW = Math.max(60, Math.round(pre.clientWidth || 120)), PH = up ? (H < 760 ? 84 : 112) : Math.round(Math.max(64, Math.min(112, (bottom - top) - 230))), d = Math.min(2, devicePixelRatio || 1), k = Math.min(PW, PH) / 84;
     if (pre.width !== PW * d || pre.height !== PH * d) { pre.width = PW * d; pre.height = PH * d; pre.style.height = `${PH}px`; }
@@ -471,6 +478,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },
     get here() { return here; }, get people() { return people; },
     el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick,
+    get atHome() { if (picked !== home || (tact !== 'stars' && cam.z < AFAR)) return false; const [x, y] = at(home); return x > 0 && x < W && y > 0 && y < H; },   // your home is what you look at
     open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); pick(id); draw(); },
     close() { el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },
   };

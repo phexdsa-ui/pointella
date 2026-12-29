@@ -70,6 +70,8 @@ try {
   { let whole = 0; win.document.documentElement.requestFullscreen = () => { whole++; return Promise.reject(new Error('refused')); }; await tap(r$('#fullscreen')); check('full screen takes the whole game, so the Compass stays', whole === 1); }
   await tap($('#cam-out')); await until(() => !L.insideDoor.isOpen, 3000); await wait(150); check('Outside goes back to the map, the key is Inside again', !L.insideDoor.isOpen && !$('#inside') && seen('#cam-inside') && !seen('#cam-out') && seen('#skills'));
   await wait(400); await goIn(); await inside(); await tap($('#cam-galaxy')); await until(() => L.galView.isOpen, 3000); check('Galaxy goes straight to the galaxy map', L.galView.isOpen && !L.insideDoor.isOpen && seen('#gk-home'));
+  L.galView.goHome(); await until(() => /Inside/.test($('#gk-home').textContent), 3000); await wait(450); await tap($('#gk-home')); await inside(); check('on the galaxy map, your home in focus: Inside goes into the rooms', L.insideDoor.isOpen && !L.galView.isOpen && seen('#cam-out') && !seen('#gk-home'));
+  await tap($('#cam-out')); await until(() => !L.insideDoor.isOpen, 3000); check('…Outside: the map of your system', !L.galView.isOpen && seen('#cam-galaxy')); await wait(200); await tap($('#cam-galaxy')); await until(() => L.galView.isOpen, 3000);
   await tap($('#cam-galaxy')); await until(() => !L.galView.isOpen && seen('#cam-inside'), 5000); await wait(400); await goIn(); await inside();
 
   section('rooms open with your level');

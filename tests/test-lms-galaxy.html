@@ -192,8 +192,12 @@ try {
     check('…with its star, zone and lanes from home', gv.caption.about.includes(STARS[target.star].name) && gv.caption.lanes.startsWith(`${steps} lane`), JSON.stringify(gv.caption));
     await tap($('gk-route'));
     check('Route lights the lanes from home', gv.route?.[0] === home && gv.route.at(-1) === target.id);
-    await tap($('gk-home'));
-    check('the home button goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
+    const word = () => $('gk-home').textContent.trim(); await wait(200);
+    check('another system in focus: the Compass has Home', /^Home/.test(word()) && $('gk-home').dataset.icon === 'home', word());
+    await tap($('gk-home')); await tap($('gk-home')); await wait(200);
+    check('the home button goes back to your home; a double tap does not go in', gv.picked === home && gv.cam.z >= 2.5 && gv.isOpen && !w.__lms.insideDoor.isOpen);
+    check('…home is in focus now: it is Inside (Phex: "when home and focus are equal, it could show instead the inside icon")', /^Inside/.test(word()) && $('gk-home').dataset.icon === 'inside', word());
+    { const x = gv.cam.x; gv.cam.x = x + 1; await wait(300); const off = word(); gv.cam.x = x; await wait(300); check('…moved off the screen it is Home again, back in view Inside', /^Home/.test(off) && /^Inside/.test(word()), `${off} ${word()}`); }
     const z1 = gv.cam.z; await tap($('gk-whole'));
     check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
     // the tactical map (Phex: "in game this is the default galaxy map but the grid also can be switched off")
@@ -319,6 +323,9 @@ try {
     fr.style.width = '412px'; fr.style.height = '780px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
     const xs = () => new Set([...$('skills').children].filter((b) => !b.hidden && b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().left))).size;
     check('chat closed: one column', xs() === 1, xs());
+    { const G = L.galView, was = G.picked, sys = L.galaxy.systems[G.home], old = sys.name, fits = {};
+      sys.name = 'DUNDUNUL'; for (const px of [412, 360]) { fr.style.width = `${px}px`; await wait(300); G.pick(-1); G.pick([...Array(440).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home); await wait(120); G.pick(G.home); await wait(200); const n = d.querySelector('.gb-name'); fits[px] = [n.textContent, n.clientWidth, n.scrollWidth, n.style.fontSize]; }
+      check('a long system name is whole on the card (it lost its last letter)', Object.values(fits).every(([t, c, sc]) => t === 'DUNDUNUL' && c > 0 && sc <= c) && fits[412][3] === '16px', JSON.stringify(fits)); sys.name = old; fr.style.width = '412px'; G.pick(was); await wait(200); }
     const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('skills').children, ...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
     check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);
     check('…your name on it, Menu and ⛶ right beside it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.right && $(id).getBoundingClientRect().top >= me.top && $(id).getBoundingClientRect().bottom <= me.bottom), $('avName').textContent);

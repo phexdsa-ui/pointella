@@ -1270,10 +1270,10 @@ try {
       check(`HUD grid at ${w}×${h}: the ask, camera, fleets, skills, minimap and top bar never overlap, all on screen`, !clash.length && !out.length, clash.concat(out.map((x) => x + ' off screen')).join(' '));
       if (w > h) {
         // every side has its job (docs/lms/hud.md): the minimap in the top right corner, the fleets down the right edge with
-        // All, Home and Speed beside their head, what you do at the lower left right over the chat line
+        // All, Home and Speed beneath the minimap, what you do at the lower left right over the chat line
         const r = Object.fromEntries(boxes);
-        check(`${w}×${h}: the minimap sits in the top right corner, All, Home and Speed beside the fleets`, r.minimap.right > w - 12 && r.minimap.top < 12 && ['homeAll', 'boostAll', 'all'].every((id) => r[id].right <= r.side.left && r[id].left > r.side.left - 100 && r[id].top >= r.minimap.bottom - 1),
-          `map ${r.minimap.right | 0},${r.minimap.top | 0}`);
+        check(`${w}×${h}: the minimap sits in the top right corner, All, Home and Speed in a row beneath it`, r.minimap.right > w - 12 && r.minimap.top < 12 && ['homeAll', 'boostAll', 'all'].every((id) => r[id].top >= r.minimap.bottom && r[id].bottom <= r.side.top && r[id].left > r.minimap.left - 100),
+          `map ${r.minimap.right | 0},${r.minimap.top | 0} to ${r.minimap.bottom | 0}, row ${r.boostAll.left | 0},${r.all.top | 0} to ${r.all.bottom | 0}, side ${r.side.top | 0}`);
         check(`${w}×${h}: the fleets run down the right edge under it`, r.side.right > w - 12 && r.side.top >= r.minimap.bottom);
         check(`${w}×${h}: what you do sits at the lower left, right over the chat line`, r.skills.left < 14 && r.chatBar.left < 14 && r.skills.bottom <= r.chatBar.top && r.chatBar.top - r.skills.bottom < 40, `${r.skills.bottom | 0} ${r.chatBar.top | 0}`);
       }

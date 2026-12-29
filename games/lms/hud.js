@@ -81,21 +81,33 @@ export function createHud(doc = document) {
   function fold(on = !folded) { folded = on; try { localStorage.setItem(FOLD_KEY, on ? '1' : '0'); } catch { /* private mode */ } place(); }
   strip.addEventListener('click', () => { if (tight() && !building()) { opened = !opened; place(); return; } if (isFolded() && !folded) return; fold(); });
 
-  // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else, or where the
-  // fleets leave no room for that, a row over the fleets or a column left of them
+  // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else
+  // over the fleets, and only where the window is too low for that a column left of them
   const fleets = () => { const l = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); return l.length ? { top: Math.min(...l.map((r) => r.top)), bottom: Math.max(...l.map((r) => r.bottom)), left: Math.min(...l.map((r) => r.left)), right: Math.max(...l.map((r) => r.right)) } : null; };
   const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
   const SLOT = 38;   // what the slot beside each fleet needs, there or not: nothing jumps when a fleet sets off
   const ORDERS = 40 + LABEL, GAP = 8;   // the row with its words; the least room over and under the fleets (their number and sign reach out)
+  let packed = false;   // on its side: the fleets made room for the row (packFleets)
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
-    const W = window.innerWidth, over = underMap(f.right), row = f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    const W = window.innerWidth, over = underMap(f.right), row = packed || f.top - over >= 64;
+    cls(at, { col: !row }); css(at, { '--s': low() ? 34 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: packed ? over + 6 : row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+  }
+  // on its side the row belongs beneath the minimap too: where it does not fit, the fleets move down and get a little smaller
+  // (Phex: "doesnt it fit beneath the minimap with some minor adjustments?", "fleet can also move a bit down"; docs/lms/hud.md)
+  function packFleets() {
+    const side = $('side'); packed = false; css(side, { '--dy': 0, '--down': 'initial', '--fl': 'initial', '--fg': 'initial' }); cls(side, { tight: false });
+    const f = !upright() && fleets(); if (!f) return;
+    const over = underMap(f.right), n = side.querySelectorAll('.fl').length; if (f.top - over >= 64) return;
+    const head = over + 6 + (low() ? 34 : 40) + LABEL + 6, end = window.innerHeight - insets(doc).bottom - 6, size = side.querySelector('.fl').offsetHeight;
+    const pitch = Math.min(size + 6, (end - head + 4) / n), fl = Math.floor(Math.min(size, pitch - 4)); if (fl < 31) return;   // too low for that: they stay as they are
+    packed = true; css(side, { '--fl': fl, '--fg': `${pitch - fl}px`, '--down': 0 }); cls(side, { tight: fl < 44 });
+    const g = fleets(); css(side, { '--down': head + Math.max(0, end - head - (g.bottom - g.top)) / 2 - g.top });
   }
   // upright the fleets stand in the middle between the orders and the corner under them (Phex: "centered between the top and bottom buttons")
   function placeFleets() {
-    const side = $('side'); css(side, { '--dy': 0 });
-    const f = upright() && fleets(), c = f && box($('compass')); if (!f) return;
+    if (!upright()) return; const side = $('side'); css(side, { '--dy': 0 });
+    const f = fleets(), c = f && box($('compass')); if (!f) return;
     const h = f.bottom - f.top, over = underMap(f.right), end = c && c.left < f.right ? c.top : chatTop() - 10, head = over + 10 + ORDERS, start = end - head >= h + 2 * GAP ? head : over;
     css(side, { '--dy': Math.round((start + end) / 2 - (f.top + f.bottom) / 2) });
   }
@@ -167,7 +179,7 @@ export function createHud(doc = document) {
     const top = Math.round(mm.top) + 'px';
     if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
     chatTop(); $('hud').style.setProperty('--chat-h', chatH + 'px');
-    const lane = placePlaces(); placeFleets();
+    packFleets(); const lane = placePlaces(); placeFleets();
     placeOrders(); placeActions(lane);
   }
   // the phone's keyboard shrinks the window; on some phones (Firefox) the HUD kept that short height after the

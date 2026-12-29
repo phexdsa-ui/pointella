@@ -216,7 +216,8 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   size as you come close, so every system's border can be seen (Phex, 2026-12-29: "somewhere the map adjustment from the galaxy designer got lost"). From near no name lies on another one: come closer for the rest (**choices**).
 - **Between the buttons** (Phex, with two pictures of the phone: "i think ingame this needs a bit of a tuning"): the whole galaxy lies in the largest
   free room of the screen (`games/lms/galaxy-room.js`): under no counter, button, text or card, and it moves over softly when a card opens. Upright the card
-  stands right over the chat, only as tall as it has to be; The map's keys stand at the lower left, the places and System at the bottom right ([hud.md](hud.md#every-side-has-its-job)). The version, how much your team has found and the
+  stands over the places, only as tall as it has to be. Beside the Compass it is thin: there the name and number stand over the pictures, and a name that
+  is still too long gets smaller (it lost its last letter; choice). The map's keys stand at the lower left, the places and System at the bottom right ([hud.md](hud.md#every-side-has-its-job)). The version, how much your team has found and the
   connection are short lines at the bottom left. `tests/test-lms-hud.html` holds it at eleven sizes.
 - **Calm from afar** (**choices**): a region where your team has found nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
   name (it is on the card) are drawn from near only.
@@ -289,7 +290,7 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
     `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,
     until the icon list's drawings come in). It is part of the galaxy view, not the HUD. 🌌 goes back to
     the game.
-- The Compass stays while the galaxy is open ([hud.md](hud.md#the-compass)): System and, where your ship's key was, ⌂ Home. There is
+- The Compass stays while the galaxy is open ([hud.md](hud.md#the-compass)): System and, where your ship's key was, ⌂ Home, which is Inside while your home system is in focus. There is
   one key for home, not two (Phex: "the your mothership button is redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
   clearly recognizeable. different symbol. different color for insystem
