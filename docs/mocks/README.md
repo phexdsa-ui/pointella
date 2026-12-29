@@ -172,7 +172,12 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [win-screen.jpg](lms/win-screen.jpg): how a won battle ends in the simulator, A victory flight, B parade, C the hero
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked A ending in C. Built.
 - [hud-d2-upright.jpg](lms/hud-d2-upright.jpg), [hud-d2-chill.jpg](lms/hud-d2-chill.jpg), [hud-d2-battle.jpg](lms/hud-d2-battle.jpg): where the HUD's
-  buttons stand, the fourth round ([../lms/hud.md](../lms/hud.md#every-side-has-its-job)). Phex: "do it all". The buttons are built; the thin tab on the left edge (Overview) is not yet.
+  buttons stand, the fourth round ([../lms/hud.md](../lms/hud.md#every-side-has-its-job)). Phex: "do it all". The buttons are built; so is the thin tab on the left edge.
+- [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
+- [hud-chat.jpg](lms/hud-chat.jpg): the chat panel from the left ([../lms/hud.md](../lms/hud.md#the-chat)), built; making a group and its chat in the mail, not built yet.
+- [hud-own-window.jpg](lms/hud-own-window.jpg): one window for all about you, from your frame ([../lms/hud.md](../lms/hud.md#your-own-window)). Built.
+- [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
+  ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
 

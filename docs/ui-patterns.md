@@ -102,6 +102,9 @@ middle with `ui/center-rings.js`: see [rings.md](rings.md). They are sized
 in `vw` round the face, not round a spot on a map, so they don't use
 `ring.js` (**choice**).
 
+A ring of a few discs with words, whose discs change while it is open: `createAimRing(box)` in `games/lms/aim-ring.js` (the move
+ring and the one under the see-through station; its discs stand at the angles given, the first choice on top and lit).
+
 Outside the game it is `.pt-ring` in `brand.css` with `ui/ring.js` (the game's `ring.js` adds only its places and halos): the
 [Ship designer](ship-designer.md)'s tools round a part, with a dial of dots inside the ring for "how much". The arc stays in the game until a second page needs it
 (Phex picked "Keep them in the game for now", 2026-12-18; the second page came 2026-12-27).
@@ -124,7 +127,7 @@ A new option goes on one of these, never in a row of keys. `tests/test-viewers-t
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
-Words that belong to a control: the chat's tabs and Send (`.pt-chip`), the
+Words that belong to a control: the
 top bar's teams, the hint (`#hint.pt-toast`: a mood dot and one short line,
 `hint(text, ms)` in `ui.js`). The hint is where a control says what just
 happened or what to do next, so the controls themselves stay without words.
@@ -132,14 +135,15 @@ happened or what to do next, so the controls themselves stay without words.
 ### 5. A panel (night glass, `--radius-lg` or 18 px)
 
 Only for things you read: the open chat, the menu. Phex has said no cards over
-the scene (the avatar card became the fan, the build bar became the ring), so
-reach for a ring or an arc first.
+the scene (the build bar became the ring), so
+reach for a ring first. Two panels Phex picked from mock-ups since: the Overview from the left edge and your own window
+([lms/hud.md](lms/hud.md#your-own-window)); they lie over a veil (`.lms-veil`), a tap on it closes them.
 
 ### 6. Tabs (`.pt-tabs` + `.pt-tab`, `ui/brand.css`)
 
 For picking between views of one panel: Mine / Team, filters, a picker of
 kinds. Never pills for this. Shape and states in [brand.md](brand.md)
-(Components); first use: the game's menu and chat tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
+(Components); first use: the game's menu tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
 
 ### 7. Keys (`.pt-key`, `ui/brand.css`)
 
@@ -223,8 +227,7 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
   when the text changed (`c.dataset.h !== h` in `updateBuild`), a canvas
   resized only when its size changed.
 - **A tap elsewhere closes it.** One `pointerdown` listener on `document`
-  checks `contains(e.target)` (the chat; the avatar fan listens in the capture
-  phase, so it folds before the map takes the touch). A
+  checks `contains(e.target)` (the chat, in the capture phase, so it closes before the map takes the touch). A
   control's own taps call `e.stopPropagation()` so the map doesn't take them.
 - **A mode the whole page changes into** is an attribute on `<body>`
   (`data-mode="chill"`, `data-galaxy`), and the CSS hides or shows parts by it.

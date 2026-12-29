@@ -36,6 +36,9 @@ import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit, insets, discLabel } from './hud.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
+import { createAimRing } from './aim-ring.js';
+import { createOverview, overviewRows } from './overview.js';
+import { createOwnWindow } from './own-window.js';
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
@@ -217,12 +220,12 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
   'cam-home': 'Station', 'cam-inside': 'Inside', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
-  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
+  mePhoto: 'Photo', mePick: 'Picture', meNoPic: 'Remove', meShare: 'Share', meWing: 'Wing', meMerc: 'Mercs' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -445,7 +448,7 @@ function ringItems(f) {
   ];
 }
 function openRing(f) {
-  fightPage.close();
+  fightPage.close(); closeAim();
   ringFid = f.id; typesOpen = false;
   const box = $('fring');
   box.replaceChildren();
@@ -485,7 +488,7 @@ function updateRing(t = 0) {
 // ---------- skills ----------
 function setMode(m, text) {
   mode = mode === m ? null : m;
-  if (mode !== 'teleport') view.tpPreview = null;
+  closeAim(); if (mode !== 'teleport') tpClose();
   document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
   if (mode) hint(text, 0); else unhint();
 }
@@ -625,7 +628,9 @@ $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
   if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
-  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
+  if (g.rift) { setMode('teleport', 'Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time'); return; }
+  if (mode === 'teleport') { setMode(null); return; }
+  tpOpen(tpStart());
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
 // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
@@ -774,6 +779,20 @@ function updateAsks() {
   }
 }
 
+// ---------- the Overview: all that runs, from the tab on the left edge (overview.js) ----------
+const overview = createOverview({
+  tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'),
+  rows: () => overviewRows(g, ME, { asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - g.T })) }),
+  act(a) {
+    if (a.go) lookThere(a.go.x, a.go.y);
+    else if (a.boost != null) { boostFleets([g.F(a.boost)]); return false; }   // the panel stays: there may be more to speed up
+    else if (a.pick) { closeRing(); view.selected.clear(); for (const id of a.pick) view.selected.add(id); updateSide(); hint(`${a.pick.length} selected: tap the map`, 2600); }
+    else if (a.ask != null) { const el = $('asks').querySelector(`.ask[data-pid="${a.ask}"]`); if (el && !el.classList.contains('marked')) markAsk(el, Number(a.ask)); }
+    else if (a.mercs) mercToggle(true);
+  },
+});
+function lookThere(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); }
+
 // ---------- taps on the map ----------
 function nearest(list, w, r) {
   let best = null, bd = r;
@@ -786,6 +805,9 @@ function nearest(list, w, r) {
 // A tap: the spot itself when free, else the free spot nearest to it in the same anchor ring or HQ section
 // (g.tpSpot); zoomed out, a tap near an anchor's dot is a tap on the anchor. A hold (TP_HOLD_MS) shows where
 // it would land before you let go: the ghost mothership, the jump's seconds, or why not; drag to move it.
+// That is Rift Breach, where one tap acts. Everywhere else Teleport never jumps by itself (Phex: "not executing but
+// show the place in form of a transparent station and let the player adjust it and confirm"): the see-through station
+// stands there, drag it or tap elsewhere, and a ring under it (aim-ring.js) has Teleport and Cancel.
 const TP_HOLD_MS = 280, TP_REACH_PX = 40;   // choices
 const tpReach = () => Math.max(0, TP_REACH_PX / view.cam.z - (g.rift ? RIFT.ringR : 0));
 function tpPreview(w) {
@@ -797,14 +819,40 @@ function teleportAt(w) {
   view.tpPreview = null;
   const spot = g.tpSpot(ME, w.x, w.y, { reach: tpReach() });
   if (spot.why) { hint(`Teleport: ${spot.why}`, 2600); return; }
-  // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
-  const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
+  teleportTo(spot);
+}
+// Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
+const tpGroup = () => [...view.selected].filter((id) => g.F(id)?.state !== 'home');
+function teleportTo(spot) {
+  const group = tpGroup();
   const r = g.teleport(ME, spot.x, spot.y, group);
   const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
   hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
   if (r.ok) setMode(null);
 }
 let tpHold = null;   // { timer, on }: a hold in teleport mode
+// the see-through station: tpAt where you want it, tpDrag the finger's distance from it while you drag
+let tpAt = null, tpDrag = null;
+const TP_GRAB = 46;   // px round it that take hold of it (choice)
+const aimRing = createAimRing($('aring'));
+function tpClose() { tpAt = null; tpDrag = null; view.tpPreview = null; if (aimRing.kind === 'tp') aimRing.close(); }
+function tpStart() {   // Teleport on the left: the middle of what you see, or beside your mothership when that is there
+  const W = innerWidth, H = innerHeight, m = view.toScreen(g.P(ME).x, g.P(ME).y), near = Math.hypot(m.x - W / 2, m.y - H / 2) < 130;
+  return view.toWorld(W / 2 - (near && W >= H ? 150 : 0), H / 2 - (near && W < H ? 140 : 0));
+}
+function tpOpen(w) {
+  if (mode !== 'teleport') setMode('teleport', 'Drag the station where you want it, then press Teleport');
+  tpPlace(w);
+}
+function tpPlace(w) { tpAt = w; tpPreview(w); tpShow(); }
+const tpSpotNow = () => { const v = view.tpPreview; return v && (v.why ? { x: v.tx, y: v.ty } : { x: v.x, y: v.y }); };
+function tpShow() {
+  const v = view.tpPreview, p = g.P(ME), cost = v && !v.why ? Math.ceil(g.eco?.tpCost(p, v.x, v.y, tpGroup().length) ?? 0) : 0, poor = cost > (p.energy ?? 0);
+  aimRing.show('tp', [
+    { id: 'go', icon: 'ok', word: v?.why ? 'Not here' : 'Teleport', cost, poor, main: true, off: !v || !!v.why || poor, a: 42 * Math.PI / 180, run: () => { const s = tpSpotNow(); if (s) teleportTo(s); } },
+    { id: 'no', icon: 'close', word: 'Cancel', a: 138 * Math.PI / 180, run: () => setMode(null) },
+  ]);
+}
 // What a tap at world point w means.
 export function targetAt(w) {
   const z = view.cam.z, px = (n) => Math.max(n, 26 / z);
@@ -831,9 +879,37 @@ const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'atta
 
 let selectHints = 0;
 const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
-const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
+const AIM_PX = 48;   // the blue circle's reach (choice)
 const quickAction = () => !!g.rift;   // one tap acts: on in Rift Breach (Phex), the double tap elsewhere
 let aimAt = null;
+function closeAim() { aimAt = null; view.aim = null; if (aimRing.kind === 'aim') aimRing.close(); }
+// what the picked fleets would do there: the ring's first disc, and a second tap on the circle
+const FIGHT = ['attack', 'Attack'], MAIN = { point: ['send', 'Move'], home: ['home', 'Home'], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', 'Join'], deposit: ['mine', 'Mine'], portal: ['st-portal', 'Go through'], bonus: ['send', 'Fetch'] };
+const mainOf = (t) => (t.kind === 'ms' ? (g.hostile(t.id, ME) ? FIGHT : ['send', 'Fly there']) : MAIN[t.kind] ?? MAIN.point);
+function aimShow() {
+  const p = g.P(ME), wait = g.eco ? 0 : Math.ceil(p.tpReady - g.T), [icon, word] = mainOf(aimAt.t);
+  aimRing.show('aim', [
+    { id: 'main', icon, word, main: true, a: -Math.PI / 2, run: sendAim },
+    { id: 'tp', icon: 'teleport', word: p.tpTo ? 'On its way' : wait > 0 ? `${wait} s` : 'Teleport', off: !!p.tpTo || wait > 0, a: 25 * Math.PI / 180, run: () => { const { x, y } = view.aim; tpOpen({ x, y }); } },
+    { id: 'close', icon: 'close', word: 'Close', a: 155 * Math.PI / 180, run: closeAim },
+  ]);
+}
+function sendAim() { const { t, w } = aimAt; closeAim(); sendTo(t, w); }
+function sendTo(t, w) {
+  const r = g.send(ME, [...view.selected], t);
+  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
+  if (r.ok && (t.kind === 'point' || quickAction())) view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
+  updateSide();
+}
+// every frame: the ring stays with its spot; it goes with the last picked fleet, and when its spot has left the screen
+function updateAim(t) {
+  if (g.over) { closeAim(); if (tpAt) setMode(null); return; }
+  if (aimAt) {
+    const p = view.toScreen(view.aim.x, view.aim.y);
+    if (!view.selected.size || p.x < -40 || p.y < -40 || p.x > innerWidth + 40 || p.y > innerHeight + 40) { closeAim(); return; }
+    view.aim.fids = [...view.selected]; aimShow(); aimRing.place(p); aimRing.frame(t);
+  } else if (tpAt) { tpShow(); const s = tpSpotNow(); if (s) aimRing.place(view.toScreen(s.x, s.y)); }
+}
 const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
@@ -841,7 +917,12 @@ function tapMap(sx, sy) {
   placeCard.close();
   if (mode) fightPage.close();
   if (mode === 'build') { openBuild(w); return; }
-  if (mode === 'teleport') { teleportAt(w); return; }
+  if (mode === 'teleport') { if (g.rift) teleportAt(w); else tpPlace(w); return; }
+  // the second tap on the blue circle, soon or late: its first disc (Phex: "2nd tap on the blue circle triggers the default")
+  if (aimAt) {
+    const c = view.toScreen(view.aim.x, view.aim.y), r = aimRing.at ?? c;
+    if (Math.hypot(sx - c.x, sy - c.y) < AIM_PX || Math.hypot(sx - r.x, sy - r.y) < 40) { sendAim(); return; }
+  }
   // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
   // In Rift Breach also its start end: the mothership is half at each end while it travels
   const tp = g.P(ME).tpTo, me = g.P(ME), reachTp = Math.max(150, 40 / view.cam.z);
@@ -902,21 +983,14 @@ function tapMap(sx, sy) {
     return;
   }
   // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
-  // first tap": the first tap aims (view.aim), a second on the same spot or target within AIM_T sends
+  // first tap": the first tap aims (view.aim) and opens the ring round the spot, a second on it or on the same target sends
   // Rift Breach: quick action (Phex: "a quick action mode which is turned on in this match. so clicking
   // somewhere results in immediate action"): one tap sends, no aiming first
-  const t = targetAt(w), nowS = now / 1000, same = quickAction() || aimAt && nowS - aimAt.t0 < AIM_T
-    && (Math.hypot(sx - aimAt.sx, sy - aimAt.sy) < AIM_PX || (t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id));
-  if (!same) {
-    aimAt = { sx, sy, t0: nowS, t };
-    view.aim = { x: w.x, y: w.y, t0: nowS, life: AIM_T, color: aimColour(t.kind), fids: [...view.selected] };
-    return;
-  }
-  aimAt = null; view.aim = null;
-  const r = g.send(ME, [...view.selected], t);
-  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
-  if (r.ok && (t.kind === 'point' || quickAction())) view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
-  updateSide();
+  const t = targetAt(w);
+  if (quickAction() || aimAt && t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id) { closeAim(); sendTo(t, w); return; }
+  closeAim(); aimAt = { t, w };
+  view.aim = { x: w.x, y: w.y, t0: now / 1000, color: aimColour(t.kind), fids: [...view.selected] };
+  aimShow(); aimRing.place({ x: sx, y: sy });
 }
 
 // drag to look, pinch to zoom, tap to order
@@ -928,19 +1002,23 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
-  if (pts.size === 1 && mode === 'teleport' && !g.over) {
+  if (pts.size === 1 && mode === 'teleport' && !g.rift && !g.over) {
+    const s = tpSpotNow(), p = s && view.toScreen(s.x, s.y);   // a finger on the see-through station takes hold of it; elsewhere it moves the map
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < Math.max(TP_GRAB, 62 * view.cam.z)) { tpDrag = { dx: p.x - e.clientX, dy: p.y - e.clientY, x: e.clientX, y: e.clientY, moved: false }; pan = null; }
+  } else if (pts.size === 1 && mode === 'teleport' && !g.over) {
     const at = { x: e.clientX, y: e.clientY };
     tpHold = { on: false, timer: setTimeout(() => { if (!tpHold) return; tpHold.on = true; const p = pts.values().next().value ?? at; tpPreview(view.toWorld(p.x, p.y)); }, TP_HOLD_MS) };
   } else if (pts.size === 1 && !mode && !g.over && !opening?.isOn && !watchView.isOn) {
     // held on the map: its coordinates, also with fleets picked, where a tap aims
     const p = pan; clearTimeout(placeHold);
-    placeHold = setTimeout(() => { if (pan !== p || p.moved || mode) return; p.moved = true; const w = view.toWorld(p.x, p.y); aimAt = null; view.aim = null; closeRing(); closeBrk(); fightPage.close(); planetOpen(-1); placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
+    placeHold = setTimeout(() => { if (pan !== p || p.moved || mode) return; p.moved = true; const w = view.toWorld(p.x, p.y); overview.close(); closeAim(); closeRing(); closeBrk(); fightPage.close(); planetOpen(-1); placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
   } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; view.tpPreview = null; }
-  if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
+  if (pts.size === 2) { tpDrag = null; if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (tpDrag) { tpDrag.moved ||= Math.hypot(e.clientX - tpDrag.x, e.clientY - tpDrag.y) > 6; if (tpDrag.moved) tpPlace(view.toWorld(e.clientX + tpDrag.dx, e.clientY + tpDrag.dy)); return; }
   if (tpHold?.on) { tpPreview(view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
   if (pinch && pts.size >= 2) {
     const [a, b] = [...pts.values()];
@@ -955,6 +1033,7 @@ canvas.addEventListener('pointermove', (e) => {
 const lift = (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId); clearTimeout(placeHold);
+  if (tpDrag) { tpDrag = null; if (!pts.size) { pan = null; pinch = null; } return; }
   if (tpHold) {
     const held = tpHold.on; clearTimeout(tpHold.timer); tpHold = null;
     if (held) { view.tpPreview = null; if (e.type === 'pointerup' && !g.over && mode === 'teleport') teleportAt(view.toWorld(e.clientX, e.clientY)); if (!pts.size) { pan = null; pinch = null; } return; }
@@ -1230,7 +1309,7 @@ const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: (
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
-  closeRing(); closeBrk(); aimAt = null; view.aim = null; if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
+  closeRing(); closeBrk(); closeAim(); if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
 }
 // ---------- coordinates (places.js, docs/lms/coordinates.md) ----------
 const inGalaxy = () => !!galView && g.mode === 'chill' && (net ? !!net.gal : galHere >= 0);
@@ -1815,7 +1894,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000);
+      updateRing(now / 1000); updateAim(now / 1000); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();
@@ -1842,7 +1921,7 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
-for (const id of ['music', 'musicMenu']) musicButton($(id), music);
+for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
 addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
 
@@ -2117,27 +2196,20 @@ export const shareLink = (chillOn = g.mode === 'chill') => {
 };
 export const chillLink = () => shareLink(true);
 const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
-// a tap on your frame (Phex: no card over the scene): picture and share discs fan round it, the name pill
-// turns into a field (Enter or a touch elsewhere keeps it). A tap on the frame again, or anywhere else, folds it.
-const meOpen = () => !$('meRing').hidden;
+// a tap on your frame opens your own window (own-window.js); Enter in the name or closing it keeps the name typed
+const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value);
+const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
+  onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
+  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
+const meOpen = () => ownWin.isOpen;
 function openProfile() {
-  closeRing(); setMode(null);
-  $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
+  closeRing(); setMode(null); overview.close();
+  $('meName').value = myName();
   const sh = $('meShare');
   sh.dataset.link = shareLink();
   sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
-  $('mePlayer').hidden = !conn;   // who you are for the server
-  $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
-  placeMe();
-}
-function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then more columns
-  const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.round(av.height + 16);   // under the frame; what you do, on the left, steps aside meanwhile
-  const card = document.querySelector('.gal-board')?.getBoundingClientRect(), under = card?.height && card.left < av.right && card.top > av.bottom ? card.top : Infinity;   // the galaxy's system card, across a small screen
-  const floor = Math.min(bar.height ? bar.top : innerHeight, under) - 8, n = [...ring.children].filter((b) => !b.hidden).length;
-  const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
-  ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
+  ownWin.open();
 }
 // the name on the frame's foot: a long one gets smaller (down to 11 px), then two lines, so it is read whole where it can be
 function fitName() {
@@ -2148,15 +2220,8 @@ function fitName() {
   while (over() && s > 11) { s -= 0.5; el.style.fontSize = s + 'px'; }
   if (over()) { el.style.fontSize = '11px'; el.classList.add('two'); }
 }
-function closeProfile(keep = true) {
-  if (!meOpen()) return;
-  if (codeMode()) { keep = false; nameMode(); }
-  $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
-  if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
-  fitName();
-}
+function closeProfile(keep = true) { ownWin.close(keep); }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
-document.addEventListener('pointerdown', (e) => { if (meOpen() && !$('avatar').contains(e.target)) closeProfile(); }, true);
 // ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
 // The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
 const PIC_KEY = 'lms.picture';
@@ -2170,7 +2235,7 @@ function avDots() {   // no picture yet: your outline in dots, to tap
 function showAvatar() {
   let pic = ''; try { pic = (commander.picture && (localStorage.getItem(COMMANDER_PIC) || portraitOf(commander.who))) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
-  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
+  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
   if ($('avName').textContent !== n) $('avName').textContent = n;
   hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
@@ -2193,6 +2258,8 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => $('cam-inside').click(), meFriends: () => peopleView.open('friends'),
+  meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { insideDoor.tell(shipShow()); insideDoor.open(); });
 $('meMerc').addEventListener('click', () => { mercToggle(true); });
@@ -2211,7 +2278,7 @@ function saveName() {
   if (net) net.rename(n); else g.P(ME).name = n;
   hint(`You are ${n} now`, 2000); showAvatar(); return true;
 }
-$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (codeMode() ? tryCode() : saveName()) closeProfile(false); } });
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
@@ -2414,17 +2481,15 @@ const testerTab = createTesterTab({ $, hint,
   setSpeed: (v) => { speed = net ? 1 : v; }, onChange: () => showTester() });
 function showTester() {
   const on = isTester();
-  $('avBadge').hidden = !on; $('meTester').classList.toggle('on', on);
+  $('avBadge').hidden = !on; 
   $('meTester').title = on ? 'Tester: report a bug, game speed' : 'Testers: type the tester code';
   testerTab.show();
   if (!on && document.querySelector('#tabs [data-tab="tester"].on')) showTab(menuOpen ? (net ? 'who' : 'how') : 'setup');
 }
-function codeMode() { return $('meName').dataset.code === '1'; }
-function nameMode() { const f = $('meName'); delete f.dataset.code; f.placeholder = 'Your name'; f.setAttribute('aria-label', 'Your name'); f.removeAttribute('inputmode'); f.maxLength = 16; }
 function tryCode() {
-  const f = $('meName'), code = f.value.trim();
-  if (!unlock(code)) { hint('That is not the tester code', 2200); f.value = ''; return false; }
-  nameMode(); conn?.tester?.(code);   // online the server checks it too, and tells the others
+  const f = $('meCode'), code = f.value.trim(); f.value = '';
+  if (!unlock(code)) { hint('That is not the tester code', 2200); return false; }
+  conn?.tester?.(code);   // online the server checks it too, and tells the others
   showTester(); hint('Tester badge on: the Tester tab is in the menu', 3000);
   return true;
 }
@@ -2434,11 +2499,9 @@ function openTester() {
 }
 $('meTester').addEventListener('click', () => {
   if (isTester()) { closeProfile(); openTester(); return; }
-  const f = $('meName');
-  if (codeMode()) { nameMode(); f.value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value; return; }
-  f.dataset.code = '1'; f.value = ''; f.placeholder = 'Tester code'; f.setAttribute('aria-label', 'Tester code'); f.setAttribute('inputmode', 'numeric'); f.maxLength = 12;
-  f.focus();
+  const f = $('meCode').form; f.hidden = !f.hidden; if (!f.hidden) { $('meCode').value = ''; $('meCode').focus(); f.scrollIntoView({ block: 'nearest' }); }
 });
+$('meCode').form.addEventListener('submit', (e) => { e.preventDefault(); if (tryCode()) closeProfile(); });
 showTester();
 updateTop(); updateSkills();
 // ---------- the logo (logo.js, docs/lms/logo.md): a tap plays its film; by itself it plays once a visit, as the start screen opens ----------
@@ -2480,7 +2543,7 @@ $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().sto
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

@@ -71,22 +71,28 @@ body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !impo
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
-/* you (Phex: no card; "the name bar looks dumb and by pressing it the other 2 disappear"): a tap on your frame
-   turns the name on its foot into a field in the same place, and your discs (picture, share, tester, Wing, mercs)
-   line up in the camera discs' column under it, which steps aside. ⛶ and ? stay where they are. */
-#meRing { position: absolute; left: 0; top: calc(100% + 30px); display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), 44px);
-  grid-auto-columns: 44px; gap: 14px 8px; pointer-events: none; z-index: 7; }
-#meRing[hidden] { display: none; }
-#meRing .pt-disc.me { width: 44px; height: 44px; pointer-events: auto; background: rgba(10, 14, 31, .88); display: grid; place-items: center;
-  animation: lms-me-in .18s ease-out both; }
-#meRing .pt-disc.me[hidden] { display: none; }
-#meRing .pt-disc.me canvas.di { width: 28px; height: 28px; }
-@keyframes lms-me-in { from { opacity: 0; transform: translateY(-10px) scale(.6); } }
-#meName { position: absolute; left: 5px; right: 5px; bottom: 5px; z-index: 7; width: auto; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 999px;
-  background: rgba(10, 14, 31, .96); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); color: var(--ink); font: 500 11px var(--font-text); text-align: center; outline: none; }
-#meName::placeholder { color: var(--ink-muted); }
-#meName[hidden], #avatar.edit #avName { display: none; }
-#avatar.edit #cam-me { border-color: var(--mood-mint); }
+/* your own window (own-window.js): a tap on your frame; tabs, cards, everything about you */
+.lms-veil { position: fixed; inset: 0; z-index: 17; background: rgba(5, 7, 15, .6); } .lms-veil[hidden] { display: none; }
+#meWin { position: fixed; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100vw - 16px - var(--in-l, 0px) - var(--in-r, 0px))); height: min(620px, calc(100dvh - 16px - var(--in-t, 0px) - var(--in-b, 0px)));
+  max-width: none; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin: 0; }
+#meWin[hidden], #meWin [hidden] { display: none !important; }
+#meWin .mw-top { display: flex; gap: 8px; align-items: center; } #meWin .pt-tabs { flex: 1; min-width: 0; } #meClose { flex: none; width: 44px; padding: 0; }
+@media (max-width: 559px) { #meWin .pt-tab { min-width: 28px; padding: 0 2px; } #meWin .pt-tab:not(.on) span { display: none; } #meWin .pt-tab.on { flex: 0 0 auto; padding: 0 12px; } }
+#meWin .mw-pane { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; grid-auto-rows: max-content; align-content: start; }
+#meWin .mw-card { display: flex; align-items: center; gap: 12px; min-height: 64px; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--rim-strong); border-radius: 20px; background: rgba(18, 24, 48, .8); color: var(--ink); text-align: left; font: 500 13px/1.3 var(--font-text); }
+#meWin button.mw-card { cursor: pointer; } #meWin button.mw-card:active { background: var(--night-600); } #meWin button.mw-card:focus-visible { outline: 2px dotted var(--dot); outline-offset: -4px; }
+#meWin .mw-card > .ti { width: 36px; height: 36px; flex: none; } #meWin .mw-card > span:not(.mw-pic) { flex: 1; min-width: 0; }
+#meWin .mw-card b { display: block; font: 400 15px/1.2 var(--font-display); } #meWin .mw-card small { display: block; margin-top: 3px; color: var(--ink-soft); font: 500 13px/1.3 var(--font-text); }
+#meWin .mw-id { flex-wrap: wrap; justify-content: center; }
+.mw-pic { flex: none; width: 104px; height: 104px; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800) center / cover; }
+#meName, #meCode { flex: 1 1 150px; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; background: rgba(10, 14, 31, .96); border: 1.5px solid var(--dot); color: var(--ink); font: 500 16px var(--font-text); outline: none; }
+#meName:focus, #meCode:focus { box-shadow: var(--glow-dot); } #meName::placeholder, #meCode::placeholder { color: var(--ink-muted); }
+#meRing { flex: 1 1 100%; display: flex; justify-content: center; gap: 18px; padding-bottom: 16px; }
+#meRing .pt-disc.me, #musicMe { position: relative; width: 48px; height: 48px; flex: none; display: grid; place-items: center; } #meRing canvas.di, #musicMe canvas.di { width: 30px; height: 30px; }
+#meWin .mw-bar { display: block; position: relative; height: 5px; margin-top: 8px; background: radial-gradient(circle at 2.5px 2.5px, var(--rim-strong) 1.6px, transparent 2px) 0 0 / 7px 5px; }
+#meWin .mw-bar i { position: absolute; inset: 0 auto 0 0; background: radial-gradient(circle at 2.5px 2.5px, var(--mood-amber) 2px, transparent 2.4px) 0 0 / 7px 5px; }
+#meWin .mw-code { display: flex; gap: 8px; } #meWin .mw-off { margin: 8px; text-align: center; color: var(--ink-soft); font: 500 14px/1.4 var(--font-text); }
+@media (orientation: landscape) and (min-width: 560px) { #meWin .mw-pane { grid-template-columns: 1fr 1fr; } #meWin .mw-id { grid-row: span 3; flex-direction: column; flex-wrap: nowrap; } #meWin .mw-id #meName { flex: none; width: min(100%, 260px); text-align: center; } #meWin .mw-id #meRing { flex: none; } #meWin .mw-code, #meWin .mw-off { grid-column: 1 / 3; } }
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
 #top .pt-fresh { pointer-events: auto; height: 28px; margin: 0; }   /* Old files · reload (ui/fresh.js): a page from an old cached copy */
@@ -173,6 +179,14 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 .lms-ring > .pt-disc.outer { left: calc(var(--x) * var(--R2) - var(--s) / 2); top: calc(var(--y) * var(--R2) - var(--s) / 2); }
 #bfring { --R: 78px; --R2: 128px; --s: 50px; --S: 212px; --ring-bg: rgba(18, 24, 48, .92); }
 #bfring .pt-disc[data-id=fast] { border-color: var(--dot); box-shadow: var(--glow-dot); }
+/* the move indicator's ring (aim-ring.js): what the picked fleets do there on top, lit; under a see-through station Teleport and Cancel */
+#aring { --R: 66px; --s: 50px; --S: 212px; --ring-bg: rgba(10, 14, 31, .92); }
+#aring[data-kind=tp] { --R: 88px; }
+#aring .main { --s: 58px; border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+#aring .pt-disc > canvas.di { width: 30px; height: 30px; }
+#aring .pt-disc[disabled] { opacity: 1; } #aring .pt-disc[disabled] > canvas.di { opacity: .35; } #aring .main[disabled] { border-color: var(--rim-strong); box-shadow: none; }
+#aring .w { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1.1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
+#aring .w b { display: inline-flex; align-items: center; gap: 1px; font: 400 12px/1 var(--font-display); color: var(--mood-coral); } #aring .w b.poor { color: var(--bad); text-decoration: line-through; } #aring .w .ti, #aring .w .ti canvas.di { width: 15px; height: 15px; }
 #fring { --R: 66px; --R2: 128px; --s: 46px; --S: 212px; --ring-bg: rgba(27, 38, 71, .94); }
 #fring .outer { --ring-bg: rgba(10, 14, 31, .94); }
 #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
@@ -223,7 +237,29 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #camsFold .tri { display: grid; grid-template-columns: 3px 3px; gap: 3px 1px; pointer-events: none; }
 #camsFold .tri i { width: 3px; height: 3px; border-radius: 50%; } #camsFold .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
 #camsFold.new::after { content: ''; position: absolute; left: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
-#camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
+/* the Overview (overview.js): a tab as thin as the strip, on the left edge over what you do; open it rides on the panel's edge */
+#ovTab { position: fixed; left: var(--in-l, 0px); top: 40%; width: 13px; height: 54px; box-sizing: border-box; padding: 0; display: grid; place-items: center; z-index: 2; border: 1px solid var(--rim-strong); border-left: 0; border-radius: 0 9px 9px 0; background: rgba(18, 24, 48, .95); cursor: pointer; }
+#ovTab::before { content: ''; position: absolute; inset: -4px -30px -4px 0; }
+#ovTab .tri { display: grid; grid-template-columns: 3px 3px; gap: 3px 1px; pointer-events: none; }
+#ovTab .tri i { width: 3px; height: 3px; border-radius: 50%; } #ovTab .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
+#ovTab .cnt { position: absolute; left: 6px; top: -9px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; font: 400 11px/18px var(--font-display); text-align: center; pointer-events: none; }
+#ovTab .cnt[hidden], #overview[hidden] { display: none; }
+#ovTab.open { z-index: 19; left: calc(var(--ov-w) - 1px); top: 50% !important; height: 54px !important; }
+body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1000px) { body { --ov-w: 370px; } }
+#overview { position: fixed; left: 0; top: 0; bottom: 0; width: var(--ov-w); z-index: 18; box-sizing: border-box; display: flex; flex-direction: column; padding: max(12px, var(--in-t)) 14px max(10px, var(--in-b)) max(14px, var(--in-l)); background: var(--night-900); border-right: 1.5px solid var(--rim-strong); border-radius: 0 24px 24px 0; color: var(--ink); animation: ov-in .18s ease-out; }
+@keyframes ov-in { from { transform: translateX(-30%); opacity: 0; } }
+#overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
+#overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#overview h4 { margin: 12px 0 2px; display: flex; gap: 7px; align-items: center; font: 400 13px/1 var(--font-display); color: var(--dot-soft); } #overview h4:first-child { margin-top: 2px; }
+#overview .ti { width: 24px; height: 24px; flex: none; }
+#overview .r { display: flex; align-items: center; gap: 8px; min-height: 52px; font: 500 14px/1.2 var(--font-text); }
+#overview .tx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: baseline; } #overview .nm { overflow-wrap: anywhere; }
+#overview small { font: 400 12px/1 var(--font-display); color: var(--ink-muted); }
+#overview .bar { grid-column: 1 / 3; height: 5px; position: relative; background: radial-gradient(circle at 2.5px 2.5px, var(--rim-strong) 1.6px, transparent 2px) 0 0 / 7px 5px; } #overview .bar[hidden] { display: none; }
+#overview .bar i { position: absolute; inset: 0 auto 0 0; background: radial-gradient(circle at 2.5px 2.5px, var(--mood-amber) 2px, transparent 2.4px) 0 0 / 7px 5px; }
+#overview .pt-key { flex: none; min-width: 72px; }
+body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { display: none; }
+#ovTab:focus-visible, #camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
 /* the two you need most, big in the corner: Galaxy and Station, in a battle Map and Station */
 #corner { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
 #corner.col { flex-direction: column; gap: 18px; }
@@ -259,36 +295,48 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
 #chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
 #chatBar { grid-area: low; grid-column: 1 / 3; width: min(40vw, var(--chat-w, 40vw)); }
-/* open, it sits in the bottom left corner too (Phex), right of the camera discs, as wide as the line */
-/* the open chat sits where the chat line is, at the bottom: on an upright phone in the line's grid row, full width,
-   and the HUD above makes room; on its side chat.js places it beside the camera discs and it grows up */
-#chat { position: fixed; left: max(8px, var(--in-l)); bottom: max(8px, var(--in-b)); width: min(40vw, var(--chat-w, 40vw)); z-index: 2; }
-#hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
-#chat { max-height: min(60vh, 360px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
+/* open it is a panel from the left edge, its channels down the side (Phex, on the game their players know: "and thats the chat
+   system"); with a text not sent yet (.draft) it is a box in the chat line's place, chat.js puts it there */
+#chat { position: fixed; z-index: 16; align-self: stretch; --rail: 66px; left: 0; top: 0; bottom: 0; width: calc(min(400px, 82vw) + var(--in-l, 0px)); display: grid; grid-template: "rail title" auto "rail lines" minmax(0, 1fr) "rail form" auto / var(--rail) minmax(0, 1fr);
+  padding: var(--in-t, 0px) 0 var(--in-b, 0px) var(--in-l, 0px); background: var(--night-900); border-right: 1.5px solid var(--rim-strong); box-shadow: var(--lift); }
+#chat .co { white-space: pre; }
+#chat.draft { top: auto; align-self: end; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); max-height: 104px; }
+@media (min-width: 1000px) { #chat:not(.draft) { width: 460px; } }
 #chat[hidden] { display: none; }
-/* text at the left, everything to press at the right edge */
-#chat .bar, #chat form { display: flex; align-items: center; gap: 6px; flex: none; }
-#chat .title { flex: 1; min-width: 0; padding-left: 4px; text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat .bar { grid-area: rail; display: flex; flex-direction: column; gap: 6px; padding: 8px 4px; background: rgba(5, 8, 18, .6); border-right: 1px solid var(--rim); overflow-y: auto; scrollbar-width: none; }
+#chat .bar .pt-tab { flex: none; position: relative; width: 100%; height: 58px; min-width: 0; padding: 4px 0; flex-direction: column; gap: 3px; font: 500 11px/1 var(--font-text); letter-spacing: 0; text-transform: none; border: 1.5px solid transparent; border-radius: 16px; background: none; clip-path: none; }
+#chat .bar .pt-tab::before { display: none; } #chat .bar .pt-tab.on { height: 58px; border-color: var(--dot); background: rgba(64, 140, 255, .16); box-shadow: var(--glow-dot); }
+#chat .bar .pt-tab canvas.di { width: 30px; height: 30px; }
+#chat .bar .pt-tab b { position: absolute; right: 2px; top: 0; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; font: 400 11px/18px var(--font-display); text-align: center; }
+#chat .title { grid-area: title; margin: 0; padding: 14px 14px 8px; font: 400 16px/1.2 var(--font-display); }
+#chat .lines { grid-area: lines; } #chat form { grid-area: form; display: flex; align-items: center; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--rim); }
+#chat.draft form { padding: 0; border: 0; } #chat.draft .title, #chat.draft #chatClose { display: none; }
 #chat form[hidden], #chat .lines[hidden], #chat .pt-tab[hidden] { display: none; }
-/* Team / Match are tabs, ▾ and Send are keys (Phex: "no pills but serious tab design") */
-#chat .title .ti { width: 22px; height: 22px; vertical-align: middle; }
-#chat .bar .pt-tabs { flex: none; }
-#chat .bar .pt-tab { flex: none; height: 30px; padding: 0 9px; font-size: 11px; }
-#chat .bar .pt-tab.on { height: 34px; }
-#chat .bar .pt-tab canvas.di { width: 18px; height: 18px; }
-#chat .pt-key { flex: none; min-width: 0; width: 36px; height: 32px; padding: 0; border-radius: 12px; }
+#chat #chatClose { position: absolute; left: 100%; top: 36%; width: 32px; height: 48px; border-left: 0; border-radius: 0 16px 16px 0; background: var(--night-900); }
+/* people's lines: a tile, who and when, a bubble; yours at the right; what happens stays a plain line */
+#chat:not(.draft) .lines > .msg { display: grid; grid-template-columns: 34px minmax(0, auto) minmax(40px, 1fr); column-gap: 8px; row-gap: 3px; align-items: center; padding: 6px 0; }
+#chat:not(.draft) .msg > span:last-child { display: contents; } #chat:not(.draft) .msg .co { display: none; }
+#chat:not(.draft) .msg > .pt-mood { grid-area: 1 / 1 / 3 / 2; align-self: start; width: 34px; height: 34px; box-sizing: border-box; border: 1.5px solid; border-radius: 11px; background: var(--night-800); box-shadow: none; display: grid; place-items: center; }
+#chat:not(.draft) .msg > .pt-mood::after { content: attr(data-ini); font: 400 15px/1 var(--font-display); }
+#chat:not(.draft) .msg b, #chat:not(.draft) .msg .who { grid-area: 1 / 2; font-size: 12px; color: var(--dot-soft); } #chat:not(.draft) .msg > i { grid-area: 1 / 3; }
+#chat:not(.draft) .msg .tx { grid-area: 2 / 2 / 3 / 4; justify-self: start; padding: 7px 12px; border: 1px solid var(--rim); border-radius: 4px 16px 16px 16px; background: var(--night-800); font-size: 14px; }
+#chat:not(.draft) .lines > .mine { grid-template-columns: minmax(34px, 1fr) auto auto; } #chat:not(.draft) .mine > .pt-mood { display: none; }
+#chat:not(.draft) .mine .tx { grid-area: 2 / 1 / 3 / 4; justify-self: end; margin-left: 34px; border-radius: 16px 4px 16px 16px; border-color: var(--dot-deep, var(--rim-strong)); background: color-mix(in srgb, var(--dot) 30%, var(--night-800)); }
+#chat .pt-key { flex: none; min-width: 0; width: 44px; height: 40px; padding: 0; border-radius: 14px; } #chat.draft .pt-key { width: 36px; height: 32px; }
 #chat .pt-key canvas.di { width: 20px; height: 20px; }
-#chat input { flex: 1; min-width: 0; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
+#chat input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
   color: var(--ink); font: 500 14px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; }
+#chat.draft input { height: 32px; }
 #chat input:focus { outline: none; border-color: var(--dot); }
-#chat .lines { overflow-y: auto; min-height: 60px; padding-left: 4px; text-align: left; touch-action: pan-y; }
+#chat .lines { overflow-y: auto; overscroll-behavior: contain; min-height: 60px; padding: 0 12px; text-align: left; touch-action: pan-y; }
 #chat .lines > div, #chatBar .bl { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 #chat .lines:not([hidden]) { display: flex; flex-direction: column; }
 #chat .lines > div { flex: none; }
 /* a text not sent yet: only the text field, Send and the newest line stay (Phex) */
 #chat.draft .bar, #chat.draft .lines > div:not(:last-child) { display: none; }
 #chat.typing .lines { min-height: 20px; }
-#chat.typing { z-index: 6; }   /* over the rest of the HUD while you type on its side (Phex) */
+#chat.typing { top: auto; --rail: 52px; border: 1.5px solid var(--rim-strong); border-radius: 18px; overflow: hidden; }   /* the strip over the keyboard, on its side (Phex) */
+#chat.typing .bar .pt-tab, #chat.typing .bar .pt-tab.on { height: 40px; } #chat.typing .bar .pt-tab span, #chat.typing .title, #chat.typing #chatClose { display: none; }
 #chat.draft .lines { min-height: 0; overflow: hidden; cursor: pointer; }
 #chat .lines > div:first-child { margin-top: auto; }   /* a few lines sit at the bottom, by the text field */
 #chat .lines i { flex: none; font: 400 10px/1.3 var(--font-display); color: var(--ink-muted); min-width: 30px; }
@@ -302,9 +350,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #chatBar[hidden] { display: none; }
 #chatBar .bl > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
-@media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #chat { max-height: min(40vh, 300px); }
-  @media (max-height: 700px) { #chat { max-height: max(30vh, 180px); } }   /* short phones: lower, still as wide as the shut chat (Phex: "why is the window not as wide as the collapsed one?") */
-  #hud:has(#chat:not([hidden])) #asks { justify-self: start; } }
+@media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } }
 /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
 #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, var(--in-t)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
 /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
@@ -324,7 +370,7 @@ body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
@@ -350,7 +396,6 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 #asks .far:empty { display: none; }
 
 /* while you edit yourself, the camera discs step aside for your discs in their column; ⛶ and ? stay (Phex) */
-body:has(#avatar.edit) #skills { visibility: hidden; }
 
 /* icons in the menu's texts (icons.js ti): a fleet type's row, the guide's name */
 .ti.big { width: 30px; height: 30px; vertical-align: middle; }

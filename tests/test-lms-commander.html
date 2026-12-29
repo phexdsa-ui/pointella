@@ -58,10 +58,9 @@ try {
   check('nothing of it is loaded before the tab is opened', V.stage === null);
   q('#start').hidden = true; await tap(q('#cam-me')); await wait(300);
   const disc = q('#meCommander');
-  check('your frame\'s discs have the commander, with its dot icon', !disc.hidden && await until(() => disc.getBoundingClientRect().width >= 40, 3000) && // (they pop in)
-     disc.dataset.icon === 'outfit');
+  await tap(q('#meWin [data-me="outfit"]')); check('your window has the commander, under Outfit', disc.getBoundingClientRect().height >= 44 && !!disc.querySelector('[data-ic="outfit"]'));
   await tap(disc); await wait(60);
-  check('a tap opens the Hangar on the commander tab, the discs fold', H.isOpen && H.tab === 'commander' && q('#meRing').hidden);
+  check('a tap opens the Hangar on the commander tab, the window closes', H.isOpen && H.tab === 'commander' && q('#meWin').hidden);
   check('eleven names, none chosen for you: the first is shown', qa('#hangar .hg-names button').length === 11 && w.__lms.commander.who === null && V.who === COMMANDERS[0]);
 
   section('dressing');

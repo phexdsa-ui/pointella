@@ -77,9 +77,8 @@ try {
   const bobPid = () => lobby.matches.find((m) => m.seats.has(bob.token))?.seats.get(bob.token).pid;
   check('Bob is in your system', await until(() => bobPid() != null && L.net.sys === lobby.matches.find((m) => m.seats.has(bob.token)).sys, 3000));
 
-  section('the Wing disc on your frame');
-  await tap($('cam-me')); await wait(200);
-  check('your frame\'s ring has the Wing disc', vis($('meWing')) && $('meWing').dataset.icon === 'wing');
+  section('the Wing disc');
+  check('the row of places has the Wing disc', vis($('meWing')) && $('meWing').dataset.icon === 'wing');
   await tap($('meWing'));
   check('a tap: the Wing page, on your team\'s Wings (none yet)', await until(() => L.wingView.isOpen && vis($('wings')), 2000) && L.wingView.tab === 'team' && vis(q('#wings .wg-none')));
   check('no Wing: no tab for yours', q('#wings [data-tab="mine"]').hidden);

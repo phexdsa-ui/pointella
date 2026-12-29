@@ -21,6 +21,8 @@ part with its own files and its own test.
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |
 | Rings | `games/lms/ring.js`, `.lms-ring` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
+| The move ring | `games/lms/aim-ring.js`: round the spot you tapped with fleets picked, and under the see-through station ([rules.md](rules.md#sending)); test `tests/test-lms-move-ring.html` |
+| The Overview | `games/lms/overview.js`, the tab `#ovTab` and its panel `#overview` ([below](#the-overview)); test `tests/test-lms-overview.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
 | What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
@@ -56,11 +58,56 @@ The plan came out of three rounds of mock-ups, close to what Phex's players know
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
 
+## The Overview
+
+A tab as thin as the strip, on the left edge right over what you do, opens a panel with **everything of yours that is running**
+(Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
+Its rose number counts what runs.
+
+- **Groups**: Help asks (the ones on screen), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
+  what it does; the ones at home in one row), Mercs. A group with nothing in it is not there.
+- **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
+  the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
+- The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
+- A tap beside the panel, on the tab or Escape closes it. On the galaxy map, in Watch and over a 3D fight there is no tab (choice).
+
+## Your own window
+
+A tap on your frame opens **one window for all about you** (Phex, on pictures of the game their players know: "thats what my players are
+used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the place of the discs that lined up under the frame.
+`games/lms/own-window.js`, markup `#meWin` in `games/lms.html`; test `tests/test-lms-own-window.html`.
+
+| Tab | What is in it |
+| --- | --- |
+| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), your treasures (Chill) |
+| Ship | the level and how near the next one is; Go inside (Chill) |
+| Outfit | your commander and the ship looks, both in the Hangar |
+| Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
+| Settings | full screen, music, the tester code, the menu |
+
+- The big pages (Hangar, People, Wing) stay full screen pages of their own: a card opens them and the window closes (choice).
+- The game goes on behind it. Enter in the name, the ✕, a tap beside it or Escape closes it and keeps the name typed.
+- Upright only the open tab has its word, the others their icon (as in the mock-up).
+
+## The chat
+
+Shut it is the chat line at the bottom, two lines. A tap opens **a panel from the left edge** (Phex, on pictures of the game their
+players know: "and thats the chat system"; [mock-up](../mocks/lms/hud-chat.jpg), "do it all"). `games/lms/chat.js`, markup `#chat`;
+test `tests/test-lms-chat-panel.html`.
+
+- Its channels stand down the side: **Everyone** (the match, online), **Team**, **Wing**. A rose number says what people wrote in a
+  channel you do not look at; what happens to your team is not counted (choice). Opening the chat clears only the open one.
+- A person's line is a bubble with their name and the time over it and a tile with their first letter in their team's colour; yours stand at the
+  right in blue. What happens stays a plain line.
+- The ✕ tab on its edge, or a touch anywhere else, shuts it. A text not sent yet stays as a small box in the chat line's place.
+- It leaves the fleets and the minimap free on a phone on its side; upright it covers four fifths of the width (choice).
+- Not in it: gifts (Phex: "ignore").
+
 ## The rules the test holds
 
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
-chill, chill with the chat open, chill with your frame open, chill with a long name and big numbers, the
+chill, chill with the chat open, chill with your own window open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
 (the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
 window and the skills sit at the bottom again:
@@ -68,10 +115,9 @@ window and the skills sit at the bottom again:
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
   way, so a disc may sit by a corner of the frame but not on it.
   Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
-  name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
-  foot while your frame is open, and a tester's badge
+  name stays inside, on two lines at most). The allowed overlaps: a tester's badge
   ([testers.md](testers.md)) sits on the frame's top left corner, your ship's level
-  ([inside.md](inside.md)) on its top right one. The open chat, the card of a
+  ([inside.md](inside.md)) on its top right one. The open chat, your own window, the card of a
   spot ([coordinates.md](coordinates.md)) and the planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
   stay on screen.
 - **Everything is on screen.**
@@ -120,8 +166,8 @@ Its list stays at the newest line when the keyboard makes it shorter (Phex: "had
 unless you scrolled up yourself. The test makes the page shorter for this, both ways.
 
 The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
-must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
-bottom left with nothing overlapping.
+must sit above it with the whole chat in the strip, and after the keyboard the panel must be whole again
+with nothing overlapping.
 
 ## Pictures
 
@@ -151,7 +197,7 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
   focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
   as whole like 3x").
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
-- The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
+- The ⚡ pills on flying fleets step aside while the Overview, your own window, a fleet ring, the move ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
 ## Your marks on the map

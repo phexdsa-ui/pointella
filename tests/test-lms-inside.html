@@ -42,13 +42,13 @@ try {
   for (const [w, h] of [[360, 640], [640, 360]]) {
     frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(500);
     const audit = (what) => { const a = L.hudAudit(frame.contentDocument), bad = [...a.overlap, ...a.off, ...a.small]; check(`${w} by ${h}: ${what}, no overlap, all on the screen`, !bad.length, bad.join(', ')); };
-    if (!$('#meRing').hidden) await tap($('#cam-me')); await wait(300); audit('the places with Inside');
+    if (!$('#meWin').hidden) await tap($('#cam-me')); await wait(300); audit('the places with Inside');
     await tap($('#cam-me')); await until(() => $('#meRing').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 3000); audit('your own discs, over the map'); await tap($('#cam-me')); await wait(200);
   }
   frame.style.width = ''; frame.style.height = ''; await wait(500);
   const box = (id) => $(id).getBoundingClientRect(), disc = box('#cam-inside'), home = box('#cam-home');
   check('at the bottom, the first of the places, near Station, with its word (Phex: "it belongs to the the bottom or the left side panel")', disc.width >= 36 && $('#cams').firstElementChild.id === 'cam-inside' && disc.top > win.innerHeight * 0.7 && /Inside/.test($('#cam-inside').textContent), JSON.stringify([home, disc]));
-  check('no tap on your frame first: it is not among your own discs', $('#meRing').hidden && !/Inside/.test($('#meRing').textContent));
+  check('no tap on your frame first: it is not among your own discs', $('#meWin').hidden && !/Inside/.test($('#meRing').textContent));
   check('nothing of the rooms is loaded before the tap', !L.insideDoor.isOpen && !$('#inside'));
   await goIn(); check('a tap opens the rooms over the whole game', L.insideDoor.isOpen && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
   const T = L.g.T; await inside();
