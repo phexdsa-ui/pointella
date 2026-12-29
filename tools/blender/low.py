@@ -30,6 +30,7 @@ def tier(s,n,r0,z0,r1,z1,rot,h=.008,w=1.):                   # one side of a kit
     P,a,L=side(n,0,r0,z0,r1,z1,rot);s.surf(P,[-a,a],[0,L],h,w);return P,a,L
 def moved(s,i,d):                                            # what was added since the i-th patch, shifted
     s.g[i:]=[(p+np.asarray(d,float),w) for p,w in s.g[i:]]
+KEEP={}                                                     # a shapes file can say which faces of a part (by their middle) count for the highlights
 exec(open(SHAPES).read())
 # ---------- the picture: every patch a rectangle, sized by its length and width
 J=[]
@@ -106,6 +107,13 @@ for n in low:
         o=obj[n] if i==0 else obj[n].copy()
         if i: S.collection.objects.link(o)
         o.matrix_world=M;o.hide_render=False;obs[name].name=name+'-full';o.name=name;o.select_set(n in LINES)
+whole={}
+for n,ok in KEEP.items():
+    me=obj[n].data;whole[n]=me;q=[tuple(f.vertices) for f in me.polygons if ok(np.array(f.center))];c=bpy.data.meshes.new(n+'-cut');c.from_pydata([tuple(v.co) for v in me.vertices],[],q)
+    for o in list(S.objects):
+        if o.data==me: o.data=c
 bpy.ops.export_scene.gltf(filepath=OUT.replace('.glb','-lines.glb'),export_format='GLB',use_selection=True,export_materials='NONE',export_texcoords=False)   # the parts whose edges glow in the highlights
-for o in S.objects: o.select_set(o.data.name.endswith('-light'))
+for o in S.objects:
+    if o.data.name.endswith('-cut'): o.data=whole[o.data.name[:-4]]
+    o.select_set(o.data.name.endswith('-light'))
 bpy.ops.export_scene.gltf(filepath=OUT,export_format='GLB',use_selection=True,export_tangents=False)

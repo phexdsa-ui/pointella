@@ -101,7 +101,9 @@ plays it:
 - **The vault wakes**: the core boss (`src/story/vault.js`, `createVault`) is
   a D20 of 20 dot plates round a white core, a gold D12 and a rose D8 turning
   inside, two dashed orbit rings. Once its textured model has come
-  (`src/builds/models/vault/`, [blender.md](blender.md)) it wears that: plates, cage and crystal are solid, the core and the rings stay dots. Its plates swing open as the fleets arrive.
+  (`src/builds/models/vault/`, [blender.md](blender.md)) it wears that: plates, cage and crystal are solid, the core and the rings stay dots.
+  In the seams lights run live (`src/story/vault-lights.js`; Phex: "can the vaults edges be running lights rendered in game? those gold
+  ones with the purple"): gold ones, every third rose, faster when it is open, brighter on a plate that was hit (speeds are choices). Its plates swing open as the fleets arrive.
 - **They turn on it** (2.4 s): every ship climbs to its place round the vault
   (ward nearest, lances beside it, frigates out wide, each team on its own
   side) and turns its nose on it.

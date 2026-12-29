@@ -22,6 +22,7 @@
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
 import * as THREE from 'three';
 import { mirror } from '../src/ships/load-ship.js';
+import { litAt, plateFrames, runVaultLights } from '../src/story/vault-lights.js';
 import { BUILDS, buildFiles } from '../src/builds/builds.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { STRUCT } from '../games/lms/build.js';
@@ -44,6 +45,17 @@ try {
     check(S.paint === false ? 'its glow keeps its own colours in a team' : 'its glowing parts take the team colour', all > 0 && own === (S.paint === false ? all : 0), `${own} of ${all}`);
   }
 
+  // the Vault's running lights
+  { const at = Array.from({ length: 101 }, (_, i) => i / 100), head = (t, e = 0) => at.reduce((a, s) => (litAt(s, t, e).bright > litAt(a, t, e).bright ? s : a), 0), F = plateFrames(), by = new Map();
+    F.forEach((f) => f.edge.forEach((e, k) => by.set(e, [...(by.get(e) ?? []), [f.way[k], f.phase[k]]])));
+    check('the Vault: a light runs along an edge, from one corner to the other', head(0.2) < head(0.5) && head(0.5) < head(0.8), [0.2, 0.5, 0.8].map((t) => head(t)).join());
+    check('…every third one rose, the others gold', [0, 1, 2, 3, 4, 5].map((n) => (litAt(0, n + 0.01, 0).rose ? 'r' : 'g')).join('').match(/^(rgg|grg|ggr)\1$/));
+    check('…thirty edges, each with two plates whose lights run in step and the same way', by.size === 30 && [...by.values()].every((v) => v.length === 2 && v[0][1] === v[1][1] && v[0][0] === -v[1][0]), String(by.size));
+    const m = await loadModel(BUILDS.vault, { ...buildFiles('vault'), model: buildFiles('vault').light }, dotsMaterial()), run = { value: 0 }, L = runVaultLights(m.model.children[0], run), r = new THREE.WebGLRenderer({ preserveDrawingBuffer: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100), gl = r.getContext();
+    r.setPixelRatio(1); r.setSize(200, 200); scene.add(m.model, new THREE.AmbientLight(0xffffff, 1)); cam.position.set(6, 5, 24); cam.lookAt(0, 0, 0);
+    const shot = (t) => { run.value = t; r.render(scene, cam); const b = new Uint8Array(160000); gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; }, other = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; return n; };
+    const a = shot(0.1), b = shot(0.5), c = shot(0.1), moved = other(a, b), all = 40000; r.dispose(); r.forceContextLoss();
+    check('…drawn live on all twenty plates: only the seams change, and the same moment looks the same', L.plates === 20 && L.lamps >= 20 && moved > 60 && moved < all * 0.12 && other(a, c) === 0, `${L.lamps} ${moved}`); }
   { const m = await loadModel(BUILDS.aerie, buildFiles('aerie'), dotsMaterial()); m.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(m.model).expandByScalar(0.05), p = m.dots.geometry.attributes.position, v = new THREE.Vector3(); let out = 0, low = 9, high = -9;
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (!box.containsPoint(v)) out++; low = Math.min(low, v.x); high = Math.max(high, v.x); }
