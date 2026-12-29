@@ -16,7 +16,7 @@ import { createGauges } from './gauges.js';
 export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
-  ['avatar', '#cam-me'], ['badge', '#avBadge'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
+  ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
   ['avatar disc', '#cam-full, #cam-help'],
   ['name field', '#meName'], ['your disc', '#meRing .pt-disc'],   // a tap on your frame: the name turns into a field, your discs under it; badge: testers (docs/lms/testers.md)
   ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
@@ -32,7 +32,7 @@ export const HUD_PARTS = [
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
 ];
-const LAP = new Set(['avatar|name field', 'avatar|badge']);   // the name's field in the frame's foot, the tester badge on its corner
+const LAP = new Set(['avatar|name field', 'avatar|badge']);   // the name's field in the frame's foot, the tester badge and your ship's level on its corners
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
 const OVER = new Set(['open chat', 'planet card', 'place card']);
 const TAP = new Set(['avatar disc', 'your disc', 'name field', 'minimap disc', 'fleet', 'skill', 'camera disc', 'avatar']);

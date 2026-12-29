@@ -42,7 +42,8 @@ window and the skills sit at the bottom again:
   Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
   name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
   foot while your frame is open, and a tester's badge
-  ([testers.md](testers.md)) sits on the frame's top left corner. The open chat, the card of a
+  ([testers.md](testers.md)) sits on the frame's top left corner, your ship's level
+  ([inside.md](inside.md)) on its top right one. The open chat, the card of a
   spot ([coordinates.md](coordinates.md)) and the planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
   stay on screen.
 - **Everything is on screen.**

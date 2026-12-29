@@ -63,6 +63,8 @@ import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
 import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
+import { createInsideDoor } from './inside-door.js';
+import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
 import { fleetState } from './fleet-state.js';
 import { createFightPage } from './fight-page.js';
@@ -156,10 +158,12 @@ function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {})
   g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
   bots = createBots(g);
   if (g.phase === 'setup' || gm === 'chill') wearFleets();
+  if (gm === 'chill') g.P(ME).xp = ship?.own() ?? 0;   // without a server the phone keeps your level
   showGame();
 }
 // everything on the page that belongs to one game, for the game g
 function showGame() {
+  ship.fresh();
   document.body.dataset.mode = g.mode;   // chill hides the score, the clock and the fight skills (lms.html)
   tabsNow(); howFor(g.mode); if ($('cam-galaxy')) $('cam-galaxy').hidden = g.mode !== 'chill';
   // the map's dots on the GPU (gl-dots.js, docs/lms/performance.md); ?gl=0 draws them all on 2D as before
@@ -213,12 +217,12 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', meInside: 'inside', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
   'cam-home': 'Station', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
-  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
+  mePhoto: 'Photo', mePick: 'Picture', meCommander: 'Outfit', meInside: 'Inside', meNoPic: 'Remove', meShare: 'Share', meTester: 'Tester', meWing: 'Wing', meMerc: 'Mercs', mePlayer: 'Player' };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -1343,6 +1347,14 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
+const insideDoor = createInsideDoor();   // your mothership's rooms, from your frame
+// your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
+const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Look Inside, under your frame` : `Ship level ${level}`, 5000) });
+let shipAt = 0;
+function shipShow() {
+  const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
+  const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
+}
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = !TEST || q.has('story');
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
@@ -1777,6 +1789,7 @@ function loop(now) {
     fps?.add('hud', performance.now() - t0); fps?.add('icons', iconTime());
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
+  if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
@@ -1784,7 +1797,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
-  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
+  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
@@ -2116,10 +2129,11 @@ function openProfile() {
   $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
   placeMe();
 }
-function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then a second column
+function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then more columns
   const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), cams = $('cams').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
   const top = Math.max(av.height + 40, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
-  const floor = bar.height ? bar.top - 8 : innerHeight - 8, n = [...ring.children].filter((b) => !b.hidden).length;
+  const card = document.querySelector('.gal-board')?.getBoundingClientRect(), under = card?.height && card.left < av.right && card.top > av.bottom ? card.top : Infinity;   // the galaxy's system card, across a small screen
+  const floor = Math.min(bar.height ? bar.top : innerHeight, under) - 8, n = [...ring.children].filter((b) => !b.hidden).length;
   const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
   ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
 }
@@ -2178,6 +2192,7 @@ $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open(
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
+$('meInside').addEventListener('click', () => { closeProfile(); insideDoor.tell(shipShow()); insideDoor.open(); });
 $('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
@@ -2462,7 +2477,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { peopleView, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

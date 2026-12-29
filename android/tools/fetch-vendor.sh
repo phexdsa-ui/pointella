@@ -27,6 +27,9 @@ cp vendor/tmp/three/package/examples/jsm/utils/BufferGeometryUtils.js "$t/exampl
 mkdir -p "$t/examples/jsm/postprocessing" "$t/examples/jsm/shaders"
 for f in EffectComposer OutputPass RenderPass UnrealBloomPass Pass ShaderPass MaskPass; do cp "vendor/tmp/three/package/examples/jsm/postprocessing/$f.js" "$t/examples/jsm/postprocessing/"; done
 for f in CopyShader OutputShader LuminosityHighPassShader; do cp "vendor/tmp/three/package/examples/jsm/shaders/$f.js" "$t/examples/jsm/shaders/"; done
+# and the thick lines of your mothership's rooms (games/interior-designer.html)
+mkdir -p "$t/examples/jsm/lines"
+for f in LineSegments2 LineSegmentsGeometry LineMaterial; do cp "vendor/tmp/three/package/examples/jsm/lines/$f.js" "$t/examples/jsm/lines/"; done
 cp vendor/tmp/three/package/examples/jsm/libs/meshopt_decoder.module.js "$t/examples/jsm/libs/"
 c="$out/cannon-es@0.20.0/dist"
 mkdir -p "$c"

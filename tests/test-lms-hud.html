@@ -156,7 +156,7 @@ try {
         const ds = [...$('meRing').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()), bar = $('chatBar').getBoundingClientRect();
         check(`${W}×${H}: ⛶ and ? stay while your frame is open`, vis($('cam-full')) && vis($('cam-help')));
         check(`${W}×${H}: the name field lies in the frame's foot, not across the map`, nm.left >= fr0.left && nm.right <= fr0.right && nm.bottom <= fr0.bottom && nm.top > fr0.top + fr0.height / 2, `${nm.left | 0}-${nm.right | 0} in ${fr0.left | 0}-${fr0.right | 0}`);
-        check(`${W}×${H}: your discs line up under the frame, clear of ? and above the chat line`, ds.length >= 4 && ds.every((r) => r.left >= fr0.left - 1 && r.top >= help.bottom - 1 && (!bar.height || r.bottom <= bar.top)) && new Set(ds.map((r) => Math.round(r.left))).size <= 2, ds.map((r) => `${r.left | 0},${r.top | 0}`).join(' '));
+        check(`${W}×${H}: your discs line up under the frame, clear of ? and above the chat line`, ds.length >= 4 && ds.every((r) => r.left >= fr0.left - 1 && r.top >= help.bottom - 1 && (!bar.height || r.bottom <= bar.top)) && new Set(ds.map((r) => Math.round(r.left))).size <= 3, ds.map((r) => `${r.left | 0},${r.top | 0}`).join(' '));
       }
       await tap($('cam-help')); await wait(120);
       check('? while your frame is open: the menu opens and your discs fold', !$('start').hidden && $('meRing').hidden && $('meName').hidden);

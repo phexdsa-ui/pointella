@@ -20,6 +20,7 @@ import { selfTest as affectedTest } from './affected.mjs';
 import { selfTest as sharesTest } from './shares.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
+import { RIGGED, SMALL } from '../src/chars/cast/rigged.js';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
@@ -143,6 +144,7 @@ export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor
   const hit = (f) => globs.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*') + '$').test(f));
   const dirs = (vendor.match(/for d in ([^;]+);/) || [, ''])[1].trim().split(/\s+/);
   for (const m of vendor.matchAll(/cp [^\n]*examples\/jsm\/(\w+)\/[\w.-]+\.js /g)) dirs.push(m[1]);   // single addon files copied by name (the glTF loader)
+  for (const m of vendor.matchAll(/for f in [^\n]*examples\/jsm\/(\w+)\/\$f\.js"/g)) dirs.push(m[1]);   // a few files of one folder
   return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in ${gradlePath}`),
     ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
 }
@@ -245,6 +247,11 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
+  const inside = diceApkMissing({ read: rd, start: 'games/interior-designer.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  const lmsGlobs = [...(rd('android/lms/build.gradle.kts') || '').replace(/\/\/ .*$/gm, '').matchAll(/include\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => globRe(x[1])));
+  const crewFiles = SMALL.flatMap((id) => [`${id}-small.glb`, RIGGED[id].rigged, RIGGED[id].lines, 'views/face.json'].map((f) => `src/chars/cast/models/${id}/${f}`)), noCrew = crewFiles.filter((f) => !lmsGlobs.some((r) => r.test(f)));
+  check('... with the crew aboard, their small models downloaded once, when the rooms are first opened', !noCrew.length && BUNDLES.lms.some((b) => b.each && SMALL.every((id) => b.files.some((g) => globRe(g).test(`src/chars/cast/models/${id}/${id}-small.glb`)))), noCrew.join('\n'));
+  check('and every file of your mothership\'s rooms, which your frame opens', !inside.length, inside.join('\n'));
   const simGradle = rd('android/sim/build.gradle.kts') || '', simApp = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: simGradle, gradlePath: 'android/sim/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the battle simulator\'s own app carries every file its page loads', !simApp.length, simApp.join('\n'));
   check('... and writes its build into version.js before its pages become a set, for the fps details', simGradle.indexOf('"version.js").writeText') > 0 && simGradle.indexOf('"version.js").writeText') < simGradle.indexOf('listOf("web-set.mjs"'));

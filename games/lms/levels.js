@@ -1,0 +1,42 @@
+// Last Man Standing: your ship's level in Chill, 1 to 15 (docs/lms/inside.md). Phex: "a slow paced upgrade plan taking a week to
+// level 15", and on 2026-12-28 "Earn them, levels first". No drawing, no page: the rules count (rules.js `ev`), so every phone and
+// the server have the same number, and it goes with you like your bank (travel.js carryOf). Never lost.
+//
+//   xpOf(e)          who earns what by an event of the game: [[pid, points]]
+//   levelAt(xp)      1 to MAX_LEVEL
+//   levelNews(xp)    { level, xp, from, next, k }   next: the points of the level after (null at the top), k: 0..1 of the way there
+//   NEED[n]          the points level n needs
+import { STRUCT, LEVEL } from './build.js';
+
+export const MAX_LEVEL = 15, XP_MAX = 1e7;
+// A busy hour brings about 1,000 points (tests/test-lms-ship-level.html plays one), so 10,500 is a week of one to two hours a day (choice)
+export const NEED = Object.freeze([0, 0, 60, 220, 500, 900, 1400, 2000, 2700, 3500, 4400, 5400, 6500, 7700, 9000, 10500]);
+// what brings points (all choices): only what you do yourself, so a drone at work or a ship left alone brings none
+export const XP = Object.freeze({
+  unload: Object.freeze({ ore: 0.1, energy: 0.06, ice: 0.12, gas: 0.15, crystal: 0.4, antimatter: 0.8 }),   // a unit brought home
+  cost: 0.2,         // built or raised: this much of what it cost
+  repaired: 150,     // an ancient ruin
+  monster: 120, warden: 400, pirate: 5,
+  kill: 1, mothership: 60,   // the battle zones and the core: a ship, a mothership
+  found: 60,         // a system your team did not know (the server says it: g.earn)
+});
+
+const whole = (cost) => Object.values(cost ?? {}).reduce((a, n) => a + n, 0);
+export function xpOf(e) {
+  switch (e.type) {
+    case 'unload': return [[e.pid, Math.round(e.n * (XP.unload[e.kind] ?? 0))]];
+    case 'built': return [[e.pid, Math.round(whole(STRUCT[e.kind]?.cost) * XP.cost)]];
+    case 'upgraded': return [[e.pid, Math.round(whole(STRUCT[e.kind]?.cost) * LEVEL.cost[e.lv - 1] * XP.cost)]];
+    case 'repaired': return [[e.pid, XP.repaired]];
+    case 'monsterDown': return (e.who ?? []).map((pid) => [pid, e.warden ? XP.warden : XP.monster]);   // everyone who fought it
+    case 'pirateDown': return [[e.pid, XP.pirate]];
+    case 'kill': return [[e.pid, Math.round(e.ships * XP.kill)]];
+    case 'msDown': return [[e.by, XP.mothership]];
+    default: return [];
+  }
+}
+export function levelAt(xp) { let n = 1; while (n < MAX_LEVEL && xp >= NEED[n + 1]) n++; return n; }
+export function levelNews(xp = 0) {
+  const level = levelAt(xp), from = NEED[level], next = level < MAX_LEVEL ? NEED[level + 1] : null;
+  return { level, xp, from, next, k: next === null ? 1 : (xp - from) / (next - from) };
+}

@@ -25,7 +25,7 @@
 <div class="vw" id="page">
   <div class="vw-stage" id="stage">
     <canvas id="view"></canvas><canvas id="marks"></canvas>
-    <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
+    <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button><button class="pt-disc" id="leave" data-ic="close" title="Back to the game" aria-label="Back to the game" hidden></button></div>
     <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
     <div id="tags" role="group" aria-label="Rooms"></div>
     <div id="ways" role="group" aria-label="From room to room" hidden><button type="button" data-way-to="left"></button><button type="button" id="whole" data-way-to="out"></button><button type="button" data-way-to="right"></button></div>
@@ -49,6 +49,7 @@
 <script type="module">
 // The Interior designer (docs/interior-designer.md). ?from=<an interior's id>&room=<a room, or ship>&tab=build|add|plan|paint|level|check|menu&level=1..15;
 // tests read window.__interior. A changed interior is kept on this device under the one it came from until Reset.
+// ?in=lms: your own mothership, over the running game (games/lms/inside-door.js): kept apart from the designer's, &level, &xp and &next are your ship's (Levels only shows what the others bring), ✕ sends { inside: 'leave' }.
 import * as THREE from 'three';
 import { KINDS, PARTS } from '../src/station/parts.js';
 import { AREAS, HALL, LEVELS, LIMITS, RIM, ROOMS, roomOpen, captainsAt, checkInterior, findPlace, layer, open as isOpen, settle, tidyInterior } from '../src/station/rooms.js';
@@ -70,8 +71,9 @@ import { toolApp } from './game-app.js';
 import { cardLine, createColours, createLift, createPictures, createTools, disc as makeDisc, tile as makeTile } from '../ui/workshop.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x)), IDS = Object.keys(ROOMS);
-const KEEP = 'pointella.interior-designer', TABS = ['build', 'add', 'plan', 'paint', 'level', 'check', 'menu'], still = matchMedia('(prefers-reduced-motion: reduce)').matches, START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
-const state = window.__interior = { id: null, file: null, it: null, room: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: null, kind: 'seat', ring: null, area: 'floor', level: Math.max(1, Math.min(LEVELS, Math.round(+q.get('level')) || LEVELS)), finds: [], ready: false, error: null, frames: 0, saved: null };
+const IN = q.get('in') === 'lms', KEEP = IN ? 'lms.inside' : 'pointella.interior-designer', WHICH = 'lms.inside.from', TABS = ['build', 'add', 'plan', 'paint', 'level', 'check', 'menu'], still = matchMedia('(prefers-reduced-motion: reduce)').matches, START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
+const clampLevel = (n) => Math.max(1, Math.min(LEVELS, Math.round(+n) || LEVELS)); let own = IN ? { level: clampLevel(q.get('level')), xp: +q.get('xp') || 0, next: +q.get('next') || 0 } : null; // in the game: your ship's own level
+const state = window.__interior = { id: null, file: null, it: null, room: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: null, kind: 'seat', ring: null, area: 'floor', level: clampLevel(q.get('level')), finds: [], ready: false, error: null, frames: 0, saved: null };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 6 }), css = getComputedStyle(document.documentElement);
 
 // ---- the picture
@@ -84,11 +86,12 @@ lightStation(scene); scene.background = new THREE.Color('#010207'); const signs 
 const undos = [], kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const items = (room = state.room) => state.it.rooms[room].items, item = () => items()[state.sel];
 const remember = (was = state.it) => { undos.push({ id: state.id, room: state.room, it: copyOf(was) }); if (undos.length > 60) undos.shift(); };
-const asFile = () => wrap('interior', state.it, { base: state.file?.base ?? { from: state.id } }, state.file ?? { id: state.id, title: INTERIORS[state.id].title });
+const asFile = () => wrap('interior', state.it, { base: state.file?.base ?? { from: state.id } }, state.file ?? (IN ? { id: 'mothership', title: 'Your mothership' } : { id: state.id, title: INTERIORS[state.id].title }));
 function keep() { try { const all = kept(); if (same(state.it, START[state.id]) && !state.opened) delete all[state.id]; else all[state.id] = asFile(); if (Object.keys(all).length) localStorage.setItem(KEEP, JSON.stringify(all)); else localStorage.removeItem(KEEP); } catch { /* no storage: the page still works */ } }
 function setIt(it, { sel = state.sel, live = false } = {}) { state.it = tidyInterior(it); state.sel = sel; station?.set(state.it); look(); if (!live) { keep(); showAll(); } }
 function setItems(list, opts) { setIt({ ...state.it, rooms: { ...state.it.rooms, [state.room]: { ...state.it.rooms[state.room], items: list } } }, opts); }
 function change(n, live) { const list = items().slice(); list[state.sel] = { ...list[state.sel], ...n, by: 'person' }; for (const k in n) if (n[k] === undefined) delete list[state.sel][k]; setItems(list, { live }); }
+const lived = () => { try { return localStorage.getItem(WHICH); } catch { return null; } }; // in the game: the interior you live in
 function look() { state.finds = checkInterior(state.it); if (station) station.wrong = new Set(state.finds.filter((f) => f.how === 'wrong').map((f) => `${f.at.room} ${f.at.i}`)); }
 
 // ---- where the eye is: each room from the corridor's side, the whole ship from above
@@ -211,10 +214,10 @@ function showLevel() {
   if (!state.it) return; const all = IDS.flatMap((id) => state.it.rooms[id].items.map((it) => ({ id, part: it.part, from: Math.max(it.level ?? 1, ROOMS[id].opens) }))), gifts = {}; // a picture where a room opens or a captain comes
   if (state.ready) { for (const id of IDS) if (ROOMS[id].opens > 1) { const first = all.find((x) => x.id === id); if (first) gifts[ROOMS[id].opens] = [first.part]; } for (const x of all) if (PARTS[x.part].seat && x.from > 1) gifts[x.from] ??= [x.part]; } track.set(state.level, gifts);
   const now = {}, L = state.level; if (L > 1) for (const x of all) if (x.from === L && ROOMS[x.id].opens !== L) now[short(x.part)] = (now[short(x.part)] ?? 0) + 1; const c = captainsAt(state.it, L).length, news = [...IDS.filter((id) => L > 1 && ROOMS[id].opens === L).map((id) => `the ${ROOMS[id].title.toLowerCase()} opens`), ...(UPGRADES[L] ? [UPGRADES[L].words] : []), ...Object.entries(now).map(([n, k]) => (k > 1 ? `${k} × ${n}` : n))];
-  $('opens').textContent = `${c} ${c === 1 ? 'captain' : 'captains'}. ${news.length ? `New: ${news.join(', ')}.` : 'The bridge and the hangar are open.'}`; }
+  $('opens').textContent = `${c} ${c === 1 ? 'captain' : 'captains'}. ${news.length ? `New: ${news.join(', ')}.` : 'The bridge and the hangar are open.'}${own ? L === own.level ? own.next ? ` ${own.next - own.xp} points to level ${L + 1}: play Chill.` : '' : ` You are at level ${own.level}.` : ''}`; }
 
 // ---- Check: what is wrong, and where
-function showFinds() { $('finds').replaceChildren(...(state.finds.length ? state.finds.map((f) => { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), em = document.createElement('em'); b.type = 'button'; b.className = f.how; em.textContent = `${ROOMS[f.at.room].title}: `; s.append(em, f.what); b.append(i, s); b.onclick = () => { if (closed(f.at.room)) { state.level = ROOMS[f.at.room].opens; showLevel(); } goTo(f.at.room); setTab('build'); if (f.at.i !== null) hold(f.at.i); }; return b; }) : [Object.assign(document.createElement('p'), { textContent: 'All is well: nothing stands in anything else, and people can walk to everything.' })])); }
+function showFinds() { $('finds').replaceChildren(...(state.finds.length ? state.finds.map((f) => { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), em = document.createElement('em'); b.type = 'button'; b.className = f.how; em.textContent = `${ROOMS[f.at.room].title}: `; s.append(em, f.what); b.append(i, s); b.onclick = () => { if (own && closed(f.at.room)) return enter(f.at.room); if (closed(f.at.room)) { state.level = ROOMS[f.at.room].opens; showLevel(); } goTo(f.at.room); setTab('build'); if (f.at.i !== null) hold(f.at.i); }; return b; }) : [Object.assign(document.createElement('p'), { textContent: 'All is well: nothing stands in anything else, and people can walk to everything.' })])); }
 
 // ---- the dock
 function tip(text = null, bad = false) {
@@ -237,19 +240,22 @@ function showKeys() {
 function showAll() { showKeys(); showShelf(); showAreas(); if (state.tab === 'paint') colours.show(); showLevel(); if (state.tab === 'check') showFinds(); showRing(); if (state.tab === 'menu' && state.ready) showStarts(); }
 const showStarts = () => { for (const b of $('starts').children) { const id = b.dataset.start; picture(b.firstChild, id, `${id} ${JSON.stringify(id === state.id ? state.it : kept()[id] ?? 0)}`); lit(b, id === state.id); } };
 function setTab(id, area = null) {
+  if (own && state.tab === 'level' && id !== 'level' && state.level !== own.level) { state.level = own.level; if (state.room && closed(state.room)) goTo(null); } // Levels only looks ahead
   if (!state.room && ['add', 'plan'].includes(id)) id = 'build'; if (state.tab === 'plan' && id !== 'plan') closePlan(); if (id === 'plan' && (state.tab !== 'plan' || !before)) openPlan(); state.tab = id; const sheet = !['build', 'plan'].includes(id); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', id === 'plan'); $('page').classList.toggle('levels', id === 'level'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== id;
   if (id === 'paint') { state.area = area ?? (state.area === 'thing' ? 'floor' : state.area); colours.forget(); } else if (id !== 'build') { far(); state.ring = null; } const home = id === 'build'; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); makeIcon($('menu'), home ? 'menu' : 'back'); $('deck').hidden = id === 'plan'; $('tags').hidden = !!state.room || sheet; if (home && state.sel !== null && !state.ring) { state.ring = 'tools'; $('ring').classList.add('plain'); } station?.hold(state.ring && state.sel !== null ? { room: state.room, i: state.sel } : null); showAll(); tip();
 }
 $('menu').onclick = () => setTab(state.tab === 'build' ? 'menu' : 'build');
+if (IN) addEventListener('message', (e) => { if (e.source === parent && e.data?.inside === 'level') { const rose = e.data.level > own.level; own = { level: clampLevel(e.data.level), xp: +e.data.xp || 0, next: +e.data.next || 0 }; if (state.tab !== 'level') state.level = own.level; if (state.ready) showAll(); if (rose) tip(`Your ship is level ${own.level} now`); } }); // it rose while you were in here
+if (IN) { $('leave').hidden = false; $('leave').onclick = () => parent.postMessage({ inside: 'leave' }, location.origin); }
 $('undo').onclick = () => { const u = undos.pop(); if (!u) return; far(); if (u.id !== state.id) show(u.id); if (u.room !== state.room) goTo(u.room); state.ring = null; station.hold(null); setIt(u.it, { sel: null }); tip('One step back'); };
 const text = () => write(asFile());
-function take(t) { const r = openFile(t, 'interior'), it = r.error ? null : tidyInterior(r.content); if (!it) return tip(r.error ?? 'There is nothing in this file', true); remember(); const { interior, ...head } = r.file; const from = Object.hasOwn(INTERIORS, head.base?.from ?? '') ? head.base.from : state.id; if (from !== state.id) { state.id = from; } state.file = { ...head, interior: null }; state.opened = true; state.ring = null; setIt(it, { sel: null }); goTo(null); setTab('build'); tip(`${head.title} is open`); }
+function take(t) { const r = openFile(t, 'interior'), it = r.error ? null : tidyInterior(r.content); if (!it) return tip(r.error ?? 'There is nothing in this file', true); remember(); const { interior, ...head } = r.file; const from = Object.hasOwn(INTERIORS, head.base?.from ?? '') ? head.base.from : state.id; if (from !== state.id) { state.id = from; if (IN) try { localStorage.setItem(WHICH, from); } catch { /* no storage */ } } state.file = { ...head, interior: null }; state.opened = true; state.ring = null; setIt(it, { sel: null }); goTo(null); setTab('build'); tip(`${head.title} is open`); }
 { const files = [['save', 'Save', 'save', () => { state.saved = text(); const a = document.createElement('a'), url = URL.createObjectURL(new Blob([state.saved], { type: 'application/json' })); a.href = url; a.download = `${asFile().id}-interior.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); tip('Saved as a file'); }], ['open', 'Open', 'store', () => $('file').click()],
-  ['copy', 'Copy', 'copy', async () => { try { await navigator.clipboard.writeText(text()); tip('Copied: paste it anywhere'); } catch { tip('This browser does not let me copy. Use Save', true); } }], ['reset', 'Reset', 'reset', () => { remember(); state.file = null; state.opened = false; state.ring = null; setIt(copyOf(START[state.id]), { sel: null }); tip('As it was at the start. Undo brings yours back'); }]]; $('files').append(...files.map((f) => disc(...f))); }
+  ['copy', 'Copy', 'copy', async () => { try { await navigator.clipboard.writeText(text()); tip('Copied: paste it anywhere'); } catch { tip('This browser does not let me copy. Use Save', true); } }], ['reset', 'Reset', 'reset', () => { remember(); state.file = null; state.opened = false; state.ring = null; setIt(copyOf(START[state.id]), { sel: null }); tip('As it was at the start. Undo brings yours back'); }]]; if (IN && window.Android) files.shift(); /* the game's app has no downloads: Copy does it */ $('files').append(...files.map((f) => disc(...f))); }
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) take(await f.text()); };
 for (const [id, T] of Object.entries(INTERIORS)) { const b = tile('tile', T.title, { start: id }, () => { if (!state.ready) return; show(id); setTab('build'); }); $('starts').append(b); }
 for (const [id, R] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.room = id; b.textContent = R.title; b.onclick = () => { if (state.ready) enter(id); }; $('tags').append(b); }
-function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(state.it); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
+function show(id) { const k = kept()[id], r = k && openFile(k, 'interior'), it = r && !r.error && tidyInterior(r.content); state.id = id; if (IN) try { localStorage.setItem(WHICH, id); } catch { /* no storage: it starts at Home */ } state.file = it ? { ...r.file, interior: null } : null; state.opened = false; state.sel = null; state.ring = null; state.it = it || copyOf(START[id]); station?.set(state.it); station?.hold(null); look(); planIs = ''; showAll(); tip(); }
 import { dotIcon } from '../games/lms/icons.js'; const makeIcon = (b, icon) => { if (b.dataset.shows === icon) return; b.dataset.shows = icon; b.querySelector('canvas')?.remove(); dotIcon(b, icon); };
 
 // ---- the deck plan: the ship as a small map
@@ -296,7 +302,7 @@ engine.start();
 (async function start() {
   try {
     await step(0.2, 'Building the rooms…'); station = state.station = createStation({ scene, around: mirrored(), still, mirror: mirror.uniforms, warm: glow.warm }); station.scale(engine.height * engine.pixels / (2 * HALF), engine.pixels);
-    await step(0.7, 'Moving in…'); show(Object.hasOwn(INTERIORS, q.get('from')) ? q.get('from') : 'home'); const first = q.get('room') ?? location.hash.slice(1), tab = state.tab; goTo(Object.hasOwn(ROOMS, first) ? first : null, { at_once: true });
+    await step(0.7, 'Moving in…'); show([q.get('from'), IN && lived()].find((id) => id && Object.hasOwn(INTERIORS, id)) ?? 'home'); const first = q.get('room') ?? location.hash.slice(1), tab = state.tab; goTo(Object.hasOwn(ROOMS, first) && !(own && closed(first)) ? first : null, { at_once: true });
     await step(1, 'Ready'); station.update(0, 0); await glow.warm([scene]); state.ready = true; setTab(tab); tip(); draw(performance.now()); $('load').hidden = true; /* the first picture takes longest: it is drawn before the loading row goes */ if (q.get('crew') !== '0') station.people.load(); // crew=0: nobody aboard (tests of the layout)
   } catch (e) { state.error = String(e?.message ?? e); $('msg').textContent = `Could not build the station: ${state.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 })();

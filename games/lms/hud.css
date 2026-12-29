@@ -217,6 +217,11 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 /* the tester badge (docs/lms/testers.md) on the frame's top left corner */
 #avBadge { position: absolute; left: -7px; top: -7px; width: 28px; height: 28px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; }
 #avBadge[hidden] { display: none; }
+/* your ship's level on the top right corner (ship-level.js): the number in a ring of dots, lit as far as the next level is near */
+#avLevel { position: absolute; right: -9px; top: -7px; width: 34px; height: 34px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; display: grid; place-items: center; font-style: normal; }
+#avLevel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#avLevel b { position: relative; font: 400 13px/1 var(--font-display); color: var(--ink); }
+#avLevel[hidden] { display: none; }
 #chat .ti.tester, #roomTeams .ti.tester { width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin-right: 2px; }
 /* your name on the frame's foot, inside it (Phex: the pill across the foot "looks dumb"): a dark fade over the
    picture, the name in the middle; a long one gets smaller, then two lines (fitName in ui.js), cut with … only past that */

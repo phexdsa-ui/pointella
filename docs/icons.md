@@ -72,6 +72,7 @@ nothing in the game uses the new drawings yet.
 | `grid` | Map grid | peri, soft, amber | the galaxy map's sectors and borders, in the game and the Galaxy designer |  |
 | `me` | You | dot, ink, team | camera to your mothership |  |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
+| `inside` | Inside | peri, sky, amber, ink | your mothership's rooms ([lms/inside.md](lms/inside.md)) |  |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |

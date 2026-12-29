@@ -2,6 +2,7 @@
 // awake system, jump into the next one, sleep with a record, sealed copies of the galaxy on phones.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { XP } from '../../games/lms/levels.js';
 import { createGame } from '../../games/lms/rules.js';
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { createReplica, cleanArgs, VERSION } from '../../games/lms/sync.js';
@@ -137,6 +138,22 @@ test('back after a break: the system you were in, your bank kept; a woken system
   assert.equal(w.g.structs.length, 1, 'the solar array is still there');
   assert.ok(w.g.structs[0].built);
   assert.equal(Math.floor(w.g.P(again.pid).ore), oreLeft, 'your ore kept');
+});
+
+test('your ship\'s level: a found system brings points, they go with you from system to system and are kept while you are away', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby);
+  run(lobby, 1);
+  const xp = () => lobby.matches.find((m) => m.sys === ann.sys).g.P(ann.pid).xp, first = xp();
+  ann.say({ t: 'cmd', name: 'earn', args: [ann.pid, 'found'] }); run(lobby, 0.5);
+  assert.equal(xp(), first, 'a phone can not give itself points');
+  ann.say({ t: 'cmd', name: 'jump', args: [200] }); run(lobby, 1);
+  assert.equal(ann.sys, 200); assert.equal(xp(), first + XP.found, 'found: points');
+  ann.catchUp(); assert.equal(ann.g.P(ann.pid).xp, first + XP.found, 'her phone counts the same');
+  ann.close(); run(lobby, CHILL_DROP_S + EMPTY_S + 2);
+  assert.equal(lobby.galaxy.people.get(ann.token).carry.xp, first + XP.found, 'kept while she is away');
+  const again = phone(lobby, { token: ann.token }); run(lobby, 1);
+  assert.equal(lobby.matches[0].g.P(again.pid).xp, first + XP.found, 'and there when she is back');
 });
 
 test('awake systems are capped: a jump into one more is refused, nothing lost', () => {
