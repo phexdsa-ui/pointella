@@ -27,6 +27,7 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 - A pair of pads is set together: the right one is the mirror of the left.
 - While a thing in the hand is dragged it is shown as it is held; let go, wrist and arm turn it clear of the body again.
 - Undo takes back a setting, and putting on or taking off. What is set stays on the device until it is in the file.
+- It also works in the studio, with the studio's tools: [studio.md](studio.md#a-character-in-it).
 - **Save** or **Copy** gives a file for this character, the studio's ([studio.md](studio.md)): `pointella-character`, with `who` in `base`, and what
   they wear, the colours and how each piece sits under `character`. **Open** brings one back, for whichever character it is; Undo takes it
   off again. When others were changed too, the line at the bottom names them: each has a file of their own.

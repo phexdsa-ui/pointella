@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: studio, a character, test</title>
+<!-- A character in the Pointella studio (games/studio.html?piece=character, games/studio/character.js, docs/studio.md): the same nine tools on what they wear. The frame itself: tests/test-studio.html; the tool on its own: tests/test-designer.html. -->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; }
+  #stage { position: fixed; top: 0; right: 0; width: 1200px; height: 800px; border: 0; transform-origin: 100% 0; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="The studio"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { readCharacter } from '../src/chars/gear/character-file.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage'); for (const k of Object.keys(localStorage)) if (/^pointella(\.studio|\.designer|-outfits)/.test(k)) localStorage.removeItem(k);
+const W = () => frame.contentWindow, d = () => frame.contentDocument, S = () => W().__studio, T = () => S().tool, $ = (id) => d().getElementById(id), U = () => $('frame').contentWindow, X = () => U().__designer, key = (box, id) => d().querySelector(`#${box} [data-key="${id}"]`), view = () => $('frame').contentDocument.getElementById('view');
+const size = (w, h) => { frame.style.width = `${w}px`; frame.style.height = `${h}px`; frame.style.transform = `scale(${Math.min(1, innerWidth / w)})`; };
+const frames = (n = 2) => new Promise((ok) => { const f = () => (n-- ? U().requestAnimationFrame(f) : ok()); f(); }), still = async () => { await until(() => T().ready && !T().busy, 60000); await wait(100); await frames(); await wait(60); };
+const open = async (more = '&who=mechanic&gear=blade,jet,steel') => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/studio.html?piece=character&px=0.6${more}`; const ok = await until(() => S()?.tool && X()?.ready, 120000); W().document.documentElement.requestFullscreen = () => Promise.reject(new Error('no')); await still(); return !!ok; };
+const use = async (id) => { await tap(key('tools', id)); await still(); }, undo = async () => { await tap(key('file', 'undo')); await still(); }, go = async (id) => { T().go(id); await still(); }, opt = async (id) => { await tap(key('opts', id)); await still(); };
+const pull = async (a, b) => { await drag(view(), a, b, { win: U() }); await still(); }, field = (w) => d().querySelector(`#props [aria-label="${w}"]`), fill = async (w, v) => { const i = field(w); i.focus(); i.value = v; if (i.tagName !== 'SELECT') i.dispatchEvent(new (W().Event)('input', { bubbles: true })); i.dispatchEvent(new (W().Event)('change', { bubbles: true })); i.blur(); await still(); };
+const choose = async (id, v) => { const i = key('opts', id); i.value = v; i.onchange(); await still(); }, fit = (id) => X().fits.mechanic?.[id] ?? {}, worn = () => X().outfit.outfit.gear.join(), now = () => JSON.stringify([X().outfit.outfit, X().fits.mechanic ?? {}]), where = (id) => { const m = X().midOf(id); return m.reduce((a, b) => (b.far < a.far ? b : a)); }, said = () => $('said').textContent;
+
+try {
+  size(1200, 800);
+  section('a character in the studio');
+  check('it opens, its own keys away', await open() && ['head', 'bar', 'ring', 'sheet', 'tip'].every((id) => !$('frame').contentDocument.getElementById(id).getClientRects().length));
+  const plain = now(); check('the world: who it is, and each piece worn', !!key('tree', 'who') && ['blade', 'jet', 'steel'].every((id) => key('tree', `gear ${id}`)) && $('name').textContent.startsWith('Nova'));
+  await tap(key('tree', 'gear steel')); await still(); check('a piece tapped there is in hand, with its values', T().held() === 'steel' && field('Piece').value === 'steel' && field('Size').value === '100');
+  { T().let(); T().view('front'); await wait(900); const s = where('steel'); await pull(s, s); check('and tapped in the picture', T().held() === 'steel' && key('tree', 'gear steel').classList.contains('on'), String(T().held())); }
+
+  section('one way to edit');
+  { await use('pick'); const s = where('steel'), yaw = X().orbit.yaw; await pull(s, { x: s.x + 50, y: s.y }); check('Pick: a drag turns the picture, not the piece', now() === plain && X().orbit.yaw !== yaw); T().view('front'); await wait(900); }
+  { await use('move'); const s = where('steel'); await pull(s, { x: s.x, y: s.y - 30 }); check('Move: a drag carries it', fit('steel').move?.[1] > 0.05 && +field('Off by, up').value > 0, JSON.stringify(fit('steel'))); await undo(); check('one step back', now() === plain); }
+  { await use('turn'); const s = where('steel'); await pull(s, { x: s.x + 50, y: s.y + 20 }); check('Turn', fit('steel').turn?.some((x) => Math.abs(x) > 3), JSON.stringify(fit('steel'))); await undo(); }
+  { await use('size'); const s = where('steel'); await pull(s, { x: s.x, y: s.y - 50 }); check('Size: a drag up makes it larger', fit('steel').size > 1.1 && +field('Size').value > 110, JSON.stringify(fit('steel'))); await undo(); check('Undo', now() === plain); }
+  { await fill('Size', '900'); check('values are put right where they can\'t be', fit('steel').size === 2.2 && field('Size').value === '220'); await fill('Off by, up', '18'); await fill('Turn, lean', '30'); check('centimetres and degrees', fit('steel').move[1] === 1 && fit('steel').turn[2] === 30, JSON.stringify(fit('steel'))); await opt('reset'); check('As in the file puts it back', now() === plain); while (T().steps) await undo(); }
+  { T().let(); await still(); check('nothing in hand: the person\'s own values', !!field('Suit') && key('tools', 'remove').disabled && key('tools', 'double').disabled); await fill('Suit', 'moss'); await fill('Glow', 'rose'); await fill('Arms off, left', '12'); check('suit, glow and arms', X().outfit.outfit.scheme === 'moss' && X().outfit.outfit.glow === 'rose' && X().fits.mechanic.arms.join() === '12,0', now()); while (T().steps) await undo(); check('all taken back', now() === plain); }
+  { await use('paint'); T().brush = 'scheme ember'; T().view('whole'); await wait(900); const s = where('steel'); await pull(s, s); check('Paint: a tap colours the suit', X().outfit.outfit.scheme === 'ember', said()); T().brush = 'glow mint'; await pull(s, s); check('or its lights', X().outfit.outfit.glow === 'mint' && X().outfit.outfit.scheme === 'ember'); await undo(); await undo(); await use('pick'); check('and back', now() === plain); }
+  { $('story').focus(); $('story').value = 'She mends what others leave'; $('story').dispatchEvent(new (W().Event)('change')); $('story').blur(); await still(); check('the story is in the file', JSON.parse(T().text()).story === 'She mends what others leave' && readCharacter(T().text()).file.story === 'She mends what others leave'); await undo(); check('and can be taken back', T().story === ''); }
+
+  section('add and remove');
+  { T().let(); await use('add'); await tap(key('kinds', 'head')); await still(); await tap(key('kit', 'crown')); await until(() => worn().includes('crown'), 30000); await still(); check('a piece from the shelf is on and in hand', T().held() === 'crown' && !!key('tree', 'gear crown')); await tap(key('kit', 'santa')); await until(() => worn().includes('santa'), 30000); await still(); check('one piece in a place: the other comes off', !worn().includes('crown') && T().held() === 'santa', worn()); await use('remove'); check('Remove', !worn().includes('santa') && worn() === 'blade,jet,steel' && !T().held(), worn()); while (T().steps) await undo(); check('every step taken back', now() === plain, now()); }
+  { const b = key('kit', 'crown'), k = b.getBoundingClientRect(), r = $('frame').getBoundingClientRect(), M = (type, x, y) => b.dispatchEvent(new (W().PointerEvent)(type, { pointerId: 5, pointerType: 'mouse', bubbles: true, cancelable: true, clientX: x, clientY: y })); M('pointerdown', k.x + 40, k.y + 40); M('pointermove', k.x + 60, k.y + 20); M('pointermove', r.x + r.width / 2, r.y + r.height / 2); M('pointerup', r.x + r.width / 2, r.y + r.height / 2); await until(() => worn().includes('crown'), 30000); await still(); check('or is dragged onto the body', T().held() === 'crown', worn()); await undo(); await use('add'); }
+  { await go('gear steel'); await fill('Piece', 'scale'); await until(() => worn().includes('scale'), 30000); await still(); check('another piece in its place, from the list', T().held() === 'scale' && !worn().includes('steel'), worn()); while (T().steps) await undo(); check('and back', now() === plain); }
+
+  section('poses, moves and the check');
+  { await choose('pose', 'guard'); check('a pose', X().pose === 'guard' && X().tab === 'build'); await choose('pose', 'move walk'); check('a move, and its moment', X().tab === 'check' && X().move === 'walk'); T().let(); await still(); await fill('Moment', '0.3'); check('the moment is set', Math.abs(X().at - 0.3) < 0.01, X().at); await opt('play'); check('Play', X().playing && key('opts', 'play').classList.contains('on')); await opt('play'); check('and rest', !X().playing); }
+  { await tap(key('opts', 'run')); const found = await until(() => X().found && !X().checking, 150000); await still(); const n = T().checks().length; check('Check all plays every move and lists what it finds', !!found && n === X().found.length, n); if (n) { const f = X().found[0]; await go('find 0'); check('a find is looked at: its piece in hand, in that move', T().held() === f.id && X().move === f.move, `${T().held()} ${X().move} ${JSON.stringify(f)}`); } check('it changes nothing', now() === plain); }
+
+  section('Claude\'s file and mock-ups');
+  { await choose('pose', 'stand'); await go('gear jet'); check('what is picked, in words for Claude', T().where().picked.includes('character.fits.jet') && /Nova/.test(T().where().here)); const f = JSON.parse(T().text()); f.character.gear = ['blade', 'jet', 'steel', 'crown']; f.character.fits.steel = { size: 1.2 };
+    check('Claude\'s file is taken', T().take(JSON.stringify(f), { by: 'ai' }) === null); await until(() => worn().includes('crown'), 30000); await still(); check('it is on, and what was in hand stays', fit('steel').size === 1.2 && worn().includes('crown') && T().held() === 'jet', now()); check('what is new is marked, nothing else', !!key('tree', 'gear crown').querySelector('.fresh') && d().querySelectorAll('#tree .fresh').length === 2, d().querySelectorAll('#tree .fresh').length); await tap(key('tree', 'gear crown')); await still(); check('until somebody looks', !key('tree', 'gear crown').querySelector('.fresh')); await undo(); check('Undo brings yours back', now() === plain, now());
+    f.title = 'Idea'; f.character.scheme = 'royal'; f.character.gear = ['lantern']; const kept = localStorage.getItem('pointella-outfits'); check('a mock-up is only looked at', T().look(JSON.stringify(f)) === null && T().looking); await until(() => worn() === 'lantern', 30000); await still(); check('... it shows, the tools rest', X().outfit.outfit.scheme === 'royal' && key('tools', 'add').disabled && localStorage.getItem('pointella-outfits') === kept); T().look(null); await still(); check('yours is as it was', now() === plain && !T().looking, now()); check('what is no character is refused', !!T().take('{"kind":"pointella-ship","form":1,"ship":{}}', { by: 'ai' }) && now() === plain); }
+  { await go('gear steel'); await fill('Size', '130'); const mine = now(); check('kept: the same after opening it again', await open('') && now() === mine, now()); }
+
+  section('somebody else, and the phone');
+  { await choose('who', 'captain'); await until(() => X().who === 'captain' && X().ready, 120000); await still(); check('another person', T().title === 'Marek' && $('name').textContent.startsWith('Marek') && !T().steps); await choose('who', 'mechanic'); await until(() => X().who === 'mechanic' && X().ready, 120000); await still(); check('and back: as it was left', fit('steel').size === 1.3 && worn() === 'blade,jet,steel', now()); }
+  size(412, 915); await wait(600); await still(); await tap(key('dock', 'tree')); await wait(250); await tap(key('tree', 'gear jet')); await wait(350); check('World on a phone: a piece tapped is in hand, the sheet gone', T().held() === 'jet' && !$('tree').getClientRects().length); size(1200, 800);
+  check('no errors on the page', !frameErrors(frame).length && !frameErrors($('frame')).length, [...frameErrors(frame), ...frameErrors($('frame'))].join());
+} catch (e) { check(`the test ran through (${e.message})`, false, e.stack); }
+frame.src = 'about:blank'; restore(); t.done();
+</script>

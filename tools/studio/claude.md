@@ -18,6 +18,11 @@ the human touch.
   they are, how they sound and the rules for a line. The person writes the story; suggest lines, they keep each one or not.
 - A battle is two to four sides and the rules of the fight. `node tools/studio/check-battle.mjs --brief` prints what a side can be,
   `node tools/studio/check-battle.mjs .studio/piece.json` says what stands out and fights it 60 times to see how even it is.
+- A character is who it is, what they wear, the suit and how each piece sits. `node tools/studio/check-character.mjs --brief <who>` prints what one can wear
+  and the limits, `node tools/studio/check-character.mjs .studio/piece.json` checks it. Whether something goes through the body only Check all in the preview
+  shows: ask the person to press it; what it found is told to you with their next message.
+- A face is points, moods and how far it opens in talk. `node tools/studio/check-face.mjs --brief` prints the form and what each mood is for everyone,
+  `node tools/studio/check-face.mjs .studio/piece.json` checks it. Work on the moods; the points are set by eye, change them only when asked.
 - A galaxy's file holds only what was changed, by numbers. Do not write those by hand: `node tools/studio/check-galaxy.mjs .studio/piece.json --brief
   [region]` shows the systems by name and how an idea is written; put your ideas in a file under `.studio/`, then `--take <that file>` puts them
   into the piece, or `--take <that file> .studio/mock-ups/a.json "<title>"` into a mock-up. The regions are island0 to 3, wild0 to 3, front0 to 3 and core.
