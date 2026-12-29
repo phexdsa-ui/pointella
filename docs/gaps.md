@@ -251,7 +251,6 @@ against the code, and what was closed is noted under [Solved](#solved).
   their second look; gunslinger, next: the hip shot with smoke, the spin over the palm, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
 - Ivan's second look with skirt and cape ([characters.md](characters.md#what-swings)): not tried on a phone (18 MB to load, two cloths and the hair at once); fur comes through the cape at the waist in six wild moves;
   whether he replaces his first look is Phex's choice.
-- `tests/test-green.html`: "a swing of her hips throws the coat back" fails on a computer without a graphics card, also before Ivan's cape came in.
   their second look; gunslinger, next: a sound for the shot, the spin over the palm, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
