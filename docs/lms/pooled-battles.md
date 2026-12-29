@@ -98,6 +98,26 @@ and said nine Ward fleets had won 11 of 12 before):
 Bots alone,
 four ten-minute matches: 28 motherships and 60 monsters beaten (before 28 and 65), points a team much the same.
 
+### Stronger Darts (rules 39)
+
+**Phex**, 2026-12-29: "look into the darts. its probably related to firepower getting lost more granular". Tried one by one, 60 fights each, nine fleets against nine,
+what the winner has left (no winner named: about even):
+
+| | Darts, the mix wins | Lances, the mix wins | Wards, the mix wins | Darts beat Lances |
+| --- | --- | --- | --- | --- |
+| Rules 37 | 47% | 61% | about even | 60 of 60, 51% |
+| Rules 38 | 66% | about even | 27% | 42 of 60, 8% |
+| 38, fire fading with every hit, not ship by ship | 66% | about even | 35% | 48 of 60, 16% |
+| Darts with 4 hit points | 55% | 26% | 35% | 60 of 60, 52% |
+| **Darts with attack 1.2 and 4 hit points (rules 39)** | 45% | 38% | 38% | 60 of 60, 63% |
+
+So it is not the small steps (nor the ship numbers: 64% with 20 Darts a fleet). It is the split fire: before, Darts shot at the Lances first, which they beat; now more than
+half of their fire lands on Wards, and then their numbers, the lowest of the three, count. Lances still beat Wards (67% left) and Wards Darts (82%) in all 60. Eight ten-minute
+matches of bots: 57 motherships beaten (52 by rules 38), 137 monsters (124).
+
+Since the fire goes to everybody (rules 38), four exactly equal sides often fall in the same moment, and nobody wins: 241 of 600 with one Dart fleet each, 33 of 240 with six
+mixed fleets each; before, never. The wins are shared evenly between the sides (86, 89, 84, 100).
+
 ## Coming and going
 
 The simulator's key Join ([battles.md](battles.md#the-battle-simulator), "Joining late") uses the two hooks in a running fight: who comes in is

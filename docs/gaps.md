@@ -68,7 +68,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Your fleets at the side in the battle simulator ([lms/battles.md](lms/battles.md)): not tried on a phone.
 - The win screen of the battle simulator ([lms/battles.md](lms/battles.md), "The win screen"): not tried on a phone (how smoothly the flight runs, how the light looks); its choices wait on Phex, also whether Last Man Standing gets it.
 - Pooled maths for large battles ([lms/pooled-battles.md](lms/pooled-battles.md)), a test in the simulator: not tried on a phone. Its choices wait on Phex: what a Jammer does, the cap on bonuses; and whether it goes on (fronts, focus orders, motherships beside the pools).
-- Last Man Standing's fleets by size and the split fire ([lms/rules.md](lms/rules.md), rules 38): not tried on a phone. Choices for Phex: a Ward takes two places of the reserve and a Dart half of one, whose ship it was, how big they are drawn; nine Lance fleets now win about half against a mix, nine Ward fleets none (6 of 30 before; the mix keeps 27%), nine Dart fleets none, as before but clearer (66%).
+- Last Man Standing's fleets by size and the split fire ([lms/rules.md](lms/rules.md), rules 38): not tried on a phone. Choices for Phex: a Ward takes two places of the reserve and a Dart half of one, whose ship it was, how big they are drawn; since rules 39 (stronger Darts) any type alone loses to a mix about equally.
 - The 3D fight's camera ([lms/battles.md](lms/battles.md#the-camera)): not tried on a phone: how one finger to move and two to zoom, turn and tilt feel, whether the
   shots are calm enough, and how long they should be.
 - The battle simulator ([lms/battles.md](lms/battles.md#the-battle-simulator)): a mass battle runs smoothly on Phex's phone, with the
