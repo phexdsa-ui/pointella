@@ -42,6 +42,8 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-languages.html', title: 'Languages', group: 'lms', limit: 120000, about: 'The game in German, French, Polish, Russian, Korean and Vietnamese: the key that picks one, its own letters, nothing left in English, and every word fits its button.' },
+  { file: 'tests/test-lms-repair.html', title: 'Last Man Standing: repairing your ship', group: 'lms', limit: 240000, about: 'The start of Chill (games/lms/repair.js, repair-view.js, docs/lms/repair-start.md): the rules from the wreck to ship level 2 on ten maps, what leaving in the middle keeps, then all eight steps with touches on what the guide marks, nothing overlapping, Skip, and nobody who has played before gets it.' },
   { file: 'tests/test-lms-clock.html', title: 'Last Man Standing clock', group: 'lms', limit: 60000,
     about: 'Your time and UTC under your frame, and a battle\'s time left racing down in hundredths' },
   { file: 'tests/test-studio.html', title: 'The Pointella studio', group: 'resources', limit: 180000, about: 'The studio (games/studio.html): nine tools that are the same for every piece used by touch and by key on the station, the world, the values, stories, the shelf, the phone\'s sheets, a tool that has not moved in yet, and Claude\'s console against a made-up program: what it is told, its changes in the preview, mock-ups to pick from, both changing at once, Undo.' },

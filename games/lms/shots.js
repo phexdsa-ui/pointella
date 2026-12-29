@@ -8,12 +8,13 @@
 //   KINDS        when a sample fits: [{ id, icon, word, about }]
 //   SAVED        the samples everybody has. A kind that has some is shown with these, without one the camera works its shot out itself
 //   clean(v)     a sample put right (from storage, from a text), or null
+import { t as txt } from '../../ui/text.js';
 export const KINDS = Object.freeze([
-  { id: 'attack', icon: 'attack', word: 'Attack', about: 'A group on its way to the enemy' },
-  { id: 'fire', icon: 'burst', word: 'Losses', about: 'Where the most ships blow up' },
-  { id: 'power', icon: 'shield', word: 'Powers', about: 'A dome, lightning or beams at work' },
-  { id: 'along', icon: 'group', word: 'Group', about: 'A group in its place, whom it shoots at behind it' },
-  { id: 'wide', icon: 'whole', word: 'Overview', about: 'All of the battle' },
+  { id: 'attack', icon: 'attack', word: txt('Attack'), about: txt('A group on its way to the enemy') },
+  { id: 'fire', icon: 'burst', word: txt('Losses'), about: txt('Where the most ships blow up') },
+  { id: 'power', icon: 'shield', word: txt('Powers'), about: txt('A dome, lightning or beams at work') },
+  { id: 'along', icon: 'group', word: txt('Group'), about: txt('A group in its place, whom it shoots at behind it') },
+  { id: 'wide', icon: 'whole', word: txt('Overview'), about: txt('All of the battle') },
 ].map(Object.freeze));
 export const SECONDS = Object.freeze({ min: 3, max: 20, first: 9 });
 

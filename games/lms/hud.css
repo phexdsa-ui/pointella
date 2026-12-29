@@ -1178,3 +1178,37 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people p.ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 #people .pp-new-event > input { flex: 0 0 auto; }
 #people .ev-at { color-scheme: dark; }
+
+/* ---------- the start: repairing your mothership (repair-view.js, docs/lms/repair-start.md) ----------
+   body[data-fix="<scene>"]: the page's buttons wake one after another, each with the scene that needs it */
+body[data-fix]:not([data-fix=done]) :is(#camsFold, #ovTab, #chatBar, #chat, #asks, #sideTop, #cams, #avBadge, #upd),
+body[data-fix]:not([data-fix=done]) #skills > :not(#sk-build, #gk-visit), body[data-fix]:not([data-fix=done]):not([data-fix=jump]) #skills > #gk-visit,
+body[data-fix]:not([data-fix=done]) :is(#gk-home, .gal-board), body[data-fix=done] #hint, body[data-fix]:not([data-fix=done]) #aring[data-kind=aim] [data-id=tp],
+body:is([data-fix=raid], [data-fix=bridge], [data-fix=jump]) #sk-build, body:is([data-fix=core], [data-fix=ore], [data-fix=hangar]) :is(#sk-build, #minimap, #orders), body:is([data-fix=core], [data-fix=ore], [data-fix=hangar]) #side .row ~ .row,
+body[data-fix=core] :is(#side, #gauges),
+body:is([data-fix=core], [data-fix=ore], [data-fix=hangar], [data-fix=power], [data-fix=raid], [data-fix=bridge]) #cam-galaxy,
+body[data-fix]:not([data-fix=done])[data-inside] #compass { display: none !important; }
+#repairCard { position: fixed; z-index: 47; left: max(10px, var(--in-l)); bottom: max(10px, var(--in-b)); width: min(400px, 100vw - max(10px, var(--in-l)) - max(10px, var(--in-r)) - 76px); box-sizing: border-box;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; }
+/* Build (and Jump on the galaxy map) stands in the corner: the card beside it, on an upright phone above it */
+#repairCard:is([data-scene=power], [data-scene=jump]) { left: calc(max(10px, var(--in-l)) + 78px); }
+@media (orientation: portrait) { #repairCard:is([data-scene=power], [data-scene=jump]) { left: max(10px, var(--in-l)); bottom: calc(max(10px, var(--in-b)) + 106px); } }
+#repairCard[hidden], #repairMark[hidden] { display: none; }
+#repairCard canvas { width: 56px; height: 67px; border-radius: 12px; background: var(--night-900); }
+#repairCard .rp-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#repairCard b { font: 400 14px/1.2 var(--font-display); letter-spacing: .04em; }
+#repairCard span { font: 500 15px/1.3 var(--font-text); color: var(--ink); }
+#repairCard em { font: 500 14px/1.3 var(--font-text); font-style: normal; color: var(--dot-soft); }
+#repairCard .rp-dots { display: flex; gap: 6px; margin-top: 3px; }
+#repairCard .rp-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--night-600); }
+#repairCard .rp-dots i.on { background: var(--dot); } #repairCard .rp-dots i.now { background: var(--dot-soft); box-shadow: 0 0 8px var(--dot); }
+#repairCard .rp-keys { display: contents; }
+#repairSkip { grid-column: 3; align-self: start; min-height: 40px; padding: 0 14px; }
+#repairGo { grid-column: 1 / -1; grid-row: 2; min-height: 46px; justify-content: center; text-align: center; } #repairGo[hidden] { display: none; }
+#repairMark { position: fixed; left: 0; top: 0; z-index: 46; width: 132px; height: 132px; pointer-events: none; }
+/* the end: every button is back at the bottom, so the card stands at the top */
+#repairCard[data-scene=done] { bottom: auto; left: 50%; translate: -50% 0; top: calc(max(8px, var(--in-t)) + 50px); }
+@media (orientation: portrait) { #repairCard[data-scene=done] { left: max(10px, var(--in-l)); translate: none; top: calc(max(8px, var(--in-t)) + 176px); } }
+body[data-inside] #repairCard { width: min(320px, 100vw - 20px); }
+@media (max-height: 560px) { body:has(#bring:not([hidden])) #repairCard { visibility: hidden; } }   /* the build ring needs the room; the mark says what to tap */
+@media (max-width: 480px) { #repairCard { padding: 8px 10px; gap: 4px 10px; } #repairCard span { font-size: 14px; } }

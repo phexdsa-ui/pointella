@@ -35,7 +35,8 @@ release, features. Each step builds on the one before.
 
 "we need languages. Korean, Polish, French, German, Russian and Vietnamese as first"
 
-*There already:* the chat's Translate ([translate.md](translate.md)). It turns what players write, not the game's own texts.
+*Built:* every text of the game in all six, a key to pick one ([languages.md](languages.md)). Open: a look by people who speak them, and voices
+(one pack a language). The chat's Translate ([translate.md](translate.md)) turns what players write.
 
 ### 2. Rally leaders
 
@@ -71,6 +72,8 @@ The rule is the one of the rally flags (3): a second attack on the same target, 
 necessary to do as it should guide players"
 
 *There already:* the opening film ([opening-film.md](../opening-film.md)) and the Chill opening scene ([opening.md](opening.md)).
+
+*Built:* [repair-start.md](repair-start.md), eight guided steps from the wreck to ship level 2. Phex on the picture of them: "yes".
 
 ### 6. PvE events
 

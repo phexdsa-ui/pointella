@@ -11,6 +11,7 @@
 //   WING_POINTS               what earns points (choice)
 //   hallTier(level, members)  0 none yet, 1 Outpost, 2 Hall, 3 Citadel, 4 Wonder
 
+import { t as txt } from '../../ui/text.js';
 export const WING = Object.freeze({
   minMembers: 3,      // a real Wing from 3 (choice); founded with 1
   maxMembers: 30,
@@ -40,21 +41,21 @@ export function badWord(s) {
 
 // no control or invisible characters, letters of any script, digits, spaces, - and '
 export function wingName(v) {
-  if (typeof v !== 'string') return { ok: false, why: 'Give your Wing a name' };
+  if (typeof v !== 'string') return { ok: false, why: txt('Give your Wing a name') };
   const s = v.normalize('NFC').replace(/\s+/g, ' ').trim();
-  if (s.length < WING.nameMin || s.length > WING.nameMax) return { ok: false, why: `A name has ${WING.nameMin} to ${WING.nameMax} letters` };
-  if (!/^[\p{L}\p{N}][\p{L}\p{N} '-]*$/u.test(s)) return { ok: false, why: 'Letters, digits, spaces, - and \' only' };
-  if (badWord(s)) return { ok: false, why: 'Pick another name' };
+  if (s.length < WING.nameMin || s.length > WING.nameMax) return { ok: false, why: txt('A name has {nameMin} to {nameMax} letters', { nameMin: WING.nameMin, nameMax: WING.nameMax }) };
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} '-]*$/u.test(s)) return { ok: false, why: txt('Letters, digits, spaces, - and \' only') };
+  if (badWord(s)) return { ok: false, why: txt('Pick another name') };
   return { ok: true, v: s };
 }
 // tags that are hate symbols as letters or numbers
 const TAG_BAD = new Set(['SS', 'SA', 'SD', 'KKK', 'HJ', 'HH', '88', '18', '14', '1488', '1418', 'NSDA', 'AH', 'WP', 'ACAB']);
 export function wingTag(v) {
-  if (typeof v !== 'string') return { ok: false, why: 'Give your Wing a tag' };
+  if (typeof v !== 'string') return { ok: false, why: txt('Give your Wing a tag') };
   const s = v.trim().toUpperCase();
-  if (s.length < WING.tagMin || s.length > WING.tagMax) return { ok: false, why: `A tag has ${WING.tagMin} to ${WING.tagMax} letters` };
-  if (!/^[A-Z0-9]+$/.test(s)) return { ok: false, why: 'A tag is capital letters and digits' };
-  if (TAG_BAD.has(s) || badWord(s)) return { ok: false, why: 'Pick another tag' };
+  if (s.length < WING.tagMin || s.length > WING.tagMax) return { ok: false, why: txt('A tag has {tagMin} to {tagMax} letters', { tagMin: WING.tagMin, tagMax: WING.tagMax }) };
+  if (!/^[A-Z0-9]+$/.test(s)) return { ok: false, why: txt('A tag is capital letters and digits') };
+  if (TAG_BAD.has(s) || badWord(s)) return { ok: false, why: txt('Pick another tag') };
   return { ok: true, v: s };
 }
 // the key two names clash by: case and look-alikes ignored

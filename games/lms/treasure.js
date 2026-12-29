@@ -20,6 +20,7 @@
 //   decoOf(col)          what deco.js draws for the worn looks: { mothership, flagship, fleet }
 
 import { GEAR } from '../../src/chars/gear/gear.js';
+import { t as txt } from '../../ui/text.js';
 
 export const RARITY = Object.freeze({
   common: Object.freeze({ p: 0.6, s: 10, col: 'ink-muted' }),
@@ -35,38 +36,38 @@ export const THEME_SHARE = 0.6;      // how often a treasure holds its monster's
 // the looks: [id, slot, part, rarity, theme or '', art colour, name]. Parts: mothership halo / pattern / sparks,
 // flagship crown, fleet trail / glow, wing heart / dust (hall pieces, the editor's extra keys)
 const L = [
-  ['halo-soft', 'mothership', 'halo', 'common', '', 'soft', 'Soft halo'],
-  ['halo-amber', 'mothership', 'halo', 'common', 'hive', 'amber', 'Hive halo'],
-  ['halo-lilac', 'mothership', 'halo', 'rare', 'kraken', 'lilac', 'Abyss halo'],
-  ['halo-rose', 'mothership', 'halo', 'epic', 'watcher', 'rose', 'Eye halo'],
-  ['halo-gold', 'mothership', 'halo', 'legend', '', 'gold', 'Crown halo'],
-  ['pattern-mint', 'mothership', 'pattern', 'common', 'wyrm', 'mint', 'Scale pattern'],
-  ['pattern-coral', 'mothership', 'pattern', 'common', 'maw', 'coral', 'Jaw pattern'],
-  ['pattern-sky', 'mothership', 'pattern', 'rare', 'spider', 'sky', 'Crystal pattern'],
-  ['pattern-ink', 'mothership', 'pattern', 'epic', '', 'ink', 'Star pattern'],
-  ['sparks-amber', 'mothership', 'sparks', 'rare', 'hive', 'amber', 'Drone sparks'],
-  ['sparks-coral', 'mothership', 'sparks', 'epic', 'maw', 'coral', 'Ember sparks'],
-  ['sparks-white', 'mothership', 'sparks', 'legend', 'watcher', 'white', 'Nova sparks'],
-  ['crown-steel', 'flagship', 'crown', 'common', '', 'steel', 'Steel crown'],
-  ['crown-mint', 'flagship', 'crown', 'common', 'wyrm', 'mint', 'Scale crown'],
-  ['crown-lilac', 'flagship', 'crown', 'rare', 'kraken', 'lilac', 'Tentacle crown'],
-  ['crown-sky', 'flagship', 'crown', 'rare', 'spider', 'sky', 'Crystal crown'],
-  ['crown-rose', 'flagship', 'crown', 'epic', 'watcher', 'rose', 'Eye crown'],
-  ['crown-gold', 'flagship', 'crown', 'legend', '', 'gold', 'Gold crown'],
-  ['trail-soft', 'fleet', 'trail', 'common', '', 'soft', 'Soft trail'],
-  ['trail-mint', 'fleet', 'trail', 'common', 'wyrm', 'mint', 'Scale trail'],
-  ['trail-amber', 'fleet', 'trail', 'rare', 'hive', 'amber', 'Drone trail'],
-  ['trail-coral', 'fleet', 'trail', 'rare', 'maw', 'coral', 'Ember trail'],
-  ['trail-lilac', 'fleet', 'trail', 'epic', 'kraken', 'lilac', 'Ink trail'],
-  ['glow-sky', 'fleet', 'glow', 'common', 'spider', 'sky', 'Ice engines'],
-  ['glow-rose', 'fleet', 'glow', 'rare', 'watcher', 'rose', 'Rose engines'],
-  ['glow-gold', 'fleet', 'glow', 'legend', '', 'gold', 'Gold engines'],
-  ['heart-eye', 'wing', 'heart', 'epic', 'watcher', 'rose', 'Watcher\'s eye heart'],
-  ['heart-maw', 'wing', 'heart', 'rare', 'maw', 'coral', 'Maw heart'],
-  ['heart-abyss', 'wing', 'heart', 'legend', 'kraken', 'lilac', 'Abyss heart'],
-  ['dust-scales', 'wing', 'dust', 'common', 'wyrm', 'mint', 'Scale dust'],
-  ['dust-drones', 'wing', 'dust', 'common', 'hive', 'amber', 'Drone dust'],
-  ['dust-shards', 'wing', 'dust', 'rare', 'spider', 'sky', 'Crystal dust'],
+  ['halo-soft', 'mothership', 'halo', 'common', '', 'soft', txt('Soft halo')],
+  ['halo-amber', 'mothership', 'halo', 'common', 'hive', 'amber', txt('Hive halo')],
+  ['halo-lilac', 'mothership', 'halo', 'rare', 'kraken', 'lilac', txt('Abyss halo')],
+  ['halo-rose', 'mothership', 'halo', 'epic', 'watcher', 'rose', txt('Eye halo')],
+  ['halo-gold', 'mothership', 'halo', 'legend', '', 'gold', txt('Crown halo')],
+  ['pattern-mint', 'mothership', 'pattern', 'common', 'wyrm', 'mint', txt('Scale pattern')],
+  ['pattern-coral', 'mothership', 'pattern', 'common', 'maw', 'coral', txt('Jaw pattern')],
+  ['pattern-sky', 'mothership', 'pattern', 'rare', 'spider', 'sky', txt('Crystal pattern')],
+  ['pattern-ink', 'mothership', 'pattern', 'epic', '', 'ink', txt('Star pattern')],
+  ['sparks-amber', 'mothership', 'sparks', 'rare', 'hive', 'amber', txt('Drone sparks')],
+  ['sparks-coral', 'mothership', 'sparks', 'epic', 'maw', 'coral', txt('Ember sparks')],
+  ['sparks-white', 'mothership', 'sparks', 'legend', 'watcher', 'white', txt('Nova sparks')],
+  ['crown-steel', 'flagship', 'crown', 'common', '', 'steel', txt('Steel crown')],
+  ['crown-mint', 'flagship', 'crown', 'common', 'wyrm', 'mint', txt('Scale crown')],
+  ['crown-lilac', 'flagship', 'crown', 'rare', 'kraken', 'lilac', txt('Tentacle crown')],
+  ['crown-sky', 'flagship', 'crown', 'rare', 'spider', 'sky', txt('Crystal crown')],
+  ['crown-rose', 'flagship', 'crown', 'epic', 'watcher', 'rose', txt('Eye crown')],
+  ['crown-gold', 'flagship', 'crown', 'legend', '', 'gold', txt('Gold crown')],
+  ['trail-soft', 'fleet', 'trail', 'common', '', 'soft', txt('Soft trail')],
+  ['trail-mint', 'fleet', 'trail', 'common', 'wyrm', 'mint', txt('Scale trail')],
+  ['trail-amber', 'fleet', 'trail', 'rare', 'hive', 'amber', txt('Drone trail')],
+  ['trail-coral', 'fleet', 'trail', 'rare', 'maw', 'coral', txt('Ember trail')],
+  ['trail-lilac', 'fleet', 'trail', 'epic', 'kraken', 'lilac', txt('Ink trail')],
+  ['glow-sky', 'fleet', 'glow', 'common', 'spider', 'sky', txt('Ice engines')],
+  ['glow-rose', 'fleet', 'glow', 'rare', 'watcher', 'rose', txt('Rose engines')],
+  ['glow-gold', 'fleet', 'glow', 'legend', '', 'gold', txt('Gold engines')],
+  ['heart-eye', 'wing', 'heart', 'epic', 'watcher', 'rose', txt('Watcher\'s eye heart')],
+  ['heart-maw', 'wing', 'heart', 'rare', 'maw', 'coral', txt('Maw heart')],
+  ['heart-abyss', 'wing', 'heart', 'legend', 'kraken', 'lilac', txt('Abyss heart')],
+  ['dust-scales', 'wing', 'dust', 'common', 'wyrm', 'mint', txt('Scale dust')],
+  ['dust-drones', 'wing', 'dust', 'common', 'hive', 'amber', txt('Drone dust')],
+  ['dust-shards', 'wing', 'dust', 'rare', 'spider', 'sky', txt('Crystal dust')],
   // your commander's gear (docs/gear.md, "The plan": the shared pieces and their rarities)
   ...[['visor', 'common', '', 'sky'], ['steel', 'common', '', 'steel'], ['lantern', 'common', '', 'amber'], ['jet', 'rare', '', 'steel'], ['scale', 'rare', 'wyrm', 'mint'], ['jaw', 'rare', 'maw', 'coral'],
     ['bee', 'rare', 'hive', 'amber'], ['crown', 'epic', 'spider', 'sky'], ['blade', 'epic', '', 'sky'], ['eye', 'epic', 'watcher', 'rose'], ['kraken', 'legend', 'kraken', 'lilac']]
@@ -92,9 +93,9 @@ export function takeLoot(col, id) {
   col.owned[id] = 1; return { id, dust: 0 };
 }
 export function buyLoot(col, id) {
-  if (!LOOT[id]) return { ok: false, why: 'No such look' };
-  if (col.owned[id]) return { ok: false, why: 'You have it' };
-  if (col.dust < DUST_PRICE) return { ok: false, why: `${DUST_PRICE} dust for a look` };
+  if (!LOOT[id]) return { ok: false, why: txt('No such look') };
+  if (col.owned[id]) return { ok: false, why: txt('You have it') };
+  if (col.dust < DUST_PRICE) return { ok: false, why: txt('{n} dust for a look', { n: DUST_PRICE }) };
   col.dust -= DUST_PRICE; col.owned[id] = 1; return { ok: true };
 }
 export function winOwn(col, who) {
@@ -103,20 +104,20 @@ export function winOwn(col, who) {
   col.owned[id] = 1; return id;
 }
 export const ownsGear = (col, piece) => !!GEAR[piece]?.gift || !!col?.owned?.[`gear-${piece}`];
-const BEAST = { wyrm: 'star wyrm', maw: 'void maw', hive: 'hive queen', spider: 'crystal spider', watcher: 'watcher', kraken: 'kraken' };
+const BEAST = { wyrm: txt('star wyrm'), maw: txt('void maw'), hive: txt('hive queen'), spider: txt('crystal spider'), watcher: 'watcher', kraken: 'kraken' };
 export function gearFrom(piece, name = '') {
-  if (OWN[`gear-${piece}`]) return `Beat a monster in the galaxy with ${name} as your commander`;
+  if (OWN[`gear-${piece}`]) return txt('Beat a monster in the galaxy with {name} as your commander', { name });
   const L1 = LOOT[`gear-${piece}`];
-  if (!L1) return 'Join a Wing: it carries your crest';
-  return `In treasures (${L1.rarity})${L1.theme ? `, most often the ${BEAST[L1.theme]}'s` : ''}`;
+  if (!L1) return txt('Join a Wing: it carries your crest');
+  return txt('In treasures ({rarity}){more}', { rarity: txt(L1.rarity), more: L1.theme ? txt(', most often the {who}\'s', { who: BEAST[L1.theme] }) : '' });
 }
 // a mothership wears one look of each part (a halo, a pattern, sparks), a fleet a trail and a glow, a flagship a crown
 export function wear(col, slot, id) {
-  if (!WEAR[slot]) return { ok: false, why: 'Not worn' };
+  if (!WEAR[slot]) return { ok: false, why: txt('Not worn') };
   if (id == null) { col.worn[slot] = slot === 'flagship' ? null : []; return { ok: true }; }
   const L1 = LOOT[id];
-  if (!L1 || L1.slot !== slot) return { ok: false, why: 'Not for that' };
-  if (!col.owned[id]) return { ok: false, why: 'Not yours yet' };
+  if (!L1 || L1.slot !== slot) return { ok: false, why: txt('Not for that') };
+  if (!col.owned[id]) return { ok: false, why: txt('Not yours yet') };
   if (slot === 'flagship') { col.worn.flagship = col.worn.flagship === id ? null : id; return { ok: true }; }
   const list = col.worn[slot];
   if (list.includes(id)) col.worn[slot] = list.filter((x) => x !== id);   // tapped again: off

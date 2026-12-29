@@ -13,6 +13,7 @@
 // The world: x from -L/2 (Mint's HQ, team 0) to L/2 (Rose's HQ, team 1), y from -W/2 to W/2.
 // Numbers marked "choice" in the doc are my picks, open for Phex.
 
+import { t as txt } from '../../ui/text.js';
 export const RIFT = Object.freeze({
   sizes: [5, 10, 25],      // team sizes in the Setup (choice)
   laneH: 1580,             // a lane's height (choice)
@@ -336,11 +337,11 @@ export function createRift(g, m, ctx) {
   // only into your HQ section or the ring of an anchor your team holds (Phex: "motherships can teleport
   // at those"), not a contested one
   function tpWhy(p, x, y) {
-    if (!inBand(x, y, 200)) return 'too close to the edge';
+    if (!inBand(x, y, 200)) return txt('too close to the edge');
     if (inHq(p.team, x, y, 150)) return null;
     const a = A.find((q) => Math.hypot(q.x - x, q.y - y) < RIFT.ringR);
-    if (!a || S(a.id).own !== p.team) return 'only to your HQ or an anchor your team holds';
-    if (S(a.id).contested) return 'that anchor is contested';
+    if (!a || S(a.id).own !== p.team) return txt('only to your HQ or an anchor your team holds');
+    if (S(a.id).contested) return txt('that anchor is contested');
     return null;
   }
   // how long it takes: along the lanes (Phex: "crossing lanes counts as full length back to the last

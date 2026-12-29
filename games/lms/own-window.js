@@ -5,6 +5,7 @@
 //     onClose(keep)   it shuts; keep: keep the name typed
 //     tell()          what it says now: { ship: { level, xp, next, k }, treasures (null: no such thing here), wing, online, asks, unread, tester, inside }
 //   w.open(tab) / w.close(keep) / w.isOpen / w.tab / w.show(tab) / w.refresh()
+import { t as txt } from '../../ui/text.js';
 export const OWN_TABS = Object.freeze(['you', 'ship', 'outfit', 'friends', 'settings']);
 export function createOwnWindow({ box, veil, onClose = () => {}, tell }) {
   const $ = (q) => box.querySelector(q), tabs = [...box.querySelectorAll('.pt-tab')], panes = [...box.querySelectorAll('.mw-pane')];
@@ -17,14 +18,14 @@ export function createOwnWindow({ box, veil, onClose = () => {}, tell }) {
     $('.mw-code').hidden = true; refresh();
   }
   function refresh() {
-    const s = tell(), { ship: n } = s, points = n.next == null ? 'The highest level' : `${Math.floor(n.xp)} of ${n.next} points to level ${n.level + 1}`;
-    put('#meShip b', `Ship level ${n.level}`); put('#meShip small', points); put('.mw-ship b', `Ship level ${n.level}`);
-    put('.mw-ship small', `${points}. You earn them in Chill`); $('.mw-bar i').style.width = `${Math.round((n.next == null ? 1 : n.k) * 100)}%`;
-    $('#meInside').hidden = !s.inside; $('#meWings').hidden = !s.wing; $('#meLoot').hidden = s.treasures == null; put('#meLoot b', `Treasures ${s.treasures ?? 0}`);
+    const s = tell(), { ship: n } = s, points = n.next == null ? txt('The highest level') : txt('{xp} of {next} points to level {level}', { xp: Math.floor(n.xp), next: n.next, level: n.level + 1 });
+    put('#meShip b', txt('Ship level {level}', { level: n.level })); put('#meShip small', points); put('.mw-ship b', txt('Ship level {level}', { level: n.level }));
+    put('.mw-ship small', txt('{points}. You earn them in Chill', { points })); $('.mw-bar i').style.width = `${Math.round((n.next == null ? 1 : n.k) * 100)}%`;
+    $('#meInside').hidden = !s.inside; $('#meWings').hidden = !s.wing; $('#meLoot').hidden = s.treasures == null; put('#meLoot b', txt('Treasures {treasures}', { treasures: s.treasures ?? 0 }));
     for (const id of ['meFriends', 'meMail', 'mePlayer', 'meBlocked']) $(`#${id}`).hidden = !s.online; $('.mw-off').hidden = s.online;
-    put('#meFriends small', s.asks ? `${s.asks} waiting for your answer` : 'Who is on, where they are'); put('#meMail small', s.unread ? `${s.unread} not read yet` : 'Letters from friends and your Wing');
+    put('#meFriends small', s.asks ? txt('{asks} waiting for your answer', { asks: s.asks }) : txt('Who is on, where they are')); put('#meMail small', s.unread ? txt('{unread} not read yet', { unread: s.unread }) : txt('Letters from friends and your Wing'));
     put('.pt-tab[data-me="friends"] b', s.asks + s.unread ? String(s.asks + s.unread) : '');
-    put('#meTester small', s.tester ? 'Report a bug, game speed' : 'Type the tester code');
+    put('#meTester small', s.tester ? txt('Report a bug, game speed') : txt('Type the tester code'));
   }
   const api = {
     get isOpen() { return !box.hidden; }, get tab() { return tab; }, show, refresh,

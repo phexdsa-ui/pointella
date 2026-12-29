@@ -30,7 +30,7 @@
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createEventList } from './event-list.js';
 import { createGroupList } from './group-list.js';
-import { ago } from '../../ui/text.js';
+import { ago, inLang, t as txt } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
 
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
@@ -124,7 +124,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   let me = null, sure = '', tab = 'mail', one = null, timer = 0, clock = 0;   // one: the person shown, { who, name, p }
   let state = { friends: [], asks: [], sent: [], blocked: [], met: [], hide: false };
   let kept = true;     // sure: the key that waits for its second tap
-  const ask = (m) => { const up = send(m); if (up === false) say('Not connected: try again in a moment'); return up; };
+  const ask = (m) => { const up = send(m); if (up === false) say(txt('Not connected: try again in a moment')); return up; };
   // a tap that costs something (an old code, who you are here) needs a second one
   const twice = (id, why, fn) => { if (sure === id) { sure = ''; say(''); fn(); } else { sure = id; say(why); } };
 
@@ -132,44 +132,44 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     $('.pp-off').hidden = !me || me.kept; $('.pp-kept').hidden = !me?.kept;
     if (!me?.kept) return;
     $('.pp-you .pp-name').textContent = me.name; $('.pp-you .pp-no').textContent = `#${me.no}`;
-    $('.pp-new').textContent = me.code ? 'Make a new code' : 'Make a code';
+    $('.pp-new').textContent = me.code ? txt('Make a new code') : txt('Make a code');
     paintGoogle();
   }
   // ---------- Google (docs/lms/google.md) ----------
   const HANDED = 'lms.google', memory = () => { try { return doc.defaultView.localStorage; } catch { return null; } };
   let ticket = '', found = null, waits = false;   // ticket: of the sign-in under way; waits: its page is up; found: the Google account plays as somebody else, { name, no, saved }, or as nobody yet, { neu }
   let link = '', sent = false;   // sent: a number went to the server, the next answer says how it went; link: the number that came back with the app's link
-  const safety = (box, words) => { const how = me.google?.linked ? 'google' : me.code ? 'code' : 'no'; box.dataset.safe = how; box.textContent = words ?? { google: 'Saved with Google', code: 'Saved with a recovery code', no: 'Only on this phone' }[how]; };
+  const safety = (box, words) => { const how = me.google?.linked ? 'google' : me.code ? 'code' : 'no'; box.dataset.safe = how; box.textContent = words ?? { google: txt('Saved with Google'), code: txt('Saved with a recovery code'), no: txt('Only on this phone') }[how]; };
   function player(p) {
     const r = doc.createElement('div'), i = doc.createElement('i'), t = doc.createElement('span'), go = doc.createElement('button'); r.className = 'pp-player'; r.dataset.id = p.id; i.className = 'ti'; i.dataset.ic = 'me';
-    t.append(text('b', '', p.name), text('b', 'pp-no', ` #${p.no}`), text('small', '', 'Played on this phone')); go.type = 'button'; go.className = 'pt-key main'; go.title = `Play as ${p.name}`; go.append(text('span', '', 'Play')); go.addEventListener('click', () => onPlay(p.id));
+    t.append(text('b', '', p.name), text('b', 'pp-no', ` #${p.no}`), text('small', '', txt('Played on this phone'))); go.type = 'button'; go.className = 'pt-key main'; go.title = txt('Play as {name}', { name: p.name }); go.append(text('span', '', txt('Play'))); go.addEventListener('click', () => onPlay(p.id));
     r.append(i, t, go); dotIcons(r); return r;
   }
   function paintGoogle() {
     const G = me.google, here = players();
     safety($('.pp-you .pp-safe')); $('.pp-you .pp-self').dataset.safe = $('.pp-you .pp-safe').dataset.safe;
-    $('.pp-f-code small').textContent = me.code ? 'You have one' : ''; $('.pp-g-off').hidden = !G?.linked;
-    $('.pp-h').textContent = G?.linked || here.length ? 'Switch player' : 'Keep your player'; $('.pp-h').hidden = !G && !here.length;
+    $('.pp-f-code small').textContent = me.code ? txt('You have one') : ''; $('.pp-g-off').hidden = !G?.linked;
+    $('.pp-h').textContent = G?.linked || here.length ? txt('Switch player') : txt('Keep your player'); $('.pp-h').hidden = !G && !here.length;
     $('.pp-players').replaceChildren(...here.map(player)); $('.pp-f-players').hidden = !here.length;
-    $('.pp-forget').replaceChildren(...here.map((p) => key('takedown', `Forget ${p.name}`, `Forget ${p.name} #${p.no} on this phone`, () => twice(`forget ${p.id}`, `Without a Google account or a code nobody can play as ${p.name} again. Tap again to forget`, () => { onForget(p.id); paint(); }), 'danger')));
+    $('.pp-forget').replaceChildren(...here.map((p) => key('takedown', txt('Forget {name}', { name: p.name }), txt('Forget {name} #{no} on this phone', { name: p.name, no: p.no }), () => twice(`forget ${p.id}`, txt('Without a Google account or a code nobody can play as {name} again. Tap again to forget', { name: p.name }), () => { onForget(p.id); paint(); }), 'danger')));
     $('.pp-google').hidden = !G; $('.pp-g-num').hidden = !G?.waiting;
     $('.pp-google').classList.toggle('first', !!G && !G.linked); $('.pp-g-go').classList.toggle('main', !!G && !G.linked);
-    $('.pp-g-name').textContent = G?.linked ? 'Another player' : 'Google';
-    $('.pp-g-text').textContent = G?.linked ? 'With another Google account' : 'The same player on every phone. Played before? Come back.';
-    $('.pp-g-go span').textContent = 'Sign in';
-    $('.pp-wait .pp-lead').textContent = G?.linked ? 'Pick your other Google account in the browser' : 'Sign in in your browser'; $('.pp-w-stay').textContent = G?.linked ? `Stay ${me.name}` : 'Not now';
+    $('.pp-g-name').textContent = G?.linked ? txt('Another player') : txt('Google');
+    $('.pp-g-text').textContent = G?.linked ? txt('With another Google account') : txt('The same player on every phone. Played before? Come back.');
+    $('.pp-g-go span').textContent = txt('Sign in');
+    $('.pp-wait .pp-lead').textContent = G?.linked ? txt('Pick your other Google account in the browser') : txt('Sign in in your browser'); $('.pp-w-stay').textContent = G?.linked ? txt('Stay {name}', { name: me.name }) : txt('Not now');
     if (!found) return;
     const from = $('.pp-from'), into = $('.pp-into');
-    $('.pp-switch .pp-lead').textContent = found.neu ? 'Start a new player?' : `Switch to ${found.name}?`;
-    from.querySelector('b').textContent = me.name; from.querySelector('.pp-no').textContent = `#${me.no}`; safety(from.querySelector('.pp-safe'), G?.linked || me.code ? 'Stays safe' : 'Stays on this phone only');
-    into.querySelector('b').textContent = found.neu ? 'New player' : found.name; into.querySelector('.pp-no').textContent = found.neu ? 'with this Google account' : `#${found.no}`;
-    $('.pp-g-take').textContent = found.neu ? 'Start a new player' : `Play as ${found.name}`; $('.pp-g-stay').textContent = `Stay ${me.name}`; $('.pp-g-save').hidden = found.saved || me.code;
+    $('.pp-switch .pp-lead').textContent = found.neu ? txt('Start a new player?') : txt('Switch to {name}?', { name: found.name });
+    from.querySelector('b').textContent = me.name; from.querySelector('.pp-no').textContent = `#${me.no}`; safety(from.querySelector('.pp-safe'), G?.linked || me.code ? txt('Stays safe') : txt('Stays on this phone only'));
+    into.querySelector('b').textContent = found.neu ? txt('New player') : found.name; into.querySelector('.pp-no').textContent = found.neu ? txt('with this Google account') : `#${found.no}`;
+    $('.pp-g-take').textContent = found.neu ? txt('Start a new player') : txt('Play as {name}', { name: found.name }); $('.pp-g-stay').textContent = txt('Stay {name}', { name: me.name }); $('.pp-g-save').hidden = found.saved || me.code;
   }
   // which page the sign-in is on: the number, the question, or none (Phex: the key to switch "was there at start but not after")
   const step = () => { const p = found ? 'switch' : waits ? 'wait' : 'you'; if (el.hidden) api.open('you'); if ($(`.pp-${p}`).hidden) show(p); };
   const digits = () => $('.pp-g-code').value.replace(/\D/g, '').slice(0, 6);
   function boxes() { const d = digits(); [...el.querySelectorAll('.pp-num i')].forEach((b, n) => { b.textContent = d[n] ?? ''; b.classList.toggle('now', n === d.length); }); }
-  const typed = () => { if (digits().length !== 6) { say('The number has six digits'); return; } say(''); sendNumber(digits()); };
+  const typed = () => { if (digits().length !== 6) { say(txt('The number has six digits')); return; } say(''); sendNumber(digits()); };
   function sendNumber(code) { sent = true; ask({ t: 'google', do: 'code', code }); }
   function done() { ticket = ''; found = null; waits = false; $('.pp-g-code').value = ''; boxes(); }
   // in a browser the sign-in page leaves the number where only this site can read it: nobody has to type
@@ -182,7 +182,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   function begin() {
     const t = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
     if (ask({ t: 'google', do: 'start', ticket: t }) === false) return;
-    done(); ticket = t; waits = true; me.google.waiting = false; paintGoogle(); step(); say(onGoogle(t) === false ? 'The browser did not open: allow new windows for this page' : '');
+    done(); ticket = t; waits = true; me.google.waiting = false; paintGoogle(); step(); say(onGoogle(t) === false ? txt('The browser did not open: allow new windows for this page') : '');
   }
   const stay = () => { done(); me.google.waiting = false; paintGoogle(); step(); };
   $('.pp-g-go').addEventListener('click', begin); $('.pp-w-again').addEventListener('click', begin);
@@ -191,25 +191,27 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   $('.pp-g-stay').addEventListener('click', stay); $('.pp-w-stay').addEventListener('click', stay);
   $('.pp-to-more').addEventListener('click', () => { if (!me?.google && !me?.code) $('.pp-f-code').open = true; show('more'); });
   $('.pp-back-you').addEventListener('click', () => show('you'));
-  $('.pp-g-off').addEventListener('click', () => twice('g-off', me.code ? 'Your Google account will not open this player any more. Tap again to disconnect' : 'You have no recovery code: without Google only this phone can play as you. Tap again to disconnect', () => ask({ t: 'google', do: 'off' })));
+  $('.pp-g-off').addEventListener('click', () => twice('g-off', me.code ? txt('Your Google account will not open this player any more. Tap again to disconnect') : txt('You have no recovery code: without Google only this phone can play as you. Tap again to disconnect'), () => ask({ t: 'google', do: 'off' })));
   $('.pp-g-code').addEventListener('input', () => { boxes(); if (digits().length === 6) typed(); });
   $('.pp-g-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') typed(); });
   $('.pp-g-save').addEventListener('click', () => ask({ t: 'code' }));
-  $('.pp-others').addEventListener('click', () => twice('others', 'Tap again to sign out every other phone and browser', () => ask({ t: 'others' })));
+  $('.pp-others').addEventListener('click', () => twice('others', txt('Tap again to sign out every other phone and browser'), () => ask({ t: 'others' })));
   // ---------- mail ----------
   let post = { list: [], unread: 0, only: false }, letter = null, draft = null;   // letter: the n of the mail shown; draft: { who, name, re, wing }
-  const ICON = { player: 'mail', wing: 'wing', report: 'time', news: 'info', event: 'date' }, FROM = { report: 'While you were away', news: 'News' };
+  const ICON = { player: 'mail', wing: 'wing', report: 'time', news: 'info', event: 'date' }, FROM = { report: txt('While you were away'), news: txt('News') };
+  // what the game writes comes in English and shows in the player's language; what people write stays as it is
+  const local = (x) => (x.kind === 'report' ? { ...x, lines: x.lines.map(([at, s]) => [at, inLang(s)]) } : x.kind === 'news' ? { ...x, title: inLang(x.title), text: inLang(x.text) } : x.kind === 'event' || x.ev ? { ...x, title: inLang(x.title), text: inLang(x.text) } : x);
   const from = (x) => (x.kind === 'event' ? x.title : FROM[x.kind]) ?? (x.kind === 'wing' ? `[${x.tag}] ${x.name}` : x.name);
   const first = (x) => (x.kind === 'news' ? x.title : x.kind === 'report' ? x.lines.at(-1)[1] : x.text).replace(/\s+/g, ' ');
   function mails() {
     el.querySelector('[data-tab="mail"] b').textContent = post.unread + groups.unread || ''; $('.pp-tidy').hidden = !post.list.some((x) => x.read && !x.kept);
     const chats = groups.rows();
     $('.pp-only input').checked = post.only; $('.pp-towing').hidden = !leads();
-    $('.pp-mail .pp-list').replaceChildren(...(chats.length ? [text('h3', '', 'Groups'), ...chats, text('h3', '', 'Letters')] : []), ...(post.list.length ? post.list.map((x) => {
+    $('.pp-mail .pp-list').replaceChildren(...(chats.length ? [text('h3', '', txt('Groups')), ...chats, text('h3', '', txt('Letters'))] : []), ...(post.list.length ? post.list.map((x) => {
       const b = doc.createElement('button'), i = doc.createElement('i'); b.type = 'button'; b.className = `pp-who pp-item${x.read ? '' : ' new'}`; b.dataset.n = x.n; i.className = 'ti'; i.dataset.ic = ICON[x.kind];
-      b.append(i, text('b', '', from(x)), text('small', '', `${ago((Date.now() - x.at) / 1000)}${x.kept ? ' · kept' : ''}`), text('span', 'pp-first', first(x)));
+      b.append(i, text('b', '', from(x)), text('small', '', `${ago((Date.now() - x.at) / 1000)}${x.kept ? txt(' · kept') : ''}`), text('span', 'pp-first', first(x)));
       b.addEventListener('click', () => { letter = x.n; drawLetter(); show('letter'); if (!x.read) ask({ t: 'mail', do: 'read', n: x.n }); }); return b;
-    }) : [text('p', 'pp-about', 'No mail yet.')]));
+    }) : [text('p', 'pp-about', txt('No mail yet.'))]));
     dotIcons($('.pp-mail .pp-list'));
   }
   function drawLetter() {
@@ -219,55 +221,55 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago((Date.now() - at) / 1000)}`)); return r; }).reverse());
     else body.textContent = x.text;
     pills(body);
-    keys.append(key('back', 'Back', 'Back to the mail', () => show('mail')));
-    if (x.from) keys.append(key('mail', 'Reply', `Answer ${x.name}`, () => api.write({ who: x.from, name: x.name, re: x.text }), 'main'), key('friend', 'Player', `${x.name}: friend, block, report`, () => api.person(x.from, x.name)));
-    if (x.ev) keys.append(key('date', 'Events', 'Look at the event', () => { show('events'); ask({ t: 'calendar' }); }, x.from ? '' : 'main'));
-    if (x.kind !== 'news') keys.append(key(x.kept ? 'ok' : 'place', x.kept ? 'Kept' : 'Keep', x.kept ? 'Kept: tap to let it go after 30 days' : 'Keep it longer than 30 days', () => ask({ t: 'mail', do: 'keep', n: x.n, on: !x.kept })));
-    keys.append(key('takedown', 'Delete', 'Delete this mail', () => twice(`del ${x.n}`, 'Tap again to delete it', () => { letter = null; show('mail'); ask({ t: 'mail', do: 'del', n: x.n }); }), 'danger'));
-    $('.pp-letter').replaceChildren(top, ...(x.re ? [text('p', 'pp-re', `You wrote: ${x.re}`)] : []), body, keys);
+    keys.append(key('back', txt('Back'), txt('Back to the mail'), () => show('mail')));
+    if (x.from) keys.append(key('mail', txt('Reply'), txt('Answer {name}', { name: x.name }), () => api.write({ who: x.from, name: x.name, re: x.text }), 'main'), key('friend', txt('Player'), txt('{name}: friend, block, report', { name: x.name }), () => api.person(x.from, x.name)));
+    if (x.ev) keys.append(key('date', txt('Events'), txt('Look at the event'), () => { show('events'); ask({ t: 'calendar' }); }, x.from ? '' : 'main'));
+    if (x.kind !== 'news') keys.append(key(x.kept ? 'ok' : 'place', x.kept ? txt('Kept') : txt('Keep'), x.kept ? txt('Kept: tap to let it go after 30 days') : txt('Keep it longer than 30 days'), () => ask({ t: 'mail', do: 'keep', n: x.n, on: !x.kept })));
+    keys.append(key('takedown', txt('Delete'), txt('Delete this mail'), () => twice(`del ${x.n}`, txt('Tap again to delete it'), () => { letter = null; show('mail'); ask({ t: 'mail', do: 'del', n: x.n }); }), 'danger'));
+    $('.pp-letter').replaceChildren(top, ...(x.re ? [text('p', 'pp-re', txt('You wrote: {re}', { re: x.re }))] : []), body, keys);
   }
   function drawTo() {
-    $('.pp-to').textContent = draft.wing ? 'To your whole Wing' : draft.who ? `To ${draft.name}` : 'To';
+    $('.pp-to').textContent = draft.wing ? txt('To your whole Wing') : draft.who ? txt('To {name}', { name: draft.name }) : txt('To');
     $('.pp-whom').hidden = !!(draft.wing || draft.who);
-    $('.pp-picks').replaceChildren(...state.friends.slice(0, 30).map((p) => key('me', p.name, `To ${p.name}`, () => { draft.who = p.id; draft.name = p.name; drawTo(); $('.pp-text').focus(); })));
+    $('.pp-picks').replaceChildren(...state.friends.slice(0, 30).map((p) => key('me', p.name, txt('To {name}', { name: p.name }), () => { draft.who = p.id; draft.name = p.name; drawTo(); $('.pp-text').focus(); })));
   }
   const left = () => { $('.pp-left').textContent = `${$('.pp-text').value.length}/500`; };
   $('.pp-text').addEventListener('input', left);
   $('.pp-write').addEventListener('click', () => api.write({}));
   $('.pp-newgroup').addEventListener('click', () => groups.make());
-  $('.pp-tidy').addEventListener('click', () => twice('tidy', 'Every mail you have read goes, kept ones stay. Tap again to delete them', () => ask({ t: 'mail', do: 'tidy' })));
+  $('.pp-tidy').addEventListener('click', () => twice('tidy', txt('Every mail you have read goes, kept ones stay. Tap again to delete them'), () => ask({ t: 'mail', do: 'tidy' })));
   $('.pp-towing').addEventListener('click', () => api.write({ wing: true }));
   $('.pp-only input').addEventListener('change', (e) => ask({ t: 'mail', do: 'only', on: e.target.checked }));
   $('.pp-no-send').addEventListener('click', () => show(tab === 'you' ? 'mail' : tab));
   $('.pp-send').addEventListener('click', () => {
     const words = $('.pp-text').value.trim(), to = $('.pp-in-to').value.trim();
-    if (!words) { say('Write something first'); return; }
-    if (!draft.wing && !draft.who && !/#\s*\d{4}$/.test(to)) { say('To whom? A friend, or a name and its number, like Ann #4821'); return; }
+    if (!words) { say(txt('Write something first')); return; }
+    if (!draft.wing && !draft.who && !/#\s*\d{4}$/.test(to)) { say(txt('To whom? A friend, or a name and its number, like Ann #4821')); return; }
     say(''); ask({ t: 'mail', text: words, ...(draft.wing ? { do: 'wing' } : { do: 'send', ...(draft.who ? { who: draft.who } : { name: to }), ...(draft.re && { re: draft.re }) }) });
   });
-  $('.pp-erase').addEventListener('click', () => twice('erase', 'Everything of you goes, on every phone, and cannot come back: bank, looks, Wing, friends, mail. Tap again to delete it', () => ask({ t: 'erase' })));
+  $('.pp-erase').addEventListener('click', () => twice('erase', txt('Everything of you goes, on every phone, and cannot come back: bank, looks, Wing, friends, mail. Tap again to delete it'), () => ask({ t: 'erase' })));
   // a tapped place in a mail: the page makes way for the map
   el.addEventListener('click', (e) => { if (e.target.closest('.at')) api.close(); }, true);
   // ---------- people in lists and one by one ----------
   const act = (what, who, more = {}) => ask({ t: 'people', do: what, who, ...more });
-  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? `online · ${sysText(p.sys)}` : 'online') : p.seen ? ago((Date.now() - p.seen) / 1000) : 'offline');
+  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? txt('online · {place}', { place: sysText(p.sys) }) : txt('online')) : p.seen ? ago((Date.now() - p.seen) / 1000) : txt('offline'));
   function row(p, ...keys) {
     const r = doc.createElement('div'), b = doc.createElement('button'), nm = text('b', '', `${p.tag ? `[${p.tag}] ` : ''}${p.name}`);
-    r.className = 'pp-person'; r.dataset.who = p.id; b.type = 'button'; b.className = 'pp-who'; b.title = `${p.name}: more`; nm.style.color = colorOf(p.team);
-    b.append(nm, text('span', 'pp-no', `#${p.no}`), text('small', p.on ? 'on' : '', status(p) || (p.friend === 'sent' ? 'asked' : ''))); b.addEventListener('click', () => api.person(p.id, p.name));
+    r.className = 'pp-person'; r.dataset.who = p.id; b.type = 'button'; b.className = 'pp-who'; b.title = txt('{name}: more', { name: p.name }); nm.style.color = colorOf(p.team);
+    b.append(nm, text('span', 'pp-no', `#${p.no}`), text('small', p.on ? 'on' : '', status(p) || (p.friend === 'sent' ? txt('asked') : ''))); b.addEventListener('click', () => api.person(p.id, p.name));
     r.append(b, ...keys); return r;
   }
   const part = (title, rows) => (rows.length ? [text('h3', '', title), ...rows] : []);
   function lists() {
     el.querySelector('[data-tab="friends"] b').textContent = state.asks.length || '';
     $('.pp-friends .pp-list').replaceChildren(
-      ...part('Want to be your friend', state.asks.map((p) => row(p, key('ok', 'Yes', `${p.name}: friends`, () => act('accept', p.id), 'main'), key('nope', 'No', `Not ${p.name}`, () => act('decline', p.id))))),
-      ...part('Friends', state.friends.map((p) => row(p, ...(p.sys != null ? [key('jump', 'Go', `Go to ${p.name}`, () => { api.close(); onGo(p.sys); })] : [])))),
-      ...part('Asked', state.sent.map((p) => row(p))),
-      ...part('Met lately', state.met.filter((p) => p.friend === 'no').map((p) => row(p, key('friend', 'Add', `Ask ${p.name} to be friends`, () => act('ask', p.id))))),
-      ...(state.friends.length + state.asks.length + state.met.length ? [] : [text('p', 'pp-about', 'Nobody yet. Type a name and number, or play where others are: they show up here.')]));
+      ...part(txt('Want to be your friend'), state.asks.map((p) => row(p, key('ok', txt('Yes'), txt('{name}: friends', { name: p.name }), () => act('accept', p.id), 'main'), key('nope', txt('No'), txt('Not {name}', { name: p.name }), () => act('decline', p.id))))),
+      ...part(txt('Friends'), state.friends.map((p) => row(p, ...(p.sys != null ? [key('jump', txt('Go'), txt('Go to {name}', { name: p.name }), () => { api.close(); onGo(p.sys); })] : [])))),
+      ...part(txt('Asked'), state.sent.map((p) => row(p))),
+      ...part(txt('Met lately'), state.met.filter((p) => p.friend === 'no').map((p) => row(p, key('friend', txt('Add'), txt('Ask {name} to be friends', { name: p.name }), () => act('ask', p.id))))),
+      ...(state.friends.length + state.asks.length + state.met.length ? [] : [text('p', 'pp-about', txt('Nobody yet. Type a name and number, or play where others are: they show up here.'))]));
     $('.pp-hide input').checked = state.hide;
-    $('.pp-blocked .pp-list').replaceChildren(...(state.blocked.length ? state.blocked.map((p) => row(p, key('ok', 'Unblock', `Unblock ${p.name}`, () => act('unblock', p.id)))) : [text('p', 'pp-about', 'Nobody.')]));
+    $('.pp-blocked .pp-list').replaceChildren(...(state.blocked.length ? state.blocked.map((p) => row(p, key('ok', txt('Unblock'), txt('Unblock {name}', { name: p.name }), () => act('unblock', p.id)))) : [text('p', 'pp-about', txt('Nobody.'))]));
   }
   function drawOne() {
     const box = $('.pp-one'), p = one.p, id = one.who;
@@ -275,26 +277,26 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     const card = doc.createElement('div'); card.className = 'pp-card';
     const nm = text('b', 'pp-name', `${p?.tag ? `[${p.tag}] ` : ''}${p?.name ?? one.name ?? ''}`); if (p) nm.style.color = colorOf(p.team);
     card.append(nm, text('span', 'pp-no', p ? `#${p.no}` : ''));
-    const keys = doc.createElement('div'); keys.className = 'pp-keys'; keys.append(key('back', 'Back', 'Back', () => show(tab === 'you' || tab === 'mail' ? (groups.at !== null ? 'group' : letter ? 'letter' : 'friends') : tab)));
-    if (!p) { box.replaceChildren(card, text('p', 'pp-about', one.gone ? 'That player is gone.' : 'Looking…'), keys); return; }
-    if (!p.blocked) keys.append(key('mail', 'Write', `Write to ${p.name}`, () => api.write({ who: id, name: p.name })));
+    const keys = doc.createElement('div'); keys.className = 'pp-keys'; keys.append(key('back', txt('Back'), txt('Back'), () => show(tab === 'you' || tab === 'mail' ? (groups.at !== null ? 'group' : letter ? 'letter' : 'friends') : tab)));
+    if (!p) { box.replaceChildren(card, text('p', 'pp-about', one.gone ? txt('That player is gone.') : txt('Looking…')), keys); return; }
+    if (!p.blocked) keys.append(key('mail', txt('Write'), txt('Write to {name}', { name: p.name }), () => api.write({ who: id, name: p.name })));
     const more = [];
     if (p.friend === 'yes') {
-      const note = doc.createElement('input'); note.className = 'pp-note'; note.maxLength = 60; note.value = p.note; note.placeholder = 'A note, only for you'; note.setAttribute('aria-label', 'Your note'); note.autocomplete = 'off'; note.enterKeyHint = 'done';
+      const note = doc.createElement('input'); note.className = 'pp-note'; note.maxLength = 60; note.value = p.note; note.placeholder = txt('A note, only for you'); note.setAttribute('aria-label', txt('Your note')); note.autocomplete = 'off'; note.enterKeyHint = 'done';
       note.addEventListener('change', () => act('note', id, { text: note.value })); note.addEventListener('keydown', (e) => { if (e.key === 'Enter') note.blur(); });
       more.push(text('p', 'pp-state', status(p)), note);
-      if (p.sys != null) keys.append(key('jump', 'Go', `Go to ${p.name}`, () => { api.close(); onGo(p.sys); }, 'main'));
-      keys.append(key('nope', 'Remove', `Remove ${p.name} from your friends`, () => twice(`un ${id}`, `Tap again to remove ${p.name}`, () => act('unfriend', id)), 'danger'));
+      if (p.sys != null) keys.append(key('jump', txt('Go'), txt('Go to {name}', { name: p.name }), () => { api.close(); onGo(p.sys); }, 'main'));
+      keys.append(key('nope', txt('Remove'), txt('Remove {name} from your friends', { name: p.name }), () => twice(`un ${id}`, txt('Tap again to remove {name}', { name: p.name }), () => act('unfriend', id)), 'danger'));
     } else if (!p.blocked) {
-      if (p.friend === 'asks') keys.append(key('ok', 'Accept', `${p.name}: friends`, () => act('accept', id), 'main'), key('nope', 'Decline', `Not ${p.name}`, () => act('decline', id)));
-      else if (p.friend === 'sent') more.push(text('p', 'pp-state', 'Asked: waiting for an answer'));
-      else keys.append(key('friend', 'Add friend', `Ask ${p.name} to be friends`, () => act('ask', id), 'main'));
-    } else more.push(text('p', 'pp-state', 'Blocked'));
-    keys.append(p.blocked ? key('ok', 'Unblock', `Unblock ${p.name}`, () => act('unblock', id)) : key('blocked', 'Block', `Block ${p.name}: no chat lines, requests or invitations`, () => twice(`block ${id}`, `Tap again to block ${p.name}`, () => act('block', id)), 'danger'),
-      key('bug', 'Report', `Report ${p.name}`, () => { reporting.hidden = !reporting.hidden; if (!reporting.hidden) reporting.querySelector('input').focus(); }));
+      if (p.friend === 'asks') keys.append(key('ok', txt('Accept'), txt('{name}: friends', { name: p.name }), () => act('accept', id), 'main'), key('nope', txt('Decline'), txt('Not {name}', { name: p.name }), () => act('decline', id)));
+      else if (p.friend === 'sent') more.push(text('p', 'pp-state', txt('Asked: waiting for an answer')));
+      else keys.append(key('friend', txt('Add friend'), txt('Ask {name} to be friends', { name: p.name }), () => act('ask', id), 'main'));
+    } else more.push(text('p', 'pp-state', txt('Blocked')));
+    keys.append(p.blocked ? key('ok', txt('Unblock'), txt('Unblock {name}', { name: p.name }), () => act('unblock', id)) : key('blocked', txt('Block'), txt('Block {name}: no chat lines, requests or invitations', { name: p.name }), () => twice(`block ${id}`, txt('Tap again to block {name}', { name: p.name }), () => act('block', id)), 'danger'),
+      key('bug', txt('Report'), txt('Report {name}', { name: p.name }), () => { reporting.hidden = !reporting.hidden; if (!reporting.hidden) reporting.querySelector('input').focus(); }));
     const reporting = doc.createElement('div'), why = doc.createElement('input'), go = doc.createElement('button'); reporting.className = 'pp-row'; reporting.hidden = true;
-    why.maxLength = 300; why.placeholder = 'What happened?'; why.setAttribute('aria-label', 'What happened'); go.className = 'pt-btn'; go.textContent = 'Send report';
-    go.addEventListener('click', () => { if (!why.value.trim()) { say('Write what happened'); return; } act('report', id, { text: why.value.trim() }); reporting.hidden = true; });
+    why.maxLength = 300; why.placeholder = txt('What happened?'); why.setAttribute('aria-label', txt('What happened')); go.className = 'pt-btn'; go.textContent = txt('Send report');
+    go.addEventListener('click', () => { if (!why.value.trim()) { say(txt('Write what happened')); return; } act('report', id, { text: why.value.trim() }); reporting.hidden = true; });
     reporting.append(why, go);
     box.replaceChildren(card, ...more, keys, reporting);
   }
@@ -314,18 +316,18 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     if (!kept && t !== 'you') show('you');
   }
   for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) b.addEventListener('click', () => { show(b.dataset.tab); if (b.dataset.tab !== 'you') ask({ t: { mail: 'mail', events: 'calendar' }[b.dataset.tab] ?? 'people' }); });
-  const askName = () => { const v = $('.pp-in-name').value.trim(); if (!/#\s*\d{4}$/.test(v)) { say('A name and its number, like Ann #4821'); return; } ask({ t: 'people', do: 'ask', name: v }); };
+  const askName = () => { const v = $('.pp-in-name').value.trim(); if (!/#\s*\d{4}$/.test(v)) { say(txt('A name and its number, like Ann #4821')); return; } ask({ t: 'people', do: 'ask', name: v }); };
   $('.pp-ask').addEventListener('click', askName);
   $('.pp-in-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') askName(); });
   $('.pp-hide input').addEventListener('change', (e) => ask({ t: 'people', do: 'hide', on: e.target.checked }));
   $('.pp-close').addEventListener('click', () => api.close());
   $('.pp-copyme').addEventListener('click', () => onCopy(`${me.name} #${me.no}`));
   for (const b of el.querySelectorAll('.pp-copycode')) b.addEventListener('click', () => onCopy($('.pp-code').textContent));
-  $('.pp-new').addEventListener('click', () => { if (me.code) twice('new', 'Your old code stops working. Tap again for a new one', () => ask({ t: 'code' })); else ask({ t: 'code' }); });
+  $('.pp-new').addEventListener('click', () => { if (me.code) twice('new', txt('Your old code stops working. Tap again for a new one'), () => ask({ t: 'code' })); else ask({ t: 'code' }); });
   const use = () => {
     const code = $('.pp-in-code').value.trim();
-    if (code.replace(/[^a-z0-9]/gi, '').length !== 16) { say('A code has 16 letters and numbers'); return; }
-    twice(`use ${code}`, 'This phone will play as that person. Tap again to go on', () => ask({ t: 'recover', code }));
+    if (code.replace(/[^a-z0-9]/gi, '').length !== 16) { say(txt('A code has 16 letters and numbers')); return; }
+    twice(`use ${code}`, txt('This phone will play as that person. Tap again to go on'), () => ask({ t: 'recover', code }));
   };
   $('.pp-use').addEventListener('click', use);
   $('.pp-in-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') use(); });
@@ -338,10 +340,10 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     groups: (m) => { groups.take(m); if (!el.hidden) sure = ''; }, group: (m) => groups.got(m), groupLine: (m) => groups.line(m),
     noGroups: () => groups.clear(),
     openGroups() { if (el.hidden) api.open('mail'); else show('mail'); groups.start(); },
-    mail(m) { if (m.kept === false) return; post = { ...post, ...m }; mails(); if (letter !== null) drawLetter(); },
+    mail(m) { if (m.kept === false) return; post = { ...post, ...m }; if (m.list) post.list = m.list.map(local); mails(); if (letter !== null) drawLetter(); },
     get events() { return dates.open; },
     calendar(m) { if (m.kept === false) return; dates.take(m); el.querySelector('[data-tab="events"] b').textContent = dates.open || ''; if (!el.hidden && m.done) { sure = ''; say(m.said ?? ''); } },
-    mailed(to) { if (el.hidden) return; $('.pp-text').value = ''; $('.pp-in-to').value = ''; left(); show(letter !== null ? 'letter' : tab === 'you' ? 'mail' : tab); say(`Sent to ${to}`); },
+    mailed(to) { if (el.hidden) return; $('.pp-text').value = ''; $('.pp-in-to').value = ''; left(); show(letter !== null ? 'letter' : tab === 'you' ? 'mail' : tab); say(txt('Sent to {to}', { to })); },
     write({ who = null, name = '', text: words = '', re = '', wing = false }) {
       if (el.hidden) api.open('mail');
       draft = { who, name, re, wing }; if (words) $('.pp-text').value = `${words} `; drawTo(); left(); show('new-mail');
@@ -351,7 +353,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
       const joined = !!m.google?.linked && !!me?.google && !me.google.linked;
       const same = sent && !joined && !!m.google?.linked && !m.google.waiting;   // switching, with the account this player has
       me = m; kept = !!m.kept; if (joined || same) done(); sent = false; paint();
-      if (joined || same) { step(); say(joined ? `Done: ${m.name} is saved with Google` : `That is ${m.name}'s own Google account: pick another one to switch`); }
+      if (joined || same) { step(); say(joined ? txt('Done: {name} is saved with Google', { name: m.name }) : txt('That is {name}\'s own Google account: pick another one to switch', { name: m.name })); }
       if (link && m.google) { const code = link; link = ''; if (m.google.waiting) sendNumber(code); }
     },
     // back from the browser with the number (the app's link): sent as soon as the server knows us again
