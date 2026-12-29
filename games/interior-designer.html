@@ -99,7 +99,14 @@ const BASE = { room: 8.4, ship: 30.6 }, orbit = state.orbit = createOrbit(canvas
 const viewOf = (room) => (room ? { yaw: Math.PI * 1.5 - ROOMS[room].ang + 0.55, pitch: 0.5, size: ROOMS[room].reach * (ROOMS[room].line.length < 20 ? 1.24 : 1.04) / roomFit().k } : { yaw: orbit.yaw, pitch: 0.82, size: BASE.ship * reachAt(state.level) / RIM / shipFit().k });
 let raised = null; // the whole ship stands between the title and the hint, never under the keys: k smaller, up by so many px
 // in the game the Compass (docs/lms/hud.md) lies over this page's lower right: upright the ship, and a room with its keys, stand over it
-let told = false, comp = 0, compAt = 0; const compassTop = () => { if (!IN || engine.height < engine.width) return Infinity; const now = performance.now(); if (now - compAt > 250) { compAt = now; let r = null; try { r = parent.document.getElementById('compass')?.getBoundingClientRect(); } catch { /* not in the game */ } comp = r?.height ? r.top : Infinity; $('tip').style.right = r?.width > 80 && !told ? `${Math.round(engine.width - r.left + 8)}px` : ''; } return comp; };
+let told = false, comp = 0, compAt = 0; const compassTop = () => {
+  if (!IN) return Infinity; const now = performance.now(), wide = engine.height < engine.width; if (now - compAt <= 250) return comp; compAt = now;
+  let r = null; try { r = parent.document.getElementById('compass')?.getBoundingClientRect(); } catch { /* not in the game */ }
+  comp = !wide && r?.height ? r.top : Infinity; $('tip').style.right = !wide && r?.width > 80 && !told ? `${Math.round(engine.width - r.left + 8)}px` : '';
+  // on its side the Compass may reach the keys at the foot (the fleets and their slots push it in): they move left of it
+  const keys = [...$('bar').children].filter((b) => b.offsetWidth), long = keys.length ? keys.at(-1).offsetLeft + keys.at(-1).offsetWidth - keys[0].offsetLeft : 0, by = wide && r?.width && long ? engine.width - 2 * (r.left - 10) + long : 0;
+  $('bar').style.right = by > 0 ? `${Math.ceil(by)}px` : ''; return comp;
+};
 const lowest = () => Math.min($('tip').offsetTop || engine.height, compassTop()) - 6;
 function shipFit() { const w = engine.width, h = engine.height, m = Math.min(w, h), top = 64, low = lowest(), free = Math.max(60, low - top), k = Math.min(1, free / (0.75 * m)); return { k, up: Math.max(0, h / 2 + 0.435 * m * k - low) }; }
 // a room's keys have a place of their own: beneath it, and beside it on a screen too low for that. { k, up: the room smaller and higher; at: the middle of each key's glass }
