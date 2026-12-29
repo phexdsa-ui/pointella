@@ -11,11 +11,16 @@ import { armRoom } from './arm-room.js';
 import { turnTwist } from './twist.js';
 
 // how each part hangs (choices, set by eye)
-const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16 }, hair: { stiff: 0.3, drag: 0.6, thick: 0.06 }, cape: { stiff: 0.16, drag: 0.8, thick: 0.1, over: 'coat', gap: 0.4 } };
+const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16, behind: [{ on: 'Head', z: -0.1 }, { on: 'Spine02', z: -0.15 }] }, hair: { stiff: 0.3, drag: 0.6, thick: 0.06 }, cape: { stiff: 0.16, drag: 0.8, thick: 0.1, over: 'coat', gap: 0.4 } };
 // what hair and cloth can't go through: the limbs as round bars (Vesper's legs: her thigh's half width and depth at the hip and at the knee; thicker bars gave the coat a bustle); world units, a character is 10 tall
 export const BODY = [...['L', 'R'].flatMap((S) => [
   { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.6, r2: 0.46 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.5, r2: 0.42 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
 { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.7 }, { from: 'Spine02', to: 'NeckTwist01', r: 0.7, r2: 0.36 }, { from: 'NeckTwist01', to: 'Head', r: 0.36, r2: 0.6 }];
+
+// What a ponytail can't go through besides (Phex: "her ponytail jumps in the front at many moves and passes through her head or shoulders"):
+// the skull, the coat's collar and the shoulders under the coat. on: a bone; from, to: the bar's ends, seen from that bone at rest
+export const ROUND_HEAD = [{ on: 'Head', from: [0, 0.8, 0.02], to: [0, 0.4, 0.12], r: 0.52 }, { on: 'Spine02', from: [0, 1.5, 0.1], to: [0, 0.8, 0.05], r: 0.52 },
+  ...[-1, 1].map((S) => ({ on: S < 0 ? 'R_Clavicle' : 'L_Clavicle', from: [-0.2 * S, -0.2, 0], to: [0.85 * S, -0.2, 0], r: 0.42 }))];
 
 // the inside of a coat: darker, a plum lining (a choice). And no ragged blue patches where a raised arm folds the cloth (Phex: "can we fix
 // that section?"): the bones turn a fold's smooth normals away from the eye, and a normal seen from behind catches the blue rim light at full
@@ -46,6 +51,7 @@ export async function wear(c, files, { body = BODY, floor = null, pack = false, 
   const coat = meshes.find((m) => m.name === 'coat'), arms = room && coat ? armRoom(c.mesh, coat, { ...(room === true ? {} : room), net: () => swing.at.filter((x) => x.p.name === 'coat') }) : null;
   const step = (dt, o) => { if (arms) { arms.step(fresh ? 0 : dt); turnTwist(c.mesh); } fresh = false; swing.step(dt, o); }; let fresh = true;
   const swing = createSwing(c.mesh, parts, { body, floor });
+  if (parts.some((p) => p.behind)) for (const { on, from, to, r } of ROUND_HEAD) { const b = c.mesh.skeleton.bones.find((x) => x.name === on); if (!b) continue; const at = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld); swing.stopper({ on, a: new THREE.Vector3(...from).add(at), b: new THREE.Vector3(...to).add(at), r, for: 'ponytail' }); }
   // the air that goes by: a move shown on the spot says how far it would have gone (pose.gone, in leg lengths), so walking blows the coat back
   let was = null; const blow = [0, 0, 0];
   const wind = ({ dt, gone, leg = 1, move }) => { const on = gone && was?.move === move && dt > 0; for (const [i, k] of [[0, 0], [2, 1]]) { const w = on ? -(gone[k] - was.gone[k]) * leg / dt : 0; blow[i] += ((Math.abs(w) < 60 ? w : 0) - blow[i]) * Math.min(1, dt * 8); } was = gone ? { move, gone: [...gone] } : null; return blow; };
