@@ -7,7 +7,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
-- In Phex's account the five skills should only point to `.claude/skills/` ([names.md](names.md) and CLAUDE.md, "Skills and tools"): Phex saves that from a card.
 - The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
 - Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
 - The game's languages ([lms/languages.md](lms/languages.md)): confirm the choices marked there (the phone's language first, where the key stands). The translations were written by
