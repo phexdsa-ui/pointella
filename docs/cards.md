@@ -13,4 +13,10 @@ The pictures are `media/cards/<fleet>.jpg` (2100 px wide), `all-models.jpg` (360
 shows). They are drawn from the models once, not live: a new or changed model shows on them only when they are made again, and a new
 fleet needs its line in `CARDS` in the page. Drawn 2026-12-23, with the new Heavy cruiser, Ivan and Nova.
 
+## Making them again
+
+`PW_MODULES=<folder>/node_modules sh tools/cards/make.sh <pictures folder> <out folder>`, about seven minutes, no graphics card. It reads the repo's lists, so new
+models come along; it draws only pictures that are not there yet, so delete a changed model's. Words on the cards: `words.json`, a model's angle: `views.json`,
+the light of the seven fleets with full models: `fleets.json`. It prints the words that did not fit. Then copy into `media/cards/`. Tried 2026-12-29: 178 models.
+
 Checked by `tests/test-cards.html` and, for overlaps, `tests/test-viewers.html`.

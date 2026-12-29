@@ -1,0 +1,34 @@
+// The tools that talk to other services, with those services made up (docs/tools.md): video clips and music from Sogni are sent once and
+// fetched once, a refused one is said; the YouTube upload has its own test, run from here too.
+//   node tests/tools-test.mjs        needs python3 and curl; no browser, no key. GitHub: .github/workflows/checks.yml
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), T = mkdtempSync(join(tmpdir(), 'tools-'));
+let count = 0, failed = 0; const check = (n, ok, more = '') => { count++; if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `\n     ${more}`}`); };
+const srv = createServer((q, r) => r.end('media ' + q.url)); await new Promise((o) => srv.listen(0, '127.0.0.1', o));
+
+// a made-up client: writes down what it is asked, refuses the prompt "no"
+const fake = join(T, 'node_modules/@sogni-ai/sogni-client'); mkdirSync(fake, { recursive: true });
+writeFileSync(join(fake, 'package.json'), '{"name":"@sogni-ai/sogni-client","type":"module","main":"i.js"}');
+writeFileSync(join(fake, 'i.js'), `import { appendFileSync } from 'node:fs'; let n = 0; const log = (o) => appendFileSync(process.env.LOG, JSON.stringify(o) + '\\n');
+export const SogniClient = { createInstance: async (o) => { log({ open: o.network ?? 'none', socket: !o.disableSocket }); return { projects: { waitForModels: async () => {},
+  create: async (p) => { log({ create: { ...p, referenceImage: p.referenceImage?.length } }); return { id: p.type + n++, waitForCompletion: () => p.positivePrompt === 'no' ? Promise.reject(new Error('refused')) : new Promise(() => {}) }; },
+  getResult: async (id) => ({ status: 'done', jobs: [{ url: process.env.AT + '/' + id }] }) } }; } };`);
+writeFileSync(join(T, 'first.png'), 'picture'); const out = join(T, 'out'), log = join(T, 'log');
+writeFileSync(join(T, 'jobs.json'), JSON.stringify({ fly: { model: 'm', first: join(T, 'first.png'), prompt: 'It flies' }, song: { music: 'Calm', secs: 60, bpm: 84, key: 'F major' }, bad: { model: 'm', first: join(T, 'first.png'), prompt: 'no' } }));
+const run = (...a) => new Promise((o) => { writeFileSync(log, ''); let s = ''; const env = { PATH: process.env.PATH, SOGNI_API_KEY: 'k', LOG: log, AT: `http://127.0.0.1:${srv.address().port}` };
+  const p = spawn(process.execPath, [join(ROOT, 'tools/model-kit/sogni-clips.mjs'), '--modules', join(T, 'node_modules'), ...a], { env }); p.stdout.on('data', (d) => (s += d)); p.stderr.on('data', (d) => (s += d)); p.on('close', (code) => o({ code, s, log: readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) })); });
+let r = await run('send', join(T, 'jobs.json'), out); const made = r.log.filter((l) => l.create).map((l) => l.create);
+check('Sogni: a clip and music are sent, on the subscription and the slow network', made.length === 3 && made.every((p) => p.billingMode === 'subscription') && r.log[0]?.open === 'relaxed' && made[0].referenceImage === 7 && made[1].type === 'audio' && made[1].duration === 60, r.s);
+check('a refused one is said, and the run ends with 1', r.code === 1 && /bad FAILED refused/.test(r.s), r.s);
+r = await run('send', join(T, 'jobs.json'), out); check('sent again: only the refused one', r.log.filter((l) => l.create).length === 1, r.s);
+r = await run('get', out); check('fetched without a connection, as mp4 and mp3', r.code === 0 && r.log[0]?.socket === false && readFileSync(join(out, 'fly.mp4'), 'utf8').startsWith('media') && existsSync(join(out, 'song.mp3')), r.s);
+srv.close(); rmSync(T, { recursive: true, force: true });
+
+const y = spawnSync('python3', [join(ROOT, 'tools/youtube/test-upload.py')], { encoding: 'utf8' }); check('YouTube: the upload against a made-up YouTube', y.status === 0, y.stdout + y.stderr);
+console.log(`${count} checks, ${failed ? `${failed} FAILED` : 'all passed'}`); process.exitCode = failed ? 1 : 0;

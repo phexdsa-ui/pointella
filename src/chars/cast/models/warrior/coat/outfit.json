@@ -1,0 +1,79 @@
+{
+ "rigged": "<work>/ivan.glb",
+ "body": "<work>/ivan-eyes.glb",
+ "out": "<out>",
+ "gear": [
+  [
+   0.75,
+   2.75
+  ]
+ ],
+ "tuck": 0.15,
+ "net": {
+  "columns": 20,
+  "rows": 8,
+  "waist": [
+   0.45,
+   1.0
+  ],
+  "hem": -4.0
+ },
+ "layers": [
+  {
+   "name": "skirt",
+   "file": "<work>/skirt-gold.glb",
+   "at": [
+    0,
+    -1.36,
+    -0.2
+   ],
+   "size": [
+    0.585,
+    0.56,
+    0.57
+   ],
+   "faces": 110000,
+   "margin": 0.05
+  }
+ ],
+ "mid": -0.05,
+ "hair": {
+  "file": "<work>/hair-t.glb",
+  "at": [
+   0,
+   4.0,
+   -0.13
+  ],
+  "size": [
+   0.215,
+   0.21,
+   0.215
+  ],
+  "faces": 70000,
+  "front": [
+   0.2,
+   -0.35
+  ]
+ },
+ "cape": {
+  "file": "<work>/coat-gold.glb",
+  "at": [
+   0,
+   0.2,
+   -0.4
+  ],
+  "size": [
+   0.8,
+   0.76,
+   0.92
+  ],
+  "faces": 90000,
+  "lining": {
+   "colour": [
+    186,
+    138,
+    62
+   ]
+  }
+ }
+}

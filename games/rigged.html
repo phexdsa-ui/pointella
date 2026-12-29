@@ -192,7 +192,7 @@ async function show(who) {
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('green').hidden = !c.model;
-  $('coat').hidden = !c.R.looks?.coat || !c.model; lit($('coat'), !!c.worn); state.worn = c.worn ?? null; $('gun').hidden = !c.worn; if (c.worn && state.gunFirst) { state.gunFirst = false; setGun(true); }
+  $('coat').hidden = !c.R.looks?.coat || !c.model; if (c.R.looks?.coat) $('coat').querySelector('span').textContent = c.R.looks.coat.title; lit($('coat'), !!c.worn); state.worn = c.worn ?? null; $('gun').hidden = !c.worn || !c.R.gun; if (c.worn && c.R.gun && state.gunFirst) { state.gunFirst = false; setGun(true); }
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   credit();

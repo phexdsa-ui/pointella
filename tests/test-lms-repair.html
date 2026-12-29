@@ -22,6 +22,7 @@ import { REPAIR_LINES } from '../src/story/repair-lines.js';
 import { SHIP_KEY } from '../games/lms/ship-level.js';
 import { carryOf, cleanCarry } from '../games/lms/travel.js';
 import { cleanArgs } from '../games/lms/sync.js';
+import { memoryOver, practiceUrl, BLANK } from '../games/lms/practice.js';
 import { hasVoice, voiceUrl } from '../src/chars/voice.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
@@ -94,6 +95,20 @@ try {
   check('Skip at the first step: the whole game, at once', me().fix === STEP.done && !L.insideDoor.isOpen && !frame.contentDocument.body.dataset.fix && seen('#sk-build') && localStorage.getItem(REPAIR_KEY) === '1', `fix ${me().fix}, inside ${L.insideDoor.isOpen}, ${frame.contentDocument.body.dataset.fix}, build ${seen('#sk-build')}, galaxy ${L.galView.isOpen}`);
   for (const k of [REPAIR_KEY, SHIP_KEY]) localStorage.removeItem(k); localStorage.setItem('lms.opening', '1'); await load('galaxy&repair'); await wait(1500); check('who has seen the old opening goes on as before', me().fix === null && !L.repair.scene);
   check('its scenes are the lines\'', SCENES.length === 8);
+
+  section('the start again, for who has played');
+  const real = new Map([['a', '1'], ['lms.ship', 'x']]), over = memoryOver({ getItem: (k) => real.get(k) ?? null }, BLANK); over.setItem('a', 2); over.setItem('b', 3);
+  check('its storage reads what is there, writes only to memory and hides the ship', over.getItem('a') === '2' && over.getItem('b') === '3' && over.getItem('lms.ship') === null && real.get('a') === '1' && !real.has('b'));
+  check('its address is the page\'s own, and back', practiceUrl(true, 'https://a.b/lms.html?dev') === 'https://a.b/lms.html?dev=&practice=repair' && !/practice/.test(practiceUrl(false, 'https://a.b/lms.html?dev=&practice=repair')));
+  localStorage.setItem(REPAIR_KEY, '1'); localStorage.setItem('lms.opening', '1'); localStorage.setItem(SHIP_KEY, '{"own":900,"online":1200}'); const all = () => JSON.stringify(Object.entries({ ...localStorage }).filter(([k]) => k.startsWith('lms.')).sort());
+  await load('galaxy&keep'); await wait(1500); const before2 = all(); check('a player with points: no repair by itself', !L.repair.scene && me().xp === 900, me().xp);
+  const again = async (on) => { const old = win; await until(() => frame.contentWindow.__lms?.repair && frame.contentWindow.__lms !== L && /practice/.test(frame.contentWindow.location.search) === on && frame.contentWindow.__lms.g?.T >= 0, 40000); win = frame.contentWindow; L = win.__lms; safeCapture(win); frame.contentDocument.documentElement.requestFullscreen = () => Promise.reject(new Error('refused')); return old; };
+  L.openMenu(); L.showTab('how'); await wait(300); $('#repairAgain').scrollIntoView(); check('How to play has the key', seen('#repairAgain')); await tap($('#repairAgain')); await again(true);
+  check('it asks first, and says your own game stays', seen('#practice') && !seen('#start') && /stays/.test($('#practice').textContent)); await tap($('#practiceBack')); await again(false); check('Back: the page as it was', !seen('#practice') && all() === before2);
+  L.openMenu(); L.showTab('how'); await wait(300); $('#repairAgain').scrollIntoView(); await tap($('#repairAgain')); await again(true); await tap($('#practiceGo')); await scene('core');
+  check('you are new: a wreck, without points, and without the server', me().fix === STEP.core && !me().xp && L.offline, `${me().fix} ${me().xp}`); room = await inside(); await until(() => !room.contentDocument.querySelector('#core').hidden, 5000); await tap(room.contentDocument.querySelector('#core')); await scene('ore');
+  check('nothing of it is kept', all() === before2, all()); me().fix = STEP.done; me().xp = 60; await until(() => L.repair.scene === 'done', 5000); await wait(10000); check('the last card waits for you', L.repair.scene === 'done' && seen('#repairCard'));
+  await tap($('#repairSkip')); await again(false); await wait(1500); check('Close: your own game, your points', all() === before2 && me().xp === 900 && !L.repair.scene, `${me().xp} ${all()}`);
 } catch (e) { check('the page ran to its end', false, e.stack ?? e); }
 frame?.remove(); restore(); t.done();
 </script>

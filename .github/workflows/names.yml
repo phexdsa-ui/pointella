@@ -1,0 +1,27 @@
+# Real names stay out of the repo (docs/names.md): files, authors, messages, branch and pull request, checked with tools/names.mjs.
+# The names are in the secret NAME_CHECK, never here. Without it only authors and home folders are checked, and the log says so.
+name: Names
+
+on:
+  push:
+    branches: [main, live]
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for real names
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          POINTELLA_NAMES: ${{ secrets.NAME_CHECK }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl -sSf -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/tools/names.mjs?ref=$SHA" -o names.mjs
+          node names.mjs github

@@ -15,7 +15,7 @@ export function createSkills(ui) {
   // ---------- skills ----------
   function setMode(m, text) {
     ui.mode = ui.mode === m ? null : m;
-    ui.closeAim(); if (ui.mode !== 'teleport') ui.tpClose();
+    ui.closeAim(); if (ui.mode !== 'teleport') ui.tpClose(); if (ui.mode !== 'flag' && ui.flags?.kind) ui.flags.close();
     document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${ui.mode}`));
     if (ui.mode) ui.hint(text, 0); else ui.unhint();
   }
@@ -194,6 +194,12 @@ export function createSkills(ui) {
   // the same two in a fight in 3D (fight-page.js); 2x only where there are points
   const fightItems = () => { const p = ui.g.P(ui.ME); return [{ id: 'fortify', icon: 'fortify', label: txt('Fortify'), title: $('sk-fortify').title, n: p.fortifyN, left: p.fortifyUntil - ui.g.T, total: RULES.fortifyS, run: useFortify },
     ...(ui.g.mode === 'chill' || ui.g.rift ? [] : [{ id: 'double', icon: 'double', label: txt('Double'), title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
+  // the flags' ring opens in the middle of what you see; with room, beside your mothership when that is there
+  function flagStart() {
+    const W = innerWidth, H = innerHeight, m = ui.view.toScreen(ui.g.P(ui.ME).x, ui.g.P(ui.ME).y), near = Math.hypot(m.x - W / 2, m.y - H / 2) < 130;
+    return ui.view.toWorld(W / 2 + (near && W > H && W >= 800 ? 150 : 0), H / 2 + (near && H >= W && H >= 800 ? 160 : 0));
+  }
+  $('sk-flag').addEventListener('click', () => { if (ui.flags.isOpen) ui.flags.close(); else ui.flags.open(flagStart()); });
   $('sk-help').addEventListener('click', () => setMode('help', txt('Tap your mothership (defend me) or a target (attack there)')));
   let wide = false;
   $('sk-view').addEventListener('click', () => { if (ui.fightPage.isOpen) { ui.toMap(); wide = false; } wide = !wide; if (wide) ui.view.fit(); else ui.focusHome(); });

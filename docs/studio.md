@@ -13,7 +13,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 | --- | --- |
 | Toolbar at the left | Nine tools, the same for every piece: Pick (V), Move (G), Turn (R), Size (S), Paint (P), Add (A), Double (D), Remove (Del), Story (T) |
 | World | Every kind of piece; the open one unfolds into its places and things. Coral or amber: something to look at. Lilac: new from Claude, nobody looked yet |
-| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over |
+| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix. A ship: which one to start from, the team, both sides, fly, fight, the rival. A scene: its kind, play, say it, voice, keep, not this, a new one. A battle: fight, again, slow, join, details, effects, many, other rivals |
 | Preview | The tool itself, live. A tap takes a thing, a drag does what the tool in hand says, beside the thing it turns the view. Under it: turn round, from above, the whole |
 | Values | Place, turn, size, level and colour of what is picked, its story, and what the check finds. A room or the whole ship has colours and a story too |
 | Shelf | Comes with Add: pictures by kind, tap or drag one in |
@@ -24,8 +24,101 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 - Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
 - The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
 
-**Moved in: the station.** Galaxy, star system, ship, character, face, scene and battle open in the preview too, with their own keys for now;
+**Moved in: the station, the galaxy, the star system, the ship, the scene and the battle.** Character and face open in the preview too, with their own keys for now;
 the toolbars rest and Claude is not told about them. They move in one after the other.
+
+## The galaxy in it
+
+The [Galaxy designer](galaxy-designer.md) with the same nine tools. The world has its 13 regions and the void; an open region shows its systems.
+
+| Tool | On a system | On a region | On a thing in the void |
+| --- | --- | --- | --- |
+| Move | carries it | carries it with all its systems (not the core) | carries it |
+| Turn, Size | rest: a system has neither | a drag round it, or outward | the same |
+| Paint | the brush is a list: a star, an inside or a special place | | the brush is a colour |
+| Double | a new one just like it beside it, a lane between | | one more beside it |
+| Remove | a new one goes; one the game made stays, and it says why | | goes |
+
+- **All four** on (as it starts): a change goes on every team's side. Names, stories and the void belong to one place.
+- **Lanes**: tap another system to join the two or cut the lane. **Grow**: draw a line, new systems come along it. A tool or Esc ends both.
+- **Inside** opens the picked system in the star system tool, in the studio, out of this galaxy.
+- Lilac marks what Claude changed until somebody picks it, a lane at both its ends.
+- Claude writes ideas in words, by the systems' names, and `check-galaxy.mjs --take` puts them into the piece or a mock-up.
+- A mock-up or a change that grew from another of the eight galaxies is refused, with a sentence that says so.
+
+## A star system in it
+
+The [System designer](system-designer.md) with the same nine tools. The world has the star, the planets with their moons and what sits on them, the belts, the
+comet and what lies in the open.
+
+| Tool | |
+| --- | --- |
+| Move | a planet onto another way round, a thing onto a planet, a moon, a belt, the comet |
+| Turn | a planet, a moon or a thing goes round on the way it has; the comet's way and a loose belt's lean turn |
+| Size | the star, a planet, a moon, the comet; a belt gets wider |
+| Paint | the brush is a list: a world, a star, what a belt or the comet is made of, a thing. It says so when it does not fit |
+| Double, Remove | a planet with its moons gets the nearest free way. The star, the main belt and the comet stay |
+
+- **System** over the picture takes a name or a number. **Galaxy** goes to where the system lies, **Inside** there comes back.
+- **Fix** moves what is picked to the nearest free place, when the check knows one. **Time** stands still, or runs 60 or 600 times as fast.
+- The arrow keys move what is picked, as in the tool itself. The rest of its form (gaps, lean, tail, a round's minutes) are values at the right.
+- A file from another system is refused when it comes from Claude; Open takes it and goes there.
+- `tools/studio/check-system.mjs` prints the check for Claude, `--brief` the rules and the form.
+
+## A ship in it
+
+The [Ship designer](ship-designer.md) with the same nine tools. The world has its parts, each under the one it sits on.
+
+| Tool | |
+| --- | --- |
+| Pick | a part, or a glowing dot: a free spot, which opens the shelf for it |
+| Move | a part with all it carries to another spot. The hull, and what goes round a part, stay |
+| Turn | a drag round the part turns it on the one of its three axes that looks most at you; all three are values |
+| Size | a part with all it carries; wide, high and long alone are values |
+| Paint | the brush is a colour. A ship has one paint: a tap on a plate gives it to all plates |
+| Double, Remove | a part with all it carries, on the next free spot it likes. A ring goes round once more, larger. The hull stays |
+
+- With nothing in hand the values are the ship's: name, weapon, the five paints. A part can become another one, or sit on another free spot, from a list.
+- **Fly** and **Fight** show it at work; taking a part, or Move, Turn and Size, end that.
+- A part keeps a `story`, and `by` when it came from the studio. Lilac marks a part Claude put in or changed until somebody picks it, not a new paint or name.
+- `node tools/ship-check.mjs --brief` tells Claude the parts, their spots and the limits; without `--brief` it checks a file.
+
+## A scene in it
+
+The [scene editor](story-scene.md#the-editor) with the same nine tools. The picture and the script stay in the preview, side by side or one above the
+other: writing is done in the script itself. The world has the two people, what they say and what flies behind them.
+
+| Tool | On a line | On a ship behind them |
+| --- | --- | --- |
+| Move | carries it up or down by its face; in a battle story the moments stay and the words change places | a drag in the picture |
+| Turn, Size | rest | a drag its other way turns it round; outward brings it nearer (in a boss fight: further from the monster) |
+| Paint | the brush is a mood: a tap on a line gives it | |
+| Double, Remove | yes | yes; the two fleets of a core boss and a battle story keep their places, only which ship it is changes |
+
+- The shelf has a line for each of the two, the people (drag one to a side), the monsters of a boss fight and every fleet's ships.
+- A line has its words, who says it, its mood, and in a battle story its second, as values too. The story is always the scene's.
+- **Keep** makes a line of Claude's yours, **Not this** puts back what was there. Lilac marks a line of Claude's until somebody picks it.
+- `tools/studio/check-scene.mjs` prints the check for Claude, `--brief` who the two are, how they sound and the rules for a line.
+
+## A battle in it
+
+The [battle simulator](lms/battles.md#the-battle-simulator) with the same nine tools. The preview has the slots of its sides, or the fight in 3D. All of this is a choice.
+
+| Tool | On a side |
+| --- | --- |
+| Move | dropped on another side they change places; the first is yours |
+| Turn | a drag sideways goes through the three fleets of its colour |
+| Size | a drag up brings more fleets, down fewer |
+| Paint | the brush is a fleet, what flies, or a flagship. A fleet in another side's colour: that side gets this one's |
+| Double | another side just as strong, in a free colour |
+| Remove | takes it out; two always stay |
+
+- The shelf has the fleets by colour, what flies and the flagships. The last two go to the side in hand, or to all of them when none is.
+- The battle's values: its name, fleets on each side, hit points, ships in a fleet, the maths, who comes late. A name of its own stays; without one it is called after its sides.
+- **Fight** starts it, **The sides** goes back. A change made meanwhile waits for **Again**. The cameras are in the bar under the picture.
+- **Many** says how even it is. Claude is told that too, and "not even" stands in the checks until the battle is changed. Also a check: three times
+  as many fleets as another side, and 1,200 fleets or more (slow on a phone).
+- `node tools/studio/check-battle.mjs <file>` tells Claude the same and fights it 60 times, `--brief` what a side can be.
 
 ## On the PC
 
@@ -52,19 +145,18 @@ On the site there is no console: the panel says how to start one, and has Copy a
 | --- | --- |
 | `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
 | `games/studio/bridge.js` | Its line to the program |
-| `games/studio/interior.js` | How the station moved in |
+| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js`, `scene.js`, `battle.js` | How the station, the galaxy, the star system, the ship, the scene and the battle moved in |
 | `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
 | `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
 
-`tests/test-studio.html` uses all of it with a made-up program, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html`, `test-studio-ship.html`, `test-studio-scene.html` and `test-studio-battle.html` those five in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
 `tests/test-viewers-tools.html` that nothing overlaps.
 
 ## How a tool moves in
 
 Its page opened with `?in=studio` puts its own keys away and offers `window.studioTool`. What that must have is written at the top of
 `games/studio/interior.js`: the tree, what is picked with its values, the tools, the shelf, the bar's options, the checks, the file. Then
-`moved: true` in the list in `studio.js`. The frame knows nothing about stations, so nothing in it changes for the next one, except the words that tell
-Claude what is picked (`send`).
+`moved: true` in the list in `studio.js`. The frame knows nothing about stations or galaxies, so nothing in it changes for the next one.
 
 # The file and the desk
 

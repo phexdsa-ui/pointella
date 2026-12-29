@@ -14,6 +14,8 @@ usable on a phone. What is not in quotes is a **choice** made while building.
 
 It is a workshop ([ui-patterns.md](ui-patterns.md)): the system has the whole screen, five discs stand below, Menu and Undo in the corners.
 
+In the [studio](studio.md#a-star-system-in-it) it has the studio's toolbars instead (`?in=studio`, `games/studio/system.js`).
+
 | View | What you do |
 | --- | --- |
 | The ring | Tap anything. **A planet**: Size, Way (how far Out, where Round, how long a Time, Other way), Look, Ring, Moon, Story, Remove. **The star**: Kind, Size, Story. **A belt**: Kind, Way, Shape, Rocks, Story, Remove. **The comet**: Kind, Size, Way, Story. A moon and a thing have the ones that fit; a thing has **Swap**. "How much" is a dial of dots |
@@ -86,7 +88,7 @@ away: it is kept under it, and its file has `base.systemSeed`. Such a file opens
 | Two monsters at one body; monsters or a haven in a calm system | More than one special place |
 | Two planets of one name | No story; things from the AI nobody has looked at |
 
-It is `checkSystem` in `games/lms/system-design.js` and runs in Node too. The systems the game makes have nothing wrong since 2026-12-28 (**Phex**: "yes fix systems"; [lms/galaxy.md](lms/galaxy.md)), only things to look at.
+It is `checkSystem` in `games/lms/system-design.js` and runs in Node too: `node tools/studio/check-system.mjs <file>`. The systems the game makes have nothing wrong since 2026-12-28 (**Phex**: "yes fix systems"; [lms/galaxy.md](lms/galaxy.md)), only things to look at.
 
 ## Working with an AI
 

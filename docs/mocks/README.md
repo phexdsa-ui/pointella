@@ -177,6 +177,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [fleet-number.jpg](lms/fleet-number.jpg): three ways to show a fleet's number with its icons on the right; Phex picked A, dots on the rim ([../lms/hud.md](../lms/hud.md)). Built.
 - [fleet-holo.jpg](lms/fleet-holo.jpg): the arrival time as a hologram on a fleet's state icon; Phex picked E, standing on top ([../lms/battles.md](../lms/battles.md)). Built.
 - [orders-side.jpg](lms/orders-side.jpg): All, Home and Speed with the phone on its side, two places ([../lms/hud.md](../lms/hud.md)).
+- [flags.jpg](lms/flags.jpg), [flags-rally.jpg](lms/flags-rally.jpg), [flags-together.jpg](lms/flags-together.jpg): flags on the map, a rally, your own formation; "Build it all" ([../lms/flags.md](../lms/flags.md)).
 - [flags-clock.jpg](lms/flags-clock.jpg): the time of day under your frame, yours and UTC, in battle and Chill ([../lms/hud.md](../lms/hud.md#the-time-of-day)). Built.
 - [hud-compass.jpg](lms/hud-compass.jpg): the Compass on the map, the galaxy map, in your ship and in a 3D fight ([../lms/hud.md](../lms/hud.md#the-compass)). Built.
 - [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
@@ -206,6 +207,11 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 - [pc-mock.jpg](studio/pc-mock.jpg): the studio as a PC program ([../studio.md](../studio.md)). Phex: "go"
 - [built-1.jpg](studio/built-1.jpg): its first step as built, with the station's rooms
+- [built-2.jpg](studio/built-2.jpg): the galaxy in it
+- [built-3.jpg](studio/built-3.jpg): a star system in it
+- [built-4.jpg](studio/built-4.jpg): a ship in it
+- [built-5.jpg](studio/built-5.jpg): a scene in it
+- [built-6.jpg](studio/built-6.jpg): a battle in it
 
 ## Systems
 

@@ -103,6 +103,19 @@ export function createFleetBar(ui) {
     ui.hint(r.ok ? txn(r.sent, '{n} fleet coming home', '{n} fleets coming home') : r.why);
     updateSide();
   });
+  // Together: your own formation flight, for every order (formation.js); this phone remembers it
+  const FORM_KEY = 'lms.together';
+  let formGame = null;   // the game this phone's choice was given to
+  function formShow() {
+    const p = ui.g.P(ui.ME), b = $('formAll');
+    if (formGame !== ui.g && ui.g.phase === 'play' && p && !p.away) { formGame = ui.g; let on = false; try { on = localStorage.getItem(FORM_KEY) === '1'; } catch { /* private mode */ } if (on && !p.together) ui.g.together(ui.ME, true); }
+    const on = !!p?.together; if (b.classList.contains('lit') !== on) { b.classList.toggle('lit', on); b.setAttribute('aria-pressed', String(on)); }
+  }
+  $('formAll').addEventListener('click', () => {
+    const on = !ui.g.P(ui.ME).together, r = ui.g.together(ui.ME, on); if (!r.ok) { ui.hint(r.why); return; }
+    try { localStorage.setItem(FORM_KEY, on ? '1' : '0'); } catch { /* private mode */ }
+    ui.hint(on ? txt('Together: your fleets fly in formation') : txt('Each fleet flies at its own speed')); formShow();
+  });
   $('boostAll').addEventListener('click', () => {
     const mine = ui.g.P(ui.ME).fleets;
     boostFleets(ui.view.selected.size ? mine.filter((f) => ui.view.selected.has(f.id)) : mine);
@@ -114,6 +127,7 @@ export function createFleetBar(ui) {
     updateSide();
   }
   function updateSide() {
+    formShow();
     for (const f of ui.g.P(ui.ME).fleets) {
       const row = document.querySelector(`#side .row[data-fid="${f.id}"]`);
       if (!row) continue;

@@ -43,7 +43,7 @@ same pictures. Canvas 2D, no shaders: it works on every phone the game works on.
 ## For a video
 
 `tests/logo-film.mjs` writes the film as pictures, any size and frame rate; `--alpha` without the ground, to lay it over
-another film; `--at 6` one still. The rendered files and the sound's script are in the project files, `lms/logo/`.
+another film; `--at 6` one still. Its sound: `tools/film/logo-sound.py`. The rendered files are in the project files, `lms/logo/`.
 
 ## Tests
 

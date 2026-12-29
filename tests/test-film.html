@@ -5,7 +5,7 @@
 <title>Pointella: film test</title>
 <!--
   Our films played live (games/film.html, docs/opening-film.md). The shot lists: whales first and last, on the beat, calm scenes long; sound as long
-  as the picture, a voice for every line. Each film: nothing loaded before the tap, every scene drawn, who must be seen, the same picture for the
+  as the picture, a voice for every line, heard when its mouth says it, and a file a browser can jump about in. Each film: nothing loaded before the tap, every scene drawn, who must be seen, the same picture for the
   same second; Watch, pause, skip, the end. Over the game (games/lms/story-door.js): asked once, what comes after it runs, the frame goes away.
   The opening at every start of the game: by itself, once a visit, Skip, a tap for the sound, the switch that turns it off.
   The app's file list has everything a film loads. Needs three.js from jsdelivr.
@@ -22,7 +22,7 @@
 <script type="module">
 import { drag, createChecks, tap, until, wait, frameErrors, safeCapture, keepStorage } from './test-touch.js';
 import { FILMS, BEAT } from '../src/story/shots.js';
-import { hasVoice, VOICES } from '../src/chars/voice.js';
+import { hasVoice, voiceUrl, VOICES } from '../src/chars/voice.js';
 import { createStoryDoor, storyKey, ALWAYS_KEY } from '../games/lms/story-door.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage(), visited = sessionStorage.getItem('lms.film.visit');
 const W = () => frame.contentWindow, D = () => frame.contentDocument, S = () => W().__cut, el = (id) => D().getElementById(id);
@@ -33,6 +33,24 @@ const top = (p) => { let n = 0; for (let i = 0; i < p.length; i += 4) n = Math.m
 const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return n / a.length * 4 / 3; };
 const load = async (url) => { frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = `../games/film.html?px=0.5&${url}`; await until(() => S() && el('play')?.onclick, 20000); safeCapture(W()); };
 const length = (F) => F.shots.reduce((n, s) => n + s.beats, 0) * BEAT;
+// the bit rates an mp3 is made of. More than one: browsers only guess where a second lies, up to a second off
+function ratesOf(b) {
+  const KB = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], HZ = [44100, 48000, 32000], out = new Set(); let p = String.fromCharCode(...b.subarray(0, 3)) === 'ID3' ? 10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]) : 0;
+  while (p + 4 < b.length && b[p] === 255) { const kb = KB[b[p + 2] >> 4], hz = HZ[b[p + 2] >> 2 & 3]; if (!kb || !hz) break; out.add(kb); p += Math.floor(144000 * kb / hz) + (b[p + 2] >> 1 & 1); }
+  return out;
+}
+// where each line really is in the film's sound: its own voice file, laid over it up to half a second to both sides. ms: how much too late, like: how alike they are there
+async function slipsOf(file, F) {
+  const HZ = 8000, read = async (buf) => { const s = await new OfflineAudioContext(1, HZ, HZ).decodeAudioData(buf), x = new Float32Array(s.length); for (let c = 0; c < s.numberOfChannels; c++) { const d = s.getChannelData(c); for (let i = 1; i < d.length; i++) x[i] += d[i] - d[i - 1]; } return x; }; // the difference: less bass, more voice
+  const lines = []; let from = 0; for (const s of F.shots) { for (const [at, who, text] of s.lines ?? []) lines.push({ at: from + at, who, text }); from += s.beats * BEAT; } if (!lines.length) return [];
+  const all = await read(file), out = [];
+  for (const { at, who, text } of lines) {
+    const v = (await read(await (await fetch(voiceUrl(who, text))).arrayBuffer())).subarray(0, 1.5 * HZ), i0 = Math.round(at * HZ); let best = -1, ms = 0, vv = 0; for (const x of v) vv += x * x;
+    for (let lag = -HZ / 2; lag <= HZ / 2; lag++) { let n = 0, mm = 0; for (let i = 0; i < v.length; i++) { const m = all[i0 + lag + i] ?? 0; n += m * v[i]; mm += m * m; } const like = n / Math.sqrt(mm * vv + 1e-9); if (like > best) { best = like; ms = Math.round(lag / HZ * 1000); } }
+    out.push({ who, ms, like: best }); await wait(0);
+  }
+  return out;
+}
 const only = new URLSearchParams(location.search).get('only');
 try {
   section('the shot lists');
@@ -42,6 +60,8 @@ try {
     const lines = F.shots.flatMap((s) => s.lines ?? []), secs = length(F);
     check(`${name}: every line has its voice`, lines.every(([, who, text]) => VOICES[who] && hasVoice(who, text)));
     const a = new Audio(`../media/films/${name}.mp3`); a.preload = 'metadata'; await until(() => a.duration > 0 || a.error, 15000); check(`${name}: its sound is as long as the picture`, Math.abs(a.duration - secs) < 1.5, `${a.duration} s, ${secs.toFixed(1)} s`);
+    const file = await (await fetch(a.src)).arrayBuffer(), rates = ratesOf(new Uint8Array(file)); check(`${name}: its sound has one bit rate, so that a jump in it (a tap for the sound, on after a pause) lands where it says`, rates.size === 1, `kbit/s: ${[...rates].join(' ')}`);
+    const slips = await slipsOf(file, F); check(`${name}: every line is heard at the moment its mouth says it`, slips.every((s) => Math.abs(s.ms) < 40 && s.like > 0.4), slips.map((s) => `${s.who} ${s.ms} ms (${s.like.toFixed(2)})`).join(', ') || 'no lines');
   }
 
   const SEEN = { opening: [['bridge', 0.6, ['captain']], ['deck', 0.15, ['polar-bear', 'echo']], ['land', 0.8, ['polar-bear', 'echo', 'viktor']]], pirates: [], battle: [] }, asked = new Set(), addons = new Set();
