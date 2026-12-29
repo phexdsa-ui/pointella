@@ -90,7 +90,11 @@ export function createHud(doc = document) {
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
     const W = window.innerWidth, over = underMap(f.right), row = f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    // on its side, no room over the fleets: a row beside the minimap, under Map (docs/lms/hud.md)
+    const m = !row && !upright() && box($('minimap')), t = m && shown('#sideTop .pt-disc').map((b) => box(b)).filter((r) => r && r.right <= m.left + 1).sort((p, q) => q.bottom - p.bottom)[0], s = low() ? 36 : 40;
+    if (t && t.right - 3 * s - 28 > W / 2) { cls(at, { col: false }); const under = Math.max(0, ...shown('#gauges .gg').map((b) => box(b)).filter((r) => r && r.right > t.right - 3 * s - 34).map((r) => r.bottom + 4));   // in a small window the counters stand two lines deep
+      css(at, { '--s': s, right: W - t.right, top: Math.max(t.bottom + LABEL + 6, under) }); return; }
+    cls(at, { col: !row }); css(at, { '--s': s, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
   }
   // upright the fleets stand in the middle between the orders and the corner under them (Phex: "centered between the top and bottom buttons")
   function placeFleets() {
