@@ -40,7 +40,7 @@ try {
   section('in a battle');
   await open(''); let g = L.g; const me = 0, P = g.P(me), mate = g.players.find((q) => q.team === P.team && q.id !== me), foe = g.players.find((q) => q.team !== P.team);
   await tap($('sk-flag')); await wait(80);
-  check('the Flag key opens the kinds; no event in a battle', ids() === 'own,tp,defend,prime,close', ids());
+  check('the Flag key opens the kinds; no event in a battle', ids() === 'own,rally,tp,defend,prime,close', ids());
   await tap(disc('close')); check('Close shuts it', $('flring').hidden);
   await plant('own');
   check('a see-through flag, Plant it and Cancel under it', ids() === 'go,no' && L.flags.kind === 'own' && $('sk-flag').classList.contains('on'));

@@ -69,6 +69,7 @@ import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createDayClock } from './day-clock.js';
 import { createFlags } from './marks-view.js';
+import { createRally } from './rally-view.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
 import { openSignIn } from './sign-in.js';
@@ -102,7 +103,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; },
+  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -201,7 +202,7 @@ function showGame() {
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
   view.fleetOf = fleetOf;   // the ships each player picked (fleets.js)
-  view.flags = (ctx, t) => flags.draw(ctx, t); if (flags?.isOpen) flags.close();   // flags on the map
+  view.flags = (ctx, t) => { rally.draw(ctx, t); flags.draw(ctx, t); }; if (flags?.isOpen) flags.close();   // flags on the map
   view.faceOf = faceOf;   // the commanders others show (docs/gear.md)
   view.hall = hallSite(net?.hall);
   setTimeout(aerieShow, 0);   // (after the page's set-up: showGame runs during it too)   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
@@ -232,7 +233,7 @@ function focusHome() {
 // the pill sits under the counters, never on them (Phex's phone: "Build: touch where it goes" lay over them)
 function dropHint() {   // clear of the counters, the time of day and the orders: under what it would lie on
   const h = $('hint'); h.style.marginTop = ''; let down = 0;
-  for (const el of [$('gauges'), $('dayClock'), $('orders')]) {
+  for (const el of [$('gauges'), $('dayClock'), $('orders'), $('rbar')]) {
     if (!el || (!el.offsetParent && getComputedStyle(el).position !== 'fixed')) continue;
     const a = h.getBoundingClientRect(), b = el.getBoundingClientRect(), foot = b.bottom + (el.id === 'orders' ? 14 : 0);   // the words under its discs
     if (b.height && a.left < b.right && a.right > b.left && a.top < foot && a.bottom > b.top) { down += Math.ceil(foot - a.top + 6); h.style.marginTop = `${down}px`; }
@@ -417,6 +418,7 @@ function goPlace(p) {
 }
 function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
 const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), flags = createFlags(ui, { kept: keptPlaces, here: hereSys });
+const rally = createRally(ui, { isTester });
 const placeCard = createPlaceCard({ onFlag: (p) => flags.open(p), before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: keptPlaces, onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
@@ -743,7 +745,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); overview.tick(now);
+      updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); rally.frame(now / 1000); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();
@@ -1405,7 +1407,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { flags, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

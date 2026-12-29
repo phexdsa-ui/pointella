@@ -4,6 +4,7 @@
 //   event    where something starts, at a time of day (Chill): stands until EVENT_AFTER s after it
 //   tp       "teleport here (+ player number)": a numbered place, one player takes it
 //   prime    the primary target: an enemy mothership or fleet, a monster, a pirate; it moves along; one a team
+//   rally    fleets gather here for one attack in formation (rally.js)
 //   defend   hold this: a mothership of the team, a structure, or a spot
 //   (your own flags stay on your phone: createKept in places.js)
 //
@@ -12,11 +13,11 @@
 //   g.unplant(pid, id)               your own; one whose planter is gone: anyone in the team
 //   g.claim(pid, id)                 take a numbered place, or give yours back
 //   g.marksFor(team, now)            what a team sees
-// Events: mark, markGone { id, kind, why: 'down' | 'time' | 'target' | 'landed' }, markClaim.
+// Events: mark, markGone { id, kind, why: 'down' | 'time' | 'target' | 'landed' | 'started' }, markClaim.
 import { t as txt } from '../../ui/text.js';
 
 export const MARK = Object.freeze({
-  event: { max: 3 }, tp: { s: 600, max: 9 }, prime: { s: 180, max: 1 }, defend: { s: 300, max: 3 },
+  event: { max: 3 }, tp: { s: 600, max: 9 }, prime: { s: 180, max: 1 }, defend: { s: 300, max: 3 }, rally: { s: 600, max: 2 },
 });
 export const MARK_IDS = Object.keys(MARK);
 export const EVENT_AFTER = 1800, EVENT_AHEAD = 7 * 86400, EVENT_SOON = 60, LANDED_R = 260;
@@ -65,6 +66,7 @@ export function installMarks(g, { ev, yes, no, newId, chill, clamp }) {
       else if (same.length >= K.max) return no(txt('your team has {n} of these already', { n: K.max }));
     }
     if (kind === 'tp') { let n = 1; while (same.some((m) => m.n === n)) n++; more = { n, who: null }; }
+    if (kind === 'rally') more = { in: [], attack: null };
     const m = { id: newId(), kind, by: pid, team: p.team, x: at.x, y: at.y, T: g.T, until: g.T + (kind === 'event' ? o.left + EVENT_AFTER : K.s), on, ...more };
     g.marks.push(m);
     ev({ type: 'mark', id: m.id, kind, by: pid, team: p.team, x: m.x, y: m.y, ...(m.n && { n: m.n }), ...(m.what && { what: m.what, at: m.at }) });
@@ -90,10 +92,12 @@ export function installMarks(g, { ev, yes, no, newId, chill, clamp }) {
   };
   g.marksFor = (team, now = Date.now()) => g.marks.filter((m) => m.team === team && !(m.at && now > m.at + EVENT_AFTER * 1000));
 
+  const copy = (m) => ({ ...m, on: m.on && { ...m.on }, ...(m.in && { in: m.in.map((i) => ({ ...i })), attack: m.attack && { ...m.attack, to: { ...m.attack.to } } }) });
   return {
+    alive, drop,
     tick() {
       for (const m of [...g.marks]) {
-        if (g.T >= m.until) { drop(m, 'time'); continue; }
+        if (g.T >= m.until && !m.attack) { drop(m, 'time'); continue; }
         if (m.on) { const t = alive(m.on); if (!t) { drop(m, 'target'); continue; } m.x = t.x; m.y = t.y; }
         if (m.who != null) {
           const p = g.P(m.who);
@@ -102,8 +106,8 @@ export function installMarks(g, { ev, yes, no, newId, chill, clamp }) {
         }
       }
     },
-    save: () => g.marks.map((m) => ({ ...m, on: m.on && { ...m.on } })),
-    load(list) { g.marks = (list ?? []).map((m) => ({ ...m, on: m.on && { ...m.on } })); },
+    save: () => g.marks.map(copy),
+    load(list) { g.marks = (list ?? []).map(copy); },
   };
 }
 

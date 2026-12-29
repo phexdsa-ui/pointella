@@ -12,6 +12,7 @@
 import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
 import { MARK_IDS, MARK_EVENTS } from './marks.js';
+import { RALLY_TARGETS } from './rally.js';
 import { MERC, MISSIONS, RANK_IDS, MERC_NAMES, MERC_LOOKS } from './mercs.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
@@ -19,8 +20,8 @@ export const VERSION = `${RULES_VERSION}.36`;   // .36: flags on the map (plant,
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
-// every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'plant', 'unplant', 'claim', 'together', 'breakAway', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing', 'spendTreasure', 'earn', 'wreck', 'mend', 'mendSkip'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
+// every command, the player's id first (begin and addSeat take none); begin, seat, unseat, addSeat and leader (the rally badge) are the server's alone
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'plant', 'unplant', 'claim', 'together', 'breakAway', 'join', 'quitRally', 'rallyAttack', 'go', 'callOff', 'leader', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing', 'spendTreasure', 'earn', 'wreck', 'mend', 'mendSkip'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -56,12 +57,13 @@ export function cleanArgs(g, name, a) {
       if (a[0] !== 'event') return [a[0], a[1], a[2], { on }];
       return num(o.at) ? [a[0], a[1], a[2], { at: Math.round(o.at), left: Math.round((o.at - Date.now()) / 1000), what: Object.hasOwn(MARK_EVENTS, o.what) ? o.what : 'meet' }] : null;
     }
-    case 'unplant': case 'claim': return Number.isInteger(a[0]) ? [a[0]] : null;
+    case 'unplant': case 'claim': case 'join': return Number.isInteger(a[0]) ? [a[0]] : null;
     case 'jump': return typeof g.jump === 'function' && Number.isInteger(a[0]) ? [a[0]] : null;
     case 'build': return STRUCT_IDS.includes(a[0]) && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
     case 'repair': case 'defend': case 'takeDown': case 'upgrade': return Number.isInteger(a[0]) ? [a[0]] : null;
     case 'together': return [a[0] === true];
-    case 'breakAway': case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
+    case 'rallyAttack': { const to = cleanTarget(g, a[0]); return to && RALLY_TARGETS.includes(to.kind) ? [to] : null; }
+    case 'quitRally': case 'go': case 'callOff': case 'breakAway': case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
     case 'wreck': case 'mend': case 'mendSkip': return typeof g[name] === 'function' ? [] : null;   // the start (repair.js)
     // mercs (mercs.js): a test crew never comes from a phone; wingLevel is put in by the server (match.js), never the phone's
     case 'rentMerc': {
@@ -101,7 +103,7 @@ export function sum(g) {
   add(g.pirateAt ?? 0);
   for (const f of g.fleets) { add(f.x); add(f.y); add(f.ships); add(f.state.length); }
   for (const m of g.monsters) add(m.hp);
-  for (const m of g.marks ?? []) { add(m.id); add(m.x); add(m.y); add(m.who ?? -1); }
+  for (const m of g.marks ?? []) { add(m.id); add(m.x); add(m.y); add(m.who ?? -1); for (const i of m.in ?? []) add(i.pid * 2 + (i.ready ? 1 : 0)); add(m.attack?.at ?? -1); }
   for (const q of g.forms ?? []) { add(q.id); add(q.x); add(q.y); add(q.at.length); }
   add(g.battles.length); add(g.rand.save()); add(g.T); add(g.over ? g.over.winner + 1 : 0);
   return h >>> 0;

@@ -56,3 +56,32 @@ breaking formation". `games/lms/formation.js`; tests `server/test/formation.test
 - **Breaking it**: any order to fleets in a formation, the same target again too, takes them out of it, at full speed. The one after that forms
   again when the switch is on. Speed on all of them speeds the whole wedge up.
 - Home is always each at its own speed (**choice**).
+
+## Rally: one attack of many players
+
+Phex: "formation rally points for battles - lasting only for some time. players joining a rally flag will form fleets moving in formation. a
+player with a rally badge can issue an attack. all will see it. fleets will start moving in 5s or when all have clicked - and fly at same
+speed. any 2nd attack command on the same target or a move / attack on another will let that player break formation and fly at full speed".
+`games/lms/rally.js` (rules), `rally-view.js` (the bar and the map); tests `server/test/rally.test.js`, `tests/test-lms-rally.html`.
+
+1. **The flag**: Flag, Rally, on any spot. Anyone in the team plants it, it stands 10 minutes, two a team (**choice**).
+2. **Join**: a tap on the flag, Join. Your free fleets fly to your own place there: every player a wedge of five, the wedges side by side.
+   One rally a player. "Send the rest" brings fleets that were busy. An order of your own before the start takes those fleets out again.
+3. **The bar** under the orders: how long the flag stands, how many are in. A tap opens who is in, the leader first by their badge, who is
+   still on the way, and Leave.
+4. **The order**: in the rally, a leader's tap on an enemy, a monster or a pirate has Rally attack on top of the ring (no fleets need to be
+   picked) and Only me beside it. The whole team sees a red way of dots, a ring on the target, the count and a line in the chat.
+5. **The start**: after 5 s, or at once when everyone in it has tapped Go. Whoever ordered it has Stop instead (**choice**). A target that is
+   gone calls it off; the flag stands on. When it starts the flag is gone.
+6. **The flight**: one formation at the slowest fleet's speed; the bar has the time and **Break away**. Any order of your own does the same.
+
+### The rally leader's badge
+
+Phex: "that's a badge which has to be earned in game later. testers can have it now, players get it only if they set a flag for this flag".
+
+- Testers have it ([testers.md](testers.md)), online and in a game of their own.
+- Anyone else: the server's `LEADERS`, a list of names with their numbers or public ids (`LEADERS=Ann #4821,Bob #1234`). On the players'
+  server that is a line in the service's settings file ([lms-vps.md](../lms-vps.md)) and a restart. No phone can give it to itself.
+- Earning it in the game comes later; `g.leader(pid, on)` is the one place that sets it.
+
+Bots of your team in a battle join a person's rally when it is near (three at most) and are ready at once (**choice**), so it can be tried alone.

@@ -48,6 +48,7 @@ import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
 import { seeded } from '../../src/core/rng.js';
 import { installMarks } from './marks.js';
+import { installRally } from './rally.js';
 import { installForms, FORM } from './formation.js';
 import { t as txt } from '../../ui/text.js';
 
@@ -95,7 +96,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 41;   // 41: flags on the map (marks.js), formation flight (formation.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 41;   // 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -528,7 +529,7 @@ export function createGame(opts = {}) {
   g.seat = (pid, name, carry) => {
     const p = P(pid);
     if (!chill || !p) return no(txt('not a chill seat'));
-    p.away = false; p.merc = null; p.together = false; if (name) p.name = name;
+    p.away = false; p.merc = null; p.together = false; p.leader = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
@@ -767,7 +768,7 @@ export function createGame(opts = {}) {
     if (target.kind === 'ms' && target.id === pid) target = { kind: 'home' };
     if (target.kind === 'home' && fleets.every((f) => f.state === 'home')) return no(txt('already home'));
     let sent = 0;
-    const why = [], went = [], broke = !how?.form && fleets.some((f) => f.state === 'move' && forms.of(f));   // an order to a formation breaks it
+    const why = [], went = [], broke = !how?.form && !how?.rally && fleets.some((f) => f.state === 'move' && forms.of(f));   // an order to a formation breaks it
     for (const f of fleets) {
       if (f.retreat > 0) { why.push('retreating'); continue; }
       if (f.state === 'battle') { why.push(txt('in battle: retreat first')); continue; }
@@ -781,13 +782,13 @@ export function createGame(opts = {}) {
       const unloadFirst = !!dep && (f.cargoKind !== dep.kind || f.cargo >= g.worth(f) * (g.eco?.hold(f) ?? Infinity) - 1e-6);
       f.order = unloadFirst ? { kind: 'home', then: { ...target } } : { ...target };
       f.state = 'move';
-      f.path = null; f.repath = 0; forms.leave(f);
+      f.path = null; f.repath = 0; f.rally = null; forms.leave(f);
       if (!unloadFirst) went.push(f);
       sent++;
     }
     if (!sent) return no(why[0] ?? txt('nothing to send'));
     if (target.kind === 'fleet' || target.kind === 'ms') { const t = targetPos(fleets[0]); if (t) ev({ type: 'order', pid, x: t.x, y: t.y }); }
-    const formed = !broke && (how?.form || p.together) && FORM.kinds.includes(target.kind) && went.length > 1 && !!forms.start({ fleets: went, to: target, team: p.team, by: pid });
+    const formed = !broke && !how?.rally && (how?.form || p.together) && FORM.kinds.includes(target.kind) && went.length > 1 && !!forms.start({ fleets: went, to: target, team: p.team, by: pid });
     return yes({ sent, ...(broke && { broke }), ...(formed && { formed }) });
   };
 
@@ -1054,6 +1055,7 @@ export function createGame(opts = {}) {
 
   // flags on the map (marks.js, docs/lms/flags.md): g.plant, g.unplant, g.claim, g.marks
   const marks = installMarks(g, { ev, yes, no, newId: () => nextId++, chill, clamp: edgeClamp });
+  const rally = installRally(g, { ev, yes, no, marks, forms, clamp: edgeClamp });   // g.join, g.quitRally, g.rallyAttack, g.go, g.callOff, g.leader
 
   // ---------- testers (docs/lms/testers.md) ----------
   // g.testDmg[pid]: a tester's damage modifier in a game of their own (Phex: "i would add a damage modifier"). Set
@@ -1475,7 +1477,7 @@ export function createGame(opts = {}) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
     if (sys && ride(g.T)) beltMoved(true);
-    marks.tick(); forms.tick(dt);
+    marks.tick(); rally.tick(); forms.tick(dt);
     g.war?.step(dt);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);

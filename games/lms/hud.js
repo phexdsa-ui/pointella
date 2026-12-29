@@ -35,6 +35,7 @@ export const HUD_PARTS = [
   ['system card', '.gal-board'],   // the picked system on the galaxy map (galaxy-view.js)
   ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
   ['flag time', '#flWhen'],   // an event flag's time (marks-view.js), beside the flag
+  ['rally', '#rbar'],   // a rally you are in, its attack's count, its flight (rally-view.js)
   ['repair card', '#repairCard'],   // the start: the crew's line and task (repair-view.js)
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕

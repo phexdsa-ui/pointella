@@ -17,11 +17,11 @@ import { insets } from './hud.js';
 import { MARK_EVENTS, EVENT_AHEAD } from './marks.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, BG = 'Bungee, Fredoka, system-ui', FR = 'Fredoka, system-ui';
-export const FLAG_COLOUR = Object.freeze({ own: C['mood-mint'], event: C['mood-amber'], tp: C['mood-sky'], prime: C.bad, defend: C.dot });
-export const FLAG_KINDS = ['own', 'event', 'tp', 'defend', 'prime'];
-const ICON = { own: 'place', prime: 'attack', defend: 'defend' };
-const NAME = { own: () => txt('My flag'), event: () => txt('Event'), tp: () => txt('Teleport here'), prime: () => txt('Primary target'), defend: () => txt('Defend') };
-const SHORT = { own: () => txt('My flag'), event: () => txt('Event'), tp: () => txt('Teleport'), prime: () => txt('Target'), defend: () => txt('Defend') };
+export const FLAG_COLOUR = Object.freeze({ own: C['mood-mint'], event: C['mood-amber'], tp: C['mood-sky'], rally: C['mood-lilac'], prime: C.bad, defend: C.dot });
+export const FLAG_KINDS = ['own', 'event', 'rally', 'tp', 'defend', 'prime'];
+const ICON = { own: 'place', prime: 'attack', defend: 'defend', rally: 'attack' };
+const NAME = { own: () => txt('My flag'), event: () => txt('Event'), rally: () => txt('Rally'), tp: () => txt('Teleport here'), prime: () => txt('Primary target'), defend: () => txt('Defend') };
+const SHORT = { own: () => txt('My flag'), event: () => txt('Event'), rally: () => txt('Rally'), tp: () => txt('Teleport'), prime: () => txt('Target'), defend: () => txt('Defend') };
 const POLE = 54, COLS = 11, ROWS = 7, STEP = 4.1, ON_R = 46;
 
 function ring(x, sx, sy, r, colour, n, size, spin, a = 1) {
@@ -52,11 +52,11 @@ export function drawFlag(x, sx, sy, f, t) {
   for (let i = 0; i < COLS; i++) {   // the cloth, a wave running out from the pole
     const w = Math.sin(t * 4 - i * 0.62), px = sx + 5 + i * STEP;
     x.globalAlpha = a * (0.81 + 0.19 * w); x.beginPath();
-    for (let j = 0; j < ROWS; j++) { if (i > COLS - 3 && Math.abs(j - 3) < i - (COLS - 3)) continue; const py = foot - POLE + 3 + j * STEP + w * (i / COLS) * 3.2, r = 1.7 + 0.25 * w; x.moveTo(px + r, py); x.arc(px, py, r, 0, 7); }
+    for (let j = 0; j < ROWS; j++) { if (f.kind === 'rally' ? Math.abs(j - 3) > 3.4 * (1 - i / COLS) + 0.2 : i > COLS - 3 && Math.abs(j - 3) < i - (COLS - 3)) continue; const py = foot - POLE + 3 + j * STEP + w * (i / COLS) * 3.2, r = 1.7 + 0.25 * w; x.moveTo(px + r, py); x.arc(px, py, r, 0, 7); }
     x.fill();
   }
   x.globalAlpha = a;
-  const cx = sx + 5 + 4.6 * STEP, cy = foot - POLE + 3 + 3 * STEP + Math.sin(t * 4 - 3) * 1.2;
+  const cx = sx + 5 + (f.kind === 'rally' ? 3 : 4.6) * STEP, cy = foot - POLE + 3 + 3 * STEP + Math.sin(t * 4 - 3) * 1.2;
   if (f.n != null) label(x, String(f.n), cx, cy + 1, `400 19px ${BG}`, '#fff');
   else { x.fillStyle = 'rgba(5,7,15,.72)'; x.beginPath(); x.arc(cx, cy, 10.5, 0, 7); x.fill(); drawIcon(x, f.icon ?? ICON[f.kind], cx, cy, 17, t); }
   const mid = sx + COLS * STEP / 2; let y = foot - POLE - 10;
@@ -117,7 +117,7 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     ringOf.show('flags', [...kinds.map((k, i) => ({ id: k, icon: `fl-${k}`, word: SHORT[k](), a: -Math.PI / 2 + i / n * TAU, run: () => start(k) })), { id: 'close', icon: 'close', word: txt('Close'), a: -Math.PI / 2 + (n - 1) / n * TAU, run: close }]);
     frame(performance.now() / 1000);
   }
-  const SAY = { own: () => txt('Only you see it. Drag it where you want it'), event: () => txt('Drag it where it starts, and set the time'), tp: () => txt('A place for one player. Drag it where you want it'), prime: () => txt('Drag it onto an enemy, a monster or a pirate'), defend: () => txt('Drag it onto a station, or anywhere') };
+  const SAY = { own: () => txt('Only you see it. Drag it where you want it'), event: () => txt('Drag it where it starts, and set the time'), rally: () => txt('Fleets gather here for an attack. Drag it where you want it'), tp: () => txt('A place for one player. Drag it where you want it'), prime: () => txt('Drag it onto an enemy, a monster or a pirate'), defend: () => txt('Drag it onto a station, or anywhere') };
   function start(k) {
     kind = k; const w = at; ui.setMode('flag', SAY[k]()); at = w; kind = k;
     if (k === 'event') { const s = ui.view.toScreen(w.x, w.y); if (innerHeight > innerWidth && innerHeight < 720) at = ui.view.toWorld(s.x, Math.min(s.y, innerHeight / 2 - 50));   // room for the time under it
@@ -132,7 +132,7 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     } else r = ui.g.plant(ui.ME, kind, s.x, s.y, kind === 'event' ? { at: when(), left: Math.round((when() - now()) / 1000), what } : { on: s.on && { kind: s.on.kind, id: s.on.id } });
     if (!r.ok) { ui.hint(r.why, 2600); return; }
     const k = kind; ui.setMode(null);
-    ui.hint(k === 'own' ? txt('Your flag stands. Tap it to take it down') : txt('{flag}: your team sees it', { flag: NAME[k]() }), 2200);
+    ui.hint(k === 'rally' ? txt('The rally stands. Tap it to join') : k === 'own' ? txt('Your flag stands. Tap it to take it down') : txt('{flag}: your team sees it', { flag: NAME[k]() }), 2200);
   }
   function plantRing() {
     const s = ghost(), bad = kind === 'prime' && !s.on || kind === 'event' && when() < now() + 60000;
@@ -150,7 +150,11 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
       items.push({ id: 'claim', icon: m.who === ui.ME ? 'ok' : 'fl-tp', word: m.who === ui.ME ? txt('Give it back') : taken ? ui.g.P(m.who).name : txt('Take it'), main: m.who !== ui.ME, off: taken, run: () => { const r = ui.g.claim(ui.ME, m.id); if (!r.ok) ui.hint(r.why); else if (r.on) ui.hint(txt('Place {n} is yours. Teleport brings you there', { n: m.n }), 2600); } });
       items.push({ id: 'jump', icon: 'teleport', word: txt('Teleport'), main: m.who === ui.ME, off: taken || !!me().tpTo, run: () => { close(); ui.tpOpen({ x: m.x, y: m.y }); } });
     }
-    if (fly.length) items.push({ id: 'fly', icon: m?.kind === 'prime' ? 'attack' : 'send', word: m?.kind === 'prime' ? txt('Attack') : txt('Fly there'), main: !items.length, run: () => {
+    if (m?.kind === 'rally') {
+      const inIt = m.in.some((i) => i.pid === ui.ME);
+      items.push({ id: 'join', icon: 'form', word: m.attack ? txt('It starts') : inIt ? txt('Send the rest') : txt('Join'), main: !inIt, off: !!m.attack, run: () => { const r = ui.g.join(ui.ME, m.id); close(); ui.hint(r.ok ? txn(r.sent, '{n} fleet flies to the rally', '{n} fleets fly to the rally') : r.why, 2600); } });
+      if (inIt) items.push({ id: 'quit', icon: 'away', word: txt('Leave'), run: () => { ui.g.quitRally(ui.ME); close(); ui.hint(txt('Out of the rally. Your fleets stay where they are')); } });
+    } else if (fly.length) items.push({ id: 'fly', icon: m?.kind === 'prime' ? 'attack' : 'send', word: m?.kind === 'prime' ? txt('Attack') : txt('Fly there'), main: !items.length, run: () => {
       const r = ui.g.send(ui.ME, fly, m?.on && (m.kind === 'prime' || m.on.kind === 'ms') ? (m.on.id === ui.ME && m.on.kind === 'ms' ? { kind: 'home' } : { ...m.on }) : { kind: 'point', x: picked.x, y: picked.y }); close(); ui.hint(r.ok ? txn(r.sent, '{n} fleet on the way', '{n} fleets on the way') : r.why); } });
     if (down) items.push({ id: 'down', icon: 'takedown', word: txt('Take down'), run: () => { if (picked.own) { if (picked.own.sys === null) mine = mine.filter((p) => p !== picked.own); else kept.drop(picked.own); } else { const r = ui.g.unplant(ui.ME, picked.id); if (!r.ok) ui.hint(r.why); } close(); } });
     items.push({ id: 'close', icon: 'close', word: txt('Close'), run: close });

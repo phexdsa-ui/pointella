@@ -104,14 +104,16 @@ export function createAim(ui) {
   const FIGHT = ['attack', txt('Attack')], MAIN = { point: ['send', txt('Move')], home: ['home', txt('Home')], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', txt('Join')], deposit: ['mine', txt('Mine')], portal: ['st-portal', txt('Go through')], bonus: ['send', txt('Fetch')] };
   const mainOf = (t) => (t.kind === 'ms' ? (ui.g.hostile(t.id, ui.ME) ? FIGHT : ['send', txt('Fly there')]) : MAIN[t.kind] ?? MAIN.point);
   function aimShow() {
-    const p = ui.g.P(ui.ME), wait = ui.g.eco ? 0 : Math.ceil(p.tpReady - ui.g.T), [icon, word] = mainOf(aimAt.t), many = !p.together && FORM.kinds.includes(aimAt.t.kind) && [...ui.view.selected].filter((id) => ui.g.F(id)?.ships > 0).length > 1;   // switched on, every order is one already
+    const p = ui.g.P(ui.ME), wait = ui.g.eco ? 0 : Math.ceil(p.tpReady - ui.g.T), [icon, word] = mainOf(aimAt.t), lead = ui.rally.aims(aimAt.t), some = [...ui.view.selected].some((id) => ui.g.F(id)?.ships > 0), many = !lead && !p.together && FORM.kinds.includes(aimAt.t.kind) && [...ui.view.selected].filter((id) => ui.g.F(id)?.ships > 0).length > 1;   // switched on, every order is one already
     aimRing.show('aim', [
-      { id: 'main', icon, word, main: true, a: -Math.PI / 2, run: () => sendAim() },
+      lead ? { id: 'rally', icon: 'fl-rally', word: txt('Rally attack'), main: true, a: -Math.PI / 2, run: rallyAim } : { id: 'main', icon, word, main: true, a: -Math.PI / 2, run: () => sendAim() },
+      ...(lead ? [{ id: 'main', icon, word: txt('Only me'), off: !some, a: 25 * Math.PI / 180, run: () => sendAim() }] : []),
       ...(many ? [{ id: 'form', icon: 'form', word: txt('Together'), a: -32 * Math.PI / 180, run: () => sendAim({ form: true }) }] : []),
-      { id: 'tp', icon: 'teleport', word: p.tpTo ? txt('On its way') : wait > 0 ? `${wait} s` : txt('Teleport'), off: !!p.tpTo || wait > 0, a: (many ? 34 : 25) * Math.PI / 180, run: () => { const { x, y } = ui.view.aim; tpOpen({ x, y }); } },
+      ...(lead ? [] : [{ id: 'tp', icon: 'teleport', word: p.tpTo ? txt('On its way') : wait > 0 ? `${wait} s` : txt('Teleport'), off: !!p.tpTo || wait > 0, a: (many ? 34 : 25) * Math.PI / 180, run: () => { const { x, y } = ui.view.aim; tpOpen({ x, y }); } }]),
       { id: 'close', icon: 'close', word: txt('Close'), a: 155 * Math.PI / 180, run: closeAim },
     ]);
   }
+  const rallyAim = () => { const { t } = aimAt; closeAim(); ui.rally.attack(t); };
   function sendAim(how = null) { const { t, w } = aimAt; closeAim(); sendTo(t, w, how); }
   function sendTo(t, w, how = null) {
     const r = how ? ui.g.send(ui.ME, [...ui.view.selected], t, how) : ui.g.send(ui.ME, [...ui.view.selected], t);
@@ -124,7 +126,7 @@ export function createAim(ui) {
     if (ui.g.over) { closeAim(); if (tpAt) ui.setMode(null); return; }
     if (aimAt) {
       const p = ui.view.toScreen(ui.view.aim.x, ui.view.aim.y);
-      if (!ui.view.selected.size || p.x < -40 || p.y < -40 || p.x > innerWidth + 40 || p.y > innerHeight + 40) { closeAim(); return; }
+      if (!ui.view.selected.size && !ui.rally.aims(aimAt.t) || p.x < -40 || p.y < -40 || p.x > innerWidth + 40 || p.y > innerHeight + 40) { closeAim(); return; }
       ui.view.aim.fids = [...ui.view.selected]; aimShow(); aimRing.place(p); aimRing.frame(t);
     } else if (tpAt) { tpShow(); const s = tpSpotNow(); if (s) aimRing.place(ui.view.toScreen(s.x, s.y)); }
   }
@@ -140,7 +142,7 @@ export function createAim(ui) {
     // the second tap on the blue circle, soon or late: its first disc (Phex: "2nd tap on the blue circle triggers the default")
     if (aimAt) {
       const c = ui.view.toScreen(ui.view.aim.x, ui.view.aim.y), r = aimRing.at ?? c;
-      if (Math.hypot(sx - c.x, sy - c.y) < AIM_PX || Math.hypot(sx - r.x, sy - r.y) < 40) { sendAim(); return; }
+      if (Math.hypot(sx - c.x, sy - c.y) < AIM_PX || Math.hypot(sx - r.x, sy - r.y) < 40) { if (ui.rally.aims(aimAt.t)) rallyAim(); else sendAim(); return; }
     }
     // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
     // In Rift Breach also its start end: the mothership is half at each end while it travels
@@ -189,7 +191,8 @@ export function createAim(ui) {
     lastOwnTap.id = own?.id ?? null; lastOwnTap.t = now;
     if (own && (!ui.view.selected.size || ui.view.selected.has(own.id))) { ui.openRing(own); return; }
     ui.closeRing();
-    if (!ui.view.selected.size) {
+    const t = targetAt(w), lead = ui.rally.aims(t);   // a rally's leader aims for all of it, with fleets picked or not
+    if (!ui.view.selected.size && !lead) {
       if (onMine) { $('all').click(); return; }
       // the Aerie's station (aerie-art.js): its Merc dock, the Mercs page on its Dock tab
       if (ui.g.station && Math.hypot(w.x - ui.g.station.x, w.y - ui.g.station.y) < ui.g.station.r * 1.2) { ui.mercToggle(true, 'dock'); return; }
@@ -206,8 +209,7 @@ export function createAim(ui) {
     // first tap": the first tap aims (view.aim) and opens the ring round the spot, a second on it or on the same target sends
     // Rift Breach: quick action (Phex: "a quick action mode which is turned on in this match. so clicking
     // somewhere results in immediate action"): one tap sends, no aiming first
-    const t = targetAt(w);
-    if (quickAction() || aimAt && t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id) { closeAim(); sendTo(t, w); return; }
+    if (quickAction() && !lead || aimAt && t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id) { closeAim(); if (lead) ui.rally.attack(t); else sendTo(t, w); return; }
     closeAim(); aimAt = { t, w };
     ui.view.aim = { x: w.x, y: w.y, t0: now / 1000, color: aimColour(t.kind), fids: [...ui.view.selected] };
     aimShow(); aimRing.place({ x: sx, y: sy });

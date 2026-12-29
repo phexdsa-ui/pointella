@@ -42,6 +42,8 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-rally.html', title: 'Last Man Standing rally', group: 'lms', limit: 90000,
+    about: 'A rally from the flag to the attack: join, who is in, the leader\'s order, the count with Go and Stop, the flight, Break away' },
   { file: 'tests/test-lms-together.html', title: 'Last Man Standing together', group: 'lms', limit: 60000,
     about: 'Your fleets in formation: the switch beside Speed and Home, the key on the move ring, and out of it with the next order' },
   { file: 'tests/test-lms-flags.html', title: 'Last Man Standing flags', group: 'lms', limit: 90000,

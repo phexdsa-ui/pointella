@@ -44,6 +44,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
 | **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
+| **Rally bar** | a rally you are in, the count before its attack, its flight ([flags.md](flags.md)); under the Orders | `#rbar` |
 | **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
