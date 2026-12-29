@@ -94,7 +94,7 @@ try {
     const r = g.callMerc(0, c, 'hunt', { kind: 'monster', id: mo.id }, ['lance', 'lance', 'ward', 'ward', 'dart']);
     const s = g.P(r.seat);
     check('called: it takes a seat on your team, marked as your merc', r.ok && s.team === me.team && !s.away && s.merc.owner === 0 && s.name === 'Kettle', JSON.stringify(r));
-    check('…its fleets full, the types you picked; no reserve', s.fleets.map((f) => `${f.type}${f.ships}`).join(' ') === 'lance20 lance20 ward20 ward20 dart20' && s.reserve === 0);
+    check('…its fleets full, the types you picked; no reserve', s.fleets.map((f) => `${f.type}${f.ships}`).join(' ') === 'lance20 lance20 ward10 ward10 dart40' && s.reserve === 0);
     check('…it warps in by the monster', Math.hypot(s.x - mo.x, s.y - mo.y) < 1000, Math.round(Math.hypot(s.x - mo.x, s.y - mo.y)));
     check('…the crew is on its mission', g.merc.state(crew()) === 'mission' && crew().mission.kind === 'hunt');
     check('a second call of the same crew: refused', /on a mission/.test(g.callMerc(0, c, 'escort', { kind: 'me' }).why ?? ''));

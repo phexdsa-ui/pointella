@@ -36,7 +36,7 @@ const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private 
 // ---------- setting up (Phex, 2026-12-26, on the page before: "thats too overloaded"): four slots, one slider for all, a page for each side ----------
 const HP_KEEP = 'lms.sim.hp', FINE_KEEP = 'lms.sim.finer', MATHS_KEEP = 'lms.sim.maths', CREW_KEEP = 'lms.sim.ratio';
 let maths = MATHS.includes(had(MATHS_KEEP)) ? had(MATHS_KEEP) : MATHS[0];   // which rules a fight is fought by (Phex, 2026-12-27: "test it now", ./pools.js)
-let ratio = Object.hasOwn(CREWS, had(CREW_KEEP) ?? '') ? had(CREW_KEEP) : 'even';   // how many ships a fleet has (Phex, 2026-12-27: "some ratio ... would make sense?", battle.js CREWS)
+let ratio = Object.hasOwn(CREWS, had(CREW_KEEP) ?? '') ? had(CREW_KEEP) : 'size';   // how many ships a fleet has (Phex, 2026-12-27: "some ratio ... would make sense?", battle.js CREWS)
 let hp = HP_FIRST; { const v = Number(had(HP_KEEP)); if (v >= 1 && v <= HP_MAX) hp = Math.round(v); }
 // Finer ships, 0 to 100: up to ALL_BIG more and more of the flagships, from there on of the others too, half of them at HALF
 const ALL_BIG = 33, HALF = 66;
@@ -100,7 +100,7 @@ const fineS = createSlider({ label: 'Finer ships', marks: [[0, 'None'], [ALL_BIG
 $('life').append(hpS.el, hpS.words); $('fine').append(fineS.el, fineS.words);
 for (const [id, icon, word, title] of [['one', 'dart', 'One kind', 'Each fleet flies its own kind of ship behind its flagship'], ['all', 'group', 'All factions', 'Each side flies all three factions of its colour, and a mothership leads it']]) choice('crew', icon, word, () => { for (const s of sides) s.whole = id === 'all'; if (fine && fp.isOpen) finer(); }, title).dataset.crew = id;
 for (const [id, icon, word, title] of [['today', 'attack', 'Today', 'The game\'s own rules: every fleet on its own'], ['pools', 'group', 'Pools', 'A test for large battles: all fleets of a side and type are worked out as one']]) choice('maths', icon, word, () => { maths = id; save(MATHS_KEEP, id); }, title).dataset.maths = id;
-for (const [id, icon, word, title] of [['even', 'group', 'Even', '20 ships in every fleet, as in the game'], ['size', 'ward', 'By size', '40 small Darts, 20 Lances or 10 big Wards; a full fleet is as strong as before']]) choice('ratio', icon, word, () => { ratio = id; save(CREW_KEEP, id); paint(); }, title).dataset.ratio = id;
+for (const [id, icon, word, title] of [['even', 'group', 'Even', '20 ships in every fleet'], ['size', 'ward', 'By size', 'As in the game: 40 small Darts, 20 Lances or 10 big Wards; every full fleet is equally strong']]) choice('ratio', icon, word, () => { ratio = id; save(CREW_KEEP, id); paint(); }, title).dataset.ratio = id;
 // Effects: the extra ones of the fight (../lms/fight-extra.js), a round switch each and one slider for all of them; kept on the device.
 // Choices: all on and Medium to begin with; only the simulator has them so far
 const FX_KEEP = 'lms.sim.fx', FX_AT = [[0, 'None'], [50, 'Medium'], [100, 'Max']], fxSet = { amount: 0.5, off: [] };
@@ -144,7 +144,7 @@ const KEPT = 'lms.sim.setups', KEPT_MAX = 20; let kept = [];
 try { kept = JSON.parse(had(KEPT)).map((x) => readSetup(x)).filter((x) => x.setup).map((x) => x.file).slice(0, KEPT_MAX); } catch { /* none yet */ }
 const setupNow = () => ({ sides: sides.map((s) => ({ ...s, n: { ...s.n } })), hp, maths, ratio, late: { ...lateSet } }), fileNow = () => setupFile(setupNow());
 function useSetup(x) { page(-1); sides = x.sides; hp = x.hp; maths = x.maths; ratio = x.ratio; save(HP_KEEP, hp); save(MATHS_KEEP, maths); save(CREW_KEEP, ratio); lateTo(x.late); cards(); paint(); }
-const small = (f) => [`${f.battle.hp}x`, ...(f.battle.maths === 'pools' ? ['pools'] : []), ...(f.battle.ratio === 'size' ? ['by size'] : []), ...(f.battle.late.how !== 'none' ? ['late'] : [])].join(' · ');
+const small = (f) => [`${f.battle.hp}x`, ...(f.battle.maths === 'pools' ? ['pools'] : []), ...(f.battle.ratio === 'even' ? ['even'] : []), ...(f.battle.late.how !== 'none' ? ['late'] : [])].join(' · ');
 function paintKept() {
   $('kept').replaceChildren(...kept.map((f, i) => { const row = document.createElement('div'); row.className = 'kp'; row.append(button('to', `${f.battle.sides.map((s) => `<i style="--c:${TEAMS[s.team].color}"></i>`).join('')}<span></span><small>${small(f)}</small>`, () => { useSetup(readSetup(f).setup); setups(false); hint(`${f.title} is set up`); }), button('no', '<i class="ti" data-ic="close"></i>', () => { kept.splice(i, 1); keepKept(); }, `Forget ${f.title}`)); row.querySelector('span').textContent = f.title; return row; })); dotIcons($('kept'));
 }

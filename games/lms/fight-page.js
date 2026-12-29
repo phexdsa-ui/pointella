@@ -47,7 +47,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   function join(k, fast) {   // with no group: every free fleet, but once a fight is lost not the beaten ones on their way home
    
     const g = game(), fight = at(k); if (!fight) { hint('That fight is over'); return false; }
-    const group = picked(), from = group.length ? group : mine().filter((f) => !(k === open && quiet && f.order?.kind === 'home' && f.ships <= RULES.cap * RULES.defeatAt)), go = freeFor(g, fight, from), way = fast ? coming(fight).filter((f) => !group.length || group.includes(f)) : [];
+    const group = picked(), from = group.length ? group : mine().filter((f) => !(k === open && quiet && f.order?.kind === 'home' && f.ships <= g.capOf(f.type) * RULES.defeatAt)), go = freeFor(g, fight, from), way = fast ? coming(fight).filter((f) => !group.length || group.includes(f)) : [];
     if (!go.length && !way.length) { hint(coming(fight).length ? 'Your fleets are on their way' : inIt(fight).length ? 'Your fleets are in it' : 'No fleet is free', 2200); return false; }
     const r = go.length ? g.send(me(), go.map((f) => f.id), targetOf(fight)) : { ok: true, sent: 0 };
     if (!r.ok) { hint(r.why, 2400); return false; }

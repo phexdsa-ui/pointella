@@ -25,7 +25,7 @@ export const ECO = Object.freeze({
   teamEnergyMax: 5000,               // a team bank's energy at most
   teamShare: 0.1,                    // Phex: "10% of a players earnings go into team"
   trickle: 0.5,                      // energy a second from each seated mothership, so nobody is ever stuck
-  hold: Object.freeze({ dart: 2, lance: 3, ward: 5 }),   // cargo a ship carries
+  hold: Object.freeze({ dart: 2, lance: 3, ward: 5 }),   // cargo for each Lance's worth of the fleet
   rate: 0.25,                        // what a ship gathers a second
   mineR: 150,                        // a fleet this close to its deposit mines it
   deposit: Object.freeze({           // how much a deposit holds, and how fast it fills again (a second)
@@ -84,11 +84,11 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   for (const f of g.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null });
 
   const byId = (id) => g.deposits.find((d) => d.id === id);
-  const room = (f) => f.ships * ECO.hold[f.type] - f.cargo;
+  const room = (f) => g.worth(f) * ECO.hold[f.type] - f.cargo;
   const eco = {
     dep: byId,
     bank: (p) => g.banks[p.team],
-    hold: (f) => ECO.hold[f.type],   // cargo one ship of the fleet carries
+    hold: (f) => ECO.hold[f.type],   // cargo for each Lance's worth of it (g.worth): a full fleet carries RULES.cap times that
     // a fleet reached its deposit: it circles it and fills its hold (a load of another kind is dropped)
     startMine(f, id) {
       const d = byId(id);
@@ -109,7 +109,7 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
       const hx = d.x - f.x, hy = d.y - f.y, l = Math.hypot(hx, hy) || 1;
       f.hx = hx / l; f.hy = hy / l;
       const boost = g.mineBoost?.[g.P(f.owner)?.team] ?? 1;   // the team's prizes in the galaxy (war.js)
-      const take = Math.min(f.ships * ECO.rate * boost * dt, d.amt, Math.max(0, room(f)));
+      const take = Math.min(g.worth(f) * ECO.rate * boost * dt, d.amt, Math.max(0, room(f)));
       d.amt -= take; f.cargo += take;
       // full at a planet with your team's orbital dock: it takes the cargo and the fleet mines on (planets.md)
       if (room(f) <= 1e-6 && d.amt > 1e-6 && g.bld?.dockUnload(f, d)) return;

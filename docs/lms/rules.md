@@ -28,7 +28,14 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: one mothership and **5 fleets**, sent by hand. A sidebar
   controls many fleets. Start with ships to fill the fleets twice; more
   arrive every few minutes.
-- **choice**: 20 ships a fleet, 100 in reserve, +40 every 2 min.
+- **Fleets by size** (rules 38, `RULES.size`): **40 Darts, 20 Lances or 10 Wards**. **Phex**, 2026-12-27: "some ratio between [Wards],
+  lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically less, basically setting the numbers of the
+  darts higher and reducing the hit points based on it"; 2026-12-29: "fleet changes and math should go live next release". A Dart has half the hit points and
+  attack it had, a Ward twice, so a full fleet of any type is worth what it was: it hits monsters and pirates as hard, carries as much, brings
+  as many points. In code `g.worth(f)`, its ships counted in Lances: whatever compares or adds up fleets goes by that, not by ships.
+- **choice**: 100 places in reserve, +40 every 2 min. A Lance takes one place, two Darts share one, a Ward takes two. Darts changed to
+  Wards at home stay worth the same; what does not make a whole ship goes to the reserve.
+- **Drawn** (choice): a Ward 1.5 times as long, a Dart two thirds, on the map as in the 3D fight; 40 Darts stand closer, so a fleet is as wide as before.
 - **Phex**: the mothership **teleports once at the start**, then recharges.
   **choice**: 90 s recharge; no teleport while under attack.
 - **Phex**: fleets can attack motherships. A **defeated fleet loses 50%**
@@ -50,6 +57,12 @@ while building, open to change; Phex has not confirmed these).
 
 - **Phex**: 3 ship types in constellations with animated effects, each
   strong and weak against another.
+- **Who is shot at** (rules 38): all enemy fleets in the battle, split by the **hit points they have left**. **Phex**, 2026-12-28: "each one targets
+  related to hitpoints left split among all types", "if there are 4k hitpoints [Darts], 4k hitpoints lances and 2k hitpoints wards they get hit
+  40% 40% 20%". Before, a type shot at the biggest fleet of the type it beats, so in big battles the Darts were gone early. What beats what is
+  as before; a mothership's guns split their fire the same way, and a mothership is hit only when no enemy fleet is left before it.
+- **Whose ship it was** (choice): everybody hits everybody, so each ship lost counts for the fleet that has done the most damage to its
+  type and not been given a ship for it yet. Over a battle everybody gets the share they did. A monster still goes for the biggest fleet, by worth.
 - **choice**, the counter triangle: **Darts beat Lances, Lances beat
   Wards, Wards beat Darts** (×1.5 against, ×0.67 when beaten).
 
@@ -68,8 +81,8 @@ while building, open to change; Phex has not confirmed these).
 | ⇄ Shifter | While its effect is on, it beats the type that beats it |
 | ➹ Piercer | No weak side: full damage even against its counter |
 | ⬣ Bulwark | Takes 25% less damage, flies 15% slower |
-| ≋ Jammer | Fleets it hits lose their effect for a moment |
-| ✺ Burster | Part of its damage splashes onto a second enemy fleet |
+| ≋ Jammer | The fleet it aims at (the biggest of the type it beats) loses its effect for a moment |
+| ✺ Burster | Against two or more fleets part of its damage splashes on: so much more in all |
 
 - **choice**: lilac modifier orbs give a second flagship modifier for 90 s.
 

@@ -14,7 +14,7 @@ export function between(wins, n, z = 1.96) {   // Wilson's interval
 }
 export const TELL = 50;   // fewer fights than this do not say "even"
 
-export function createMany({ sides, hp = 1, maths = 'today', ratio = 'even', late = {} }, { fights = 100, seed = 1 } = {}) {
+export function createMany({ sides, hp = 1, maths = 'today', ratio = 'size', late = {} }, { fights = 100, seed = 1 } = {}) {
   const own = sides.map((s) => ({ ...s, n: { ...s.n } })), wins = own.map(() => 0), left = own.map(() => 0); let k = 0, draws = 0, seconds = 0, b = null, stopped = false, winner = null;
   function end() { for (let i = 0; i < own.length; i++) left[i] += b.left(i) / Math.max(1, b.of(i)); const i = winner == null ? -1 : own.findIndex((s) => s.team === winner); if (i < 0) draws++; else wins[i]++; seconds += b.g.T; k++; b = null; }
   return {
