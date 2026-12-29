@@ -24,7 +24,7 @@ it. Waiting next to it or flying past is safe. Tests: `tests/test-lms-lair.html`
 
 ## Selecting a planet (built: step 1, the card)
 
-Built (`games/lms/planet-card.js`, hooked in `ui.js` `tapMap`; test
+Built (`games/lms/planet-card.js`, hooked in `aim.js` `tapMap`; test
 `tests/test-lms-planet.html`):
 
 - With **no fleet selected**, a tap on a planet or moon selects it: a turning

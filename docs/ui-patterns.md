@@ -19,7 +19,7 @@ Every control is split the same way. Keep to it when adding one.
 | Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#compass`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
 | Look and place | The page's own CSS (`games/lms/hud.css`) | Where each part sits (the HUD grid), its size, its states. Only `var(--token)` colours, no new hex values for controls. |
 | Behaviour | A module with a `create...()` factory (`createHud`, `createGauges`, `createChat`, `createGuide`, `createCenterNav`, `createFloatRing`) | It gets its elements passed in, returns a small API (`set`, `place`, `fit`, `toggle`, `open`, `close`), and keeps its own state. |
-| Game glue | `games/lms/ui.js` | Wires the game's state to the modules: reads `g`, calls the APIs, handles taps. |
+| Game glue | `games/lms/ui.js` and its parts: `fleet-bar.js` (sidebar and fleet ring), `skills-view.js` (skills, build ring), `asks-view.js` (help asks, Overview), `aim.js` (what a tap on the map means), `setup-view.js` (the start screen's choices), `minimap.js` (minimap, alarm edge) | Wires the game's state to the modules: reads `g`, calls the APIs, handles taps. A part gets `ui`: what the page shares, always as it is now (`ui.g`, `ui.ME`, `ui.view`). A name a part needs from the page gets a line in `ui` in `ui.js`. |
 | Checks | `tests/test-<name>.html`, and for the HUD `hudAudit()` + `HUD_PARTS` | What a person does (taps, holds, drags), and the layout rules. |
 
 **Rule of thumb:** when a control grows more than one function's worth of code
@@ -278,5 +278,5 @@ module on its own first, then the page with touches, then `hudAudit`.
 
 Left as they are (**choice**): the halo looks of the two rings differ a little
 (the build ring's is lighter, so the spot shows through); the floater's and
-singer's halos are their own code (see above); `ui.js` is still one big file
-of game glue, split only where a control became its own module.
+singer's halos are their own code (see above). `ui.js` was split later (2026-12-29): six parts moved out, the online
+part, the galaxy, the windows and the start stay in it, because they change the same state.
