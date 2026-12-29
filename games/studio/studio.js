@@ -12,7 +12,7 @@ const PIECES = [
   { id: 'galaxy', title: 'Galaxy', icon: 'galaxy', page: 'galaxy-designer.html', moved: true }, { id: 'system', title: 'Star system', icon: 'planet', page: 'system-designer.html', moved: true },
   { id: 'interior', title: 'Station', icon: 'station', page: 'interior-designer.html', moved: true }, { id: 'ship', title: 'Ship', icon: 'ships', page: 'ship-designer.html', moved: true },
   { id: 'character', title: 'Character', icon: 'people', page: 'designer.html' }, { id: 'face', title: 'Face', icon: 'face', page: 'face.html' },
-  { id: 'scene', title: 'Scene', icon: 'film', page: 'scene-editor.html' }, { id: 'battle', title: 'Battle', icon: 'attack', page: 'battle-sim.html' }];
+  { id: 'scene', title: 'Scene', icon: 'film', page: 'scene-editor.html', moved: true }, { id: 'battle', title: 'Battle', icon: 'attack', page: 'battle-sim.html' }];
 // the same nine for everything; a way is what a finger does in the picture, the others act at once
 const TOOLS = [{ id: 'pick', word: 'Pick', icon: 'target', key: 'v', way: true }, { id: 'move', word: 'Move', icon: 'moves', key: 'g', way: true }, { id: 'turn', word: 'Turn', icon: 'turn', key: 'r', way: true }, { id: 'size', word: 'Size', icon: 'range', key: 's', way: true }, { id: 'paint', word: 'Paint', icon: 'paint', key: 'p', way: true }, null,
   { id: 'add', word: 'Add', icon: 'plus', key: 'a' }, { id: 'double', word: 'Double', icon: 'copy', key: 'd' }, { id: 'remove', word: 'Remove', icon: 'takedown', key: 'delete' }, null, { id: 'story', word: 'Story', icon: 'chat', key: 't' }];
@@ -30,7 +30,7 @@ const drawn = new Map(); function fill(box, is, make) { const s = JSON.stringify
 let sayEnd = 0; function say(text, bad = false) { clearTimeout(sayEnd); $('said').textContent = text ?? ''; $('said').classList.toggle('bad', bad); $('said').hidden = !text || !$('mocks').hidden; if (text && !bad) sayEnd = setTimeout(() => { $('said').hidden = true; }, 4200); }
 
 // ---- the preview: one piece at a time
-let turn = 0; const PASS = ['room', 'seed', 'galaxy', 'system', 'region', 'style', 'ship']; // what the studio's address may say about the piece it opens with
+let turn = 0; const PASS = ['room', 'seed', 'galaxy', 'system', 'region', 'style', 'ship', 'mode', 'voice', 'full']; // what the studio's address may say about the piece it opens with
 function openPiece(id, at = '') { // at: more for its address, as another piece says it
   const P = PIECES.find((p) => p.id === id) ?? PIECES[2], me = ++turn; if (S.piece === P && !at) return; S.piece = P; S.tool = null; S.ready = false; S.mock = null; S.shelf = false; sheet(null); say(null); keep();
   const extra = q.get('px') ? `px=${q.get('px')}&crew=0` : ''; frame.src = `${P.page}?${P.moved ? 'in=studio&' : ''}${me === 1 && P.id === q.get('piece') ? PASS.filter((k) => q.has(k)).map((k) => `${k}=${encodeURIComponent(q.get(k))}&`).join('') : ''}${at && `${at}&`}${extra}`; draw();
@@ -64,7 +64,7 @@ function draw() {
   const nodes = t?.tree() ?? []; fill($('tree').querySelector('.body'), [P.id, nodes], () => PIECES.flatMap((x) => { const mine = x === P && t; return mine ? nodes.map((n) => node(n, () => { t.go(n.id); if (phone.matches && !n.place) sheet(null); })) : [node({ id: x.id, title: x.title, icon: x.icon, depth: 0, on: x === P }, () => openPiece(x.id))]; }));
   { const on = nodes.find((n) => n.on)?.id; if (on !== S.at) { S.at = on; $('tree').querySelector('.node.on')?.scrollIntoView({ block: 'nearest' }); } }
   const O = t && !looking ? t.options() : []; fill($('opts'), [O, way === 'paint' && [t.brush, !!t.brushes], !!t, S.ready], () => (t ? [...(way === 'paint' ? [brush(t), sep()] : []), ...O.map((o) => option(t, o))] : [el('label', '', S.ready ? 'This tool has not moved in yet: its keys are in the picture' : 'Opening…')]));
-  const V = t?.views() ?? []; $('cam').hidden = !t; fill($('cam'), V, () => V.map((v) => key(v.icon, v.word, () => t.view(v.id), { on: v.on, id: v.id })));
+  const V = t?.views() ?? []; $('cam').hidden = !V.length; fill($('cam'), V, () => V.map((v) => key(v.icon, v.word, () => t.view(v.id), { on: v.on, id: v.id })));
   drawShelf(t); drawProps(p, looking); drawMocks(); const C = t?.checks() ?? [], bad = C.filter((c) => c.how === 'wrong').length, fresh = nodes.filter((n) => n.fresh).length;
   fill($('foot'), [C.length, bad, fresh, S.claude, t?.steps, !!t], () => { const f = (c, x) => { const s = el('span', '', x); s.style.setProperty('--c', `var(--${c})`); return s; }; return [...(t ? [f(bad ? 'mood-coral' : C.length ? 'mood-amber' : 'mood-mint', C.length ? `${one(C.length, 'thing')} to look at` : 'All fits together'), ...(fresh ? [f('mood-lilac', `${fresh} new from Claude`)] : [])] : []), f(S.claude === 'running' ? 'mood-mint' : 'rim-strong', { running: 'Claude is here', ended: 'Claude has left', none: 'Claude: on the PC' }[S.claude]), el('em', '', 'Kept on this device')]; });
   fill($('dock'), app.dataset.sheet ?? '', () => [['tree', 'World', 'galaxy'], ['props', 'Values', 'modifier'], ['con', 'Claude', 'chat']].map(([id, w, ic]) => key(ic, w, () => sheet(id), { on: app.dataset.sheet === id, shown: true, id })));

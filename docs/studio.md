@@ -13,7 +13,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 | --- | --- |
 | Toolbar at the left | Nine tools, the same for every piece: Pick (V), Move (G), Turn (R), Size (S), Paint (P), Add (A), Double (D), Remove (Del), Story (T) |
 | World | Every kind of piece; the open one unfolds into its places and things. Coral or amber: something to look at. Lilac: new from Claude, nobody looked yet |
-| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix. A ship: which one to start from, the team, both sides, fly, fight, the rival |
+| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix. A ship: which one to start from, the team, both sides, fly, fight, the rival. A scene: its kind, play, say it, voice, keep, not this, a new one |
 | Preview | The tool itself, live. A tap takes a thing, a drag does what the tool in hand says, beside the thing it turns the view. Under it: turn round, from above, the whole |
 | Values | Place, turn, size, level and colour of what is picked, its story, and what the check finds. A room or the whole ship has colours and a story too |
 | Shelf | Comes with Add: pictures by kind, tap or drag one in |
@@ -24,7 +24,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 - Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
 - The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
 
-**Moved in: the station, the galaxy, the star system and the ship.** Character, face, scene and battle open in the preview too, with their own keys for now;
+**Moved in: the station, the galaxy, the star system, the ship and the scene.** Character, face and battle open in the preview too, with their own keys for now;
 the toolbars rest and Claude is not told about them. They move in one after the other.
 
 ## The galaxy in it
@@ -83,6 +83,23 @@ The [Ship designer](ship-designer.md) with the same nine tools. The world has it
 - A part keeps a `story`, and `by` when it came from the studio. Lilac marks a part Claude put in or changed until somebody picks it, not a new paint or name.
 - `node tools/ship-check.mjs --brief` tells Claude the parts, their spots and the limits; without `--brief` it checks a file.
 
+## A scene in it
+
+The [scene editor](story-scene.md#the-editor) with the same nine tools. The picture and the script stay in the preview, side by side or one above the
+other: writing is done in the script itself. The world has the two people, what they say and what flies behind them.
+
+| Tool | On a line | On a ship behind them |
+| --- | --- | --- |
+| Move | carries it up or down by its face; in a battle story the moments stay and the words change places | a drag in the picture |
+| Turn, Size | rest | a drag its other way turns it round; outward brings it nearer (in a boss fight: further from the monster) |
+| Paint | the brush is a mood: a tap on a line gives it | |
+| Double, Remove | yes | yes; the two fleets of a core boss and a battle story keep their places, only which ship it is changes |
+
+- The shelf has a line for each of the two, the people (drag one to a side), the monsters of a boss fight and every fleet's ships.
+- A line has its words, who says it, its mood, and in a battle story its second, as values too. The story is always the scene's.
+- **Keep** makes a line of Claude's yours, **Not this** puts back what was there. Lilac marks a line of Claude's until somebody picks it.
+- `tools/studio/check-scene.mjs` prints the check for Claude, `--brief` who the two are, how they sound and the rules for a line.
+
 ## On the PC
 
 ```
@@ -108,11 +125,11 @@ On the site there is no console: the panel says how to start one, and has Copy a
 | --- | --- |
 | `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
 | `games/studio/bridge.js` | Its line to the program |
-| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js` | How the station, the galaxy, the star system and the ship moved in |
+| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js`, `scene.js` | How the station, the galaxy, the star system, the ship and the scene moved in |
 | `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
 | `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
 
-`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html` and `test-studio-ship.html` those three in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html`, `test-studio-ship.html` and `test-studio-scene.html` those four in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
 `tests/test-viewers-tools.html` that nothing overlaps.
 
 ## How a tool moves in

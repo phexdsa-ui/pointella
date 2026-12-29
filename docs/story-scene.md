@@ -199,7 +199,7 @@ move (no lip shapes yet).
 a real editor for people, lines, moods and ships, which is where your story writing comes in"). What is not in quotes is a **choice**.
 
 It is a workshop ([ui-patterns.md](ui-patterns.md)) with two things on the screen: the scene as it plays, and its **script**. On a PC or a
-tablet they stand side by side, on a phone one above the other.
+tablet they stand side by side, on a phone one above the other. In the [studio](studio.md#a-scene-in-it) the studio's toolbars do the work of its keys (`?in=studio`, `games/studio/scene.js`).
 
 | Where | What you do |
 | --- | --- |

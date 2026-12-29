@@ -41,13 +41,17 @@
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 819px) {
   #stage { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); column-gap: 8px; padding-left: 8px; } #script { grid-row: 2 / 5; grid-column: 2; margin-bottom: -94px; } #bar { right: 46%; gap: 10px; } #bar .pt-disc { width: 44px; height: 44px; } #bar .pt-disc.lead { width: 52px; height: 52px; }
 }
+/* in the studio its own bars do this: the picture and the script stay */
+.studio :is(#head, #bar, #ring, #sheet, #tip) { display: none !important; } .vw.studio #stage { grid-template-rows: 8px auto 0 minmax(0, 1fr); padding-bottom: 0; } .studio #stage::after { content: none; } .vw.studio #play { width: min(100%, 44vh * 16 / 9); } .vw.studio #script { margin: 0; padding: 8px 10px 14px; }
+@media (min-width: 700px) { .vw.studio #stage { grid-template-columns: minmax(0, 1fr) clamp(280px, 38vw, 460px); column-gap: 8px; padding-left: 8px; } .vw.studio #play { width: min(100%, (100vh - 90px) * 16 / 9); } .vw.studio #script { grid-row: 2 / 5; grid-column: 2; } }
+.studio[data-way=move] .who { cursor: grab; touch-action: none; } .studio[data-way=paint] .line * { cursor: crosshair; } .line.to { outline: 2px dotted var(--dot); outline-offset: 2px; } #marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 </style>
 </head>
 <body>
 <div class="vw" id="page">
   <div class="vw-stage" id="stage">
     <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
-    <div id="play"><iframe id="view" title="The scene"></iframe></div>
+    <div id="play"><iframe id="view" title="The scene"></iframe><canvas id="marks" hidden></canvas></div>
     <div id="tip" aria-live="polite"></div>
     <div id="script" role="list" aria-label="What they say"></div>
     <div id="ring" class="pt-ring" role="group" aria-label="Tools for the line in hand" hidden></div>
@@ -65,7 +69,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The scene editor (docs/story-scene.md). ?mode=flyby|boss|core|story&seed=<n>&tab=script|kind|people|ships|mood|menu; tests read
-// window.__editor. The scene is played by games/scene.html?edit=1 in a frame; what a scene is and its check: src/story/script.js.
+// window.__editor. ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/scene.js. The scene is played by games/scene.html?edit=1 in a frame; what a scene is and its check: src/story/script.js.
 import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
@@ -86,12 +90,14 @@ import { createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { CANT_COPY, copyText, createUndos, onFile, saveText } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
+import { plug } from './studio/scene.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.scene-editor', TABS = ['script', 'kind', 'people', 'ships', 'mood', 'menu'];
 const BOSSES = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), CAST = Object.keys(RIGGED), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const FLEET = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'darts'].map((w) => Object.keys(SHIPS).find((id) => SHIPS[id].weapon === w)); // a side, as in the generator's page
 const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['orb', 'Orb', 'planet'], ['aexes', 'Aexes', 'axe'], ['reef', 'Reef', 'jelly'], ['regal', 'Regal', 'treasure'], ['relic', 'Relic', 'relic'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']].filter(([s]) => Object.values(SHIPS).some((S) => S.set === s));
 const MOOD = { neutral: '--ink-muted', joy: '--mood-amber', sadness: '--mood-peri', anger: '--mood-coral', surprise: '--mood-sky', fear: '--mood-lilac' };
+const STUDIO = q.get('in') === 'studio'; let studio = null; // what the studio works with, only in it
 const state = window.__editor = { scene: null, file: null, found: [], tab: 'script', ring: null, sel: 0, side: 'left', ship: null, fleet: SETS[0][0], ready: false, error: null, playing: false, before: null };
 const player = () => $('view').contentWindow?.__scene, fresh = (mode, seed = 1 + Math.floor(Math.random() * 1e6)) => ({ seed, scene: tidyScene(makeScene({ seed, mode, cast: CAST, ships: Object.keys(SHIPS), bosses: BOSSES, teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET }), { bosses: BOSSES }) });
 
@@ -124,16 +130,16 @@ function remember(was = snap()) { if (undos.at(-1) !== was) undos.push(was); }
 const head = () => ({ title: state.file.title, story: state.file.story ?? '' }), text = () => write(sceneFile(state.scene, head(), state.file));
 function keep() { try { localStorage.setItem(KEEP, text()); } catch { /* no storage: the page still works */ } }
 function set(scene, how = 'all') { // how: 'all' the scene is staged anew, 'lines' only the talk, 'none' the player has it already
-  state.scene = tidyScene(scene, { bosses: BOSSES }) ?? state.scene; state.sel = Math.max(0, Math.min(state.sel, state.scene.lines.length - 1)); state.found = checkScene(state.scene); keep(); showAll();
+  state.scene = tidyScene(scene, { bosses: BOSSES }) ?? state.scene; state.sel = Math.max(0, Math.min(state.sel, state.scene.lines.length - 1)); state.found = checkScene(state.scene); if (!studio?.looking) keep(); showAll(); studio?.tell();
   if (how === 'all') stageIt(); else if (how === 'lines') { stopPlay(); player()?.setLines?.(copyOf(state.scene.lines)); }
 }
 let staged = 0;
-async function stageIt() { const mine = ++staged; stopPlay(); state.ready = false; const P = player(); if (!P?.play) return; P.held = true; await P.play(copyOf(state.scene)); if (mine !== staged) return; state.ready = P.ready; state.error = P.error; if (!P.error) P.setLines(copyOf(state.scene.lines)); tip(P.error ? `Could not load the scene: ${P.error}` : null, !!P.error); }
+async function stageIt() { const mine = ++staged; stopPlay(); state.ready = false; const P = player(); if (!P?.play) return; P.held = true; await P.play(copyOf(state.scene)); if (mine !== staged) return; state.ready = P.ready; studio?.tell(); state.error = P.error; if (!P.error) P.setLines(copyOf(state.scene.lines)); tip(P.error ? `Could not load the scene: ${P.error}` : null, !!P.error); }
 const change = (n, how) => { remember(); set({ ...state.scene, ...n }, how); };
 const lineOf = (i, n) => state.scene.lines.map((l, k) => (k === i ? { ...l, ...n } : l));
 
 // ---- playing
-function stopPlay() { if (!state.playing) return; state.playing = false; player()?.stop?.(); showBar(); markNow(-1); }
+function stopPlay() { if (!state.playing) return; state.playing = false; player()?.stop?.(); showBar(); markNow(-1); studio?.tell(); }
 function playFrom(i, go = true) { if (!state.ready || !state.scene.lines.length) return tip(state.scene.lines.length ? 'The scene is still loading' : 'Add a line first'); player().voice?.unlock(); state.playing = go; player().auto = true; player().jump(i, go); showBar(); }
 const markNow = (i) => { for (const r of $('script').children) r.classList.toggle('now', +r.dataset.line === i); if (i >= 0 && state.playing) $('script').children[i]?.scrollIntoView({ block: 'nearest' }); };
 
@@ -142,12 +148,12 @@ const grow = (a) => { a.style.height = 'auto'; a.style.height = `${a.scrollHeigh
 function row(l, i) {
   const r = document.createElement('div'), who = document.createElement('button'), mid = document.createElement('div'), a = document.createElement('textarea'), em = document.createElement('em'), m = document.createElement('button'), id = state.scene[l.side], mood = l.mood ?? moodOf(l.text);
   r.className = `line ${l.side}`; r.dataset.line = i; r.setAttribute('role', 'listitem'); who.type = m.type = 'button'; who.className = 'who'; who.setAttribute('aria-label', `Tools for line ${i + 1}, ${RIGGED[id].title}`); who.append(face(document.createElement('canvas'), id)); who.onclick = () => hold(i);
-  m.className = 'mood'; m.setAttribute('aria-label', `Mood: ${PRESETS[mood].label}`); const c = document.createElement('canvas'); moodFace(c, mood); m.append(c); m.onclick = () => { state.sel = i; setTab('mood'); };
+  m.className = 'mood'; m.setAttribute('aria-label', `Mood: ${PRESETS[mood].label}`); const c = document.createElement('canvas'); moodFace(c, mood); m.append(c); m.onclick = () => { if (studio) return studio.go(`line ${i}`); state.sel = i; setTab('mood'); };
   a.rows = 1; a.value = l.text; a.maxLength = LIMITS.text; a.placeholder = `What ${RIGGED[id].title} says`; a.setAttribute('aria-label', `Line ${i + 1}, ${RIGGED[id].title}`); a.enterKeyHint = 'next';
-  let was = null; a.onfocus = () => { was = snap(); state.sel = i; setRing(null); marks(); };
-  a.oninput = () => { grow(a); if (was) { remember(was); was = null; } state.scene.lines[i] = { ...state.scene.lines[i], text: a.value.replace(/[<>\n]/g, ' '), by: 'person' }; state.found = checkScene(state.scene); keep(); stopPlay(); note(em, i); showHead(); };
+  let was = null; a.readOnly = !!studio?.looking; a.onfocus = () => { was = snap(); state.sel = i; setRing(null); marks(); if (studio && studio.at !== `line ${i}`) studio.go(`line ${i}`); };
+  a.oninput = () => { grow(a); if (was) { remember(was); was = null; } state.scene.lines[i] = { ...state.scene.lines[i], text: a.value.replace(/[<>\n]/g, ' '), by: 'person' }; state.found = checkScene(state.scene); keep(); stopPlay(); note(em, i); showHead(); studio?.tell(); };
   a.onchange = () => { player()?.setLines?.(copyOf(state.scene.lines)); if (!state.scene.lines[i]?.mood) moodFace(c, moodOf(a.value)); };
-  a.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); addLine(i); } else if (e.key === 'Backspace' && !a.value && state.scene.lines.length > 1) { e.preventDefault(); dropLine(i); $('script').children[Math.max(0, i - 1)]?.querySelector('textarea').focus(); } };
+  a.onkeydown = (e) => { if (e.isComposing) return; if (studio?.looking) return; if (e.key === 'Enter') { e.preventDefault(); addLine(i); } else if (e.key === 'Backspace' && !a.value && state.scene.lines.length > 1) { e.preventDefault(); dropLine(i); $('script').children[Math.max(0, i - 1)]?.querySelector('textarea').focus(); } };
   mid.append(em, a); r.append(who, mid, m); note(em, i); return r;
 }
 function note(em, i) { // over the words: who, when, and what the check says of it
@@ -155,10 +161,10 @@ function note(em, i) { // over the words: who, when, and what the check says of 
   const add = (t, cls = '') => { const s = document.createElement('span'); s.className = cls; s.textContent = ` · ${t}`; out.push(s); };
   if (l.at !== undefined) add(`${l.at.toFixed(1)} s`); if (l.by === 'ai') add('AI', 'ai'); if (f) add(f.what.replace(/^Line \d+ (is |has )?/, ''), 'bad'); else if (mute) add('no voice yet'); em.replaceChildren(...out);
 }
-const marks = () => { for (const r of $('script').children) r.classList.toggle('on', +r.dataset.line === state.sel && (!!state.ring || state.tab === 'mood' || r.contains(document.activeElement))); };
+const marks = () => { for (const r of $('script').children) r.classList.toggle('on', +r.dataset.line === state.sel && (studio?.at === `line ${state.sel}` || !!state.ring || state.tab === 'mood' || r.contains(document.activeElement))); };
 function fillScript() { const at = $('script').scrollTop; $('script').replaceChildren(...state.scene.lines.map(row)); for (const a of $('script').querySelectorAll('textarea')) grow(a); $('script').scrollTop = at; marks(); }
-function addLine(after = state.scene.lines.length - 1) {
-  const L = state.scene.lines; if (L.length >= LIMITS.lines) return tip(`A scene has at most ${LIMITS.lines} lines`, true); const last = L[after], nx = L[after + 1], n = { side: last?.side === 'left' ? 'right' : 'left', text: '', by: 'person' };
+function addLine(after = state.scene.lines.length - 1, side = null) { // side: who says it, else the other one
+  const L = state.scene.lines; if (L.length >= LIMITS.lines) return tip(`A scene has at most ${LIMITS.lines} lines`, true); const last = L[after], nx = L[after + 1], n = { side: side ?? (last?.side === 'left' ? 'right' : 'left'), text: '', by: 'person' };
   if (state.scene.mode === 'story') n.at = last ? Math.min(90, nx ? (last.at + nx.at) / 2 : last.at + 3) : 1; const out = L.slice(); out.splice(after + 1, 0, n); if (state.tab !== 'script') setTab('script'); change({ lines: out }, 'lines'); state.sel = after + 1;
   const a = $('script').children[after + 1]?.querySelector('textarea'); a?.focus(); a?.scrollIntoView({ block: 'nearest' }); tip('Enter starts the next line');
 }
@@ -181,7 +187,7 @@ const tools = createTools({ box: $('ring'), page: $('page'), ready: () => !!stat
     set: (f) => { state.scene.lines[state.sel] = { ...inHand(), at: Math.round(f * span() * 10) / 10 }; const r = $('script').children[state.sel]; if (r) note(r.querySelector('em'), state.sel); },
     drop: () => { remember(turned); const l = inHand(); state.scene.lines.sort((a, b) => a.at - b.at); state.sel = state.scene.lines.indexOf(l); set(state.scene, 'lines'); } } });
 function setRing(to) { state.ring = to; tools.show(!!to && state.tab === 'script' && !!inHand()); marks(); }
-function hold(i) { if (state.ring && state.sel === i) return setRing(null); document.activeElement?.blur?.(); state.sel = i; tools.again(); setRing('tools'); }
+function hold(i) { if (studio) return studio.go(`line ${i}`); if (state.ring && state.sel === i) return setRing(null); document.activeElement?.blur?.(); state.sel = i; tools.again(); setRing('tools'); }
 addEventListener('pointerdown', (e) => { if (state.ring && !e.target.closest('#ring, .who, #head')) setRing(null); }, true);
 (function loop(now) { requestAnimationFrame(loop); if (!tools.shown) return; const b = $('script').children[state.sel]?.querySelector('.who'); if (!b) return setRing(null); const o = $('stage').getBoundingClientRect(), r = b.getBoundingClientRect(); tools.draw(now, { x: (r.left + r.right) / 2 - o.left, y: (r.top + r.bottom) / 2 - o.top }, { w: o.width, h: o.height }); }(0));
 
@@ -193,7 +199,7 @@ for (const s of ['left', 'right']) $('sides').append(tile('', '', { side: s }, (
 for (const id of CAST) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { if (state.scene[state.side] === id) return; change({ [state.side]: id }, 'all'); tip(`${RIGGED[id].title} is on the ${state.side}`); }); face(b.firstChild, id); $('cast').append(b); }
 for (const [id, name, icon] of SETS) { const b = tile('', name, { fleet: id }, () => { state.fleet = id; fillKit(); showSheet(); }); sketch(b.firstChild, icon); $('fleets').append(b); }
 function fillKit() { $('kit').replaceChildren(...Object.keys(SHIPS).filter((id) => SHIPS[id].set === state.fleet).map((id) => { const b = tile('tile', SHIPS[id].title, { ship: id }, () => putShip(id)); shipPic(b.firstChild, id); return b; })); $('kit').scrollLeft = 0; }
-function putShip(id) { // in the place of the ship in hand, else one more
+function putShip(id, was = snap()) { // in the place of the ship in hand, else one more
   const S = state.scene, ships = S.ships.slice(), most = LIMITS.ships[S.mode]?.[1]; if (state.ship !== null) { ships[state.ship] = { ...ships[state.ship], ship: id }; change({ ships }, 'all'); return tip(`${SHIPS[id].title} flies there now`); }
   if (!most) return tip('Tap one of the ships above first: the two fleets keep their places'); if (ships.length >= most) return tip(`At most ${most} ships. Tap one above to change it`, true);
   const r = Math.random; ships.push(S.mode === 'boss' ? { ship: id, at: r(), radius: r(), height: r(), speed: r(), dir: r() < 0.5 ? 1 : -1 } : { ship: id, dir: r() < 0.5 ? 1 : -1, depth: r() * 0.6, height: r(), speed: r(), at: r(), bank: r() * 2 - 1 }); change({ ships }, 'all'); tip(`${SHIPS[id].title} is in the scene`);
@@ -218,6 +224,7 @@ function showSheet() {
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 function showHead() { const S = state.scene; $('name').textContent = state.file.title; const n = state.found.length; $('sum').textContent = `${plural(S.lines.length, 'line')} · ${RIGGED[S.left].title} and ${RIGGED[S.right].title}${n ? ` · ${n} to look at` : ''}`; $('undo').disabled = !undos.length; const home = state.tab === 'script'; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back'); }
 function tip(t = null, bad = false) {
+  if (studio) return studio.say(t, bad);
   const S = state.scene, f = state.found.find((x) => x.how === 'wrong') ?? state.found[0], ai = S?.lines.filter((l) => l.by === 'ai').length;
   $('tip').textContent = t ?? (!S ? '' : !state.ready && !state.error ? 'The scene is loading. You can write already' : state.tab === 'kind' ? 'What happens behind them' : state.tab === 'people' ? 'Tap the one to change, then who takes the place' : state.tab === 'ships' ? (state.ship === null ? (S.teams ? 'Tap a ship to put another in its place' : 'Tap a ship below to add it, one above to change it') : `${SHIPS[S.ships[state.ship].ship].title}: tap another below to put it there`) : state.tab === 'mood' ? `Line ${state.sel + 1}: how they say it` : state.tab === 'menu' ? 'The scene stays on this device until you save it' : ai ? `${plural(ai, 'line')} from an AI: tap a face to keep it or not` : f ? f.what : 'Tap a face for the tools of its line');
   $('tip').classList.toggle('bad', bad || (!t && state.tab === 'script' && f?.how === 'wrong' && !ai));
@@ -245,12 +252,37 @@ $('menu').onclick = () => setTab(state.tab === 'script' ? 'menu' : 'script');
 $('undo').onclick = () => { const u = undos.pop(); if (!u) return; const was = JSON.stringify({ ...state.scene, lines: 0 }), x = JSON.parse(u); state.file = x.file; state.before = x.before; setRing(null); set(x.scene, JSON.stringify({ ...x.scene, lines: 0 }) === was ? 'lines' : 'all'); };
 addEventListener('resize', () => { for (const a of $('script').querySelectorAll('textarea')) grow(a); });
 
+// ---- in the studio (games/studio/scene.js): what a finger does in the picture and on the script
+let drag = null; const inPlay = (e) => ({ x: e.clientX / $('view').clientWidth, y: e.clientY / $('view').clientHeight }), shipAt = (p) => { const P = player(), k = $('view').clientHeight / $('view').clientWidth; let best = null; state.scene.ships.forEach((_, i) => { const w = P.where(i); if (!w?.seen) return; const d = Math.hypot(w.x - p.x, (w.y - p.y) * k); if (d < Math.max(w.r, 0.035) && d < (best?.d ?? 9)) best = { i, d }; }); return best?.i ?? null; };
+function tapped(what, e) { if (listen.moved) return void (listen.moved = false); if (what === 'space') { const i = shipAt(inPlay(e)); what = i === null ? (state.scene.mode === 'boss' && player().bossAt && Math.hypot(player().bossAt.x - inPlay(e).x, player().bossAt.y - inPlay(e).y) < 0.12 ? 'boss' : 'scene') : `ship ${i}`; } else if (what === 'log') what = state.scene.lines[player().line] ? `line ${player().line}` : 'scene'; if (studio.looking) return; if (studio.way === 'paint') studio.paint(what); else studio.go(what); }
+function listen(doc) { // the picture is a page of its own: a drag there moves the ship in hand
+  const sky = doc.getElementById('space'); sky.style.touchAction = 'none'; let d = null;
+  sky.addEventListener('pointerdown', (e) => { listen.moved = false; const m = /^ship (\d+)$/.exec(studio.at), f = m && state.scene.ships[+m[1]]; if (!f || studio.looking || !player().ahead || !['flyby', 'boss'].includes(state.scene.mode) || !['move', 'turn', 'size'].includes(studio.way)) return; d = { id: e.pointerId, i: +m[1], f: { ...f }, from: inPlay(e), way: studio.way }; try { sky.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } });
+  sky.addEventListener('pointermove', (e) => { if (d?.id !== e.pointerId) return; const p = inPlay(e), dx = p.x - d.from.x, dy = p.y - d.from.y; if (!d.moved && Math.hypot(dx, dy) < 0.012) return; d.moved = true; if (d.way === 'move') { const n = player().ahead(d.i, dx, dy); studio.fly({ height: d.f.height + n.height, at: d.f.at + n.at }, true); } else if (d.way === 'size') { const k = state.scene.mode === 'boss' ? 'radius' : 'depth', by = (dx - dy) * 1.6; studio.fly({ [k]: d.f[k] + (k === 'depth' ? -by : by) }, true); } else d.turn = dx; });
+  for (const end of ['pointerup', 'pointercancel']) sky.addEventListener(end, (e) => { if (d?.id !== e.pointerId) return; const x = d; d = null; if (!x.moved) return; listen.moved = end === 'pointerup'; if (x.way !== 'turn') studio.fly({}, false); else if (Math.abs(x.turn) > 0.04 && (state.scene.mode === 'boss' || Math.sign(x.turn) !== x.f.dir)) studio.turnShip(); });
+}
+const rowAt = (y) => { const all = [...$('script').children]; let k = all.findIndex((r) => y < r.getBoundingClientRect().bottom + 4); return k < 0 ? all.length - 1 : k; }, target = (k) => { [...$('script').children].forEach((r, i) => r.classList.toggle('to', i === k)); };
+if (STUDIO) {
+  $('page').classList.add('studio'); $('marks').hidden = false; const K = { line: null, cast: (c, id) => face(c, id), ship: (c, id) => shipPic(c, id), boss: (c, id) => { c.width = c.height = 184; drawMonster(c.getContext('2d'), id, 92, 92, 34, 1.2); } }; K.line = (c, side) => face(c, state.scene[side]);
+  const aim = (id, x, y) => { aim.to = null; const at = document.elementFromPoint(x, y), over = !!at?.closest('#play'), script = !!at?.closest('#script'); target(-1); if (id.startsWith('line')) { if (script && state.scene.lines.length) { aim.to = rowAt(y); target(aim.to); } return over || script; } if (!over) return false; if (id.startsWith('cast')) { const r = $('play').getBoundingClientRect(); aim.to = x < (r.left + r.right) / 2 ? 'left' : 'right'; } return true; };
+  studio = window.studioTool = plug({ state, undos, snap, remember, keep, fresh, head, sceneFile, readScene, takeBack, BOSSES, SETS, CAST, player, playFrom, stopPlay, addLine, putShip, aim, text,
+    picture(c, id) { const [what, x] = id.split(' '); K[what](c, x); }, set(n, how) { set(n, how === 'mode' ? 'all' : how); }, undo: () => $('undo').onclick(), restart: () => FILES.fresh[2](),
+    back(s) { const x = JSON.parse(s), stay = JSON.stringify({ ...x.scene, lines: 0 }) === JSON.stringify({ ...state.scene, lines: 0 }); state.file = x.file; state.before = x.before; set(x.scene, stay ? 'lines' : 'all'); },
+    show(i) { $('script').children[i]?.scrollIntoView({ block: 'nearest' }); }, mark() { $('page').dataset.way = studio.way; target(-1); marks(); }, say(i) { if (!state.ready) return; player().voice?.unlock(); player().jump(i); } });
+  $('script').addEventListener('pointerdown', (e) => { const r = e.target.closest('.line'); if (!r || studio.looking) return; if (studio.way === 'paint') { e.preventDefault(); return studio.paint(`line ${r.dataset.line}`); } if (studio.way !== 'move' || !e.target.closest('.who')) return; drag = { id: e.pointerId, i: +r.dataset.line, y: e.clientY, k: null }; try { $('script').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } });
+  $('script').addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId || (drag.k === null && Math.abs(e.clientY - drag.y) < 6)) return; drag.k = rowAt(e.clientY); target(drag.k); });
+  for (const end of ['pointerup', 'pointercancel']) $('script').addEventListener(end, (e) => { if (drag?.id !== e.pointerId) return; const d = drag; drag = null; target(-1); if (end === 'pointerup') { if (d.k === null) studio.go(`line ${d.i}`); else studio.lineTo(d.i, d.k); } });
+  const g = $('marks').getContext('2d'), blue = getComputedStyle(document.documentElement).getPropertyValue('--dot-soft').trim(); // a ring of dots round the ship in hand, and what its tool does
+  (function ring(now) { requestAnimationFrame(ring); const c = $('marks'), k = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); } g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const m = /^ship (\d+)$/.exec(studio.at), s = m && state.ready && player()?.where?.(+m[1]); if (!s?.seen) return; g.fillStyle = blue; const x = s.x * w, y = s.y * h, r = Math.max(16, s.r * w + 6), dot = (a, d, q) => { g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, q, 0, 7); g.fill(); };
+    for (let i = 0; i < 22; i++) dot(i / 22 * Math.PI * 2 + now / 1600, r, 1.5); if (['flyby', 'boss'].includes(state.scene.mode)) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + (studio.way === 'size' ? Math.PI / 4 : 0); if (studio.way === 'move' || studio.way === 'size' || (studio.way === 'turn' && i % 2 === 0)) dot(a, r + 9, 3.5); } }(0));
+}
+
 // ---- start: what was here last time, else a scene from the generator
 state.text = text; state.take = take; state.undos = undos;
 { let had = null; if (!q.has('seed') && !q.has('mode')) try { had = readScene(localStorage.getItem(KEEP) ?? '', { bosses: BOSSES }); } catch { /* none */ }
   if (had?.scene) { state.scene = had.scene; state.file = had.file; } else { const f = fresh(q.get('mode') ?? 'flyby', q.has('seed') ? +q.get('seed') : 3); state.scene = f.scene; state.file = sceneFile(f.scene, { title: 'New scene', seed: f.seed }); } }
 state.found = checkScene(state.scene); dressKeys(document); showAll(); setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'script'); document.fonts?.ready.then(() => { for (const a of $('script').querySelectorAll('textarea')) grow(a); });
-$('view').onload = () => { const P = player(); if (!P?.play) return; P.onTap = (what) => { if (what === 'left' || what === 'right') { state.side = what; setTab('people'); } else if (what === 'space') setTab(state.scene.mode === 'flyby' ? 'ships' : 'kind'); }; P.onLine = (i) => { if (i < 0) { state.playing = false; showBar(); } markNow(i); }; stageIt(); };
+$('view').onload = () => { const P = player(); if (!P?.play) return; P.onTap = (what, e) => { if (studio) return tapped(what, e); if (what === 'left' || what === 'right') { state.side = what; setTab('people'); } else if (what === 'space') setTab(state.scene.mode === 'flyby' ? 'ships' : 'kind'); }; if (studio) listen($('view').contentDocument); P.onLine = (i) => { if (i < 0) { state.playing = false; showBar(); studio?.tell(); } markNow(i); }; stageIt(); };
 $('view').src = `scene.html?edit=1${['px', 'voice', 'full', 'look'].filter((k) => q.has(k)).map((k) => `&${k}=${q.get(k)}`).join('')}`;
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
