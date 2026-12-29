@@ -70,7 +70,7 @@ def tube(pts,r,n=6,mat=HULL,c=(.35,.35,.36),r1=None):
     p=np.asarray(pts,float);t=np.gradient(p,axis=0);t/=np.linalg.norm(t,axis=1)[:,None];ref=max(np.vstack([np.eye(3),[[.6,.8,0],[.8,-.6,0]]]),key=lambda q:np.linalg.norm(np.cross(t,q),axis=1).min())
     a=np.cross(t,ref);a/=np.linalg.norm(a,axis=1)[:,None];b=np.cross(t,a);w=np.linspace(0,TAU,n+1);rr=np.linspace(r,r if r1 is None else r1,len(p))
     v=(p[:,None]+rr[:,None,None]*(np.cos(w)[None,:,None]*a[:,None]+np.sin(w)[None,:,None]*b[:,None])).reshape(-1,3)
-    l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))];uv=np.stack([np.repeat(l*K,n+1),np.tile(w/TAU*.1,len(p))],1);G.add(v,grid(len(p)-1,n),uv,c,mat,n>4)
+    l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))];uv=np.stack([np.repeat(l*K,n+1),np.tile(w/TAU*.1,len(p))],1);G.add(v,grid(len(p)-1,n)[:,::-1],uv,c,mat,n>4)
 def mast(x,y,z,h,r=.0035,cross=True):
     tube([[x,y,z],[x,y,z+h*.6],[x,y,z+h]],r,5,c=(.3,.29,.28),r1=r*.35)
     if cross and h>.06:
@@ -115,14 +115,14 @@ def crane(F,s=1.,c=(.62,.60,.56),reach=1.,lift=1.):         # cab on a turntable
         for i in range(6): t=i/6;tt=t+1/12;a=lambda t,o:p(.02+(k[0]-.02)*t,y*(.03-.012*t),(.12 if o else .09)+(k[1]+(0 if o else .005))*t);beam(a(t,1),a(tt,0),.005*s,col*.8);beam(a(tt,0),a(t+1/6,1),.005*s,col*.8)
     for i in range(7): t=i/6;x=.02+(k[0]-.02)*t;beam(p(x,-.03+.012*t,.12+k[1]*t),p(x,.03-.012*t,.12+k[1]*t),.005*s,col*.8)
     e=p(q[0],0,.10+q[1]);d=p(q[0],0,.02);tube([e,d],.0022*s,4,c=(.12,.12,.12));tube([d+[0,0,.012*s],d-[0,0,.018*s]],.010*s,6,c=(.5,.28,.08))
-def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9):
+def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9,swap={}):
     """parts {name: take()} as Blender objects, put {name: [(x,y,z,turn),..]} where they stand (one mesh, many places): textures, shade in the corners baked into its colours (Cycles), glb"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MT=[];S=bpy.context.scene;obs={}
     for n in ('hull','paint','tech','core','lamp','gold','rose','ember','lilac'):
         mt=bpy.data.materials.new(n);mt.use_nodes=True;N=mt.node_tree;b=N.nodes['Principled BSDF'];MT.append(mt)
         def img(k,data):
-            t=N.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(f'{tex}/{k}.png');t.image.colorspace_settings.name='Non-Color' if data else 'sRGB';return t.outputs['Color']
+            t=N.nodes.new('ShaderNodeTexImage');a,*b_=k.split('-');t.image=bpy.data.images.load(f"{tex}/{'-'.join([swap.get(a,a),*b_])}.png");t.image.colorspace_settings.name='Non-Color' if data else 'sRGB';return t.outputs['Color']
         if n in ('core','rose','ember','lilac'): b.inputs['Base Color'].default_value={'core':(.02,.10,.18,1),'rose':(.18,.02,.14,1),'ember':(.2,.07,.01,1),'lilac':(.30,.2,.5,1)}[n];b.inputs['Alpha'].default_value=.55 if n=='lilac' else 1;N.links.new(img(n+'-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value={'core':2.4,'rose':2.4,'ember':1.7,'lilac':.7}[n];b.inputs['Roughness'].default_value=.25;continue
         if n=='lamp': b.inputs['Base Color'].default_value=(.3,.12,.03,1);b.inputs['Emission Color'].default_value=(1,.24,.02,1);b.inputs['Emission Strength'].default_value=1.3;continue
         N.links.new(img(n,0),b.inputs['Base Color']);s=N.nodes.new('ShaderNodeSeparateColor');N.links.new(img(n+'-r',1),s.inputs[0]);N.links.new(s.outputs[1],b.inputs['Roughness']);N.links.new(s.outputs[2],b.inputs['Metallic'])
@@ -135,7 +135,7 @@ def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9):
         n0=len(me.loops);me.validate();assert len(me.loops)==n0,name+': broken faces'
         ob=bpy.data.objects.new(name,me);S.collection.objects.link(ob);bpy.ops.object.select_all(action='DESELECT');bpy.context.view_layer.objects.active=ob;ob.select_set(True)
         A=me.color_attributes.new(name='AO',type='FLOAT_COLOR',domain='CORNER');me.color_attributes.active_color=A;bpy.ops.object.bake(type='AO',target='VERTEX_COLORS')
-        c=d['c'];a=np.empty(len(c)*4,np.float32);me.color_attributes['AO'].data.foreach_get('color',a);a=np.clip(a.reshape(-1,4)[:,:1],.03,1)**strength
+        c=d['c'];free=c.max(1)>1.5;c=np.where(free[:,None],c-2,c);a=np.empty(len(c)*4,np.float32);me.color_attributes['AO'].data.foreach_get('color',a);a=np.clip(a.reshape(-1,4)[:,:1],.03,1)**strength;a[free]=.9          # a colour with 2 added takes no shade: thin bars, whose ends sit in each other
         me.color_attributes.remove(me.color_attributes['AO']);C=me.color_attributes.new(name='Col',type='FLOAT_COLOR',domain='CORNER');C.data.foreach_set('color',np.c_[c*a,np.ones(len(c))].astype(np.float32).ravel());me.color_attributes.active_color=C
         ob.hide_render=True;obs[name]=ob;print(name,len(d['v']),'points',len(d['f'])*2,'faces, shade',a.mean().round(2),flush=True)
     for name,ob in obs.items():
