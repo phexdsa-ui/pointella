@@ -24,7 +24,7 @@ Translator, then: "can we have a fallback to the players mobile?" Page `games/lm
 
 The phone's translations are simpler: they go through English.
 
-ML Kit's code makes the app bigger, about 19 MB instead of 6. The app carries it for the two kinds of processors phones have, packed (**choice**:
+ML Kit's code makes the app bigger, about 25 MB instead of 10. The app carries it for the two kinds of processors phones have, packed (**choice**:
 a computer with an Intel processor that runs Android apps may refuse the app). With all four kinds, unpacked, it was 77 MB (2026-12-29, PR 648);
 the APK build fails when the app gets over 30 MB.
 
