@@ -67,6 +67,8 @@
 //   net.mail(m)         the mail (docs/lms/mail.md): {} asks for it, else { do, ... }; onMail({ list, unread, only, got }), onMailed(to)
 //   net.groups(m)       the group chats (docs/lms/mail.md): {} asks for the list, else { do, ... }; onGroups({ list, wing, done, g, said }),
 //                       onGroup({ g, group }) one of them whole (null: you are not in it), onGroupLine({ g, line })
+//   net.translate(m)    a line somebody wrote, in this language: { n, to, text } (translate.js); false: not connected; onTranslated({ n, text, from | same | no });
+//                       onTranslator(yes) at every connection: this server has a translator
 //   net.calendar(m)     the events (docs/lms/events.md): {} asks for them, else { do, ... }; onCalendar({ now, leads, list, done, said })
 //   net.erase()         everything the server has of you goes; then onErased(), a stranger from the next connection on
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
@@ -92,7 +94,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -163,6 +165,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     groups: (m) => onGroups(m),
     group: (m) => onGroup(m),
     groupline: (m) => onGroupLine(m),
+    translated: (m) => onTranslated(m),
     calendar: (m) => onCalendar(m),
     mailed: (m) => onMailed(m.to),
     erased() { net.close(); players.gone(token()); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
@@ -170,6 +173,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     welcome(m) {
       const back = m.who === undefined ? null : players.arrived(m.who, m.token);
       if (back?.token) { become(back.token, back.name); onSay('That player was signed out here: sign in with Google again'); return; }
+      onTranslator(m.translate === true);
       onWho(m.who ?? null, m.google === true); try { localStorage.setItem(KEY, m.token); localStorage.removeItem(NEXT); } catch { /* private mode: no way back in after a drop */ }
     },
     start: begin,
@@ -255,6 +259,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     me() { say({ t: 'me' }); },
     people(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'people' }); return up; },
     mail(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'mail' }); return up; },
+    translate(m) { const up = ws?.readyState === 1; say(m); return up; },
     groups(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'groups' }); return up; },
     calendar(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'calendar' }); return up; },
     erase() { const up = ws?.readyState === 1; say({ t: 'erase', sure: true }); return up; },

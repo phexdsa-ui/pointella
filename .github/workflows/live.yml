@@ -30,6 +30,8 @@ jobs:
       - name: Put the release on the OVH server
         env:
           KEY: ${{ secrets.LMS_SSH_KEY }}
+          TRANSLATE_KEY: ${{ secrets.TRANSLATE_KEY }}         # Microsoft Translator (docs/lms/translate.md); none: phones translate themselves
+          TRANSLATE_REGION: ${{ secrets.TRANSLATE_REGION }}
         run: |
           if [ -z "$KEY" ]; then echo "no LMS_SSH_KEY secret: the OVH server keeps its version"; exit 0; fi
           install -d -m 700 ~/.ssh

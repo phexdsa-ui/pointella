@@ -93,9 +93,9 @@ export const COPY_MAX_S = 300;  // older copies are refused
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
-// idOf(token): the public id others get with a seat and a chat line (people.js); mutes(token, from): token does not want from's lines
+// idOf(token): the public id others get with a seat and a chat line (people.js); mutes(token, from): token does not want from's lines; heard(text): somebody said that (translate.js)
 // tester(token): that phone showed the tester code (docs/lms/testers.md): its badge goes with its seat's news and chat lines
-export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false, idOf = () => null, mutes = () => false }) {
+export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false, idOf = () => null, mutes = () => false, heard = () => {} }) {
   const chill = mode === 'chill' || !!galaxy;
   if (galaxy) mode = 'chill';
   const rift = mode === 'rift';
@@ -238,7 +238,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       s.said = (s.said ?? []).filter((t) => now - t < CHAT_S * 1000);
       if (s.said.length >= MAX_CHAT) { s.send(JSON.stringify({ t: 'no', name: 'say', why: 'Slow down: too many messages' })); return; }
       s.said.push(now);
-      const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean, ...(idOf(token) && { who: idOf(token) }), ...(tester(token) && { tester: true }), ...(tagOf(p.id) && { tag: tagOf(p.id) }) });
+      heard(clean); const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean, ...(idOf(token) && { who: idOf(token) }), ...(tester(token) && { tester: true }), ...(tagOf(p.id) && { tag: tagOf(p.id) }) });
       for (const [t, o] of seats) if ((match || g.P(o.pid).team === p.team) && !mutes(t, token)) o.send?.(line);
     },
     // a new name for your seat, any time (Phex: "setting the name after game start in a profile icon")
@@ -310,7 +310,7 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, google = null, news = NEWS, calendar = CALENDAR } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, google = null, translate = null, news = NEWS, calendar = CALENDAR } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
@@ -324,7 +324,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // friends and the blacklist (social.js, docs/lms/friends.md); what every match needs to know of a person
   const live = (token) => ({ on: socks.has(token), sys: matches.find((m) => m.sys !== null && m.seats.get(token)?.send)?.sys ?? null });
   const social = people && createSocial({ disk, people, now, live, tagOf: (t) => gx?.wings.tagOf(t) ?? '' });
-  const who = { tester, idOf: (t) => people?.of(t)?.id ?? null, mutes: (token, from) => !!social?.blocks(token, from) };
+  const who = { tester, idOf: (t) => people?.of(t)?.id ?? null, mutes: (token, from) => !!social?.blocks(token, from), heard: (text) => translate?.heard(text) };
   const tellPeople = (token, more = {}) => socks.get(token)?.({ t: 'people', kept: !!people, ...social?.view(token), ...more });
   // the mail (mail.js, docs/lms/mail.md)
   const mail = people && createMail({ disk, people, social, now, news });
@@ -426,6 +426,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     const now = performance.now(), said = (wingSaid.get(token) ?? []).filter((t) => now - t < CHAT_S * 1000);
     if (said.length >= WING_CHAT) { say?.({ t: 'no', name: 'say', why: 'Slow down: too many messages' }); return; }
     said.push(now); wingSaid.set(token, said);
+    translate?.heard(clean);
     const line = { t: 'chat', to: 'wing', pid: -1, name, team, text: clean, tag: gx.wings.tagOf(token), me: false, ...(who.idOf(token) && { who: who.idOf(token) }) };
     for (const t of gx.wings.members(id)) if (!who.mutes(t, token)) socks.get(t)?.({ ...line, me: t === token });
   }
@@ -836,13 +837,20 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         groups(m) {
           if (!people) { say({ t: 'groups', kept: false }); return; }
           if (m.do === undefined) { tellGroups(token); return; }
-          const show = (t, g) => socks.get(t)?.({ t: 'group', g, group: groups.open(t, g) });
+          const show = (t, g) => { const group = groups.open(t, g); for (const l of group?.lines ?? []) translate?.heard(l.text); socks.get(t)?.({ t: 'group', g, group }); };
           if (m.do === 'open') { groups.act(token, { do: 'seen', g: m.g }); show(token, m.g); tellGroups(token); return; }
           const r = groups.act(token, m);
           if (!r.ok) { say({ t: 'no', name: 'groups', why: r.why }); return; }
-          if (r.line) { for (const t of r.touched) socks.get(t)?.({ t: 'groupline', g: r.g, line: groups.line(t, r.line) }); return; }
+          if (r.line) { translate?.heard(r.line.text); for (const t of r.touched) socks.get(t)?.({ t: 'groupline', g: r.g, line: groups.line(t, r.line) }); return; }
           for (const t of r.touched) { tellGroups(t, t === token ? { done: m.do, g: r.g, ...(r.said && { said: r.said }) } : {}); if (m.do !== 'seen' && t !== token) show(t, r.g); }
           if (m.do === 'make' || m.do === 'set') show(token, r.g);
+        },
+        // a chat line in the reader's language (translate.js, docs/lms/translate.md): n is the phone's own number for it
+        translate(m) {
+          const n = Number(m.n); if (!Number.isInteger(n) || typeof m.text !== 'string') return;
+          const answer = (x) => { if (!ended) say({ t: 'translated', n, ...(x ?? { no: true }) }); };
+          if (!translate) { answer(null); return; }
+          translate.ask(m.text, m.to, token).then(answer, () => answer(null));
         },
         // the events (events.js): do undefined asks for them, else make, answer, invite, cancel
         calendar(m) {
@@ -904,7 +912,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (people) ends.set(token, end);
         // a player the server knows already, for the start screen; a visitor who only looks is not written down
         const me = people?.of(token);
-        say({ t: 'welcome', token, ...(people && { who: me ? { id: me.id, name: me.name, no: me.no, code: !!me.code, google: !!me.google } : null, google: !!signs }) });
+        say({ t: 'welcome', token, ...(people && { who: me ? { id: me.id, name: me.name, no: me.no, code: !!me.code, google: !!me.google } : null, google: !!signs }), ...(translate && { translate: true }) });
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);

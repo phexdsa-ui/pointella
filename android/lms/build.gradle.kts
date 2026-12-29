@@ -139,4 +139,7 @@ tasks.named("preBuild") { dependsOn(copyWeb) }
 
 dependencies {
     implementation(project(":shell"))
+    // chat lines translated on the phone (PhoneTranslate, docs/lms/translate.md); languages are fetched when needed
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 }

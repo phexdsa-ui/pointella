@@ -8,10 +8,11 @@
 // Wing (docs/lms/wings.md): your Wing's people, wherever they are in the galaxy. A person's Wing tag goes before
 // their name ([SKYT] Ann).
 //
-//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace, onWho });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
+//   const chat = createChat({ box, bar, onSend, onLook, codes, nameOf, onPlace, onWho, dress });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
 //                                 coordinates in a text (places.js, docs/lms/coordinates.md) become a pill to tap: codes(): the
 //                                 galaxy's sector numbers or null, nameOf(sys): a system's name or '', onPlace({ sys, x, y }): the tap
 //                                 a name of another person is tapped for more about them: onWho(who, name), who: their public id
+//                                 dress(node, text, pills, shown): another person's words, to be translated (translate.js)
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
 //   chat.message({ pid, name, text, to, tag, team, me, tester })   chat.news(text, team)   online: something about a person;
@@ -97,7 +98,7 @@ export function teamEvent(g, me, e) {
   }
 }
 
-export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {}, onWho = () => {} }) {
+export function createChat({ box, bar, onSend, onLook, codes = () => null, nameOf = () => '', onPlace = () => {}, onWho = () => {}, dress = () => {} }) {
   const TABS = ['team', 'match', 'wing'];
   const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
   const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
@@ -119,10 +120,13 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     if (!said && now < holdUntil) return;
     holdUntil = said ? now + HOLD_MS : 0;
     barTab = where;
-    const r = document.createElement('div'); r.className = 'bl';
-    r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    const r = document.createElement('div'); r.className = 'bl'; r.row = row; barFill(r);
     const prev = bar.querySelector('.bl:last-child');
     bar.replaceChildren(...(prev ? [prev, r] : [r]));
+  }
+  function barFill(r) {
+    r.replaceChildren(...[...r.row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    for (const b of r.querySelectorAll('.tr')) b.remove();
     // one line has no room: only the numbers, and the tap opens the chat like the rest of it
     for (const b of r.querySelectorAll('.at')) { const s = document.createElement('span'); s.className = 'at'; s.textContent = b.dataset.short; b.replaceWith(s); }
     for (const b of r.querySelectorAll('.who')) { const s = document.createElement('b'); s.append(...b.childNodes); b.replaceWith(s); }
@@ -174,6 +178,7 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     while (l.children.length > KEEP) l.firstElementChild.remove();
     if (low) toEnd(l);
     onBar(where, row, !!name);
+    if (name && name !== 'You') dress(row.querySelector('.tx'), text, pills, () => { if (low || stick.get(l) !== false) toEnd(l); for (const r of bar.querySelectorAll('.bl')) if (r.row === row) barFill(r); });
   }
   function show(id) {
     tab = id;

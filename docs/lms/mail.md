@@ -42,6 +42,7 @@ Phex, on pictures of the game their players know: "one button to open group chat
 - **Its chat** looks like the chat panel. With room (680 px and more) the list stays beside it. Coordinates are keys.
 - **Settings**: whoever leads the group changes its name and its people; everybody sees who is in it and can leave. When the leader
   leaves, the one longest in it leads (**choice**). Settings and Leave stood under the chat in the mock-up: they moved to its head, so the lines have the room.
+- **Translate** in the chat's side works here too ([translate.md](translate.md)).
 - A new line while the page is shut says so in a pill, once until you look (**choice**).
 - **Limits** (all **choice**): 50 people a group, 20 groups a person, 10 new ones a day, 300 letters a line, 20 lines a minute,
   the newest 100 lines, 30 days.

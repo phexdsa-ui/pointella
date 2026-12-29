@@ -7,13 +7,15 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): waits for Phex's Microsoft key (`TRANSLATE_KEY`, `TRANSLATE_REGION`), never tried with the
+  real service. Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
 - Last Man Standing's chat panel ([lms/hud.md](lms/hud.md#the-chat)): not tried on a phone: does it end right at the keyboard, upright and on its side.
 - Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.
 - Last Man Standing's Overview ([lms/hud.md](lms/hud.md#the-overview)): not tried on a phone: is the thin tab easy to hit, does Android's back swipe from the left edge get in its way.
 - Last Man Standing's move ring and the see-through station ([lms/rules.md](lms/rules.md#sending)): not tried on a phone: does the finger hide the station while you drag it.
 - Last Man Standing's buttons, every side its job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: is the thin strip easy to hit, are the places
-  big enough on a small phone? Confirm the choices marked there. Still to come from the same mock-ups: translation.
+  big enough on a small phone? Confirm the choices marked there.
 - Last Man Standing's Pre-Alpha notice and News ([lms/news.md](lms/news.md)): not tried on a phone.
 - Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
   Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.

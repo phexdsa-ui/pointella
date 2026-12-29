@@ -194,6 +194,7 @@ export const SHAPES = {
   guide: I('Menu tabs', 'Guide', 'the menu tab', [['lilac', (d) => d.o(50, 50, 40, 8)], ['amber', (d) => d.p([[50, 14], [60, 50], [40, 50]])], ['rose', (d) => d.p([[50, 86], [60, 50], [40, 50]])], ['ink', (d) => d.c(50, 50, 6)]], { was: 'word only' }),
   chat: I('Menu tabs', 'Chat', 'open the chat', [['dot', (d) => { d.rr(8, 14, 84, 56, 22); d.p([[24, 64], [18, 90], [46, 66]]); }], ['ink', (d) => { d.c(30, 42, 7); d.c(50, 42, 7); d.c(70, 42, 7); }]], { was: 'word only' }),
   match: I('Menu tabs', 'Match chat', 'the Match tab: everyone', [['peri', (d) => { person(d, 22, 60, .75); person(d, 78, 60, .75); person(d, 50, 64, .75); }], ['amber', (d) => { d.rr(26, 6, 48, 28, 12); d.p([[40, 30], [36, 42], [52, 32]]); }]], { was: 'word only' }),
+  translate: I('Menu tabs', 'Translate', 'what others write, in your language', [['dot', (d) => { d.rr(4, 8, 58, 46, 12); d.p([[16, 48], [12, 70], [36, 52]]); }], ['ink', (d) => { d.l([[20, 44], [33, 18], [46, 44]], 6); d.l([[25, 36], [41, 36]], 5); }], ['mint', (d) => { d.rr(42, 46, 54, 40, 12); d.p([[84, 80], [90, 98], [66, 84]]); }], ['ink', (d) => { d.l([[54, 60], [84, 60]], 5); d.l([[54, 73], [74, 73]], 5); }]]),
   say: I('Menu tabs', 'Send a line', 'Send in the chat', [['dot', (d) => d.p([[8, 46], [92, 12], [62, 90], [48, 56]])], ['ink', (d) => d.p([[48, 56], [92, 12], [56, 60]])]], { was: 'word only' }),
   unread: I('Menu tabs', 'New lines', 'a count on a tab', [['rose', (d) => d.c(50, 50, 34)], ['ink', (d) => d.c(50, 50, 10)]]),
   // ---- your picture ----
