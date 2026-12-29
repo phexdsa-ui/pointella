@@ -361,6 +361,39 @@ Phex: "absolute smooth and realistic movements" (2026-12-29; the first step of t
 
 Brawl, the fights and the scenes have the curves and the closed rounds; the rest is on the Characters page only. Checks: `tests/test-flow.html`.
 
+### What swings
+
+Vesper's long coat and ponytail (the trial of 2026-12-29, Phex picked "The whole trial with Vesper"). The key **Long coat** on the Characters page,
+or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/chars/cast/rigged.js`: its own body, skeleton and worn pieces, in
+`models/<id>/<look>/`; the first look stays as it is, and gear is not offered with the coat (it is measured on the body without it).
+
+- **Its own pieces.** A coat, hair or strap that is one mesh with the body can't move. Body, coat and hair are three models.
+- **`tools/model-kit/dress.mjs`** puts them on: `node tools/model-kit/dress.mjs dress.json` (the settings are beside the models, about a minute). It takes the
+  lining away, closes holes, pushes the coat out of the body, and makes rows of swinging points from the waist down.
+- **`src/chars/swing.js`** moves those points (threads with a fixed length, held together like cloth, kept out of legs and trunk; about 1 ms a frame for
+  the coat on a computer without a graphics card, not measured on a phone). Every point is a bone, so the graphics chip bends the cloth.
+- **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
+
+What went wrong, and what mends it:
+
+| Seen | Cause | Mended by |
+|---|---|---|
+| Her chest comes through when an arm goes up | the automatic rig ties the side of the bust to the upper arm | `armpit`: further from the arm's bone than the arm is thick, a point follows the spine |
+| Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
+| Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
+| The body in spikes under the coat | it was drawn in before it was tied to the bones | the depth is kept beside it (`_TUCK`), the page draws it in after the tying |
+| Jagged patches in smooth leather | a few big triangles between far bones | long edges are split |
+
+#### The green test
+
+Phex: "model rendered without any lightning or shadows in one bright color. run with the clothes through the test animations". The body in flat green, what is
+worn in flat violet, its inside dark blue: green inside the violet is the body coming through, or a hole. The key **Green test** is on the Characters page and in
+the [Character designer](designer.md) under Check; it plays every move, one after the other, and a tap on a move (in the designer: Play) stays there.
+`src/chars/green.js` draws it; `tests/bleed.js` counts the pixels, and `tests/test-green.html` fails when they get many.
+
+Over all 97 moves the coat's faults went down by two thirds from the first round to the third (average pixels a move, two views). Left: the hip in deep
+crouches, rolls and moves on the floor.
+
 ### The studio
 
 The light on the Characters page for the textured look (`src/chars/studio.js`): soft lamps that leather and metal mirror, and one warm lamp that

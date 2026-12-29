@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-green.html', title: 'Moving coat and green test', group: 'resources', limit: 300000, about: 'Clothes that swing (src/chars/swing.js, worn.js): threads keep their length, come to rest and bear a slow frame; Vesper in her long coat with touches, her body counted in pixels where it comes through (tests/bleed.js); the Green test key on the Characters page and in the Character designer.' },
   { file: 'tests/test-flow.html', title: 'Smooth moves and studio light', group: 'resources', limit: 240000, about: 'Moves that flow (src/chars/moves/flow.js): Walk goes round without a jump, a standing foot does not slide, another move does not cut in; a glove keeps its thickness when the hand turns (src/chars/twist.js); then the characters page with touches: something to mirror, shadows, and both again after lost graphics memory.' },
   { file: 'tests/test-rng.html', title: 'Seeded random and graphics programs', group: 'resources', about: 'The numbers every seeded galaxy, match and scene is made with stay the same; a wrong shader is named, lost graphics memory is no error.' },
   { file: 'tests/test-desk.html', title: 'The tools\' desk', group: 'resources', about: 'What every studio tool shares (ui/desk.js, docs/studio.md): undo steps, keeping on the device, saving, opening and copying, also on a device that keeps nothing or a browser that refuses.' },
