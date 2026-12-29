@@ -4,6 +4,7 @@
 //   const board = createSectorBoard(gal)
 //     board.draw(cx, v, grid)      the slabs and their borders; v: { ox, oy, k, sc, ss, dpr, x, y, z } (the view of galaxy-view.js: where the
 //                                  middle is, pixels for one unit, how it is turned, what it looks at); grid: with the fine borders of the systems
+//     board.paint(gl, v, grid, W, H)   the same on the GPU (galaxy-gl.js), W, H: the canvas in pixels
 //     board.labels(cx, v, o)       letters, how many systems, special places; o: { isKnown, all, war, you }: you: where "You" stands
 //     board.hit(v, x, y)           the region whose letter is at that point of the screen, or null
 //     board.region                 the region that is seen from near, cut into its own sectors, or null
@@ -15,6 +16,8 @@
 // Lines and fills only: no pictures and no blur, which tore on phones (PR 213). Each shape is made once and kept.
 import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
+import { parseColour } from './gl-dots.js';
+import { sectorPainter } from './galaxy-gl.js';
 import { areaMap, outlines, plotRuns, sectorAt, wholeMap } from './galaxy-sectors.js';
 
 const C = BRAND.color, CORE_COLOUR = '#ffb36b', NEAR = [1.7, 2.3]; // from which zoom to which the near map takes over
@@ -26,14 +29,15 @@ export function createSectorBoard(gal) {
   // the shapes of a map, in the galaxy's own units
   function cut(map, space, size) {
     const loops = outlines(map), runs = plotRuns(map, gal, map.step * 0.1), far = (map.rings + 1) * map.step;
-    const parts = map.sectors.map((o, i) => { const edge = new Path2D(), fine = new Path2D(); for (const l of loops[i]) { l.forEach(([x, y], n) => (n ? edge.lineTo(x, y) : edge.moveTo(x, y))); edge.closePath(); } for (let n = 0; n < runs[i].length; n += 4) { fine.moveTo(runs[i][n], runs[i][n + 1]); fine.lineTo(runs[i][n + 2], runs[i][n + 3]); } return { o, edge, fine, dots: new Path2D(), loops: loops[i], cols: coloursOf(o), ink: null }; });
-    for (let x = -far; x < far; x += space) for (let y = -far; y < far; y += space) { const u = map.mid[0] + x, v = map.mid[1] + y, i = sectorAt(map, [u, v]); if (i >= 0) parts[i].dots.rect(u - size / 2, v - size / 2, size, size); }
-    return { map, parts };
+    const parts = map.sectors.map((o, i) => { const edge = new Path2D(), fine = new Path2D(); for (const l of loops[i]) { l.forEach(([x, y], n) => (n ? edge.lineTo(x, y) : edge.moveTo(x, y))); edge.closePath(); } for (let n = 0; n < runs[i].length; n += 4) { fine.moveTo(runs[i][n], runs[i][n + 1]); fine.lineTo(runs[i][n + 2], runs[i][n + 3]); } return { o, edge, fine, dots: new Path2D(), skin: [], runs: runs[i], loops: loops[i], cols: coloursOf(o), ink: null }; });
+    for (let x = -far; x < far; x += space) for (let y = -far; y < far; y += space) { const u = map.mid[0] + x, v = map.mid[1] + y, i = sectorAt(map, [u, v]); if (i >= 0) { parts[i].dots.rect(u - size / 2, v - size / 2, size, size); parts[i].skin.push(u, v); } }
+    return { map, parts, size };
   }
   const all = () => (whole ??= cut(wholeMap(gal), 0.024, 0.0046));
   const area = (id) => { if (!areas.has(id)) { const m = areaMap(gal, null, id); areas.set(id, cut(m, m.step * 0.62, m.step * 0.075)); } return areas.get(id); };
   // a battle zone goes from the colour of one team to the other's
-  const inkOf = (cx, p) => { if (p.ink) return p.ink; if (p.cols.length < 2) return (p.ink = p.cols[0]); const at = p.zone ?? p.o.at, a = Math.atan2(at[1], at[0]), dx = -Math.sin(a) * 0.05, dy = Math.cos(a) * 0.05, g = cx.createLinearGradient(at[0] - dx, at[1] - dy, at[0] + dx, at[1] + dy); g.addColorStop(0.2, p.cols[0]); g.addColorStop(0.8, p.cols[1]); return (p.ink = g); };
+  const across = (p) => { const at = p.zone ?? p.o.at, a = Math.atan2(at[1], at[0]), dx = -Math.sin(a) * 0.05, dy = Math.cos(a) * 0.05; return [[at[0] - dx, at[1] - dy], [at[0] + dx, at[1] + dy]]; };
+  const inkOf = (cx, p) => { if (p.ink) return p.ink; if (p.cols.length < 2) return (p.ink = p.cols[0]); const [from, to] = across(p), g = cx.createLinearGradient(...from, ...to); g.addColorStop(0.2, p.cols[0]); g.addColorStop(0.8, p.cols[1]); return (p.ink = g); };
   const near = (z) => { const u = Math.max(0, Math.min(1, (z - NEAR[0]) / (NEAR[1] - NEAR[0]))); return u * u * (3 - 2 * u); };
   const screen = (v, [x, y]) => [v.ox + (x * v.sc - y * v.ss) * v.k, v.oy + (x * v.ss + y * v.sc) * v.k];
   function slab(cx, p, v, a, grid, close) {
@@ -41,6 +45,13 @@ export function createSectorBoard(gal) {
     cx.globalAlpha = 0.13 * a; cx.fill(p.edge, 'evenodd'); cx.globalAlpha = (close ? 0.3 : 0.26) * a * Math.max(0, Math.min(1, (9 - v.z) / 4)); if (cx.globalAlpha > 0.01) cx.fill(p.dots);
     if (grid) { if (close) { cx.lineCap = 'round'; cx.setLineDash([0, 4.6 * px]); line(p.fine, 2, 0.95); cx.setLineDash([]); cx.lineCap = 'butt'; } else line(p.fine, 1, 0.8); }
     line(p.edge, 8, 0.1); line(p.edge, 4.5, 0.2); line(p.edge, 1.7, 0.95);
+  }
+  // what is to be drawn now: one(cut map, which sector, how strong, with the systems' borders, from near)
+  let painter = null;
+  function each(v, grid, one) {
+    const f = near(v.z), cut = all(), { map, parts } = cut; if (f > 0) { const i = sectorAt(map, [v.x, v.y]); if (i >= 0) region = map.sectors[i].id; } else region = null;
+    parts.forEach((p, i) => { const a = p.o.id === region ? 1 - f : 1 - 0.65 * f; if (a > 0.02) one(cut, i, a, grid && f < 0.5, false); });
+    if (region) { const zone = map.sectors.find((o) => o.id === region).at, own = area(region); own.parts.forEach((p, i) => { p.zone = zone; one(own, i, f, grid, true); }); }
   }
   // which letters stand where on the screen, and how large
   function letters(v) {
@@ -56,11 +67,13 @@ export function createSectorBoard(gal) {
     get regions() { return all().parts.filter((p) => p.o.ids.length).map((p) => p.o.id); },
     rim: (id) => all().parts.find((p) => p.o.id === id).loops.flat(),
     draw(cx, v, grid) {
-      const f = near(v.z), { map, parts } = all(); if (f > 0) { const i = sectorAt(map, [v.x, v.y]); if (i >= 0) region = map.sectors[i].id; } else region = null;
       cx.save(); cx.setTransform(v.dpr * v.k * v.sc, v.dpr * v.k * v.ss, -v.dpr * v.k * v.ss, v.dpr * v.k * v.sc, v.dpr * v.ox, v.dpr * v.oy); cx.lineJoin = 'round';
-      for (const p of parts) { const a = p.o.id === region ? 1 - f : 1 - 0.65 * f; if (a > 0.02) slab(cx, p, v, a, grid && f < 0.5, false); }
-      if (region) { const zone = map.sectors.find((o) => o.id === region).at; for (const p of area(region).parts) { p.zone = zone; slab(cx, p, v, f, grid, true); } }
+      each(v, grid, (cut, i, a, lines, close) => slab(cx, cut.parts[i], v, a, lines, close));
       cx.restore(); cx.globalAlpha = 1;
+    },
+    paint(gl, v, grid, W, H) {
+      if (painter?.gl !== gl) painter = { gl, slab: sectorPainter(gl) };
+      each(v, grid, (cut, i, a, lines, close) => { const p = cut.parts[i], [from, to] = p.cols.length > 1 ? across(p) : []; painter.slab(cut, i, v, { a, grid: lines, close, inks: p.cols.map((c) => parseColour(c).slice(0, 3).map((n) => n / 255)), from, to, W, H }); });
     },
     labels(cx, v, { isKnown, all: every, war, you }) {
       cx.textAlign = 'center';

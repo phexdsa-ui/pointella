@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy map on the GPU test</title>
+<!--
+  The galaxy map on the GPU (games/lms/galaxy-gl.js, docs/lms/galaxy.md "Drawn on the GPU"). Phex's recording: sectors and glows in a
+  wrong place for a frame, the browser's own 2D shapes mixed up. So no shape goes to the 2D canvas any more, texts only:
+    - the whole galaxy, a region from near, the stars alone: nothing filled or stroked in 2D
+    - the GPU picture: ground, border and night where they belong, the same light as the 2D drawing
+    - a tap on a sector still goes in
+    - the GPU taken away (another app in front): a new canvas, the map is there again; ?gl=0: all of it in 2D
+  Whether the flicker is gone on the phone: for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; position: fixed; top: 0; right: 0; width: 400px; height: 700px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, keepStorage } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
+let frame;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe'); frame.src = `../games/lms.html?test&galaxy${query}`; document.body.append(frame);
+  await until(() => frame.contentWindow.__lms?.galView?.isOpen, 40000); const w = frame.contentWindow, gv = w.__lms.galView; w.document.documentElement.requestFullscreen = () => Promise.reject(new Error('no'));
+  const cv = w.document.querySelector('#galaxy canvas'); cv.setPointerCapture = () => {};   // a made-up finger cannot be captured
+  gv.pick(-1); gv.setLayer('grid'); gv.whole(); await wait(900); return { w, gv, cv };
+}
+// one frame drawn now (a resize draws at once), read before it is shown
+const draw = (o) => o.w.dispatchEvent(new o.w.Event('resize'));
+const light = (o, x, y, r = 3) => { draw(o); const m = o.cv.width / o.cv.clientWidth, n = Math.round(2 * r * m), px = new Uint8Array(n * n * 4), X = Math.round((x - r) * m), Y = Math.round((y - r) * m);
+  if (o.gv.gpu) { const gl = o.gv.gpu.gl; gl.readPixels(X, o.cv.height - Y - n, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px); } else px.set(o.cv.getContext('2d').getImageData(X, Y, n, n).data);
+  let s = 0; for (let i = 0; i < px.length; i += 4) s += px[i] + px[i + 1] + px[i + 2]; return s / (n * n); };
+const spot = (o, [x, y]) => { const v = o.gv.seen(); return [v.ox + (x * v.sc - y * v.ss) * v.k, v.oy + (x * v.ss + y * v.sc) * v.k]; };
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const rim = (o) => { const l = o.gv.sectors.rim('island0').map((q) => spot(o, q)).filter(([x, y]) => x > 5 && x < 395 && y > 5 && y < 695), n = 24; return mean(Array.from({ length: n }, (_, i) => light(o, ...l[Math.floor(i * l.length / n)]))); };
+const board = (o) => { const out = [], R = o.gv.seen().k * 1.1, c = spot(o, [0, 0]); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { const x = c[0] - R + (i + 0.5) * R / 6, y = c[1] - R + (j + 0.5) * R / 6; if (x > 15 && x < 385 && y > 15 && y < 685) out.push(light(o, x, y, 14)); } return out; };
+// what a frame puts on the 2D canvas
+const shapes = (o) => { const c = o.cv.getContext('2d'), n = { fill: 0, stroke: 0, fillText: 0, drawImage: 0 }; for (const k in n) c[k] = (...a) => { n[k]++; return Object.getPrototypeOf(c)[k].apply(c, a); }; draw(o); for (const k in n) delete c[k]; return n; };
+try {
+  section('nothing but texts in 2D');
+  const o = await open(''); check('the map is on the GPU', !!o.gv.gpu && o.gv.gpu.count > 500 && o.w.document.querySelectorAll('.gal-gl').length === 1, `${o.gv.gpu?.count} dots`);
+  { const n = shapes(o); check('the whole galaxy: no shape in 2D, only texts', n.fill === 0 && n.stroke === 0 && n.drawImage === 0 && n.fillText > 10, JSON.stringify(n)); }
+  section('the picture');
+  const far = rim(o), night = light(o, 8, 640), whole = board(o); check('a region\'s border shines, beside the map it is night', far > 150 && night < 60, `${far.toFixed(0)} against ${night.toFixed(0)}`);
+  o.gv.setLayer('stars'); await wait(60); check('the stars alone: no borders', rim(o) < far * 0.6, `${rim(o).toFixed(0)}`); { const n = shapes(o); check('…and no shape in 2D', n.fill === 0 && n.stroke === 0, JSON.stringify(n)); } o.gv.setLayer('grid'); await wait(60);
+  { const at = spot(o, o.gv.sectors.frame('island0') && [o.gv.sectors.frame('island0').x, o.gv.sectors.frame('island0').y]), r = o.cv.getBoundingClientRect(); await tap(o.cv, { at: { x: r.left + at[0], y: r.top + at[1] } }); await until(() => o.gv.cam.z > 2.2, 3000); await wait(500); check('a tap on a sector goes in', o.gv.region === 'island0', `${o.gv.region}, zoom ${o.gv.cam.z.toFixed(1)}, picked ${o.gv.picked}, at ${at.map(Math.round)}, ground ${o.gv.sectors.ground(o.gv.seen(), ...at)}, layer ${o.gv.layer}`); }
+  const near = board(o); { const n = shapes(o); check('from near: no shape in 2D either', n.fill === 0 && n.stroke === 0, JSON.stringify(n)); } check('…its ground and borders are there', mean(near) > night * 1.5, `${mean(near).toFixed(0)} against ${night.toFixed(0)}`);
+  section('the GPU taken away');
+  { const was = o.gv.gpu, ext = was.gl.getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => o.gv.gpu && o.gv.gpu !== was, 4000); await wait(200); const again = mean(board(o));
+    check('a new canvas in its place, the old one is gone', o.gv.gpu && o.gv.gpu !== was && !o.gv.gpu.lost && o.w.document.querySelectorAll('.gal-gl').length === 1); check('…with the map on it', again > mean(near) * 0.8, `${again.toFixed(0)} against ${mean(near).toFixed(0)}`); }
+  section('without it'); const o2z = o.gv.cam.z;
+  const p = await open('&gl=0'); check('?gl=0: all in 2D', !p.gv.gpu && !p.w.document.querySelector('.gal-gl') && shapes(p).fill > 50);
+  { const flat = board(p), off = mean(flat.map((v, i) => Math.abs(v - whole[i]))), all = mean(flat); check('the same light in the same places as on the GPU', flat.length === whole.length && off < all * 0.2, `${off.toFixed(1)} apart, ${all.toFixed(1)} bright, ${flat.length} places`);
+p.gv.enter('island0'); await until(() => p.gv.cam.z === o2z, 5000); await wait(600); const b = board(p), d = mean(b.map((v, i) => Math.abs(v - near[i]))); check('…and from near', b.length === near.length && d < mean(b) * 0.2, `${d.toFixed(1)} apart, ${mean(b).toFixed(1)} bright, ${b.length} places`); }
+} catch (e) { check(`ran to its end: ${e.stack}`, false); }
+frame?.remove(); back?.(); t.done();
+</script>

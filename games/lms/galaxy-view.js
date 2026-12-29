@@ -4,7 +4,8 @@
 // colour. Drag to look round, pinch or wheel to zoom, tap a system: its name and what it is show beside
 // it on the map, no card. The HUD's buttons (ui.js) call home(), whole(), showRoute() and the visit.
 //
-//   const gv = createGalaxyView(host, gal, { team, before, onPick, onShare })   onShare(id): a system's number tapped on the board
+//   const gv = createGalaxyView(host, gal, { team, before, onPick, onShare, gl })   gl: on the GPU where it is there (all but the texts);
+//                                                        onShare(id): a system's number tapped on the board
 //   gv.open(id?)  gv.close()  gv.pick(id)  gv.goHome()  gv.whole()  gv.showRoute()  gv.at(id) -> [x, y]  gv.isOpen  gv.cam
 //   online (step 2): gv.setTeam(t) your arm's home, gv.setHere(id) the system you are in ("You" is there, the
 //   lanes count from there), gv.setPeople([[id, n], ...]) where people are: a mint ring of dots and the number,
@@ -30,6 +31,7 @@ import { STRUCT } from './build.js';
 import { teleportOf } from './travel.js';
 import { sectorCodes } from './places.js';
 import { createSectorBoard } from './galaxy-tactical.js';
+import { glDots, parseColour } from './gl-dots.js';
 
 export const LAYERS = ['grid', 'sectors', 'stars'];   // the tactical map with every system's border, with its sectors only, the galaxy's stars alone
 
@@ -40,12 +42,21 @@ const MAX_Z = 20;   // close enough to see a system's planets and moons
 const WALL_COLOUR = { veil: C['mood-sky'], warden: C['mood-amber'], rift: C['mood-lilac'] };
 const ZONE_NAME = Object.fromEntries(ZONES.map((z) => [z.id, z.name]));
 
-export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick, onShare = () => {} } = {}) {
+export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick, onShare = () => {}, gl: onGpu = false } = {}) {
   let team = team0;
   const el = document.createElement('div'); el.id = 'galaxy'; el.hidden = true;
   el.innerHTML = '<canvas></canvas>';
   host.insertBefore(el, before);   // before the HUD, so the HUD stays on top
   const cv = el.querySelector('canvas'), main = cv.getContext('2d');
+  // its dots and sectors on the GPU, on a canvas under it; the texts stay on this one. A phone can take the GPU away (another app in front):
+  // then a new canvas is made, a few times, before all of it goes to 2D
+  let gd = null, pen = main, since = 0, tries = onGpu ? 6 : 0; el.style.isolation = 'isolate';
+  function gpu() {
+    if (gd && !gd.lost) return; if (gd) { if (tries && performance.now() - since > 10000) tries = 5;   // it ran well for a while: that was the phone, not the drawing
+      gd.canvas.remove(); gd = null; pen = cx = main; }
+    while (!gd && tries > 0) { tries--; const c = document.createElement('canvas'); c.className = 'gal-gl'; c.style.cssText = 'z-index:-1;width:100%;height:100%;pointer-events:none';
+      try { gd = glDots(c); if (gd?.gl.isContextLost()) gd = null; } catch { gd = null; } if (gd) { since = performance.now(); el.append(c); pen = cx = gd.wrap(main); } else break; }
+  }
   let cx = main;   // where the dots go: the map, or for a moment the side board's preview
   // the side board (Phex: "put details on a side board with a system preview"; then "that one should also follow the
   // sideboard logic we just make for structures ... its lots of text and no serious info with visuals"): the picked
@@ -56,7 +67,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><button class="at gb-at" title="Put it in the chat"></button><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>';
   Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gap: '8px 10px', alignContent: 'start', overflow: 'hidden auto', touchAction: 'pan-y' });
   el.append(board);
-  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d'), where = board.querySelector('.gb-where'), wx = where.getContext('2d');
+  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d', { willReadFrequently: true }), where = board.querySelector('.gb-where'), wx = where.getContext('2d', { willReadFrequently: true });
   for (const c of [pre, where]) Object.assign(c.style, { position: 'static', inset: 'auto', display: 'block', background: C['night-900'] });   // not the map's own canvas rule (#galaxy canvas fills the screen)
   Object.assign(pre.style, { gridArea: 'pre', width: '100%', borderRadius: '16px' });
   Object.assign(where.style, { gridArea: 'where', width: '44px', height: '44px', borderRadius: '50%', alignSelf: 'center' });
@@ -143,6 +154,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const dot = (x, y, r, c, a = 1) => { const q = Math.round(a * dim * 10); if (q <= 0) return; const m = layers[layer];
     let bc = m.get(c); if (!bc) { bc = Array.from({ length: 11 }, () => []); m.set(c, bc); } bc[q > 10 ? 10 : q].push(x, y, r); };
   const flush = () => { for (const m of layers) for (const [c, bc] of m) for (let q = 1; q <= 10; q++) { const l = bc[q]; if (!l.length) continue;
+    if (cx.glDot) { const rgb = parseColour(c); cx.globalAlpha = q / 10; for (let i = 0; i < l.length; i += 3) cx.glDot(l[i], l[i + 1], l[i + 2] < 1.3 ? l[i + 2] * 1.13 : l[i + 2], rgb); l.length = 0; continue; }   // 1.13: as much light as the square
     cx.globalAlpha = q / 10; cx.fillStyle = c; cx.beginPath();
     for (let i = 0; i < l.length; i += 3) { const x = l[i], y = l[i + 1], r = l[i + 2]; if (r < 1.3) cx.rect(x - r, y - r, r * 2, r * 2); else { cx.moveTo(x + r, y); cx.arc(x, y, r, 0, TAU); } }
     cx.fill(); l.length = 0; } cx.globalAlpha = 1; layer = 0; };
@@ -200,10 +212,11 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // canvases) came out as big torn blobs every couple of seconds in the phone's Firefox (Phex's recording, PR 213)
   const halo = (x, y, rr, c, a) => { dot(x, y, rr, c, a * 0.12); dot(x, y, rr * 0.6, c, a * 0.22); dot(x, y, rr * 0.32, c, a * 0.4); };
   function render(now = performance.now()) {
-    if (glide) { const u = Math.min(1, (now - glide.t) / 420), e = u * u * (3 - 2 * u); cam.x = glide.x + (glide.to.x - glide.x) * e; cam.y = glide.y + (glide.to.y - glide.y) * e; cam.z = glide.z * (glide.to.z / glide.z) ** e; if (u >= 1) glide = null; }
-    placeRoom(now, !goal); const t = now / 1000, k = scale(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H);
+    if (glide) { const u = Math.max(0, Math.min(1, (now - glide.t) / 420)), e = u * u * (3 - 2 * u); cam.x = glide.x + (glide.to.x - glide.x) * e; cam.y = glide.y + (glide.to.y - glide.y) * e; cam.z = glide.z * (glide.to.z / glide.z) ** e; if (u >= 1) glide = null; }
+    placeRoom(now, !goal); const t = now / 1000, k = scale(); gpu(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; if (gd) { cx.clearRect(0, 0, W, H); gd.begin(W, H, dpr, C['night-900']); } else { cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H); }
     const ox = room.x - cam.x * k, oy = room.y - cam.y * k;
-    const slabs = tact !== 'stars'; if (slabs) sectors.draw(cx, seen(), tact === 'grid');   // under all the dots
+    const slabs = tact !== 'stars'; if (slabs && gd) try { sectors.paint(gd.gl, seen(), tact === 'grid', cv.width, cv.height); } catch (e) { if (!gd.gl.isContextLost()) { tries = 0; console.warn(e); } gd.lost = true; }
+    else if (slabs) sectors.draw(cx, seen(), tact === 'grid');   // under all the dots
     else for (const [x0, y0, s, c] of dust) { const [x, y] = V(x0, y0); dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.8 ? '#cfd8ff' : c, 0.06 + 0.12 * s); }
     // the walls, as dots; a wall your team opened: mint and calm (choice). Each island's border in its team's colour
     // (no one else jumps in), the ion veil across it, the Warden line round its two gates, the gravity rift round the core
@@ -273,6 +286,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (k > (slabs ? 620 : 420)) { const written = slabs ? sectors.taken(seen()) : []; cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || (s.own != null && s.own !== team)) continue; if (slabs && sectors.dim(s.id, cam.z) < 1) continue; const [x, y] = at(s.id), name = isKnown(s.id) ? `${s.name} ${codes[s.id]}` : codes[s.id], ty = y + starR(s) * 1.7 + 12; if (x <= 0 || x >= W || y <= 0 || y >= H) continue;
       if (slabs) { const w = 3 + name.length * 2.7; if (written.some(([u, v, q]) => Math.abs(u - x) < w + q && Math.abs(v - ty) < 11)) continue; written.push([x, ty, w]); }   // no name on another one: come closer for the rest
       cx.fillText(name, x, ty); } }
+    gd?.end();
   }
   // one picture and its number, in a colour; its words are its title (read out, shown on a long press)
   const cell = (icon, text, col, title, sign) => {
@@ -380,7 +394,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     cx = px2; layer = 0;
     if (isKnown(picked)) drawSystem(s, PW / 2, PH / 2, (s.heart ? 9 : 6) * k, 60 * k, STAR_COLOUR[s.star], t);
     else { dot(PW / 2, PH / 2, 3, C['ink-muted'], 0.8); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; dot(PW / 2 + Math.cos(a) * 18 * k, PH / 2 + Math.sin(a) * 18 * k, 1.2, C['dot-soft'], 0.5); } }   // not found yet: a grey dot in a ring
-    flush(); cx = main;
+    flush(); cx = pen;
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
   function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
@@ -456,7 +470,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     isKnown,
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },
     get here() { return here; }, get people() { return people; },
-    el, cam, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick,
+    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick,
     open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); pick(id); draw(); },
     close() { el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },
   };
