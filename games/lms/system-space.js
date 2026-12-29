@@ -18,10 +18,10 @@ import { BELT, TAU } from './system.js';
 import { BELT_LOOK, COMET_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, starKind } from './system-looks.js';
 import { R, beltOf, cometAt, cometOf, sunOf } from './system-design.js';
 import { LOOK } from './stars.js';
+import { H } from '../../src/core/paint2d.js';
 
 const C = BRAND.color, MOST = 1.6, SMALL = 11, BALLS = 64;   // a planet under SMALL px is drawn up to MOST times larger
 const rgb = (c) => c.map((x) => x / 255), hex = (h) => { const v = parseInt(h.slice(1), 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; };
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const grow = (r, per) => Math.max(1, Math.min(MOST, SMALL / Math.max(0.01, r * per)));
 
 const RINGED = 5;   // added to the seed of a planet with a ring

@@ -15,14 +15,11 @@ import { TEAMS } from './rules.js';
 import { RIFT, riftXAt } from './rift.js';
 import { riftModel } from './rift-art.js';
 import { drawStructPic } from './struct-art.js';
+import { dotP, H, hex as rgbOf, TAU } from '../../src/core/paint2d.js';
 
 const C = BRAND.color;
-const TAU = Math.PI * 2;
-const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C['ink-muted'];
-const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const rgba = (hex, a) => { const [r, g, b] = rgbOf(hex); return `rgba(${r},${g},${b},${a})`; };
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // a map's look: the edge's and the tear's colours (choice, as in the maps mock)
 export const RIFT_LOOK = Object.freeze({

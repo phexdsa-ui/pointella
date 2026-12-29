@@ -9,24 +9,14 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { ECO } from './economy.js';
+import { dotP, glow, H, hex, rgba, TAU } from '../../src/core/paint2d.js';
 
 const C = BRAND.color;
-const TAU = Math.PI * 2;
 // crystal mint, antimatter rose: the galaxy's rare ones (choice)
 export const RES_COLOUR = Object.freeze({ ore: C['mood-amber'], ice: C['mood-sky'], gas: C['mood-lilac'], energy: C['mood-coral'], crystal: C['mood-mint'], antimatter: C['mood-rose'] });
 export const RES_NAME = Object.freeze({ ore: 'ore', ice: 'ice', gas: 'gas', energy: 'energy', crystal: 'crystal', antimatter: 'antimatter' });
-const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a))})`;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const RGB = Object.fromEntries(Object.entries(RES_COLOUR).map(([k, v]) => [k, hex(v)]));
 
-function glow(g, x, y, r, col, a) {
-  if (!(r > 0.5)) return;
-  const q = g.createRadialGradient(x, y, 0, x, y, r);
-  q.addColorStop(0, rgba(col, a)); q.addColorStop(1, rgba(col, 0));
-  g.fillStyle = q; g.beginPath(); dotP(g, x, y, r); g.fill();
-}
 
 // one deposit: a cluster of dots that glint in turn, by kind
 export function drawDeposit(g, x, y, r, kind, t, full = 1, seed = 1) {

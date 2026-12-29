@@ -160,6 +160,13 @@ built by code and the story scenes. Its numbers never change: saved galaxies and
 differently and stay as they are, because what they make would change: `games/lms/mercs.js`, `games/lms/hall.js`,
 `games/head-shapes.js` and `src/story/intro/kit.js`.
 
+## Dots on a flat canvas
+
+`src/core/paint2d.js` has what everything drawn as dots needs: colours (`hex`, `mix`, `rgba`), `dotP`, `dot`, `glow`, points on a ball
+(`fib`) and `H`, a rough number that is always the same for the same dot. The map's worlds, monsters, buildings and signs use it; a new
+sign (a flag, a formation) starts from it instead of its own copy. Monsters keep their own `mix`, `dot` and `glow`: they round and
+hold a smallest size.
+
 ## Which pages are on it
 
 | Page | |

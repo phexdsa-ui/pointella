@@ -17,34 +17,18 @@ import { KINDS } from '../../src/engine/worlds.js';
 import { cos, sin } from './system.js';
 import { BELT_LOOK, COMET_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, starKind } from './system-looks.js';
 import { dotsBegin, dotsEnd, dotsPut } from './looks.js';
+import { dotP, fib, glow, H, hex, mix, rgba, TAU } from '../../src/core/paint2d.js';
 
 const C = BRAND.color;
-const TAU = Math.PI * 2;
-const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a))})`;
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const NIGHT = hex(C['night-900']), WHITE = [255, 255, 255];
 export const LOOK = {
   coral: hex(C['mood-coral']), mint: hex(C['mood-mint']), peri: hex(C['mood-peri']), sky: hex(C['mood-sky']),
   lilac: hex(C['mood-lilac']), amber: hex(C['mood-amber']), rose: hex(C['mood-rose']), ink: hex(C.ink),
 };
 const SUN = hex(C['mood-amber']), FLARE = hex(C['mood-coral']);
-const fib = (n) => {
-  const out = [];
-  for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
-  return out;
-};
 const PTS = { 60: fib(60), 220: fib(220), 520: fib(520) };
 const ptsFor = (r) => (r < 14 ? PTS[60] : r < 60 ? PTS[220] : PTS[520]);
 
-function glow(g, x, y, r, col, a) {
-  if (!(r > 0.5)) return;
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0));
-  g.fillStyle = gr; g.beginPath(); dotP(g, x, y, r); g.fill();
-}
 // a sphere of dots, turning; lit from (lx, ly) (the way to the sun), or glowing from inside
 function sphere(g, x, y, r, col, t, lx, ly, o = {}) {
   if (r < 3) { g.fillStyle = rgba(col, 0.95); g.beginPath(); dotP(g, x, y, Math.max(1.2, r)); g.fill(); return; }
