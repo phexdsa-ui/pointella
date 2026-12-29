@@ -93,7 +93,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
         for (const f of hunt) {
           const d = Math.hypot(f.x - p.x, f.y - p.y);
           if (d < nd) { nd = d; near = f; }
-          if (d < PIRATE.shootR) { const h = f.ships * TYPES[f.type].atk * RULES.dps * dt; hit += h; if (h > best) { best = h; by = g.P(f.owner); } }
+          if (d < PIRATE.shootR) { const h = g.worth(f) * TYPES[f.type].atk * RULES.dps * dt; hit += h; if (h > best) { best = h; by = g.P(f.owner); } }
         }
         for (const q of g.players) if (!q.away && Math.hypot(q.x - p.x, q.y - p.y) < PIRATE.msR) { hit += PIRATE.msDps * dt; if (!by) by = q; }   // a mothership guards what is near it
         for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR * LEVEL.range[(s.lv ?? 1) - 1]) { hit += PIRATE.turretDps * gainOf(s) * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }

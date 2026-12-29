@@ -176,7 +176,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
     s.fleets.forEach((f, i) => {
       const ty = tt?.[i] && TYPES[tt[i]] ? tt[i] : MIX[mission][i];
       const a = f.idx / RULES.fleets * Math.PI * 2 - Math.PI / 2;
-      Object.assign(f, { type: ty, ships: Math.round(RULES.cap * rk.fill), start: Math.round(RULES.cap * rk.fill), state: 'home', order: null, path: null, mon: null, battle: null, retreat: 0, boostUntil: 0, cargo: 0, fill: 0,
+      Object.assign(f, { type: ty, ships: Math.round(g.capOf(ty) * rk.fill), start: Math.round(g.capOf(ty) * rk.fill), state: 'home', order: null, path: null, mon: null, battle: null, retreat: 0, boostUntil: 0, cargo: 0, fill: 0,
         x: s.x + Math.cos(a) * 125, y: s.y + Math.sin(a) * 125, hx: Math.cos(a), hy: Math.sin(a) });
     });
     c.seat = s.id; c.mission = { kind: mission, target: target ? { ...target } : null, since: g.T, quiet: 0, think: 0 };

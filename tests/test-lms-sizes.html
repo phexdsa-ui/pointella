@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing fleet sizes test</title>
+<!--
+  Fleets by size and the split fire (docs/lms/rules.md, rules 38): 40 Darts, 20 Lances, 10 Wards, every full fleet worth the same;
+  the reserve counts places; a side's fire goes to all enemies by the hit points they have left; who gets a ship's points. No page: the
+  rules only. The map with full fleets of each type is looked at in test-lms.html, the 3D fight in test-lms-battles.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createGame, RULES, TYPES, TYPE_IDS } from '../games/lms/rules.js';
+import { fightsOf, shotAt, sidesOf } from '../games/lms/fights.js';
+import { ECO } from '../games/lms/economy.js';
+import { xpOf } from '../games/lms/levels.js';
+import { cleanCarry } from '../games/lms/travel.js';
+
+const { check, section, done } = createChecks(document.getElementById('out'));
+const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
+const run = (g, s, dt = 0.05) => { for (let i = 0; i < Math.round(s / dt); i++) g.step(dt); };
+const game = (teams, more = {}) => createGame({ seed: 3, players: teams.map((team) => ({ team, bot: false })), ...more });
+const retype = (g, f, type, ships = g.capOf(type)) => { f.type = type; f.ships = f.start = ships; return f; };
+const place = (f, x, y) => Object.assign(f, { state: 'hold', order: null, path: null, battle: null, x, y });
+const plain = (f) => { f.jamUntil = 1e9; f.flag = null; f.mod = null; return f; };   // no effect, no flagship: the bare numbers
+// fleets of player 0 (mine) and of the others, met on open ground
+function meet(g, mine, theirs) {
+  mine.forEach((f, i) => place(f, -20, i * 12)); theirs.forEach((f, i) => place(f, 40, i * 12)); g.monsters.length = 0; g.rocks.length = 0;
+  run(g, 0.1); for (const f of [...mine, ...theirs]) { f.ships = f.start; f.dmg = 0; f.did = [0, 0, 0]; } g.events.length = 0;
+}
+
+try {
+  section('40 Darts, 20 Lances, 10 Wards');   // Phex: "setting the numbers of the darts higher and reducing the hit points based on it"
+  { const g = game([0, 1]);
+    check('a full fleet by its type', TYPE_IDS.map((t) => `${t} ${g.capOf(t)}`).join() === 'dart 40,lance 20,ward 10');
+    check('…all fleets start full, and worth the same', g.fleets.every((f) => f.ships === g.capOf(f.type) && g.worth(f) === RULES.cap));
+    const [d, w] = [retype(g, g.P(0).fleets[0], 'dart'), g.P(0).fleets[1]], r = g.P(0).reserve;
+    g.setType(0, d.id, 'ward'); check('Darts changed to Wards at home: ten, nothing lost', d.type === 'ward' && d.ships === 10 && g.P(0).reserve === r, `${d.ships}`);
+    g.setType(0, d.id, 'dart'); d.ships = 39; g.setType(0, d.id, 'ward'); check('…39 Darts: nine Wards, what is over goes to the reserve', d.ships === 9 && near(g.P(0).reserve, r + 1.5), `${d.ships} ${g.P(0).reserve}`);
+    void w; }
+
+  section('the reserve counts places');
+  for (const [type, has, cost] of [['dart', 10, 15], ['lance', 5, 15], ['ward', 4, 12]]) {
+    const g = game([0, 1]), p = g.P(0), f = retype(g, p.fleets[0], type, has), r = p.reserve; run(g, 6);
+    check(`${g.capOf(type) - has} ${TYPES[type].name} take ${cost} of the reserve`, f.ships === g.capOf(type) && near(p.reserve, r - cost), `${f.ships}, ${r} -> ${p.reserve}`); }
+  { const g = game([0, 1]), p = g.P(0), f = retype(g, p.fleets[0], 'ward', 4), d = retype(g, p.fleets[1], 'dart', 30); p.reserve = 1; p.nextShips = 1e9; run(g, 3);
+    check('with one place left no Ward comes (it takes two), but two Darts do; it never goes below nothing', f.ships === 4 && d.ships === 32 && p.reserve === 0, `${f.ships} ${d.ships} ${p.reserve}`); }
+
+  section('the fire goes to all, by the hit points left');   // Phex: "if there are 4k hitpoints [Darts], 4k hitpoints lances and 2k hitpoints wards they get hit 40% 40% 20%"
+  { const g = game([0, 1]), me = plain(retype(g, g.P(0).fleets[0], 'lance')), foes = [['dart', 32], ['lance', 12], ['ward', 1.5]].map(([t, n], i) => plain(retype(g, g.P(1).fleets[i], t, n)));
+    meet(g, [me], foes); g.step(0.05);
+    const hp = (f) => TYPES[f.type].hp / g.size[f.type], took = foes.map((f) => (f.start - f.ships) * hp(f) + f.dmg), bare = took.map((n, i) => n / [2 / 3, 1, 1.5][i]), all = bare.reduce((a, b) => a + b, 0);
+    check('48, 48 and 24 hit points left: 40%, 40% and 20% of the fire (before what beats what)', bare.map((n) => (n / all * 100).toFixed(0)).join() === '40,40,20', bare.map((n) => (n / all * 100).toFixed(1)).join());
+    check('…Lances hit Wards half as hard again, Darts a third less', near(took[2] / took[1], 0.5 * RULES.strong, 1e-6) && near(took[0] / took[1], RULES.weak, 1e-6), took.map((n) => n.toFixed(3)).join()); }
+  { const g = game([0, 1]), mine = g.P(0).fleets.map((f, i) => plain(retype(g, f, TYPE_IDS[i % 3]))), foes = g.P(1).fleets.slice(0, 3).map((f, i) => plain(retype(g, f, TYPE_IDS[i]))), lives = foes.map((f) => TYPES[f.type].hp);
+    meet(g, mine, foes); const fight = fightsOf(g)[0], n = [0, 0, 0]; for (let k = 0; k < 3000; k++) { const a = shotAt(g, fight, mine[k % 5], k)?.f; n[foes.indexOf(a)]++; }
+    check('in 3D the shots are seen going the same way', n.every((v, i) => near(v / 3000, lives[i] / 15, 0.03)), n.join());
+    const s = sidesOf(g, fight); check('a side\'s share goes by what its fleets are worth, its number by ships', near(s[0].k, 5 / 8) && s[1].ships === 70, JSON.stringify(s)); }
+  { const g = createGame({ seed: 5, players: [...Array(12)].map((_, i) => ({ team: i % 2, bot: false })) }), F = (t) => g.fleets.filter((f) => g.P(f.owner).team === t);
+    for (const t of [0, 1]) F(t).forEach((f, i) => plain(retype(g, f, TYPE_IDS[i % 3]))); meet(g, F(0), F(1));
+    const left = (t) => g.fleets.filter((f) => f.battle && f.type === t).reduce((n, f) => n + g.worth(f), 0), was = g.fleets.reduce((n, f) => n + g.worth(f), 0); let early = null;
+    for (let i = 0; i < 6000 && g.battles.length; i++) { g.step(0.05); const all = TYPE_IDS.map(left), sum = all.reduce((a, b) => a + b, 0); if (all.some((n) => n === 0) && sum > was * 0.1 && !early) early = all.map((n) => n.toFixed()).join(); }
+    check('in a big battle no type is gone early: Darts too are there until near the end', !early, early ?? ''); }   // Phex: "darts still die early"
+
+  section('whose ship it was');
+  { const g = createGame({ seed: 4, players: [0, 0, 1].map((team) => ({ team, bot: false })) }), mine = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1]].map(([p, i]) => retype(g, g.P(p).fleets[i], 'lance')), foes = g.P(2).fleets.slice(0, 3).map((f, i) => retype(g, f, TYPE_IDS[i]));
+    for (const f of [...mine, ...foes]) f.flag = null; meet(g, mine, foes); const kills = []; let copy = null;
+    for (let i = 0; i < 3000 && g.battles.length; i++) { g.step(0.05); kills.push(...g.events.filter((e) => e.type === 'kill')); g.events.length = 0; if (i === 60) copy = { s: JSON.parse(JSON.stringify(g.save())), n: kills.length }; }
+    const by = [0, 1].map((p) => kills.filter((k) => k.pid === p).reduce((n, k) => n + k.worth, 0));
+    check('every ship lost counts for somebody, once', kills.filter((k) => k.pid < 2).reduce((n, k) => n + k.ships, 0) === 70 && foes.every((f) => f.ships === 0), JSON.stringify(by));
+    check('…who brought four fleets of six gets about two thirds', by[0] / (by[0] + by[1]) > 0.55 && by[0] / (by[0] + by[1]) < 0.78, by.join());
+    check('…and points by worth: a full fleet is 20 times its type\'s, whatever it flies', kills.filter((k) => k.pid < 2).reduce((n, k) => n + k.pts, 0) === 20 * (1 + 2 + 3), String(g.P(0).points + g.P(1).points));
+    const g2 = createGame({ seed: 4, players: [0, 0, 1].map((team) => ({ team, bot: false })) }); g2.monsters.length = 0; g2.rocks.length = 0; g2.load(copy.s); const rest = [];
+    for (let i = 0; i < 3000 && g2.battles.length; i++) { g2.step(0.05); rest.push(...g2.events.filter((e) => e.type === 'kill')); g2.events.length = 0; }
+    check('a saved fight goes on to the same end, everybody\'s share too (online)', JSON.stringify(rest.map((k) => [k.pid, k.ships])) === JSON.stringify(kills.slice(copy.n).map((k) => [k.pid, k.ships])), `${rest.length} of ${kills.length - copy.n}`); }
+
+  section('elsewhere a full fleet is what it was');
+  { const g = createGame({ seed: 3, teamSize: 2, mode: 'chill' }); g.seat(0, 'Phex'); const p = g.P(0), ore = g.deposits.find((d) => d.kind === 'ore');
+    for (const [i, type] of TYPE_IDS.entries()) { const f = retype(g, p.fleets[i], type); place(f, ore.x + 60, ore.y); f.cargo = 0; ore.amt = 1e6; g.eco.startMine(f, ore.id); for (let k = 0; k < 20000 && f.state === 'mine'; k++) g.eco.mine(f, 0.1);
+      check(`a full fleet of ${TYPES[type].name} carries ${ECO.hold[type] * RULES.cap}`, near(f.cargo, ECO.hold[type] * RULES.cap, 1e-6), f.cargo); } }
+  { const hit = TYPE_IDS.map((type) => { const g = createGame({ seed: 3, teamSize: 2, mode: 'chill' }); g.seat(0, 'Phex'); const m = g.monsters.find((x) => x.alive), f = plain(retype(g, g.P(0).fleets[0], type)); m.kind = 'kraken'; m.hp = 1e6; Object.assign(f, { state: 'monster', mon: m.id, x: m.x + 60, y: m.y }); g.step(0.05); return (1e6 - m.hp) / TYPES[type].atk / (type === 'lance' ? RULES.monsterWeak : 1); });
+    check('…and hits a monster as hard as before, whatever it flies', hit[0] > 0 && near(hit[0], hit[2], 1e-3) && near(hit[0] * 0.65, hit[1], 1e-3), hit.map((n) => n.toFixed(4)).join()); }
+  check('two Darts, a Lance or half a Ward: one point for your ship\'s level', [[2, 1], [1, 1], [1, 2]].map(([ships, worth]) => xpOf({ type: 'kill', pid: 0, ships, worth })[0][1]).join() === '1,1,2');
+  check('ships on their way home keep their halves on a jump', cleanCarry({ comeback: [[0.5, 60], [2.5, 60], [0.2, 60]] }).comeback.map((c) => c[0]).join() === '0.5,2.5');
+} catch (e) { check(`no exception (${e.message})`, false, e.stack); }
+done();
+</script>

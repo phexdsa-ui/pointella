@@ -11,7 +11,7 @@
 //   mixed(n, mix)              n fleets in those shares: { dart, lance, ward }
 //   HP, HP_MAX, HP_FIRST       how many times the game's hit points a ship can have here: the slider's fixed points, its end, and what it starts with
 //   MATHS                      by which rules it is fought: 'today' the game's own, 'pools' the test for large battles (pools.js)
-//   CREWS                      how many ships a fleet has, by its type: 'even' 20 of each as in the game, 'size' many Darts and few Wards
+//   CREWS                      how many ships a fleet has, by its type: 'size' as in the game (RULES.size: 40 Darts, 20 Lances, 10 Wards), 'even' 20 of each
 //   shipsOf(side, crew)        all its ships
 //   createBattle(sides, seed, hp, maths, crew, late) { g, step(dt), key, sides, fleets: [side 0's, ...], left(i), of(i), tally(i) }   g: the game, already fighting;
 //                              key: that fight (fights.js); left(i) of of(i): side i's ships that were not lost; tally(i): { survivors, retreated, lost },
@@ -43,8 +43,8 @@ export const MATHS = Object.freeze(['today', 'pools']);
 // Phex, 2026-12-27: "some ratio between [Wards], lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically
 // less, basically setting the numbers of the darts higher and reducing the hit points based on it". So many ships stand for one of the
 // game's: 40 Darts, 20 Lances, 10 Wards, and each is that much weaker or stronger. A full fleet is worth what it was
-export const CREWS = Object.freeze({ even: N(1, 1, 1), size: N(2, 1, 0.5) });
-export const shipsOf = (side, crew = 'even') => TYPE_IDS.reduce((a, t) => a + side.n[t] * RULES.cap * CREWS[crew][t], 0);
+export const CREWS = Object.freeze({ even: N(1, 1, 1), size: RULES.size });
+export const shipsOf = (side, crew = 'size') => TYPE_IDS.reduce((a, t) => a + side.n[t] * RULES.cap * CREWS[crew][t], 0);
 export const FLAG_CHOICES = Object.freeze(['mix', ...FLAG_IDS]);
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const count = (side) => TYPE_IDS.reduce((a, t) => a + side.n[t], 0);
@@ -65,7 +65,7 @@ export function apart(sides) {
   return out;
 }
 
-export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'even', lateSet = {}) {
+export function createBattle(sides, seed = 1, hp = 1, maths = 'today', crew = 'size', lateSet = {}) {
   // a fleet shoots at the biggest one, and among equals at the first in the game's list: with three sides everybody would start on the
   // same one and the last in the list would always win. So who comes first is drawn anew for each fight
   const roll = seeded(seed), people = sides.flatMap((s, i) => Array(Math.ceil(count(s) / PER)).fill(i)), had = sides.map(() => 0);

@@ -577,7 +577,8 @@ export function createView(canvas, g, opts = {}) {
       const jammed = g.T < f.jamUntil;
       const fx = f.battle || f.state === 'monster' ? effectNow(f, g.T) : effectAt(f.type, T + f.idx * 0.7);
       const fight = !!f.battle;
-      const n = Math.min(f.ships, RULES.cap);
+      // 40 small Darts, 10 big Wards (RULES.size): a ship is drawn that much smaller or bigger, as in the 3D fight, and the Darts stand closer
+      const n = Math.min(f.ships, g.capOf(f.type)), big = g.size[f.type] ** -0.6, near2 = Math.min(1, big), ahead = near2 < 1 ? 9 : 0, form = (i) => { const [x, y] = formation(f.type, i, n); return [x * near2 + ahead, y * near2]; };
       const docked = f.state === 'home' && !f.battle;
       const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
       const cos = FX * f.hx, sin = f.hy;
@@ -601,7 +602,7 @@ export function createView(canvas, g, opts = {}) {
       // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
       const fdeco = ss >= 3 && !docked ? view.decoOf?.(f.owner)?.fleet : null;
       if (fdeco && (fdeco.trail || fdeco.glow)) for (let i = 0; i < n; i++) {
-        const [lx, ly] = formation(f.type, i, n), x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
+        const [lx, ly] = form(i), x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
         if (fdeco.glow) drawGlow(ctx, x, y, ss, head, fdeco.glow);
         if (fdeco.trail && f.state === 'move') drawTrail(ctx, x, y, ss, head, T, fdeco.trail, i);
       }
@@ -609,25 +610,25 @@ export function createView(canvas, g, opts = {}) {
       ctx.beginPath();
       const near3 = ss >= 4 && !docked && fleetShipOf(col, f.type, look3) >= 0 ? [] : null;   // in 3D once there is room
       for (let i = 0; i < n; i++) {
-        let [lx, ly] = formation(f.type, i, n);
+        let [lx, ly] = form(i);
         let hd = head;
         if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; hd += Math.sin(T * 9 + i) * 0.5; }
         if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; hd = head + Math.atan2(ly, lx) + Math.PI / 2; }
         const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
-        if (near3) { drawShipHD(ctx, x, y, ss * 0.65, col, hd, f.type, T, i, 'trail', look3); near3.push(x, y, hd); }
-        else if (ss < 3 || docked) dotPath(x, y, zr);
-        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6, col, hd, f.type, T, i, null, look3);   // close in: the hi-res hull
-        else drawShip(ctx, x, y, ss, col, hd, f.type);
+        if (near3) { drawShipHD(ctx, x, y, ss * 0.65 * big, col, hd, f.type, T, i, 'trail', look3); near3.push(x, y, hd); }
+        else if (ss < 3 || docked) dotPath(x, y, zr * big ** 0.5);
+        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6 * big, col, hd, f.type, T, i, null, look3);   // close in: the hi-res hull
+        else drawShip(ctx, x, y, ss * big, col, hd, f.type);
       }
-      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65, col, near3[i + 2], f.type, T, i / 3, 'hull', look3);
+      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65 * big, col, near3[i + 2], f.type, T, i / 3, 'hull', look3);
       else ctx.fill();
       // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
       if (f.flag && (!docked || P.z > 0.25)) {
         const model = !docked && flagshipOf(col, f.flag, look3) >= 0;
         // in 3D it is drawn bigger than its fleet's ships, so it shows at normal zoom, and keeps clear of them
         const fs = model ? Math.max(ss * 1.5, Math.min(7.5, P.z * 25)) : docked ? Math.min(ss, 3.9) : ss;   // docked: a bright dot
-        let [fl, fy] = FLAG_AT[f.type];
-        if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -20 : -14) - fs * 1.8 / (sc * 1.4));
+        let [fl, fy] = FLAG_AT[f.type]; if (f.type === 'dart') fl = -28;   // behind the last row of 40
+        if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -21 : -14) - fs * 1.8 / (sc * 1.4));
         const bow = model ? bowOf(f, head) : null, fx0 = sx + (fl * cos - fy * sin) * sc * 1.4, fy0 = sy + (fl * sin + fy * cos) * sc * 1.4;
         drawFlagship(ctx, fx0, fy0, fs, col, bow ? bow.a : head, f.flag, T, { fleet: look3, map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
         const crown = !docked && ss >= 4 ? view.decoOf?.(f.owner)?.flagship?.crown : null;
@@ -652,7 +653,7 @@ export function createView(canvas, g, opts = {}) {
       if (f.type === 'dart' && fx.on && (fight || f.state === 'move')) {
         ctx.fillStyle = alpha(col, 0.35);
         ctx.beginPath();
-        for (let i = 0; i < n; i += 2) { const [lx, ly] = formation('dart', i, n); const x = sx + ((lx - 16) * cos - ly * sin) * sc * 1.4, y = sy + ((lx - 16) * sin + ly * cos) * sc * 1.4; dotPath(x, y, zr * 0.6); }
+        for (let i = 0; i < n; i += 2) { const [lx, ly] = form(i); const x = sx + ((lx - 16) * cos - ly * sin) * sc * 1.4, y = sy + ((lx - 16) * sin + ly * cos) * sc * 1.4; dotPath(x, y, zr * 0.6); }
         ctx.fill();
       }
       if (f.type === 'lance') {

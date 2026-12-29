@@ -8,7 +8,7 @@
 //     war.prize               { holder, by, t } in a prize system, else null: holder the team that holds it (-1 none),
 //                             by the team taking it, t how long it has been alone there
 //     war.log                 [{ T, kind: 'down' | 'prize', team, by }]: for the server (war score, sending home)
-//     war.lost(p, n)          n of p's ships lost to another team: back home later in a battle zone, gone in the core
+//     war.lost(p, n)          n of p's ships (as places in the reserve, RULES.size: a Dart is half of one) lost to another team: back home later in a battle zone, gone in the core
 //     war.down(p, byTeam)     p's mothership beaten by another team
 //     war.step(dt)            prize taking, ships coming back
 //     war.save() / war.load(s)

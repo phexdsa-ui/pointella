@@ -205,7 +205,7 @@ try {
     // level 3: mends your fleets, ships to the team
     const g4 = rift(3, 10), D = col(g4, 0, 0)[0], me4 = g4.players[0], f4 = me4.fleets[0];
     Object.assign(S(g4, D), { own: 0, grow: RIFT.levels[2] + 1 });
-    f4.ships = 10; park(g4, f4, ...Object.values(ringPos(D)));
+    f4.type = 'lance'; f4.ships = 10; park(g4, f4, ...Object.values(ringPos(D)));
     const res = g4.players.filter((p) => p.team === 0).reduce((s, p) => s + p.reserve, 0);
     run(g4, 12.1);
     const res2 = g4.players.filter((p) => p.team === 0).reduce((s, p) => s + p.reserve, 0);
