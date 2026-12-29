@@ -108,7 +108,7 @@ export const GAME_APPS = {
     about: 'Write what two people say, pick who they are, their moods and the ships behind them, and play it.', first: 'People and ships download once, when a scene first has them, then it works offline.',
     files: ['src/builds/models/vault/vault-light.glb', 'src/builds/models/vault/vault-low.glb', ...['solar', 'drill', 'station', 'turret', 'reactor', 'shipyard', 'dock', 'portal', 'grid', 'network'].map((id) => `src/builds/models/${id}/${id}-low.glb`), 'src/chars/gear/portraits/*.jpg', 'src/chars/voices/*/mouth.json', 'src/chars/voices/*/*.ogg', ...textured.flatMap(person), ...Object.keys(SHIPS).flatMap((id) => [...hull(id), ...light(id).filter((f) => existsSync(join(TOP, f)))]), // two ships have no light picture: the page draws a sign for them
       ...Object.keys(RIGGED).filter((id) => !RIGGED[id].texture).flatMap((id) => [RIGGED[id].shape, RIGGED[id].rigged, 'views/face.json', ...['front', 'left', 'back', 'right'].map((v) => `views/${v}.jpg`)].map((f) => `src/chars/cast/models/${id}/${f}`))], // Jade, in dots
-    bundles: [PEOPLE_EACH, { id: 'ships', title: '', each: true, files: ['src/ships/models/*/*.glb', 'src/builds/models/vault/*.glb', 'src/builds/models/*/*-low.glb'] }, { id: 'pictures', title: '', files: ['src/ships/game/*'] }],
+    bundles: [PEOPLE_EACH, { id: 'ships', title: '', each: true, files: ['src/ships/models/*/*.glb', 'src/builds/models/vault/*.glb'] }, { id: 'plans', title: '', files: ['src/builds/models/*/*-low.glb'] }, { id: 'pictures', title: '', files: ['src/ships/game/*'] }],
     stay: ['src/chars/voices/*/*.ogg'],
   },
   face: {
