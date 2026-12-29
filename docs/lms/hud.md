@@ -16,7 +16,7 @@ part with its own files and its own test.
 | System card | `.gal-board` (`galaxy-view.js`): the picked system on the galaxy map; the map itself keeps clear of every part ([galaxy.md](galaxy.md), "The tactical map") |
 | Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. |
 | 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
-| Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `ui.js`), Last ask beside it, upright under its left end ([rift-breach.md](rift-breach.md)) |
+| Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `minimap.js`), Last ask beside it, upright under its left end ([rift-breach.md](rift-breach.md)) |
 | Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, what you do, the fleets' orders, the places and the corner, the counters through `gauges.js`) |
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |

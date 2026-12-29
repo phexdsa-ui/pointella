@@ -193,7 +193,7 @@ is not quoted is a **choice**.
   impossible. (a) it claims all the time too close to rocks. (b) it needs a
   preview when hold. (c) it needs an autoarrange teleport when just pressing
   at the center or when clicking from zoomed out view". As built
-  (`g.tpSpot` in `rules.js`, `teleportAt` in `ui.js`, `drawTpPreview` in
+  (`g.tpSpot` in `rules.js`, `teleportAt` in `aim.js`, `drawTpPreview` in
   `view.js`): a tap goes to the spot itself when it is free, else to the
   free spot **nearest to the tap in the same anchor ring** (or HQ section),
   so rocks, a bonus ring or a teammate there no longer refuse it; a tap on

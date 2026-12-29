@@ -21,6 +21,7 @@
 //   gauges.layout                     { lines, scale } after the last fit
 import { dotIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
+import { short } from '../../ui/text.js';
 
 const B = BRAND.color;
 export const GAUGE_COLOUR = Object.freeze({ ships: B['dot-soft'], treasure: B['mood-amber'], ore: B['mood-amber'], ice: B['mood-sky'], gas: B['mood-lilac'], energy: B['mood-coral'], crystal: B['mood-mint'], antimatter: B['mood-rose'] });
@@ -30,7 +31,6 @@ const KEYS = ['ships', 'treasure', 'ore', 'ice', 'gas', 'energy', 'crystal', 'an
 const RARE = new Set(['crystal', 'antimatter']);
 const ID = { ships: 'reserve', treasure: 'found' };
 const DOTS = 20, TAU = Math.PI * 2;
-const fmt = (n) => { n = Math.floor(n); return n >= 100000 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); };
 
 export function createGauges(box) {
   const inner = document.createElement('div'); inner.className = 'gin'; box.append(inner);
@@ -64,7 +64,7 @@ export function createGauges(box) {
   function set(k, me, team, fill) {
     const it = items[k]; if (!it) return;
     if (RARE.has(k)) { const none = !(me > 0) && !(team > 0); if (it.el.hidden !== none) it.el.hidden = none; if (none) return; }
-    const a = fmt(me), b = team == null ? '' : fmt(team);
+    const a = short(me, { from: 10000 }), b = team == null ? '' : short(team, { from: 10000 });
     if (it.b.textContent !== a) it.b.textContent = a;
     if (it.small.textContent !== b) it.small.textContent = b;
     it.el.title = `${NAME[k]}: ${Math.floor(me)}${team == null ? '' : `, your team's ${Math.floor(team)}`}`;

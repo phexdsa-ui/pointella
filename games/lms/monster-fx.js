@@ -13,11 +13,11 @@ import { FX } from './fx-gl.js';
 import { TILT } from './ship-art.js';
 import { drawBeast } from './looks.js';
 import { BEASTS, FEET, UP, headUp, tapAt } from '../../src/beasts/beasts.js';
+import { H } from '../../src/core/paint2d.js';
 
 const ease = (f) => f * f * (3 - 2 * f), part = (f, a, b) => Math.max(0, Math.min(1, (f - a) / (b - a))), lerp = (a, b, f) => a + (b - a) * f;
 export const FX_SIZE = Object.freeze({ kraken: 2.5, maw: 1.35 * 1.3, wyrm: 2.9 * 0.75, hive: 2, spider: 2.6, watcher: 2.1 });
 const PINK = [255, 92, 196], EMBER = [255, 122, 74], GOLD = [255, 176, 60], GROWTH = [255, 104, 26], MINT = [92, 255, 196], RED = [255, 66, 82], LILAC = [176, 128, 255], ICE = [120, 214, 255];
-const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 const WYRM_JAWS = [0.64, -0.06, 0.36], MAW_JAWS = [0.3, 0.5, 0];   // on their models
 // a point of a model (nose +x, up +y, right-hand side +z, half its length 1) on the screen, from its middle, in half lengths:

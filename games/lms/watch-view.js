@@ -8,15 +8,12 @@
 //   wv.frame(dt)   every frame while on;  wv.stop();  wv.isOn;  wv.place(box): the bar's room
 import { createView } from './view.js';
 import { dotIcons } from '../../ui/icons.js';
+import { createWindow } from '../../ui/window.js';
 
 export function createWatchView({ before, onClose = () => {}, gl = () => true, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'watch'; el.hidden = true;
-  el.innerHTML = `<canvas class="wv-gl"></canvas><canvas class="wv-map" title="Drag to look around"></canvas>
-  <div class="wv-bar pt-panel"><i class="ti" data-ic="watch"></i><b class="wv-name"></b><span class="wv-live"><i class="ti" data-ic="online"></i></span><button class="pt-key wv-close" data-ic="close" title="Back to your system" aria-label="Back to your system"></button></div>`;
-  before.parentNode.insertBefore(el, before);
-  dotIcons(el);
-  const $ = (s) => el.querySelector(s), canvas = $('.wv-map');
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
+  const { el, $ } = createWindow({ id: 'watch', before, doc, html: `<canvas class="wv-gl"></canvas><canvas class="wv-map" title="Drag to look around"></canvas>
+  <div class="wv-bar pt-panel"><i class="ti" data-ic="watch"></i><b class="wv-name"></b><span class="wv-live"><i class="ti" data-ic="online"></i></span><button class="pt-key wv-close" data-ic="close" title="Back to your system" aria-label="Back to your system"></button></div>` });
+  const canvas = $('.wv-map');
   let view = null, w = null, drag = null, me = 0;
   $('.wv-close').addEventListener('click', () => onClose());
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture?.(e.pointerId); });

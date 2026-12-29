@@ -15,14 +15,15 @@ import { dotIcons } from '../../ui/icons.js';
 import { nameOf, portraitOf } from './commander.js';
 import { SCHEMES } from '../../src/chars/gear/gear.js';
 import { RES_COLOUR } from './eco-view.js';
+import { wait } from '../../ui/text.js';
+import { createWindow } from '../../ui/window.js';
 
 const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
 const ROLE_WORD = { founder: 'Founder', steward: 'Steward', member: 'Member' };
 const days = (ms) => Math.ceil(ms / 86400000);
 
 export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'wings'; el.hidden = true;
-  el.innerHTML = `<div class="wg-in pt-panel">
+  const win = createWindow({ id: 'wings', before, doc, say: '.wg-why', tabs: '.wg-tabs', row: 'wg-row', html: `<div class="wg-in pt-panel">
   <div class="wg-top"><span class="wg-crest"></span><b class="wg-name"></b><span class="wg-lv"></span><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs wg-tabs" role="tablist">
     <button class="pt-tab" role="tab" data-tab="mine" data-ic="wing" title="Your Wing"><b></b></button>
@@ -43,33 +44,25 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     <p class="wg-why" aria-live="polite"></p>
     <div class="wg-keys"><button class="pt-key main wg-save" data-ic="ok" title="Found the Wing" aria-label="Found the Wing"></button></div>
   </div>
-</div>`;
-  before.parentNode.insertBefore(el, before);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  dotIcons(el);
+</div>` });
+  const { el, $, row, key, text, icon, say } = win;
   let open = false, tab = 'team', state = { mine: null, list: [], applied: [] }, draft = null, armed = null;
 
   // a member's commander, small (docs/gear.md): a tap shows them large
   const face = (x) => { const b = doc.createElement('button'), im = doc.createElement('img'); b.type = 'button'; b.className = 'wg-cmd'; b.title = `${x.name}'s commander: ${nameOf(x.cmd.who)}`; b.setAttribute('aria-label', b.title);
     b.style.setProperty('--c', SCHEMES[x.cmd.scheme]?.dot ?? 'var(--rim)'); im.alt = ''; im.src = portraitOf(x.cmd.who); b.append(im); b.addEventListener('click', () => onCommander(x)); return b; };
-  const row = (cls) => { const r = doc.createElement('div'); r.className = `wg-row ${cls}`; return r; };
-  const key = (ic, title, fn, kind = '') => { const b = doc.createElement('button'); b.className = `pt-key ${kind}`; b.dataset.ic = ic; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; };
-  const text = (cls, s) => { const n = doc.createElement('span'); n.className = cls; n.textContent = s; return n; };
   const person = (x) => { const b = doc.createElement('button'); b.type = 'button'; b.className = 'nm who'; b.title = `${x.name}: friend, block, report`; b.textContent = x.name; b.addEventListener('click', () => onWho(x)); return b; };
-  const icon = (ic) => { const i = doc.createElement('i'); i.className = 'ti'; i.dataset.ic = ic; return i; };
   // a key that does its thing on the second tap (leave, kick, report)
   const twice = (id, fn, why) => () => { if (armed === id) { armed = null; fn(); } else { armed = id; say(why); fill(); } };
-  const say = (s) => { $('.wg-why').textContent = s; };
 
   function show(t) {
     tab = t;
-    for (const b of el.querySelectorAll('.wg-tabs .pt-tab')) { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    win.mark(t);
     for (const p of ['mine', 'team', 'edit']) $(`.wg-${p}`).hidden = p !== t;
     if (t === 'edit') startDraft();
     fill();
   }
-  for (const b of el.querySelectorAll('.wg-tabs .pt-tab')) b.addEventListener('click', () => show(b.dataset.tab));
+  win.onTab(show);
   $('.wg-close').addEventListener('click', () => api.close());
 
   // ---------- the draft: a Wing to found, or the name, tag and crest of yours ----------
@@ -146,7 +139,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
       const bank = $('.wg-bank'), ore = text('n', `${m.bank ?? 0}`); ore.style.color = RES_COLOUR.ore;
       bank.replaceChildren(icon('ore'), ore);
       if (onGive) bank.append(key('ore', 'Give 100 ore of yours to the Wing bank', () => onGive(100), 'wg-give'));
-      if (m.building) { const left = Math.max(0, m.building.at - Date.now()), h = Math.floor(left / 3600e3), mm = Math.ceil(left % 3600e3 / 60e3); bank.append(icon('build'), text('n', h ? `${h}h ${mm}m` : `${mm}m`)); }
+      if (m.building) { bank.append(icon('build'), text('n', wait((m.building.at - Date.now()) / 1000, { tight: true, seconds: false }))); }
       bank.title = `Wing bank: ${m.bank ?? 0} ore${m.building ? ', the hall is being built' : ''}`;
       dotIcons(bank);
       const apps = $('.wg-apps'); apps.replaceChildren(...(m.apps ?? []).map((a) => {

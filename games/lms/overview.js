@@ -10,8 +10,8 @@ import { fleetState } from './fleet-state.js';
 import { STRUCT, BUILD } from './build.js';
 import { MISSION_NAMES } from './mercs.js';
 import { ti, dotIcons } from '../../ui/icons.js';
+import { countdown } from '../../ui/text.js';
 
-export const mmss = (s) => { const n = Math.max(0, Math.ceil(s)), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, two = (x) => String(x).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(n % 60)}` : `${m}:${two(n % 60)}`; };
 
 export function overviewRows(g, me, { asks = [] } = {}) {
   const p = g.P(me), out = [], add = (title, icon, rows) => { if (rows.length) out.push({ title, icon, rows }); };
@@ -57,7 +57,7 @@ export function createOverview({ tab, panel, veil, rows, act }) {
     }
     el.act = r.act;
     const put = (sel, t) => { const q = el.querySelector(sel); if (q.textContent !== t) q.textContent = t; };
-    put('.nm', r.text); put('small', r.left == null ? '' : mmss(r.left)); put('button', r.key ?? ''); el.lastChild.hidden = !r.key;
+    put('.nm', r.text); put('small', r.left == null ? '' : countdown(r.left)); put('button', r.key ?? ''); el.lastChild.hidden = !r.key;
     const top = Math.max(first.get(r.id) ?? 0, r.left ?? 0); first.set(r.id, top);
     const bar = el.querySelector('.bar'); bar.hidden = r.left == null; bar.firstChild.style.width = `${top ? Math.round((1 - r.left / top) * 100) : 0}%`;
     return el;
