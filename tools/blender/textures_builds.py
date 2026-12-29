@@ -12,3 +12,6 @@ save('rock',r);save('rock-n',normal(mid*3+fine*.8+rid*3,.8/q));orm('rock-r',np.c
 u,v=x*2-1,y*2-1;d=np.hypot(u,v);a=np.arctan2(v,u);w=lambda n,t,p=0:.5+.5*np.sin(n*a+t*np.log(d+.06)*n+p)
 s1,s2,s3=w(3,2.1)**3,w(5,2.4,1.2)**5,w(9,2.6,.4)**4;e=np.stack([.20+.42*s1+.25*s2+.18*s3,.10+.28*s1+.75*s2*.7+.18*s3,.45+.40*s1+.55*s2+.2*s3],-1)*(.55+.6*np.clip(1-d,0,1))[...,None]+np.array([.95,.9,1.])*np.exp(-(d/.16)**2)[...,None]*.9
 Image.fromarray((np.clip(e*(1+mid[...,None]*.04),0,1)*255).astype(np.uint8)).resize((1024,1024)).save(O+'/swirl-e.png')
+t=np.asarray(Image.open(O+'/tech-e.png').convert('RGB')).astype(np.float32)/255;l=t.max(-1);Image.fromarray((np.clip(np.stack([l*.12+(l>.9)*.15,l*.85,l*.72],-1),0,1)*255).astype(np.uint8)).save(O+'/techt-e.png')   # the Terran ships' works, lit teal
+import shutil
+for k in ('','-n','-r'): shutil.copy(O+f'/tech{k}.png',O+f'/techt{k}.png')
