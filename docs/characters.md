@@ -383,6 +383,10 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
   47 177 pixels before, about 7 000 after (with the slimmer coat). Left: hip hop, a few kicks and falls.
   How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
+- **Her ponytail stays behind her** (Phex: "her ponytail jumps in the front at many moves and passes through her head or shoulders"). Only her neck and back
+  stopped it. Now `ROUND_HEAD` in `worn.js` has round bars for skull, collar and shoulders, and `behind` in `swing.js` is two walls that turn with her head and
+  her chest: hair never gets before them. Wind from behind is cut for it, it bends less sharply, and when she is turned round between two pictures it hangs anew
+  (it wound itself round her head in the run backwards). Over 97 moves it hung before her in about 40 % of the pictures, now in about 3 %.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
 **Clothes in layers: Ivan's skirt and cape** (key **Skirt and cape**, `?who=warrior&coat=1`; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
@@ -409,7 +413,7 @@ What went wrong, and what mends it:
 #### The green test
 
 Phex: "model rendered without any lightning or shadows in one bright color. run with the clothes through the test animations". The body in flat green, what is
-worn in flat violet, its inside dark blue: green inside the violet is the body coming through, or a hole. The key **Green test** is on the Characters page and in
+worn in flat violet, its inside dark blue, loose hair in flat orange (Phex: "maybe hairs should have another distinguishable color"): green inside the violet is the body coming through, or a hole. The key **Green test** is on the Characters page and in
 the [Character designer](designer.md) under Check; it plays every move, one after the other, and a tap on a move (in the designer: Play) stays there.
 `src/chars/green.js` draws it; `tests/bleed.js` counts the pixels, and `tests/test-green.html` fails when they get many.
 

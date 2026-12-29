@@ -9,6 +9,8 @@
 //       stiff   0 a silk scarf ... 1 a board: how much it goes back to its own shape
 //       drag    how much air it catches; thick: how far it stays off the body
 //       over    the name of a part this one hangs outside of (a cape over a skirt), and gap: how far off it
+//       behind  [{ on: 'Head', z }, { on: 'Spine02', z }]: never in front of her. Two walls, each turning with its bone, z behind (-) or before it
+//               at rest: the upper points stay behind the first, the lower ones behind the second, those between behind a mean of both
 //   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for }]: what it (or only the part `for`) can't go through
 //     .step(dt, { wind })     after the pose, before the skin moves. wind: the air that goes by, world units a second [x, y, z]
 //     .rest()                 hangs as at rest from here on (another move of another place, a jump in time)
@@ -67,7 +69,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   }
   const link = (a, b, soft) => { if (a.w + b.w) links.push({ a, b, long: a.aim1.distanceTo(b.aim1), soft }); };
   for (const { p, at } of all) at.forEach((row, r) => {
-    row.forEach((x, i) => { if (i) { link(row[i - 1], x, 1); x.top = row[i - 1].top + row[i - 1].aim1.distanceTo(x.aim1); } if (i > 1) link(row[i - 2], x, 0.25); });
+    row.forEach((x, i) => { if (i) { link(row[i - 1], x, 1); x.top = row[i - 1].top + row[i - 1].aim1.distanceTo(x.aim1); } if (i > 1) link(row[i - 2], x, p.behind ? 0.6 : 0.25); if (i > 2 && p.behind) link(row[i - 3], x, 0.3); }); // a ponytail bends, it doesn't curl up
     const next = at[r + 1] ?? (p.ring === 'closed' ? at[0] : null); if (!p.ring || !next) return;
     row.forEach((x, i) => { if (!next[i]) return; link(x, next[i], 0.7); if (i) { link(row[i - 1], next[i], 0.3); link(x, next[i - 1], 0.3); } }); // across, and slanted against shearing
   });
@@ -85,10 +87,21 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     for (const { p, gap, mine, under } of overs) { for (const u of under) { u.side.copy(u.off).transformDirection(u.L.on.matrixWorld); if (u.tied) u.now.copy(u.tied).applyMatrix4(u.L.on.matrixWorld); }
       for (const x of mine) { let best = null, near = 1; for (const u of under) { const d = u.now.distanceToSquared(x.now); if (d < near) { near = d; best = u; } } if (!best) continue; const deep = gap + p.thick - va.copy(x.now).sub(best.now).dot(best.side); if (deep > 0) { x.now.addScaledVector(best.side, Math.min(deep, 0.25)); x.was.addScaledVector(best.side, Math.min(deep, 0.25) * 0.8); } } }
   }
+  // walls a part stays behind (`behind`): where each stands and which way is ahead, before and after this frame
+  const V = () => new THREE.Vector3(), walls = all.filter(({ p }) => p.behind).map(({ p, at }) => ({ p, points: at.flatMap((row) => row.map((x) => ({ x, k: Math.max(0, Math.min(1, (x.i / (row.length - 1) - 0.3) / 0.35)) })).slice(1)),
+    planes: p.behind.map(({ on, z }) => { const b = by[on], inv = b.matrixWorld.clone().invert(), at = V().setFromMatrixPosition(b.matrixWorld); at.z += z; return { b, at: at.applyMatrix4(inv), n: V().set(0, 0, 1).transformDirection(inv), o0: V(), o1: V(), n0: V(), n1: V(), O: V(), N: V() }; }) }));
+  const calm = [0, 0, 0];
+  const standWalls = () => { for (const w of walls) for (const q of w.planes) { q.o1.copy(q.at).applyMatrix4(q.b.matrixWorld); q.n1.copy(q.n).transformDirection(q.b.matrixWorld); } };
+  function behind() {
+    for (const { points, planes: [a, b] } of walls) for (const { x, k } of points) {
+      ve.lerpVectors(a.N, b.N, k); const l = ve.length(); if (l < 0.2) continue; ve.divideScalar(l); vf.lerpVectors(a.O, b.O, k);
+      const over = vf.sub(x.now).dot(ve); if (over < 0) { x.now.addScaledVector(ve, over); x.was.addScaledVector(ve, over * 0.8); } // it lies against the wall, it doesn't bounce
+    }
+  }
   const threads = links.filter((l) => l.a.p.ring && l.soft > 0.5);
   let left = 0, fresh = true;
 
-  function rest() { spots(); limbs(); for (const x of P) { x.now.copy(x.aim1); x.was.copy(x.aim1); x.aim0.copy(x.aim1); } for (const c of solid) { c.a0.copy(c.ha).applyMatrix4(hip.matrixWorld); c.b0.copy(c.hb).applyMatrix4(hip.matrixWorld); } fresh = false; left = 0; }
+  function rest() { spots(); limbs(); standWalls(); for (const w of walls) for (const q of w.planes) { q.o0.copy(q.o1); q.n0.copy(q.n1); } for (const x of P) { x.now.copy(x.aim1); x.was.copy(x.aim1); x.aim0.copy(x.aim1); } for (const c of solid) { c.a0.copy(c.ha).applyMatrix4(hip.matrixWorld); c.b0.copy(c.hb).applyMatrix4(hip.matrixWorld); } fresh = false; left = 0; }
 
   // out of a limb: a capsule that may be thicker at one end. A coat knows its outer side (out): cloth that a fast leg has gone through is
   // brought back round on that side, or the leg would stay stuck through it. True: moved, by vc
@@ -124,7 +137,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     solid.push(c); return c;
   }
   const settle = (wind) => { rest(); for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind); };
-  const done = () => { for (const x of P) x.aim0.copy(x.aim1); for (const c of solid) { c.a0.copy(c.a1); c.b0.copy(c.b1); } };
+  const done = () => { for (const x of P) x.aim0.copy(x.aim1); for (const c of solid) { c.a0.copy(c.a1); c.b0.copy(c.b1); } for (const w of walls) for (const q of w.planes) { q.o0.copy(q.o1); q.n0.copy(q.n1); } };
 
   // a coat's top row hangs on the hip, but a thigh that comes up in a crouch is thicker than the coat is wide there: the row gives way to it,
   // by as much more as it would have to than at rest, evened out with its neighbours
@@ -136,20 +149,21 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
 
   function tick(s, wind) {
     for (const c of solid) { c.A.lerpVectors(c.a0, c.a1, s); c.B.lerpVectors(c.b0, c.b1, s); }
+    for (const w of walls) for (const q of w.planes) { q.O.lerpVectors(q.o0, q.o1, s); q.N.lerpVectors(q.n0, q.n1, s); }
     for (const row of tops) for (const x of row) x.aim.lerpVectors(x.aim0, x.aim1, s);
-    giveWay();
+    giveWay(); if (walls.length) { const n = walls[0].planes[1].N, k = Math.max(0, ve.fromArray(wind).dot(n)) * 0.8; calm[0] = wind[0] - n.x * k; calm[1] = wind[1] - n.y * k; calm[2] = wind[2] - n.z * k; } // running backwards, her head is in the way of the wind
     for (const x of P) {
       x.aim.lerpVectors(x.aim0, x.aim1, s); if (!x.w) { x.was.copy(x.now); x.now.copy(x.aim).add(x.give).add(x.by); continue; }
       const pulled = x.by.lengthSq() > 0; if (pulled) x.aim.add(x.by);
       va.copy(x.now).sub(x.was); x.was.copy(x.now); // how far it went in the last step
-      const air = 1 - Math.exp(-x.p.drag * 3 * TICK); va.x += (wind[0] * TICK - va.x) * air; va.y += (wind[1] * TICK - va.y) * air; va.z += (wind[2] * TICK - va.z) * air;
+      const air = 1 - Math.exp(-x.p.drag * 3 * TICK); const w = x.p.behind ? calm : wind; va.x += (w[0] * TICK - va.x) * air; va.y += (w[1] * TICK - va.y) * air; va.z += (w[2] * TICK - va.z) * air;
       x.now.add(va); x.now.y -= G * TICK * TICK;
       x.now.lerp(x.aim, x.p.stiff * x.p.stiff * 0.5 / (1 + x.deep * 0.6) + (pulled ? x.soft * x.pull : 0)); // back to its own shape, less so further down
     }
     grabs(s);
     for (let n = 0; n < ROUNDS; n++) {
       for (const { a, b, long, soft } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6, k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
-      if (n % 2 === 0) for (const t of threads) pushThread(t); for (const x of P) if (x.w) push(x); held();
+      if (n % 2 === 0) for (const t of threads) pushThread(t); behind(); for (const x of P) if (x.w) push(x); held();
     }
     if (overs.length) outside();
     for (const x of P) if (x.w) { const top = x.L.top ??= P.find((y) => y.L === x.L && !y.i); va.copy(x.now).sub(top.now); const d = va.length(); if (d > x.top * 1.02) x.now.copy(top.now).addScaledVector(va, x.top * 1.02 / d); } held(); // never longer than it is
@@ -180,7 +194,8 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     step(dt, { wind = [0, 0, 0] } = {}) {
       for (const p of parts) for (const L of p.lines) L.inv = (L.inv ?? new THREE.Matrix4()).copy(L.on.matrixWorld).invert();
       sweeps(); reach(); if (fresh) settle(wind); else {
-        spots(); limbs(); if (P.some((x) => !x.w && x.aim1.distanceTo(x.aim0) > FAR)) { settle(wind); done(); return pose(); }
+        // a jump, or turned round from one picture to the next (hair would be wound round her head): it hangs anew
+        spots(); limbs(); standWalls(); if (P.some((x) => !x.w && x.aim1.distanceTo(x.aim0) > FAR) || walls.some((w) => w.planes.some((q) => q.n0.dot(q.n1) < 0))) { settle(wind); done(); return pose(); }
         left = Math.min(left + dt, MOST * TICK); const n = Math.floor(left / TICK + 1e-6); left -= n * TICK;
         for (let i = 1; i <= n; i++) tick(i / n, wind);
         if (!n) return pose();
