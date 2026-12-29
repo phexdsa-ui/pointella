@@ -10,9 +10,12 @@ set -euo pipefail
 REF=${1:-origin/live}; HOST=${2:-158.69.0.205}; KEY=${LMS_KEY:-$HOME/.ssh/pointella_lms}
 cd "$(git rev-parse --show-toplevel)"
 if [ -n "${TRANSLATE_KEY:-}" ]; then
-  [[ $TRANSLATE_KEY =~ ^[A-Za-z0-9]{20,200}$ && ${TRANSLATE_REGION:-global} =~ ^[a-z0-9]+$ ]] || { echo "the translator's key or region does not look right"; exit 1; }
-  # through the pipe, so it shows in no process list
-  printf 'TRANSLATE_KEY=%s\nTRANSLATE_REGION=%s\n' "$TRANSLATE_KEY" "${TRANSLATE_REGION:-global}" | ssh -i "$KEY" -o IdentitiesOnly=yes "lms@$HOST" 'umask 077 && cat > translate.new && mv translate.new translate.env'
+  # as people paste them: spaces off, "West Europe" is westeurope
+  TK=$(printf %s "$TRANSLATE_KEY" | tr -d '[:space:]'); TR=$(printf %s "${TRANSLATE_REGION:-global}" | tr -d '[:space:]' | tr 'A-Z' 'a-z')
+  if [[ $TK =~ ^[A-Za-z0-9]{20,200}$ && $TR =~ ^[a-z0-9]+$ ]]; then
+    # through the pipe, so it shows in no process list
+    printf 'TRANSLATE_KEY=%s\nTRANSLATE_REGION=%s\n' "$TK" "$TR" | ssh -i "$KEY" -o IdentitiesOnly=yes "lms@$HOST" 'umask 077 && cat > translate.new && mv translate.new translate.env'
+  else echo "the translator's key or region does not look right: the server keeps the one it has"; fi
 fi
 echo "deploying $(git rev-parse --short "$REF") to $HOST"
 git archive "$REF" server games ui src test-errors.js version.js | ssh -i "$KEY" -o IdentitiesOnly=yes "lms@$HOST" '

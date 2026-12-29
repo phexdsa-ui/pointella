@@ -1,0 +1,36 @@
+# Does Microsoft take the chat translator's key (docs/lms/translate.md)? By hand after a new key, and when its code changes.
+# The key is in the repo's secrets; a pull request from outside gets none.
+name: Translator key
+
+on:
+  push:
+    paths: ['server/lms/translate.js', 'server/translate-check.mjs', '.github/workflows/translate-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 origin "$SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
+          git checkout -q FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Two lines, translated
+        env:
+          TRANSLATE_KEY: ${{ secrets.TRANSLATE_KEY }}
+          TRANSLATE_REGION: ${{ secrets.TRANSLATE_REGION }}
+        run: node server/translate-check.mjs

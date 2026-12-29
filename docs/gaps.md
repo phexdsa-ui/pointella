@@ -7,8 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
-- Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): waits for Phex's Microsoft key (`TRANSLATE_KEY`, `TRANSLATE_REGION`), never tried with the
-  real service. Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
+- Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server gets it with the next release.
+  Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
 - Last Man Standing's chat panel ([lms/hud.md](lms/hud.md#the-chat)): not tried on a phone: does it end right at the keyboard, upright and on its side.
 - Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.
