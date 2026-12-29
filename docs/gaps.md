@@ -7,6 +7,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The name check ([names.md](names.md)) knows the names on GitHub only once Phex has added them as the repo secret `NAME_CHECK`, in all four repos; until then it checks authors and
+  home folders there. In Phex's account the five skills should only point to `.claude/skills/`: Phex saves that from a card.
+- The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
 - Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
 - The game's languages ([lms/languages.md](lms/languages.md)): confirm the choices marked there (the phone's language first, where the key stands). The translations were written by
   Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
@@ -258,6 +261,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Still English in every language: the update bubble's error texts, which come from the app's own code, and the pages the game opens in a frame (interior designer, battle
   simulator, Brawl, the opening film). `WebAssets.mime` has no line for `.woff2`; browsers load the fonts all the same.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
+- The studio ([studio.md](studio.md)): seven tools still have to move in; no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
+- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`, `tools/names.mjs` (in all four repos),
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
 - The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.

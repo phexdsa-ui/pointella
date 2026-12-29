@@ -453,6 +453,7 @@ our MIT licence ([NOTICE.md](../NOTICE.md)).
 | `more.js`, `more.bin` | the list and the poses (made, never edited; 1.8 MB, fetched when first wanted) |
 | `load-more.js` | `loadMore()`, then `poseAt`, `clip` and `createTrack` know them by their keys, for scenes too; `morePose` shows one over and over |
 | `bake-more.mjs` | makes the two files; `PICK` in it says which ones, in which tab, under which name |
+| `clips.py` | takes the moves out of Rodin's GLBs, as `bake-more.mjs` wants them |
 
 - A move that goes somewhere is shown on the spot when it goes round or would leave the picture.
   One that ends elsewhere (a fall) stays there for a moment and goes back to its beginning.

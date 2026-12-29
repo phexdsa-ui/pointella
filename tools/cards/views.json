@@ -1,0 +1,88 @@
+{
+"gear/amp": {
+"yaw": 3.6
+},
+"gear/jet": {
+"yaw": 3.6
+},
+"gear/barrel": {
+"yaw": 3.6
+},
+"gear/kraken": {
+"yaw": 3.5,
+"pitch": 0.1
+},
+"gear/cell": {
+"yaw": 3.6
+},
+"gear/steel": {
+"yaw": 0.9,
+"pitch": 0.45
+},
+"gear/visor": {
+"yaw": 0.3,
+"pitch": 0.35
+},
+"gear/lastword": {
+"yaw": 1.2
+},
+"gear/torque": {
+"yaw": 0.2
+},
+"gear/sunburst": {
+"yaw": 0.15,
+"pitch": 0.05
+},
+"fleet/dusk-mothership": {
+"pitch": 0.6
+},
+"fleet/dusk-cruiser": {
+"pitch": 0.6
+},
+"fleet/dusk-destroyer": {
+"pitch": 0.6
+},
+"fleet/dusk-dart": {
+"pitch": 0.6
+},
+"fleet/dusk-shift": {
+"pitch": 0.6
+},
+"fleet/dusk-pierce": {
+"pitch": 0.6
+},
+"fleet/dusk-guard": {
+"pitch": 0.6
+},
+"fleet/dusk-burst": {
+"pitch": 0.6
+},
+"fleet/red-cruiser": {
+"pitch": 0.6
+},
+"fleet/red-shift": {
+"pitch": 0.6
+},
+"fleet/light-shift": {
+"pitch": 0.6
+},
+"fleet/light-destroyer": {
+"pitch": 0.6
+},
+"fleet/light-burst": {
+"pitch": 0.6
+},
+"fleet/light-pierce": {
+"pitch": 0.6
+},
+"ship/gravity-dart": {
+"pitch": 0.6
+},
+"ship/alien-dart": {
+"pitch": 0.6
+},
+"beast/maw": {
+"yaw": -0.5,
+"pitch": 0.55
+}
+}
