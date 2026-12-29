@@ -39,6 +39,7 @@ export function createStudio(stage, { map = 1024 } = {}) {
       caster.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); caster.material.shadowSide = THREE.BackSide;
       for (const m of new Set([c.model.material, ...c.model.parent.children.map((o) => o.material)])) if (m?.isMeshStandardMaterial && !m.roughnessMap && m.roughness > ROUGH) m.roughness = ROUGH; // a model without a map of its own is dull all over
       c.model.receiveShadow = true; c.model.parent.traverse((o) => { if (o.isMesh && o !== caster) o.receiveShadow = true; });
+      if (c.face?.uniforms) c.face.uniforms.uClear.value = 1; // soft light on the face: the mesh that throws the shadow is coarser and its mouth stays shut, so on lips and cheek it fell in patches
     },
     follow(c) { c.mesh.skeleton.bones.find((b) => b.name === 'Hip')?.getWorldPosition(at); sun.target.position.copy(at); sun.position.copy(at).add({ x: SUN[0] * 1.8, y: SUN[1] * 1.8, z: SUN[2] * 1.8 }); },
     again() { around.again(); },
