@@ -247,7 +247,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Smaller leftovers
 
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
-  ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; the collar has a hole at the back of each shoulder; the Character designer shows characters without
+  ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
   their second look; gunslinger moves with her revolver (Phex, 2026-12-29: "can we do such gunslinger moves?"): holster, fast draw, spin; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
