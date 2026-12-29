@@ -58,7 +58,7 @@ async function sweep(fr, label, before) {
 // every icon disc on screen has its small word under it
 function words(fr, label, want) {
   const d = fr.contentDocument, w = fr.contentWindow, bad = [], got = [];
-  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
+  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #corner .pt-disc, #orders .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
   for (const b of discs) {
     const s = b.querySelector('.lms-lbl'), r = b.getBoundingClientRect(), q = s?.getBoundingClientRect();
     if (!s?.textContent || !q.width) { bad.push(`${b.id}: no word`); continue; }
@@ -73,7 +73,7 @@ function words(fr, label, want) {
 try {
   section('a battle');
   { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle');
-    for (const [W, H] of [[360, 640], [640, 360]]) { await size(fr, W, H); words(fr, `battle, ${W}×${H}`, ['Home', 'Speed', 'All', 'Full', 'Menu', 'Station', 'Teleport', 'Shield']); }
+    for (const [W, H] of [[360, 640], [640, 360]]) { await size(fr, W, H); words(fr, `battle, ${W}×${H}`, ['Home', 'Speed', 'All', 'Full', 'Menu', 'Station', 'Map', 'Teleport', 'Shield']); }
     { const d = fr.contentDocument, b = d.getElementById('sk-teleport'), q = b.querySelector('.lms-lbl').getBoundingClientRect(), at = d.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
       check('a tap on the word is a tap on its disc, not on the map', at?.closest('.pt-disc') === b, at?.id || at?.className); }
     fr.remove(); }

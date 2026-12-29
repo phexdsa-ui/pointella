@@ -16,8 +16,8 @@ Every control is split the same way. Keep to it when adding one.
 | Layer | Where | Holds |
 | --- | --- | --- |
 | Tokens and brand classes | `ui/brand.css` (`--dot`, `--night-800`, `.pt-disc`, `.pt-chip`, `.pt-toast` ...), the same values for JS in `ui/brand.js` (`BRAND.color`, `MOODS`) | Colours, fonts, sizes, the basic controls. No page-specific placing. |
-| Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
-| Look and place | The page's own CSS (`games/lms/hud.css`) | Where each part sits (the HUD grid, the arcs), its size, its states. Only `var(--token)` colours, no new hex values for controls. |
+| Markup | The page (`games/lms.html`: `#hud`, `#avatar`, `#cams`, `#skills`, `#corner`, `#chat`, `#fring`, `#bring` ...) | The elements that are always there, as empty boxes or plain buttons with a text glyph. |
+| Look and place | The page's own CSS (`games/lms/hud.css`) | Where each part sits (the HUD grid), its size, its states. Only `var(--token)` colours, no new hex values for controls. |
 | Behaviour | A module with a `create...()` factory (`createHud`, `createGauges`, `createChat`, `createGuide`, `createCenterNav`, `createFloatRing`) | It gets its elements passed in, returns a small API (`set`, `place`, `fit`, `toggle`, `open`, `close`), and keeps its own state. |
 | Game glue | `games/lms/ui.js` | Wires the game's state to the modules: reads `g`, calls the APIs, handles taps. |
 | Checks | `tests/test-<name>.html`, and for the HUD `hudAudit()` + `HUD_PARTS` | What a person does (taps, holds, drags), and the layout rules. |
@@ -37,8 +37,8 @@ making a new one.
 ### 1. A disc (`.pt-disc`)
 
 The basic button. The brand's default is 56 px; inside the game the HUD sets
-its own size per place (`#skills .pt-disc` and `#cams .pt-disc` 44 px, the
-arcs 34 px, the fleets 48 px, the fleet ring 46 px, the build ring 50 px).
+its own size per place (`#skills .pt-disc` and `#cams .pt-disc` 44 px, a little less on a phone, the
+corner 56 px, beside the frame and the minimap 34 px, the fleets 48 px, the fleet ring 46 px, the build ring 50 px).
 Anything you tap in the HUD is at least 30 px (the HUD test checks it).
 
 - **Icon:** a dot icon, not a text glyph: `dotIcon(button, 'home')`
@@ -60,24 +60,12 @@ Anything you tap in the HUD is at least 30 px (the HUD test checks it).
   ([lms/hud.md](lms/hud.md)). Not where Phex said "no text" (the counters, the
   build ring's middle). Longer words go to the hint pill (below) or the `title`.
 
-### 2. Discs on an arc round a fixed round thing (`.lms-arc`)
+### 2. A place on the screen: which side
 
-⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame. (Your own discs, picture,
-share, tester, Wing, mercs, no longer fan out on an arc: since Phex's "the name bar looks
-dumb" they stand in the camera discs' column under the frame, a CSS grid, `placeMe` in
-`ui.js`, [rules.md](lms/rules.md).) The holder is a box the
-size of the round thing; each disc gets `class="pt-disc lms-arc"` and three
-custom properties:
-
-```css
-#sideTop .pt-disc { --s: 34px; --d: calc(var(--mm) / 2 + 25px); }   /* size, distance from the middle */
-#homeAll { --a: 183deg; }                                          /* angle: 0 at the right, 90deg up */
-```
-
-`hud.css` places it: `left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2)`
-(and `sin` for `top`). To spread a changing number of discs evenly, set `--a`
-from JS (`placeMe()` in `ui.js`). Keep `--d` big enough that a disc clears the
-holder's rounded corner: the HUD test measures rounded shapes.
+Every side of the game's screen has one job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): what you do at the lower left, your fleets
+down the right edge, where you go at the bottom right, you at the top left, looking round at the top right. A new disc goes into
+that side's box (`#skills`, `#orders`, `#cams`, `#corner`, `#sideTop`) and `hud.js` finds its spot. (Discs on an arc
+round the minimap and the frame, `.lms-arc`, went with that plan.)
 
 ### 3. A ring of discs round a spot on the map (`.lms-ring`, `games/lms/ring.js`)
 
@@ -264,7 +252,7 @@ module on its own first, then the page with touches, then `hudAudit`.
   The halos are drawn exactly as before (the test compares them pixel for
   pixel with a copy of the old code).
 - `hud.css`: `.lms-ring` (one rule for both rings, sizes as custom
-  properties) and `.lms-arc` (one rule for the three arcs). Every disc sits
+  properties) and `.lms-arc` (one rule for the three arcs, gone since). Every disc sits
   where it sat before (measured at three sizes before and after).
 - `dotIcon` with the same key again does nothing, so the update loops lost
   their `if (b.dataset.icon !== key)` guards.

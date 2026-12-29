@@ -239,9 +239,13 @@
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
-  <div id="sideTop"><button id="homeAll" class="pt-disc lms-arc" title="Home: the selected fleets (or all of them) fly home"></button><button id="boostAll" class="pt-disc lms-arc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="all" class="pt-disc lms-arc" title="Select all fleets, or none">All</button></div>
+  <!-- what looks round, beside the map (docs/lms/hud.md, "Every side has its job") -->
+  <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
+  <!-- the orders to your fleets, at their head -->
+  <div id="orders"><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
+<!-- what you do: a column at the lower left, over the chat line. On the galaxy map its own keys stand there -->
 <div id="skills">
   <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs"><small></small></button>
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map. It charges 3 s (tap it to stop); your group comes along"><small></small></button>
@@ -250,9 +254,8 @@
   <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="well" aria-hidden="true"><i class="gold"></i></i><small>1x</small></button>
   <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one. One charge; pick up more on the map">×2<small>1x</small></button>
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)"><small></small></button>
-  <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"><small></small></button>
 </div>
-<!-- you: your picture and name in the top left corner, ⛶ and ? on an arc round it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
+<!-- you: your picture and name in the top left corner, Menu and ⛶ beside it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
 <div id="avatar">
   <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
   <span id="avName" class="name">Player</span>
@@ -266,22 +269,23 @@
     <button class="pt-disc me" id="meNoPic" title="No picture" hidden></button>
     <button class="pt-disc me" id="meShare" title="Share the link"></button>
     <button class="pt-disc me" id="meTester" title="Testers: type the tester code"></button>
-    <button class="pt-disc me" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
     <button class="pt-disc me" id="mePlayer" title="You: your number for friends, a recovery code for a new phone" hidden></button>
-    <button class="pt-disc me" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
-  <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen"></button>
-  <button class="pt-disc av lms-arc" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
+  <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
+  <button class="pt-disc av" id="cam-full" title="Fullscreen"></button>
 </div>
+<!-- where you go: the row of places at the bottom, folded away by the strip at its outer end; the two you need most in the corner (hud.js) -->
 <div id="cams">
-  <button class="pt-disc" id="cam-home" title="Your station: back to your mothership"></button>
   <button class="pt-disc" id="cam-inside" title="Inside your mothership: its rooms, to walk through and furnish" hidden></button>
-  <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button>
   <button class="pt-disc" id="cam-built" title="What you built: your structures here, their numbers"></button>
-  <button class="pt-disc" id="cam-aerie" title="The Aerie: events to join, the teleporter to your Wing's hall" hidden></button>
+  <button class="pt-disc" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
+  <button class="pt-disc" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
   <button class="pt-disc" id="cam-mail" title="Mail and friends" hidden></button>
+  <button class="pt-disc" id="cam-aerie" title="The Aerie: events to join, the teleporter to your Wing's hall" hidden></button>
 </div>
+<button id="camsFold" aria-controls="cams" hidden></button>
+<div id="corner"><button class="pt-disc" id="cam-home" title="Your station: back to your mothership"></button></div>
 <div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>

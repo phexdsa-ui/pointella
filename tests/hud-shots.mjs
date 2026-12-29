@@ -20,10 +20,15 @@ if (!NM || !existsSync(join(NM, 'playwright')) || !OUT) {
 const { chromium } = createRequire(join(NM, 'x.js'))('playwright');
 const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]]
   .filter(([w, h]) => process.argv.length < 4 || process.argv.slice(3).includes(`${w}x${h}`));
+const inSystem = (L) => { if (L.galView?.isOpen) document.getElementById('cam-galaxy').click(); };
+const everyPlace = (L) => { if (L.galView?.isOpen) document.getElementById('cam-galaxy').click(); for (const id of ['cam-inside', 'cam-built', 'meWing', 'meMerc', 'cam-mail', 'cam-aerie']) Object.defineProperty(document.getElementById(id), 'hidden', { get: () => false, set() {} }), document.getElementById(id).removeAttribute('hidden'); };
 const STATES = [
   ['battle', '', null],
-  ['chill', '&chill&seed=4', null],
-  ['chat', '&chill&seed=4', (L) => L.chat.toggle(true)],
+  ['chill', '&chill&seed=4', inSystem],
+  ['places', '&chill&seed=4', everyPlace],   // as online: all six places
+  ['folded', '&chill&seed=4', (L) => { if (L.galView?.isOpen) document.getElementById('cam-galaxy').click(); document.getElementById('camsFold').click(); }],
+  ['rift', '&mode=rift&seed=4', null],
+  ['chat', '&chill&seed=4', (L) => { if (L.galView?.isOpen) document.getElementById('cam-galaxy').click(); L.chat.toggle(true); }],
   ['long', '&chill&seed=4', (L) => { const p = L.g.P(L.ME); Object.assign(p, { name: 'Phex aka Demonstrator of Dots', ore: 123456, ice: 98765, gas: 45678, energy: 9999, reserve: 1234 }); }],
   ['galaxy', '&galaxy', null],
 ];
@@ -35,7 +40,7 @@ const serve = (route, file) => (!existsSync(file) || statSync(file).isDirectory(
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 let bad = 0;
-for (const [name, query, before] of STATES) for (const [W, H] of SIZES) {
+for (const [name, query, before] of STATES.filter(([n]) => !process.env.STATE || process.env.STATE.split(',').includes(n))) for (const [W, H] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H } });
   await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'pt.test' ? serve(route, join(REPO, decodeURIComponent(u.pathname))) : route.abort(); });
   const page = await ctx.newPage();
@@ -43,8 +48,9 @@ for (const [name, query, before] of STATES) for (const [W, H] of SIZES) {
   await page.goto(`http://pt.test/games/lms.html?test${query}`);
   await page.waitForFunction(() => window.__lms?.g?.T > 0.5 || window.__lms?.galView?.isOpen, null, { timeout: 15000 });
   if (before) await page.evaluate(`(${before})(window.__lms)`);
-  await page.waitForTimeout(900);
-  const a = await page.evaluate(() => { const r = window.__lms.hudAudit(document); return { overlap: r.overlap, off: r.off, small: r.small }; });
+  await page.waitForTimeout(1500);
+  const audit = () => page.evaluate(() => { const r = window.__lms.hudAudit(document); return { overlap: r.overlap, off: r.off, small: r.small }; });
+  let a = await audit(); for (let i = 0; i < 8 && [...a.overlap, ...a.off, ...a.small].length; i++) { await page.waitForTimeout(400); a = await audit(); }   // parts may still slide on a busy computer
   const file = join(OUT, `${name}-${W}x${H}.jpg`);
   await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
   const issues = [...a.overlap, ...a.off.map((x) => `off ${x}`), ...a.small.map((x) => `small ${x}`)];

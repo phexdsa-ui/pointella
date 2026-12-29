@@ -94,8 +94,8 @@ horrible"): tools go on a ring round the thing in hand, what can be added on a
 shelf of pictures, what is there on a plan. That is a workshop, `ui/workshop.js`
 (docs/ui-patterns.md, "A workshop"); a new tool page starts from it.
 How the controls are built and how to add one (the layers, the shapes:
-disc, arc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
-`.lms-arc`): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
+disc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
+which side a button belongs to): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
 from those before inventing another way. In the game, icons come from the one
 list, [docs/icons.md](docs/icons.md), by key: coloured dot icons on controls,
 tabs and in text, no emoji; resources in any text show icon + colour.

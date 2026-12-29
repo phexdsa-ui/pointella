@@ -217,7 +217,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', meCommander: 'outfit', mePlayer: 'me', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
 const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
@@ -708,7 +708,7 @@ function updateTop() {
   if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
   if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
   gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
-  gauges.check();
+  gauges.check(); placesShow(); hud.check();
 }
 
 // ---------- help asks from your team ----------
@@ -1219,10 +1219,10 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
   watchView.start(w, { name: galaxy?.systems[w.sys]?.name ?? '', team: g.P(ME).team, x: watchWant.x, y: watchWant.y });
   watchPlace();
 }
-function watchPlace() {   // the bar under the avatar and the minimap, right of the camera discs
+function watchPlace() {   // the bar under the avatar and the minimap
   if (!watchView.isOn) return;
-  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
+  const av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
+  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
@@ -1349,7 +1349,7 @@ const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
 const insideDoor = createInsideDoor();   // your mothership's rooms, from the left side, in Chill
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
-const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Inside, on the left` : `Ship level ${level}`, 5000) });
+const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Inside, at the bottom` : `Ship level ${level}`, 5000) });
 let shipAt = 0;
 function shipShow() {
   const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on; $('cam-inside').hidden = g.mode !== 'chill';
@@ -1362,6 +1362,10 @@ function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ari
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
+function placesShow() {   // the places at the bottom that not every game has
+  $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
+  $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
+}
 function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team); if (b.hidden && aerieView.isOpen) aerieView.close(); }
 $('cam-aerie').addEventListener('click', () => { if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
 // the pages from your frame and the Aerie's board open full screen, over the HUD (Phex: "such menus please full
@@ -1900,7 +1904,7 @@ function openHow(on) { if (on) $('how').dataset.open = ''; else delete $('how').
 guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), steps: $('guideSteps'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext'), groups: HOW.battle, onOpen: () => openHow(true) });
 $('guideAll').addEventListener('click', () => openHow(false));
 // ---------- fullscreen in a browser (Phex: "browser version definately need to go into fullscreen") ----------
-// Start (and Play again) go fullscreen; ⛶ on the left toggles it. Not in the
+// Start (and Play again) go fullscreen; ⛶ beside your frame toggles it. Not in the
 // app (android/lms is fullscreen already), nor where the browser has none.
 const showFull = fullKey($('cam-full'), 'on');
 
@@ -2123,15 +2127,13 @@ function openProfile() {
   sh.dataset.link = shareLink();
   sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
-  $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
-  $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
   $('mePlayer').hidden = !conn;   // who you are for the server
   $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
   placeMe();
 }
 function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then more columns
-  const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), cams = $('cams').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.height + 40, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
+  const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
+  const top = Math.round(av.height + 16);   // under the frame; what you do, on the left, steps aside meanwhile
   const card = document.querySelector('.gal-board')?.getBoundingClientRect(), under = card?.height && card.left < av.right && card.top > av.bottom ? card.top : Infinity;   // the galaxy's system card, across a small screen
   const floor = Math.min(bar.height ? bar.top : innerHeight, under) - 8, n = [...ring.children].filter((b) => !b.hidden).length;
   const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 2) / 58)));
@@ -2190,10 +2192,10 @@ $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) wi
 window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
-$('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
+$('meWing').addEventListener('click', () => { wingToggle(true); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { insideDoor.tell(shipShow()); insideDoor.open(); });
-$('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });
+$('meMerc').addEventListener('click', () => { mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
 $('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
@@ -2336,7 +2338,7 @@ function makeGalaxy() {
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
   galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
-  $('cams').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
+  $('corner').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
   const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump'], ['gk-grid', 'grid', '', 'Grid']];
   for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
@@ -2347,8 +2349,8 @@ function makeGalaxy() {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.gauges.fit(); };
-  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.gauges.fit(); };   // ⌂ ⚡ All come and go: the counters fit again
+  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); hud.place(); hud.gauges.fit(); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.place(); hud.gauges.fit(); };   // the map's discs and the thumb come and go: place them, the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
   $('gk-whole').addEventListener('click', () => galView.whole());

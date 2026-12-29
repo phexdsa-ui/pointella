@@ -219,7 +219,7 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     // same element in two different states", "the open chat window can overlay things and be larger")
     const was = bar.hidden; bar.hidden = false; const r = bar.getBoundingClientRect(); bar.hidden = was;
     box.style.left = box.style.width = box.style.bottom = '';
-    if (innerHeight > innerWidth || !r.width) return;   // upright: the CSS grid row does it
+    if (!r.width) return;
     box.style.left = r.left + 'px'; box.style.width = r.width + 'px';
     box.style.bottom = Math.max(0, innerHeight - r.bottom) + 'px';
   }

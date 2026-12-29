@@ -181,22 +181,17 @@ while building, open to change; Phex has not confirmed these).
 
 ## Controls and screens
 
-- **HUD, from Phex's sketch** (landscape): the minimap sits in the **top right
-  corner**, with ⌂ ⚡ All round its lower left. The fleets run down the
-  **right edge** under it, the skills sit to the right next to them, and the
-  chat line takes **2/5** of the width at the bottom left. The camera discs
-  are on the left. **choice**: the sides keep 8 px and no safe-area inset, so
-  the fleets reach the edge.
-- On an upright phone the camera discs stay in **one column**. They go to
-  two columns only while the chat is open, to stay off it (Phex: "any
-  reason why the buttons are in 2 columns in portrait?").
+- **HUD**: every side has its job, with the places, Galaxy and Station at the bottom right, what you do at the lower left and
+  the fleets down the right edge ([hud.md](hud.md#every-side-has-its-job)). From Phex's first sketch stay the minimap in the **top right
+  corner**, the fleets on the **right edge** under it and the chat line at the bottom left, **2/5** of the width on its side at most.
+- On an upright phone what you do stays in **one column** (Phex: "any reason why the buttons are in 2 columns in portrait?").
 - 👤 is now an **avatar frame** in the top left corner (Phex: "the profile
   button becomes an avatar frame. picture to upload. name be shown ...
   rounded a bit so the full screen button and the help button can be
   attached like on the other side at the minimap"; Phex picked A, the
   rounded tile, from [the mock](https://claude.ai/artifact/8aooSzELL93eVGjxgngpKC)).
   A rounded tile the minimap's size, level with it, your name on a pill
-  across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
+  across its foot, Menu and ⛶ right beside it. Tap it for your
   card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
   shows a dotted outline. A long name is cut short with … so it stays clear of ?.
   **No card since** (Phex sent the old card's screenshot; "no big card panels over a scene"): a tap on
@@ -208,7 +203,7 @@ while building, open to change; Phex has not confirmed these).
   where you can quit. needs a redesign"): your name now lies inside the frame's foot on a dark fade, in the
   middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters). A tap
   on the frame turns it into a field in the same place, and your discs (photo, picture, no picture, share,
-  tester, Wing, mercs) stand in a column under the frame where the camera discs were, a second column when
+  tester) stand in a column under the frame, what you do steps aside meanwhile, a second column when
   the first reaches the chat line. ⛶ and ? stay, and ? folds your discs and opens the menu (**choices**:
   the look, the column, the order). Share uses the phone's share sheet, or copies the link (the
   link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
@@ -223,7 +218,7 @@ while building, open to change; Phex has not confirmed these).
   on its side in the bottom left corner, where the shut chat is.
 - **Shut and open are one box** (Phex: "it should be the same element in two different states"): shut, it
   shows the last two lines ("maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed");
-  open, it grows up from the same place, as wide, and may lie over the camera discs and what else is above.
+  open, it grows up from the same place, as wide, and may lie over the buttons and what else is above.
 - A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
   clicks / touches elsewhere"); the touch still does its own job there.
 - **A text not sent yet** stays when the chat closes: the text field with Send and the newest chat line

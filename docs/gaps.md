@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's buttons, every side its job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: is the thin strip easy to hit, are the places
+  big enough on a small phone? Confirm the choices marked there. Still to come from the same mock-ups: the Overview, one window for you, the chat panel, groups.
 - Last Man Standing's Pre-Alpha notice and News ([lms/news.md](lms/news.md)): not tried on a phone.
 - Our Discord server ([discord-server.md](discord-server.md)): the bot runs since 2026-12-28.
   Confirm the choices: channels, roles, the rules' text, what AutoMod blocks, what the news look like.

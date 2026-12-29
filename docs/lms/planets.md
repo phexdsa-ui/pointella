@@ -32,7 +32,7 @@ Built (`games/lms/planet-card.js`, hooked in `ui.js` `tapMap`; test
   another switches, a tap on the same one, on empty map, or ✕ shuts it. With
   a fleet selected a tap aims and sends as before. The sun, the comet and the
   belt are not selectable.
-- The card (a panel in the bottom left, right of the camera discs, over the
+- The card (a panel in the bottom left, right of what you do, over the
   chat line; the same place upright and on its side, **choice**): the body's
   colour, its name, the planet icon; its guard by name with its health as a
   row of rose dots, or the clock and when it is back (m:ss) once beaten; its

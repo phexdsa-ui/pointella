@@ -79,7 +79,7 @@ try {
   const fight = q('#planet .pc-act[data-act="fight"]'), mine = q('#planet .pc-act[data-act="mine"]');
   check('Fight and Mine, each showing the 5 fleets at home', vis(fight) && vis(mine) && /5/.test(fight.textContent) && /5/.test(mine.textContent), `${fight.textContent}|${mine.textContent}`);
   const r = card.getBoundingClientRect();
-  check('upright it stays on screen, right of the camera discs', r.left >= $('cams').getBoundingClientRect().right - 1 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.top >= 0, `${r.left} ${r.right} ${r.top} ${r.bottom}`);
+  check('upright it stays on screen, right of what you do', r.left >= $('skills').getBoundingClientRect().right - 1 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.top >= 0, `${r.left} ${r.right} ${r.top} ${r.bottom}`);
   check('its keys are big enough to tap', [fight, mine, q('#planet .pc-close')].every((b) => { const x = b.getBoundingClientRect(); return x.width >= 36 && x.height >= 36; }));
   const a = L.hudAudit(doc);
   check('the HUD with the card: all on screen', !a.off.length, a.off.join(' | '));

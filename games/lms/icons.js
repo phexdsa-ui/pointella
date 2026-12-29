@@ -53,6 +53,7 @@ const person = (d, x, y, s) => { d.c(x, y - 14 * s, 10 * s); d.p([[x - 18 * s, y
 // ---------- the list (the same as docs/icons.md) ----------
 export const SHAPES = {
   // ---- the HUD and moving round ----
+  aerie: I('Move round', 'The Aerie', "your team's harbour (docs/lms/mercs.md): the Aerie disc", [['steel', (d) => { d.p([[14, 62], [86, 62], [68, 80], [32, 80]]); d.l([[50, 80], [50, 94]], 9); }], ['lilac', (d) => d.a(50, 60, 30, Math.PI, TAU, 9)], ['amber', (d) => d.l([[50, 30], [50, 8]], 6)], ['rose', (d) => d.p([[53, 6], [78, 14], [53, 23]])], ['mint', (d) => d.c(50, 50, 8)]]),
   galaxy: I('Move round', 'Galaxy', '🌌 in a system', [['lilac', (d, t) => { for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, a = k * TAU / 4 + u * 2.6 + t * .4, r = 12 + u * 34; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); } d.l(pts, 7); } }], ['amber', (d) => d.c(50, 50, 12)], ['ink', (d) => d.c(50, 50, 5)]], { moves: true, loop: TAU / 4 / 0.4 }),
   system: I('Move round', 'Star system', '🌌 on the galaxy map', [['peri', (d) => d.e(50, 50, 42, 16, -0.35, 6)], ['amber', (d) => d.c(50, 50, 16)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 40, 50 + Math.sin(t) * 16 - Math.cos(t) * 14, 8)]], { moves: true, loop: TAU }),
   built: I('Move round', 'Built', '🏗 the built page', [['steel', (d) => { d.l([[18, 88], [18, 16], [84, 16]], 7); d.l([[18, 30], [32, 16]], 5); d.l([[72, 16], [72, 40]], 4); }], ['amber', (d) => { d.r(58, 40, 28, 22); }], ['sky', (d) => { d.r(30, 64, 54, 24); }]], { was: '🏗 emoji' }),

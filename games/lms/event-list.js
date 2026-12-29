@@ -51,7 +51,7 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
     if (e.text) { const p = text('p', 'ev-text', e.text); pills(p); c.append(p); }
     if (e.kind === 'rank') return c;
     ANSWERS.forEach(([a, ic, word], k) => { const b = key(ic, `${word}${e.n[k] ? ` ${e.n[k]}` : ''}`, word, () => ask({ t: 'calendar', do: 'answer', id: e.id, a }), e.mine === a ? 'main' : ''); b.dataset.a = a; b.setAttribute('aria-pressed', String(e.mine === a)); ks.append(b); });
-    if (e.aerie) ks.append(key('station', 'Aerie', 'Go to your Aerie, to join it there', onAerie));
+    if (e.aerie) ks.append(key('aerie', 'Aerie', 'Go to your Aerie, to join it there', onAerie));
     ks.append(key('friend', 'Invite', 'Invite a friend', () => { inviting = inviting === e.id ? null : e.id; draw(); }));
     if (e.can) ks.append(key('close', 'Cancel', 'Cancel the event', () => twice(`cancel ${e.id}`, 'Tap again to cancel it for everybody', () => ask({ t: 'calendar', do: 'cancel', id: e.id })), 'danger'));
     c.append(ks);

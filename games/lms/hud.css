@@ -8,8 +8,11 @@
      top  top  top
      left msg  right      msg: the hint; right: the minimap in the corner, your fleets under it
      left asks right      asks: help asks, right of the camera discs
-     low  low  right      low: the chat line at the left, the skills in the middle of the screen
-   (upright: the chat line and the skills on a row each. Phex: "put the chat bottom left and the minimap top right") */
+     low  low  right      low: the chat line at the left
+   (upright: the chat line is the lowest row. Phex: "put the chat bottom left and the minimap top right").
+   Every side has its job (docs/lms/hud.md; Phex picked it from mocks, "do it all"): what you do at the lower left (#skills), your
+   fleets with their orders down the right edge (#side, #orders), where you go at the bottom right (#cams, #corner). These lie over
+   the grid; hud.js places them */
 /* --in-*: the camera hole's strip (ui/brand.css). Grounds and the map go under it, buttons and text stay clear of it
    (insets() in hud.js reads the same from #hud's padding) */
 #hud { position: fixed; inset: 0; box-sizing: border-box; pointer-events: none; display: grid; gap: 6px 10px;
@@ -19,14 +22,15 @@
   grid-template-areas: "top top right" "left msg right" "left asks right" "low low right"; }
 #hud > * { pointer-events: auto; min-width: 0; }
 @media (orientation: portrait) {
-  #hud { grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "top top top" "msg msg right" "left asks right" "chat chat chat" "low low low"; }
+  #hud { grid-template-rows: auto auto minmax(0, 1fr) 67px minmax(var(--chat-h, 30px), auto);   /* low: the lane of the row of places */
+    grid-template-areas: "top top top" "msg msg right" "left asks right" "low low low" "chat chat chat"; }
 }
 /* the right edge: minimap, then fleets; on a low screen there is no room under it, so it sits beside them */
 /* Phex's sketch: the minimap in the top right corner, ⌂ ⚡ All round its lower left, the fleets under it on the edge */
 #edgeR { --mm: 112px; position: relative; grid-area: right; justify-self: end; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
 #edgeR > * { pointer-events: auto; flex: none; }
 #top { grid-area: top; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; pointer-events: none !important; }
+@media (orientation: landscape) { #top { padding: 0 44px 0 154px; } }   /* clear of Menu and ⛶ at your frame, Map and Last ask at the minimap */
 #top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
 #top .res small { margin-left: 4px; font-size: 10px; color: var(--ink-muted); }
 /* the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by
@@ -56,15 +60,14 @@
 #galaxy[hidden] { display: none; }
 #galaxy canvas { position: absolute; inset: 0; display: block; }
 body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
-#cams #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+#corner #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
 /* the galaxy server not reached yet: a dotted amber ring turns round 🌌 (ui.js galStatus) */
-#cams #cam-galaxy[data-net="wait"] { position: relative; }
-#cams #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
+#corner #cam-galaxy[data-net="wait"] { position: relative; }
+#corner #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
 @keyframes lms-net-wait { to { transform: rotate(1turn); } }
 body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
-/* in the galaxy ⌂ at the bottom takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
+/* in the galaxy ⌂ on the left takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
 body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !important; }   /* Inside goes with it: both are your ship, and small phones have no room for it there */
-@media (orientation: portrait) { body[data-galaxy] #cams { align-self: start; } }   /* up under your frame, clear of the card and the map */
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
@@ -110,6 +113,8 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
    the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
 #side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
+#side { padding-bottom: calc(2 * var(--up, 0px)); }   /* a short phone: a little higher, off the corner (hud.js) */
+@media (orientation: portrait) and (max-height: 680px) { #side { gap: 5px; } }
 #side > * { pointer-events: auto; }
 #side .row { display: flex; }
 #side .fl { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rim-strong);
@@ -128,13 +133,10 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #side .st[data-k=fighting] { border-color: var(--bad); }
 #side .st[data-k=joining], #side .st[data-k=flying], #side .st[data-k=homing] { border-color: var(--dot); }
 #side .st[data-k=lost] { display: none; }
-#sideTop { position: absolute; top: 0; right: 0; width: var(--mm); height: var(--mm); pointer-events: none !important; }
-/* discs on an arc round a fixed round thing (⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame;
-   docs/ui-patterns.md): --a the angle (0 at the right, 90deg up), --d the distance from its middle, --s the disc's size */
-.pt-disc.lms-arc { position: absolute; width: var(--s); height: var(--s);
-  left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2); top: calc(50% - sin(var(--a)) * var(--d) - var(--s) / 2); }
-#sideTop .pt-disc { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto; --d: calc(var(--mm) / 2 + 25px); }
-#homeAll { --a: 183deg; } #boostAll { --a: 224deg; } #all { --a: 254deg; }   /* far enough apart for the word under each */
+/* what looks round: Map and Last ask, one over the other left of the minimap, as Menu and ⛶ right of your frame */
+#sideTop { position: absolute; top: 1px; right: calc(var(--mm) + 8px); width: 34px; display: grid; gap: 16px; pointer-events: none !important; }
+#sideTop .pt-disc { position: relative; width: 34px; height: 34px; padding: 0; background: rgba(18, 24, 48, .78); pointer-events: auto; }
+#sideTop .pt-disc canvas.di { width: 22px; height: 22px; }
 #all { font: 400 11px/1 var(--font-display) !important; }
 #all.on { color: #fff; }
 #boostAll[disabled] { opacity: .35; }
@@ -145,7 +147,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
   font: 500 10px/10px var(--font-text); letter-spacing: 0; color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f, 0 1px 2px #05070f; }
 /* dot icons on the buttons (games/lms/icons.js) */
 canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
-#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc { display: grid; place-items: center; }
+#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #corner .pt-disc, #orders .pt-disc { display: grid; place-items: center; }
 #skills .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -6px; }
 #fring .pt-disc canvas.di, #bfring .pt-disc canvas.di { width: 26px; height: 26px; }
 #side .fl .ic { display: block; width: 22px; height: 22px; }
@@ -183,11 +185,15 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
 
-/* the skills along the bottom */
-/* Phex: the skills to the right, next to the fleets; the chat line takes 2/5 at the left */
-#skills { grid-area: low; grid-column: 1 / 3; justify-self: end; align-self: end; display: flex; gap: 6px; max-width: 100%;
-  padding: 6px 6px 17px; border-radius: 28px; background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
-#skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; }
+/* what you do: a column at the lower left, right over the chat line, on a low screen in rows (hud.js placeActions). On the galaxy
+   map its own keys stand here */
+#skills { position: fixed; left: max(8px, var(--in-l)); bottom: var(--b, 60px); --s: 44px; z-index: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), auto); gap: 16px var(--gx, 18px); pointer-events: none !important; }
+#skills .pt-disc { width: var(--s); height: var(--s); padding: 0; font-size: 19px; position: relative; pointer-events: auto; background: rgba(10, 14, 31, .88); }
+/* the orders to your fleets, at their head: a row over them, on a low screen a column left of them (hud.js placeOrders) */
+#orders { position: fixed; --s: 40px; display: flex; gap: 10px; z-index: 1; pointer-events: none !important; }
+#orders.col { flex-direction: column-reverse; gap: 16px; }
+#orders .pt-disc { width: var(--s); height: var(--s); padding: 0; position: relative; pointer-events: auto; background: rgba(18, 24, 48, .88); }
+#orders canvas.di { width: 25px; height: 25px; } #orders #all canvas.di { width: 30px; height: 30px; }
 #skills .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
 #skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
 #skills .pt-disc.used { opacity: .3; }
@@ -200,14 +206,31 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #hint { grid-area: msg; justify-self: center; align-self: start; pointer-events: none !important;
   opacity: 0; transition: opacity .2s; max-width: 100%; text-align: center; }
 #hint.on { opacity: 1; }
-#asks { grid-area: asks; justify-self: start; align-self: start; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-height: 100%; overflow: hidden; }
+#asks { grid-area: asks; grid-column: 1 / 3; justify-self: start; align-self: start; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-height: 100%; overflow: hidden; }
 #hud > #asks:empty { pointer-events: none; }
-/* the camera, on the left: your station, the last ask */
-#cams { grid-area: left; justify-self: start; align-self: center; display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; }
-#cams .pt-disc { position: relative; width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+/* where you go: the places in one row on a pill, at the bottom right (hud.js placePlaces). The thin strip at its outer end folds it
+   away and back (Phex: "make it seriously thin"); a finger's room round it takes the tap */
+#cams { position: fixed; --s: 44px; --step: 52px; display: flex; gap: calc(var(--step) - var(--s)); padding: 7px calc((var(--step) - var(--s)) / 2 + 6px) 19px; box-sizing: border-box;
+  border-radius: 0 30px 30px 0; background: rgba(10, 14, 31, .86); border: 1px solid var(--rim); box-shadow: var(--lift); }
+#cams.bare { padding: 0; border: 0; background: none; box-shadow: none; }   /* a single place needs no pill and no strip */
+#cams.fold, #cams.none { display: none; }
+#cams .pt-disc { position: relative; width: var(--s); height: var(--s); padding: 0; font-size: 19px; background: rgba(10, 14, 31, .88); }
 #cams .pt-disc[hidden] { display: none; }
+#camsFold { position: fixed; width: 12px; box-sizing: border-box; padding: 0; display: grid; place-items: center; border: 1px solid var(--rim-strong); border-right: 0; border-radius: 8px 0 0 8px; background: rgba(18, 24, 48, .95); cursor: pointer; }
+#camsFold[hidden] { display: none; }
+#camsFold::before { content: ''; position: absolute; inset: -4px -4px -4px -28px; }
+#camsFold.lone { border-right: 1px solid var(--rim-strong); border-radius: 6px; }
+#camsFold .tri { display: grid; grid-template-columns: 3px 3px; gap: 3px 1px; pointer-events: none; }
+#camsFold .tri i { width: 3px; height: 3px; border-radius: 50%; } #camsFold .tri i.o { background: var(--dot-soft); box-shadow: 0 0 4px var(--dot); }
+#camsFold.new::after { content: ''; position: absolute; left: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
+#camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
+/* the two you need most, big in the corner: Galaxy and Station, in a battle Map and Station */
+#corner { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
+#corner.col { flex-direction: column; gap: 18px; }
+#corner .pt-disc { position: relative; width: var(--big); height: var(--big); padding: 0; pointer-events: auto; background: rgba(10, 14, 31, .88); border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+#corner .pt-disc[hidden] { display: none; }
 /* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
-   an arc round its lower right, as ⌂ ⚡ All round the minimap (Phex picked A, "Avatar frame" mock). JS puts its top level with the minimap's. */
+   one over the other right of it (Phex picked A, "Avatar frame" mock; then "two thumbs"). JS puts its top level with the minimap's. */
 #avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
 @media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
 #avatar > * { pointer-events: auto; }
@@ -230,18 +253,16 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
 #avName.two { white-space: normal; overflow-wrap: anywhere; line-height: 13px; padding-top: 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 #avatar .pt-disc.av { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
-  --d: calc(var(--av) / 2 + 30px); }   /* clear of the frame's rounded corner (the HUD test measures it) */
+  position: absolute; width: var(--s); height: var(--s); left: calc(100% + 13px); padding: 0; }   /* clear of your ship's level on the corner */
 #avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
-#cam-full { --a: -7deg; } #cam-help { --a: -44deg; font: 400 16px/1 var(--font-display) !important; }
-#cams { margin-top: calc(var(--av-room, 0px)); }
-@media (max-height: 420px) { #cams { gap: 12px; } #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
+#cam-help { top: 1px; font: 400 16px/1 var(--font-display) !important; } #cam-full { top: 51px; }
 /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
 #chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
-#chatBar { grid-area: low; grid-column: 1 / 3; width: min(40vw, 100% - 370px); }
+#chatBar { grid-area: low; grid-column: 1 / 3; width: min(40vw, var(--chat-w, 40vw)); }
 /* open, it sits in the bottom left corner too (Phex), right of the camera discs, as wide as the line */
 /* the open chat sits where the chat line is, at the bottom: on an upright phone in the line's grid row, full width,
    and the HUD above makes room; on its side chat.js places it beside the camera discs and it grows up */
-#chat { position: fixed; left: max(8px, var(--in-l)); bottom: max(8px, var(--in-b)); width: min(40vw, 100% - 370px); z-index: 2; }
+#chat { position: fixed; left: max(8px, var(--in-l)); bottom: max(8px, var(--in-b)); width: min(40vw, var(--chat-w, 40vw)); z-index: 2; }
 #hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
 #chat { max-height: min(60vh, 360px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
 #chat[hidden] { display: none; }
@@ -281,12 +302,9 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #chatBar[hidden] { display: none; }
 #chatBar .bl > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
-@media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-area: chat; position: static; width: 100% !important; max-height: min(40vh, 300px); }
+@media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #chat { max-height: min(40vh, 300px); }
   @media (max-height: 700px) { #chat { max-height: max(30vh, 180px); } }   /* short phones: lower, still as wide as the shut chat (Phex: "why is the window not as wide as the collapsed one?") */
-  #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
-/* an upright phone with the chat open: the camera discs need two columns to stay off it */
-/* only then: with the chat closed they stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?") */
-@media (orientation: portrait) and (max-height: 820px) { #hud:has(#chat:not([hidden])) #cams { display: grid; grid-template-columns: auto auto; } }
+  #hud:has(#chat:not([hidden])) #asks { justify-self: start; } }
 /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
 #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, var(--in-t)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
 /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
@@ -298,11 +316,11 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #minimap { width: var(--mm); height: var(--mm); }
 @media (max-width: 560px), (max-height: 420px) { #edgeR { --mm: 96px; } }
 /* Rift Breach: the minimap becomes the front strip, the whole band in a wide rounded box (docs/lms/rift-breach.md);
-   ⌂ ⚡ All in a row under its left end instead of on an arc (choice) */
-body[data-mode=rift] #minimap, body[data-mode=rift] #sideTop { width: calc(var(--mm) * 2.3); height: calc(var(--mm) * 0.74); border-radius: 18px; }
-body[data-mode=rift] #sideTop .pt-disc.lms-arc { top: calc(100% + 6px); }
-@media (orientation: portrait) { body[data-mode=rift] #minimap, body[data-mode=rift] #sideTop { width: calc(var(--mm) * 1.7); height: calc(var(--mm) * 0.56); } }
-body[data-mode=rift] #homeAll { left: 0; } body[data-mode=rift] #boostAll { left: 40px; } body[data-mode=rift] #all { left: 80px; }
+   Map and Last ask beside it, upright in a row under its left end (choice) */
+body[data-mode=rift] #minimap { width: calc(var(--mm) * 2.3); height: calc(var(--mm) * 0.74); border-radius: 18px; }
+body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
+@media (orientation: portrait) { body[data-mode=rift] #minimap { width: calc(var(--mm) * 1.7); height: calc(var(--mm) * 0.56); }
+  body[data-mode=rift] #sideTop { top: calc(var(--mm) * 0.56 + 6px); right: auto; left: 0; width: auto; grid-auto-flow: column; } }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
@@ -332,7 +350,7 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 #asks .far:empty { display: none; }
 
 /* while you edit yourself, the camera discs step aside for your discs in their column; ⛶ and ? stay (Phex) */
-body:has(#avatar.edit) #cams { visibility: hidden; }
+body:has(#avatar.edit) #skills { visibility: hidden; }
 
 /* icons in the menu's texts (icons.js ti): a fleet type's row, the guide's name */
 .ti.big { width: 30px; height: 30px; vertical-align: middle; }
@@ -1043,8 +1061,6 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people .pp-body small, #people .pp-re { color: var(--ink-muted); }
 #people .pp-re { padding-left: 10px; border-left: 3px dotted var(--rim-strong); overflow-wrap: anywhere; }
 #cam-mail.new::after { content: ''; position: absolute; right: 0; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
-/* a phone on its side has no room for five discs in one column: from the fourth on, two */
-@media (max-height: 420px) { #cams:has(> :nth-child(4 of :not([hidden]))) { display: grid; grid-template-columns: auto auto; gap: 12px 14px; } }
 #people .at { padding: 7px 12px; }
 /* the count sits in the tab's corner, so the icon keeps its place */
 #people .pt-tab { position: relative; }

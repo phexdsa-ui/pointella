@@ -2,31 +2,58 @@
 
 The HUD is everything over the map while you play: the top (clock and teams
 in a battle, and Old files · reload when the page came from an old cached copy,
-[fresh-files.md](../fresh-files.md)), the counters, the avatar frame with ⛶ and ?, the minimap with
-⌂ ⚡ All, the fleets, the skills, the camera discs, the chat and the help
+[fresh-files.md](../fresh-files.md)), the counters, the avatar frame with Menu and ⛶, the minimap with
+Map or Last ask beside it, the fleets with All, Home and Speed, what you do on the left, where you go at the bottom, the chat and the help
 asks. Phex asked: "is the HUD a clear seperate testable part?" It is now one
 part with its own files and its own test.
 
 | What | Where |
 | --- | --- |
-| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#cams`, `#chat` ...) |
+| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#skills`, `#orders`, `#cams`, `#corner`, `#chat` ...) |
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
 | 🏗 page | `games/lms/built-view.js` full screen over the HUD ([below](#pages-from-your-frame-full-screen-with-a-title)) |
-| Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` camera disc shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
+| Aerie board | `games/lms/aerie-view.js` ([wings.md](wings.md) step 5): the `#cam-aerie` place shows only in your own Aerie online; its page is full screen (`aerieWhere` in `ui.js`), the Wing page's look |
 | System card | `.gal-board` (`galaxy-view.js`): the picked system on the galaxy map; the map itself keeps clear of every part ([galaxy.md](galaxy.md), "The tactical map") |
-| Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. From the fourth camera disc on, a phone on its side shows them in two columns |
-| 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) right of the camera discs, under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
-| Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `ui.js`), ⌂ ⚡ All in a row under its left end ([rift-breach.md](rift-breach.md)) |
-| Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |
+| Mail disc | `#cam-mail` ([mail.md](mail.md)): online only, a dot while something is unread. |
+| 👁 Watch bar | `games/lms/watch-view.js`: another system live over the map; its bar (👁, name, ✕) under the avatar, its discs and the minimap (`watchPlace` in `ui.js`); fleets and skills hide while watching |
+| Front strip | Rift Breach only: `#minimap` turns into a wide rounded box with the whole band (`hud.css` `body[data-mode=rift]`, `drawRiftMini` in `ui.js`), Last ask beside it, upright under its left end ([rift-breach.md](rift-breach.md)) |
+| Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, what you do, the fleets' orders, the places and the corner, the counters through `gauges.js`) |
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |
-| Rings and arcs | `games/lms/ring.js`, `.lms-ring` and `.lms-arc` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
+| Rings | `games/lms/ring.js`, `.lms-ring` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
 | What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
-| Test | `tests/test-lms-hud.html` |
+| Test | `tests/test-lms-hud.html`, where the buttons stand: `tests/test-lms-hud-sides.html` |
 | Pictures | `tests/hud-shots.mjs` |
+
+## Every side has its job
+
+Phex, 2026-12-29: "the HUD button placement needs a bit of an overall strategy, kinda think they are a bit wild mixed now".
+The plan came out of three rounds of mock-ups, close to what Phex's players know, and Phex said "do it all"
+([upright](../mocks/lms/hud-d2-upright.jpg), [chill](../mocks/lms/hud-d2-chill.jpg), [battle](../mocks/lms/hud-d2-battle.jpg)).
+**A new button goes to the side whose job it is:**
+
+| Side | Its job | What stands there |
+| --- | --- | --- |
+| Top left | you | your frame, Menu, ⛶ |
+| Top right | looking round | the minimap, Map (in Chill), Last ask (in a battle) |
+| Lower left, over the chat | what you **do** (`#skills`) | Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; on the galaxy map its own keys |
+| Right edge | your fleets (`#side`, `#orders`) | the fleets, at their head All, Home, Speed. Phex: "the fleets stay as they are" |
+| Bottom right | where you **go** (`#cams`, `#corner`) | the row of places: Inside, Built, Wing, Mercs, Mail, Aerie; big in the corner Galaxy and Station, in a battle Map and Station |
+| Lowest | talking | the chat line |
+
+- **Upright** there is one lane only, the row of places right over the chat; the corner stands up the right edge under the fleets
+  (Phex: "so there is no 2nd deep lane mid screen"). A short phone has no room for that: there Galaxy and Station stand side by side over the row (choice).
+- **On its side and on a computer** the row and the corner are one line, left of the fleets where they reach down to it. On a phone on its side
+  what you do lies in rows and the orders stand left of the fleets.
+- **The strip** at the row's outer end folds the places away and back (Phex: "make it seriously thin"): 12 px, a finger's room beside
+  it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
+  screen the row folds by itself while you build, the ring needs the room (choice).
+- A single place needs no row and no strip: in a battle online Mail stands alone (choice).
+- With the chat's second line a short phone moves the fleets up by a few pixels, off the corner (choice).
+- `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
 
 ## The rules the test holds
 
@@ -38,7 +65,7 @@ galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, a
 window and the skills sit at the bottom again:
 
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
-  way, so discs on an arc may sit by a corner of the frame but not on it.
+  way, so a disc may sit by a corner of the frame but not on it.
   Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
   name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
   foot while your frame is open, and a tester's badge
@@ -60,14 +87,14 @@ touched the minimap's edge (the check read the minimap's 50% corner as
 ## The small words under the icons
 
 Phex: "need a small font description beneath game icons" (with a picture of a framed icon, its name in small
-type under it). Every icon disc of the HUD has one short word under it: the skills, the camera discs, ⛶ and ?,
-⌂ ⚡ All, your own discs under the frame, and the galaxy map's skills. The words are in `HUD_WORDS` in `ui.js`
+type under it). Every icon disc of the HUD has one short word under it: what you do, the places, Menu and ⛶,
+All, Home and Speed, your own discs under the frame, and the galaxy map's skills. The words are in `HUD_WORDS` in `ui.js`
 (the galaxy's beside its discs, `GK`), put there by `discLabel(button, word)` in `hud.js`; the look is
 `.lms-lbl` in `hud.css` (Fredoka 10 px, `--ink`, a dark edge so it reads over the map). The word belongs to its
 disc: it dims and hides with it, and a tap on it is a tap on the disc.
 
 - **Choices** made while building, for Phex to confirm: the words themselves; the 🌌 disc says where it goes
-  ("Galaxy", "System" on the galaxy map, whose fifth skill, Grid, says what is drawn: "Grid", "Sectors", "Stars"); the arcs and columns are a little wider apart to make room.
+  ("Galaxy", "System" on the galaxy map, whose fifth skill, Grid, says what is drawn: "Grid", "Sectors", "Stars"); the discs stand a little wider apart to make room.
 - **Without words**: the counters (Phex: "no texts", [economy.md](economy.md)), the fleets (their number is
   there; no room for a word on a phone on its side) and the build ring (costs stand there; a tap says the name).
 - Each word is a HUD part (`label` in `HUD_PARTS`), so the sweep checks it against all the others, and the
@@ -98,7 +125,7 @@ bottom left with nothing overlapping.
 ## Pictures
 
 `PW_MODULES=<folder>/node_modules node tests/hud-shots.mjs <out folder>`
-writes one picture per state and size (55) outside the repo and says what
+writes one picture per state and size (88; `STATE=battle,rift` keeps just those states) outside the repo and says what
 the check found in each. Add sizes to keep just those (`412x915 844x390`).
 They are for a look by eye: the check knows overlaps, not whether something
 looks right.
