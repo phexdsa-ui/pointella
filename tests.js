@@ -42,6 +42,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-studio-character.html', title: 'The studio: a character', group: 'resources', limit: 300000, about: 'A character in the Pointella studio (games/studio/character.js) with touches: the nine tools on what they wear, suit and glow, the shelf, poses and moves, Check all, another person, Claude\'s file and mock-ups, the phone.' },
   { file: 'tests/test-studio-battle.html', title: 'The studio: a battle', group: 'resources', limit: 300000, about: 'A battle in the Pointella studio (games/studio/battle.js) with touches: the nine tools on its sides, the fight and its keys, many fights, Claude\'s file and mock-ups, the phone.' },
   { file: 'tests/test-studio-scene.html', title: 'The studio: a scene', group: 'resources', limit: 600000, about: 'A scene in the Pointella studio (games/studio/scene.js) with touches: the nine tools on lines, people and ships, the script, the four kinds, playing, Claude\'s lines kept or not, mock-ups, the phone.' },
   { file: 'tests/test-studio-ship.html', title: 'The studio: a ship', group: 'resources', limit: 240000, about: 'A ship in the Pointella studio (games/studio/ship.js) with touches: the nine tools on its parts, the glowing spots and the shelf, values and stories, one paint, fly and fight, Claude\'s file and mock-ups, the phone.' },
