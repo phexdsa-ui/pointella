@@ -7,7 +7,7 @@
 //   rv.wanted()      new on this device: neither this nor the old opening scene seen
 //   rv.frame(now)    each frame: the scene, the ring, the speaker's mouth
 //   rv.scene         core ore hangar power raid bridge jump done, or null
-//   rv.mend() / rv.skip()   the card's keys
+//   rv.mend() / rv.skip()   the card's keys; with leave (the start again, practice.js) Skip and Close call it, and the last card waits for that
 //   sceneOf(p)       the scene of a player
 import { STEP, FIX, broken } from './repair.js';
 import { REPAIR_LINES } from '../../src/story/repair-lines.js';
@@ -30,7 +30,7 @@ export function whaleSystem(gal, here) {
   return list.sort((x, y) => (y.zone === a.zone) - (x.zone === a.zone) || far(x) - far(y) || x.id - y.id)[0]?.id ?? -1;
 }
 
-export function createRepairView({ host = document.body, game, me, view, running, gal = () => null, here = () => -1, building = () => ({}), voice = () => null, door, openRoom, openGal, closeGal, focusHome, onChange = () => {}, store = globalThis.localStorage } = {}) {
+export function createRepairView({ host = document.body, game, me, view, running, gal = () => null, here = () => -1, building = () => ({}), voice = () => null, door, openRoom, openGal, closeGal, focusHome, onChange = () => {}, leave = null, store = globalThis.localStorage } = {}) {
   const doc = host.ownerDocument, win = doc.defaultView, $ = (id) => doc.getElementById(id), still = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const card = doc.createElement('section'); card.id = 'repairCard'; card.className = 'pt-panel'; card.hidden = true; card.setAttribute('aria-live', 'polite');
   card.innerHTML = '<canvas></canvas><div class="rp-text"><b></b><span></span><em></em><div class="rp-dots" aria-hidden="true"></div></div><div class="rp-keys"><button class="pt-btn primary" id="repairGo" type="button" hidden></button><button class="pt-btn" id="repairSkip" type="button"></button></div>';
@@ -128,7 +128,7 @@ export function createRepairView({ host = document.body, game, me, view, running
     start() { want = true; skipped = false; },
     get scene() { return scene; }, get card() { return card; },
     mend() { return game().mend(me()); },
-    skip() { if (scene === 'done') { done(); show(null); return; } skipped = true; done(); door.close(); game().mendSkip(me()); },
+    skip() { if (leave) { leave(); return; } if (scene === 'done') { done(); show(null); return; } skipped = true; done(); door.close(); game().mendSkip(me()); },
     // what the rooms' page is told: which step, so it shows what is still broken
     get told() { const p = P(); return broken(p) ? p.fix : null; },
     frame(now) {
@@ -142,7 +142,7 @@ export function createRepairView({ host = document.body, game, me, view, running
         if (next !== scene && !after && !skipped) show(next, p);
       } else {
         if (scene && scene !== 'done') { door.fix?.(null); if (skipped) { show(null); focusHome(); } else { done(); if (door.isOpen && !after) after = now + SEE_S * 1000; if (!after || now > after) show('done', p); } }
-        if (scene === 'done' && now > until) show(null);
+        if (scene === 'done' && now > until && !leave) show(null);
       }
       was = p.fix; if (!scene) return;
       const go = $('repairGo'), step = scene === 'hangar' || scene === 'bridge' ? FIX.cost[p.fix] : null, pay = !after && step != null && door.isOpen;

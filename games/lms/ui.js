@@ -21,6 +21,7 @@
 // it was seen before (docs/lms/opening.md).
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
+import { PRACTICE, practiceUrl } from './practice.js';   // first: it says what localStorage is
 import { createGame, defaultPlayers, TYPE_IDS, TEAMS, RULES, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
@@ -112,6 +113,7 @@ const ui = {
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
 if (q.has('chill')) { q.delete('chill'); q.set('galaxy', ''); }
+if (PRACTICE) for (const k of ['galaxy', 'match', 'rift', 'room', 'mode', 'news', 'server', 'online', 'opening', 'logo', 'notice', 'story']) q.delete(k);   // the start again (practice.js): only that
 const TEST = q.has('test');
 const SETUP = !TEST || ['setup', 'match', 'rift'].some((k) => q.has(k)) && !q.has('galaxy');   // the test pages start at once, unless they ask for the start screen or for a shared match
 const $ = (id) => document.getElementById(id);
@@ -516,7 +518,7 @@ function goInside(room = roomOf(repair.scene)) { insideDoor.tell(shipShow()); in
 $('cam-out').addEventListener('click', () => insideDoor.close());
 function toMap() { if (fightPage.isOpen) fightPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
-const storyAsks = !TEST || q.has('story');
+const storyAsks = (!TEST || q.has('story')) && !PRACTICE;
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
 function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
@@ -837,6 +839,7 @@ const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 // code; the released game and the app on the live server, which runs the same code as they do (choice)
 const galaxyServer = (host = location.host, path = location.pathname) => (/github\.io$/.test(host) && !/\/lms\/games\//.test(path) ? DEV_URL : SERVER_URL);
 const SERVER = (() => {
+  if (PRACTICE) return '';
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
   // ?galaxy (and ?chill, now the galaxy): galaxyServer above
@@ -1199,7 +1202,7 @@ $('again').addEventListener('click', () => {
 let opening = null, repairVoice = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
 const repair = createRepairView({ game: () => g, me: () => ME, view: () => view, running: () => running && $('start').hidden, gal: () => galView, here: () => (net?.gal ? net.sys : galHere), door: insideDoor,
   building: () => ({ on: mode === 'build', open: !$('bring').hidden, kind: skills.buildKind }), openRoom: (room) => goInside(room), openGal: () => galShowFn?.(), closeGal: () => { if (galView?.isOpen) galCloseFn?.(); }, focusHome: () => focusHome(),
-  voice: () => (repairVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })), onChange: () => { hud.place(); updateSide(); updateSkills(); } });
+  voice: () => (repairVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })), onChange: () => { hud.place(); updateSide(); updateSkills(); }, leave: PRACTICE ? () => location.replace(practiceUrl(false)) : null });
 function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
@@ -1217,6 +1220,7 @@ function openingOf() {
 // fromTap: it starts from a tap (Start, Replay), which went full screen already; else (the chill link) it waits
 // behind a "Tap to begin" card, whose tap goes full screen and wakes the sound
 function maybeOpening(fromTap = false) {
+  if (PRACTICE) { repair.start(); return; }
   if (g?.mode !== 'chill' || (TEST && !q.has('opening') && !q.has('repair'))) return;
   // a new player starts with the repair instead (docs/lms/repair-start.md); the scene stays under Replay. ?repair: on a test page too
   if (!q.has('opening')) { if (repair.wanted()) repair.start(); return; }
@@ -1329,6 +1333,11 @@ function enterGalaxy({ tap = false, side = null } = {}) {
   updateTop(); updateSkills();
 }
 if (q.has('galaxy')) enterGalaxy();
+// the start again (practice.js): the key under How to play, and its page, which begins from a tap (sound and full screen need one)
+$('repairAgain').hidden = PRACTICE; $('repairAgain').addEventListener('click', () => location.assign(practiceUrl(true)));
+$('practiceBack').addEventListener('click', () => location.replace(practiceUrl(false)));
+$('practiceGo').addEventListener('click', () => { $('practice').hidden = true; enterFull(); enterGalaxy({ tap: true }); });
+if (PRACTICE) { $('start').hidden = true; $('practice').hidden = false; }
 // ---------- testers (docs/lms/testers.md; Phex: "Before we release I need a testers badge. That shall be connected
 // to people with a code. We keep it simple for now 1234") ----------
 // The tester disc round your frame: without the badge the name field takes the code, with it the Tester tab opens.
@@ -1382,7 +1391,7 @@ logoStill.then(() => boot?.done).then((how) => {
 // sees it the next time. Test pages only with ?notice, the promo's player never
 if (q.has('news')) showTab('news');   // ?news: a link straight to it
 const noticed = (async () => {
-  if ((TEST && !q.has('notice')) || window.__clock) return;
+  if ((TEST && !q.has('notice')) || window.__clock || PRACTICE) return;
   await logoStill.catch(() => {}); await boot?.done;
   do await new Promise((r) => setTimeout(r, 200)); while (logoPlaying());
   if (!$('start').hidden && !menuOpen && !running && tabNow !== 'news' && !autoGalaxy && !autoMatch) news.ask();
