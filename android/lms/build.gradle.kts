@@ -35,7 +35,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/cast/models/green-man/green-man-high.glb", "src/chars/cast/models/green-man/green-man.glb", "src/chars/cast/models/green-man/views/face.json", "src/chars/cast/models/green-man/views/*.jpg")
         // Brawl, opened from the Aerie (games/lms/brawl-door.js, docs/brawl.md); its fighters, gear and ships are in the lists around this one
         include("games/brawl.html", "games/game-app.js", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
-                "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
+                "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin", "src/chars/moves/made.js", "src/chars/moves/made.bin")
         // our films, played live over the game (games/lms/story-door.js, docs/opening-film.md); tests/test-film.html checks this list
         include("games/film.html", "src/ships/pieces.js", "media/films/*.mp3", "src/story/film.js", "src/story/film-lines.js", "src/story/shots.js", "src/story/signs.js", "src/story/holo.js", "src/story/look.js", "src/station/*.js", "src/story/intro/*.js", "src/story/battle/*.js",
                 "src/builds/builds.js", "src/builds/models/station/station.glb", "src/builds/models/station/station-low.glb",
