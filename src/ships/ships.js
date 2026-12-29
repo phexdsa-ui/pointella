@@ -15,10 +15,11 @@
 //   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk', 'orb', 'aexes', 'reef', 'regal' or 'relic' (the parade flies each look on its own)
 //   sogni   made with Sogni though its set was not (the line under the tabs says how a ship was made)
 //   rodin   made with Hyper3D Rodin (tools/model-kit/rodin-ship.mjs)
-//   code    built by code, no service (tools/model-kit/spheres.mjs)
+//   code    built by code, no service (tools/model-kit/spheres.mjs; the dice ones in Blender, tools/blender/dice.py)
+//   map     its light copy with one picture, which the map's and the fights' meshes are made from (tools/blender/low.py; game.mjs)
+//   same    its lines stand where the model does: not fitted to it by their height
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
-//           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
-//           the dice destroyer with its D8 nose and D12 engine)
+//           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership)
 import { repoRoot } from '../res/keep.js';
 
 export const SHIPS = {
@@ -35,10 +36,10 @@ export const SHIPS = {
   'alien-cruiser': { title: 'Alien cruiser', set: 'alien', weapon: 'ward', model: 'alien-cruiser.glb', lines: 'alien-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-destroyer': { title: 'Alien destroyer', set: 'alien', weapon: 'lance', model: 'alien-destroyer.glb', lines: 'alien-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'alien-dart': { title: 'Alien dart', set: 'alien', weapon: 'darts', model: 'alien-dart.glb', lines: 'alien-dart-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
-  'dice-mothership': { title: 'Dice mothership', set: 'dice', weapon: 'ward', model: 'dice-mothership.glb', lines: 'dice-mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
-  'dice-cruiser': { title: 'Dice cruiser', set: 'dice', weapon: 'ward', model: 'dice-cruiser.glb', lines: 'dice-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
-  'dice-destroyer': { title: 'Dice destroyer', set: 'dice', weapon: 'lance', model: 'dice-destroyer.glb', lines: 'dice-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
-  'dice-dart': { title: 'Dice dart', set: 'dice', weapon: 'darts', model: 'dice-dart.glb', lines: 'dice-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'dice-mothership': { title: 'Dice mothership', set: 'dice', weapon: 'ward', model: 'dice-mothership.glb', lines: 'dice-mothership-low.glb', map: 'dice-mothership-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, front: 'round', turn: 0 },
+  'dice-cruiser': { title: 'Dice cruiser', set: 'dice', weapon: 'ward', model: 'dice-cruiser.glb', lines: 'dice-cruiser-low.glb', map: 'dice-cruiser-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
+  'dice-destroyer': { title: 'Dice destroyer', set: 'dice', weapon: 'lance', model: 'dice-destroyer.glb', lines: 'dice-destroyer-low.glb', map: 'dice-destroyer-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
+  'dice-dart': { title: 'Dice dart', set: 'dice', weapon: 'darts', model: 'dice-dart.glb', lines: 'dice-dart-low.glb', map: 'dice-dart-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
   'thorn-mothership': { title: 'Thorn mothership', set: 'thorn', sogni: true, weapon: 'ward', model: 'thorn-mothership.glb', full: 11, again: true, lines: 'thorn-mothership-low.glb', angle: 1, minLen: 1.7, front: 'wide', turn: 0 },
   'thorn-cruiser': { title: 'Thorn cruiser', set: 'thorn', sogni: true, weapon: 'ward', model: 'thorn-cruiser.glb', full: 11, again: true, lines: 'thorn-cruiser-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'thorn-destroyer': { title: 'Thorn destroyer', set: 'thorn', sogni: true, weapon: 'lance', model: 'thorn-destroyer.glb', full: 12, again: true, lines: 'thorn-destroyer-low.glb', angle: 1, minLen: 1.7, turn: 0 },
@@ -80,11 +81,11 @@ export const SHIPS = {
   'alien-guard': { title: 'Alien Bulwark', set: 'flagship', look: 'alien', flag: 'guard', weapon: 'ward', model: 'alien-guard.glb', full: 15, again: true, lines: 'alien-guard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-jam': { title: 'Alien Jammer', set: 'flagship', look: 'alien', flag: 'jam', weapon: 'ward', model: 'alien-jam.glb', full: 12, again: true, lines: 'alien-jam-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'alien-burst': { title: 'Alien Burster', set: 'flagship', look: 'alien', flag: 'burst', weapon: 'darts', model: 'alien-burst.glb', full: 11, again: true, lines: 'alien-burst-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
-  'dice-shift': { title: 'Dice Shifter', set: 'flagship', look: 'dice', flag: 'shift', weapon: 'darts', model: 'dice-shift.glb', full: 12, again: true, lines: 'dice-shift-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
-  'dice-pierce': { title: 'Dice Piercer', set: 'flagship', look: 'dice', flag: 'pierce', weapon: 'lance', model: 'dice-pierce.glb', full: 11, again: true, lines: 'dice-pierce-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
-  'dice-guard': { title: 'Dice Bulwark', set: 'flagship', look: 'dice', flag: 'guard', weapon: 'ward', model: 'dice-guard.glb', full: 17, again: true, lines: 'dice-guard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
-  'dice-jam': { title: 'Dice Jammer', set: 'flagship', look: 'dice', flag: 'jam', weapon: 'ward', model: 'dice-jam.glb', full: 16, again: true, lines: 'dice-jam-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
-  'dice-burst': { title: 'Dice Burster', set: 'flagship', look: 'dice', flag: 'burst', weapon: 'darts', model: 'dice-burst.glb', full: 14, again: true, lines: 'dice-burst-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'dice-shift': { title: 'Dice Shifter', set: 'flagship', look: 'dice', flag: 'shift', weapon: 'darts', model: 'dice-shift.glb', lines: 'dice-shift-low.glb', map: 'dice-shift-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
+  'dice-pierce': { title: 'Dice Piercer', set: 'flagship', look: 'dice', flag: 'pierce', weapon: 'lance', model: 'dice-pierce.glb', lines: 'dice-pierce-low.glb', map: 'dice-pierce-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
+  'dice-guard': { title: 'Dice Bulwark', set: 'flagship', look: 'dice', flag: 'guard', weapon: 'ward', model: 'dice-guard.glb', lines: 'dice-guard-low.glb', map: 'dice-guard-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
+  'dice-jam': { title: 'Dice Jammer', set: 'flagship', look: 'dice', flag: 'jam', weapon: 'ward', model: 'dice-jam.glb', lines: 'dice-jam-low.glb', map: 'dice-jam-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
+  'dice-burst': { title: 'Dice Burster', set: 'flagship', look: 'dice', flag: 'burst', weapon: 'darts', model: 'dice-burst.glb', lines: 'dice-burst-low.glb', map: 'dice-burst-light.glb', same: true, code: true, angle: 0.9, minLen: 3.5, turn: 0 },
   'gravity-shift': { title: 'Gravity Shifter', set: 'flagship', look: 'gravity', flag: 'shift', weapon: 'darts', model: 'gravity-shift.glb', full: 13, again: true, lines: 'gravity-shift-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'gravity-pierce': { title: 'Gravity Piercer', set: 'flagship', look: 'gravity', flag: 'pierce', weapon: 'lance', model: 'gravity-pierce.glb', full: 15, again: true, lines: 'gravity-pierce-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'gravity-guard': { title: 'Gravity Bulwark', set: 'flagship', look: 'gravity', flag: 'guard', weapon: 'ward', model: 'gravity-guard.glb', full: 14, again: true, lines: 'gravity-guard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },

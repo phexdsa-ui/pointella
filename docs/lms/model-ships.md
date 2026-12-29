@@ -127,6 +127,11 @@ while building:
   others about 15,000 triangles close up and 512 px (0.35 to 0.7 MB each, all
   about 8 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
 
+## Buildings and ships built by code
+
+`LIT_BUILDS` in `ship-art.js`: the ten buildings from `tools/blender/builds.py` have a relief and lights of their own, like the Aerie; their teal lines take the team's colour in the shader, violet and amber stay.
+The Dice ships' meshes come from their light copies (`map` in `src/ships/ships.js`); `game.mjs` finds their engines by what burns orange and looks astern.
+
 ## The Aerie
 
 Its station ([mercs.md](mercs.md)) is one model too, built in Blender ([blender.md](../blender.md)); 13,000 triangles and 1024 px,

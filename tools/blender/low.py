@@ -1,5 +1,5 @@
 # A light copy for the map and for the highlights: plain shapes with one picture, baked in Blender from the full parts.
-# python3 low.py <full.blend> hull:<voxels across>,<triangles>,<smallest piece whose edges glow>,<rim width> <out.glb> [px]     no shapes by hand: one skin round it all, thinned
+# python3 low.py <full.blend> hull:<voxels across>,<triangles>,<smallest piece whose edges glow>,<rim width> <out.glb> [px]     no shapes by hand: one skin round it all, thinned; ONLY=lines before it: just the highlights
 # python3 low.py <full.blend> <shapes: station_low.py, ...> <out.glb> [atlas px]     also <out>-lines.glb; every part stays a node of its own
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, math, bpy, mathutils
@@ -46,16 +46,6 @@ if HULL_:
         bpy.ops.object.select_all(action='DESELECT');bpy.context.view_layer.objects.active=ob;ob.select_set(True)
         for k in m: bpy.ops.object.modifier_apply(modifier=k.name)
     import bmesh
-    b=bmesh.new();b.from_mesh(me);bmesh.ops.remove_doubles(b,verts=b.verts,dist=1e-5);bmesh.ops.holes_fill(b,edges=[e for e in b.edges if len(e.link_faces)==1],sides=0);b.to_mesh(me);b.free()   # pipes and turned pieces have open ends: without lids they hold no space and the shell loses them
-    r=ob.modifiers.new('r','REMESH');r.mode='VOXEL';r.voxel_size=size/HULL_[0];use(r);me=ob.data
-    bv=BVHTree.FromObject(ob,bpy.context.evaluated_depsgraph_get());rg=np.random.default_rng(1);D=rg.normal(size=(26,3));D/=np.linalg.norm(D,axis=1)[:,None];D=[mathutils.Vector(d) for d in D];eps=size*2e-4;out=[]
-    for p in me.polygons:                                    # a face that sees the sky in none of these directions lies inside
-        n=p.normal;c=p.center+n*eps;out.append(any(d@n>.05 and bv.ray_cast(c,d)[0] is None for d in D))
-    b=bmesh.new();b.from_mesh(me);b.faces.ensure_lookup_table();bmesh.ops.delete(b,geom=[f for f,k in zip(b.faces,out) if not k],context='FACES');b.to_mesh(me);b.free();n0=len(me.polygons)*2
-    q=ob.modifiers.new('d','DECIMATE');q.ratio=min(1,HULL_[1]/n0);use(q);me=ob.data;me.validate();print('hull',n0,'->',len(me.polygons),'faces')
-    me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50))
-    bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(66),island_margin=2.5/A,area_weight=0.);bpy.ops.object.mode_set(mode='OBJECT')
-    me.materials.clear();me.materials.append(lm);obj={'Whole':ob};low={'Whole':None};place={'Whole':[('Whole',mathutils.Matrix.Identity(4))]}
     # the highlights: the full model's large pieces (HULL_[2] across), their soft rims pulled together to one edge
     b=bmesh.new();lv=bpy.data.meshes.new('l');lv.from_pydata(V,[],F);b.from_mesh(lv);seen=set();kill=[]
     for f in b.faces:
@@ -69,6 +59,17 @@ if HULL_:
         if len(comp)>4000 or d[2]<HULL_[2] or d[1]<HULL_[2]*.12: kill+=comp
     bmesh.ops.delete(b,geom=kill,context='FACES');bmesh.ops.remove_doubles(b,verts=b.verts,dist=HULL_[3]);b.to_mesh(lv);b.free();lo=bpy.data.objects.new('Lines',lv);S.collection.objects.link(lo);bpy.ops.object.select_all(action='DESELECT');lo.select_set(True);print('highlights from',len(lv.polygons),'faces')
     bpy.ops.export_scene.gltf(filepath=OUT.replace('.glb','-lines.glb'),export_format='GLB',use_selection=True,export_materials='NONE',export_texcoords=False);bpy.data.objects.remove(lo)
+    if os.environ.get('ONLY')=='lines': os._exit(0)         # ONLY=lines: just these
+    b=bmesh.new();b.from_mesh(me);bmesh.ops.remove_doubles(b,verts=b.verts,dist=1e-5);bmesh.ops.holes_fill(b,edges=[e for e in b.edges if len(e.link_faces)==1],sides=0);b.to_mesh(me);b.free()   # pipes and turned pieces have open ends: without lids they hold no space and the shell loses them
+    r=ob.modifiers.new('r','REMESH');r.mode='VOXEL';r.voxel_size=size/HULL_[0];use(r);me=ob.data
+    bv=BVHTree.FromObject(ob,bpy.context.evaluated_depsgraph_get());rg=np.random.default_rng(1);D=rg.normal(size=(26,3));D/=np.linalg.norm(D,axis=1)[:,None];D=[mathutils.Vector(d) for d in D];eps=size*2e-4;out=[]
+    for p in me.polygons:                                    # a face that sees the sky in none of these directions lies inside
+        n=p.normal;c=p.center+n*eps;out.append(any(d@n>.05 and bv.ray_cast(c,d)[0] is None for d in D))
+    b=bmesh.new();b.from_mesh(me);b.faces.ensure_lookup_table();bmesh.ops.delete(b,geom=[f for f,k in zip(b.faces,out) if not k],context='FACES');b.to_mesh(me);b.free();n0=len(me.polygons)*2
+    q=ob.modifiers.new('d','DECIMATE');q.ratio=min(1,HULL_[1]/n0);use(q);me=ob.data;me.validate();print('hull',n0,'->',len(me.polygons),'faces')
+    me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50))
+    bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(66),island_margin=2.5/A,area_weight=0.);bpy.ops.object.mode_set(mode='OBJECT')
+    me.materials.clear();me.materials.append(lm);obj={'Whole':ob};low={'Whole':None};place={'Whole':[('Whole',mathutils.Matrix.Identity(4))]}
 else:
     exec(open(SHAPES).read())
     # ---------- the picture: every patch a rectangle, sized by its length and width

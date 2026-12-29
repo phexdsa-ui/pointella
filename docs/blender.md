@@ -13,6 +13,8 @@ smaller (12.6 MB against 84 and 93), because one part is used many times. For cr
 | `kit.py` | the pieces: `slab` (a plate with chamfered edges on any surface), `cover` / `panels` (rows of worn plates), `lathe`, `tube`, `mast`, `dish`, `crane`, `lamp`; `take()` closes a part, `finish()` bakes the shade in the corners into its point colours and writes the `.blend` and the `.glb` |
 | `spire.py`, `station.py` | the Aerie: its spire, then ring, spokes, pier, berths, pads and gate, and where each stands |
 | `vault.py`, `anchor.py`, `hq.py` | the Vault, the rift anchor by level, the headquarters |
+| `dicekit.py`, `textures_dice.py`, `dice.py` | dice with soft rolled edges (`rolled`, `die`), raised plates (`plate`), turned pieces (`rod`), brass lattices, nozzles; the Dice fleet's nine ships ([ships.md](ships.md)) |
+| `builds.py`, `textures_builds.py` | the ten plain buildings ([builds.md](builds.md)): dark steel (`TINT`, `WEAR`), `TEAL` lines of light, solar cells, rock, the portal's swirl |
 | `low.py` | a light copy: plain shapes, one picture baked from the full parts (colour, light, relief, shine); every part stays a node |
 | `station_low.py`, `vault_low.py`, `anchor_low.py`, `hq_low.py` | those plain shapes |
 | `pack.mjs` | packs a model for the repo; `--lines`: only its shape |
@@ -26,4 +28,6 @@ The steps with their commands: [the Aerie's README](../src/builds/models/aerie/R
 - A face twice with the same points is thrown out by Blender: `finish()` stops with "broken faces".
 - What moves is a part of its own: the Vault's plates (`Plate-0` to `Plate-19`, in the order of three.js's icosahedron), the crystal, guns, aerial.
 - A part used many times is one shape in many places; `tools/model-kit/game.mjs` puts each there for the map.
+- `low.py` with `hull:<voxels across>,<triangles>,<smallest piece whose edges glow>,<rim>` needs no shapes by hand: a voxel shell round the whole model, its inside cut away, thinned, its picture
+  baked from the full one; the highlights come from the large pieces, their soft rims pulled to one edge. About 15 seconds a building; three minutes for the Dice mothership. Thin aerials can get lost.
 - In `low.py` a patch must face outwards, else it bakes dark.
