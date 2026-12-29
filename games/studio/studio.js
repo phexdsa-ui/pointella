@@ -10,7 +10,7 @@ import { connect } from './bridge.js';
 
 const PIECES = [
   { id: 'galaxy', title: 'Galaxy', icon: 'galaxy', page: 'galaxy-designer.html', moved: true }, { id: 'system', title: 'Star system', icon: 'planet', page: 'system-designer.html', moved: true },
-  { id: 'interior', title: 'Station', icon: 'station', page: 'interior-designer.html', moved: true }, { id: 'ship', title: 'Ship', icon: 'ships', page: 'ship-designer.html' },
+  { id: 'interior', title: 'Station', icon: 'station', page: 'interior-designer.html', moved: true }, { id: 'ship', title: 'Ship', icon: 'ships', page: 'ship-designer.html', moved: true },
   { id: 'character', title: 'Character', icon: 'people', page: 'designer.html' }, { id: 'face', title: 'Face', icon: 'face', page: 'face.html' },
   { id: 'scene', title: 'Scene', icon: 'film', page: 'scene-editor.html' }, { id: 'battle', title: 'Battle', icon: 'attack', page: 'battle-sim.html' }];
 // the same nine for everything; a way is what a finger does in the picture, the others act at once
@@ -30,12 +30,12 @@ const drawn = new Map(); function fill(box, is, make) { const s = JSON.stringify
 let sayEnd = 0; function say(text, bad = false) { clearTimeout(sayEnd); $('said').textContent = text ?? ''; $('said').classList.toggle('bad', bad); $('said').hidden = !text || !$('mocks').hidden; if (text && !bad) sayEnd = setTimeout(() => { $('said').hidden = true; }, 4200); }
 
 // ---- the preview: one piece at a time
-let turn = 0; const PASS = ['room', 'seed', 'galaxy', 'system', 'region', 'style']; // what the studio's address may say about the piece it opens with
+let turn = 0; const PASS = ['room', 'seed', 'galaxy', 'system', 'region', 'style', 'ship']; // what the studio's address may say about the piece it opens with
 function openPiece(id, at = '') { // at: more for its address, as another piece says it
   const P = PIECES.find((p) => p.id === id) ?? PIECES[2], me = ++turn; if (S.piece === P && !at) return; S.piece = P; S.tool = null; S.ready = false; S.mock = null; S.shelf = false; sheet(null); say(null); keep();
   const extra = q.get('px') ? `px=${q.get('px')}&crew=0` : ''; frame.src = `${P.page}?${P.moved ? 'in=studio&' : ''}${me === 1 && P.id === q.get('piece') ? PASS.filter((k) => q.has(k)).map((k) => `${k}=${encodeURIComponent(q.get(k))}&`).join('') : ''}${at && `${at}&`}${extra}`; draw();
   frame.onload = () => { if (me !== turn) return; const w = frame.contentWindow; w.addEventListener('keydown', onKey); if (!P.moved) { S.ready = true; return draw(); }
-    const wait = () => { if (me !== turn) return; const t = w.studioTool; if (!t?.ready) return void setTimeout(wait, 60); S.tool = t; S.ready = true; let last = null; t.on(() => { if (me !== turn) return; if (t.said !== last) { last = t.said; say(last?.text, last?.bad); } draw(); send(); }); draw(); send(true); showMocks(); }; wait(); };
+    const wait = () => { if (me !== turn) return; const t = w.studioTool; if (!t?.ready) return void setTimeout(wait, 60); S.tool = t; S.ready = true; let last = null; t.on(() => { if (me !== turn) return; if (t.asks) { S.shelf = t.asks === 'add'; t.asks = null; } if (t.said !== last) { last = t.said; say(last?.text, last?.bad); } draw(); send(); }); draw(); send(true); showMocks(); }; wait(); };
 }
 
 // ---- the tools
@@ -79,12 +79,12 @@ function option(t, o) {
 }
 function brush(t) {
   if (t.brushes) { const s = el('select'); s.id = 'brush'; for (const g of t.brushes()) { const o = el('optgroup'); o.label = g.title; o.append(...g.list.map((x) => Object.assign(el('option', '', x.title), { value: x.id }))); s.append(o); } s.value = t.brush; s.onchange = () => { t.brush = s.value; draw(); }; s.setAttribute('aria-label', 'What Paint gives'); return el('label', '', 'Brush', s); }
-  const i = el('input'), l = el('label', '', 'Brush', i); i.type = 'color'; i.value = t.brush; i.id = 'brush'; i.setAttribute('aria-label', 'The colour Paint gives'); i.oninput = () => { t.brush = i.value; drawn.set($('opts'), JSON.stringify([t.options(), [t.brush, false], true, true])); }; l.append(el('span', '', 'Tap a thing or the floor')); return l; }
+  const i = el('input'), l = el('label', '', 'Brush', i); i.type = 'color'; i.value = t.brush; i.id = 'brush'; i.setAttribute('aria-label', 'The colour Paint gives'); i.oninput = () => { t.brush = i.value; drawn.set($('opts'), JSON.stringify([t.options(), [t.brush, false], true, true])); }; l.append(el('span', '', t.hint ?? 'Tap a thing or the floor')); return l; }
 
 // the shelf of things to add: tap, or drag one into the picture
 let kind = null; const lift = createLift({ shelf: $('kit'), sheet: $('shelf'), ghost: $('ghost'), ready: () => !!S.tool, pick: (b) => b.dataset.key, begin: (id, c) => S.tool.picture(c, id), move: (id, x, y) => { const r = frame.getBoundingClientRect(); return S.tool.lift(id, x - r.left, y - r.top); }, drop: (id, good) => S.tool.drop(id, good) });
 function drawShelf(t) {
-  const on = S.shelf && !!t?.canAdd() && !t.looking; S.shelf = on; $('shelf').hidden = !on; if (!on) return; const K = t.kinds(); if (!K.some((k) => k.id === kind)) kind = K[0].id; const kit = t.kit(kind);
+  const on = S.shelf && !!t?.canAdd() && !t.looking; S.shelf = on; if (t) t.adding = on; $('shelf').hidden = !on; if (!on) return; const K = t.kinds(); if (!K.some((k) => k.id === kind)) kind = K[0].id; const kit = t.kit(kind);
   fill($('kinds'), [K, kind], () => K.map((k) => { const b = key(null, k.title, () => { kind = k.id; draw(); }, { shown: true, on: k.id === kind, id: k.id }); return b; }));
   fill($('kit'), kit, () => kit.map((k) => { const c = el('canvas'), b = el('button', '', c, el('b', '', k.title), ...(k.n ? [el('em', '', `${k.n} here`)] : [])); b.title = k.about; b.dataset.key = k.id; b.onclick = () => { if (!lift.just) t.add(k.id); }; t.picture(c, k.id); return b; }));
 }

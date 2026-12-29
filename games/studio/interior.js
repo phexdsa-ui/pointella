@@ -11,6 +11,8 @@
 //     set(key, value, live)          change one of those values (or 'story'); live: a finger still slides, one step to take back at the end
 //     way, setWay('move')            what a finger does with the thing in hand: pick, move, turn, size, paint;  brush: the colour Paint gives, or one of brushes() [{ title, list }]
 //     can(id)                        whether Double and Remove have something to do
+//     hint                           what to tap with Paint, where it is a colour
+//     adding                         the studio says so: the shelf is open;  asks: 'add' opens it (a free spot was tapped)
 //     add(id), double(), remove()    lift(id, x, y) -> can it stand there, drop(id, good)     kinds(), kit(kind), picture(canvas, id)     the shelf
 //     options(), views()             the keys over and in the picture that are this tool's own; option(id, value) may return { piece, at }: open that one
 //     checks()                       [{ how, what, id }]

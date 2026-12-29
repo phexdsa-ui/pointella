@@ -13,7 +13,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 | --- | --- |
 | Toolbar at the left | Nine tools, the same for every piece: Pick (V), Move (G), Turn (R), Size (S), Paint (P), Add (A), Double (D), Remove (Del), Story (T) |
 | World | Every kind of piece; the open one unfolds into its places and things. Coral or amber: something to look at. Lilac: new from Claude, nobody looked yet |
-| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix |
+| Bar over the preview | What only this piece has. The station: which interior, its level, the crew, the shield, start over. The galaxy: which one, its style, all four sides, lanes, grow, as it was, inside. A star system: which one, its galaxy, time, nebula, ring, other way, fix. A ship: which one to start from, the team, both sides, fly, fight, the rival |
 | Preview | The tool itself, live. A tap takes a thing, a drag does what the tool in hand says, beside the thing it turns the view. Under it: turn round, from above, the whole |
 | Values | Place, turn, size, level and colour of what is picked, its story, and what the check finds. A room or the whole ship has colours and a story too |
 | Shelf | Comes with Add: pictures by kind, tap or drag one in |
@@ -24,7 +24,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 - Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
 - The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
 
-**Moved in: the station, the galaxy and the star system.** Ship, character, face, scene and battle open in the preview too, with their own keys for now;
+**Moved in: the station, the galaxy, the star system and the ship.** Character, face, scene and battle open in the preview too, with their own keys for now;
 the toolbars rest and Claude is not told about them. They move in one after the other.
 
 ## The galaxy in it
@@ -65,6 +65,24 @@ comet and what lies in the open.
 - A file from another system is refused when it comes from Claude; Open takes it and goes there.
 - `tools/studio/check-system.mjs` prints the check for Claude, `--brief` the rules and the form.
 
+## A ship in it
+
+The [Ship designer](ship-designer.md) with the same nine tools. The world has its parts, each under the one it sits on.
+
+| Tool | |
+| --- | --- |
+| Pick | a part, or a glowing dot: a free spot, which opens the shelf for it |
+| Move | a part with all it carries to another spot. The hull, and what goes round a part, stay |
+| Turn | a drag round the part turns it on the one of its three axes that looks most at you; all three are values |
+| Size | a part with all it carries; wide, high and long alone are values |
+| Paint | the brush is a colour. A ship has one paint: a tap on a plate gives it to all plates |
+| Double, Remove | a part with all it carries, on the next free spot it likes. A ring goes round once more, larger. The hull stays |
+
+- With nothing in hand the values are the ship's: name, weapon, the five paints. A part can become another one, or sit on another free spot, from a list.
+- **Fly** and **Fight** show it at work; taking a part, or Move, Turn and Size, end that.
+- A part keeps a `story`, and `by` when it came from the studio. Lilac marks a part Claude put in or changed until somebody picks it, not a new paint or name.
+- `node tools/ship-check.mjs --brief` tells Claude the parts, their spots and the limits; without `--brief` it checks a file.
+
 ## On the PC
 
 ```
@@ -90,11 +108,11 @@ On the site there is no console: the panel says how to start one, and has Copy a
 | --- | --- |
 | `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
 | `games/studio/bridge.js` | Its line to the program |
-| `games/studio/interior.js`, `galaxy.js`, `system.js` | How the station, the galaxy and the star system moved in |
+| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js` | How the station, the galaxy, the star system and the ship moved in |
 | `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
 | `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
 
-`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html` and `tests/test-studio-system.html` those two in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html` and `test-studio-ship.html` those three in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
 `tests/test-viewers-tools.html` that nothing overlaps.
 
 ## How a tool moves in

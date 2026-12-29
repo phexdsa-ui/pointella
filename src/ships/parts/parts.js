@@ -9,6 +9,7 @@
 //     mirror  it sits on both sides, with everything on it (on: 'right...')
 //     stretch wider, higher, longer: this part only; size: this part and everything on it
 //     turn    nod, swing, roll in degrees about its foot; out: how far it stands off (below 0: sunk in)
+//     story   what people should know about it; by: 'ai' or 'person', who put it there last (the studio)
 //
 //   tidyShip(x)      only what can be, in this form; null when there is no hull
 //   layout(ship)     [{ i, part, m, own, spots, flipped }]: where every part stands. m: what it does to its shape (3 x 4, by rows),
@@ -91,7 +92,7 @@ export function tidyShip(x) {
       n.to = to; n.on = on; if (both) n.mirror = true;
     }
     const size = num(p.size, LIMITS.size, 1), stretch = three(p.stretch, LIMITS.stretch, 1), turn = three(p.turn, [-LIMITS.turn, LIMITS.turn], 0), out = parts.length ? num(p.out, LIMITS.out, 0) : 0;
-    if (size !== 1) n.size = size; if (stretch) n.stretch = stretch; if (turn) n.turn = turn; if (out) n.out = out;
+    if (size !== 1) n.size = size; if (stretch) n.stretch = stretch; if (turn) n.turn = turn; if (out) n.out = out; const story = typeof p.story === 'string' ? p.story.replace(/[<>]/g, '').trim().slice(0, 1200) : ''; if (story) n.story = story; if (p.by === 'ai' || p.by === 'person') n.by = p.by;
     place.set(i, parts.length); parts.push(n);
   });
   if (!parts.length) return null;
