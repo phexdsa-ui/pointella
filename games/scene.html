@@ -564,7 +564,7 @@ function frame(now, gap) {
   else if (state.scene?.mode === 'core') { if (state.core) { for (const fl of flights) placeCore(fl, t); updateCore(dt, t); } }
   else if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
   else for (const fl of flights) placeFlight(fl, t);
-  { const k = lookOn(dt, now); DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = dotScale * k; } // closer: bigger dots
+  { const k = lookOn(Math.min(1, gap / 1000), now); DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = dotScale * k; } // closer: bigger dots
   DOTS.uniforms.uTime.value = TEAM_DOTS.uniforms.uTime.value = now / 1000;
   engine.draw();
   if (!state.ready) return;
