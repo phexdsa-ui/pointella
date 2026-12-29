@@ -212,9 +212,12 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   or there would be no way to Route and Jump). Near enough already, by pinch or wheel, the steps before are left out.
   **Nothing is selected while the map is not deeper than a whole region** (Phex: "if the zoom is not deeper than the zone zone dont select systems please.
   think i mentioned selection often enough"): not by a tap, not when the map opens, and a selected system is let go on the way out (`tooFar` in
-  `galaxy-view.js`). A tap on a system's ground is a tap on
-  the system; a tap beside the map closes the card. The same with "Stars". The region is cut into its own sectors, A to G on an island, and the
-  rest steps back. Zooming in does the same. **Galaxy** goes back out. There is no small map: Phex took the minimap off the galaxy map (**choice**).
+  `galaxy-view.js`). In a sector its neighbours are still in view: a tap on one of
+  them goes there first and selects nothing (Phex: "when i am zoomed it once to an island sector it does select planets instead of zooming in
+  sections"), also after zooming in with two fingers. Only so close that a few systems fill the screen does a tap on any of them open it (**choice**). A tap on a
+  system's ground is a tap on the system; a tap beside the map closes the card. The same with "Stars". The region is cut into its own sectors, A to G on an island, and the
+  rest steps back. Zooming in does the same. **Galaxy** goes back out. Every one of the 13 zones shows its sectors' letters
+  while you see it whole, also the small ones between the islands (Phex: "there are just some islands without a sector. which feels odd"). There is no small map: Phex took the minimap off the galaxy map (**choice**).
 - **The system card upright** (Phex, with a picture: "in upright the system frame is messed up"): the system's picture with the little galaxy in its corner,
   the name, number and kind beside it, the numbers over the whole width under both, only as tall as it has to be. With a lot to say the picture gets smaller,
   and on the smallest phones the card scrolls (**choices**).
