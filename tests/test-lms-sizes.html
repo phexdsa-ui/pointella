@@ -20,6 +20,7 @@ import { fightsOf, shotAt, sidesOf } from '../games/lms/fights.js';
 import { ECO } from '../games/lms/economy.js';
 import { xpOf } from '../games/lms/levels.js';
 import { cleanCarry } from '../games/lms/travel.js';
+import { createBattle } from '../games/sim/battle.js';
 
 const { check, section, done } = createChecks(document.getElementById('out'));
 const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
@@ -52,20 +53,28 @@ try {
     check('with one place left no Ward comes (it takes two), but two Darts do; it never goes below nothing', f.ships === 4 && d.ships === 32 && p.reserve === 0, `${f.ships} ${d.ships} ${p.reserve}`); }
 
   section('the fire goes to all, by the hit points left');   // Phex: "if there are 4k hitpoints [Darts], 4k hitpoints lances and 2k hitpoints wards they get hit 40% 40% 20%"
-  { const g = game([0, 1]), me = plain(retype(g, g.P(0).fleets[0], 'lance')), foes = [['dart', 32], ['lance', 12], ['ward', 1.5]].map(([t, n], i) => plain(retype(g, g.P(1).fleets[i], t, n)));
+  { const g = game([0, 1]), me = plain(retype(g, g.P(0).fleets[0], 'lance')), foes = [['dart', 32], ['lance', 16], ['ward', 2]].map(([t, n], i) => plain(retype(g, g.P(1).fleets[i], t, n)));
     meet(g, [me], foes); g.step(0.05);
     const hp = (f) => TYPES[f.type].hp / g.size[f.type], took = foes.map((f) => (f.start - f.ships) * hp(f) + f.dmg), bare = took.map((n, i) => n / [2 / 3, 1, 1.5][i]), all = bare.reduce((a, b) => a + b, 0);
-    check('48, 48 and 24 hit points left: 40%, 40% and 20% of the fire (before what beats what)', bare.map((n) => (n / all * 100).toFixed(0)).join() === '40,40,20', bare.map((n) => (n / all * 100).toFixed(1)).join());
+    check('64, 64 and 32 hit points left: 40%, 40% and 20% of the fire (before what beats what)', bare.map((n) => (n / all * 100).toFixed(0)).join() === '40,40,20', bare.map((n) => (n / all * 100).toFixed(1)).join());
     check('…Lances hit Wards half as hard again, Darts a third less', near(took[2] / took[1], 0.5 * RULES.strong, 1e-6) && near(took[0] / took[1], RULES.weak, 1e-6), took.map((n) => n.toFixed(3)).join()); }
   { const g = game([0, 1]), mine = g.P(0).fleets.map((f, i) => plain(retype(g, f, TYPE_IDS[i % 3]))), foes = g.P(1).fleets.slice(0, 3).map((f, i) => plain(retype(g, f, TYPE_IDS[i]))), lives = foes.map((f) => TYPES[f.type].hp);
     meet(g, mine, foes); const fight = fightsOf(g)[0], n = [0, 0, 0]; for (let k = 0; k < 3000; k++) { const a = shotAt(g, fight, mine[k % 5], k)?.f; n[foes.indexOf(a)]++; }
-    check('in 3D the shots are seen going the same way', n.every((v, i) => near(v / 3000, lives[i] / 15, 0.03)), n.join());
+    check('in 3D the shots are seen going the same way', n.every((v, i) => near(v / 3000, lives[i] / lives.reduce((a, b) => a + b, 0), 0.03)), n.join());
     const s = sidesOf(g, fight); check('a side\'s share goes by what its fleets are worth, its number by ships', near(s[0].k, 5 / 8) && s[1].ships === 70, JSON.stringify(s)); }
   { const g = createGame({ seed: 5, players: [...Array(12)].map((_, i) => ({ team: i % 2, bot: false })) }), F = (t) => g.fleets.filter((f) => g.P(f.owner).team === t);
     for (const t of [0, 1]) F(t).forEach((f, i) => plain(retype(g, f, TYPE_IDS[i % 3]))); meet(g, F(0), F(1));
     const left = (t) => g.fleets.filter((f) => f.battle && f.type === t).reduce((n, f) => n + g.worth(f), 0), was = g.fleets.reduce((n, f) => n + g.worth(f), 0); let early = null;
     for (let i = 0; i < 6000 && g.battles.length; i++) { g.step(0.05); const all = TYPE_IDS.map(left), sum = all.reduce((a, b) => a + b, 0); if (all.some((n) => n === 0) && sum > was * 0.1 && !early) early = all.map((n) => n.toFixed()).join(); }
     check('in a big battle no type is gone early: Darts too are there until near the end', !early, early ?? ''); }   // Phex: "darts still die early"
+
+  section('one type against another, and against a mix');   // Phex: "look into the darts"
+  { const N = (dart, lance, ward) => ({ dart, lance, ward }), mix = N(3, 3, 3), D = N(9, 0, 0), L = N(0, 9, 0), W = N(0, 0, 9), K = 12;
+    // how much the first side is ahead at the end, of all it had: below nothing when the other wins
+    const ahead = (a, b) => { let sum = 0, won = 0; for (let s = 1; s <= K; s++) { const q = createBattle([a, b].map((n, i) => ({ team: i, ships: null, flag: 'mix', mix: 'mixed', n: { ...n }, whole: false })), s, 1, 'today', 'size'); while (q.g.battles.length && q.g.T < 600) { q.step(0.05); q.g.events.length = 0; }
+      const [x, y] = [0, 1].map((i) => q.fleets[i].reduce((n, f) => n + (f.state !== 'home' ? q.g.worth(f) : 0), 0) / 180); sum += x - y; if (x > y) won++; } return { k: sum / K, won }; };
+    for (const [name, a, b] of [['Darts beat Lances', D, L], ['Lances beat Wards', L, W], ['Wards beat Darts', W, D]]) { const r = ahead(a, b); check(`${name}, always and clearly`, r.won === K && r.k > 0.5, `${r.won} of ${K}, ${(r.k * 100).toFixed()}% left`); }
+    const alone = [D, L, W].map((n) => ahead(n, mix).k); check('any type alone loses to a mix, all three about equally', alone.every((k) => k < -0.3 && k > -0.52), alone.map((k) => (k * 100).toFixed()).join()); }
 
   section('whose ship it was');
   { const g = createGame({ seed: 4, players: [0, 0, 1].map((team) => ({ team, bot: false })) }), mine = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1]].map(([p, i]) => retype(g, g.P(p).fleets[i], 'lance')), foes = g.P(2).fleets.slice(0, 3).map((f, i) => retype(g, f, TYPE_IDS[i]));

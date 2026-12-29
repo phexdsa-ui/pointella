@@ -73,8 +73,8 @@ try {
     const b = createBattle(sidesOf(n, mixed(60 / n, MIXES[0])), 7), all = b.fleets.flat();
     check(`${n} sides, ${60 / n} fleets each: all in one fight, everybody an enemy, all full`, b.g.battles.length === 1 && all.length === 60 && all.every((f) => f.battle && f.ships === b.g.capOf(f.type)) && b.fleets.every((x, i) => b.fleets.slice(i + 1).every((y) => b.g.hostile(x[0].owner, y[0].owner))));
     check('…you lead the first side', b.g.P(b.me).name === 'You' && b.fleets[0][0].owner === b.me);
-    const w = Array(4).fill(0); for (let i = 1; i <= 40; i++) { const t = fightOut(createBattle(sidesOf(n, { dart: 1 }), i)); if (t != null) w[t]++; }
-    check(`…and each of ${n} equal sides wins some of 40`, four.slice(0, n).every(([t]) => w[t] >= 2), w.join());
+    const w = Array(4).fill(0); for (let i = 1; i <= 200; i++) { const t = fightOut(createBattle(sidesOf(n, { dart: 1 }), i)); if (t != null) w[t]++; }
+    check(`…and each of ${n} equal sides wins its share of 200 (some end with nobody left)`, four.slice(0, n).every(([t]) => w[t] >= 0.6 * w.reduce((a, k) => a + k, 0) / n), w.join());
   }
   // no limit (Phex, 2026-12-26: "simply dont limit it"): far more than the preset, and still one battle
   for (const [n, k] of [[2, 100], [4, 60]]) { const b = createBattle(sidesOf(n, mixed(k, MIXES[0])), 3, 10), all = b.fleets.flat(); for (let i = 0; i < 20; i++) b.step(0.05); check(`${n} sides of ${k} fleets: all in one fight, and they stay in it`, count(clean(side(0, 'gravity', { dart: k }), side(0, 'gravity', { dart: 1 }))) === k && b.g.battles.length === 1 && all.length === n * k && all.every((f) => f.battle === b.g.battles[0].id), `${b.g.battles.length} battles, ${all.filter((f) => f.battle).length} fleets`); }

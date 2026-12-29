@@ -31,7 +31,7 @@ while building, open to change; Phex has not confirmed these).
 - **Fleets by size** (rules 38, `RULES.size`): **40 Darts, 20 Lances or 10 Wards**. **Phex**, 2026-12-27: "some ratio between [Wards],
   lances, and darts would make sense? Meaning one [Ward] is way larger, so you got technically less, basically setting the numbers of the
   darts higher and reducing the hit points based on it"; 2026-12-29: "fleet changes and math should go live next release". A Dart has half the hit points and
-  attack it had, a Ward twice, so a full fleet of any type is worth what it was: it hits monsters and pirates as hard, carries as much, brings
+  attack of its place, a Ward twice, so a full fleet of any type is worth what it was: it hits monsters and pirates as hard, carries as much, brings
   as many points. In code `g.worth(f)`, its ships counted in Lances: whatever compares or adds up fleets goes by that, not by ships.
 - **choice**: 100 places in reserve, +40 every 2 min. A Lance takes one place, two Darts share one, a Ward takes two. Darts changed to
   Wards at home stay worth the same; what does not make a whole ship goes to the reserve.
@@ -71,6 +71,10 @@ while building, open to change; Phex has not confirmed these).
 | Darts | fast | Swarm: every 4 s they dodge half the hits |
 | Lances | middle | Charge: a volley that hits 2.4× |
 | Wards | slow, tough | Pulse: the shield ring takes 60% less |
+
+Attack and hit points of a Lance's place (two Darts, one Lance, half a Ward): Darts 1.2 and 4, Lances 1.6 and 4, Wards 0.7 and 8. Darts had 1 and 3
+until rules 39. Then **Phex** (2026-12-29, on Darts alone losing clearest to a mix): "look into the darts", and picked 1.2 and 4
+([pooled-battles.md](pooled-battles.md), "Stronger Darts").
 
 - **Phex**: every fleet flies under a **flagship** = its weapon modifier,
   picked in a setup phase; more modifiers can be picked up on the map.
