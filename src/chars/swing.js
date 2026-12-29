@@ -17,7 +17,7 @@ const G = 56;                 // world units: a character is 10 tall, so this is
 const TICK = 1 / 120, MOST = 5; // a fixed small step; at most so many a frame (a slow phone gets slower cloth, no wild one)
 const ROUNDS = 5, FAR = 2.5;  // how often lengths are put right a step; a root that jumps further than this in a frame starts at rest
 
-const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ma = new THREE.Matrix4(), mb = new THREE.Matrix4();
+const va = new THREE.Vector3(), vd = new THREE.Vector3(), ve = new THREE.Vector3(), vf = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ma = new THREE.Matrix4(), mb = new THREE.Matrix4();
 
 export function addSwing(mesh, parts) {
   if (mesh.userData.swing) return mesh.userData.swing;
@@ -44,7 +44,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     const at = p.lines.map((L) => L.bones.map((b, i) => { P.push({ p, L, i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
     all.push({ p, at });
   }
-  const spots = () => { for (const x of P) x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); };
+  const spots = () => { for (const x of P) { x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); if (x.away) x.out.copy(x.away).transformDirection(x.L.on.matrixWorld); } };
   spots();
   const link = (a, b, soft) => { if (a.w + b.w) links.push({ a, b, long: a.aim1.distanceTo(b.aim1), soft }); };
   for (const { p, at } of all) at.forEach((row, r) => {
@@ -52,22 +52,37 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     const next = at[r + 1] ?? (p.ring === 'closed' ? at[0] : null); if (!p.ring || !next) return;
     row.forEach((x, i) => { if (!next[i]) return; link(x, next[i], 0.7); if (i) { link(row[i - 1], next[i], 0.3); link(x, next[i - 1], 0.3); } }); // across, and slanted against shearing
   });
-  const solid = body.map((c) => ({ a: by[c.from], b: by[c.to], r: c.r, r2: c.r2 ?? c.r, for: c.for, off: c.off ? new THREE.Vector3(...c.off) : null, a0: new THREE.Vector3(), a1: new THREE.Vector3(), b0: new THREE.Vector3(), b1: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3() })).filter((c) => c.a && c.b);
+  const solid = body.map((c) => ({ a: by[c.from], b: by[c.to], r: c.r, r2: c.r2 ?? c.r, for: c.for, limb: /Thigh|Calf/.test(c.from), off: c.off ? new THREE.Vector3(...c.off) : null, a0: new THREE.Vector3(), a1: new THREE.Vector3(), b0: new THREE.Vector3(), b1: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3() })).filter((c) => c.a && c.b);
   const limbs = () => { for (const c of solid) { c.a1.setFromMatrixPosition(c.a.matrixWorld); c.b1.setFromMatrixPosition(c.b.matrixWorld); if (c.off) { c.a1.add(c.off); c.b1.add(c.off); } } };
   // where the limbs are at rest, seen from the hip: the cloth starts round those and the limbs move into the pose, so no leg starts outside
   const hip = by.Hip ?? mesh.skeleton.bones[0]; limbs(); ma.copy(hip.matrixWorld).invert(); for (const c of solid) { c.ha = c.a1.clone().applyMatrix4(ma); c.hb = c.b1.clone().applyMatrix4(ma); }
+  // which way is out of the coat, more to the side than to the front: an open coat goes round a leg, not over it
+  for (const x of P) if (x.p.ring) { va.setFromMatrixPosition(hip.matrixWorld); x.away = x.aim1.clone().sub(va).multiply(vb.set(1, 0, 0.5)).normalize().applyQuaternion(x.L.on.getWorldQuaternion(qa).invert()); x.out = new THREE.Vector3(); }
+  const threads = links.filter((l) => l.a.p.ring && l.soft > 0.5);
   let left = 0, fresh = true;
 
   function rest() { spots(); limbs(); for (const x of P) { x.now.copy(x.aim1); x.was.copy(x.aim1); x.aim0.copy(x.aim1); } for (const c of solid) { c.a0.copy(c.ha).applyMatrix4(hip.matrixWorld); c.b0.copy(c.hb).applyMatrix4(hip.matrixWorld); } fresh = false; left = 0; }
 
-  // out of a limb: a capsule that may be thicker at one end
-  function push(x) {
+  // out of a limb: a capsule that may be thicker at one end. A coat knows its outer side (out): cloth that a fast leg has gone through is
+  // brought back round on that side, or the leg would stay stuck through it. True: moved, by vc
+  function clear(at, p, out) {
+    let hit = false; vd.set(0, 0, 0);
     for (const c of solid) {
-      if (c.for && c.for !== x.p.name) continue; va.copy(c.B).sub(c.A); const k = Math.max(0, Math.min(1, vb.copy(x.now).sub(c.A).dot(va) / va.lengthSq())), r = c.r + (c.r2 - c.r) * k + x.p.thick;
-      vb.copy(c.A).addScaledVector(va, k); vc.copy(x.now).sub(vb); const d = vc.length();
-      if (d < r && d > 1e-5) { x.now.addScaledVector(vc, (r - d) / d); x.was.lerp(x.now, 0.35); } // rubs a little
+      if (c.for && c.for !== p.name) continue; va.copy(c.B).sub(c.A); const l2 = va.lengthSq(), k = Math.max(0, Math.min(1, vb.copy(at).add(vd).sub(c.A).dot(va) / l2)), r = c.r + (c.r2 - c.r) * k + p.thick;
+      vb.copy(c.A).addScaledVector(va, k); vc.copy(at).add(vd).sub(vb); const d = vc.length(); if (d >= r || d < 1e-5) continue; hit = true;
+      if (out && c.limb) { ve.copy(out).addScaledVector(va, -out.dot(va) / l2); const l = ve.length(); if (l > 0.3 && vc.dot(ve) < 0) { vd.addScaledVector(ve.multiplyScalar(r / l).sub(vc), 0.3); continue; } }
+      vd.addScaledVector(vc, (r - d) / d);
     }
+    return hit;
+  }
+  function push(x) {
+    if (clear(x.now, x.p, x.p.ring && x.out)) { x.now.add(vd); x.was.lerp(x.now, 0.35); } // rubs a little
     if (floor !== null && x.now.y < floor + x.p.thick) { x.now.y = floor + x.p.thick; x.was.lerp(x.now, 0.5); }
+  }
+  // the threads between the points too: a knee is no thicker than the net is wide
+  function pushThread({ a, b }) {
+    vf.copy(a.now).add(b.now).multiplyScalar(0.5); if (!clear(vf, a.p, a.out)) return; const k = 1 / (a.w + b.w) * 2 * 0.5;
+    if (a.w) { a.now.addScaledVector(vd, k); a.was.addScaledVector(vd, k * 0.7); } if (b.w) { b.now.addScaledVector(vd, k); b.was.addScaledVector(vd, k * 0.7); }
   }
 
   const settle = (wind) => { rest(); for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind); };
@@ -84,7 +99,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     }
     for (let n = 0; n < ROUNDS; n++) {
       for (const { a, b, long, soft } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6, k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
-      for (const x of P) if (x.w) push(x);
+      if (n % 2 === 0) for (const t of threads) pushThread(t); for (const x of P) if (x.w) push(x);
     }
     for (const x of P) if (x.w) { const top = x.L.top ??= P.find((y) => y.L === x.L && !y.i); va.copy(x.now).sub(top.now); const d = va.length(); if (d > x.top * 1.02) x.now.copy(top.now).addScaledVector(va, x.top * 1.02 / d); } // never longer than it is
   }
