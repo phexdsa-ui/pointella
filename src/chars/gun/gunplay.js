@@ -15,32 +15,33 @@ import { loadGlb } from '../sample.js';
 const V = (...a) => new THREE.Vector3(...a), RAD = Math.PI / 180;
 // the revolver's own places (lastword.glb: 1 long, the barrel up y, its sights towards -z)
 const GUN = { file: '../gear/models/lastword.glb', size: 1.9, grip: V(0, -0.38, 0.045), guard: V(0, -0.215, -0.012) };
-const HIP = { y: -0.28, z: 0.06, off: 0.13, tilt: -120 }; // the holster, on the outside of her right thigh and under the coat: where the trigger guard is, how far off the leg, how the barrel hangs (back, so the grip is ahead, near her hand: Phex, "so the guns head is further ahead (turn by >30 degree)")
+const HIP = { y: -0.28, z: 0.6, off: 0.13, tilt: -120 }; // the holster, on the outside of her right thigh, where red meets black (Phex: "aligning with the red/black line"), and under the coat: where the trigger guard is, how far off the leg, how the barrel hangs (back, so the grip is ahead, near her hand: Phex, "so the guns head is further ahead (turn by >30 degree)")
 const CANT = HIP.tilt + 86, hung = (up, share = 1) => up + CANT * share, out = (d, x = 0, z = 0) => [x, -Math.sin(HIP.tilt * Math.PI / 180) * d, -Math.cos(HIP.tilt * Math.PI / 180) * d + z]; // the hand turns with the holster (share: how much of it), and the gun comes out along its barrel
+const AHEAD = HIP.z - 0.06, free = (x, y, z, k = 1) => [x, y, z - AHEAD * k]; // places that belong to her body, not to the holster (k: how much)
 // The show: at a time, where the guard is (off the holster), where the barrel points (degrees up, and to her left), how closed the fingers and
 // the trigger finger are, and how much the arm is led (k). Times from films of trick shooters: a draw takes 0.15 s, a spin a third of one
 const KEYS = [
   { t: 0, k: 0, at: [-0.2, 0.3, 0.3], up: -60, side: 0, fist: 0.25, finger: 0.25 },
   { t: 0.15, k: 0, at: [-0.2, 0.3, 0.3], up: -60, side: 0, fist: 0.25, finger: 0.25 },
-  { t: 0.45, k: 1, at: [0.5, 0.45, 1.2], up: -45, side: 10, fist: 0.2, finger: 0.2 }, // to the front edge
-  { t: 0.56, k: 1, at: [0.45, 0.42, 1.12], up: -45, side: 10, fist: 0.75, finger: 0.6 }, // takes it
-  { t: 0.74, k: 1, at: [-0.55, 0.5, 0.75], up: -50, side: 0, fist: 0.75, finger: 0.6 }, // round her hip
-  { t: 0.95, k: 1, at: [-0.55, 0.45, -0.45], up: -65, side: -10, fist: 0.7, finger: 0.6 }, // behind the holster
-  { t: 1.08, k: 1, at: [-0.5, 0.42, -0.5], up: -65, side: -10, fist: 0.2, finger: 0.2 }, // lets go
+  { t: 0.45, k: 1, at: free(0.5, 0.45, 1.2), up: -45, side: 10, fist: 0.2, finger: 0.2 }, // to the front edge
+  { t: 0.56, k: 1, at: free(0.45, 0.42, 1.12), up: -45, side: 10, fist: 0.75, finger: 0.6 }, // takes it
+  { t: 0.74, k: 1, at: free(-0.55, 0.5, 0.75, 1), up: -50, side: 0, fist: 0.75, finger: 0.6 }, // round her hip
+  { t: 0.95, k: 1, at: free(-0.55, 0.45, -0.45, 1), up: -65, side: -10, fist: 0.7, finger: 0.6 }, // behind the holster
+  { t: 1.08, k: 1, at: free(-0.5, 0.42, -0.5, 1), up: -65, side: -10, fist: 0.2, finger: 0.2 }, // lets go
   { t: 1.4, k: 1, at: [-0.14, 0.24, 0.26], up: hung(-62, 0.6), side: 4, fist: 0.12, finger: 0.05 }, // the hand hovers
   { t: 1.9, k: 1, at: [-0.14, 0.22, 0.25], up: hung(-62, 0.6), side: 4, fist: 0.16, finger: 0.05 },
   { t: 1.98, k: 1, at: [0, 0, 0], up: HIP.tilt, side: 0, fist: 0.85, finger: 0.2 }, // the grip
   { t: 2.06, k: 1, at: out(0.85, -0.1), up: hung(-72), side: 0, fist: 0.95, finger: 0.3 }, // out
-  { t: 2.15, k: 1, at: [-0.2, 0.95, 1.35], up: 2, side: 0, fist: 1, finger: 0.55 }, // level
-  { t: 2.22, k: 1, at: [-0.2, 1.08, 1.12], up: 21, side: 0, fist: 1, finger: 0.75 }, // the kick of a shot
-  { t: 2.4, k: 1, at: [-0.2, 0.95, 1.35], up: 1, side: 0, fist: 1, finger: 0.5 },
-  { t: 2.75, k: 1, at: [-0.2, 0.95, 1.4], up: 0, side: 0, fist: 0.9, finger: 0.5 },
-  { t: 2.91, k: 1, at: [-0.24, 1.15, 1.45], up: 12, side: 0, fist: 0.15, finger: 0.55 }, // the fist opens, the gun turns
-  { t: 3.55, k: 1, at: [-0.24, 1.2, 1.3], up: 8, side: 0, fist: 0.12, finger: 0.55 },
-  { t: 3.8, k: 1, at: [-0.24, 1.05, 1.35], up: 4, side: 0, fist: 0.8, finger: 0.5 }, // caught in the fist
-  { t: 4.02, k: 1, at: [-0.2, 1.05, 1.4], up: 4, side: 8, roll: 90, fist: 0.12, finger: 0.1 }, // turned over: it lies on the open palm
-  { t: 4.8, k: 1, at: [-0.2, 1.12, 1.4], up: 4, side: 8, roll: 90, fist: 0.06, finger: 0.05 }, // and spins there
-  { t: 4.98, k: 1, at: [-0.2, 1.05, 1.3], up: 2, side: 4, roll: 60, fist: 0.9, finger: 0.4 }, // the hand closes round the grip
+  { t: 2.15, k: 1, at: free(-0.2, 0.95, 1.35), up: 2, side: 0, fist: 1, finger: 0.55 }, // level
+  { t: 2.22, k: 1, at: free(-0.2, 1.08, 1.12), up: 21, side: 0, fist: 1, finger: 0.75 }, // the kick of a shot
+  { t: 2.4, k: 1, at: free(-0.2, 0.95, 1.35), up: 1, side: 0, fist: 1, finger: 0.5 },
+  { t: 2.75, k: 1, at: free(-0.2, 0.95, 1.4), up: 0, side: 0, fist: 0.9, finger: 0.5 },
+  { t: 2.91, k: 1, at: free(-0.24, 1.15, 1.45), up: 12, side: 0, fist: 0.15, finger: 0.55 }, // the fist opens, the gun turns
+  { t: 3.55, k: 1, at: free(-0.24, 1.2, 1.3), up: 8, side: 0, fist: 0.12, finger: 0.55 },
+  { t: 3.8, k: 1, at: free(-0.24, 1.05, 1.35), up: 4, side: 0, fist: 0.8, finger: 0.5 }, // caught in the fist
+  { t: 4.02, k: 1, at: free(-0.2, 1.05, 1.4), up: 4, side: 8, roll: 90, fist: 0.12, finger: 0.1 }, // turned over: it lies on the open palm
+  { t: 4.8, k: 1, at: free(-0.2, 1.12, 1.4), up: 4, side: 8, roll: 90, fist: 0.06, finger: 0.05 }, // and spins there
+  { t: 4.98, k: 1, at: free(-0.2, 1.05, 1.3), up: 2, side: 4, roll: 60, fist: 0.9, finger: 0.4 }, // the hand closes round the grip
   { t: 5.29, k: 1, at: [-0.05, 1.1, 0.35], up: -60, side: 0, fist: 0.75, finger: 0.4 }, // caught over the holster
   { t: 5.41, k: 1, at: out(0.8), up: HIP.tilt, side: 0, fist: 0.95, finger: 0.3 },
   { t: 5.59, k: 1, at: [0, 0, 0], up: HIP.tilt, side: 0, fist: 0.9, finger: 0.2 }, // back in
@@ -108,8 +109,10 @@ export async function createGunplay(c) {
   const hip = B.Hip, hipRest = hip.matrixWorld.clone(), hand = B.R_Hand, skin = c.model ?? mesh, K = GUN.size;
   // her skin at rest
   const pts = (() => { const A = skin.geometry.attributes.position, v = V(), out = new Float32Array(A.count * 3); for (let i = 0; i < A.count; i++) v.fromBufferAttribute(A, i).applyMatrix4(skin.matrixWorld).toArray(out, i * 3); return out; })();
-  const side = (y, r = 0.12) => { let x = 0; for (let i = 0; i < pts.length; i += 3) if (pts[i] < x && pts[i] > -1.4 && Math.abs(pts[i + 1] - y) < r && Math.abs(pts[i + 2] - HIP.z) < 0.3) x = pts[i]; return x; }; // (further out are her hands)
-  const thigh = B.R_Thigh, thighRest = thigh.matrixWorld.clone(), lean = Math.atan2(side(HIP.y - 0.9) - side(HIP.y), 0.9), home = V(Math.min(side(HIP.y), side(HIP.y - 0.45) + Math.tan(lean) * -0.45) - HIP.off, HIP.y, HIP.z), slant = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -lean);
+  const legs = (() => { const I = skin.geometry.attributes.skinIndex, W = skin.geometry.attributes.skinWeight, is = mesh.skeleton.bones.map((b) => /Hip|Thigh|Calf|Waist/.test(b.name)), out = new Uint8Array(I.count); for (let i = 0; i < I.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (is[I.getComponent(i, k)]) w += W.getComponent(i, k); out[i] = w > 0.5 ? 1 : 0; } return out; })(); // not her hands, which hang beside them
+  const side = (y, z = HIP.z, wide = 0.2, r = 0.12) => { let x = 0; for (let i = 0; i < pts.length; i += 3) if (legs[i / 3] && pts[i] < x && Math.abs(pts[i + 1] - y) < r && Math.abs(pts[i + 2] - z) < wide) x = pts[i]; return x; };
+  const thigh = B.R_Thigh, thighRest = thigh.matrixWorld.clone(), way = { y: Math.sin(HIP.tilt * RAD), z: Math.cos(HIP.tilt * RAD) }, by = (d) => side(HIP.y + way.y * d, HIP.z + way.z * d), // her skin beside the barrel, d along it
+    lean = Math.atan2(by(1) - by(0), -way.y), home = V(Math.min(...[-0.2, 0, 0.25, 0.5, 0.75, 1, 1.15].map((d) => by(d) + way.y * d * Math.tan(lean))) - HIP.off, HIP.y, HIP.z), slant = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -lean);
   const aim = (up, side, out = new THREE.Quaternion()) => out.setFromEuler(new THREE.Euler(0, side * RAD, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), (90 - up) * RAD));
 
   // the hand at rest: the fingers' way, the line across the knuckles to the thumb, and the middle of the closed fist
@@ -162,7 +165,7 @@ export async function createGunplay(c) {
     body(t) { const h = hipsAt(((t % G.secs) + G.secs) % G.secs), leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
     step(t, { arms = null, swing = null } = {}) {
       t = ((t % G.secs) + G.secs) % G.secs; const s = keyAt(t), k = s.k, h = hipsAt(t); moveBy(); if (arms) arms.sides[1].led = k; { takes(t, swing); if (stopper) { // the coat's front edge says where the coat is: in front, it hangs over the holster, behind, it stays there, and in between the holster is not in its way (on a slow phone the coat comes later than the moment says)
-        const z = front(swing), before = z > 0.12 || t < OPENS || t > CLOSES, behind = !before && z < -0.12; stopper.r = STOPPER * (before ? 1 : behind ? 0.5 : 0); stopper.limb = !behind; behindCoat.value = t < OPENS || t > CLOSES + 0.3 ? 0.4 : 0; } }
+        const z = front(swing), before = z > 0.12 || t < OPENS || t > CLOSES, behind = !before && z < -0.12; stopper.r = STOPPER * (before ? 1 : behind ? 0.5 : 0); stopper.limb = !behind; behindCoat.value = t < OPENS || t > CLOSES + 0.3 ? 0.06 : 0; } }
       const by = 1 - ease(s.at.length() / 0.9), turn = hipQ.clone().multiply(aim(s.up, s.side - h.turn)).slerp(thighQ.clone().multiply(slant).multiply(aim(s.up, s.side)), by), rolled = turn.clone().multiply(q.setFromAxisAngle(V(0, 1, 0), s.roll * RAD)), palmQ = rolled.multiply(heldIn.clone().invert()), at = home.clone().add(s.at).applyMatrix4(M).lerp(home.clone().add(s.at).applyMatrix4(MT), by); // near the holster it goes with her thigh, else with her hips
       if (k > 0) lead(at.clone().sub(guardIn.clone().applyQuaternion(palmQ)), palmQ, k);
       for (const f of fingers) { const own = f.f === 'Index', to = own ? POINT[f.k - 1] * s.finger * 1.6 : CURL[f.k - 1] * s.fist * (f.f === 'Thumb' ? 0.45 : 1); q.setFromAxisAngle(f.axis, to); f.b.quaternion.copy(f.rest).multiply(q); } hand.updateMatrixWorld(true);
@@ -200,6 +203,6 @@ function makeHolster(pts, home, turn, side) {
   add(skin([band(y0 - 0.11, 0), band(y0 - 0.1, 0.03), band(y0 + 0.1, 0.03), band(y0 + 0.11, 0)]), leather);
   const buckle = add(new THREE.TorusGeometry(0.13, 0.025, 8, 4), gold); buckle.rotation.z = Math.PI / 4; buckle.position.set(0, y0, r[0] + 0.05);
   // the strap from the belt down to the pouch, on the outside of her hip
-  out = holster; const hipAt = r[Math.round(0.75 * SIDE)], strap = [[y0 + 0.1, 0.05, 0.16, -hipAt], [y0 - 0.12, 0.07, 0.17, -hipAt], [y0 - 0.5, 0.06, 0.15], [home.y + 0.3, 0.05, 0.15], [home.y - 0.05, 0.03, 0.14], [home.y - 0.5, 0.03, 0.12]].map(([y, off, w, x]) => [-1, 1].map((k) => [(x ?? side(y)) - off, y, home.z + k * w])); const dull = leather.clone(); dull.roughness = 0.95; add(skin(strap, false), dull); // flat, so the blue light from behind would shine on all of it at once
+  out = holster; const strap = [[y0 + 0.1, 0.1, 0.16], [y0 - 0.12, 0.11, 0.17], [y0 - 0.3, 0.07, 0.16], [y0 - 0.5, 0.06, 0.15], [home.y + 0.5, 0.05, 0.15], [home.y + 0.3, 0.05, 0.15], [home.y - 0.05, 0.03, 0.14], [home.y - 0.5, 0.03, 0.12]].map(([y, off, w]) => [-1, 1].map((k) => { const z = home.z - 0.2 + k * w * 0.85; return [side(y, z, 0.15) - off, y, z]; })); const dull = leather.clone(); dull.roughness = 0.95; add(skin(strap, false), dull); // flat, so the blue light from behind would shine on all of it at once
   return { belt, holster };
 }
