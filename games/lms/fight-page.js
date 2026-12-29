@@ -32,6 +32,7 @@ import { drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { xyText } from './places.js';
 import { t as words } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
+import { mapFingers } from '../../src/engine/map-fingers.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
@@ -123,50 +124,13 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   // camera?"): one moves, round a fleet you follow it turns and tilts (Phex: "they should be able to adjust the angle"); two zoom to the spot between them, turned they turn it, both up or down tilt it. A tap on a fleet follows it,
   // one beside lets it go; two taps fly to that spot. With a mouse: the wheel zooms, the right button or Shift turns and tilts
   let toEditor = null;   // a tap goes to the camera sample editor instead
-  const pts = new Map(), SLACK = 9, TAP_MS = 350, TWIST = 0.16; let pinch = null, tap = null, tapped = null, fling = null;
-  const spot = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const two = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
-  const begin = () => { const n = two(); f3?.camera.grab(n.x, n.y); return { ...n, from: n, does: null, turns: false, starts: [...pts.values()].map((q) => ({ ...q })) }; };
-  // what two fingers do is settled by their first px: both the same way up or down is a tilt, all else holds the picture
-  function pinched(c) {
-    const n = two(), p = pinch, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), [a, b] = [...pts.values()].map((q, i) => ({ x: q.x - p.starts[i].x, y: q.y - p.starts[i].y }));
-    if (!p.does) {
-      if (Math.max(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < SLACK) return;
-      const both = a.y * b.y > 0 && Math.min(Math.abs(a.y), Math.abs(b.y)) > 3, one = !both && Math.min(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < 3; if (one && Math.max(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < SLACK * 2) return;   // the other one has not moved yet
-      p.does = both && !c.flat && Math.abs(n.d - p.from.d) < Math.abs(n.y - p.from.y) * 0.6 && Math.abs(n.x - p.from.x) < Math.abs(n.y - p.from.y) ? 'tilt' : 'hold';
-    }
-    if (p.does === 'tilt') c.tilt(n.y - p.y);
-    else {
-      if (c.fid == null) c.pan(n.x - p.x, n.y - p.y); if (n.d > 8 && p.d > 8) c.zoom(p.d / n.d, n.x, n.y);
-      if (p.turns) c.twist(wrap(n.a - p.a), n.x, n.y); else if (Math.abs(wrap(n.a - p.from.a)) > TWIST) p.turns = true;   // a pinch is never quite straight: it turns only when you mean it
-    }
-    Object.assign(p, n);
-  }
-  canvas.addEventListener('pointerdown', (e) => {
-    views(false);
-    try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } const p = spot(e); pts.set(e.pointerId, p); f3?.camera.hold(pts.size); fling = null;
-    tap = pts.size === 1 ? { ...p, at: e.timeStamp, turns: e.button === 2 || e.shiftKey } : null; pinch = pts.size === 2 ? begin() : null; if (tap) f3?.camera.grab(p.x, p.y);
+  const cam = () => f3.camera;
+  mapFingers(canvas, {
+    ready: () => !!f3, hold: (n) => { if (n) views(false); f3?.camera.hold(n); }, grab: (x, y) => f3?.camera.grab(x, y), turns: () => cam().fid != null, steady: () => cam().fid != null, level: () => cam().flat,
+    pan: (from, by) => cam().pan(by.x, by.y), orbit: (dx, dy) => cam().orbit(dx, dy), zoom: (k, x, y) => cam().zoom(k, x, y), twist: (a, x, y) => cam().twist(a, x, y), tilt: (dy) => cam().tilt(dy), glide: (v) => cam().pan(v.x * 130, v.y * 130),
+    twice: (x, y) => { if (!f3.victory) cam().dive(x, y); },   // who flies there is nobody to follow
+    tap: (x, y) => { if (f3.victory) return; const c = cam(), fid = c.pick(x, y); if (toEditor) { toEditor(fid); return; } if (fid !== c.fid || fid != null) c.follow(fid); paintView(); },
   });
-  canvas.addEventListener('pointermove', (e) => {
-    const p = pts.get(e.pointerId); if (!p || !f3) return; const q = spot(e), dx = q.x - p.x, dy = q.y - p.y;
-    if (tap && !tap.far) { if (Math.hypot(q.x - tap.x, q.y - tap.y) < SLACK) return; tap.far = true; }   // a finger that taps is never quite still
-    Object.assign(p, q); const c = f3.camera;
-    if (pts.size === 1) {
-      if (tap?.turns || c.fid != null) { c.orbit(dx, dy); return; } c.pan(dx, dy);
-      const ms = Math.max(1, e.timeStamp - (fling?.at ?? e.timeStamp - 16)), k = Math.min(1, ms / 60), v = fling ?? { x: 0, y: 0 }; fling = { x: v.x + (dx / ms - v.x) * k, y: v.y + (dy / ms - v.y) * k, at: e.timeStamp };
-    } else if (pts.size === 2 && pinch) pinched(c);
-  });
-  const up = (e) => {
-    if (!pts.delete(e.pointerId)) return; f3?.camera.hold(pts.size); pinch = pts.size === 2 ? begin() : null; const t = tap; if (!pts.size) tap = null;
-    if (!pts.size && fling && f3 && e.timeStamp - fling.at < 60 && Math.hypot(fling.x, fling.y) > 0.25) f3.camera.pan(fling.x * 130, fling.y * 130);   // let go while moving: it glides on a little
-    if (pts.size === 1 && f3) { const [q] = pts.values(); f3.camera.grab(q.x, q.y); } fling = null;
-    if (e.type !== 'pointerup' || !t || t.far || pts.size || e.timeStamp - t.at > TAP_MS || !f3) return;
-    const c = f3.camera, again = tapped && e.timeStamp - tapped.at < TAP_MS && Math.hypot(t.x - tapped.x, t.y - tapped.y) < 40; tapped = again ? null : { ...t, at: e.timeStamp };
-    if (f3.victory) return;   // who flies there is nobody to follow
-    if (again) c.dive(t.x, t.y); else if (toEditor) toEditor(c.pick(t.x, t.y)); else { const fid = c.pick(t.x, t.y); if (fid !== c.fid || fid != null) c.follow(fid); paintView(); }
-  };
-  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const p = spot(e); f3?.camera.zoom(Math.exp(e.deltaY * 0.0012), p.x, p.y); }, { passive: false });
   // who moves the camera (Phex, 2026-12-27: "we got flat, cinematic, focused, free with timer to cinematic or on event (end), total free"): the
   // key says it, a tap opens the choice. Focused is a tap on a fleet
   const VIEWS = [['cinema', 'film', 'Cinematic', 'Shots of where the most is going on'], ['free', 'look', 'Free', 'You move it; after a while without a touch the shots begin'], ['locked', 'lock', 'Locked', 'You move it, and it stays until the fight is over'], ['flat', 'above', 'Flat', 'Straight from above, like the map']];
