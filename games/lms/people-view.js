@@ -30,7 +30,7 @@
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createEventList } from './event-list.js';
 import { createGroupList } from './group-list.js';
-import { ago, t as txt } from '../../ui/text.js';
+import { ago, inLang, t as txt } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
 
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
@@ -199,6 +199,8 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   // ---------- mail ----------
   let post = { list: [], unread: 0, only: false }, letter = null, draft = null;   // letter: the n of the mail shown; draft: { who, name, re, wing }
   const ICON = { player: 'mail', wing: 'wing', report: 'time', news: 'info', event: 'date' }, FROM = { report: txt('While you were away'), news: txt('News') };
+  // what the game writes comes in English and shows in the player's language; what people write stays as it is
+  const local = (x) => (x.kind === 'report' ? { ...x, lines: x.lines.map(([at, s]) => [at, inLang(s)]) } : x.kind === 'news' ? { ...x, title: inLang(x.title), text: inLang(x.text) } : x.kind === 'event' || x.ev ? { ...x, title: inLang(x.title), text: inLang(x.text) } : x);
   const from = (x) => (x.kind === 'event' ? x.title : FROM[x.kind]) ?? (x.kind === 'wing' ? `[${x.tag}] ${x.name}` : x.name);
   const first = (x) => (x.kind === 'news' ? x.title : x.kind === 'report' ? x.lines.at(-1)[1] : x.text).replace(/\s+/g, ' ');
   function mails() {
@@ -250,11 +252,11 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   el.addEventListener('click', (e) => { if (e.target.closest('.at')) api.close(); }, true);
   // ---------- people in lists and one by one ----------
   const act = (what, who, more = {}) => ask({ t: 'people', do: what, who, ...more });
-  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? txt('online · {place}', { place: sysText(p.sys) }) : 'online') : p.seen ? ago((Date.now() - p.seen) / 1000) : 'offline');
+  const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? txt('online · {place}', { place: sysText(p.sys) }) : txt('online')) : p.seen ? ago((Date.now() - p.seen) / 1000) : txt('offline'));
   function row(p, ...keys) {
     const r = doc.createElement('div'), b = doc.createElement('button'), nm = text('b', '', `${p.tag ? `[${p.tag}] ` : ''}${p.name}`);
     r.className = 'pp-person'; r.dataset.who = p.id; b.type = 'button'; b.className = 'pp-who'; b.title = txt('{name}: more', { name: p.name }); nm.style.color = colorOf(p.team);
-    b.append(nm, text('span', 'pp-no', `#${p.no}`), text('small', p.on ? 'on' : '', status(p) || (p.friend === 'sent' ? 'asked' : ''))); b.addEventListener('click', () => api.person(p.id, p.name));
+    b.append(nm, text('span', 'pp-no', `#${p.no}`), text('small', p.on ? 'on' : '', status(p) || (p.friend === 'sent' ? txt('asked') : ''))); b.addEventListener('click', () => api.person(p.id, p.name));
     r.append(b, ...keys); return r;
   }
   const part = (title, rows) => (rows.length ? [text('h3', '', title), ...rows] : []);
@@ -338,7 +340,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     groups: (m) => { groups.take(m); if (!el.hidden) sure = ''; }, group: (m) => groups.got(m), groupLine: (m) => groups.line(m),
     noGroups: () => groups.clear(),
     openGroups() { if (el.hidden) api.open('mail'); else show('mail'); groups.start(); },
-    mail(m) { if (m.kept === false) return; post = { ...post, ...m }; mails(); if (letter !== null) drawLetter(); },
+    mail(m) { if (m.kept === false) return; post = { ...post, ...m }; if (m.list) post.list = m.list.map(local); mails(); if (letter !== null) drawLetter(); },
     get events() { return dates.open; },
     calendar(m) { if (m.kept === false) return; dates.take(m); el.querySelector('[data-tab="events"] b').textContent = dates.open || ''; if (!el.hidden && m.done) { sure = ''; say(m.said ?? ''); } },
     mailed(to) { if (el.hidden) return; $('.pp-text').value = ''; $('.pp-in-to').value = ''; left(); show(letter !== null ? 'letter' : tab === 'you' ? 'mail' : tab); say(txt('Sent to {to}', { to })); },

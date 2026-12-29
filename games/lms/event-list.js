@@ -9,7 +9,7 @@
 //   ev.tick()               the countdowns
 // Titles and texts come from people: they only ever go in as text.
 import { dotIcons } from '../../ui/icons.js';
-import { t, wait, when, t as txt } from '../../ui/text.js';
+import { inLang, t, wait, when, t as txt } from '../../ui/text.js';
 
 const ANSWERS = [['yes', 'ok', txt('Yes')], ['maybe', 'time', txt('Maybe')], ['no', 'nope', txt('No')]];
 // what a datetime-local field holds
@@ -18,6 +18,7 @@ const field = (at) => new Date(at - new Date(at).getTimezoneOffset() * 60000).to
 export function createEventList({ list, form, ask, say, twice, key, text, pills = () => {}, friends = () => [], here = () => '', onAerie = () => {}, onPerson = () => {}, onForm = () => {}, doc = document }) {
   let state = { leads: false, list: [] }, off = 0, inviting = null;   // off: the server's clock less this phone's; inviting: the event whose friends are shown
   const now = () => Date.now() + off;
+  const inKind = (e, s) => (e.kind === 'wing' ? s : inLang(s));   // the game's own events come in English, a Wing's are its people's words
   const inForm = (tag, cls, more) => Object.assign(doc.createElement(tag), { className: cls }, more);
   const name = inForm('input', 'ev-title', { maxLength: 40, placeholder: txt('What is it?'), autocomplete: 'off' }), at = inForm('input', 'ev-at', { type: 'datetime-local' }),
     place = inForm('input', 'ev-place', { maxLength: 40, placeholder: txt('Where? C25 512:488'), autocomplete: 'off', spellcheck: false }), words = inForm('textarea', 'ev-text', { maxLength: 200, rows: 3, placeholder: txt('More about it') });
@@ -37,12 +38,12 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
     const c = doc.createElement('div'), top = doc.createElement('div'), i = doc.createElement('i'), info = doc.createElement('p'), ks = doc.createElement('div');
     c.className = `ev-card ${e.kind}`; c.dataset.id = e.id; top.className = 'pp-card'; i.className = 'ti'; i.dataset.ic = e.kind === 'wing' ? 'wing' : e.kind === 'rank' ? 'time' : 'date'; info.className = 'ev-when'; ks.className = 'pp-keys';
     const cnt = text('b', 'ev-in', count(e)); cnt.dataset.at = e.at; cnt.classList.toggle('on', now() >= e.at);
-    top.append(i, text('b', 'ev-name', e.title), cnt);
+    top.append(i, text('b', 'ev-name', inKind(e, e.title)), cnt);
     info.append(text('span', '', when(e.at)));
     if (e.place) { const p = text('span', 'ev-where', ` ${e.place}`); pills(p); info.append(p); }
     c.append(top, info);
     if (e.kind === 'wing') { const by = text('button', 'ev-by', `[${e.tag}] ${e.by ?? ''}`); by.type = 'button'; by.title = txt('{by}: more', { by: e.by }); by.addEventListener('click', () => onPerson(e.who, e.by)); c.append(by); }
-    if (e.text) { const p = text('p', 'ev-text', e.text); pills(p); c.append(p); }
+    if (e.text) { const p = text('p', 'ev-text', inKind(e, e.text)); pills(p); c.append(p); }
     if (e.kind === 'rank') return c;
     ANSWERS.forEach(([a, ic, word], k) => { const b = key(ic, `${word}${e.n[k] ? ` ${e.n[k]}` : ''}`, word, () => ask({ t: 'calendar', do: 'answer', id: e.id, a }), e.mine === a ? 'main' : ''); b.dataset.a = a; b.setAttribute('aria-pressed', String(e.mine === a)); ks.append(b); });
     if (e.aerie) ks.append(key('aerie', txt('Aerie'), txt('Go to your Aerie, to join it there'), onAerie));

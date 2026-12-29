@@ -17,7 +17,7 @@
 //   gearFor(who), slotsOf(who), canWear(who, id), cleanOutfit(who, outfit)
 import { BRAND } from '../../../ui/brand.js';
 import { PAINT } from './paint.js';
-import { t as txt } from '../ui/text.js';
+import { t as txt } from '../../../ui/text.js';
 
 export const SLOTS = Object.freeze(['head', 'shoulders', 'back', 'hand', 'beside']);
 export const SLOT_TABS = Object.freeze({ head: [txt('Head'), 'crown'], shoulders: [txt('Shoulders'), 'steelpad'], back: [txt('Back'), 'jetpack'], hand: [txt('Hand'), 'lightblade'], beside: [txt('Beside'), 'hivedrone'] }); // word and icon
