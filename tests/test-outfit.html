@@ -44,7 +44,9 @@ try {
 
   section('Ivan in his skirt and cape');
   frame.src = '../games/rigged.html?who=warrior&voice=0&px=1&gun=1&clock'; await until(() => R()?.who || R()?.error, 90000);
-  check('his key says what it puts on', R().who === 'warrior' && !$('coat').hidden && $('coat').textContent.trim() === 'Skirt and cape' && !R().worn, $('coat').textContent.trim());
+  check('he comes in skirt, cape and hair by himself (Phex: "yes"), without the Outfit key: gear fits his other look', R().worn?.meshes.length === 3 && $('coat').classList.contains('on') && $('dress').hidden, R().error);
+  await tap($('coat')); check('a tap on his key: his other look, with the Outfit key', await until(() => R().who && !R().worn && !R().loading, 90000) && !$('dress').hidden);
+  check('his key says what it puts on', R().who === 'warrior' && !$('coat').hidden && $('coat').textContent.trim() === 'Cape' && !R().worn, $('coat').textContent.trim());
   await tap($('coat')); check('a tap on it: skirt, cape and hair', await until(() => R().worn?.meshes.length === 3, 90000) && R().worn.meshes.map((m) => m.name).sort().join() === 'cape,hair,skirt', R().worn?.meshes.map((m) => m.name).join() ?? R().error);
   check('the revolver is Vesper\'s: no key for it here', $('gun').hidden && !R().gun);
   const w = R().worn, S = R().stage, B = createBleed(S.three), by = (n) => w.meshes.find((m) => m.name === n), model = S.scene.getObjectsByProperty('isSkinnedMesh', true).filter((m) => m.visible && !w.meshes.includes(m)); await wait(2000);
@@ -69,6 +71,8 @@ try {
     for (let i = 0; i < 180; i++) { await go(1, 1 / 60); const now = P.map((x) => x.now.clone()), v = was && now.map((x, k) => x.clone().sub(was[k])); if (way && i > 20) v.forEach((x, k) => { const j = x.distanceTo(way[k]); n++; if (j > 0.12) big++; top = Math.max(top, j); }); was = now; way = v; }
     check(`${m}: his skirt swings and does not jump`, top < most && big / n <= often, `most ${top.toFixed(2)}, ${(1000 * big / n).toFixed(1)} of 1000`); }
   C.go(); await tap($('coat')); check('another tap takes them off', await until(() => R().who && !R().worn && !R().loading, 90000));
+  frame.src = '../games/rigged.html?who=warrior&gear=blade&voice=0&px=1'; await wait(300); check('with gear on he comes in the look it fits', await until(() => R()?.who === 'warrior' && !R().loading, 90000) && !R().worn && R().outfit.gear.join() === 'blade', R()?.error);
+  frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await wait(300); check('Vesper still comes in her suit', await until(() => R()?.who === 'femme-fatale' && !R().loading, 90000) && !R().worn && !$('coat').hidden);
   frame.src = '../games/rigged.html?who=femme-fatale&coat=1&voice=0&px=1'; await wait(300); await until(() => R()?.worn || R()?.error, 90000);
   check('Vesper keeps her Long coat and her revolver', $('coat').textContent.trim() === 'Long coat' && !$('gun').hidden, $('coat').textContent.trim());
   check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' '));
