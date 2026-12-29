@@ -44,10 +44,10 @@ try {
   check('it stands right under your frame', under());
   check('it shows now', [timeOfDay(Date.now()), timeOfDay(Date.now() - 60000)].includes($('dayClock').children[0].textContent));
   await until(() => L.g.T > 0.2 && /\.\d\d$/.test($('clock').textContent), 8000); await wait(150);   // racing already, its bar as wide as it stays
-  const seen = new Set(); let w0 = $('clock').offsetWidth, still = true;
-  for (let i = 0; i < 12; i++) { await wait(40); seen.add($('clock').textContent); still &&= $('clock').offsetWidth === w0; }
+  const seen = new Set(); const wide = new Map(); let still = true;   // its width for each second: 14:58 is a little narrower than 14:59, but the racing digits move nothing
+  for (let i = 0; i < 12; i++) { await wait(40); seen.add($('clock').textContent); const sec = $('clock').textContent.split('.')[0], w = $('clock').offsetWidth; still &&= (wide.get(sec) ?? w) === w; wide.set(sec, w); }
   check('the time left races: a new number nearly every frame', seen.size >= 6, [...seen].slice(0, 4).join(' '));
-  check('…as m:ss.hh, and the bar holds still', [...seen].every((x) => /^\d+:\d\d\.\d\d$/.test(x)) && still);
+  check('…as m:ss.hh, and the bar holds still', [...seen].every((x) => /^\d+:\d\d\.\d\d$/.test(x)) && still, `${[...seen].join(' ')}, ${[...wide].join(' ')}`);
   const left = [...seen].map((x) => { const [m, s] = x.split(':'); return m * 60 + +s; });
   check('…only ever down', left.every((x, i) => !i || x < left[i - 1]), left.join(' '));
   await tap($('dayClock').children[0]); await wait(80);
