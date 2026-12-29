@@ -31,6 +31,18 @@ the goal are both to be seen. **Skip** on the card makes everything work at once
 - Who leaves in the middle comes back to the same step: the server keeps `fix` with the bank (`carryOf`, `cleanCarry`).
 - Without the galaxy the bridge is the last step. Test pages: `?test&galaxy&repair`.
 
+## The start again
+
+Phex: "i cant test it as i would need a clean account. so i need a start button". **Play the start again** stands under How to play, on the start
+screen and in the menu of a running game. `games/lms/practice.js`:
+
+- It opens the same page with `?practice=repair` (the link works too): a panel says that your own game stays as it is, **Start** begins. The tap
+  is needed for sound and full screen.
+- There you are new: offline, a ship without points. What the page keeps goes only into memory, your faction, ships, name and settings are read as
+  they are. So your points, your place in the galaxy and "seen it" are untouched. Online your ship stays where it is, as when you close the page.
+- **Skip** and **Close** bring the page back as it was; the last card waits for that.
+- Choice, for Phex to confirm: everybody has the key, not only testers.
+
 ## Rules (choices made while building, for Phex to confirm)
 
 - Your ship starts by an ore rock with a straight way to it and no monster close by, always the first such spot, without chance.
@@ -42,4 +54,4 @@ the goal are both to be seen. **Skip** on the card makes everything work at once
 - Offline the phone keeps only your points, so closing the page in the middle ends the repair there.
 - If the server answers while you repair offline, the repair starts again in the online world.
 
-Tests: `tests/test-lms-repair.html` (rules on ten maps, all steps with touches), `server/test/galaxy.test.js`.
+Tests: `tests/test-lms-repair.html` (rules on ten maps, all steps with touches, the start again), `server/test/galaxy.test.js`.

@@ -103,7 +103,7 @@
   #guideSteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; text-align: left; font-size: 14px; line-height: 1.35; }
   #guideSteps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
   #guideSteps li > .ti { width: 26px; height: 26px; margin: 0; }
-  #opReplay[hidden] { display: none; }
+  #opReplay[hidden], #repairAgain[hidden] { display: none; }
   #opReplayRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
   #storyAlways { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 14px/1.2 var(--font-text); cursor: pointer; }
   @media (orientation: portrait), (max-width: 599px) { #how[data-open] #guideChips, #how:not([data-open]) #guideBox { display: none; } }
@@ -123,6 +123,7 @@
   }
   .screen h1 { margin: 4px 0 8px; font: 400 30px/1.05 var(--font-display); }
   .screen p { text-align: left; font-size: 14px !important; margin: 6px 0 !important; }
+  .pr-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
   .screen .rank { display: grid; gap: 6px; margin: 12px 0; }
   /* your faction: its mothership with the five fleets round it, its name on the picture, then all twelve by colour */
   #stage { position: relative; }
@@ -385,7 +386,7 @@
           </div>
         </div>
       </div>
-      <p id="opReplayRow"><button id="storyReplay" class="pt-btn" type="button">Watch the opening film</button> <button id="storyAlways" type="button" role="switch" aria-checked="true"><i class="pt-switch on" aria-hidden="true"></i><span>Play at every start</span></button> <button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button></p>
+      <p id="opReplayRow"><button id="storyReplay" class="pt-btn" type="button">Watch the opening film</button> <button id="storyAlways" type="button" role="switch" aria-checked="true"><i class="pt-switch on" aria-hidden="true"></i><span>Play at every start</span></button> <button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button> <button id="repairAgain" class="pt-btn" type="button">Play the start again</button></p>
     </section>
     <!-- news and where the game stands (lms/news-tab.js, docs/lms/news.md) -->
     <section class="tab" data-tab="news" role="tabpanel" hidden></section>
@@ -417,6 +418,14 @@
 </div>
 <!-- the Pre-Alpha notice, once, over the start screen (lms/news-tab.js) -->
 <div class="screen" id="notice" hidden></div>
+<!-- the start again, as a new player (lms/practice.js, docs/lms/repair-start.md) -->
+<div class="screen" id="practice" hidden>
+  <div class="pt-panel">
+    <h1>Repair your mothership</h1>
+    <p>Your ship is a wreck again, only for this run. Your own game stays as it is.</p>
+    <div class="pr-keys"><button id="practiceBack" class="pt-btn" type="button">Back</button> <button id="practiceGo" class="pt-btn primary" type="button">Start</button></div>
+  </div>
+</div>
 <div class="screen" id="pick" hidden>
   <div class="pt-panel">
     <h1 id="pickTitle" style="font-size: 22px">FLAGSHIP</h1>
