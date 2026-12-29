@@ -11,6 +11,7 @@
 //     board.dim(id, z)             how bright a system is: those outside the region that is looked at step back
 //     board.frame(id)              { x, y, r }: the middle of a region and how far it reaches
 //     board.part(v, x, y)          the sector of a region at that point: { x, y, r } as frame(), or null
+//     board.zone(s)                the region a system lies in, or null
 //     board.plot(v, x, y)          the system on whose ground that point is, or -1
 //     board.regions                their names
 //     board.rim(id)                the points of a region's border
@@ -91,6 +92,7 @@ export function createSectorBoard(gal) {
     hit(v, x, y) { if (near(v.z) > 0.5) return null; let best = null, bd = Infinity; for (const { p, big, at } of letters(v)) { const d = Math.hypot(at[0] - x, at[1] + big * 0.2 - y); if (d < Math.max(16, big * 0.75) && d < bd) { bd = d; best = p.o.id; } } return best; },
     ground(v, x, y) { const i = sectorAt(all().map, point(v, x, y)); return i < 0 ? null : all().map.sectors[i].id; },
     part(v, x, y) { const id = this.ground(v, x, y), i = id ? sectorAt(area(id).map, point(v, x, y)) : -1; if (i < 0) return null; const l = area(id).parts[i].loops.flat(), X = l.map((q) => q[0]), Y = l.map((q) => q[1]), mx = (Math.min(...X) + Math.max(...X)) / 2, my = (Math.min(...Y) + Math.max(...Y)) / 2; return { id: `${id}.${i}`, x: mx, y: my, r: Math.max(...l.map(([a, b]) => Math.hypot(a - mx, b - my))) }; },
+    zone(s) { const i = sectorAt(all().map, [s.x, s.y]); return i < 0 ? null : all().map.sectors[i].id; },
     plot(v, x, y) { const id = this.ground(v, x, y); return id ? plotAt(area(id).map, gal, point(v, x, y)) : -1; },
   };
 }

@@ -209,7 +209,10 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
 - **Every tap goes one step closer** (Phex, 2026-12-29: "it does select planets instead of zooming in the zone", then "touches should zoom in and not
   select"): from afar into the region, in there into its sector, then to the system, and only there its card opens (**choice**: the card with the last step,
-  or there would be no way to Route and Jump). Near enough already, by pinch or wheel, the steps before are left out. A tap on a system's ground is a tap on
+  or there would be no way to Route and Jump). Near enough already, by pinch or wheel, the steps before are left out.
+  **Nothing is selected while the map is not deeper than a whole region** (Phex: "if the zoom is not deeper than the zone zone dont select systems please.
+  think i mentioned selection often enough"): not by a tap, not when the map opens, and a selected system is let go on the way out (`tooFar` in
+  `galaxy-view.js`). A tap on a system's ground is a tap on
   the system; a tap beside the map closes the card. The same with "Stars". The region is cut into its own sectors, A to G on an island, and the
   rest steps back. Zooming in does the same. **Galaxy** goes back out. There is no small map: Phex took the minimap off the galaxy map (**choice**).
 - **The system card upright** (Phex, with a picture: "in upright the system frame is messed up"): the system's picture with the little galaxy in its corner,

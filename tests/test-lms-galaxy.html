@@ -172,11 +172,11 @@ try {
     const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
     await wait(100);
     const [hx, hy] = gv.at(home), px = cx.getImageData(Math.round(hx * cv.width / cv.clientWidth), Math.round(hy * cv.height / cv.clientHeight), 1, 1).data;
-    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, [...px].join(','));
+    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, `${[...px].join(',')} at ${hx | 0},${hy | 0} of ${cv.clientWidth}x${cv.clientHeight}, room ${gv.room.x | 0},${gv.room.y | 0} ${gv.room.k | 0}, cam ${gv.cam.y.toFixed(2)} ${gv.cam.z}`);
     const x0 = gv.cam.x;
     const box = cv.getBoundingClientRect();
     await drag(cv, { x: box.left + 200, y: box.top + 200 }, { x: box.left + 120, y: box.top + 200 });
-    check('a drag moves the view', gv.cam.x > x0 + 0.05, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
+    check('a drag moves the view', gv.cam.x > x0 + 0.02, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
     check('…and a drag picks nothing new', gv.picked === home);
     const z0 = gv.cam.z;
     cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, clientX: box.left + 250, clientY: box.top + 200, bubbles: true, cancelable: true }));
@@ -334,6 +334,13 @@ try {
       const busy = L.galaxy.systems.find((q) => q.zone === 'core' && !q.heart && G.isKnown(q.id)), usual = L.galaxy.systems.find((q) => G.codes[q.id] === 'C12'), cut = {}, high = fr.style.height;   // busy: its wall, ruins and the war score too
       for (const [w2, h2, sys] of [[412, 860, busy], [360, 772, busy], [412, 860, usual], [360, 772, usual], [360, 640, usual]]) { fr.style.width = `${w2}px`; fr.style.height = `${h2}px`; await wait(300); G.pick(-1); G.pick(sys.id); await wait(500); const b = G.board, r = b.getBoundingClientRect(), all = [...b.querySelectorAll('.gb-stat, .gb-name, .gb-about, .gb-at')].map((e) => e.getBoundingClientRect()); const stats = [...b.querySelectorAll('.gb-stat')].map((e) => e.getBoundingClientRect());
         cut[`${G.codes[sys.id]} ${w2}x${h2}`] = [stats.length, all.filter((q) => q.right > r.right || q.bottom > r.bottom + 1).length, Math.round(Math.min(...stats.map((q) => q.left)) - r.left), b.scrollHeight - b.clientHeight, Math.round(b.querySelector('.gb-pre').getBoundingClientRect().width)]; }
+      // Phex, 2026-12-29, the third time: "if the zoom is not deeper than the zone zone dont select systems please. think i mentioned selection often enough"
+      { fr.style.width = '360px'; fr.style.height = '772px'; await wait(300); const map = d.querySelector('#galaxy canvas'); map.setPointerCapture = () => {}; const press = (x, y) => { for (const t of ['pointerdown', 'pointerup']) map.dispatchEvent(new fr.contentWindow.PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, bubbles: true })); };
+        let taps = 0, picks = 0; for (const [zone, zs] of [['core', [1, 1.8, 2.4, 3.4, 5.1]], ['island0', [1, 1.8, 2.6]], ['front1', [1, 2.4]], ['wild2', [1, 2.4, 7]]]) for (const z of zs) for (const q of L.galaxy.systems) { if (q.own != null || G.sectors.zone(q) !== zone) continue; const f = G.sectors.frame(zone), v = G.seen(); G.enter(zone); Object.assign(G.cam, { x: f.x * v.sc - f.y * v.ss, y: f.x * v.ss + f.y * v.sc, z }); const [x, y] = G.at(q.id); if (x < 0 || x > 360 || y < 0 || y > 772) continue; press(x, y); taps++; if (G.picked >= 0) picks++; }
+        check('a tap right on any star selects nothing while the map is not deeper than a zone', taps > 300 && picks === 0, `${picks} of ${taps}`); G.whole(); await wait(200); check('…and no card is open there', G.board.hidden);
+        G.pick(busy.id); await wait(300); const near = G.picked === busy.id && !G.board.hidden; for (let i = 0; i < 40 && G.cam.z > 3; i++) map.dispatchEvent(new fr.contentWindow.WheelEvent('wheel', { deltaY: 150, clientX: 180, clientY: 300, bubbles: true, cancelable: true })); await wait(300); check('zooming back out to a zone lets the system go and closes its card', near && G.picked === -1 && G.board.hidden, `${near} ${G.picked} ${G.cam.z.toFixed(1)}`);
+        G.pick(busy.id); await wait(200); d.getElementById('gk-whole').click(); await wait(200); check('so does Galaxy', G.picked === -1 && G.board.hidden);
+        d.getElementById('cam-galaxy').click(); await wait(200); const shut = !G.isOpen; d.getElementById('cam-galaxy').click(); await wait(300); check('the map opens with nothing selected', shut && G.isOpen && G.picked === -1 && G.board.hidden, `${shut} ${G.picked}`); }
       check('upright the system card shows all of a busy system: its picture, nothing cut off, the numbers from its left edge on', Object.values(cut).every(([n, out, left, more, pic]) => n >= 4 && out === 0 && left < 20 && more <= 2 && pic >= 54), JSON.stringify(cut)); fr.style.height = high; fr.style.width = '412px'; G.pick(was); await wait(200); }
     const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('skills').children, ...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
     check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);

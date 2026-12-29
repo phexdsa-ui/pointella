@@ -213,6 +213,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const halo = (x, y, rr, c, a) => { dot(x, y, rr, c, a * 0.12); dot(x, y, rr * 0.6, c, a * 0.22); dot(x, y, rr * 0.32, c, a * 0.4); };
   function render(now = performance.now()) {
     if (glide) { const u = Math.max(0, Math.min(1, (now - glide.t) / 420)), e = u * u * (3 - 2 * u); cam.x = glide.x + (glide.to.x - glide.x) * e; cam.y = glide.y + (glide.to.y - glide.y) * e; cam.z = glide.z * (glide.to.z / glide.z) ** e; if (u >= 1) glide = null; }
+    if (picked >= 0 && tooFar(picked)) pick(-1);
     placeRoom(now, !goal); const t = now / 1000, k = scale(); gpu(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; if (gd) { cx.clearRect(0, 0, W, H); gd.begin(W, H, dpr, C['night-900']); } else { cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H); }
     const ox = room.x - cam.x * k, oy = room.y - cam.y * k;
     const slabs = tact !== 'stars'; if (slabs && gd) try { sectors.paint(gd.gl, seen(), tact === 'grid', cv.width, cv.height); } catch (e) { if (!gd.gl.isContextLost()) { tries = 0; console.warn(e); } gd.lost = true; }
@@ -431,7 +432,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, a tap goes one step closer
-  const AFAR = 1.7, CLOSE = 14, zoomFor = (r) => Math.max(2.4, Math.min(8, 0.4 / 0.46 / r));   // CLOSE: a system with its planets
+  const AFAR = 1.7, CLOSE = 14, DEEPER = 1.15, zoomFor = (r) => Math.max(2.4, Math.min(8, 0.4 / 0.46 / r));   // CLOSE: a system with its planets
   const pts = new Map(); let moved = 0, pinch0 = null;
   cv.addEventListener('pointerdown', (e) => { glide = null; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; } });
@@ -443,11 +444,16 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // every tap goes one step closer (Phex: "touches should zoom in and not select"): the region, its sector, then the system, whose card opens
   // with it. Beside the map it closes the card
   function tapAt(x, y) {
-    const v = seen(), id = sectors.ground(v, x, y) ?? sectors.hit(v, x, y); if (cam.z < AFAR) { if (id) enter(id); else pick(-1); return; }
-    const o = sectors.part(v, x, y); if (o) { const z = Math.min(11, Math.max(zoomFor(sectors.frame(o.id.split('.')[0]).r) * 1.5, zoomFor(o.r))); if (cam.z < z * 0.8) { if (picked >= 0) pick(-1); glideTo(o, z); return; } }
+    const v = seen(), id = sectors.ground(v, x, y) ?? (cam.z < AFAR ? sectors.hit(v, x, y) : null); if (!id) { pick(-1); return; } if (cam.z < AFAR) { enter(id); return; }
+    const o = sectors.part(v, x, y), own = zoomFor(sectors.frame(id).r), z = Math.min(11, Math.max(own * 1.5, o ? zoomFor(o.r) : 0));
+    if (cam.z < Math.max(z * 0.8, own * DEEPER)) { if (picked >= 0) pick(-1); const [gx, gy] = toG(x, y); glideTo(o ?? { x: gx * sc + gy * ss, y: gy * sc - gx * ss }, z); return; }
     let best = -1, bd = 24 * 24; for (const s of gal.systems) { if (s.own != null && s.own !== team) continue; const [sx, sy] = at(s.id), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = s.id; } }
     if (best < 0) best = sectors.plot(v, x, y); pick(best); if (best >= 0) glideTo(gal.systems[best], Math.max(cam.z, CLOSE));
   }
+  // nothing is picked while the map is not deeper than a whole region (Phex: "if the zoom is not deeper than the zone zone dont select systems
+  // please"): not by a tap, not when the map opens, and what was picked is let go on the way out
+  const inView = (i) => { const [x, y] = at(i); return x > 0 && x < W && y > 0 && y < H; };
+  const tooFar = (i) => { const to = glide?.to.z ?? cam.z, id = sectors.zone(gal.systems[i]); return Math.max(to, cam.z) <= (id ? zoomFor(sectors.frame(id).r) : 2.4) * DEEPER; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
   cv.addEventListener('wheel', (e) => { e.preventDefault(); glide = null; const r = cv.getBoundingClientRect(), [gx, gy] = toG(e.clientX - r.left, e.clientY - r.top);
     cam.z = Math.max(0.8, Math.min(MAX_Z, cam.z * Math.exp(-e.deltaY * 0.0015))); const [nx, ny] = toG(e.clientX - r.left, e.clientY - r.top); cam.x += gx - nx; cam.y += gy - ny; clampCam(); }, { passive: false });
@@ -486,9 +492,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     isKnown,
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },
     get here() { return here; }, get people() { return people; },
-    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick,
+    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick(i) { pick(i); if (i >= 0 && (tooFar(i) || !inView(i))) { const s = gal.systems[i], [x, y] = V(s.x, s.y); fly(x, y, tooFar(i) ? CLOSE : cam.z); } },   // from outside: the map goes there
     get atHome() { if (picked !== home || (tact !== 'stars' && cam.z < AFAR)) return false; const [x, y] = at(home); return x > 0 && x < W && y > 0 && y < H; },   // your home is what you look at
-    open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); pick(id); draw(); },
+    open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); placeRoom(performance.now(), true); pick(id >= 0 && !tooFar(id) && inView(id) ? id : -1); draw(); },   // picked at once only when you look at it from near
     close() { el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },
   };
   return api;
