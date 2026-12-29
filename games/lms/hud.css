@@ -67,7 +67,7 @@ body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
 @keyframes lms-net-wait { to { transform: rotate(1turn); } }
 body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
 /* in the galaxy ⌂ on the left takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
-body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !important; }   /* Inside goes with it: both are your ship, and small phones have no room for it there */
+body[data-galaxy] #cam-home, body[data-galaxy] #cam-inside { display: none !important; }   /* one key: your ship */
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
@@ -119,7 +119,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
    the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
 #side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
-#side { padding-bottom: calc(2 * var(--up, 0px)); }   /* a short phone: a little higher, off the corner (hud.js) */
+#side .row { position: relative; top: var(--dy, 0px); }   /* upright: in the middle between the orders and the corner (hud.js) */
 @media (orientation: portrait) and (max-height: 680px) { #side { gap: 5px; } }
 #side > * { pointer-events: auto; }
 #side .row { display: flex; }

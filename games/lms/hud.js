@@ -79,20 +79,29 @@ export function createHud(doc = document) {
   function fold(on = !folded) { folded = on; try { localStorage.setItem(FOLD_KEY, on ? '1' : '0'); } catch { /* private mode */ } place(); }
   strip.addEventListener('click', () => { if (isFolded() && !folded) return; fold(); });
 
-  // your fleets' orders at their head (Phex: "the fleets stay as they are"): a row over them, or a column left of them where there is no room over them
+  // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else, or where the
+  // fleets leave no room for that, a row over the fleets or a column left of them
+  const fleets = () => { const l = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); return l.length ? { top: Math.min(...l.map((r) => r.top)), bottom: Math.max(...l.map((r) => r.bottom)), left: Math.min(...l.map((r) => r.left)), right: Math.max(...l.map((r) => r.right)) } : null; };
+  const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
+  const ORDERS = 40 + LABEL, GAP = 8;   // the row with its words; the least room over and under the fleets (their number and sign reach out)
   function placeOrders() {
-    const at = $('orders'), side = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); if (!side.length) return;
-    const W = window.innerWidth, top = Math.min(...side.map((r) => r.top)), left = Math.min(...side.map((r) => r.left)), right = Math.max(...side.map((r) => r.right));
-    const over = Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
-    const row = top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - right + 4 : W - left + 22, top: row ? top - 62 : top + 2 });
+    const at = $('orders'), f = fleets(); if (!f) return;
+    const W = window.innerWidth, over = underMap(f.right), row = f.top - over >= 64;
+    cls(at, { col: !row }); css(at, { '--s': low() ? 36 : 40, right: row ? W - f.right + 4 : W - f.left + 22, top: row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+  }
+  // upright the fleets stand in the middle between the orders and the corner under them (Phex: "centered between the top and bottom buttons")
+  function placeFleets() {
+    const side = $('side'); css(side, { '--dy': 0 });
+    const f = !inGalaxy() && upright() && fleets(), c = f && box($('corner')); if (!f) return;
+    const h = f.bottom - f.top, over = underMap(f.right), end = c && c.left < f.right ? c.top : chatTop() - 10, head = over + 10 + ORDERS, start = end - head >= h + 2 * GAP ? head : over;
+    css(side, { '--dy': Math.round((start + end) / 2 - (f.top + f.bottom) / 2) });
   }
   // where you go: the two you need most in the corner, the row of places beside them. Upright the row lies right over the chat
   // line and the corner stands up the right edge (Phex: "so there is no 2nd deep lane mid screen")
   function placePlaces() {
     const cams = $('cams'), go = $('corner'), W = window.innerWidth, H = window.innerHeight, e = insets(doc), up = upright(), gal = inGalaxy();
-    const n = [...cams.children].filter((b) => !b.hidden && getComputedStyle(b).display !== 'none').length, m = [...go.children].filter((b) => !b.hidden && getComputedStyle(b).display !== 'none').length;
-    const inside = $('cam-inside'), count = [...cams.children].filter((b) => !b.hidden && !(gal && b === inside)).length;
+    const m = [...go.children].filter((b) => !b.hidden && getComputedStyle(b).display !== 'none').length;
+    const count = [...cams.children].filter((b) => !b.hidden).length;
     const can = count > 1, away = can && isFolded(), bare = count === 1, narrow = up ? W < 400 : W < 700;
     const s = up ? (narrow ? 37 : 42) : narrow ? 38 : 44, step = up ? (narrow ? 40 : 47) : narrow ? 41 : 52, B = up ? 52 : narrow ? 48 : 56, rowW = count * step + 14;
     cls(cams, { fold: away, bare, none: !count }); css(cams, { '--s': s, '--step': step }); css(go, { '--big': B });
@@ -105,7 +114,8 @@ export function createHud(doc = document) {
       if (gal) { at(go, right, foot + (B - s) / 2); left = right - (m ? B + 8 : 0); at(cams, left, foot + 19); if (!away) left -= rowW; stripAt = away ? [left - 10, laneTop - 6] : [left - 12, laneTop - 6]; }
       else {
         const y1 = !count ? foot : laneTop - 8 - LABEL - 4, need = m * B + (m - 1) * 18;
-        col = !side || y1 - need > side.bottom + 4;
+        const f = fleets();
+        col = !f || y1 - need - underMap(f.right) - 10 - ORDERS >= f.bottom - f.top + 2 * GAP;
         if (bare && !col) { at(go, right, foot + (B - s) / 2); left = right - m * B - (m - 1) * 10 - 14; at(cams, left, foot); left -= s; }
         else { at(go, right, y1); at(cams, bare ? right - (B - s) / 2 : right, bare ? foot : foot + 19); left = right - (bare ? s : away ? 0 : rowW); if (can) stripAt = away ? [W - (e.right > 8 ? e.right : 0) - 12, laneTop - 6] : [left - 12, laneTop - 6]; }
       }
@@ -157,9 +167,7 @@ export function createHud(doc = document) {
     const top = Math.round(mm.top) + 'px';
     if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
     chatTop(); $('hud').style.setProperty('--chat-h', chatH + 'px');
-    const side = $('side'); css(side, { '--up': 0 });
-    const lane = placePlaces(), low1 = box([...doc.querySelectorAll('#side .fl')].pop()), c = !inGalaxy() && upright() && box($('corner')), up = low1 && c && low1.right > c.left ? Math.max(0, low1.bottom + 6 - c.top) : 0;
-    if (up) css(side, { '--up': up });   // the chat's second line on a short phone: the fleets give way by a few pixels
+    const lane = placePlaces(); placeFleets();
     placeOrders(); placeActions(lane);
   }
   // the phone's keyboard shrinks the window; on some phones (Firefox) the HUD kept that short height after the

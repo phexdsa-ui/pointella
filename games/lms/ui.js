@@ -718,7 +718,7 @@ function updateTop() {
   if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
   if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
   gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
-  gauges.check(); placesShow(); hud.check();
+  gauges.check(); placesShow(); insideShow(); hud.check();
 }
 
 // ---------- help asks from your team ----------
@@ -1433,12 +1433,24 @@ const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
 const insideDoor = createInsideDoor();   // your mothership's rooms, from the left side, in Chill
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
-const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Inside, at the bottom` : `Ship level ${level}`, 5000) });
+const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Station, then Inside` : `Ship level ${level}`, 5000) });
 let shipAt = 0;
 function shipShow() {
-  const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on; $('cam-inside').hidden = g.mode !== 'chill';
+  const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
   const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
 }
+// Station and Inside are one key (Phex: "the inside could be simply a toggle when the mothership is focused and centered"):
+// while your mothership is in the middle of the screen, and not tiny, it opens the rooms; else it takes you there
+let insideAt = 0;   // when it turned into Inside: a double tap on Station doesn't go in
+function insideShow() {
+  const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
+  const on = g.mode === 'chill' && !!me && !me.away && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
+  if (on === was) return;
+  const held = document.activeElement === (was ? b : h);
+  b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
+  if (held) (on ? b : h).focus({ preventScroll: true });
+}
+function goInside() { insideDoor.tell(shipShow()); insideDoor.open(); }
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = !TEST || q.has('story');
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
@@ -1553,7 +1565,7 @@ function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleVie
   const c = peopleView.groupsNew; $('chatGroups').hidden = !net; $('chatGroups').querySelector('b').textContent = c ? Math.min(99, c) : ''; translateShow(); }
 $('chatGroups').addEventListener('click', () => { chat.toggle(false); peopleView.openGroups(); });
 $('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
-$('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
+$('cam-home').addEventListener('click', () => { focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -2269,10 +2281,10 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
-for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => $('cam-inside').click(), meFriends: () => peopleView.open('friends'),
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: goInside, meFriends: () => peopleView.open('friends'),
   meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
-$('cam-inside').addEventListener('click', () => { insideDoor.tell(shipShow()); insideDoor.open(); });
+$('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
 $('meMerc').addEventListener('click', () => { mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
