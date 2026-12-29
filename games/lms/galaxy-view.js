@@ -405,7 +405,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie].name} Aerie · the Merc dock` : s.hall != null ? `Wing hall place ${s.hall}${halls.has(s.id) ? ` · ${halls.get(s.id).name}` : ' · empty'}` : s.own != null ? 'Your Wing\'s own hall' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
-  // input: drag to pan, pinch or wheel to zoom, tap to pick
+  // input: drag to pan, pinch or wheel to zoom, tap to go into a region, and in there to pick
+  const AFAR = 1.7;
   const pts = new Map(); let moved = 0, pinch0 = null;
   cv.addEventListener('pointerdown', (e) => { glide = null; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; } });
@@ -413,9 +414,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; cam.z = Math.max(0.8, Math.min(MAX_Z, pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, pinch0.d))); moved = 99; return; }
     moved += Math.abs(dx) + Math.abs(dy); const k = scale(); cam.x -= dx / k; cam.y -= dy / k; clampCam(); });
   const up = (e) => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; if (!p || moved > 8) return;
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const id = tact === 'stars' ? null : sectors.hit(seen(), x, y); if (id) { enter(id); return; }   // a sector's letter: go in
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const afar = tact !== 'stars' && cam.z < AFAR, id = afar ? sectors.hit(seen(), x, y) ?? sectors.ground(seen(), x, y) : null; if (id) { enter(id); return; }   // from afar the whole sector is the key, its stars too: go in, pick there
     let best = -1, bd = 24 * 24;
-    for (const s of gal.systems) { const [sx, sy] = at(s.id), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = s.id; } } if (best < 0 && tact !== 'stars' && cam.z < 1.7) { const g = sectors.ground(seen(), x, y); if (g) { enter(g); return; } } pick(best); };
+    for (const s of gal.systems) { const [sx, sy] = at(s.id), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = s.id; } } pick(best); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
   cv.addEventListener('wheel', (e) => { e.preventDefault(); glide = null; const r = cv.getBoundingClientRect(), [gx, gy] = toG(e.clientX - r.left, e.clientY - r.top);
     cam.z = Math.max(0.8, Math.min(MAX_Z, cam.z * Math.exp(-e.deltaY * 0.0015))); const [nx, ny] = toG(e.clientX - r.left, e.clientY - r.top); cam.x += gx - nx; cam.y += gy - ny; clampCam(); }, { passive: false });

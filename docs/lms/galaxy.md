@@ -207,7 +207,8 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
 
 - **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
   ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
-- **Into a region**: a tap on its letter (or on ground with no star near) goes in: it is cut into its own sectors, A to G on an island, and the
+- **Into a region**: from afar a tap anywhere on it goes in, also right on a star (Phex, 2026-12-29: "it does select planets instead of zooming in the
+  zone"); in there a tap picks a system. With "Stars" there are no regions, so a tap picks there. It is cut into its own sectors, A to G on an island, and the
   rest steps back. Zooming in does the same. **Galaxy** goes back out. There is no small map: Phex took the minimap off the galaxy map (**choice**).
 - Online the number says how many of them your team has found: "12/80" (**choice**). A prize's dot has its holder's colour.
 - All that was there stays: walls, lanes, people, "You", the side board. The islands' own border dots and dust are drawn in "Stars" only; the rift
