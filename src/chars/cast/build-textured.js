@@ -161,7 +161,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   let worn = null;
   function update(air = null) {
     const sk = mesh.skeleton, u = material.uniforms; if (!sk.boneTexture) sk.computeBoneTexture();
-    turnTwist(mesh); if (worn && air) worn.swing.step(air.dt, { wind: worn.wind(air) }); sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
+    turnTwist(mesh); if (worn && air) worn.step(air.dt, { wind: worn.wind(air) }); sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
   }
   const rest = restOf(mesh.skeleton.bones), made = { model, mesh };
   if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y }); }

@@ -377,6 +377,11 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   a point that has sunk in back out. What hangs free only keeps out of the legs' round bars there, at every point and not only at the swinging lines: a skin stop
   on it tore the hem to rags. The numbers in `STOP` are choices, set with the green test and by eye. A material that draws the cloth otherwise asks
   `mesh.userData.stop.into(material)` for it.
+- **`src/chars/arm-room.js`** keeps her arms out of the coat (Phex: "her arms swing through the coat"). The moves are recorded without one, so her hands
+  sank into its wide hips, even in Idle. It knows how wide the coat is at every height, adds how far the swinging cloth is out right now, and turns an arm out
+  at the shoulder by just what is missing (`ROOM`). An arm before or behind her is left alone. The green test did not see this: it left her hands out and
+  never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
+  47 177 pixels before, about 10 000 after. Left: hip hop, a few kicks and falls.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
 What went wrong, and what mends it:

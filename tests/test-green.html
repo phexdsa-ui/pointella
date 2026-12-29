@@ -64,6 +64,13 @@ try {
     check('in the same moments less of her comes through with it than without', cloth > 5000 && on < off * 0.95, `${on} with, ${off} without`);
     check('and the coat keeps its size', same < 0.12, same.toFixed(3)); await tap($('extras')); }
 
+  section('her arms and the coat (src/chars/arm-room.js; Phex: "her arms swing through the coat")');
+  { const coat = find('coat'), cam = S.cam.clone(), l = Math.hypot(S.cam.position.x, S.cam.position.z), LIM = { idle: 500, walk: 500, sad: 700 }; // pixels of 400 x 640, seen from both sides; without the room for her arms 1500 and more
+    const side = (y) => { cam.position.set(Math.sin(y) * l, S.cam.position.y, Math.cos(y) * l); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); return B.arms(S.scene, cam, { body: model, cloth: [coat], w: 400, h: 640 }); };
+    for (const [m, most] of Object.entries(LIM)) { if (m === 'sad') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); await wait(500); let bad = 0, arms = 0; for (let i = 0; i < 5; i++) { await wait(220); for (const y of [0.9, -0.9]) { const r = side(y); bad += r.bad / 10; arms = Math.max(arms, r.arms); } } check(`${m}: forearms and hands stay out of the coat`, bad < most && arms > 1500, `${bad.toFixed(0)} of ${arms} pixels`); }
+    await tap($('extras')); await tap(one('[data-move="idle"]')); await wait(900); const turns = w.arms.sides.map((s) => s.turn);
+    check('standing, both arms are turned out a little, and not like wings', turns.every((a) => a > 0.03 && a < 0.42), turns.map((a) => (a * 57.3).toFixed(1)).join(' and ') + ' degrees'); }
+
   section('the Green test key');
   await tap(one('[data-move="idle"]')); await wait(200); const was = w.meshes[0].material;
   const plain = colours(S); await tap($('green')); await wait(400); const flat = colours(S);

@@ -7,6 +7,8 @@ import { loadGlb } from './sample.js';
 import { addSwing, createSwing } from './swing.js';
 import { squeeze } from '../engine/squeeze.js';
 import { createStop } from './backstop.js';
+import { armRoom } from './arm-room.js';
+import { turnTwist } from './twist.js';
 
 // how each part hangs (choices, set by eye)
 const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16 } };
@@ -20,7 +22,7 @@ function lined(m) {
   m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.10, .02, .05) + diffuseColor.r * vec3(.05, .01, .03);'); }; return m;
 }
 
-export async function wear(c, files, { body = BODY, floor = null, pack = false, stop = true } = {}) {
+export async function wear(c, files, { body = BODY, floor = null, pack = false, stop = true, room = true } = {}) {
   const scenes = await Promise.all(files.map((f) => loadGlb(f))); if (pack) for (const s of scenes) await squeeze(s);
   const old = c.mesh.skeleton, holds = [c.model, ...(c.model?.parent?.children ?? [])].filter((o) => o?.isSkinnedMesh && o !== c.mesh);
   const parts = addSwing(c.mesh, scenes.map((s) => ({ ...s.userData.swing, ...HANGS[s.userData.swing.name] }))), number = new Map(c.mesh.skeleton.bones.map((b, i) => [b.name, i]));
@@ -34,11 +36,13 @@ export async function wear(c, files, { body = BODY, floor = null, pack = false, 
     c.mesh.parent.add(m); m.bind(c.mesh.skeleton, c.mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = m.castShadow = true; return m;
   });
   c.mesh.parent.updateMatrixWorld(true); if (stop) for (const m of meshes) if (m.name === 'coat') m.customDepthMaterial = createStop(c.mesh, m, { free: old.bones.length, bars: body.filter((x) => /Thigh|Calf/.test(x.from)) }).shadow(m.material);
+  const coat = meshes.find((m) => m.name === 'coat'), arms = room && coat ? armRoom(c.mesh, coat, { net: () => swing.at.filter((x) => x.p.name === 'coat') }) : null;
+  const step = (dt, o) => { if (arms) { arms.step(fresh ? 0 : dt); turnTwist(c.mesh); } fresh = false; swing.step(dt, o); }; let fresh = true;
   const swing = createSwing(c.mesh, parts, { body, floor });
   // the air that goes by: a move shown on the spot says how far it would have gone (pose.gone, in leg lengths), so walking blows the coat back
   let was = null; const blow = [0, 0, 0];
   const wind = ({ dt, gone, leg = 1, move }) => { const on = gone && was?.move === move && dt > 0; for (const [i, k] of [[0, 0], [2, 1]]) { const w = on ? -(gone[k] - was.gone[k]) * leg / dt : 0; blow[i] += ((Math.abs(w) < 60 ? w : 0) - blow[i]) * Math.min(1, dt * 8); } was = gone ? { move, gone: [...gone] } : null; return blow; };
-  return { swing, meshes, wind, step: swing.step, rest: swing.rest, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
+  return { swing, meshes, wind, arms, step, rest() { fresh = true; swing.rest(); }, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
 }
 
 // What lies under the clothes is drawn in a little, so it can't come through (tools/model-kit/dress.mjs measured
