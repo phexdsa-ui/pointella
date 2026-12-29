@@ -427,8 +427,9 @@ throws no shadow, so it shone into every fold), most on the inside. `tests/test-
 Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips throws the coat back
 behind the holster (Phex: "she got to move the coat back with a swing of her hips"; `sweep` in `swing.js`: it flies out, up and back over the holster by its own weight), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
 on the trigger finger, back into the holster, a second swing of her hips that throws the coat closed, over and over. From the throw to that second swing the coat's
-right half keeps one shape (Phex: "Vespers coat reaches at 0:11 the perfect angle. let it stay there till end of the scene and then move it back with another hip
-move"): its points were read from that picture of the clip, `src/chars/gun/coat-back.js`. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
+right half keeps one shape (Phex: "let it stay there till end of the scene and then move it back with another hip move", and which one: "use the angle where its at
+its max at short after 1s"): its points were read from the picture at 1.07 s, where the front edge is furthest back. Her hips stay turned out as in that picture,
+or the coat would come forward with them (built that way, not asked for), and the gun still aims straight ahead: `src/chars/gun/coat-back.js`. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
 turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code. The holster sits on the outside of her right thigh, moves with
 the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
