@@ -36,6 +36,7 @@ import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
+import { createRepair, broken } from './repair.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
@@ -89,7 +90,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 39;   // 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 40;   // 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -396,7 +397,7 @@ export function createGame(opts = {}) {
   g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
-      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0,
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0, fix: null,
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -472,6 +473,7 @@ export function createGame(opts = {}) {
     g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev, play });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
     g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES, play });
+    g.fix = createRepair(g, { ev, yes: (e) => yes(e), no: (w) => no(w), tpWhy: (p, x, y) => tpWhy(p, x, y), dockAll: (p) => dockAll(p) });   // the start: your ship is a wreck (repair.js)
     // mercs (mercs.js): crews rented at the Aerie and called for missions
     g.merc = createMercs(g, { ev, yes: (e) => yes(e), no: (w) => no(w), RULES, TYPES, R });
     ride(0);
@@ -523,13 +525,14 @@ export function createGame(opts = {}) {
     if (!chill || !p) return no('not a chill seat');
     p.away = false; p.merc = null; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
     if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found };
       p.comeback = (carry.comeback ?? []).map(([n, left]) => [n, g.T + left]); }   // ships lost in a battle zone: still on their way home
     g.merc?.arrive(pid, carry?.mercs);   // your crews come with you (mercs.js)
+    g.fix?.arrive(p);   // a repair under way goes on by an ore rock here (repair.js)
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -563,6 +566,7 @@ export function createGame(opts = {}) {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
     g.merc?.gone(pid);   // your crews' missions end here; they go with you in your carry
+    g.fix?.gone(p);
     p.away = true; p.tpTo = null;
     for (const f of p.fleets) {
       f.ships += f.monLost ?? 0; f.monLost = 0;
@@ -869,6 +873,7 @@ export function createGame(opts = {}) {
   g.teleport = (pid, x, y, fids = []) => {
     const p = P(pid);
     if (p.tpTo) return no('already teleporting');
+    if (broken(p)) return no('repair your ship first');
     if (!g.eco && g.T < p.tpReady) return no(`ready in ${Math.ceil(p.tpReady - g.T)} s`);
     const why = tpWhy(p, x, y);
     if (why) return no(why);
@@ -1476,6 +1481,7 @@ export function createGame(opts = {}) {
     g.eco?.tick(dt);
     g.bld?.tick(dt);
     g.pir?.tick(dt);
+    g.fix?.tick();
     g.merc?.tick(dt);
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {

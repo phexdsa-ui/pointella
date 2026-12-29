@@ -24,6 +24,7 @@
 // Everything comes from the game clock and the commands, so every copy agrees.
 
 import { ECO } from './economy.js';
+import { FIX, isStarter } from './repair.js';
 import { sin, cos } from './system.js';
 
 // my numbers (choice), for Phex to confirm
@@ -148,9 +149,9 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const built = teamOf(t);
       return {
         cmd: BUILD.cmd + built.reduce((n, s) => n + (S(s).cmd ?? 0), 0),
-        cmdUsed: teamOf(t, false).filter((s) => !S(s).ruin).length,
+        cmdUsed: teamOf(t, false).filter((s) => !S(s).ruin && !s.starter).length,
         log: BUILD.log + built.reduce((n, s) => n + (S(s).log ?? 0), 0),
-        logUsed: g.haulers.filter((h) => h.team === t).length,
+        logUsed: g.haulers.filter((h) => h.team === t && !h.starter).length,
       };
     },
     // why a kind can't go at x, y (null: it can); a drill also says its deposit
@@ -202,13 +203,16 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (!K) return no('no such structure');
       const at = b.spot(pid, kind, x, y);
       if (at.why) return no(at.why);
-      const L = b.limits(p.team);
+      // the start's first solar array (repair.js): one, cheaper, from your own ship, and beside the team's limits
+      const starter = isStarter(p, kind), cost = starter ? FIX.array : K.cost;
+      if (starter && g.fix.starter(pid)) return no('it is on its way');
+      const L = starter ? { cmd: 1, cmdUsed: 0, log: 1, logUsed: 0 } : b.limits(p.team);
       if (L.cmdUsed >= L.cmd) return no(`command full: ${L.cmdUsed} of ${L.cmd} structures`);
       if (L.logUsed >= L.log) return no(`logistics full: ${L.logUsed} of ${L.log} convoys and drones flying`);
       // the station is the team's: the team bank pays it, and the planet structures (Phex); everything else you pay yourself (choice)
       const bank = payer(kind, p), whose = whoseOf(kind);
-      for (const [k, n] of Object.entries(K.cost)) if (bank[k] < n) return no(`needs ${fmt(K.cost)} (${whose} ${Math.floor(bank[k])} ${k})`);
-      for (const [k, n] of Object.entries(K.cost)) bank[k] -= n;
+      for (const [k, n] of Object.entries(cost)) if (bank[k] < n) return no(`needs ${fmt(cost)} (${whose} ${Math.floor(bank[k])} ${k})`);
+      for (const [k, n] of Object.entries(cost)) bank[k] -= n;
       if (at.ruin) { x = at.ruin.x; y = at.ruin.y; }
       let ride = null;
       if (at.on != null) {   // it rides its planet, on the side the tap was (by the sun when on its middle)
@@ -219,11 +223,11 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
         if (ns && turn) { const a0 = Math.atan2(ns.dy, ns.dx) + turn * Math.PI / 2; dx = Math.cos(a0); dy = Math.sin(a0); d = 1; }
         const off = o.r + K.r + 40; ride = { on: at.on, dx: dx / d * off, dy: dy / d * off }; x = q.x + ride.dx; y = q.y + ride.dy;
       }
-      const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false, since: g.T, ...ride };
+      const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false, since: g.T, ...ride, ...(starter && { starter: true }) };
       if (at.dep) { s.dep = at.dep.id; s.dx = x - at.dep.x; s.dy = y - at.dep.y; s.store = 0; s.drone = null; }
       g.structs.push(s);
-      const from = stationOf(p.team) ?? p;
-      g.haulers.push({ id: newId(), kind: 'convoy', team: p.team, owner: pid, x: from.x, y: from.y, to: s.id, load: { ...K.cost }, hp: 25 });
+      const from = starter ? p : stationOf(p.team) ?? p;
+      g.haulers.push({ id: newId(), kind: 'convoy', team: p.team, owner: pid, x: from.x, y: from.y, to: s.id, load: { ...cost }, hp: 25, ...(starter && { starter: true }) });
       ev({ type: 'site', sid: s.id, pid, team: p.team, kind, x, y });
       return yes({ id: s.id });
     },
@@ -264,6 +268,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (!p || !s) return no('nothing there');
       if (s.owner !== pid) return no('only the one who built it');
       if (S(s).ruin) return no('an ancient one stays');
+      if (s.starter) return no('your ship needs it');
       const back = Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.floor(n * REPAIR.back)]));
       const bank = payer(s.kind, p);
       for (const [k, n] of Object.entries(back)) bank[k] = (bank[k] ?? 0) + n;
@@ -276,6 +281,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const p = g.P(pid), s = byId(sid);
       if (!p || !s || s.team !== p.team) return no('not your team\'s');
       if (levels(s.kind) < 2) return no('this one has no levels');
+      if (s.starter) return no('repair your ship first');
       if (!s.built) return no('not built yet');
       const lv = s.lv ?? 1;
       if (s.up) return no('its next level is on its way');

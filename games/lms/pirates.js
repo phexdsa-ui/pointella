@@ -80,6 +80,20 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
 
   return {
     p: byId,
+    // the start (repair.js): three for one player. They come to p.hold from that ship and stay there, take nothing, never run
+    raiders(p, { raiders, from, hold }) {
+      const r = Math.hypot(p.x, p.y) || 1, sx = -p.x / r, sy = -p.y / r, spots = (a) => {   // round the ship, from the sun's side on: the first side with no rock on the way
+        const ux = sx * cos(a) - sy * sin(a), uy = sx * sin(a) + sy * cos(a);
+        return { ux, uy, at: Array.from({ length: raiders }, (_, k) => { const side = (k - (raiders - 1) / 2) * 130; return [p.x + ux * hold - uy * side, p.y + uy * hold + ux * side]; }) };
+      };
+      const free = ({ at }) => at.every(([x, y]) => { for (let s = 0.3; s <= 1.2; s += 0.1) if (g.inRock(p.x + (x - p.x) * s, p.y + (y - p.y) * s, 90)) return false; return Math.hypot(x, y) < R - 200; });
+      let S = spots(0); for (let k = 0; k < 24; k++) { const q = spots(k / 24 * Math.PI * 2); if (free(q)) { S = q; break; } }
+      const { ux, uy } = S;
+      for (const [x, y] of S.at) {
+        g.pirates.push({ id: newId(), x: x + ux * (from - hold), y: y + uy * (from - hold), hx: -ux, hy: -uy, hp: PIRATE.hp, prey: null, flee: false, left: PIRATE.stay, for: p.id, tx: x, ty: y });
+      }
+      ev({ type: 'pirates', n: raiders, for: p.id, x: p.x + ux * hold, y: p.y + uy * hold });
+    },
     tick(dt) {
       if (often && g.T >= g.pirateAt) {   // the rim: no raids (Phex's plan: "safe")
         if (prey().length && g.pirates.length < PIRATE.max) raid();
@@ -101,6 +115,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
         for (const s of g.structs) if (s.kind === 'bastion' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.bastionR) { hit += PIRATE.bastionDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // the core's ancient guns
         p.hp -= hit; p.hit = hit > 0;
         if (p.hp <= 0) { down(p, by); continue; }
+        if (p.for != null) { if (Math.hypot(p.tx - p.x, p.ty - p.y) > 2) step(p, p.tx, p.ty, PIRATE.speed * dt); continue; }
         p.flee = !!near;
         const v = PIRATE.speed * dt;
         if (near) { step(p, p.x + (p.x - near.x), p.y + (p.y - near.y), PIRATE.fleeSpeed * dt); continue; }

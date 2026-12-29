@@ -14,12 +14,12 @@ import { STRUCT_IDS } from './build.js';
 import { MERC, MISSIONS, RANK_IDS, MERC_NAMES, MERC_LOOKS } from './mercs.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.34`;   // .34: chat lines translated (translate, translated; translate in welcome); .33: group chats (groups, group, groupline) and mail tidy; .32: ship levels (earn; xp in a carry); .31: Google sign-in (google, signin, others; google in me); .30: events (calendar); .29: mail (mail, mailed, erase, erased); .28: friends and the blacklist (people, person; who in seat and chat, whos in start); .27: players kept by the server (newkey, keyed, next in hello; me, code, recover, recovered); .26: your faction's team (team in galaxy, arm; teams in lobby); .25: the ships you picked (ships; ships in seat and start); .24: your commander (commander; cmd in seat and the Wing page, cmds and commander in start; won in looks; gear in treasures); .23: looks on the server (treasure, looks, analyse; looks and decos in start, deco in seat; spendTreasure); .22: the Wing bank (giveWing, bank, week and building in the Wing page); .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
+export const VERSION = `${RULES_VERSION}.35`;   // .35: the start (wreck, mend, mendSkip; fix in a carry); .34: chat lines translated (translate, translated; translate in welcome); .33: group chats (groups, group, groupline) and mail tidy; .32: ship levels (earn; xp in a carry); .31: Google sign-in (google, signin, others; google in me); .30: events (calendar); .29: mail (mail, mailed, erase, erased); .28: friends and the blacklist (people, person; who in seat and chat, whos in start); .27: players kept by the server (newkey, keyed, next in hello; me, code, recover, recovered); .26: your faction's team (team in galaxy, arm; teams in lobby); .25: the ships you picked (ships; ships in seat and start); .24: your commander (commander; cmd in seat and the Wing page, cmds and commander in start; won in looks; gear in treasures); .23: looks on the server (treasure, looks, analyse; looks and decos in start, deco in seat; spendTreasure); .22: the Wing bank (giveWing, bank, week and building in the Wing page); .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing', 'spendTreasure', 'earn'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing', 'spendTreasure', 'earn', 'wreck', 'mend', 'mendSkip'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -53,6 +53,7 @@ export function cleanArgs(g, name, a) {
     case 'build': return STRUCT_IDS.includes(a[0]) && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
     case 'repair': case 'defend': case 'takeDown': case 'upgrade': return Number.isInteger(a[0]) ? [a[0]] : null;
     case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
+    case 'wreck': case 'mend': case 'mendSkip': return typeof g[name] === 'function' ? [] : null;   // the start (repair.js)
     // mercs (mercs.js): a test crew never comes from a phone; wingLevel is put in by the server (match.js), never the phone's
     case 'rentMerc': {
       const o = a[0];
@@ -83,7 +84,7 @@ export function sum(g) {
   let h = 2166136261;
   const add = (v) => { h = Math.imul(h ^ (Math.round(v) | 0), 16777619); };
   for (const p of g.players) { add(p.x); add(p.y); add(p.points); add(p.reserve); add(p.hull); }
-  for (const p of g.players) if (p.energy !== undefined) { add(p.energy); add(p.ore); add(p.ice); add(p.gas); add(p.crystal ?? 0); add(p.antimatter ?? 0); }
+  for (const p of g.players) if (p.energy !== undefined) { add(p.energy); add(p.ore); add(p.ice); add(p.gas); add(p.crystal ?? 0); add(p.antimatter ?? 0); add(p.fix ?? -1); }
   for (const b of g.banks ?? []) { add(b.energy); add(b.ore); add(b.ice); add(b.gas); add(b.crystal ?? 0); add(b.antimatter ?? 0); }
   for (const s of g.structs ?? []) { add(s.x); add(s.y); add(s.hp); add(s.built ? 1 : 0); add(s.lv ?? 1); }
   for (const h of g.haulers ?? []) { add(h.x); add(h.y); }
