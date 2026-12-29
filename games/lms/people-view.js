@@ -31,12 +31,12 @@ import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createEventList } from './event-list.js';
 import { createGroupList } from './group-list.js';
 import { ago } from '../../ui/text.js';
+import { createWindow } from '../../ui/window.js';
 
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
 
 export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], onPlay = () => {}, onForget = () => {}, dress = () => {}, doc = document }) {
-  const el = doc.createElement('div'); el.id = 'people'; el.hidden = true;
-  el.innerHTML = `<div class="pp-in pt-panel">
+  const win = createWindow({ id: 'people', before, doc, say: '.pp-say', tabs: '.pp-tabs', html: `<div class="pp-in pt-panel">
   <div class="pp-top"><i class="ti" data-ic="friend"></i><b class="pp-title">People</b><button class="pt-key pp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs stack pp-tabs" role="tablist">
     <button class="pt-tab" role="tab" data-tab="mail" data-ic="mail"><span>Mail</span><b></b></button>
@@ -119,14 +119,11 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
         <div class="pp-keys pp-forget"></div>
       </details>
   </div>
-  <p class="pp-say" role="status"></p></div>`;
-  before.parentNode.insertBefore(el, before); dotIcons(el);
-  const $ = (s) => el.querySelector(s);
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
+  <p class="pp-say" role="status"></p></div>` });
+  const { el, $, say, wordKey: key, tag: text } = win;
   let me = null, sure = '', tab = 'mail', one = null, timer = 0, clock = 0;   // one: the person shown, { who, name, p }
   let state = { friends: [], asks: [], sent: [], blocked: [], met: [], hide: false };
   let kept = true;     // sure: the key that waits for its second tap
-  const say = (s) => { $('.pp-say').textContent = s; };
   const ask = (m) => { const up = send(m); if (up === false) say('Not connected: try again in a moment'); return up; };
   // a tap that costs something (an old code, who you are here) needs a second one
   const twice = (id, why, fn) => { if (sure === id) { sure = ''; say(''); fn(); } else { sure = id; say(why); } };
@@ -252,8 +249,6 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   // a tapped place in a mail: the page makes way for the map
   el.addEventListener('click', (e) => { if (e.target.closest('.at')) api.close(); }, true);
   // ---------- people in lists and one by one ----------
-  const key = (ic, word, title, fn, cls = '') => { const b = doc.createElement('button'), s = doc.createElement('span'); b.type = 'button'; b.className = `pt-key ${cls}`; b.title = title; b.setAttribute('aria-label', title); s.textContent = word; b.append(s); dotIcon(b, ic); b.addEventListener('click', fn); return b; };
-  const text = (tag, cls, s) => { const n = doc.createElement(tag); n.className = cls; n.textContent = s; return n; };
   const act = (what, who, more = {}) => ask({ t: 'people', do: what, who, ...more });
   const status = (p) => (p.friend !== 'yes' ? '' : p.on ? (p.sys != null ? `online · ${sysText(p.sys)}` : 'online') : p.seen ? ago((Date.now() - p.seen) / 1000) : 'offline');
   function row(p, ...keys) {
@@ -310,7 +305,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   function show(t) {
     if (!SUB.includes(t)) { tab = t; one = null; letter = null; groups.left(); }
     sure = ''; say('');
-    for (const b of el.querySelectorAll('.pp-tabs .pt-tab')) { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    win.mark(t);
     for (const p of ['mail', 'events', 'you', 'friends', 'blocked', ...SUB]) $(`.pp-${p}`).hidden = p !== t;
     $('.pp-in').classList.toggle('step', t === 'wait' || t === 'switch');
     // with room for both, the list stays beside what is open (hud.css hides it on an upright phone)

@@ -31,6 +31,7 @@ import { BOSS } from './battle-fx.js';
 import { drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { xyText } from './places.js';
 import { t as words } from '../../ui/text.js';
+import { createWindow } from '../../ui/window.js';
 
 const LABELS = 12, LABEL_W = 96, LABEL_H = 22;
 
@@ -102,16 +103,13 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   }
 
   // ---------- the page ----------
-  const el = doc.createElement('div'); el.id = 'fight'; el.hidden = true;
-  el.innerHTML = `<canvas class="fp-3d" title="Drag to move, two fingers zoom, turn and tilt, tap a fleet to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
+  const { el, $ } = createWindow({ id: 'fight', before, doc, html: `<canvas class="fp-3d" title="Drag to move, two fingers zoom, turn and tilt, tap a fleet to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
   <div class="fp-top"><i class="ti" data-ic="attack"></i><b class="fp-name"></b><button class="pt-disc fp-full" data-ic="full" aria-label="Fullscreen"></button><button class="pt-disc fp-close" data-ic="close" title="Back to the map" aria-label="Back to the map"></button></div>
   <div class="fp-score"></div><p class="fp-end" role="status" hidden></p>
   <div class="fp-card" role="status" hidden><i class="ti"></i><span><b></b><small></small></span></div>
-  <div class="fp-views" role="menu" aria-label="Camera" hidden></div><button class="pt-disc fp-view" data-ic="look" aria-haspopup="menu" aria-expanded="false"></button><button class="pt-disc fp-hide" data-ic="watch"></button><div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>`;
-  before.parentNode.insertBefore(el, before); dotIcons(el);
-  const rings = createFightRings({ fleetOf, doc }); el.querySelector('.fp-score').append(rings.el);
-  const $ = (s) => el.querySelector(s), canvas = $('.fp-3d'), names = $('.fp-names');
-  for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
+  <div class="fp-views" role="menu" aria-label="Camera" hidden></div><button class="pt-disc fp-view" data-ic="look" aria-haspopup="menu" aria-expanded="false"></button><button class="pt-disc fp-hide" data-ic="watch"></button><div class="fp-keys"></div><div class="fp-items"></div><div class="fp-side"></div>` });
+  const rings = createFightRings({ fleetOf, doc }); $('.fp-score').append(rings.el);
+  const canvas = $('.fp-3d'), names = $('.fp-names');
   $('.fp-close').addEventListener('click', leave); fullKey($('.fp-full'));
   const KEYS = keys ?? [
     { id: 'join', icon: 'attack', label: 'Join', title: 'Send your group into this fight', when: 'fight', run: () => join(open, false) },

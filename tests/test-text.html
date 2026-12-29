@@ -2,12 +2,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="../test-errors.js"></script>
-<title>Pointella: words, times and numbers test</title>
+<title>Pointella: words, windows, times and numbers test</title>
 <!-- The game's text table (ui/text.js, docs/lms/languages.md): gaps, plural forms, a text without a translation, times and numbers. -->
 <style>body { margin: 8px; background: #000; color: #cde; } #out { font: 12px monospace; white-space: pre-wrap; }</style>
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
+import { createWindow } from '../ui/window.js';
 import { ago, clock, countdown, esc, far, language, left, num, onLanguage, setLanguage, short, span, t, tn, wait } from '../ui/text.js';
 const c = createChecks(document.getElementById('out')), is = (name, got, want) => c.check(name, String(got) === String(want), `${got} | wanted ${want}`);
 is('English needs no table', [t('Fleet {n}', { n: 2 }), t('Close'), t('{who} left')].join('; '), 'Fleet 2; Close; {who} left');
@@ -29,6 +30,18 @@ setLanguage('pl', { Close: 'Zamknij', 'Fleet {n}': 'Flota {n}', '{n} ship': { on
 is('another language: its words', [language(), t('Close'), t('Fleet {n}', { n: 3 }), ago(300)].join('; '), 'pl; Zamknij; Flota 3; 5 min temu');
 is('its three plural forms', [1, 3, 5, 22].map((n) => tn(n, '{n} ship', '{n} ships')).join('; '), '1 statek; 3 statki; 5 statków; 22 statki');
 is('its comma', short(1250), '1,3k'); is('what is not translated shows in English', [t('Open'), t('toString'), tn(2, '{n} star', '{n} stars')].join('; '), 'Open; toString; 2 stars');
-setLanguage(); stop(); setLanguage('en'); is('and back to English; who asked was told, until they stopped', [t('Close'), short(1250), told].join('; '), 'Close; 1.3k; plen');
+// a window of the game (ui/window.js): its own words in the language, names as they are, one line of message, tabs
+{ const doc = document, spot = doc.createElement('i'); doc.body.append(spot); setLanguage('pl', { Close: 'Zamknij', 'Your team': 'Twoja drużyna', 'Try again': 'Spróbuj ponownie', Back: 'Wróć' }); const taps = [];
+  const w = createWindow({ id: 'testWindow', before: spot, say: '.why', tabs: '.tabs', row: 'wg-row', html: '<b title="Close"> Close </b><nav class="tabs"><button class="pt-tab" data-tab="a">Your team</button><button class="pt-tab" data-tab="b">Ann</button></nav><p class="why"></p>' });
+  is('a window starts hidden, before the spot it was given', [w.el.hidden, w.el.nextSibling === spot, w.el.id].join(), 'true,true,testWindow');
+  is('its own words are in the language, with their title', [w.$('b').textContent.trim(), w.$('b').title, w.$('.pt-tab').textContent, w.$('[data-tab="b"]').textContent].join('; '), 'Zamknij; Zamknij; Twoja drużyna; Ann');
+  const k = w.key('close', 'Close', () => taps.push('key'), 'main'), r = w.row('me'); r.append(w.icon('ore'), w.text('nm', 'Close <b>'), k, w.wordKey('back', 'Back', 'Back', () => taps.push('word'))); w.el.append(r); w.icons();
+  is('a key says what it does; a player called Close <b> keeps the name', [k.title, k.getAttribute('aria-label'), k.className, r.className, r.children[1].textContent, r.lastChild.textContent].join('; '), 'Zamknij; Zamknij; pt-key main; wg-row me; Close <b>; Wróć');
+  let through = 0; const hear = () => { through++; }; doc.body.addEventListener('click', hear); k.click(); r.lastChild.click(); doc.body.removeEventListener('click', hear);
+  is('taps do their thing and never reach the map', [taps, through].join(), 'key,word,0');
+  w.say('Try again'); const said = w.$('.why').textContent; w.say(''); is('one line of message, and none', [said, w.$('.why').textContent].join('|'), 'Spróbuj ponownie|');
+  w.mark('b'); w.onTab((x) => taps.push(x)); w.$('[data-tab="a"]').click(); is('one tab is on; a tap on another tells which', [...w.el.querySelectorAll('.pt-tab')].map((b) => b.getAttribute('aria-selected')).concat(taps.at(-1)).join(), 'false,true,a');
+  w.el.remove(); spot.remove(); }
+setLanguage(); stop(); setLanguage('en'); is('and back to English; who asked was told, until they stopped', [t('Close'), short(1250), told].join('; '), 'Close; 1.3k; plplen');
 c.done();
 </script>

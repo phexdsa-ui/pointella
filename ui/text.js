@@ -7,6 +7,7 @@
 //   clock(75) '1:15'       countdown(s) rounds up   left(s) '1:05 h', '4:10'
 //   span(5400) '1.5 h'     wait(s) '2 d 3 h', '4 min 10 s'     ago(s) '5 min ago'
 //   when(date) 'Mon, 5 Jan, 18:30'                  esc(text) for text inside HTML
+//   translate(el)                                   the fixed words of a page part: its texts, titles, hints (before names go in)
 // Plain JS without a page: tests and the server can load it.
 let lang = 'en', table = {}, plural = new Intl.PluralRules('en'), whole = new Intl.NumberFormat('en');
 const heard = new Set();
@@ -63,3 +64,13 @@ export function ago(s) {
 export const when = (at) => new Date(at).toLocaleString(lang === 'en' ? [] : lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const SAID = ['title', 'aria-label', 'placeholder', 'alt'];
+export function translate(el) {
+  if (lang === 'en') return el;
+  const walk = el.ownerDocument.createTreeWalker(el, 5);   // elements and texts
+  for (let n = walk.currentNode; n; n = walk.nextNode()) {
+    if (n.nodeType === 3) { const s = n.data.trim(), w = s && t(s); if (w !== s) n.data = n.data.replace(s, () => w); } else for (const a of SAID) if (n.hasAttribute(a)) n.setAttribute(a, t(n.getAttribute(a)));
+  }
+  return el;
+}
