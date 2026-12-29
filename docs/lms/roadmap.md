@@ -150,7 +150,9 @@ used to purchase temporary elite perks."
 
 "a level and a power indicator"
 
-*There already:* the mothership's level, 1 to 15, earned in Chill ([inside.md](inside.md#ship-levels)). Whether this is the same level is open.
+The level is the mothership's: "yes level is the mothership level" (Phex, 2026-12-29). The power indicator is new.
+
+*There already:* that level, 1 to 15, earned in Chill ([inside.md](inside.md#ship-levels)).
 
 ### 13. Stats and badges
 
@@ -185,7 +187,6 @@ there everything is active. With leaderboards and rewards"
 - Does the order of work fit?
 - Hero: only in PvE, very short, or as strong in PvP too?
 - The credits' name: Pips, or another?
-- Is the level of 12 the mothership's level of today, or a new one for the player?
 
 ## Later
 
