@@ -1,7 +1,7 @@
 // Last Man Standing: drawing Rift Breach's map (rift.js) in Pointella dots, under the fleets:
 // the band's edge, the HQ sections, the rift (a tear of lilac and rose dots) with its bridges,
 // the anchors (their ring in the owner's colour, filling dots while being taken, level pips, the
-// 3D dot model up close: rift-art.js), the HQs (shielded or breached, the capture arc), and the
+// model up close: ship-art.js RIFT_PLACES, in dots (rift-art.js) until it is there), the HQs (shielded or breached, the capture arc), and the
 // teleports' wormholes with their counters at both ends, seen by both teams
 // (Phex: "visualised with a wormhole with countets and the stations materialising (animated at
 // start and origin at the same time)"). docs/lms/rift-breach.md.
@@ -15,6 +15,8 @@ import { TEAMS } from './rules.js';
 import { RIFT, riftXAt } from './rift.js';
 import { riftModel } from './rift-art.js';
 import { drawStructPic } from './struct-art.js';
+import { drawPlace } from './looks.js';
+import { TILT } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -131,6 +133,24 @@ function arc(g, sx, sy, r, f, col, sz, n = 0) {
   g.fill();
 }
 
+// The anchor and the HQ in 3D (docs/lms/model-ships.md, "Rift Breach"), their ground in the middle of their ring; false while
+// the model is not there. colour: the light round it. y0: how far the ground lies under the model's middle, in shares of half
+export const drawRiftAnchor = (g, lv, x, y, half, colour, dir = 0.35) => drawPlace(g, `rift-anchor-${lv}`, x, y - half * 0.47, half, colour, dir);
+export const drawRiftHq = (g, x, y, half, colour, dir = 0.26) => drawPlace(g, 'hq', x, y - half * 0.36, half, colour, dir);
+// a shield over it: half a ball of dots, seen from the map's slant; broken: in pieces, with rose dots at the cracks
+export function dome(g, x, y, r, size, t, broken = false, a0 = 0.5) {
+  const n = Math.round(Math.max(90, Math.min(420, r * 3))), c = Math.cos(TILT), s = Math.sin(TILT), a = t * 0.05;
+  for (const [col, want, alpha] of broken ? [[C['mood-sky'], 0, a0 * 0.8], [C['mood-rose'], 1, a0 * 1.4]] : [[C['mood-sky'], 0, a0]]) {
+    g.fillStyle = rgba(col, Math.min(1, alpha)); g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const h = (i + 0.5) / n, w = Math.sqrt(1 - h * h), q = i * 2.39996, crack = Math.sin(q * 3 + h * 7);
+      if (broken && (crack > 0.1 || (crack > -0.15 ? 1 : 0) !== want)) continue;
+      dotP(g, x + Math.cos(q + a) * w * r, y + (Math.sin(q + a) * w * c - h * s) * r, size);
+    }
+    g.fill();
+  }
+}
+
 function drawAnchor(g, game, a, v, on, size) {
   const R = game.rift, s = R.st.anchors[a.id], { S, z, t } = v;
   const [sx, sy] = S(a.x, a.y), r = RIFT.ringR * z;
@@ -140,7 +160,11 @@ function drawAnchor(g, game, a, v, on, size) {
   // the model up close, a glowing crystal far out
   if (r > 34) {
     const w = r * 1.9;
-    drawStructPic(g, riftModel(`rb-anchor-${lv}`), `rb-anchor-${lv}|${col}`, sx - w / 2, sy - w / 2 - r * 0.15, w, t, { pitch: 0.5, zoom: 0.95, step: r > 110 ? 1 : r > 60 ? 2 : 3, team: rgbOf(col), dot: Math.max(0.8, w / 300) }, cut ? 0.5 : 1);
+    g.save(); if (cut) g.globalAlpha = 0.5;
+    const there = drawRiftAnchor(g, lv, sx, sy, r, col);
+    if (there && lv > 0) dome(g, sx, sy, r * 0.94, Math.max(0.7, size * 0.6), t, false, cut ? 0.2 : 0.38);   // from level 1 on a ward: taking it lasts longer
+    g.restore();
+    if (!there) drawStructPic(g, riftModel(`rb-anchor-${lv}`), `rb-anchor-${lv}|${col}`, sx - w / 2, sy - w / 2 - r * 0.15, w, t, { pitch: 0.5, zoom: 0.95, step: r > 110 ? 1 : r > 60 ? 2 : 3, team: rgbOf(col), dot: Math.max(0.8, w / 300) }, cut ? 0.5 : 1);
   } else {
     g.fillStyle = rgba('#b388eb', 0.9); g.beginPath(); dotP(g, sx, sy, Math.max(2, r * 0.28)); g.fill();
     g.fillStyle = rgba(col, 0.9); g.beginPath(); dotP(g, sx, sy, Math.max(1.2, r * 0.12)); g.fill();
@@ -169,7 +193,8 @@ function drawHq(g, game, h, s, v, on, size) {
   if (!on(sx, sy, r + 60)) return;
   if (r > 30) {
     const w = r * 2.1, kind = s.breached ? 'rb-hq-breached' : 'rb-hq';
-    drawStructPic(g, riftModel(kind), `${kind}|${col}`, sx - w / 2, sy - w / 2 - r * 0.1, w, t * 0.6, { pitch: 0.45, zoom: 0.9, step: r > 100 ? 1 : r > 60 ? 2 : 4, team: rgbOf(col), dot: Math.max(0.8, w / 320) });
+    if (drawRiftHq(g, sx, sy, r * 0.95, col)) dome(g, sx, sy, r, Math.max(0.8, size * 0.7), t, s.breached, 0.45);
+    else drawStructPic(g, riftModel(kind), `${kind}|${col}`, sx - w / 2, sy - w / 2 - r * 0.1, w, t * 0.6, { pitch: 0.45, zoom: 0.9, step: r > 100 ? 1 : r > 60 ? 2 : 4, team: rgbOf(col), dot: Math.max(0.8, w / 320) });
   } else {
     g.fillStyle = col; g.beginPath(); dotP(g, sx, sy, Math.max(3, r * 0.35)); g.fill();
   }

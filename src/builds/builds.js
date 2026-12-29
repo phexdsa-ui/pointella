@@ -8,6 +8,7 @@
 //   model, lines, angle, minLen, turn    as for a ship (src/ships/ships.js)
 //   paint   false: its own glow keeps its colours, only the highlights take the team colour
 //   map     its light copy with a picture of its own, which the map's is made from (tools/blender/low.py; game.mjs); none: the model itself
+//   levels  the map's copies of it, one each: which parts (by the start of their name) each leaves out; ids <id>-0, <id>-1, ... (game.mjs)
 //   same    its lines stand where the model does: not fitted to it by their height
 import { repoRoot } from '../res/keep.js';
 
@@ -29,6 +30,10 @@ export const BUILDS = {
   beacon: { title: 'Ancient beacon', kind: 'beacon', icon: 'st-beacon', about: 'Repaired, it shows the whole core', model: 'beacon.glb', lines: 'beacon-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   bastion: { title: 'Ancient bastion', kind: 'bastion', icon: 'st-bastion', about: 'Repaired, its guns help your fleets', model: 'bastion.glb', lines: 'bastion-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   aerie: { title: 'Aerie', icon: 'aerie', about: 'Your team\'s harbour, with the Merc dock', model: 'aerie.glb', lines: 'aerie-low.glb', map: 'aerie-light.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
+  'rift-anchor': { title: 'Rift anchor', icon: 'rift', about: 'Hold it to push the front in Rift Breach', model: 'rift-anchor.glb', lines: 'rift-anchor-low.glb', map: 'rift-anchor-light.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false,
+    levels: [['Ward', 'Turret', 'Mend', 'Yard'], ['Turret', 'Mend', 'Yard'], ['Mend', 'Yard'], []] },
+  hq: { title: 'Headquarters', icon: 'defend', about: 'Take the other team\'s to win Rift Breach', model: 'hq.glb', lines: 'hq-low.glb', map: 'hq-light.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
+  vault: { title: 'The Vault', icon: 'monster', about: 'The core\'s boss: its twenty plates open and fire', model: 'vault.glb', lines: 'vault-low.glb', map: 'vault-light.glb', same: true, angle: 1.3, minLen: 3.5, turn: 0, paint: false },
   wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 
@@ -36,5 +41,5 @@ export const BUILDS = {
 // (tests/off-site.mjs, docs/resources.md "Left in the repo"); a local copy and the apps have them on disk.
 export const buildFiles = (id, base = '../') => {
   const m = `${repoRoot(base)}src/builds/models/${id}`;
-  return { model: `${m}/${BUILDS[id].model}`, lines: `${m}/${BUILDS[id].lines}` };
+  return { model: `${m}/${BUILDS[id].model}`, lines: `${m}/${BUILDS[id].lines}`, light: BUILDS[id].map ? `${m}/${BUILDS[id].map}` : null };
 };

@@ -22,7 +22,7 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from '../../ui/icons.js';
-import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, riftArt, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -545,10 +545,10 @@ export function drawBuildModel(g, kind, x, y, r, colour, dir, ring = true) {
   return true;
 }
 
-// what stands in the galaxy and no team builds (ship-art.js PLACES: the Aerie) in 3D, half its length `half`, in its own light;
+// what stands in the galaxy and no team builds (ship-art.js PLACES: the Aerie; RIFT_PLACES) in 3D, half its length `half`, in its own light;
 // false while its model is not there
 export function drawPlace(g, id, x, y, half, colour, dir) {
-  const k = buildModel(id);
+  const k = Math.max(buildModel(id), riftArt(id));
   if (k < 0) return false;
   glow(g, x, y, half * 1.3, hex(colour), 0.22);
   putShip(g, { k, heading: dir, rgb: hex(colour) }, x, y, half);

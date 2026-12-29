@@ -1,12 +1,12 @@
 # Building pieces for Blender by script: everything is a slab on a surface. Used by spire.py
-import numpy as np, math, bpy
+import numpy as np, math, bpy, mathutils
 TAU=2*math.pi; R=np.random.default_rng(11); K=1.35         # K: texture tiles per unit
 class Mesh:
     def __init__(s): s.v=[];s.f=[];s.uv=[];s.c=[];s.m=[];s.sm=[];s.n=0
     def add(s,v,f,uv,c,m,sm):                               # f: quads (k,4); uv per vertex; c rgb or per vertex
         v=np.asarray(v,float);f=np.asarray(f,int);c=np.broadcast_to(np.asarray(c,float),(len(v),3))
         s.v.append(v);s.f.append(f+s.n);s.uv.append(np.asarray(uv,float)[f]);s.c.append(c[f]);s.m.append(np.full(len(f),m));s.sm.append(np.broadcast_to(sm,(len(f),)));s.n+=len(v)
-G=Mesh(); HULL,PAINT,TECH,CORE,LAMP=0,1,2,3,4
+G=Mesh(); HULL,PAINT,TECH,CORE,LAMP,GOLD,ROSE,EMBER,GLASS=range(9)   # GLASS: lilac, you see through it
 def take():                                                 # the pieces so far as one part; the next part starts empty
     d=dict(v=np.concatenate(G.v),f=np.concatenate(G.f),uv=np.concatenate(G.uv).reshape(-1,2),c=np.concatenate(G.c).reshape(-1,3),m=np.concatenate(G.m),sm=np.concatenate(G.sm));G.__init__();return d
 def rnd(a,b): return R.uniform(a,b)
@@ -54,6 +54,14 @@ def cover(pts,rows,kr=None,h=(.008,.02),length=(.10,.30),navy=.1,gap=.005,a0=0,a
                 if R.random()<skip: continue
                 slab(P,u+gap/2/max(rr,.2),u+w-gap/2/max(rr,.2),v0+gap/2,v1-gap/2,base,rnd(*h),.0035,max(1,math.ceil(w*rr/step)),max(1,math.ceil((v1-v0)/.09)),PAINT if nav else HULL,NAVY() if nav else WHITE())
             u+=w
+def side(n,k,r0,z0,r1,z1,rot=0.):                           # side k of an n-cornered block from (r0,z0) to (r1,z1): u along it (at its foot), v up the slope, h out. Returns P, half its width, its height
+    c=lambda j,r,z:np.array([r*math.cos(rot+j*TAU/n),r*math.sin(rot+j*TAU/n),z]);a,b,d,e=c(k,r0,z0),c(k+1,r0,z0),c(k,r1,z1),c(k+1,r1,z1);m,q=(a+b)/2,(d+e)/2;w=np.linalg.norm(b-a)/2;w1=np.linalg.norm(e-d)/2
+    t=np.array([-math.sin(rot+(k+.5)*TAU/n),math.cos(rot+(k+.5)*TAU/n),0]);L=np.linalg.norm(q-m);s=(q-m)/L;o=np.cross(t,s);return (lambda u,v,h:m+np.outer(u*(1+(w1/w-1)*v/L),t)+np.outer(v,s)+np.outer(h,o)),w,L
+def block(n,r0,z0,r1,z1,rows,rot=0.,tint=1.,rib=.02,mat=HULL,**how):   # such a block: works, worn plates, ribs down its corners
+    for k in range(n):
+        P,w,L=side(n,k,r0,z0,r1,z1,rot);skin(P,-w,w,0,L,-.012,6,4,TECH);panels(P,-w*.985,w*.985,np.linspace(0,L,rows+1),tint=tint,**how)
+        if rib:
+            a=rot+k*TAU/n;e=np.array([math.cos(a),math.sin(a),0]);p=e*r0+[0,0,z0];q=e*r1+[0,0,z1];d=(q-p)/np.linalg.norm(q-p);t=np.array([-e[1],e[0],0]);F=frame(p,t,d,np.cross(t,d));slab(F,-rib,rib,0,np.linalg.norm(q-p),-.03,rib*.9,rib*.35,1,3,mat,c=np.minimum(WHITE()*tint*1.15,1))
 def frame(o,x,y,z):                                         # flat local surface: u along x, v along y, h along z
     o,x,y,z=[np.asarray(t,float) for t in (o,x,y,z)]
     return lambda u,v,h:o+np.outer(u,x)+np.outer(v,y)+np.outer(h,z)
@@ -111,11 +119,11 @@ def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9):
     """parts {name: take()} as Blender objects, put {name: [(x,y,z,turn),..]} where they stand (one mesh, many places): textures, shade in the corners baked into its colours (Cycles), glb"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MT=[];S=bpy.context.scene;obs={}
-    for n in ('hull','paint','tech','core','lamp'):
+    for n in ('hull','paint','tech','core','lamp','gold','rose','ember','lilac'):
         mt=bpy.data.materials.new(n);mt.use_nodes=True;N=mt.node_tree;b=N.nodes['Principled BSDF'];MT.append(mt)
         def img(k,data):
             t=N.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(f'{tex}/{k}.png');t.image.colorspace_settings.name='Non-Color' if data else 'sRGB';return t.outputs['Color']
-        if n=='core': b.inputs['Base Color'].default_value=(.02,.10,.18,1);N.links.new(img('core-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=2.4;b.inputs['Roughness'].default_value=.25;continue
+        if n in ('core','rose','ember','lilac'): b.inputs['Base Color'].default_value={'core':(.02,.10,.18,1),'rose':(.18,.02,.14,1),'ember':(.2,.07,.01,1),'lilac':(.30,.2,.5,1)}[n];b.inputs['Alpha'].default_value=.55 if n=='lilac' else 1;N.links.new(img(n+'-e',0),b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value={'core':2.4,'rose':2.4,'ember':1.7,'lilac':.7}[n];b.inputs['Roughness'].default_value=.25;continue
         if n=='lamp': b.inputs['Base Color'].default_value=(.3,.12,.03,1);b.inputs['Emission Color'].default_value=(1,.24,.02,1);b.inputs['Emission Strength'].default_value=1.3;continue
         N.links.new(img(n,0),b.inputs['Base Color']);s=N.nodes.new('ShaderNodeSeparateColor');N.links.new(img(n+'-r',1),s.inputs[0]);N.links.new(s.outputs[1],b.inputs['Roughness']);N.links.new(s.outputs[2],b.inputs['Metallic'])
         q=N.nodes.new('ShaderNodeNormalMap');N.links.new(img(n+'-n',1),q.inputs['Color']);N.links.new(q.outputs[0],b.inputs['Normal'])
@@ -132,9 +140,11 @@ def finish(parts,tex,out,put=None,ao=.13,samples=24,strength=.9):
         ob.hide_render=True;obs[name]=ob;print(name,len(d['v']),'points',len(d['f'])*2,'faces, shade',a.mean().round(2),flush=True)
     for name,ob in obs.items():
         ob.hide_render=False
-        for i,(x,y,z,q) in enumerate((put or {}).get(name,[(0,0,0,0)])):
+        for i,at in enumerate((put or {}).get(name,[(0,0,0,0)])):   # (x,y,z,turn), or a whole 4x4 matrix
             o=ob if i==0 else ob.copy()
             if i: S.collection.objects.link(o)
-            o.location=(x,y,z);o.rotation_euler=(0,0,q)
+            if len(at)==4 and np.ndim(at)==2: o.matrix_world=mathutils.Matrix([list(map(float,k)) for k in at])
+            else: o.location=at[:3];o.rotation_euler=(0,0,at[3])
+            o.name=f'{name}-{i}'
     bpy.ops.wm.save_as_mainfile(filepath=out.replace('.glb','.blend'))
     bpy.ops.export_scene.gltf(filepath=out,export_format='GLB',export_vertex_color='NAME',export_vertex_color_name='Col',export_all_vertex_colors=False,export_tangents=False)

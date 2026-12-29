@@ -16,7 +16,7 @@ berths, and the teleporter's gate opposite. Built in Blender by script (Phex on 
 ```
 python3 tools/blender/textures.py <tmp>
 python3 tools/blender/station.py <tmp> <tmp>/station.glb            # also station.blend
-python3 tools/blender/low.py <tmp>/station.blend <tmp>/aerie-light.glb
+python3 tools/blender/low.py <tmp>/station.blend tools/blender/station_low.py <tmp>/aerie-light.glb
 node tools/blender/pack.mjs <tmp>/station.glb src/builds/models/aerie/aerie.glb
 node tools/blender/pack.mjs <tmp>/aerie-light.glb src/builds/models/aerie/aerie-light.glb 1024
 node tools/blender/pack.mjs --lines <tmp>/aerie-light-lines.glb src/builds/models/aerie/aerie-low.glb

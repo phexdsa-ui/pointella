@@ -134,6 +134,15 @@ Its station ([mercs.md](mercs.md)) is one model too, built in Blender ([blender.
 a beast. Choices made while building: it stands still, its pier to the lower right, where the map writes MERC DOCK; the team
 shows in the glow behind it and its ring of dots; 3D from 9 px of radius up. Until its model is there it is the dot station.
 
+## Rift Breach
+
+The rift anchor and the headquarters ([rift-breach.md](rift-breach.md)) are models from Blender too (`RIFT_PLACES` in
+`ship-art.js`), 1,000 to 3,900 triangles. They are fetched the first time one is to be drawn (0.5 MB for all four anchors, which share one
+picture, 0.6 MB for the headquarters); until then, and with `?ships=0`, they are the dot models of `rift-art.js`. An anchor shows its level:
+shield masts and a dome of dots (1), a gun (2), the mending ring and a crane (3). The headquarters' shield stays dots over the model
+(`dome` in `rift-view.js`): whole, or in pieces with rose dots when it is breached. Choices made while building: they stand still, the
+team shows in the light round them and in their ring, and an anchor that is cut off shows it by its broken ring.
+
 ## Monsters and whales
 
 `ship-art.js` draws them too, with two things a ship has not: they move (the

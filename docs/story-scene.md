@@ -100,7 +100,8 @@ plays it:
   from the left edge, the right team from the right, noses on each other.
 - **The vault wakes**: the core boss (`src/story/vault.js`, `createVault`) is
   a D20 of 20 dot plates round a white core, a gold D12 and a rose D8 turning
-  inside, two dashed orbit rings. Its plates swing open as the fleets arrive.
+  inside, two dashed orbit rings. Once its textured model has come
+  (`src/builds/models/vault/`, [blender.md](blender.md)) it wears that: plates, cage and crystal are solid, the core and the rings stay dots. Its plates swing open as the fleets arrive.
 - **They turn on it** (2.4 s): every ship climbs to its place round the vault
   (ward nearest, lances beside it, frigates out wide, each team on its own
   side) and turns its nose on it.

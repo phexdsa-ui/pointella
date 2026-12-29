@@ -5,7 +5,8 @@
 //   <id>-relief.webp   a beast's, or a building's with a light copy of its own (entry's map): its fine relief (its normal map: r across, g up) and its shine (b), as wide as the texture
 //
 //   PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> [<ship id> ...]
-//   e.g. … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
+//   e.g. … game.mjs src/ships/game 1024 rift-anchor-0 rift-anchor-1 rift-anchor-2 rift-anchor-3      a building's levels (levels in its entry): a mesh each, one picture
+//        … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
 //        … game.mjs src/ships/game 512 flag-shift alien-shift …   under 1024 px: a flagship, with lighter meshes
 //        … game.mjs src/ships/game 256 dart alien-dart …         under 512 px: a fleet's ship, lighter still
 //        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) with a finer near mesh
@@ -31,7 +32,7 @@ import { BEASTS } from '../../src/beasts/beasts.js';
 const HIGH = process.argv.includes('--high'), NM = process.env.PW_MODULES, [OUT, PX, ...IDS] = process.argv.slice(2).filter((a) => a !== '--high'), REPO = fileURLToPath(new URL('../../', import.meta.url));
 if (!NM || !(Number(PX) >= 64) || !IDS.length) { console.error('Usage: PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> ...'); process.exit(2); }
 const need = createRequire(join(NM, 'x.js')), load = (n) => import(pathToFileURL(need.resolve(n)).href);
-const [{ NodeIO }, { ALL_EXTENSIONS }, { dequantize, flatten, transformMesh, weld }, { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier }] =
+const [{ NodeIO }, { ALL_EXTENSIONS }, { dequantize, flatten, weld }, { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier }] =
   await Promise.all(['@gltf-transform/core', '@gltf-transform/extensions', '@gltf-transform/functions', 'meshoptimizer'].map(load));
 const sharp = need('sharp');
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
@@ -44,16 +45,19 @@ const MAP_LODS = [14000, 5000, 1400];   // a building with a light copy of its o
 const BEAST_LODS = [20000, 6000, 1500];   // a beast bends: enough corners along its arms
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
-  const S = SHIPS[id] ?? BUILDS[id] ?? BEASTS[id], tall = !SHIPS[id], beast = Object.hasOwn(BEASTS, id), LODS = S?.map ? MAP_LODS : beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
-  const d = await io.read(join(REPO, beast ? 'src/beasts/models' : tall ? 'src/builds/models' : 'src/ships/models', id, S.map ?? S.model));
+  const [, whole, level] = id.match(/^(.+)-(\d)$/) ?? [], leave = BUILDS[whole]?.levels?.[level], home = leave ? whole : id;   // one level of a building: some of its parts, the picture of all
+  const S = SHIPS[home] ?? BUILDS[home] ?? BEASTS[home], tall = !SHIPS[home], beast = Object.hasOwn(BEASTS, id), LODS = S?.map ? MAP_LODS : beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
+  const d = await io.read(join(REPO, beast ? 'src/beasts/models' : tall ? 'src/builds/models' : 'src/ships/models', home, S.map ?? S.model));
   await d.transform(dequantize(), flatten());
-  const parts = [];
-  for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (m) { transformMesh(m, n.getWorldMatrix()); parts.push(...m.listPrimitives()); } }
+  if (leave) for (const n of d.getRoot().listNodes()) if (leave.some((x) => n.getName().startsWith(x))) n.dispose();
   weld()(d);
+  const parts = [], places = [];   // a shape may stand in many places (tools/blender): each is put there on its own
+  for (const n of d.getRoot().listNodes()) for (const p of n.getMesh()?.listPrimitives() ?? []) { parts.push(p); places.push(n.getWorldMatrix()); }
   const count = parts.reduce((t, p) => t + p.getAttribute('POSITION').getCount(), 0), glow = new Uint8Array(count);
   const P = new Float32Array(count * 3), N = new Float32Array(count * 3), U = new Float32Array(count * 2), all = []; let first = 0;
-  for (const p of parts) {   // the engines' glowing discs (finish.mjs) have a texture of their own: here only a mark
-    P.set(p.getAttribute('POSITION').getArray(), first * 3); N.set(p.getAttribute('NORMAL').getArray(), first * 3); U.set(p.getAttribute('TEXCOORD_0').getArray(), first * 2);
+  for (const [k, p] of parts.entries()) {   // the engines' glowing discs (finish.mjs) have a texture of their own: here only a mark
+    const M = places[k], put = (from, to, w) => { for (let i = 0; i < from.length; i += 3) { const v = [0, 1, 2].map((r) => M[r] * from[i] + M[4 + r] * from[i + 1] + M[8 + r] * from[i + 2] + w * M[12 + r]), l = w ? 1 : Math.hypot(...v) || 1; for (let r = 0; r < 3; r++) to[first * 3 + i + r] = v[r] / l; } };
+    put(p.getAttribute('POSITION').getArray(), P, 1); put(p.getAttribute('NORMAL').getArray(), N, 0); U.set(p.getAttribute('TEXCOORD_0').getArray(), first * 2);
     const n = p.getAttribute('POSITION').getCount(); if (p.getMaterial()?.getName() === 'engine-glow') glow.fill(1, first, first + n);
     for (const i of p.getIndices().getArray()) all.push(first + i);
     first += n;
@@ -95,8 +99,8 @@ for (const id of IDS) {
     const px = Number(PX), raw = async (t) => (t ? sharp(Buffer.from(t.getImage())).removeAlpha().resize(px, px).raw().toBuffer() : null), [N3, MR, E] = await Promise.all([raw(skin.getNormalTexture()), raw(skin.getMetallicRoughnessTexture()), raw(skin.getEmissiveTexture())]);
     if (!N3 || !MR) throw new Error(`${id} has no relief: finish it with --maps`);
     const o = Buffer.alloc(px * px * (E ? 4 : 3)); for (let i = 0, j = 0; i < MR.length; i += 3, j += E ? 4 : 3) { o[j] = N3[i]; o[j + 1] = N3[i + 1]; o[j + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); if (E) o[j + 3] = 255 - Math.min(255, Math.max(E[i], E[i + 1], E[i + 2]) * (S.map ? 2 : 1)) / 2; }   // finish.mjs --ember: what shines by itself
-    await sharp(o, { raw: { width: px, height: px, channels: E ? 4 : 3 } }).webp({ quality: 85 }).toFile(join(OUT, `${id}-relief.webp`));
+    await sharp(o, { raw: { width: px, height: px, channels: E ? 4 : 3 } }).webp({ quality: 85 }).toFile(join(OUT, `${home}-relief.webp`));
   }
-  await sharp(Buffer.from(tex.getImage())).resize(Number(PX), Number(PX)).webp({ quality: 82 }).toFile(join(OUT, `${id}.webp`));
-  console.log(id, `${full} triangles → ${lists.map((l) => l.length / 3).join(', ')} (off by ${errs.join(', ')}), ${order.length} corners, ${Math.round(buf.length / 1024)} KB + texture ${Math.round(statSync(join(OUT, `${id}.webp`)).size / 1024)} KB`);
+  await sharp(Buffer.from(tex.getImage())).resize(Number(PX), Number(PX)).webp({ quality: 82 }).toFile(join(OUT, `${home}.webp`));
+  console.log(id, `${full} triangles → ${lists.map((l) => l.length / 3).join(', ')} (off by ${errs.join(', ')}), ${order.length} corners, ${Math.round(buf.length / 1024)} KB + texture ${Math.round(statSync(join(OUT, `${home}.webp`)).size / 1024)} KB`);
 }

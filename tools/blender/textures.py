@@ -77,3 +77,9 @@ def core():
     k=np.clip(.32+.16*noise(1,6,1.2)+.05*mid,.04,1);th=np.exp(-np.abs(noise(2,24,1.3))*9)
     e=np.stack([.02+.10*k+.45*th**2,.16+.42*k+.35*th,.42+.55*k+.2*th],-1);Image.fromarray((np.clip(e,0,1)*255).astype(np.uint8)).resize((512,512)).save(O+'/core-e.png')
 core()
+# ---- gold, worn and dark in the corners; rose, ember and lilac: the core's clouds in other colours
+k=np.clip(dirt*.8+step(mid*.6+run*.5,.6,2)*.5,0,1);p=np.ones((S,S,3))*np.array([.80,.60,.32])*(1+mid*.05+fine*.02)[...,None];p=lerp(p,np.array([.20,.13,.075]),k);p=lerp(p,np.array([.95,.80,.52]),scr*.6)
+save('gold',p);save('gold-n',normal(fine*.35+mid*.7-k*1.2,.7/q));orm('gold-r',np.clip(.30+k*.45+fine*.03,.15,1),np.clip(.95-k*.45,0,1))
+e=np.asarray(Image.open(O+'/core-e.png').convert('RGB'))/255.;g=np.clip((e.sum(-1)-.6)/2.,0,1)
+for n,a,b,c in (('rose',(.30,.02,.24),(.95,.16,.72),(1,.85,.98)),('ember',(.35,.09,.01),(1,.60,.15),(1,.95,.70)),('lilac',(.20,.08,.38),(.62,.36,.98),(.96,.86,1))):
+    a,b,c=map(np.array,(a,b,c));t=g[...,None];Image.fromarray((np.clip(np.where(t<.5,a+(b-a)*t*2,b+(c-b)*(t*2-1)),0,1)*255).astype(np.uint8)).save(O+f'/{n}-e.png')

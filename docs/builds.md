@@ -32,6 +32,9 @@ Sogni"). Phex picked "buildings" as the next set after the ships.
 | Ancient beacon | core ruin | stone tower with an amber crystal |
 | Ancient bastion | core ruin | round stone fort, two bronze twin guns |
 | Aerie | your team's harbour | ring on eight spokes round a spire, a pier with six berths, a gate; built in Blender ([blender.md](blender.md)) |
+| Rift anchor | Rift Breach: hold it to push the front | a dark plate, three claws round a lilac crystal; here at level 3, with shield masts, gun, mending ring and crane; built in Blender |
+| Headquarters | Rift Breach: take the other team's | stepped slate roofs, six towers, three triple guns, an amber dome under an aerial; built in Blender |
+| The Vault | the core's boss | twenty plates in ivory, gold and black, a gold cage and a rose crystal inside; built in Blender |
 | Wrecked ship | not one you build | our heavy cruiser, torn open, engines dead |
 
 A model whose file says what is metal (the Aerie) mirrors a room on the page.
