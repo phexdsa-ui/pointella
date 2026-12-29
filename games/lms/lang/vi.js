@@ -2085,6 +2085,8 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Relic": "Di vật",
 "Swing": "Vung",
 "Walk": "Đi bộ",
+"Gunslinger": "Tay súng",
+"Green test": "Kiểm tra xanh",
 "Punch": "Đấm",
 "Kick": "Đá",
 "Moves": "Động tác",

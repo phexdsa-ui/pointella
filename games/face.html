@@ -40,7 +40,7 @@
 // Its sheet: 'shelf' (what to try, or the moods), 'menu' or none; its ring: the ways of a zone, 'fine' or one of ZONES.
 // The points are set straight on without perspective, as the face rig reads them (units from the nose, the model x10).
 import * as THREE from 'three';
-import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { RIGGED, filesOf, lookOf } from '../src/chars/cast/rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, MOVES } from '../src/chars/skin.js';
 import { faceOf, seamAt } from '../src/chars/face-rig.js';
@@ -102,7 +102,7 @@ const undos = createUndos();
 const keep = () => { undos.push(copyOf(state.tune)); showKeys(); }; // before a change
 function changed({ rig = false } = {}) { // after one
   if (rig) reRig();
-  store(KEEP(state.who), textOf(state.tune) === textOf(c.file) ? null : { ...tidyTune(state.tune), ...(state.file ? { file: state.file } : {}) });
+  store(KEEP(state.lookIs ? `${state.who}.${state.lookIs}` : state.who), textOf(state.tune) === textOf(c.file) ? null : { ...tidyTune(state.tune), ...(state.file ? { file: state.file } : {}) });
   showKeys(); stale();
 }
 const own = () => c && state.tune ? Object.keys(tidyTune(state.tune).moods ?? {}).length : 0;
@@ -117,8 +117,9 @@ function reRig() {
 function setTune(t) { state.tune = copyOf(t); state.held = null; showRing(); changed({ rig: true }); }
 
 // ---- who
-let asked = 0;
+let asked = 0, wanted = q.get('look'); // ?look=coat: the face of another look of the one it opens with (rigged.js looks); its settings go in that look's face.js
 async function show(who) {
+  const look = RIGGED[who].looks?.[wanted] ? wanted : null, R = lookOf(who, look); wanted = null; state.lookIs = look;
   const mine = ++asked;
   setTalk(false); setRing(null); queue = []; if (c) c.tex.dispose(); c = null; undos.length = 0;
   Object.assign(state, { who, ready: false, error: null, tune: null, held: null });
@@ -126,12 +127,12 @@ async function show(who) {
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
   $('toLips').href = `lips.html?who=${who}`; $('toGear').href = `designer.html?who=${who}`; $('toTalk').href = `talk.html?who=${who}`; showKeys();
   try {
-    const [tex, F] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, jaw: true }), fetch(filesOf(who).face).then((r) => r.json())]);
+    const [tex, F] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, jaw: true, look }), fetch(filesOf(who, undefined, look).face).then((r) => r.json())]);
     if (mine !== asked) { tex.dispose(); return; }
     tex.highlights.visible = false; // only the face here
-    const file = { moods: {}, talk: {}, ...copyOf(RIGGED[who].tune), marks: fullMarks(F, RIGGED[who].tune.marks) };
-    c = { who, tex, F, file, R: RIGGED[who] };
-    const kept = recall(KEEP(who));
+    const file = { moods: {}, talk: {}, ...copyOf(R.tune), marks: fullMarks(F, R.tune.marks) };
+    c = { who, tex, F, file, R };
+    let kept = recall(KEEP(look ? `${who}.${look}` : who));
     if (kept?.marks && marksProblems(kept.marks).length) kept = null;
     talker = createTalker(); state.ready = true;
     state.file = kept?.file?.kind === 'pointella-face' ? kept.file : null; if (kept) delete kept.file; setTune(kept ? { moods: {}, talk: {}, ...kept } : file);
@@ -227,7 +228,7 @@ addEventListener('keydown', (e) => { // the arrows move the point last touched b
 
 // ---- the dock
 const SLIDERS = { // [id, word, from, to, what it is now, set, as for everyone]
-  eyes: () => [], mouth: () => [['talkJaw', 'Jaw in talk', 0, 1.8, () => state.tune.talk.jaw ?? 1, (v) => { state.tune.talk.jaw = v; }, 1], ['talkLips', 'Lips in talk', 0, 1.8, () => state.tune.talk.lips ?? 1, (v) => { state.tune.talk.lips = v; }, 1]],
+  eyes: () => [['lidSkin', 'Skin over the eye', 0.3, 1.5, () => state.tune.marks.lidSkin ?? 1.15, (v) => { state.tune.marks.lidSkin = v; }, 1.15, true]], mouth: () => [['talkJaw', 'Jaw in talk', 0, 1.8, () => state.tune.talk.jaw ?? 1, (v) => { state.tune.talk.jaw = v; }, 1], ['talkLips', 'Lips in talk', 0, 1.8, () => state.tune.talk.lips ?? 1, (v) => { state.tune.talk.lips = v; }, 1]],
   face: () => [['depth', 'Depth of the face', 0.15, 1.2, () => state.tune.marks.depth ?? 0.32, (v) => { state.tune.marks.depth = v; }, 0.32, true], ['chinFade', 'Skin under the chin', 0, 0.1, () => state.tune.marks.chinFade ?? 0.04, (v) => { state.tune.marks.chinFade = v; }, 0.04, true]],
   moods: () => { const m = state.mood, P = PRESETS[m].params, T = () => (state.tune.moods[m] ??= {});
     return [['strength', 'Strength', 0, 1.6, () => T().strength ?? 1, (v) => { T().strength = v; }, 1], ...MOOD_PARTS.map(([k, word, a, b]) => [k, word, a, b, () => T()[k] ?? P[k] ?? 0, (v) => { T()[k] = v; }, P[k] ?? 0])]; },

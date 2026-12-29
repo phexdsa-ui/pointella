@@ -376,6 +376,8 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `credit` | Credits | amber, rose | money: the sign before a sum |  |
 | `raise` | Raise | coral, amber | a price up |  |
 | `lower` | Lower | peri, sky | a price down |  |
+| `greentest` | Green test | peri, mint | the body in flat green under what is worn: the Characters page, the Character designer |  |
+| `gunslinger` | Gunslinger | sky, amber, peri | draws, shoots, spins and holsters a revolver: the Characters page |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 

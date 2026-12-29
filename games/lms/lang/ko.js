@@ -2085,6 +2085,8 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Relic": "유물",
 "Swing": "휘두르기",
 "Walk": "걷기",
+"Gunslinger": "총잡이",
+"Green test": "초록 테스트",
 "Punch": "주먹",
 "Kick": "발차기",
 "Moves": "동작",

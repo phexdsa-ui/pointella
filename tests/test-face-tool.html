@@ -17,6 +17,7 @@
 </style>
 <pre id="out">running…</pre>
 <iframe id="stage" title="Face tool"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -24,6 +25,7 @@ import { moodParams, tidyTune, tuneText, marksProblems, MOODS } from '../src/cha
 import { cleanTune, faceFile, readFace } from '../src/chars/face-file.js';
 import { createTalker } from '../src/chars/talk.js';
 import { PRESETS } from '../src/plugins/presets.js';
+import { lidMoves } from '../src/chars/face-rig.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const frame = document.getElementById('stage'), s = () => frame.contentWindow.__face, d = () => frame.contentDocument, $ = (id) => d().getElementById(id);
 const near = (a, b, e = 0.004) => Math.abs(a - b) <= e, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -41,6 +43,8 @@ try {
   }
   const good = { seamLine: [[-0.1, -0.1], [0.1, -0.1]], chin: -0.3, eye: 0.27, brow: 0.38, eyes: [[0.1, 0.25, 0.28, 0.28, 0.3, 0.24]] };
   check('points that cannot be a face are named', !marksProblems(good).length && marksProblems({ ...good, chin: 0 }).length && marksProblems({ ...good, brow: 0.2 }).length && marksProblems({ ...good, seamLine: [[0.1, -0.1], [-0.1, -0.1]] }).length && marksProblems({ ...good, eyes: [[0.1, 0.25, 0.28, 0.28, 0.24, 0.3]] }).length);
+  { const shut = (m, y) => lidMoves(m, 0.19, y)[0], low = { ...good, lidSkin: 0.5 }; // the eye is 0.06 high, its lid at 0.3; a low brow at 0.335
+    check('a shut eye draws the skin over it down; with less of it (lidSkin) a low brow stays where it is', shut(good, 0.335) < -0.01 && shut(low, 0.335) === 0 && Math.abs(shut(low, 0.301) - shut(good, 0.301)) < 0.004, `${shut(good, 0.335)} ${shut(low, 0.335)} ${shut(low, 0.301)} ${shut(good, 0.301)}`); }
   check('what is as for everyone stays out of the file', same(tidyTune({ marks: good, moods: { joy: { strength: 1, smile: PRESETS.joy.params.smile }, fear: { strength: 0.8 } }, talk: { jaw: 1, lips: 0.6 } }), { marks: good, moods: { fear: { strength: 0.8 } }, talk: { lips: 0.6 } }));
 
   for (const [id, R] of Object.entries(RIGGED)) if (R.tune) { const js = readFace(tuneText(R.title, R.tune)), f = readFace(JSON.stringify({ ...faceFile(id, R.tune, { title: R.title }), story: 'Old', notes: 1 })); check(`${R.title}: opens from the repo's file and from the studio's, the same face`, js.who === id && same(js.tune, tidyTune(R.tune)) && f.who === id && same(f.tune, tidyTune(R.tune)) && f.file.kind === 'pointella-face' && faceFile(id, R.tune, {}, f.file).notes === 1, js.error ?? f.error ?? JSON.stringify(js.tune)); }
@@ -122,6 +126,10 @@ try {
   await openFile(copied); check('Open: the face from the file', same(tidyTune(s().tune), got) && !$('tip').classList.contains('bad'), $('tip').textContent); await tap($('undo')); await wait(80); check('Undo: as before the file', same(tidyTune(s().tune), tidyTune(file)));
   await openFile(text); check('Open: a file from before the studio\'s too', same(tidyTune(s().tune), got)); await openFile('{}'); check('something else is refused', $('tip').classList.contains('bad') && same(tidyTune(s().tune), got)); await menu('reset');
 
+  section('another look, with a head of its own');
+  localStorage.setItem('pointella.faceTool.femme-fatale.coat', JSON.stringify({ marks: { seamLine: [[0.1, 0], [-0.1, 0]], chin: 5, eye: 0.2, brow: 0.1 } }));
+  await open('who=femme-fatale&look=coat&tab=eyes'); const L = RIGGED['femme-fatale'].looks.coat.tune.marks;
+  check('?look=coat opens Vesper\'s other head with its own points; broken points kept on the device do not stop it', s()?.ready && same(s().tune.marks.eyes, L.eyes) && s().tune.marks.lidSkin === L.lidSkin, s()?.error);
   section('another character');
   await tab('mouth'); await tap($('menu')); await tap(d().querySelector('[data-who="delinda"]'));
   check('Delinda, whose file has no lips\' line: she gets points on it', await until(() => s().who === 'delinda' && s().ready, 120000) && s().points().length === 5 && $('reset').disabled);

@@ -2085,6 +2085,8 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Relic": "Реликвия",
 "Swing": "Взмах",
 "Walk": "Идти",
+"Gunslinger": "Стрелок",
+"Green test": "Зелёный тест",
 "Punch": "Удар рукой",
 "Kick": "Удар ногой",
 "Moves": "Движения",
