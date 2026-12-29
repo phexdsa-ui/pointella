@@ -15,7 +15,7 @@ import * as THREE from 'three';
 
 const G = 56;                 // world units: a character is 10 tall, so this is 9.81 m/s2 for 1.75 m
 const TICK = 1 / 120, MOST = 5; // a fixed small step; at most so many a frame (a slow phone gets slower cloth, no wild one)
-const ROUNDS = 5, FAR = 2.5;  // how often lengths are put right a step; a root that jumps further than this in a frame starts at rest
+const ROUNDS = 5, FAR = 2.5, MOST_GIVE = 0.8;  // how often lengths are put right a step; a root that jumps further than this in a frame starts at rest
 
 const va = new THREE.Vector3(), vd = new THREE.Vector3(), ve = new THREE.Vector3(), vf = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ma = new THREE.Matrix4(), mb = new THREE.Matrix4();
 
@@ -41,7 +41,7 @@ export function addSwing(mesh, parts) {
 export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   const by = Object.fromEntries(mesh.skeleton.bones.map((b) => [b.name, b])), P = [], links = [], all = [];
   for (const p of parts) {
-    const at = p.lines.map((L) => L.bones.map((b, i) => { P.push({ p, L, i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
+    const at = p.lines.map((L) => L.bones.map((b, i) => { P.push({ p, L, i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), give: new THREE.Vector3(), need: new THREE.Vector3(), still: null, top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
     all.push({ p, at });
   }
   const spots = () => { for (const x of P) { x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); if (x.away) x.out.copy(x.away).transformDirection(x.L.on.matrixWorld); } };
@@ -88,10 +88,20 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   const settle = (wind) => { rest(); for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind); };
   const done = () => { for (const x of P) x.aim0.copy(x.aim1); for (const c of solid) { c.a0.copy(c.a1); c.b0.copy(c.b1); } };
 
+  // a coat's top row hangs on the hip, but a thigh that comes up in a crouch is thicker than the coat is wide there: the row gives way to it,
+  // by as much more as it would have to than at rest, evened out with its neighbours
+  const tops = all.filter(({ p }) => p.ring).map(({ at }) => at.map((row) => row[0]));
+  function giveWay() {
+    for (const row of tops) { for (const x of row) { vf.copy(x.aim); x.need.set(0, 0, 0); if (clear(vf, x.p, x.out)) { const l = vd.length(); x.still ??= l; if (l > x.still) x.need.copy(vd).multiplyScalar(Math.min(MOST_GIVE, l - x.still) / l); } else x.still ??= 0; }
+      for (let i = 0; i < row.length; i++) { const x = row[i], a = row[i - 1] ?? x, b = row[i + 1] ?? x; ve.copy(x.need).multiplyScalar(2).add(a.need).add(b.need).multiplyScalar(0.25); x.give.lerp(ve, 0.2); } }
+  }
+
   function tick(s, wind) {
     for (const c of solid) { c.A.lerpVectors(c.a0, c.a1, s); c.B.lerpVectors(c.b0, c.b1, s); }
+    for (const row of tops) for (const x of row) x.aim.lerpVectors(x.aim0, x.aim1, s);
+    giveWay();
     for (const x of P) {
-      x.aim.lerpVectors(x.aim0, x.aim1, s); if (!x.w) { x.was.copy(x.now); x.now.copy(x.aim); continue; }
+      x.aim.lerpVectors(x.aim0, x.aim1, s); if (!x.w) { x.was.copy(x.now); x.now.copy(x.aim).add(x.give); continue; }
       va.copy(x.now).sub(x.was); x.was.copy(x.now); // how far it went in the last step
       const air = 1 - Math.exp(-x.p.drag * 3 * TICK); va.x += (wind[0] * TICK - va.x) * air; va.y += (wind[1] * TICK - va.y) * air; va.z += (wind[2] * TICK - va.z) * air;
       x.now.add(va); x.now.y -= G * TICK * TICK;

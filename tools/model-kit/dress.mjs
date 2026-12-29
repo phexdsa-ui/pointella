@@ -4,6 +4,7 @@
 //
 // Copy it beside a node_modules that has three, three-mesh-bvh, @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp.
 // settings: { rigged: 'x.glb', body: 'x-tex.glb' (rodin-character.mjs), out: folder, arm: degrees the arms are lifted to lie in the coat's sleeves,
+//   low: down to where the body is drawn in under the coat (hip and upper thigh too: in a crouch they are thicker than the coat is wide)
 //   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows, margin, fine: the longest edge, holes: the longest rim that is closed, soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
 //   hair: { file, at, size, line: [[y, z], ...] the ponytail's middle from the ring down, in the file's own numbers, thick, points } }
 // Places are world units with the character ten tall, its middle at 0, facing +z.
@@ -181,8 +182,8 @@ async function under({ P, I, one }, s) {
   const rimAt = (p) => { const out = [], c = [p.x, p.y, p.z].map((x) => Math.floor(x / CELL)); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let q = -2; q <= 2; q++) out.push(...(rim.get(`${c[0] + a},${c[1] + b},${c[2] + q}`) ?? [])); return out; };
   const deep = new Float32Array(n), like = new Int32Array(n), back = place.clone().invert(), moved = new Float32Array(name.length * 3), q = V();
   for (let i = 0; i < n; i++) { v.fromArray(rest, i * 3); let best = -1, bd = 9; const c = [v.x, v.y, v.z].map((x) => Math.floor(x / CELL)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let q = -1; q <= 1; q++) for (const j of flat.get(`${c[0] + a},${c[1] + b},${c[2] + q}`) ?? []) { const x = (home[j * 3] - v.x) ** 2 + (home[j * 3 + 1] - v.y) ** 2 + (home[j * 3 + 2] - v.z) ** 2; if (x < bd) { bd = x; best = j; } }
-    let off = 0; if (best >= 0 && rest[i * 3 + 1] > s.waist[0] && rest[i * 3 + 1] < s.collar) { dir.fromArray(dirs, best * 3); v.fromArray(body, best * 3); ray.origin.copy(v).addScaledVector(dir, -0.02); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide); // cloth right over it, and how far off the cloth's open edge is
-      if (h && h.distance < 0.7) { off = 0.6; for (const j of rimAt(h.point)) off = Math.min(off, Math.hypot(P[j * 3] - h.point.x, P[j * 3 + 1] - h.point.y, P[j * 3 + 2] - h.point.z)); off *= smooth(s.waist[0], s.waist[0] + 0.5, rest[i * 3 + 1]) * (1 - smooth(s.collar - 0.4, s.collar, rest[i * 3 + 1])); } }
+    let off = 0; if (best >= 0 && rest[i * 3 + 1] > s.low && rest[i * 3 + 1] < s.collar) { dir.fromArray(dirs, best * 3); v.fromArray(body, best * 3); ray.origin.copy(v).addScaledVector(dir, -0.02); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide); // cloth right over it, and how far off the cloth's open edge is
+      if (h && h.distance < 0.7) { off = 0.6; for (const j of rimAt(h.point)) off = Math.min(off, Math.hypot(P[j * 3] - h.point.x, P[j * 3 + 1] - h.point.y, P[j * 3 + 2] - h.point.z)); off *= smooth(s.low, s.low + 1.6, rest[i * 3 + 1]) * (1 - smooth(s.collar - 0.4, s.collar, rest[i * 3 + 1])); } }
     deep[i] = off; like[i] = best; }
   // evened out over her skin, or it would come out in spikes
   const near = joined(beside(n, name, K), rest, 0.05); even(near, deep, 1, 60);
@@ -195,7 +196,7 @@ async function under({ P, I, one }, s) {
 }
 
 if (C.coat) {
-  const s = { waist: [0.75, 1.35], soft: 5, columns: 14, rows: 6, margin: 0.1, collar: 3.0, fine: 0.2, holes: 2.5, tuck: 0.2, open: 0.52, lining: false, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
+  const s = { waist: [0.75, 1.35], soft: 5, columns: 14, rows: 6, margin: 0.1, collar: 3.0, fine: 0.2, holes: 2.5, tuck: 0.2, low: -1.8, open: 0.52, lining: false, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
   X.I = outside(X, s); mend(X, s.holes); if (s.faces) light(X, s.faces); finer(X, s.fine); const { P, m } = X, near = X.around();
   // out of the body, evenly: what sticks in is pushed, and its neighbours a little with it
   // the coat has two layers, the leather and its lining: what moves one moves the other as far, or the lining would come through. So the
@@ -234,10 +235,11 @@ if (C.coat) {
   const rows = sum.map((r) => r.map((t, k) => { const at = [t[0] / t[3], top - (top - hem) * k / (s.rows - 1), t[2] / t[3]]; return round(at); })), first = names.length;
   console.log('skirt', 'edges at the hem', edges(hem).map((x) => (x * 180 / Math.PI).toFixed(0)).join(' to '), 'lines', rows.length);
   // at most three bones of the body, and the fourth goes out gently: a bone that drops out from one point to the next tears the cloth. Between
-  // the trunk and the skirt it goes over to the hip, where the skirt's lines hang
-  const hip = names.indexOf('Hip'), few = (i) => { const l = used.map((b, k) => [b, D[i * wide + k]]).sort((x, z) => z[1] - x[1]), off = l[3]?.[1] ?? 0, t = l.slice(0, 3).reduce((x, z) => x + z[1] - off, 0) || 1; return l.slice(0, 3).map(([b, w]) => [b, (w - off) / t]); };
+  // the trunk and the skirt it goes over to the skirt's top row, which hangs on the hip and gives way to a thigh (swing.js)
+  const few = (i) => { const l = used.map((b, k) => [b, D[i * wide + k]]).sort((x, z) => z[1] - x[1]), off = l[3]?.[1] ?? 0, t = l.slice(0, 3).reduce((x, z) => x + z[1] - off, 0) || 1; return l.slice(0, 3).map(([b, w]) => [b, (w - off) / t]); };
   const W = Array.from({ length: m }, (_, i) => { const y = P[i * 3 + 1], own = few(i), k = sleeve(i) ? 0 : 1 - smooth(...s.waist, y); if (k <= 0) return own;
-    if (y >= top) { const e = new Map(own.map(([b, w]) => [b, w * (1 - k)])); e.set(hip, (e.get(hip) ?? 0) + k); return [...e]; }
+    if (y >= top) { const e = new Map(own.map(([b, w]) => [b, w * (1 - k)])); const c = across(i, y), a = Math.min(s.columns - 2, Math.floor(c)), u = c - a; e.set(first + a * s.rows, k * (1 - u)); e.set(first + (a + 1) * s.rows, k * u);
+      const l = [...e].sort((x, z) => z[1] - x[1]), off = l[4]?.[1] ?? 0, t = l.slice(0, 4).reduce((x, z) => x + z[1] - off, 0) || 1; return l.slice(0, 4).map(([b, w]) => [b, (w - off) / t]); }
     const c = across(i, y), r = down(y), a = Math.min(s.columns - 2, Math.floor(c)), b = Math.min(s.rows - 2, Math.floor(r)), u = c - a, v = r - b, B = (x, z) => first + x * s.rows + z; // between four points
     return [[B(a, b), (1 - u) * (1 - v)], [B(a + 1, b), u * (1 - v)], [B(a, b + 1), (1 - u) * v], [B(a + 1, b + 1), u * v]]; });
   if (C.body) await under(X, s);
