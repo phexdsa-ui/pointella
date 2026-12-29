@@ -382,6 +382,7 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   at the shoulder by just what is missing (`ROOM`). An arm before or behind her is left alone. The green test did not see this: it left her hands out and
   never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
   47 177 pixels before, about 7 000 after (with the slimmer coat). Left: hip hop, a few kicks and falls.
+  How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
 What went wrong, and what mends it:
@@ -406,6 +407,22 @@ Over all 97 moves the coat's faults went down by four fifths from the first roun
 crouches, rolls and moves on the floor. The coat's top row gives way to a thigh that comes up (`giveWay` in `swing.js`), and hip and thigh are drawn in under it (`low`).
 
 Her second head has its own points: `games/face.html?who=femme-fatale&look=coat`, and `tests/face-shots.mjs … --look=coat`.
+
+#### Gunslinger
+
+Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): the hand hovers over the holster, a fast draw, three turns
+on the trigger finger, back into the holster, over and over. `src/chars/gun/gunplay.js` leads the right arm, the fingers and the gun on top of Idle, by a list of
+moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
+turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code and hang on her hips, so they are only there while she
+stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: the holster in front of the
+coat's edge, brown leather with a gold rim, three turns. Open: the shot with smoke, the spin over the open palm, walking with the holster.
+
+#### The arms' space
+
+Phex: "a general model shoulder (arm) modifier technique designers use". How many degrees further off the body a character's arms hang, left and right, in every
+move: two sliders in the [Character designer](designer.md) under Check, kept as `arms` in `src/chars/gear/fits.js` and laid on by `createActor` (`play.js`, `space`).
+A hanging arm turns by all of it, a level one by half, a raised one not at all. It is the fixed setting for wide bodies and gear; `arm-room.js` is the one that
+looks where the coat is and turns no further than it must.
 
 ### The studio
 

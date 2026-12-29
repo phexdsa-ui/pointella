@@ -31,6 +31,7 @@
     <div class="part" data-part="check">
       <div id="tries" class="discs"></div>
       <div id="found" class="tiles" role="group" aria-label="Where something goes through"></div>
+      <div class="vw-sliders" id="arms" role="group" aria-label="How far the arms hang off the body"><label><span>Left arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label><label><span>Right arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label></div>
       <div class="vw-sliders" style="grid-template-columns: minmax(0, 1fr)"><label><span>Moment</span><b id="when">0.0 s</b><input id="moment" type="range" min="0" max="1" step="0.01" value="0"></label></div>
     </div>
     <div class="part" data-part="menu"><div id="cast" class="tiles" role="group" aria-label="Characters"></div><div id="files" class="discs"></div></div>
@@ -52,7 +53,7 @@ import { GEAR, SLOTS, SLOT_TABS, slotsOf, canDress, gearFor, cleanOutfit, toggle
 import { FITS } from '../src/chars/gear/fits.js';
 import { characterFile, readCharacter, withCharacter } from '../src/chars/gear/character-file.js';
 import { write } from '../src/studio/file.js';
-import { LIMITS, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+import { LIMITS, tidyArms, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
 import { spread, pick } from '../src/chars/gear/clear.js';
 import { createCheck, titleOf, secsOf, MOVE_LIST, THROUGH } from '../src/chars/gear/check.js';
 import { createStage } from '../src/engine/stage.js';
@@ -137,7 +138,7 @@ function changed() {
   { const t = tidyFits(state.fits); store(KEEP, fitsText(t) === fitsText(FITS) ? null : t); }
 }
 const settled = () => { if (check) { check.rest(); state.settle = true; } }; // what already touches when nothing moves, after every change
-function setFits(all) { state.fits = copyOf(all); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
+function setFits(all) { state.fits = copyOf(all); showArms(); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
 const fileFit = () => FITS[state.who]?.[state.piece] ?? null, same = (a, b) => JSON.stringify(tidyFit(a)) === JSON.stringify(tidyFit(b));
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, touched = (id) => !!tidyFit(state.fits[state.who]?.[id]);
 function showKeys() {
@@ -174,7 +175,7 @@ async function show(who) {
   }
   c = made; c.actor = createActor(c); check = state.check = createCheck({ actor: c.actor, outfit: c.outfit }); state.outfit = c.outfit;
   c.outfit.clear.off = state.raw; settled(); state.ready = true; $('load').hidden = true;
-  for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
+  showArms(); for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
   const link = c.outfit.worn[q.get('piece')] && state.tab === 'build' && !state.opened; state.opened = true; choose(state.piece); fillGear(); if (link) hold(state.piece);
   if (state.kept) { state.kept = false; tip('Your changes from last time are here. Reset, in a piece\'s ring, takes it back.'); }
 }
@@ -259,6 +260,14 @@ function look(f) { // the worst moment of a move, standing still
 }
 function setMove(m, at = 0) { state.move = m; state.at = at; state.settle = true; $('moment').max = secsOf(m).toFixed(2); moment(); }
 function moment() { $('moment').value = state.at; $('when').textContent = `${state.at.toFixed(1)} s`; }
+// The arms' space (Phex: "a general model shoulder (arm) modifier technique designers use"): how far each arm hangs off the body, in every move
+const ARMS = [...$('arms').querySelectorAll('input')]; let armsWere = null;
+const armsNow = () => tidyArms(state.fits[state.who]?.arms) ?? [0, 0];
+function showArms() { const a = armsNow(); ARMS.forEach((i, k) => { i.value = a[k]; i.previousElementSibling.textContent = `${a[k]}°`; }); if (c?.actor) { c.actor.space = a; state.settle = true; } }
+ARMS.forEach((i, k) => {
+  i.oninput = () => { if (!state.ready) return showArms(); stopCheck(); armsWere ??= snap(); const a = armsNow(); a[k] = +i.value; const P = state.fits[state.who] ??= {}; if (tidyArms(a)) P.arms = tidyArms(a); else delete P.arms; showArms(); };
+  i.onchange = () => { if (!armsWere) return; const was = armsWere; armsWere = null; if (JSON.stringify(was.fits[state.who]?.arms) === JSON.stringify(state.fits[state.who]?.arms)) return; remember(was); changed(); tip(`${k ? 'Right' : 'Left'} arm ${armsNow()[k]}° off the body, in every move`); };
+});
 $('moment').oninput = () => { state.playing = false; showTries(); state.at = +$('moment').value; state.settle = true; moment(); };
 const TRY = {
   play: () => { if (!state.ready) return; stopCheck(); state.playing = !state.playing; showTries(); },
@@ -349,7 +358,7 @@ function draw(now) {
 state.where = () => { const o = c.outfit.partsOf(state.piece)[0], r = canvas.getBoundingClientRect(), [x, y] = toScreen(v.copy(pointsOf(o)[0]).applyMatrix4(o.matrixWorld)); return { x: r.left + x, y: r.top + y }; };
 state.fileText = text;
 
-state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
+state.setMove = setMove; Object.defineProperty(state, 'actor', { get: () => c?.actor }); state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
 
 dressKeys(document); setMove('block'); setTab(state.tab);
 engine.start();

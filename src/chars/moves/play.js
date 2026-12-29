@@ -8,6 +8,7 @@
 //                                    each blends in from the one before and goes on from where that one left the hips
 //   SHOWS, showPose(name, t)         a few moves put together to look at, round and round (games/rigged.html)
 //   createActor(c)                   c: { mesh, rest, h } of buildTextured or buildRigged, still at rest and unmoved
+//     .space        [left, right]: how many degrees further off the body the arms hang in every move (gear/fits.js, Character designer)
 //     .apply(pose, { turns, feet, reach, fist })   poses the skeleton, standing on the ground it was built on
 //        turns  extra turns, as poseBones (skin.js): { Head: [[ax, ay, az, angle]] }
 //        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
@@ -23,6 +24,7 @@
 import * as THREE from 'three';
 import { CLIPS, FPS } from './clips.js';
 import { BONES } from './bones.js';
+import { FITS } from '../gear/fits.js';
 
 const NB = BONES.length, at = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, ready = new Map();
@@ -181,8 +183,15 @@ export function createActor(c) {
   const home = order.map((b) => b.position.clone()); let moved = false;
   const goal = new THREE.Vector3(), v = new THREE.Vector3();
   const chain = (limb) => { const S = limb[0]; return (/Hand/.test(limb) ? [`${S}_Upperarm`, `${S}_Forearm`, limb] : [`${S}_Thigh`, `${S}_Calf`, `${S}_Foot`]).map((x) => named[x]); };
+  // the arms' space: a character's own setting (gear/fits.js, set in the Character designer), on top of every move. An arm that hangs is
+  // turned out from the shoulder by that much, a level one half as much, a raised one not at all, so no hand goes over the head
+  const arms = ['L', 'R'].map((S, k) => ({ i: named[`${S}_Upperarm`], long: pos(`${S}_Forearm`).clone().sub(pos(`${S}_Upperarm`)).normalize(), sign: k ? -1 : 1, k })), chest = named.Spine02 ?? named.Hip, qc = new THREE.Quaternion(), up3 = new THREE.Vector3();
+  const spaced = (i) => { const a = arms[0].i === i ? arms[0] : arms[1].i === i ? arms[1] : null, by = a && A.space[a.k]; if (!by) return;
+    qc.copy(W[chest]).multiply(inv0[chest]); up3.set(0, -1, 0).applyQuaternion(qc); const down = v.copy(a.long).applyQuaternion(qa.copy(W[i]).multiply(inv0[i])).dot(up3), x = Math.max(0, Math.min(1, (down + 0.5))), k = x * x * (3 - 2 * x);
+    qa.setFromAxisAngle(v.set(0, 0, 1).applyQuaternion(qc), by * k * a.sign * Math.PI / 180); T[i].premultiply(qa); W[i].premultiply(qa); };
   const A = {
     leg, floor, toe,
+    space: [...(FITS[c.who]?.arms ?? [0, 0])], // [left, right] in degrees
     spot: (name) => P[named[name]].clone(),
     // how long an arm or a leg is, by its end ('L_Hand', 'R_Foot')
     long(limb) { const [a, b, e] = chain(limb); return P0[a].distanceTo(P0[b]) + P0[b].distanceTo(P0[e]); },
@@ -200,6 +209,7 @@ export function createActor(c) {
         for (const [x, y, z, a] of turns[order[i].name] ?? []) T[i].premultiply(qa.setFromAxisAngle(v.set(x, y, z).normalize(), a));
         if (bone[i] >= 0) W[i].fromArray(pose.q, bone[i] * 4).multiply(toWorld[i]).premultiply(T[i]);
         else if (p < 0) W[i].copy(W0[i]);
+        if (bone[i] >= 0) spaced(i);
       }
       // the hips where the move has them, in its own leg lengths; then the lower foot as high as the move has it
       const hip = named.Hip, moveHip = (dx, dy, dz) => { for (let i = 0; i < n; i++) if (i === hip || under[i]) { P[i].x += dx; P[i].y += dy; P[i].z += dz; } };

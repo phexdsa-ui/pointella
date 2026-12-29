@@ -13,7 +13,7 @@
 //   turnOf(n, mirrored), setTurn(n, q, mirrored)   its turn as a quaternion, and back
 import * as THREE from 'three';
 import { num, three } from './fits-file.js';
-export { LIMITS, tidyFit, tidyFits, fitsText } from './fits-file.js';
+export { LIMITS, tidyFit, tidyArms, tidyFits, fitsText } from './fits-file.js';
 
 const D = Math.PI / 180;
 const e = new THREE.Euler(), v = new THREE.Vector3(), q = new THREE.Quaternion();
