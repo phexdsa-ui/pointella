@@ -281,25 +281,33 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
   }
   // ---------- the Overview's lines: who set them ----------
   const rallyWord = (m) => { const n = ui.g.rallyCount(m); return n.players ? `${NAME.rally()}, ${txn(n.players, '{n} player', '{n} players')}, ${txn(n.fleets, '{n} fleet', '{n} fleets')}` : NAME.rally(); };
+  // the same in icons and numbers: an event its kind and time, a place its number, a rally its people and fleets, else the station it is on
+  function signs(m, mine) {
+    if (m.kind === 'event') return [{ i: MARK_EVENTS[m.what].icon }, { t: startsAt(m.at, now()) }];
+    if (m.kind === 'tp') return [{ no: m.n }, ...(m.who == null ? [] : [{ i: 'people' }, { t: m.who === ui.ME ? txt('You') : ui.g.P(m.who).name }])];
+    if (m.kind === 'rally') { const n = ui.g.rallyCount(m); return [{ i: 'people' }, { t: n.players }, { i: 'ships' }, { t: n.there < n.fleets ? `${n.there} / ${n.fleets}` : n.fleets }]; }
+    const on = m.on?.kind === 'ms' ? ui.g.P(m.on.id) : null;   // a station: whose
+    return on ? [{ i: 'inside' }, { t: on.id === ui.ME ? txt('You') : on.name }] : mine ? [{ t: NAME[m.kind]() }] : [];
+  }
   function groups() {
     const by = { mine: [], lead: [], team: [] };
     for (const m of ui.g.marksFor(team(), now())) {
       const p = ui.g.P(m.by), who = m.by === ui.ME ? 'mine' : p?.leader ? 'lead' : 'team';
       const word = m.kind === 'event' ? `${MARK_EVENTS[m.what].name()} ${startsAt(m.at, now())}` : m.kind === 'tp' ? txt('Teleport place {n}', { n: m.n }) : m.kind === 'rally' ? rallyWord(m) : NAME[m.kind]();
-      by[who].push({ id: `k${m.id}`, tp: m.kind === 'tp' ? m : null, icon: `fl-${m.kind}`, text: who === 'mine' || !p ? word : `${p.name}: ${word}`, left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } });
+      by[who].push({ id: `k${m.id}`, tp: m.kind === 'tp' ? m : null, icon: `fl-${m.kind}`, text: who === 'mine' || !p ? word : `${p.name}: ${word}`, bits: [...(who === 'mine' || !p ? [] : [{ t: p.name }]), ...signs(m, who === 'mine')], ki: 'pin', left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } });
     }
     for (const k of ['lead', 'team']) {   // the team's teleport places are one line, however many they are
       const tp = by[k].filter((r) => r.tp); if (tp.length < 2) continue;
       const free = tp.filter((r) => r.tp.who == null).length, xs = tp.map((r) => r.tp.x), ys = tp.map((r) => r.tp.y), lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)];
-      by[k][by[k].indexOf(tp[0])] = { id: `tp${k}`, icon: 'fl-tp', n: tp.length, text: txn(tp.length, '{n} teleport place, {free} free', '{n} teleport places, {free} free', { free }), left: Math.min(...tp.map((r) => r.left)), key: txt('Go'), act: { go: { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, wide: Math.max(hi[0] - lo[0], hi[1] - lo[1]) } } };
+      by[k][by[k].indexOf(tp[0])] = { id: `tp${k}`, icon: 'fl-tp', n: tp.length, text: txn(tp.length, '{n} teleport place, {free} free', '{n} teleport places, {free} free', { free }), bits: [{ i: 'people' }, { t: `${tp.length - free} / ${tp.length}` }], ki: 'pin', left: Math.min(...tp.map((r) => r.left)), key: txt('Go'), act: { go: { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, wide: Math.max(hi[0] - lo[0], hi[1] - lo[1]) } } };
       by[k] = by[k].filter((r) => !tp.includes(r));
     }
     const only = own(), n = here() === null ? only.length : kept.list.length;
     return [
-      { title: txt('Your flags'), count: `${by.mine.length} / ${MARK_EACH}`, rows: by.mine },
-      { title: txt('Rally leaders\' flags'), rows: by.lead },
-      { title: txt('Your team\'s flags'), rows: by.team },
-      { title: txt('Only you see these'), count: `${n} / ${KEEP_MAX}`, rows: only.map((p) => ({ id: `o${Math.round(p.x)}_${Math.round(p.y)}`, icon: 'fl-own', text: p.name || xyText(p.x, p.y), left: null, key: txt('Go'), act: { go: { x: p.x, y: p.y } }, idle: true })) },   // they wait, they don't run: not in the tab's number
+      { title: txt('Your flags'), word: txt('You'), icon: 'me', count: `${by.mine.length} / ${MARK_EACH}`, rows: by.mine },
+      { title: txt('Rally leaders\' flags'), word: txt('Leaders'), icon: 'leader', rows: by.lead },
+      { title: txt('Your team\'s flags'), word: txt('Team'), icon: 'team', rows: by.team },
+      { title: txt('Only you see these'), word: txt('Only you'), icon: 'fl-own', count: `${n} / ${KEEP_MAX}`, rows: only.map((p) => ({ id: `o${Math.round(p.x)}_${Math.round(p.y)}`, icon: 'fl-own', text: p.name || xyText(p.x, p.y), bits: [{ t: p.name || NAME.own() }], ki: 'pin', left: null, key: txt('Go'), act: { go: { x: p.x, y: p.y } }, idle: true })) },   // they wait, they don't run: not in the tab's number
     ];
   }
   return {

@@ -16,7 +16,8 @@ export function createWarTab(ui, { here, place }) {
     return list.map((f) => {
       const names = [...(f.me ? [txt('You')] : []), ...f.who].slice(0, 2), more = f.n - names.length, who = names.join(', ') + (more > 0 ? ` +${more}` : '');
       const foe = f.mon ? inLang(MONSTERS[f.mon]?.name ?? '') : f.foe || TEAMS[f.ft]?.name || '', far = f.sys != null && f.sys !== here(), text = txt('{who} against {foe}', { who, foe });
-      return { id: `w${f.sys ?? ''}_${f.key}`, icon: f.siege ? 'defend' : f.mon ? 'monster' : 'attack', text: far ? `${place(f.sys)}: ${text}` : text, left: null, key: txt('Go'),
+      return { id: `w${f.sys ?? ''}_${f.key}`, icon: null, text: far ? `${place(f.sys)}: ${text}` : text, left: null, key: txt('Go'), ki: far ? 'galaxy' : 'pin', at: far ? place(f.sys) : '',
+        bits: [...(f.siege ? [{ i: 'defend' }] : []), { t: who, c: TEAMS[ui.g.P(ui.ME).team].color }, { i: 'attack' }, ...(f.mon ? [{ i: 'monster' }] : []), { t: foe, c: TEAMS[f.ft]?.color ?? 'var(--mood-coral)' }],
         vs: { own: String(f.own), their: f.mon ? `${f.their}%` : String(f.their), k: f.mon ? 1 - f.their / 100 : f.own / Math.max(1, f.own + f.their), a: TEAMS[ui.g.P(ui.ME).team].color, b: TEAMS[f.ft]?.color ?? '' }, act: far ? { place: { sys: f.sys, x: f.x, y: f.y } } : { go: { x: f.x, y: f.y } } };
     });
   }

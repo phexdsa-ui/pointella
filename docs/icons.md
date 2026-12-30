@@ -89,6 +89,7 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `aerie` | The Aerie | steel, lilac, amber, rose, mint | your team's harbour: the Aerie disc | the station icon |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
 | `inside` | Inside | peri, sky, amber, ink | your mothership's rooms ([lms/inside.md](lms/inside.md)) |  |
+| `pin` | Go there | sky, ink | the camera to a spot of the map (the Overview's keys) |  |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |

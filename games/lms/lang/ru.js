@@ -2297,5 +2297,7 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "War": "Война",
 "No battles right now": "Сейчас боёв нет",
 "Join a Wing to see its battles here": "Вступи в Крыло, чтобы видеть здесь его бои",
-"{who} against {foe}": "{who} против {foe}"
+"{who} against {foe}": "{who} против {foe}",
+"Leaders": "Ведущие",
+"Only you": "Только ты"
 } };

@@ -5,6 +5,8 @@
 //        asks: [{ id, icon, text, left }]   the help asks on screen, newest first
 //        flags: the flags you see, in groups by who set them, each { title, count, rows } (marks-view.js; Phex: "in categories who set them")
 //        a row's n: it stands for so many (teleport places)
+//        what a row shows (Phex: "iconize the texts"): bits, in turn an icon { i }, a fleet's number { no }, a name or number { t, c: colour };
+//        text is the same as a sentence, for a held finger and a screen reader. key: the word for its key, ki: that key's icon; a place has its coordinates under it, or at: the other system (Phex: "location instead of go")
 //        act: { go: {x, y, wide} } look there, as far off as shows that width | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //        war: the War tab's groups { title, sub, none, rows } (war-tab.js), each a tab of its own inside; a row's vs: { own, their, k, a, b }:
 //        both sides' ships, your share of them and the two colours, in place of a time
@@ -14,34 +16,37 @@
 // A row's bar runs from the first time the page saw it: the rules keep no start time, so after a reload it starts again (choice).
 import { fleetState } from './fleet-state.js';
 import { STRUCT, BUILD } from './build.js';
-import { MISSION_NAMES } from './mercs.js';
+import { MISSION_NAMES, MISSION_ICON } from './mercs.js';
+import { xyText } from './places.js';
 import { ti, dotIcons } from '../../ui/icons.js';
 import { countdown, t as txt, lower, tn as txn } from '../../ui/text.js';
 
 
+// a fleet's state in icons where one alone does not say it: on its way to the rally, in its place there
+const DOES = { rallying: ['send', 'fl-rally'], rally: ['fl-rally', 'ok'] };
 export function overviewRows(g, me, { asks = [], flags = [], war = [] } = {}) {
   const p = g.P(me), out = [], add = (title, icon, rows, tab) => { if (rows.length) out.push({ title, icon, tab, rows }); };
-  add(txt('Help asks'), 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, left: a.left, key: txt('Go'), act: { ask: a.id } })));
-  for (const f of flags) if (f.rows.length) out.push({ title: f.title, icon: 'flag', tab: 'flags', count: f.count, rows: f.rows });
+  add(txt('Help asks'), 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, bits: [{ t: a.name ?? a.text }], left: a.left, key: txt('Go'), ki: 'pin', act: { ask: a.id } })));
+  for (const f of flags) if (f.rows.length) out.push({ title: f.title, word: f.word, icon: f.icon ?? 'flag', tab: 'flags', count: f.count, rows: f.rows });
   for (const f of war) out.push({ ...f, icon: 'attack', tab: 'war' });
   // your team's sites and next levels: the convoy's way there, or a ruin's repair
   add(txt('Building'), 'build', (g.structs ?? []).filter((s) => s.team === p.team && (!s.built || s.up)).map((s) => {
     const h = g.haulers.find((q) => q.kind === 'convoy' && q.to === s.id);
     const left = h ? Math.max(0, Math.hypot(s.x - h.x, s.y - h.y) - 40) / BUILD.convoy : s.fixAt != null ? s.fixAt - g.T : null;
-    return { id: `b${s.id}${s.up ?? ''}`, icon: `st-${s.kind}`, text: `${STRUCT[s.kind].name}${s.up ? txt(', level {up}', { up: s.up }) : ''}`, left, key: txt('Go'), act: { go: { x: s.x, y: s.y } } };
+    return { id: `b${s.id}${s.up ?? ''}`, icon: `st-${s.kind}`, text: `${STRUCT[s.kind].name}${s.up ? txt(', level {up}', { up: s.up }) : ''}`, bits: s.up ? [{ i: 'upgrade' }, { t: s.up }] : [{ i: h ? 'send' : 'build' }], left, key: txt('Go'), ki: 'pin', act: { go: { x: s.x, y: s.y } } };
   }), 'build');
   const fl = [], docked = [];
   for (const f of p.fleets) {
     const s = fleetState(g, f);
     if (s.key === 'docked') { docked.push(f); continue; }
     const fast = s.eta != null && f.boostReady <= g.T;
-    fl.push({ id: `f${f.id}${s.key}`, icon: s.icon, text: txt('Fleet {n}: {word}', { n: f.idx + 1, word: lower(s.word) }), left: s.eta, key: s.key === 'lost' ? null : fast ? txt('Speed') : txt('Go'), act: fast ? { boost: f.id } : { go: { x: f.x, y: f.y } } });
+    fl.push({ id: `f${f.id}${s.key}`, icon: f.type, text: txt('Fleet {n}: {word}', { n: f.idx + 1, word: lower(s.word) }), bits: [{ no: f.idx + 1 }, ...(DOES[s.key] ?? [s.icon]).map((i) => ({ i }))], left: s.eta, ki: fast ? 'boost' : 'pin', key: s.key === 'lost' ? null : fast ? txt('Speed') : txt('Go'), act: fast ? { boost: f.id } : { go: { x: f.x, y: f.y } } });
   }
-  if (docked.length && !p.defeated) fl.push({ id: 'home', icon: 'docked', text: txn(docked.length, 'Fleet {list} at home', 'Fleets {list} at home', { list: docked.map((f) => f.idx + 1).join(', ') }), left: null, key: txt('Send'), act: { pick: docked.map((f) => f.id) } });
+  if (docked.length && !p.defeated) fl.push({ id: 'home', icon: 'docked', text: txn(docked.length, 'Fleet {list} at home', 'Fleets {list} at home', { list: docked.map((f) => f.idx + 1).join(', ') }), bits: docked.map((f) => ({ no: f.idx + 1 })), left: null, key: txt('Send'), ki: 'send', act: { pick: docked.map((f) => f.id) } });
   add(txt('Fleets'), 'send', fl, 'fleets');
   add(txt('Mercs'), 'merc', (g.merc?.crews[me] ?? []).map((c) => {
     const at = c.mission && g.P(c.seat), rest = !c.mission && c.breakUntil > g.T;
-    return { id: `m${c.id}${c.mission ? 'on' : rest ? 'rest' : ''}`, icon: 'merc', text: `${c.name}: ${c.mission ? lower(MISSION_NAMES[c.mission.kind]) : rest ? txt('on a break') : txt('ready')}`, left: rest ? c.breakUntil - g.T : null, key: at ? txt('Go') : rest ? null : txt('Call'), act: at ? { go: { x: at.x, y: at.y } } : { mercs: true }, idle: !at && !rest };
+    return { id: `m${c.id}${c.mission ? 'on' : rest ? 'rest' : ''}`, icon: 'merc', text: `${c.name}: ${c.mission ? lower(MISSION_NAMES[c.mission.kind]) : rest ? txt('on a break') : txt('ready')}`, bits: [{ t: c.name }, { i: c.mission ? MISSION_ICON[c.mission.kind] : rest ? 'wait' : 'ok' }], ki: at ? 'pin' : 'help', left: rest ? c.breakUntil - g.T : null, key: at ? txt('Go') : rest ? null : txt('Call'), act: at ? { go: { x: at.x, y: at.y } } : { mercs: true }, idle: !at && !rest };
   }), 'mercs');
   return out;
 }
@@ -59,16 +64,24 @@ export function createOverview({ tab, panel, veil, rows, act, all = () => true }
   const arrow = () => { (on ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((v, i) => tab.firstChild.children[i].classList.toggle('o', !!v)); const t = on ? txt('Close the overview') : txt('Overview: all that is running'); tab.title = t; tab.setAttribute('aria-label', t); tab.setAttribute('aria-expanded', String(on)); };
   function set(v) { if (v === on) return; on = v; panel.hidden = veil.hidden = !on; tab.classList.toggle('open', on); arrow(); last = -1e9; api.tick(performance.now()); if (!on) { body.replaceChildren(); top.replaceChildren(); } }
   function show(id) { if (at !== id) { at = id; body.replaceChildren(); body.scrollTop = 0; } last = -1e9; api.tick(performance.now()); }
+  function bit(b) {
+    if (b.i) { const s = document.createElement('span'); s.innerHTML = ti(b.i); return s.firstChild; }
+    const e = document.createElement('span'); e.textContent = b.no ?? b.t; if (b.no) e.className = 'no'; if (b.c) e.style.color = b.c; return e;
+  }
   function row(r) {
     let el = panel.querySelector(`[data-row="${r.id}"]`);
     if (!el) {
       el = document.createElement('div'); el.className = 'r'; el.dataset.row = r.id;
-      el.innerHTML = `${ti(r.icon)}<span class="tx"><span class="nm"></span><small></small><span class="bar"><i></i></span></span><button class="pt-key"></button>`; dotIcons(el);
+      el.innerHTML = `${r.icon ? ti(r.icon) : ''}<span class="tx"><span class="nm"></span><small></small><span class="bar"><i></i></span></span><button class="pt-key"></button>`; dotIcons(el);
       el.lastChild.addEventListener('click', () => { const a = el.act; if (a && act(a) !== false) set(false); });
     }
     el.act = r.act;
     const put = (sel, t) => { const q = el.querySelector(sel); if (q.textContent !== t) q.textContent = t; };
-    put('.nm', r.text); put('small', r.vs ? `${r.vs.own} : ${r.vs.their}` : r.left == null ? '' : countdown(r.left)); put('button', r.key ?? ''); el.lastChild.hidden = !r.key;
+    const nm = el.querySelector('.nm'), sign = JSON.stringify(r.bits ?? r.text); if (nm.dataset.k !== sign) { nm.dataset.k = sign; nm.replaceChildren(...(r.bits ?? [{ t: r.text }]).map(bit)); dotIcons(nm); }
+    if (el.title !== r.text) { el.title = r.text; nm.setAttribute('role', 'img'); nm.setAttribute('aria-label', r.text); }
+    put('small', r.vs ? `${r.vs.own} : ${r.vs.their}` : r.left == null ? '' : countdown(r.left)); const kb = el.lastChild; kb.hidden = !r.key; const where = r.act?.go ? xyText(r.act.go.x, r.act.go.y) : r.act?.place ? r.at : '';
+    if (r.key && kb.dataset.k !== r.ki) { kb.dataset.k = r.ki; kb.title = r.key; kb.innerHTML = `${ti(r.ki)}<span></span>`; dotIcons(kb); }
+    if (r.key && kb.lastChild.textContent !== where) { kb.lastChild.textContent = where; kb.setAttribute('aria-label', where ? `${r.key}, ${where}` : r.key); }
     const most = Math.max(first.get(r.id) ?? 0, r.left ?? 0); first.set(r.id, most);
     const bar = el.querySelector('.bar'); bar.hidden = r.left == null && !r.vs; bar.firstChild.style.width = `${r.vs ? Math.round(r.vs.k * 100) : most ? Math.round((1 - r.left / most) * 100) : 0}%`;
     if (r.vs) { bar.style.setProperty('--ov-a', r.vs.a); bar.style.setProperty('--ov-b', r.vs.b || 'var(--mood-coral)'); }
@@ -103,7 +116,7 @@ export function createOverview({ tab, panel, veil, rows, act, all = () => true }
   function fill(box, groups, empty, said) {   // said: the tab's own word, no heading says it again
     const want = [];
     for (const q of groups) {
-      let h = box.querySelector(`[data-group="${q.title}"]`); if (!h) { h = document.createElement('h4'); h.dataset.group = q.title; h.innerHTML = `${ti(q.icon)}<span>${q.title}</span><small></small>`; dotIcons(h); }
+      let h = box.querySelector(`[data-group="${q.title}"]`); if (!h) { h = document.createElement('h4'); h.dataset.group = q.title; h.title = q.title; h.innerHTML = `${ti(q.icon)}<span>${q.word ?? q.title}</span><small></small>`; dotIcons(h); }
       h.hidden = q.title === said;
       if (h.lastChild.textContent !== (q.count ?? '')) h.lastChild.textContent = q.count ?? '';
       want.push(h, ...q.rows.map(row));

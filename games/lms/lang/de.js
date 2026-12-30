@@ -2297,5 +2297,7 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "War": "Krieg",
 "No battles right now": "Gerade keine Kämpfe",
 "Join a Wing to see its battles here": "Tritt einem Geschwader bei, um hier seine Kämpfe zu sehen",
-"{who} against {foe}": "{who} gegen {foe}"
+"{who} against {foe}": "{who} gegen {foe}",
+"Leaders": "Leiter",
+"Only you": "Nur du"
 } };

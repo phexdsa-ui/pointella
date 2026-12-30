@@ -2297,5 +2297,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "War": "Chiến tranh",
 "No battles right now": "Hiện không có trận nào",
 "Join a Wing to see its battles here": "Vào một Phi đoàn để xem các trận của họ ở đây",
-"{who} against {foe}": "{who} đấu với {foe}"
+"{who} against {foe}": "{who} đấu với {foe}",
+"Leaders": "Chỉ huy",
+"Only you": "Chỉ bạn"
 } };
