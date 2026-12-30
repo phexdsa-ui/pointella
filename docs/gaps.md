@@ -311,6 +311,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
+- Last Man Standing's Depot and junk ([lms/depot.md](lms/depot.md)): not tried on a phone. Phex to confirm that 35% of the treasures hold junk, and the tabs. The keys to the trading post and Ivan's market and the Dot Coins at its top come with those.
 - Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 to 4 built (Wings, Wing page and chat; the hall model and editor; the 15 hall places and the own-hall system, halls kept by the server and drawn, the teleporter, the Wing bank, the weekly ranking; treasures opened at the hall, looks kept by the server and seen by others, the Hangar), not tried on a phone or the real server. The Aerie's event board (step 5) and trophies earned (step 6) too. Not built: Wing points per event on the board, a way back to the galaxy after an event other than the start screen, Watch a hall, salutes, crest badge beside names, dragging works to slots, Wing members seeing the beam of an analysis, the vault trophy (waits on galaxy 4c).
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): the lair guard is not tried on a phone.
 - Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.

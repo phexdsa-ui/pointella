@@ -22,7 +22,7 @@ export function createOwnWindow({ box, veil, onClose = () => {}, tell, inner = (
     const s = tell(), { ship: n } = s, points = n.next == null ? txt('The highest level') : txt('{xp} of {next} points to level {level}', { xp: Math.floor(n.xp), next: n.next, level: n.level + 1 });
     put('#meShip b', txt('Ship level {level}', { level: n.level })); put('#meShip small', points); put('.mw-ship b', txt('Ship level {level}', { level: n.level }));
     put('.mw-ship small', txt('{points}. You earn them in Chill', { points })); $('.mw-bar i').style.width = `${Math.round((n.next == null ? 1 : n.k) * 100)}%`;
-    $('#meInside').hidden = !s.inside; $('#meWings').hidden = !s.wing; $('#meLoot').hidden = s.treasures == null; put('#meLoot b', txt('Treasures {treasures}', { treasures: s.treasures ?? 0 }));
+    $('#meInside').hidden = !s.inside; $('#meWings').hidden = !s.wing; put('#meLoot small', s.treasures == null ? txt('Your looks, gear and junk') : txt('Treasures: {n}. Also your bank, looks, gear and junk', { n: s.treasures }));
     for (const id of ['meFriends', 'meMail', 'mePlayer', 'meBlocked']) $(`#${id}`).hidden = !s.online; $('.mw-off').hidden = s.online;
     put('#meFriends small', s.asks ? txt('{asks} waiting for your answer', { asks: s.asks }) : txt('Who is on, where they are')); put('#meMail small', s.unread ? txt('{unread} not read yet', { unread: s.unread }) : txt('Letters from friends and your Wing'));
     put('.pt-tab[data-me="friends"] b', s.asks + s.unread ? String(s.asks + s.unread) : '');

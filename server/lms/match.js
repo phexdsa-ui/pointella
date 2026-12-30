@@ -65,7 +65,7 @@ import { createEvents } from './events.js';
 import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
 import { sectorCodes, longText, findPlaces } from '../../games/lms/places.js';
 import { STRUCT } from '../../games/lms/build.js';
-import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, winOwn, LOOT, RARITY } from '../../games/lms/treasure.js';
+import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, winOwn, lootOf, RARITY } from '../../games/lms/treasure.js';
 import { nearHall } from '../../games/lms/hall.js';
 import { TESTER_CODE, REPORT_MAX } from '../../games/lms/tester.js';
 
@@ -770,14 +770,15 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           switch (m.do) {
             case undefined: tell(); return;
             // the looks a phone kept before the server did (step 4a): taken once, when the server has none (choice)
-            case 'adopt': if (!had) { const c = cleanCollection(m.looks); Object.assign(col, c); seen(); } tell(); return;
+            // its junk is not: a phone could write any number, and the market will pay for it one day (choice)
+            case 'adopt': if (!had) { const c = cleanCollection(m.looks); c.junk = {}; Object.assign(col, c); seen(); } tell(); return;
             case 'analyse': {
               const h = gx.hallFor(match.sys, token);
               if (!h || h.id !== gx.wings.of(token)) { no('Go to your Wing\'s hall to analyse'); return; }
               if (!nearHall(match.g, p.x, p.y)) { no('Fly your mothership to the hall\'s heart'); return; }
               if (typeof m.kind !== 'string' || !(p.found?.[m.kind] > 0)) { no('No such treasure'); return; }
               const id = rollLoot(Math.random, m.kind);
-              analysing.set(token, { kind: m.kind, id, sys: match.sys, at: gx.now(), ms: RARITY[LOOT[id].rarity].s * 1000 });
+              analysing.set(token, { kind: m.kind, id, sys: match.sys, at: gx.now(), ms: RARITY[lootOf(id).rarity].s * 1000 });
               say({ t: 'analyse', kind: m.kind, id }); return;
             }
             case 'take': {
@@ -787,7 +788,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
               const r = match.g.spendTreasure(pid, j.kind); if (!r?.ok) { analysing.delete(token); no(r?.why ?? 'No such treasure'); return; }
               analysing.delete(token); takeLoot(col, j.id); tell({ got: j.id });
               // the Wing hears of it (choice: every find, its rarity)
-              const id = gx.wings.of(token), L = LOOT[j.id];
+              const id = gx.wings.of(token), L = lootOf(j.id);
               if (id != null) { const line = { t: 'chat', to: 'wing', pid: -1, name: p.name, team: p.team, text: `opened a treasure: ${L.name} · ${L.rarity}`, tag: gx.wings.tagOf(token), news: true }; for (const t of gx.wings.members(id)) socks.get(t)?.({ ...line, me: t === token }); }
               return;
             }

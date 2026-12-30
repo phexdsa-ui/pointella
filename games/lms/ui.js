@@ -50,6 +50,7 @@ import { rosterOf } from './mercs.js';
 import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
+import { createDepot } from './depot.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
 import { fleetOk, loadPicks, savePicks } from './fleets.js';
 import { loadFleet, loadShipArt, shipArt } from './ship-art.js';
@@ -483,6 +484,12 @@ const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?
   onWear: (slot, id) => { if (online()) conn?.treasure?.({ do: 'wear', slot, id }); }, onBuy: (id) => { if (online()) conn?.treasure?.({ do: 'buy', id }); },
   ships: { team: () => g?.P(ME)?.team ?? 1, get: myFleet, set: fleetSet, draw: drawShipTile },
   commander: { get: () => commander, set: commanderSet, picture: commanderPicture, crest: () => commander.crest } });
+// the Depot (depot.js, docs/lms/depot.md): everything you own on one page, from your own window
+const depot = createDepot({ before: $('hud'),
+  state: () => { const p = g?.mode === 'chill' ? g.P(ME) : null; return { bank: p, treasures: p?.found ?? (p ? {} : null), looks, crest: !!commander.crest, color: teamColor(g?.P(ME)?.team ?? 1), fleet: myFleet() }; },
+  go: (kind) => ({ looks: () => hangarView.open(looks), gear: () => hangarView.open(looks, 'commander'),
+    // a hall to open them at: only online; without one the Wing page, where you join or build
+    treasures: online() && !$('meWing').hidden ? () => { const m = wingView.state?.mine; if (m?.hall) hallOpen(m); else wingToggle(true); } : null })[kind] ?? null });
 // your commander (commander.js, docs/gear.md): on this phone; with "In my frame" on, they are your frame's picture,
 // and online others see them: by your name on the map, in the Wing page, large on a tap (commander-card.js)
 let commander = loadCommander(localStorage), cmdTimer = 0, cmdSent = '';
@@ -565,6 +572,7 @@ function looksGot(m) {
   if (!m.looks) return;
   looks = cleanCollection(m.looks); looksSaved();
   if (hangarView.isOpen) hangarView.open(looks);
+  depot.refresh();
   hallView.setOwned?.(wingLooks(looks));
 }
 // your treasures by monster: in a chill game your own; the ?hall preview gets three to try (choice)
@@ -1150,7 +1158,7 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
-for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => depot.open(), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
   meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
@@ -1295,6 +1303,7 @@ checkFresh().then((f) => { for (const b of [freshButton(f, $('verMark'), { where
 // Chill is the galaxy (docs/lms/galaxy.md): Play goes into it from the start screen, the shared link (?chill, ?galaxy)
 // straight. The galaxy view over the game; offline its Jump starts that system here.
 if (q.has('hall')) hallOpen();
+if (q.has('depot')) depot.open(q.get('depot') || undefined);
 if (q.has('hangar')) hangarView.open(looks, q.get('hangar') || undefined);
 function makeGalaxy() {
   if (galaxy) return;
@@ -1452,7 +1461,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

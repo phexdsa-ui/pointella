@@ -194,19 +194,23 @@ try {
   // (the same on the server's game and this phone's copy: the server checks where you are and what you hold)
   const me = L.g.P(L.ME), sm2 = lobby.matches.find((x) => x.seats.has(token)), sme = sm2.g.P(sm2.seats.get(token).pid);
   const both = (f) => { f(me); f(sme); };
-  both((p) => { p.found = { kraken: 1 }; p.treasures = 1; });
-  L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  both((p) => { p.found = { kraken: 2 }; p.treasures = 2; });
+  L.depot.open('treasures'); await wait(50); await tap(q('#depot .dp-go')); await until(() => L.hallView.isOpen, 1000);
+  check('the Depot\'s key on Treasures leads to your hall (docs/lms/depot.md)', L.hallView.isOpen && !L.depot.isOpen);
   check('the OPEN tab shows the treasure', L.hallView.tab === 'open' && !!q('#hall .hl-opts .hl-tr'));
   const spot = hallSpot(L.g); both((p) => { p.x = spot.x + spot.r * 4; p.y = spot.y; });
   await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
   check('away from the heart: not analysed, it says where to go', !L.hallView.job && /heart/.test(q('#hall .hl-why').textContent), q('#hall .hl-why')?.textContent);
   both((p) => { p.x = spot.x; p.y = spot.y; });
-  await tap(q('#hall .hl-opts .hl-tr'));
-  check('at the heart: the server draws what it holds, the analysis starts', await until(() => !!L.hallView.job, 2000) && !!gx.looksOf(token));
+  // the server's draw, held for the test: first a look, then junk
+  const random = Math.random, draw = async (v) => { Math.random = () => v; try { await tap(q('#hall .hl-opts .hl-tr')); return await until(() => !!L.hallView.job, 2000); } finally { Math.random = random; } };
+  check('at the heart: the server draws what it holds, the analysis starts', await draw(0.3) && !!gx.looksOf(token));
   const jid = L.hallView.job.id;
   wclock += 200 * 1000;   // the server's clock past its time (the bar here runs on its own)
-  check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 0, `${jid}`);
+  check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 1, `${jid}`);
   check('…this phone has it too, and the Wing chat says so', await until(() => L.looks.owned[jid] >= 1, 2000) && /opened a treasure/.test(q('#chat .lines.wing').textContent));
+  both((p) => { p.x = spot.x; p.y = spot.y; }); check('the next one is junk', await draw(0.999) && L.hallView.job.id === 'junk-meter', L.hallView.job?.id); wclock += 200 * 1000;
+  check('…the server keeps it, this phone has it, the Wing chat names it', await until(() => gx.looksOf(token).junk.meter === 1 && L.looks.junk.meter === 1, 5000) && await until(() => /Parking meter · junk/.test(q('#chat .lines.wing').textContent), 2000), JSON.stringify(gx.looksOf(token).junk));
   L.hallView.close(); await wait(50);
   // wearing it: the Hangar online sends the change, the server keeps it
   gx.looksOf(token).owned['halo-soft'] = 1; L.net.treasure();   // one look surely to wear (the treasure may have held a hall piece)
