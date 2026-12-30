@@ -58,6 +58,20 @@ fails when an app in `android/settings.gradle.kts` has no restart.
 - `UpdaterTest`, `tests/test-update.html`, `tests/test-dice-update.html`:
   the check and the bubble.
 
+## When an app stops
+
+Phex 2026-12-30, on View in Last Man Standing: "it froze and i got a button to close it after some time". Nothing told us why, so:
+
+- `LastStop` (shell) reads Android's own record of why the app stopped (Android 11 and newer): a freeze with what each thread was at, a crash,
+  a kill while it was in front. Closed by hand, updated or put away in the background is not told.
+- The page tells the app what it is at (`Android.doing`, now the steps of View in `games/lms/fight-page.js`); the last word stands in the report.
+- Last Man Standing offers it at the next start (`games/lms/last-stop.js`): Share opens the share sheet, Not now puts it away. Once for each
+  stop, and nothing is sent by itself (choice).
+- The page's own process may end while the app goes on: the app opens its page again (before, Android closed the whole app). Twice within
+  30 s: it closes.
+
+Tests: `LastStopTest` (which stops, what of the trace), `tests/test-lms-last-stop.html` (the panel, the steps). The record itself only a phone has.
+
 ## The app that moved
 
 The Pointella app is built in [pointella-floater](https://github.com/phexdsa-ui/pointella-floater) since 2026-12-28 (Phex: "yes head out", and

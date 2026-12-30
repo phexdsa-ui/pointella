@@ -1,5 +1,7 @@
 // Last Man Standing in Korean: the English text, then ours (docs/lms/languages.md). Loaded by pick.js; checked by tests/texts.mjs.
 window.POINTELLA_WORDS = { id: 'ko', words: {
+"The game stopped the last time": "지난번에 게임이 멈췄어요",
+"Your phone wrote down why. Share it and we can fix it. It says what the app was doing and what phone it is, nothing about you.": "휴대폰이 그 이유를 기록했어요. 공유해 주면 고칠 수 있어요. 앱이 무엇을 하고 있었는지와 휴대폰 기종만 들어 있고, 너에 대한 내용은 없어요.",
 "Rift Breach": "균열 돌파",
 "Battle": "전투",
 "Joining {what}…": "참가 중: {what}…",

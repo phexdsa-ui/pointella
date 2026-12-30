@@ -1,5 +1,7 @@
 // Last Man Standing in Vietnamese: the English text, then ours (docs/lms/languages.md). Loaded by pick.js; checked by tests/texts.mjs.
 window.POINTELLA_WORDS = { id: 'vi', words: {
+"The game stopped the last time": "Lần trước trò chơi đã bị dừng",
+"Your phone wrote down why. Share it and we can fix it. It says what the app was doing and what phone it is, nothing about you.": "Điện thoại đã ghi lại lý do. Hãy chia sẻ để chúng tôi sửa lỗi. Trong đó chỉ có việc ứng dụng đang làm và loại điện thoại, không có gì về bạn.",
 "Rift Breach": "Phá Khe Nứt",
 "Battle": "Trận chiến",
 "Joining {what}…": "Đang vào: {what}…",

@@ -1,5 +1,7 @@
 // Last Man Standing in French: the English text, then ours (docs/lms/languages.md). Loaded by pick.js; checked by tests/texts.mjs.
 window.POINTELLA_WORDS = { id: 'fr', words: {
+"The game stopped the last time": "Le jeu s'est arrêté la dernière fois",
+"Your phone wrote down why. Share it and we can fix it. It says what the app was doing and what phone it is, nothing about you.": "Ton téléphone a noté pourquoi. Partage-le et nous pourrons le corriger. On y lit ce que faisait l'app et quel téléphone c'est, rien sur toi.",
 "Rift Breach": "Brèche de la Faille",
 "Battle": "Bataille",
 "Joining {what}…": "Tu rejoins : {what}…",
