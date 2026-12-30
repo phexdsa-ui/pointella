@@ -10,9 +10,10 @@
 //         leave · kick { who } · steward { who, on } · rename { name, tag } · crest { crest } · report { id }
 //   wings.view(token, team)            { mine, list, applied } for that person (see below)
 //   wings.idOf(token)                  their public id (above)
-//   wings.of(token) / tagOf(token)     the Wing's id / its tag ('' when none, '????' while hidden)
+//   wings.of(token) / tagOf(token)     the Wing's id, null when none / its tag ('FLDG' when none, '????' while hidden)
 //   wings.longTagOf(token)             that tag with the faction's letter ('M·SKYT'), for what other people read as text
 //   wings.members(id)                  the tokens of a Wing
+//   wings.with(token)                 (t) => is t in the same Wing; the Fledglings of a team are one too
 //   wings.points(token, kind, n)       a member earned the Wing points (WING_POINTS)
 //   wings.named(token, pname)          a member's name changed
 //   wings.copy() / wings.take(c)       kept with the galaxy's copy on phones
@@ -30,7 +31,8 @@
 
 import { HALLS } from '../../games/lms/galaxy.js';
 import { cleanRecipe, packRecipe, unpackRecipe, costOf, TREASURE_PIECE, TROPHIES } from '../../games/lms/hall.js';
-import { WING, wingName, wingTag, longTag, nameKey, crestOk, crestFrom, wingLevel, hallTier, WING_POINTS } from '../../games/lms/wings.js';
+import { WING, wingName, wingTag, longTag, nameKey, crestOk, crestFrom, wingLevel, hallTier, WING_POINTS, FLEDGE_TAG, FLEDGE_CREST } from '../../games/lms/wings.js';
+import { GUARD_TAG, GUARD_CREST } from '../../games/lms/guard.js';
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
@@ -51,7 +53,9 @@ export function createIds() {
   };
 }
 
-export function createWings({ now = () => Date.now(), seen = () => null, idOf = createIds().of } = {}) {
+// crowd(): token -> { team } of everyone in the galaxy. Who is in no Wing there is one of their team's Fledglings (Phex: "FLDG is fine");
+// guards(team): how many patrols its Aerie Guard flies (games/lms/guard.js). Both stand in the list of Wings, nobody applies to them.
+export function createWings({ now = () => Date.now(), seen = () => null, idOf = createIds().of, crowd = () => new Map(), guards = () => 0 } = {}) {
   const wings = new Map();    // id -> wing
   const of = new Map();       // token -> wing id
   const held = new Map();     // team:tag -> until (ms): a tag given up stays reserved a while
@@ -94,6 +98,13 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
       w.stewards.delete(w.founder);
     }
   }
+
+  const teamOf = (token) => crowd().get(token)?.team ?? null;
+  const own = (team) => {
+    let n = 0; for (const [t, p] of crowd()) if (p.team === team && !of.has(t)) n++;
+    const g = guards(team), row = (npc, id, name, tag, crest, count) => ({ npc, id, team, name, tag, crest, n: count, level: 0, points: 0 });
+    return [...(g ? [row('guard', -1, 'The Aerie Guard', GUARD_TAG, GUARD_CREST, g)] : []), ...(crowd().size ? [row('fledglings', -2, 'Fledglings', FLEDGE_TAG, FLEDGE_CREST, n)] : [])];
+  };
 
   const api = {
     act(token, team, pname, m) {
@@ -209,7 +220,7 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
         ...(leads(w, token) && { apps: [...w.apps].map(([t, x]) => ({ who: idOf(t), name: x.name })) }) };
       const list = [...wings.values()].filter((x) => x.team === team).map(summary).sort((a, b) => b.points - a.points || b.n - a.n || a.id - b.id);
       const applied = [...wings.values()].filter((x) => x.apps.has(token)).map((x) => x.id);
-      return { mine: mine || null, list, applied };
+      return { mine: mine || null, list: [...list, ...own(team)], applied };
     },
     of: (token) => of.get(token) ?? null,
     idOf,
@@ -229,8 +240,9 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
     hallOf(id) { const w = wings.get(id); if (!w?.hall) return null; const s = summary(w); return { id: w.id, team: w.team, name: s.name, tag: s.tag, crest: w.crest, n: s.n, tier: s.tier, level: s.level, recipe: w.hall }; },
     roleOf(token) { const w = wings.get(of.get(token)); return w ? role(w, token) : null; },
     levelOf(token) { const w = wings.get(of.get(token)); return w ? wingLevel(w.points) : 0; },   // mercs: an Ace needs Wing level 3
-    tagOf(token) { const w = wings.get(of.get(token)); return !w ? '' : w.hidden ? '????' : w.tag; },
-    longTagOf(token) { const w = wings.get(of.get(token)); return w ? longTag(w.team, api.tagOf(token)) : ''; },
+    tagOf(token) { const w = wings.get(of.get(token)); return !w ? (teamOf(token) === null ? '' : FLEDGE_TAG) : w.hidden ? '????' : w.tag; },
+    longTagOf(token) { const w = wings.get(of.get(token)); return longTag(w ? w.team : teamOf(token), api.tagOf(token)); },
+    with(token) { const id = of.get(token), team = teamOf(token); return id != null ? (t) => of.get(t) === id : (t) => team !== null && !of.has(t) && teamOf(t) === team; },
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
     points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) { rerank(); w.points += p; w.week = (w.week ?? 0) + p; } },
     named(token, pname) { const w = wings.get(of.get(token)); if (w && typeof pname === 'string') w.members.get(token).name = pname.slice(0, 16); },

@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Aerie Guard test</title>
+<!--
+  The Aerie Guard on the page (docs/lms/guard.md; Phex: "i want a default Bot Wing - [TAG] The Aerie Guard"): in your home system,
+  offline: its two patrols on the map with their gold ring, moving smoothly between the rules' steps, a tap says who they are, one
+  comes when a lair's monster goes for your miners, with a line in the chat. The rules themselves: server/test/guard.test.js;
+  its row in the list of Wings: tests/test-lms-wings.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 408px 8px 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 700px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+import { GUARD } from '../games/lms/guard.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.createElement('iframe');
+try {
+  frame.src = '../games/lms.html?test&galaxy&gl=0'; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 20000);
+  const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+  safeCapture(w); w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused'));
+  await until(() => L.g?.guard, 20000); if (L.galView.isOpen) $('cam-galaxy').click();
+  const list = () => L.g.guard.list, at = (q, z = 0.8) => Object.assign(L.view.cam, { x: q.x, y: q.y, z });
+
+  section('on the map');
+  check('your home has two patrols, of your team', list().length === GUARD.home && list().every((q) => q.team === L.g.P(L.ME).team));
+  const map = $('map'), gold = () => {   // gold dots round the middle of the map
+    const k = map.width / map.clientWidth, r = 90 * k, p = map.getContext('2d').getImageData(map.width / 2 - r, map.height / 2 - r, 2 * r, 2 * r).data; let n = 0;
+    for (let i = 0; i < p.length; i += 4) if (p[i] > 200 && p[i + 1] > 140 && p[i + 1] < 225 && p[i + 2] < 130) n++; return n; };
+  await wait(600); let seen = 0; for (let i = 0; i < 20 && seen < 150; i++) { at(list()[0]); await wait(120); seen = Math.max(seen, gold()); }
+  const kept = L.g.guard; L.g.guard = null; at(kept.list[0]); await wait(250); const bare = gold(); L.g.guard = kept;
+  check('its gold ring and name are drawn where it flies', seen >= 150 && seen > bare * 3, `${seen} gold points, ${bare} without it`);
+  const q0 = list()[0];
+  check('it moves', await (async () => { const x = q0.x, y = q0.y; return until(() => Math.hypot(q0.x - x, q0.y - y) > 30, 5000); })());
+
+  section('a tap on it');
+  L.view.selected?.clear?.(); let said = '';
+  for (let i = 0; i < 5 && !/keeps your home side safe/.test(said); i++) { at(q0); await wait(60); at(q0); const r = map.getBoundingClientRect(); await tap(map, { at: { x: r.left + r.width / 2, y: r.top + r.height / 2 } }); await wait(500); said = $('hintText').textContent; L.closeRing?.(); }
+  check('says who it is', /\[[MRAL]·TAG\] Aerie Guard 1 keeps your home side safe/.test(said), said);
+
+  section('your miners are attacked');
+  const g = L.g, dep = g.deposits.find((x) => x.on != null && g.monsters.some((m) => m.alive && m.on === x.on)), m = g.monsters.find((x) => x.alive && x.on === dep.on), f = g.P(L.ME).fleets[0];
+  Object.assign(f, { x: m.x + 300, y: m.y, state: 'mine', dep: dep.id }); list().forEach((q, i) => Object.assign(q, { x: m.x - 900 - i * 500, y: m.y, path: [] }));
+  check('a patrol comes to help', await until(() => list().some((q) => q.help === m.id), 30000));
+  check('…the chat says so', await until(() => /\[[MRAL]·TAG\] Aerie Guard \d comes to help your miners/.test(d.querySelector('#chat .lines.team').textContent), 3000), d.querySelector('#chat .lines.team').textContent.slice(-160));
+  check('…it gets there and shoots', await until(() => list().some((q) => q.shot), 20000)); at(m, 0.6); await wait(500);
+
+  section('in the system in 3D');
+  await tap($('cam-3d')); const page = L.systemPage; check('it opens', await until(() => page.isOpen && page.s3?.items.length && !page.el.classList.contains('coming'), 40000));
+  const s3 = page.s3, find = (q) => s3?.items.find((o) => o.id === `g${q.n}`);
+  check('both patrols are there, where the map has them, by name', await until(() => list().every((q) => { const o = find(q), U = 10 / L.g.R; return o?.kind === 'guard' && /·TAG\] Aerie Guard/.test(o.name) && Math.hypot(o.at.x - q.x * U, o.at.z - q.y * U) < 0.1; }), 5000));
+  s3.follow('g1'); const far = s3.state.ships; check('near, its fleets fly round it', await until(() => s3.state.ships > far + 60, 12000), `${far} ships, then ${s3.state.ships}`);
+  const errors = frameErrors(frame); check('no errors on the page', !errors.length, JSON.stringify(errors));
+} catch (e) { check(`the test ran through: ${e.message}`, false, e.stack); }
+frame.remove(); restore(); t.done();
+</script>

@@ -150,6 +150,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   frame, works, paint, sky), one hall over four tiers, the hall editor on a
   landscape phone, trophies and crests, treasures opened and what falls out
   ([../lms/wings.md](../lms/wings.md)). Not built yet.
+- [aerie-guard.jpg](lms/aerie-guard.jpg): The Aerie Guard's white and gold patrols on the map and in the list of Wings, numbers made up
+  ([../lms/guard.md](../lms/guard.md)). Built.
   [wings-map.jpg](lms/wings-map.jpg): Phex's sketch on the real galaxy:
   the top 3 places by the way in, 12 behind the island, the Aerie and its
   teleporter, your own hall below it.

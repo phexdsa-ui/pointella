@@ -76,7 +76,7 @@ Wings, Flags has two tabs of its own instead of the four groups; a battle outsid
 
 - **Wing**: You (with the count of your five), your Wing's (its tag, each with the name of who set it), and Only you.
 - **Team**: everyone else, one fold for each Wing with a flag here: its crest, tag (with the faction's letter, [wings.md](wings.md)) and name, the kinds of its flags while shut, how many. The one
-  with the most comes first, those without a Wing last (**choice**). All are shut until you tap them; one alone is open (**choice**). A rally
+  with the most comes first, those without a tag last (**choice**; everyone without a Wing is in the Fledglings, [wings.md](wings.md#the-games-own-two-wings)). All are shut until you tap them; one alone is open (**choice**). A rally
   leader has the badge behind the name, and a rally stands first in its group (**choice**).
 - **The partner Wing**: the star beside a fold, or in the Wing page's list, pins that Wing: it stands at the top of Team, open, also while it has
   no flag. One at a time (**choice**); the star again unpins it. It is yours alone, kept on this phone (`games/lms/partner.js`), follows the

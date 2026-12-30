@@ -4,6 +4,7 @@
 //   const partner = createPartner(store, { wings })   store: localStorage or null; wings(): your team's Wings as the server lists them, [{ id, tag, name }]
 //     partner.get()        { id, tag, name } or null: none picked, or that Wing is gone
 //     partner.is(tag)      partner.toggle(tag)   picks that Wing instead of the one before, or none
+import { TAG_KEPT } from './wings.js';
 const KEY = 'lms.partner', HIDDEN = '????';   // HIDDEN: the tag of a Wing whose name was reported (wings.md): it could be any of them
 export function createPartner(store, { wings = () => [] } = {}) {
   let p = null;
@@ -18,7 +19,7 @@ export function createPartner(store, { wings = () => [] } = {}) {
       return w.tag === HIDDEN ? null : p;
     },
     is: (tag) => !!tag && api.get()?.tag === tag,
-    can: (tag) => !!tag && tag !== HIDDEN,
+    can: (tag) => !!tag && tag !== HIDDEN && !TAG_KEPT.has(tag),   // the Guard and the Fledglings are nobody's partner
     toggle(tag) {
       if (!api.can(tag)) return;
       if (api.is(tag)) p = null; else { const w = (wings() ?? []).find((q) => q.tag === tag); p = { id: w?.id ?? null, tag, name: w?.name ?? '' }; }

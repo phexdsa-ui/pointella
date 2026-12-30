@@ -602,6 +602,8 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-row .n { font: 400 14px/1 var(--font-display); }
 #wings .wg-row .crest { flex: none; }
 #wings .wg-row .both { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; } @media (max-width: 520px) { #wings .wg-row .both { flex-direction: column; align-items: flex-start; gap: 3px; } #wings .wg-row .both .nm { flex: none; max-width: 100%; white-space: normal; line-height: 1.15; } }
+@media (max-width: 520px) { #wings .wg-row.ask { flex-wrap: wrap; } #wings .wg-row.ask .both { flex: 1 1 calc(100% - 170px); } #wings .wg-row.ask .n + .pt-key { margin-left: auto; } }   /* three keys: a line of their own */
+#wings .wg-row.npc .both { flex-direction: column; align-items: flex-start; gap: 3px; } #wings .wg-row .ab { font-size: 12px; line-height: 1.25; color: var(--ink-muted); }
 #wings .wg-row .wg-star.on { border-color: var(--mood-amber); box-shadow: none; }
 #wings .wg-row .pt-key { min-width: 44px; padding: 0 10px; }
 #wings .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
