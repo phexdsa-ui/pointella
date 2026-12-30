@@ -28,7 +28,7 @@ import mechanic from './models/mechanic/face.js';
 import captain from './models/captain/face.js';
 import raider from './models/raider/face.js';
 import punkMan from './models/punk-man/face.js';
-import punkWoman from './models/punk-woman/face.js';
+import punkWoman from './models/punk-woman/face.js'; import punkWomanCoat from './models/punk-woman/coat/face.js';
 import femmeFatale from './models/femme-fatale/face.js';
 import femmeFataleCoat from './models/femme-fatale/coat/face.js';
 import delindaCoat from './models/delinda/coat/face.js';
@@ -57,7 +57,8 @@ export const RIGGED = {
   captain: { title: 'Marek', texture: 'captain-tex.glb', tune: captain, shape: 'captain-high.glb', rigged: 'captain.glb', lines: 'captain-low.glb', angle: 0.8, minLen: 1.5, tint: ['40,140,150', '60,90,200'] },
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
-  'punk-woman': { title: 'Nyx', texture: 'punk-woman-tex.glb', tune: punkWoman, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'] },
+  'punk-woman': { title: 'Nyx', texture: 'punk-woman-tex.glb', tune: punkWoman, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'],
+    looks: { coat: { title: 'Long leather', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb'], arms: { free: [0.12, 0.34] }, soft: 0.12, tune: punkWomanCoat } } },
   'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'],
     looks: { coat: { title: 'Long coat', made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },

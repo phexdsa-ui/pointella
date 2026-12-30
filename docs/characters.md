@@ -410,6 +410,16 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
 - `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
 - Checks: `tests/test-outfit.html`.
 
+**New Year looks: Nova, Delinda and Nyx** (2026-12-30, for the New Year film; Phex: "a few more AAA characters, give them full details"; bodies by Tripo,
+clothes and hair by Rodin, Phex's split). Nova: blue satin coat and big curls (`?who=mechanic&coat=1`). Delinda: midnight blue ball gown and long hair
+(`?who=delinda&coat=1`). Nyx: long black leather with a pink lining, sequin top (`?who=punk-woman&coat=1`). The look is a choice made while building. Each has a README in `models/<id>/coat/`. New for them:
+
+- `dress.mjs`: `locks` (loose hair on a net of its own; `matt` takes off the shine), `armhole` and `patch`, and `lining: { own, back }` (a real lining that comes through takes the leather's
+  colour from behind and lies deeper). `outfit.mjs`: `facing: 'z'` for Rodin's models,
+  `single` (cloth drawn from one side), `bodice` (a tight top that stays when a bare arm goes up). Each is explained at the top of its tool.
+- **`soft` of a look in `rigged.js`**: the fine body takes a blend of the light body's weights near each point (`bindToSkin` in `skin.js`). With the nearest
+  one only, bare arms had cracks when raised. For bare skin on a fine model. Check: `tests/test-outfit.html`.
+
 What went wrong, and what mends it:
 
 | Seen | Cause | Mended by |
@@ -640,9 +650,13 @@ Lashes that are modelled (Nova's stand 0.03 over the lid) get dark with `x 0.03`
 
 **Shape and paint can disagree.** Tripo paints a face a little off its own shape: on Nova the line between the lips lay 0.027 too high, a second mouth once she
 talks. So lids and lips are measured on the bare grey shape, not on the colours, and `tools/model-kit/lip-paint.mjs` moves the painted lips onto the modelled ones.
+Delinda's mouth was even painted open, with teeth, on closed lips: its last height tells where the painted upper lip ends. It also takes blemishes off a face
+(colour from the other side).
 
-**Silver.** Tripo's delighting turns silver white. `tripo-gold.mjs in.glb out.glb <neck height> silver` makes bright grey below the neck metal (sequins, boots) and leaves
-black cloth matt. The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
+**Silver and gold.** Tripo's delighting turns silver white and gold a pale cream, close to skin. `tripo-gold.mjs in.glb out.glb <neck height> silver` makes bright grey below
+the neck metal (sequins, boots) and leaves black cloth matt; `gold` in its place makes the cream gold again, also on a headband and a collar, never in the face.
+Pieces can be added: `silver,leather` for glossy black, `sequins:0.62:3` paints sequins on white cloth between those heights (Nyx's top came out plain white). The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
+Views Tripo draws itself are looked at before the shape is made: it gave Delinda a hair bun that her long hair could not have covered.
 Then look at it with `tests/face-shots.mjs`: shut without white, half shut, aside, every mood. Marks moved afterwards: run it again on the file without eyes.
 
 **Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its

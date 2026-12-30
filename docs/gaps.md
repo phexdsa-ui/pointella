@@ -190,6 +190,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Nova's, Delinda's and Nyx's New Year looks and the eleven party moves ([characters.md](characters.md#what-swings)): how smooth they run.
 - The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
   whether the card's picture runs smoothly. To confirm: that it starts with Neon.
 - The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
@@ -265,6 +266,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Delinda's ball gown: with both arms straight up the bodice's edge stands off a little below the armpit; hanging hands can dip into the wide skirt.
 - The system in 3D ([lms/system-3d.md](lms/system-3d.md)): a Wing hall is only its gold rings there.
 - The studio ([studio.md](studio.md)): no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - A mouth opened very wide shows a torn patch under the chin on Nova, Delinda and Ivan (`src/chars/face-rig.js`: the chin goes down, the piece of throat behind it stays). Seen 2026-12-29 on the
