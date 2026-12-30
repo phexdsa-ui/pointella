@@ -73,6 +73,7 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `fl-tp` | Teleport here | sky, steel, ink | a numbered place |  |
 | `fl-prime` | Primary target | bad, amber, ink | all on this one |  |
 | `fl-rally` | Rally | steel, lilac, ink | fleets gather here and attack in one formation |  |
+| `partner` | Partner Wing | amber, ink | the Wing you keep pinned |  |
 | `leader` | Rally leader | lilac, amber | the badge of who may order a rally's attack |  |
 | `fl-defend` | Defend | dot, ink | hold this |  |
 

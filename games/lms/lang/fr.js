@@ -2303,5 +2303,11 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Leaders": "Chefs",
 "Only you": "Toi seul",
 "PvE": "PvE",
-"No monster fights right now": "Aucun combat de monstre en ce moment"
+"No monster fights right now": "Aucun combat de monstre en ce moment",
+"Your Wing's flags": "Drapeaux de ton escadre",
+"Join a Wing to see its flags here": "Rejoins une escadre pour voir ses drapeaux ici",
+"No Wing": "Sans escadre",
+"[{tag}] is your partner Wing. Tap to unpin it": "[{tag}] est ton escadre partenaire. Touche pour la détacher",
+"Pin [{tag}] as your partner Wing": "Épingler [{tag}] comme escadre partenaire",
+"Partner Wing": "Escadre partenaire"
 } };

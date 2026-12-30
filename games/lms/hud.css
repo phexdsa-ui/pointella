@@ -287,6 +287,11 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #overview h4 { margin: 12px 0 2px; display: flex; gap: 7px; align-items: center; font: 400 13px/1 var(--font-display); color: var(--dot-soft); } #overview h4:first-child { margin-top: 2px; } #overview h4 small { margin-left: auto; }
 #overview .ti { width: 24px; height: 24px; flex: none; }
+#overview h4.fold { gap: 4px; margin: 4px 0; } #overview .fold .fd { flex: 1; min-width: 0; min-height: 46px; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 8px; border: 1px solid var(--rim); border-radius: 14px; background: var(--night-700); color: var(--dot-soft); font: inherit; text-align: left; cursor: pointer; } #overview .fold.open .fd { border-color: var(--rim-strong); }
+#overview .fold .cr { flex: none; display: grid; } #overview .fold .wd { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.3 var(--font-text); } #overview .fold .kd { flex: none; display: flex; gap: 2px; } #overview .fold .kd .ti { width: 18px; height: 18px; } #overview .fold small { flex: none; margin: 0; }
+#overview .fold .ar { flex: none; width: 13px; height: 8px; background: radial-gradient(circle at 1.5px 1.5px, var(--dot-soft) 1.5px, transparent 1.9px), radial-gradient(circle at 6.5px 6.5px, var(--dot-soft) 1.5px, transparent 1.9px), radial-gradient(circle at 11.5px 1.5px, var(--dot-soft) 1.5px, transparent 1.9px), radial-gradient(circle at 4px 4px, var(--dot-soft) 1.5px, transparent 1.9px), radial-gradient(circle at 9px 4px, var(--dot-soft) 1.5px, transparent 1.9px); } #overview .fold.open .ar { transform: scaleY(-1); }
+#overview .fold .st { flex: none; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%; background: none; cursor: pointer; } #overview .fold .st[hidden] { display: none; } :is(#overview .fold .st, #wings .wg-star):not(.on) :is(.ti, canvas) { opacity: .4; filter: grayscale(1); } #overview .fold .st.on { border-color: var(--mood-amber); }
+#overview .fold button:focus-visible { outline: 2px solid var(--dot); outline-offset: 1px; }
 #overview .r { display: flex; align-items: center; gap: 8px; min-height: 52px; font: 500 14px/1.2 var(--font-text); }
 #overview .tx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: baseline; } #overview .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; min-height: 22px; overflow-wrap: anywhere; } #overview .nm .ti { width: 22px; height: 22px; } #overview .nm > span { font: 500 14px/1.2 var(--font-text); }
 #overview .nm > .no { min-width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid var(--rim-strong); border-radius: 11px; padding: 0 5px; font: 400 12px/20px var(--font-display); text-align: center; }
@@ -592,6 +597,8 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-row .tg { font: 400 13px/1 var(--font-display); color: var(--dot-soft); }
 #wings .wg-row .n { font: 400 14px/1 var(--font-display); }
 #wings .wg-row .crest { flex: none; }
+#wings .wg-row .both { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; } @media (max-width: 520px) { #wings .wg-row .both { flex-direction: column; align-items: flex-start; gap: 3px; } #wings .wg-row .both .nm { flex: none; max-width: 100%; white-space: normal; line-height: 1.15; } }
+#wings .wg-row .wg-star.on { border-color: var(--mood-amber); box-shadow: none; }
 #wings .wg-row .pt-key { min-width: 44px; padding: 0 10px; }
 #wings .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
 #wings .wg-keys { display: flex; gap: 8px; justify-content: flex-end; flex: none; margin-top: auto; }

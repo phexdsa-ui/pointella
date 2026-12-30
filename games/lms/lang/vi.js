@@ -2303,5 +2303,11 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Leaders": "Chỉ huy",
 "Only you": "Chỉ bạn",
 "PvE": "PvE",
-"No monster fights right now": "Hiện không có trận đánh quái vật nào"
+"No monster fights right now": "Hiện không có trận đánh quái vật nào",
+"Your Wing's flags": "Cờ của phi đoàn bạn",
+"Join a Wing to see its flags here": "Vào một phi đoàn để thấy cờ của họ ở đây",
+"No Wing": "Không phi đoàn",
+"[{tag}] is your partner Wing. Tap to unpin it": "[{tag}] là phi đoàn đối tác của bạn. Chạm để bỏ ghim",
+"Pin [{tag}] as your partner Wing": "Ghim [{tag}] làm phi đoàn đối tác",
+"Partner Wing": "Phi đoàn đối tác"
 } };

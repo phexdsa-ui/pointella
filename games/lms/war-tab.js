@@ -34,7 +34,7 @@ export function createWarTab(ui, { here, place }) {
       const list = said ? said.list : warOf(ui.g, me.team, { me: ui.ME });
       const wing = { title: txt('Wing'), sub: 'wing', none: said?.winged ? txt('No battles right now') : txt('Join a Wing to see its battles here'), rows: rows(list.filter((f) => f.wing && !f.mon)) };
       const team = { title: txt('Team'), sub: 'team', none: txt('No battles right now'), rows: rows(list.filter((f) => !f.wing && !f.mon)) };
-      const pve = { title: txt('PvE'), sub: 'pve', ic: 'monster', none: txt('No monster fights right now'), rows: rows(list.filter((f) => f.mon).sort((a, b) => b.me - a.me || b.wing - a.wing)) };
+      const pve = { title: txt('PvE'), sub: 'pve', none: txt('No monster fights right now'), rows: rows(list.filter((f) => f.mon).sort((a, b) => b.me - a.me || b.wing - a.wing)) };
       return here() === null ? [team, pve] : [wing, team, pve];
     },
   };
