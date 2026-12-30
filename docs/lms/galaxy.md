@@ -10,7 +10,7 @@ Code: `games/lms/galaxy.js` (the layout, no DOM; the server builds it too),
 icon in `icons.js`; online (step 2): `games/lms/travel.js` (jump, carry,
 system records), `server/lms/galaxy.js` (what the galaxy remembers), hooks in
 `server/lms/match.js` and `games/lms/net.js`. Tests:
-`tests/test-lms-galaxy.html`, `tests/test-lms-galaxy-online.html`,
+`tests/test-lms-galaxy.html`, `tests/test-lms-galaxy-3d.html`, `tests/test-lms-galaxy-online.html`,
 `server/test/galaxy.test.js`.
 
 Each rule is marked **Phex** or **choice** (filled in while building; Phex
@@ -199,6 +199,45 @@ steps 3 and 4 still hold:
   only + × / and `sqrt` (and the + × `sin`/`cos` of `system.js`), so the
   server's Node and a phone build the same galaxy. It takes about 30 ms.
 
+## In 3D
+
+Phex, 2026-12-30, on [your system in 3D](system-3d.md): "i think the same should be done with the map. but maybe just add it to the existing view toggle
+button". So **3D** is the fourth step of the **Grid** key ([picture](../mocks/galaxy/galaxy-3d.jpg)). As there, "the map stays 2D from usability. 3D is for viewing it".
+
+- **The picture** is the [Galaxy designer's](../galaxy-designer.md) own, in the look you picked (above) with the things in the void (`games/galaxy-designer/scene.js`,
+  `deep.js`): from afar stars and lanes, close by every system with its star and planets. `games/lms/galaxy-3d.js` puts it on the map, loaded with
+  three.js the first time someone looks. A ring of dots shows where you are, mint ones where people are. Your island is at the bottom, as on the flat map.
+- **It only looks**: a tap goes closer, first into the region, then to a system; nothing is picked, no card opens, Route and Jump rest. One finger moves,
+  two turn, tilt and zoom. Galaxy shows all of it, Home flies to your home.
+- **What your team has not found** is a small grey light there, "Unknown system" from near, without planets, marks or a name; a lane between two of
+  them is not drawn, and another team's own hall is not there at all.
+- **It opens like a fight's View** ([battles.md](battles.md), "The freeze on View"): the flat map's pictures go first, its own shows after the third frame,
+  and the app is told each step. A phone that cannot is back on the flat map with a line that says so.
+- **Choices**: it starts over the spot the flat map showed and leans back; leaving it, the flat map looks at the same place; the galaxy map opens flat
+  again next time; a system picked from elsewhere (the search, a mail) shows flat, with its card.
+- Tests: `tests/test-lms-galaxy-3d.html`. Not tried on a phone yet.
+
+## Neon and Realistic
+
+Phex, 2026-12-30, on a picture of the map: "that arent the suns we had as last state or?", then "neon and realistic. make a setup switch". So the
+map has the [Galaxy designer's](../galaxy-designer.md) two looks ([picture](../mocks/galaxy/neon-realistic.jpg)):
+
+- **Neon**: black glass worlds with dots and lines of light, light running along the planets' ways and the lanes, a sky built of dots.
+- **Realistic**: burning suns with their light, planets with day and night, air, clouds and rings, thin ways, nebulae behind it all.
+
+**The switch** is in your window's Settings, "Galaxy map" ([hud.md](hud.md#your-own-window)); the map changes at once and the device keeps it
+(`lms.gallook`). It starts with Neon (**choice**, it fits the dot suns inside the systems). The system's card and the map in 3D have the same look.
+
+- Only looks: sectors, borders, marks, names, taps and what is hidden are the same in both. A system nobody of your team has found stays a grey dot.
+- A planet has the surface it has inside its system: the same kind, colour and seed (`system-looks.js`).
+- From afar a star is a point of light; from a few pixels on it is a ball. In "Stars" the points are smaller from afar, or an island would be one light (**choices**).
+- `GALAXY_LOOKS` and `drawReal` in `galaxy-view.js` say what is where; `world-gl.js` draws it on the map's GPU canvas (`{ dots: false }`, its uniform `uNeon`),
+  with the same budget of pixels as on the system's map ([performance.md](performance.md)); the sky is `sky-gl.js`.
+- The card's small picture is drawn on the map's own graphics canvas before the frame and fetched some frames later (`aside` in `gl-dots.js`), some 15 times a second:
+  no second canvas with its own shaders, and the phone never waits for it.
+- Until the shaders are made, and where there is no GPU (`?gl=0`), the map shows its older dots.
+- Test: `tests/test-lms-galaxy-looks.html`. Not tried on a phone yet.
+
 ## The tactical map
 
 Phex, 2026-12-28, on the Galaxy designer's [tactical map](../galaxy-designer.md): "and in game this is the default galaxy map but the grid also can be
@@ -206,7 +245,8 @@ switched off". So the galaxy map is that map: each of the 13 regions a sector wi
 team's to the other's), its letter, how many systems it has, a dot for each special place your team has found, and a fine border round every system.
 
 - **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
-  ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
+  ("Sectors"), the stars alone as the map was before ("Stars"), then the galaxy in 3D ("3D", below), and round again. The device keeps the flat ones
+  (`lms.galgrid`). A step for the sectors alone is a **choice**.
 - **Every tap goes one step closer** (Phex, 2026-12-29: "it does select planets instead of zooming in the zone", then "touches should zoom in and not
   select"): from afar into the region, in there into its sector, then to the system, and only there its card opens (**choice**: the card with the last step,
   or there would be no way to Route and Jump). Near enough already, by pinch or wheel, the steps before are left out.
@@ -258,7 +298,7 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
   single frame: the phone's browser mixes up the shapes of its own 2D drawing. So the map's dots go through `gl-dots.js` like the
   system's map, and its sectors through `games/lms/galaxy-gl.js` (every shape made once, kept on the GPU), on a canvas under the 2D
   one, which keeps only the texts. The look is the same. When the phone takes the GPU away (another app in front) the map makes a new
-  canvas; only when that fails five times within seconds it draws in 2D as before; so does `?gl=0`. The card's two small pictures are drawn without the GPU.
+  canvas; only when that fails five times within seconds it draws in 2D as before; so does `?gl=0`. The card's little galaxy is drawn without the GPU.
   On Phex's phone: "no flicker"
   (2026-12-29). Tests: `tests/test-lms-galaxy-gl.html`.
 - The other

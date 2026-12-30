@@ -167,7 +167,7 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 | Ship | the level and how near the next one is; Go inside (Chill) |
 | Outfit | your commander and the ship looks, both in the Hangar |
 | Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
-| Settings | full screen, music, the tester code, the menu |
+| Settings | full screen, music, the language, how the galaxy map looks (Neon or Realistic, [galaxy.md](galaxy.md#neon-and-realistic)), the tester code, the menu |
 
 - **Your picture** (Phex: "picture / photo selection need a way to adjust the shown place"): after Photo or Picture the whole picture lies behind
   the frame, dimmed beside it, your name on its foot as in the game. One finger moves it, two fingers, the wheel or the discs zoom (up to 6 times);

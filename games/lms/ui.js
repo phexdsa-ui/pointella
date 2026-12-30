@@ -585,7 +585,7 @@ function hallOpen(mine = null) {
 function wingGot(st) {
   const crest = st.mine?.crest ?? null;   // the banner carries it, also when you play offline later
   if (JSON.stringify(crest) !== JSON.stringify(commander.crest)) { commander = { ...commander, crest }; saveCommander(localStorage, commander); if (hangarView.isOpen) hangarView.commander.refresh(); }
-  wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
+  wingView.take(st); chat.wing(net?.sys != null); }
 function wingPlace() {
   if (!wingView.isOpen) return;
   wingView.place(FULL());
@@ -695,10 +695,12 @@ const fps = q.has('fps') ? createFps({ info: () => { const gd = $('mapgl').__glD
 export const TICK = 0.05;
 let acc = 0, prevX = new Float32Array(0), prevY = new Float32Array(0);
 const JUMP = 400;   // a teleport or a retreat home: drawn where it lands, not slid
+let prevG = [];   // where the Aerie Guard's patrols were
 function snapFleets() {
   const fl = g.fleets;
   if (prevX.length !== fl.length) { prevX = new Float32Array(fl.length); prevY = new Float32Array(fl.length); }
   for (let i = 0; i < fl.length; i++) { prevX[i] = fl[i].x; prevY[i] = fl[i].y; }
+  prevG = g.guard?.list.map((q) => [q.x, q.y]) ?? [];
 }
 // moves every fleet to its drawn spot, runs draw(), puts them back
 function drawBetween(draw) {
@@ -709,7 +711,9 @@ function drawBetween(draw) {
     const f = fl[i]; tx[i] = f.x; ty[i] = f.y;
     if (Math.abs(f.x - prevX[i]) + Math.abs(f.y - prevY[i]) < JUMP) { f.x = prevX[i] + (f.x - prevX[i]) * a; f.y = prevY[i] + (f.y - prevY[i]) * a; }
   }
-  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
+  const gl = g.guard?.list ?? [], was = gl.map((q) => [q.x, q.y]);
+  if (prevG.length === gl.length) gl.forEach((q, i) => { const [px, py] = prevG[i]; if (Math.abs(q.x - px) + Math.abs(q.y - py) < JUMP) { q.x = px + (q.x - px) * a; q.y = py + (q.y - py) * a; } });
+  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } gl.forEach((q, i) => { [q.x, q.y] = was[i]; }); }
 }
 let boot = null;   // the loading screen (below)
 function loop(now) {
@@ -784,6 +788,11 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
+// how the galaxy map looks (Phex: "neon and realistic. make a setup switch"; docs/lms/galaxy.md): Settings in the own window
+const LOOK_KEY = 'lms.gallook', lookKeys = $('meGalaxy').querySelectorAll('[data-look]');
+let mapLook = kept(LOOK_KEY) === 'real' ? 'real' : 'neon'; const showLook = () => { for (const b of lookKeys) { b.classList.toggle('on', b.dataset.look === mapLook); b.setAttribute('aria-checked', String(b.dataset.look === mapLook)); } };
+for (const b of lookKeys) b.addEventListener('click', () => { mapLook = b.dataset.look; keep(LOOK_KEY, mapLook); showLook(); galView?.setStyle(mapLook); });
+showLook();
 const langKeys = createLanguageKeys({ box: $('langs'), key: $('langKey'), card: $('meLang') });
 for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
@@ -963,7 +972,7 @@ function openNet() {
       if (n.sys !== null || g.phase === 'setup') wearFleets();
       updateSetup();
       if (n.sys !== null) { galaxyIn(n); if (!n.wingState) n.wing(); }   // your Wing: its chat tab, the Wing page
-      chat.wing(!!(n.sys !== null && n.wingState?.mine));
+      chat.wing(n.sys !== null);   // without a Wing: the Fledglings'
     },
     onLost(why) { const was = net; conn = null; lobby = null; if (was) leaveMatch(); showLobby(); netSay(why); } });
 }
@@ -1292,7 +1301,8 @@ function makeGalaxy() {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
-  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
+  let gridWord = () => {};
+  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onLayer: (l) => gridWord(l), onFail: () => hint(txt('The 3D view did not load. Try again'), 3200), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = txt('The galaxy: 440 systems, four islands');
   $('compass').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, txt('Galaxy'));
   const GK = [['gk-home', 'home', txt('Your home system'), txt('Home')], ['gk-whole', 'whole', txt('The whole galaxy'), txt('Galaxy')],
@@ -1314,9 +1324,11 @@ function makeGalaxy() {
   $('gk-home').addEventListener('click', () => { if (!homeIn) { galView.goHome(); galHomeFn(); } else if (performance.now() - insideAt > 350) { closeGal(); goInside(); } });
   $('gk-whole').addEventListener('click', () => galView.whole());
   // the tactical map's layers (Phex: "in game this is the default galaxy map but the grid also can be switched off"): each tap one less, then all again
-  const GRID = { grid: [txt('Grid'), txt('The map: sectors and every system\'s border. Tap: sectors only')], sectors: [txt('Sectors'), txt('The map: sectors only. Tap: the stars alone')], stars: [txt('Stars'), txt('The map: the stars alone. Tap: sectors and every system\'s border')] };
-  const gridTo = (l) => { galView.setLayer(l); const k = $('gk-grid'), [word, title] = GRID[galView.layer]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', galView.layer !== 'stars'); };
-  gridTo(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { gridTo(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.layer); });
+  const GRID = { grid: [txt('Grid'), txt('The map: sectors and every system\'s border. Tap: sectors only')], sectors: [txt('Sectors'), txt('The map: sectors only. Tap: the stars alone')], stars: [txt('Stars'), txt('The map: the stars alone. Tap: the galaxy in 3D')], '3d': ['3D', txt('The galaxy in 3D, to look at. Tap: sectors and every system\'s border')] };
+  // 3D is the fourth step (Phex: "just add it to the existing view toggle button"); it is not kept: the map opens flat again, for playing (choice)
+  gridWord = (l) => { const k = $('gk-grid'), [word, title] = GRID[l]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', l !== 'stars'); };
+  galView.setLayer(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { galView.setLayer(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.flat); });
+  galView.setStyle(mapLook);
   $('gk-route').addEventListener('click', () => galView.showRoute());
   $('gk-visit').addEventListener('click', () => galVisit(galaxy.systems[galView.picked]));
   galVisit = (s) => { if (!s) return;

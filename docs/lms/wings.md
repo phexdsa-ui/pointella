@@ -96,6 +96,18 @@ the trophy ring, which tells its own story.
   system found +1, structure built +1. Points make the Wing level (lv 2 at
   50, then ×1.8 a level, lv 10 at about 5,500).
 
+
+### The game's own two Wings
+
+Phex (2026-12-30) wants two by default, one of each in every faction. They stand last in the list of Wings, say in a line what they are, and
+nobody asks to join, reports or pins them. They are not kept as Wings: the server works both out when it is asked (`own` in `server/lms/wings.js`).
+
+- **The Aerie Guard** `[M·TAG]`: the faction's army, flown by the game ([guard.md](guard.md)). Its number is its patrols.
+- **Fledglings** `[M·FLDG]` (Phex: "I like the Newcomers home", "FLDG is fine"): everyone in the faction without a Wing, by itself
+  (**choice**); joining or founding one takes them out, leaving it brings them back. They have the tag, a Wing chat with all other
+  Fledglings of their faction, each other's flags in the Overview's Wing tab and each other's fights in War (**choice**). No bank, hall,
+  level, mail or roles; for those the server still says "You are in no Wing".
+
 ## The hall: an artificial system
 
 - **Optional** (**Phex**): a Wing with no hall has none. Founding a hall
