@@ -56,7 +56,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/cast/models/*/coat/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
-                "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/twist.js", "src/chars/swing.js", "src/chars/backstop.js", "src/chars/arm-room.js", "src/chars/worn.js", "src/chars/talk.js", "src/chars/voices/moods.js",
+                "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/twist.js", "src/chars/swing.js", "src/chars/backstop.js", "src/chars/bars.js", "src/chars/arm-room.js", "src/chars/worn.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
                 "src/core/rng.js", "src/core/paint2d.js", "src/ships/load-ship.js", "src/ships/light-mesh.js", "src/ships/ships.js", "src/ships/game/*", "src/builds/hall/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
                 "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",
