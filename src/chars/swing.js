@@ -138,7 +138,18 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     const q = by[on], inv = q.matrixWorld.clone().invert(), H = hip.matrixWorld.clone().invert(), v = () => new THREE.Vector3(), c = { a: q, b: q, pa: a.clone().applyMatrix4(inv), pb: b.clone().applyMatrix4(inv), ha: a.clone().applyMatrix4(H), hb: b.clone().applyMatrix4(H), r, for: who, limb: true, a0: a.clone(), a1: a.clone(), b0: b.clone(), b1: b.clone(), A: v(), B: v(), get r2() { return c.r; } };
     solid.push(c); return c;
   }
-  const settle = (wind) => { rest(); for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind); };
+  // to hang anew takes 90 steps, too long for one picture between two rounds of a fight. How it hung is kept, seen from the hip, and where the limbs
+  // stood then: from there it only takes the few steps in which they go to where they stand now
+  let hung = null;
+  const settle = (wind) => {
+    rest(); const H = hip.matrixWorld.clone(), to = H.clone().invert(), unit = H.getMaxScaleOnAxis(), now = solid.map((c) => [c.a1.clone().applyMatrix4(to), c.b1.clone().applyMatrix4(to)]);
+    const far = hung?.limbs.length === now.length ? Math.max(...now.map(([a, b], i) => Math.max(a.distanceTo(hung.limbs[i][0]), b.distanceTo(hung.limbs[i][1])))) * unit : Infinity;
+    if (far < 5) {
+      P.forEach((x, i) => { x.now.copy(hung.at[i]).applyMatrix4(H); x.was.copy(x.now); }); solid.forEach((c, i) => { c.a0.copy(hung.limbs[i][0]).applyMatrix4(H); c.b0.copy(hung.limbs[i][1]).applyMatrix4(H); });
+      const n = Math.min(10, Math.ceil(far * 3)); for (let i = 1; i <= n; i++) tick(i / n, wind);
+    } else for (let i = 1; i <= 90; i++) tick(Math.min(1, i / 60), wind);
+    hung = { limbs: now, at: P.map((x) => x.now.clone().applyMatrix4(to)) };
+  };
   const done = () => { for (const x of P) x.aim0.copy(x.aim1); for (const c of solid) { c.a0.copy(c.a1); c.b0.copy(c.b1); } for (const w of walls) for (const q of w.planes) { q.o0.copy(q.o1); q.n0.copy(q.n1); } };
 
   // a coat's top row hangs on the hip, but a thigh that comes up in a crouch is thicker than the coat is wide there: the row gives way to it,
@@ -149,7 +160,9 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
       for (let i = 0; i < row.length; i++) { const x = row[i], a = row[i - 1] ?? x, b = row[i + 1] ?? x; ve.copy(x.need).multiplyScalar(2).add(a.need).add(b.need).multiplyScalar(0.25); x.give.lerp(ve, 0.2); } }
   }
 
+  let ticks = 0;
   function tick(s, wind) {
+    ticks++;
     for (const c of solid) { c.A.lerpVectors(c.a0, c.a1, s); c.B.lerpVectors(c.b0, c.b1, s); }
     for (const w of walls) for (const q of w.planes) { q.O.lerpVectors(q.o0, q.o1, s); q.N.lerpVectors(q.n0, q.n1, s); }
     for (const row of tops) for (const x of row) x.aim.lerpVectors(x.aim0, x.aim1, s);
@@ -202,13 +215,13 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
 
   let big = 1;
   function fit({ size = big, floor: ground = floor }) { // all that is a length in the world goes along (a stopper has its own r)
-    const k = size / big; big = size; floor = ground; fresh = true; if (k === 1) return;
+    const k = size / big; hung = null; big = size; floor = ground; fresh = true; if (k === 1) return;
     for (const l of links) l.long *= k; for (const x of P) { x.top *= k; x.still = null; } for (const p of parts) p.thick *= k; for (const o of overs) o.gap *= k;
     for (const c of solid) if (!c.pa) { c.r *= k; c.r2 *= k; }
   }
 
   return {
-    parts, solid, fit,
+    parts, solid, fit, get ticks() { return ticks; }, // how many small steps so far: tests
     // how deep the worst thread of a part lies inside a limb, as a share of its thickness (0: none; not at the hip joint, where a coat lies close): tests
     inside(name, limb = /Thigh|Calf/) { let most = 0, worst = null; const s0 = new THREE.Vector3(), s1 = new THREE.Vector3(), ray = new THREE.Ray(); for (const { a, b, soft } of links) { if (a.p.name !== name || soft < 0.5) continue; for (const c of solid) { if (!limb.test(c.a.name)) continue; va.copy(c.b1).sub(c.a1); const l = va.length(); ray.origin.copy(c.a1); ray.direction.copy(va).divideScalar(l); const d = Math.sqrt(ray.distanceSqToSegment(a.now, b.now, s0, s1)), k = s0.distanceTo(c.a1) / l; if (k <= 1 && (k > 0.3 || !/Thigh/.test(c.a.name))) { const q = 1 - d / (c.r + (c.r2 - c.r) * k); if (q > most) { most = q; worst = `${c.a.name} ${k.toFixed(2)} ${a.b.name} ${b.b.name}`; } } } } this.worst = worst; return most; },
     rest() { fresh = true; }, sweep, stopper, grip, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,

@@ -42,6 +42,9 @@ try {
     if (stood > 36) { looks++; if (lines.filter(([a, b]) => a.now.y - b.now.y < (a.aim1.y - b.aim1.y) * 0.5).length > lines.length * 0.4) stuck++; }
   }
   check('after blows in the air his skirt hangs again within half a second', kicks > 0 && looks > 40 && stuck === 0 && !broken, `${stuck} of ${looks} looks, ${kicks} in the air`);
+  { // a new round (Phex: 40 frames a second "after a round"): his cloth goes on from how it hung, it does not take 90 steps within one picture
+    const first = S.bout; S.bout.me.hp = 1; for (let i = 0; i < 300 && !S.bout.over; i++) S.run(0.1); let steps = 0; for (let i = 0; i < 900 && S.bout === first; i++) { const was = w.swing.ticks; S.run(1 / 60); steps = w.swing.ticks - was; }
+    const low = () => lines.filter(([a, b]) => a.now.y - b.now.y < (a.aim1.y - b.aim1.y) * 0.5).length; check('a new round begins without a long picture, his skirt hanging', S.bout !== first && steps > 0 && steps <= 15 && low() < lines.length * 0.2, `${steps} steps, ${low()} of ${lines.length} lines up`); }
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
   }
 

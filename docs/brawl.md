@@ -184,7 +184,9 @@ here and in the staged fight (`games/fight.html`).
 - `worn.fight(size)` fits the cloth to a fighter's size and the arena's floor. The guard leans far forward: a cape as stiff as on the Characters page
   stood off his back like a board, so it hangs looser here (`LOOSE` in `worn.js`).
 - The cloth stands still while the picture holds for a hit, and is slow in slow motion.
-- He costs about 18 MB more to load, and the cloth just under 2 ms a frame on a computer.
+- He costs about 18 MB more to load, and the cloth just under 2 ms a frame on a computer. On Phex's phone Brawl runs with him at 50 to 80 frames a second,
+  "with some rare cases" at 40 after a round. There his cloth was settled from scratch within one frame, 63 ms on a computer; now it goes on from how
+  it hung (`settle` in `swing.js`), 8 ms.
 - Choices made while building, for Phex to confirm: how loose the cape hangs; a color alone also brings back the first model.
 - Tests: `tests/test-brawl-ivan.html`.
 
