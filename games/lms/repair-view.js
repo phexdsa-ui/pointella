@@ -7,12 +7,15 @@
 //   rv.wanted()      new on this device: neither this nor the old opening scene seen
 //   rv.frame(now)    each frame: the scene, the ring, the speaker's mouth
 //   rv.scene         core ore hangar power raid bridge jump done, or null
+//   rv.leading       the camera is showing where to build: { x, y }, or null
 //   rv.mend() / rv.skip()   the card's keys; with leave (the start again, practice.js) Skip and Close call it, and the last card waits for that
 //   sceneOf(p)       the scene of a player
-import { STEP, FIX, broken } from './repair.js';
+import { STEP, FIX, broken, fleetsNow, oreRock as rockFor } from './repair.js';
 import { REPAIR_LINES } from '../../src/story/repair-lines.js';
 import { drawPortrait, CAST, PW, PH } from './cast-dots.js';
 import { BRAND } from '../../ui/brand.js';
+import { drawIcon } from '../../ui/icons.js';
+import { drawPlaceRing, pointOut } from '../../src/engine/point-out.js';
 import { t } from '../../ui/text.js';
 
 export const REPAIR_KEY = 'lms.repair';   // localStorage: '1' once done, skipped or not for this player
@@ -46,7 +49,7 @@ export function createRepairView({ host = document.body, game, me, view, running
   function task(p) {   // the blue line: what to do now
     const [, , words] = REPAIR_LINES[scene];
     if (scene === 'ore') return p.fleets[0].state === 'home' ? t(words) : t('Your fleet brings {n} ore', { n: FIX.cost[STEP.hangar] });
-    if (scene === 'power') { const n = FIX.array.ore; return game().fix.starter(me()) ? t('A convoy brings the solar array') : p.ore < n ? t('Send all fleets for ore: {have} of {n}', { have: Math.floor(p.ore), n }) : t('Build a solar array near your ship'); }
+    if (scene === 'power') { const n = FIX.array.ore; if (lead) return t('Your solar array goes here'); return game().fix.starter(me()) ? t('A convoy brings the solar array') : p.ore < n ? t('Send your fleet for ore: {have} of {n}', { have: Math.floor(p.ore), n }) : t('Build a solar array near your ship'); }
     if (scene === 'jump' && gal()?.isOpen) return gal().picked === whales() ? t('Press Jump') : t('Tap the marked system: the whales went there');
     return t(words);
   }
@@ -54,16 +57,16 @@ export function createRepairView({ host = document.body, game, me, view, running
   function show(next, p) {
     scene = next; until = next === 'done' ? performance.now() + END_S * 1000 : 0; after = null;
     if (next) doc.body.dataset.fix = next; else delete doc.body.dataset.fix;
-    card.hidden = !next; if (!next) { turn++; said?.stop?.(); said = null; ring.hidden = true; onChange(null); return; }
+    card.hidden = !next; if (!next) { turn++; said?.stop?.(); said = null; ring.hidden = true; lead = null; onChange(null); return; }
     const [who, text] = REPAIR_LINES[next]; card.dataset.scene = next;
     q('b').textContent = next === 'done' ? t('She flies again') : CAST[who]?.name ?? who; q('b').style.color = CAST[who]?.tint ?? ''; q('span').textContent = t(text);
     [...q('.rp-dots').children].forEach((d, i) => { const k = SCENES.indexOf(next); d.className = i < k ? 'on' : i === k ? 'now' : ''; });
     $('repairSkip').textContent = next === 'done' ? t('Close') : t('Skip'); speak(who, text);
-    // one fleet fits through the door; then all of them
-    if (next === 'ore') { view().selected.clear(); view().selected.add(p.fleets[0].id); } else if (next === 'power') for (const f of p.fleets) if (f.ships > 0) view().selected.add(f.id);
+    // the one fleet you have is in hand all the time; when she flies again, all of them
+    view().selected.clear(); for (const f of fleetsNow(p)) if (f.ships > 0) view().selected.add(f.id); lead = null;
     if (next === 'core') { closeGal(); focusHome(); openRoom(null); } else if (next === 'done') { closeGal(); door.close(); focusHome(); }
     if (roomOf(next)) { go = null; if (!gal()?.isOpen) focusHome(); }   // your ship in the middle: its key is Inside then
-    if (next === 'ore' || next === 'power') look(oreRock(p)); else if (next === 'raid') { const l = raiders()[1] ?? raiders()[0]; look(l && { x: l.tx, y: l.ty }); }
+    if (next === 'ore' || (next === 'power' && p.ore < FIX.array.ore)) look(oreRock(p)); else if (next === 'raid') { const l = raiders()[1] ?? raiders()[0]; look(l && { x: l.tx, y: l.ty }); }
     onChange(next);
   }
   // the map moves so that your ship and what this step is about are both on the screen, clear of the card and the buttons
@@ -78,22 +81,38 @@ export function createRepairView({ host = document.body, game, me, view, running
     go.k = Math.min(1, go.k + Math.min(0.1, (now - (go.at ?? now)) / 1000) / 0.9); go.at = now; const e = go.k * go.k * (3 - 2 * go.k), f = go.from, q = go.to;
     c.x = f.x + (q.x - f.x) * e; c.y = f.y + (q.y - f.y) * e; c.z = Math.exp(Math.log(f.z) + (Math.log(q.z) - Math.log(f.z)) * e); go.last = { x: c.x, y: c.y }; if (go.k >= 1) go = null;
   }
+  // where to build: the camera flies to the place, stays while the ring marks it, and comes back to your ship with the place in sight
+  let lead = null;
+  function pointAt(p) {
+    const c = view().cam, was = { ...c }; look(p); if (!go) return; const to = go.to; go = null;
+    Object.assign(c, to); spot = null; spotAt = 0; const s = arraySpot(p); Object.assign(c, was); if (!s) { look(p); return; }
+    const z = Math.min(to.z * 2.2, 1.6), off = (p.y - to.y) * to.z;   // off: the middle of the free part of the screen, in px
+    lead = { x: s.x, y: s.y, t: 0, from: was, there: { x: s.x, y: s.y - off / z, z }, to };
+  }
+  function leadOn(now) {
+    if (!lead) return; const c = view().cam, l = lead; if (l.last && (Math.abs(c.x - l.last.x) > 0.5 || Math.abs(c.y - l.last.y) > 0.5)) { lead = null; return; }   // the player took the map in hand
+    l.t += Math.min(0.1, (now - (l.at ?? now)) / 1000); l.at = now; const m = pointOut(l.t, still ? { go: 0, back: 0 } : {}), turned = l.turned ||= l.t > 0 && m.k >= 1, a = turned ? l.to : l.from, b = l.there;
+    c.x = a.x + (b.x - a.x) * m.k; c.y = a.y + (b.y - a.y) * m.k; c.z = Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * m.k); l.last = { x: c.x, y: c.y }; l.mark = m.mark; if (m.over) { lead = null; spotAt = 0; }
+  }
   const raiders = () => game().pirates.filter((x) => x.for === me());
   // a free spot for the first array beside your ship, and on the screen
   function arraySpot(p) {
+    if (lead) return lead;
     const now = performance.now(); if (spot && now - spotAt < 700) return spot; spotAt = now;
     const { W, H } = view().size, low = H > W ? card.getBoundingClientRect().top : H - 60, ok = (x, y) => { const s = view().toScreen(x, y); return s.x > 90 && s.x < W - 130 && s.y > (H > W ? 210 : 90) && s.y < low - 30 && !game().bld.spot(me(), 'solar', x, y).why; };
     if (spot && ok(spot.x, spot.y)) return spot; spot = null;
     for (const r of [290, 340, 420, 520, 640]) for (let k = 0; k < 16 && !spot; k++) { const a = -Math.PI / 2 + k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (ok(x, y)) spot = { x, y }; }
     return spot;
   }
-  const oreRock = (p) => game().deposits.filter((d) => d.kind === 'ore').reduce((a, d) => (!a || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? d : a), null);
+  let rock = null, rockAt = -1e9;   // looked for once a second: the ring must not jump while you aim
+  const oreRock = (p) => { const now = performance.now(); if (now - rockAt > 1000 || !game().deposits.includes(rock)) { rock = rockFor(game(), p); rockAt = now; } return rock; };
   // what the ring goes round: a button of the page, or a place on the map: { x, y, r }
   function target(p) {
     const on = (el) => { if (!shown(el)) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(r.width, r.height) / 2 + 9 }; };
     const place = (o, r) => { if (!o) return null; const s = view().toScreen(o.x, o.y), z = view().cam.z; return { x: s.x, y: s.y, r: Math.max(24, Math.min(58, r * z)) }; };
-    const home = () => on($('cam-inside')) ?? on($('cam-home')), idle = p.fleets.some((f) => f.ships > 0 && f.state === 'home'), G = gal();
+    const home = () => on($('cam-inside')) ?? on($('cam-home')), idle = fleetsNow(p).some((f) => f.ships > 0 && f.state === 'home'), G = gal();
     if (door.isOpen) return null;   // the rooms' page rings its own core
+    if (lead) return { ...place(lead, 150), icon: 'st-solar', mark: lead.mark };
     const go = scene !== 'power' || p.ore < FIX.array.ore ? on(doc.querySelector('#aring[data-kind="aim"] .main:not(:disabled)')) : null; if (go && !G?.isOpen) return go;   // the spot is tapped: its ring asks what to do there
     if (scene !== 'jump' && G?.isOpen) return on($('cam-galaxy'));
     switch (scene) {
@@ -113,9 +132,10 @@ export function createRepairView({ host = document.body, game, me, view, running
     const at = target(p); ring.hidden = !at; rv.target = at; if (!at) return;
     at.x = Math.max(30, Math.min(win.innerWidth - 30, at.x)); at.y = Math.max(30, Math.min(win.innerHeight - 30, at.y));   // off the screen: at its edge, on that side
     ring.style.transform = `translate(${Math.round(at.x - MARK / 2)}px, ${Math.round(at.y - MARK / 2)}px)`;
-    const c = ring.getContext('2d'), s = still ? 0 : now / 1000, r = Math.min(MARK / 2 - 6, at.r + (still ? 0 : 3 * Math.sin(s * 4))), n = Math.max(14, Math.round(r * 0.62));
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, MARK, MARK); c.fillStyle = BRAND.color['dot-soft'] ?? BRAND.color.dot; c.shadowColor = BRAND.color.dot; c.shadowBlur = 8;
-    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + s * 0.8; c.beginPath(); c.arc(MARK / 2 + Math.cos(a) * r, MARK / 2 + Math.sin(a) * r, 2.3, 0, 7); c.fill(); }
+    const c = ring.getContext('2d'), s = still ? 0 : now / 1000, r = Math.min(MARK / 2 - 6, at.r + (still ? 0 : 3 * Math.sin(s * 4)));
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, MARK, MARK); c.globalAlpha = 1;
+    drawPlaceRing(c, MARK / 2, MARK / 2, r, s, { colour: BRAND.color['dot-soft'] ?? BRAND.color.dot, glow: BRAND.color.dot, mark: at.mark ?? 1 });
+    if (at.icon) { c.globalAlpha = at.mark ?? 1; drawIcon(c, at.icon, MARK / 2, MARK / 2, r * 1.15, s); c.globalAlpha = 1; }   // what goes there
   }
   function drawFace(now) {
     if (now - faceAt < 40) return; faceAt = now;
@@ -126,7 +146,7 @@ export function createRepairView({ host = document.body, game, me, view, running
     target: null,
     wanted: () => seen(REPAIR_KEY) !== '1' && seen('lms.opening') !== '1',
     start() { want = true; skipped = false; },
-    get scene() { return scene; }, get card() { return card; },
+    get scene() { return scene; }, get leading() { return lead && { x: lead.x, y: lead.y }; }, get card() { return card; },
     mend() { return game().mend(me()); },
     skip() { if (leave) { leave(); return; } if (scene === 'done') { done(); show(null); return; } skipped = true; done(); door.close(); game().mendSkip(me()); },
     // what the rooms' page is told: which step, so it shows what is still broken
@@ -149,8 +169,8 @@ export function createRepairView({ host = document.body, game, me, view, running
       if (go.hidden === pay) go.hidden = !pay; if (pay) { const w = t('Repair: {n} ore', { n: step }); if (go.textContent !== w) go.textContent = w; go.disabled = p.ore < step; }
       const w = task(p); if (q('em').textContent !== w) q('em').textContent = w;
       const G = gal(), near = scene === 'jump' && !!G?.isOpen; if (near && !looked && whales() >= 0) G.look(whales(), 16); looked = near;   // the galaxy opens far out: straight to the system meant
-      if (scene === 'power' && p.ore >= FIX.array.ore && !paid) look(p); paid = scene === 'power' && p.ore >= FIX.array.ore;   // enough: the map comes back to your ship, where the array goes
-      glide(now); drawRing(p, now); drawFace(now);
+      if (scene !== 'power' || p.ore < FIX.array.ore) paid = false; else if (!paid && !door.isOpen && !G?.isOpen && !after) { paid = true; if (!game().fix.starter(me())) pointAt(p); }   // enough: the camera shows where the array goes
+      glide(now); leadOn(now); drawRing(p, now); drawFace(now);
     },
   };
   $('repairGo').addEventListener('click', () => { rv.mend(); }); $('repairSkip').addEventListener('click', () => rv.skip());

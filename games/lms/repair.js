@@ -9,6 +9,8 @@
 //   g.mendSkip(pid)   everything works at once, without the gift
 //   fix.jumps(p)      called by g.jump at the last step: she flies again
 //   fix.arrive(p) / fix.gone(p)   you take or leave a seat with the repair under way
+//   fleetsNow(p)      the fleets a player has now: the first one while the ship is broken, else all. g.send moves no other
+//   oreRock(g, p)     the rock to fetch ore from: the nearest one with a straight way to it (the belt's rocks drift into the way)
 //   fix.tick()        the array stands -> raiders; the raiders are gone -> the bridge
 import { NEED } from './levels.js';
 import { sin, cos } from './system.js';
@@ -18,11 +20,18 @@ export const STEP = Object.freeze({ core: 0, hangar: 1, power: 2, raid: 3, bridg
 // my numbers (choice), for Phex to confirm
 export const FIX = Object.freeze({
   cost: Object.freeze({ [STEP.core]: 0, [STEP.hangar]: 30, [STEP.bridge]: 30 }),   // ore
-  array: Object.freeze({ ore: 60 }),             // the first solar array: no ice, that would be a long flight
+  array: Object.freeze({ ore: 30 }),             // the first solar array: one trip of one fleet; no ice, that would be a long flight
   gift: Object.freeze({ ore: 70, ice: 10 }),     // enough for a drill
   raiders: 3, hold: 640, from: 1300,             // they stop this far from your ship, outside its own guns
 });
 export const broken = (p) => p?.fix != null && p.fix < STEP.done;
+// Phex: "why do we have suddenly 5 ships and then again 1. should be 1 all the time"
+export const fleetsNow = (p) => (broken(p) ? p.fleets.slice(0, 1) : p?.fleets ?? []);
+export function oreRock(g, p) {
+  const all = g.deposits.filter((d) => d.kind === 'ore').map((d) => ({ d, far: Math.hypot(d.x - p.x, d.y - p.y) })).sort((a, b) => a.far - b.far || a.d.id - b.d.id);
+  const free = ({ d }) => { for (let s = 0; s < 0.9; s += 0.05) if (g.inRock(p.x + (d.x - p.x) * s, p.y + (d.y - p.y) * s, 60)) return false; return true; };
+  return (all.find((q) => q.far < 2200 && free(q)) ?? all[0])?.d ?? null;
+}
 // what a structure costs you now
 export const priceOf = (p, kind, cost) => (isStarter(p, kind) ? FIX.array : cost);
 export const isStarter = (p, kind) => kind === 'solar' && p?.fix === STEP.power;

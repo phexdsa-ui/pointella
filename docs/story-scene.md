@@ -204,7 +204,7 @@ tablet they stand side by side, on a phone one above the other. In the [studio](
 | Where | What you do |
 | --- | --- |
 | The script | A line for each thing said, in its speaker's colour. Tap the words and write; Enter starts the next line, Backspace in an empty one takes it out |
-| The face of a line | Its ring: **Play here**, **Mood**, **Other one** (who says it), **Earlier**, **Later**, **Take out**. In a battle story a dial of dots sets the second it comes |
+| The face of a line | Its ring: **Play here**, **Mood**, **Point at** (below), **Other one** (who says it), **Earlier**, **Later**, **Take out**. In a battle story a dial of dots sets the second it comes |
 | The mood at its end | The shelf of moods, as faces of dots. Pick one and the line is said in it. A line without its own mood has the one its words give |
 | Scene | Flyby, Boss fight (which monster), Core boss, Battle story (the two fleets' colours). People and words stay |
 | People | Who sits left and right. Tapping a person in the picture does the same |
@@ -222,6 +222,18 @@ tablet they stand side by side, on a phone one above the other. In the [studio](
   A battle story's clock and who is blasted are in it, but cannot be changed on the page yet.
 - `src/story/script.js`: what a scene may hold (`tidyScene`), the check, the file and the text for an AI. The scene is played by
   `games/scene.html?edit=1` in a frame, so it looks as it will. The ships' pictures are drawn from their small copies for the battle map.
+
+### The camera points at a place
+
+Phex, 2026-12-29: "we need a camera move (also in the scene editor) which points the player to a place to build (energy collector i.e.)". **Point at** on a line's ring opens
+a shelf: It stays, A place (a ring alone), or a building. While the line is said the camera flies to the place, a ring of dots turns round it, the building stands in it as a
+plan of dots, and after the line it flies back. A tap in the picture sets the place, **How near** how close it goes. In the studio the same is in the line's values,
+and with Move a tap in the picture sets the place.
+
+- In the file: `show: { x, y, near, what? }` on the line (`tidyShow`, `PLACES` in `src/story/script.js`). An AI may write it too; its rules say when.
+- The move is `src/engine/point-out.js`, timing only: the same in Last Man Standing ([the start](lms/repair-start.md)). Here the camera's picture is cut closer
+  (`setViewOffset`), so the two people keep their places. With less motion asked for by the device it jumps there and back.
+- Choices: ten buildings, their outlines instead of the whole model (10 to 110 KB each), never lower than the people's frames.
 
 Not in it yet: a scene kept in the repo and played by its name, its new lines recorded then; the battle's own clock; more than two people.
 

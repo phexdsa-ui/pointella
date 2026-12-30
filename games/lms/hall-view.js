@@ -17,12 +17,13 @@
 // kept in localStorage (lms.hall). Works go to the frame's slots in order: dragging them is not built yet.
 import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, METALS, LIGHTS, DUSTS, NEBULAS, PRESETS, PRESET_IDS, COST,
   worksMax, trophyMax, locked, cleanRecipe, rollRecipe, costOf, packRecipe, ownsPiece } from './hall.js';
-import { hallModel, pieceModel } from './hall-art.js';
+import { hallModel, pieceModel, stale } from './hall-art.js';
+import { drawHall } from './hall-models.js';
 import { LOOT, RARITY } from './treasure.js';
 import { MONSTERS } from './rules.js';
 import { drawMonster, drawTreasure } from './monsters.js';
 import { BRAND } from '../../ui/brand.js';
-import { drawStruct, ART_PAL } from './struct-art.js';
+import { ART_PAL } from './struct-art.js';
 import { crestCanvas } from './crest.js';
 import { dotIcons, ti } from '../../ui/icons.js';
 import { short, span, t as txt, inLang, lower } from '../../ui/text.js';
@@ -35,7 +36,7 @@ const LEVEL_OF_TIER = [1, 1, 3, 6, 9];
 const css = (k) => `rgb(${(ART_PAL[k] ?? [110, 118, 140]).join(',')})`;
 
 const presets = new Map();
-const presetModel = (id) => presets.get(id) ?? presets.set(id, hallModel({ ...PRESETS[id], trophies: [] }, { tier: 2, members: 6, on: 6 })).get(id);
+const presetModel = (id) => (presets.has(id) && !stale(presets.get(id)) ? presets.get(id) : presets.set(id, hallModel({ ...PRESETS[id], trophies: [] }, { tier: 2, members: 6, on: 6 })).get(id));
 
 export function createHallView({ before, onBuild = () => ({ ok: true }), wing = () => null, onHangar = () => {}, doc = document }) {
   const win = createWindow({ id: 'hall', before, doc, say: '.hl-why', tabs: '.hl-tabs', html: `<div class="hl-view">
@@ -98,7 +99,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     else if (cost != null) b.insertAdjacentHTML('beforeend', `<span class="lab">${ti('ore')}${short(cost)}</span>`);
     if (count != null) b.insertAdjacentHTML('beforeend', `<span class="cnt">${count}</span>`);
     b.addEventListener('click', () => { if (lock) { say(txt('Your Wing needs level {lock}', { lock })); return; } onTap(); });
-    tiles.push({ cv, model: kind === 'preset' ? presetModel(key) : pieceModel(kind, key, recipe), zoom: kind === 'preset' ? 1.2 : kind === 'frame' ? 0.8 : 1.35, live: kind === 'light' });
+    tiles.push({ cv, make: () => (kind === 'preset' ? presetModel(key) : pieceModel(kind, key, recipe)), zoom: kind === 'preset' ? 1.2 : kind === 'frame' ? 0.8 : 1.35, live: kind === 'light' });
     return b;
   }
   function swatch(key, on, title, onTap) {
@@ -127,7 +128,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     if (tab === 'works') {
       const max = worksMax(tier);
       R.works.forEach((w, i) => { const b = doc.createElement('button'); b.className = 'hl-chip'; b.dataset.i = i; b.dataset.key = w; b.title = txt('Take away: {w}', { w: txt(w) }); b.setAttribute('aria-label', b.title);
-        const cv = doc.createElement('canvas'); b.append(cv); tiles.push({ cv, model: pieceModel('work', w, R), zoom: 1.4 });
+        const cv = doc.createElement('canvas'); b.append(cv); tiles.push({ cv, make: () => pieceModel('work', w, R), zoom: 1.4 });
         b.addEventListener('click', () => set({ ...R, works: R.works.filter((_, j) => j !== i) })); placed.append(b); });
       for (let i = R.works.length; i < max; i++) { const s = doc.createElement('span'); s.className = 'hl-chip empty'; placed.append(s); }
       for (const w of WORKS) opts.append(tile('work', w, { lock: locked(w, level), cost: COST.work[w], count: R.works.filter((x) => x === w).length || null, title: txt('Add: {w}', { w: txt(w) }),
@@ -152,7 +153,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     for (const t of trTiles) { const r = t.cv.getBoundingClientRect(), w = Math.max(40, Math.round(r.width || 100)), h = Math.max(30, Math.round(r.height || 64)); t.cv.width = w * 2; t.cv.height = h * 2; const g = t.cv.getContext('2d'); g.scale(2, 2); drawMonster(g, t.kind, w / 2, h / 2, Math.min(w, h) * 0.22, 1.5); drawTreasure(g, w / 2, h / 2, Math.min(w, h) * 0.12, 1.5); }
     for (const t of tiles) { const r = t.cv.getBoundingClientRect(); t.w = Math.max(40, Math.round(r.width || 100)); t.h = Math.max(30, Math.round(r.height || 64)); t.cv.width = t.w * 2; t.cv.height = t.h * 2; drawTile(t, 2.2); }
   }
-  function drawTile(t, time) { const g = t.cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, t.w, t.h); drawStruct(g, t.model, t.w, t.h, time, { yaw: 0.6, pitch: 0.4, zoom: t.zoom, dot: 0.8, team: ART_PAL.mint }); }
+  function drawTile(t, time) { if (!t.model || stale(t.model)) t.model = t.make(); const g = t.cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, t.w, t.h); drawHall(g, t.model, t.w, t.h, time, { yaw: 0.6, pitch: 0.4, zoom: t.zoom, dot: 0.8, team: ART_PAL.mint }); }
 
   function fill() {
     if (!recipe) return;
@@ -217,12 +218,12 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     const r = art.getBoundingClientRect(), W = Math.round(r.width), Hh = Math.round(r.height); if (!W || !Hh) return;
     if (art.width !== W * 2 || art.height !== Hh * 2) { art.width = W * 2; art.height = Hh * 2; }
     const w = wing();
-    if (!model) model = hallModel(recipe, { tier, members: w?.members ?? 8, on: w?.on ?? 6 });
+    if (!model || stale(model)) model = hallModel(recipe, { tier, members: w?.members ?? 8, on: w?.on ?? 6 });
     if (!drag) yaw += 0.004;
     const g = art.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, Hh);
-    drawStruct(g, model, W, Hh, t, { yaw, pitch, zoom: 0.95, dy: 0.02, team: ART_PAL.mint });
+    drawHall(g, model, W, Hh, t, { yaw, pitch, zoom: 0.95, dy: 0.02, team: ART_PAL.mint });
     drawJob(g, W, Hh, t);
-    for (const x of tiles) if (x.live) drawTile(x, t);   // the lights' keys show how they light
+    for (const x of tiles) if (x.live || stale(x.model)) drawTile(x, x.live ? t : 2.2);   // the lights' keys show how they light
   }
   let raf = 0; const loop = (now) => { tick(now / 1000); raf = open ? requestAnimationFrame(loop) : 0; };
 

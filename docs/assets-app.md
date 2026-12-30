@@ -32,7 +32,7 @@ one game installs one app. *Choice made while building.*
   fence, not a lock. What counts is the next point.
 - Every file is named by its SHA-256. The store checks what it downloads or takes over, and each app checks what it gets once more, once
   while it runs. Wrong bytes are never used: the app then downloads its own.
-- It downloads only from our release `res`.
+- It downloads only from our release `res` and the ones that follow it when it is full ([resources.md](resources.md)).
 - The apps hold it by Android's "unstable" kind of connection (`SharedRes`): with the usual kind a game would be closed when Pointella Assets updates.
 
 ## A new app

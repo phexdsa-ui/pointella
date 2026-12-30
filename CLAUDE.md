@@ -25,11 +25,11 @@ The repo's text of a skill is the one that counts; it changes by pull request. T
   `names-test.mjs`, `tools-test.mjs`, `studio-start.mjs`, `pool-compare.mjs` (battle maths).
 - **Look by eye**: `tests/face-shots.mjs` (faces), `hud-shots.mjs` (the game's HUD), `tools/model-kit/look.mjs` (models), `tools/film/film.mjs stills`.
 - **3D models** (`tools/model-kit/`, [docs/model-kit.md](docs/model-kit.md)): `sogni.mjs` (picture, model), `sogni-clips.mjs` (video, music), `finish.mjs` (into
-  the repo's form; its maths `geometry.mjs`), `game.mjs` (light for the map), `match.mjs`, `roll.mjs`, `tip.mjs`, `skin.mjs`, `relic.mjs`, `spheres.mjs` (fixes and
+  the repo's form; its maths `geometry.mjs`), `game.mjs` (light for the map), `hall.mjs` (a Wing hall's pieces), `match.mjs`, `roll.mjs`, `tip.mjs`, `skin.mjs`, `relic.mjs`, `spheres.mjs` (fixes and
   looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people), `eyes.mjs` (clean eyes),
   `dress.mjs`, `outfit.mjs` (coat, hair, layers that swing), `tripo-body.mjs`, `tripo-gold.mjs`, `tripo-hair.mjs`, `tone.mjs`, `slim.mjs` (a Tripo body made ready). By script in Blender: `tools/blender/` ([docs/blender.md](docs/blender.md)).
 - **Characters**: `tools/face-put.mjs`, `tools/character-fits.mjs` (what the Face tool and the Character designer saved), `src/chars/cast/bake.mjs`, `bake-small.mjs`,
-  `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
+  `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/kimodo/to-moves.py` (moves made from words), `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
 - **Voices** (`src/chars/voices/`, [docs/voices.md](docs/voices.md)): `render.mjs` (runs `qwen.py`), `visemes.mjs` (runs `visemes.py`), `fix-mouth.mjs`.
 - **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
   (promo), `tools/battle-film/film.mjs`, `shots.mjs`, `cut.py` (fights), `media/sounds/make.py` (effects), `tools/music/loop.py`, `seam.py`, `media/music/cut.py` (music).
@@ -159,7 +159,7 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - Big files (models, music) are not in the APKs: `android/tools/res-bundles.mjs`
   names them, the app downloads each once by its hash, the site loads them with
   `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
-  the release `res`.
+  the release `res` or the ones after it (`res-2` ...: GitHub allows 1000 files in each).
 - The mini-games' and tools' apps (`android/games`, [docs/game-apps.md](docs/game-apps.md)): a page that loads a new kind of file by a name built at run
   time gets it in `android/tools/game-apps.mjs`; imports, style sheets and fonts are found by themselves.
 - All our apps share their big files through Pointella Assets when it is installed (`android/store`, [docs/assets-app.md](docs/assets-app.md)): a big file

@@ -6,7 +6,7 @@
 <!--
   Clothes that swing (src/chars/swing.js, worn.js; docs/characters.md, "What swings") and the green test (src/chars/green.js, tests/bleed.js):
   Vesper in her long coat on the Characters page: the Long coat key, the coat hangs, swings and comes to rest, no thread gets longer, a slow
-  frame does not throw it; her body hardly comes through it standing, walking, punching and kicking (counted in pixels). The Green test key
+  frame does not throw it; her body hardly comes through it standing, walking, punching and kicking (counted in pixels). Her ponytail stays behind her and out of her head. The Green test key
   there and in the Character designer: flat colours, every move after the other, a tap on a move stays, off gives every material back.
   How smooth it runs is for a phone.
 -->
@@ -30,7 +30,7 @@ const R = () => W().__rigged, D = () => W().__designer;
 // (other: also the edges, blended where two colours meet)
 // what is on the picture: how many of a few hundred points are green, violet, something else that is not the ground
 const colours = (stage) => { stage.draw(); const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(stage.three.domElement, 0, 0, 90, 160);
-  const p = x.getImageData(0, 0, 90, 160).data, n = { green: 0, violet: 0, inside: 0, other: 0 }; for (let i = 0; i < p.length; i += 4) { const [r, g, b, a] = p.subarray(i, i + 4); if (a < 128 || r + g + b < 60) continue; const is = (x, y, z) => Math.abs(r - x) + Math.abs(g - y) + Math.abs(b - z) < 30; n[is(40, 255, 90) ? 'green' : is(150, 90, 235) ? 'violet' : is(45, 40, 110) ? 'inside' : 'other']++; } return n; };
+  const p = x.getImageData(0, 0, 90, 160).data, n = { green: 0, violet: 0, inside: 0, hair: 0, other: 0 }; for (let i = 0; i < p.length; i += 4) { const [r, g, b, a] = p.subarray(i, i + 4); if (a < 128 || r + g + b < 60) continue; const is = (x, y, z) => Math.abs(r - x) + Math.abs(g - y) + Math.abs(b - z) < 30; n[is(40, 255, 90) ? 'green' : is(150, 90, 235) ? 'violet' : is(45, 40, 110) ? 'inside' : is(255, 154, 31) ? 'hair' : 'other']++; } return n; };
 
 try {
   section('threads by themselves');
@@ -109,10 +109,19 @@ try {
     R().gunHeld = null; await pic(); const n0 = R().gunAt; check('and by itself it goes on', n0 > 0 && await until(() => g.now.hold, 20000));
     await tap(one('[data-move="walk"]')); await wait(200); check('another move puts it away', !R().gun && !g.gun.visible && !g.holster.visible && !$('gun').classList.contains('on')); }
 
+  section('her ponytail (Phex: "her ponytail jumps in the front at many moves and passes through her head or shoulders")');
+  { const tail = w.swing.at.filter((x) => x.p.name === 'ponytail'), sk = w.meshes.find((m) => m.name === 'ponytail').skeleton, last = tail.length - 1, HEAD = [new THREE.Vector3(0, 0.8, 0.02), new THREE.Vector3(0, 0.4, 0.12)], q = new THREE.Vector3(), n = new THREE.Vector3(), line = new THREE.Line3(...HEAD);
+    const still = (name, p) => { const i = sk.bones.findIndex((b) => b.name === name); const rest = sk.boneInverses[i].clone().invert(), big = sk.bones[i].matrixWorld.getMaxScaleOnAxis() / rest.getMaxScaleOnAxis(); return q.copy(p).applyMatrix4(rest.clone().multiply(sk.bones[i].matrixWorld.clone().invert())).sub(n.setFromMatrixPosition(rest)).multiplyScalar(big); }; // how far the point is from that bone, turned as if she stood still
+    for (const m of ['joy', 'uppercut', 'salute', 'kick', 'runBack']) { const key = one(`[data-move="${m}"]`); if (!key.getClientRects().length) await tap($('extras')); await tap(key); await until(() => R().move === m, 20000); const n0 = R().frames; await until(() => R().frames > n0 + 10, 20000); let front = -9, skull = 9; // after the turn into the move: half round within a few slow pictures, hair and chest are read at different moments
+      for (let i = 0; i < 14; i++) { await wait(110); for (const x of tail) { if (x.i < 2) continue; const k = x.i / last; front = Math.max(front, k < 0.45 ? still('Head', x.now).z : k > 0.65 ? still('Spine02', x.now).z : -9); still('Head', x.now); skull = Math.min(skull, q.distanceTo(line.closestPointToPoint(q, true, n))); } }
+      check(`${m}: it stays behind her and out of her head`, front < 0.15 && skull > 0.42, `${front.toFixed(2)} ahead of her middle (below 0.15), ${skull.toFixed(2)} from the middle of her head (above 0.42)`); }
+    if (!one('[data-move="idle"]').getClientRects().length) await tap($('extras')); }
+
   section('the Green test key');
   await tap(one('[data-move="idle"]')); await wait(200); const was = w.meshes[0].material;
   const plain = colours(S); await tap($('green')); await wait(400); const flat = colours(S);
   check('her body is flat green, the coat flat violet, and nothing else is drawn', plain.green < 5 && flat.green > 200 && flat.violet > 200 && flat.other < (flat.green + flat.violet) * 0.2, JSON.stringify(flat));
+  { const S2 = R().stage, at = S2.cam.position.clone(), turn = S2.cam.quaternion.clone(); S2.cam.position.set(0, at.y, -Math.hypot(at.x, at.z)); S2.cam.lookAt(0, at.y, 0); S2.cam.updateMatrixWorld(); const from = colours(S2); S2.cam.position.copy(at); S2.cam.quaternion.copy(turn); check('from behind her hair is flat orange, unlike coat and body (Phex: "maybe hairs should have another distinguishable color")', from.hair > 40 && from.violet > 200, JSON.stringify(from)); }
   check('the move that plays is named', !$('name').hidden && $('name').textContent === 'Idle', $('name').textContent);
   check('by itself it goes on to the next move', await until(() => R().move !== 'idle', 6000), R().move);
   await tap(one('[data-move="walk"]')); await wait(3200); check('a tap on a move stays with that one', R().move === 'walk' && $('name').textContent === 'Walk' && R().green);

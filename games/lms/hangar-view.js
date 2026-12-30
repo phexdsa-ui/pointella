@@ -16,7 +16,7 @@ import { FLEETS, TEAM_FLEETS } from './fleets.js';
 import { drawMothership, drawFlagship } from './looks.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow, DECO_RGB } from './deco.js';
 import { pieceModel } from './hall-art.js';
-import { drawStruct } from './struct-art.js';
+import { drawHall, hallArt } from './hall-models.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, ti } from '../../ui/icons.js';
 import { createCommanderView } from './commander-view.js';
@@ -97,11 +97,13 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     if (L.slot === 'mothership') { drawMothership(g, x, y, 14, t, tc, { fleet: ships?.get() }); drawMsDeco(g, x, y, 14, t, { [L.part]: L.col }); }
     else if (L.slot === 'flagship') { drawFlagship(g, x, y + 6, 6, tc, -Math.PI / 2, 'guard', t, { fleet: ships?.get() }); drawCrown(g, x, y + 6, 6, -Math.PI / 2, t, L.col); }
     else if (L.slot === 'fleet') { for (let i = 0; i < 3; i++) { const sx = x - 18 + i * 18, sy = y + (i % 2) * 8; if (L.part === 'glow') drawGlow(g, sx, sy, 6, 0, L.col); else drawTrail(g, sx, sy, 6, 0, t, L.col, i); g.fillStyle = tc; g.beginPath(); g.arc(sx, sy, 2.6, 0, Math.PI * 2); g.fill(); } }
-    else { const m = pieceModel(L.part === 'heart' ? 'heart' : 'dust', L.id.replace(/^(heart|dust)-/, ''), { a: L.col, b: 'ink' }); drawStruct(g, m, w, h, t, { yaw: 0.6, pitch: 0.4, zoom: 1.2, dot: 0.8 }); }
+    else { const m = pieceModel(L.part === 'heart' ? 'heart' : 'dust', L.id.replace(/^(heart|dust)-/, ''), { a: L.col, b: 'ink' }); drawHall(g, m, w, h, t, { yaw: 0.6, pitch: 0.4, zoom: 1.2, dot: 0.8 }); }
   }
   // what you wear, large
+  let seen = hallArt.version;
   function tick(t) {
     if (!open || tab === 'commander') return;
+    if (seen !== hallArt.version) { seen = hallArt.version; fill(); }   // a heart's model has arrived: its tile again
     const art = $('.hg-art'), r = art.getBoundingClientRect(), W = Math.round(r.width), Hh = Math.round(r.height); if (!W || !Hh) return;
     if (art.width !== W * 2) { art.width = W * 2; art.height = Hh * 2; }
     const g = art.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, Hh);

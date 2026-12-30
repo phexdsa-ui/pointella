@@ -383,6 +383,10 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
   47 177 pixels before, about 7 000 after (with the slimmer coat). Left: hip hop, a few kicks and falls.
   How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
+- **Her ponytail stays behind her** (Phex: "her ponytail jumps in the front at many moves and passes through her head or shoulders"). Only her neck and back
+  stopped it. Now `ROUND_HEAD` in `worn.js` has round bars for skull, collar and shoulders, and `behind` in `swing.js` is two walls that turn with her head and
+  her chest: hair never gets before them. Wind from behind is cut for it, it bends less sharply, and when she is turned round between two pictures it hangs anew
+  (it wound itself round her head in the run backwards). Over 97 moves it hung before her in about 40 % of the pictures, now in about 3 %.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
 **Clothes in layers: Ivan's skirt and cape** (key **Skirt and cape**, `?who=warrior&coat=1`; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
@@ -410,7 +414,7 @@ What went wrong, and what mends it:
 #### The green test
 
 Phex: "model rendered without any lightning or shadows in one bright color. run with the clothes through the test animations". The body in flat green, what is
-worn in flat violet, its inside dark blue: green inside the violet is the body coming through, or a hole. The key **Green test** is on the Characters page and in
+worn in flat violet, its inside dark blue, loose hair in flat orange (Phex: "maybe hairs should have another distinguishable color"): green inside the violet is the body coming through, or a hole. The key **Green test** is on the Characters page and in
 the [Character designer](designer.md) under Check; it plays every move, one after the other, and a tap on a move (in the designer: Play) stays there.
 `src/chars/green.js` draws it; `tests/bleed.js` counts the pixels, and `tests/test-green.html` fails when they get many.
 
@@ -479,6 +483,25 @@ our MIT licence ([NOTICE.md](../NOTICE.md)).
 - Choices made while building, for Phex to confirm: the tabs, the names, and leaving out the 21 gun
   moves, because nobody holds a gun yet, a second calm idle, and one that walks far out of the picture.
 - Tests: `tests/test-moves-more.html`.
+
+### Moves made from words
+
+Starting, turning, running and stopping in one go: the free recordings never stand still, so these are made from words with NVIDIA's
+Kimodo (Phex: "would Kamo help us for even better movements?", and yes on the card to building it). "Walk a path" is the first, in the
+Walk tab of Moves (`?move=path`), for every character that is not `stiff`: stand, walk, a curve to the left, run, stop. The next round goes on
+where the last one ended, facing the way it faced (`turn` in `made.js`), on the spot, while dots on the ground go by (`src/chars/ground.js`; a choice).
+
+| File | What |
+| --- | --- |
+| `src/chars/moves/made.js`, `made.bin` | the list and the poses (made, never edited), in the form of `more.bin`; loaded with it |
+| `tools/kimodo/to-moves.py` | turns Kimodo's output into both; the command is at its top |
+
+How one is made: build github.com/localai-org/kimodo.cpp (Release, without Vulkan; no graphics card needed), its models from LocalAI-io on
+huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both stay out of the repo), then `kmd-generate <motion> <text>
+--sequence 10 30 <seed> <out> <pictures> <words.txt> ...`, 30 pictures a second. Eleven seconds take about seven minutes on four cores. Learnt:
+with 12 steps instead of 30 the body floats off the ground; each seed walks differently, so make a few and look at them on a character; it
+goes faster than the words say. In a run it throws the head back (29 degrees up) and looks past the way it goes (Phex: "i am actually more worried
+about where she looks"): `ahead()` in `to-moves.py` turns head and neck level and along the way, in a curve with the body.
 
 ### A staged fight
 

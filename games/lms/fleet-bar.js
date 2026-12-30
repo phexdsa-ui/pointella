@@ -1,5 +1,6 @@
 // The fleet sidebar and a fleet's ring: tap a disc to look at a fleet, hold or swipe for a group, the ring gives its orders.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { fleetsNow } from './repair.js';
 import { TYPES, TYPE_IDS, RULES, FLAGS } from './rules.js';
 import { dotIcon } from '../../ui/icons.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO } from './ring.js';
@@ -162,17 +163,17 @@ export function createFleetBar(ui) {
   }
   // every fleet with ships is in the group
   function allSelected() {
-    const mine = ui.g.P(ui.ME).fleets;
+    const mine = fleetsNow(ui.g.P(ui.ME));
     return mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => ui.view.selected.has(f.id));
   }
   // Phex: "all fleets should be preselected": a new game starts with every fleet in the group
   function selectAll() {
     ui.view.selected.clear();
-    for (const f of ui.g.P(ui.ME).fleets) if (f.ships > 0) ui.view.selected.add(f.id);
+    for (const f of fleetsNow(ui.g.P(ui.ME))) if (f.ships > 0) ui.view.selected.add(f.id);
     updateSide();
   }
   $('all').addEventListener('click', () => {
-    const can = ui.g.P(ui.ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
+    const can = fleetsNow(ui.g.P(ui.ME)).filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
     const allOn = can.length && can.every((f) => ui.view.selected.has(f.id));
     ui.view.selected.clear();
     if (!allOn) for (const f of can) ui.view.selected.add(f.id);

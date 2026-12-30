@@ -25,7 +25,8 @@ import { structModel, drawStruct } from './struct-art.js';
 import { riftModel } from './rift-art.js';
 import { dome, drawRiftAnchor, drawRiftHq } from './rift-view.js';
 import { AERIE_DIR, AERIE_MODEL } from './aerie-art.js';
-import { hallModel } from './hall-art.js';
+import { hallModel, stale } from './hall-art.js';
+import { drawHall } from './hall-models.js';
 import { PRESETS } from './hall.js';
 import { drawIcon } from '../../ui/icons.js';
 import { BRAND } from '../../ui/brand.js';
@@ -187,7 +188,7 @@ const chill = [
   chapter('wings', txt('Wings'), 'wing', [
     { id: 'wing', name: txt('Fly in a Wing'), draw: discs(['wing', 'chat', 'hall']), about: txt('A Wing is your clan: up to 30 people of one colour, with a name, a tag, a crest and a chat of its own.'),
       steps: [['me', txt('Tap :wing: at the bottom to found one or join one.')], ['count', txt('Finding systems, building, prizes and beaten guards raise its level.')]] },
-    { id: 'hall', name: txt('The hall'), draw: (() => { let m = null; return (g, w, h, t) => drawStruct(g, (m ??= hallModel({ ...Object.values(PRESETS)[0], trophies: [] }, { tier: 2, members: 6, on: 6 })), w, h, t, { team: [111, 226, 184], zoom: 1.1 }); })(), about: txt('Your Wing\'s own system, built from the Wing bank the way you want it. A show of what you did together, never strength.'),
+    { id: 'hall', name: txt('The hall'), draw: (() => { let m = null; return (g, w, h, t) => drawHall(g, (m = m && !stale(m) ? m : hallModel({ ...Object.values(PRESETS)[0], trophies: [] }, { tier: 2, members: 6, on: 6 })), w, h, t, { team: [111, 226, 184], zoom: 1.1 }); })(), about: txt('Your Wing\'s own system, built from the Wing bank the way you want it. A show of what you did together, never strength.'),
       steps: [['ore', txt('Give ore to the Wing bank on the Wing page.')], ['outfit', txt('Founder and stewards shape it: heart, orbits, works, light.')], ['treasure', txt('It is where treasures are opened.')]] },
   ]),
   chapter('mercs', txt('Aerie and mercs'), 'merc', [
