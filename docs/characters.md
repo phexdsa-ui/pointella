@@ -389,7 +389,7 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   (it wound itself round her head in the run backwards). Over 97 moves it hung before her in about 40 % of the pictures, now in about 3 %.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
-**Clothes in layers: Ivan's skirt and cape** (key **Skirt and cape**, `?who=warrior&coat=1`; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
+**Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; the game, the fights, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
 Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
 
 - **`tools/model-kit/outfit.mjs`** puts on a skirt, a cape made of a sleeveless coat, and long hair. Each hangs on its own net of points.
