@@ -43,7 +43,7 @@ import warriorCoat from './models/warrior/coat/face.js';
 
 // what Ivan's clothes and hair can't go through (worn.js BODY is Vesper's): measured on his skeleton, armour and all
 const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.52, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.56, r2: 0.44, for: 'coat' }]),
-  { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.42, r2: 0.4, for: 'cape' }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.42, r2: 0.3, for: 'cape' }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
+  { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.58, r2: 0.48, for: 'cape', way: [0, 0, -1] }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.5, r2: 0.36, for: 'cape', way: [0, 0, -1] }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
   { from: 'Spine02', to: 'NeckTwist01', r: 0.6, r2: 0.36, for: 'hair' }, { from: 'NeckTwist01', to: 'Head', r: 0.34, r2: 0.4, for: 'hair' }];
 
 export const RIGGED = {

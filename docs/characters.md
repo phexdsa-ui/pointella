@@ -398,6 +398,10 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
 - **`over`** in `swing.js`: a part worn over another one names it, and each of its points stays on the outer side of the other's nearest point, `gap` off it.
   The cape stays outside the skirt that way, waistband too. It gets a stop as well (hip and thighs, thicker than the skirt).
 - **`bars`** of a look in `rigged.js`: the round bars of that body. Ivan's hair stood on end with Vesper's, whose head is another size.
+- **His arms push the cape** (Phex: "his arm goes through the cape. cant we add one of those buffers that makes it move?"). The cape was made with armholes, and
+  bars that push to the nearest side sent the cloth the wrong way once an elbow was through. Now a bar can say on which side of it the cloth belongs (`way` in `rigged.js`: behind the arm), also
+  where the arm has already gone through. The first lines from both edges are no longer fast at the armhole (`loose` in `HANGS`, `worn.js`): they are drawn to a place behind the arm (a choice), so no strip of cloth
+  lies across it. `tests/test-outfit.html` looks from the arms to the back while he walks.
 - `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
 - Checks: `tests/test-outfit.html`.
 
