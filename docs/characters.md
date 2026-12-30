@@ -356,6 +356,8 @@ Phex: "absolute smooth and realistic movements" (2026-12-29; the first step of t
 - **A foot that stands stays on its spot** until it is lifted, the knee follows (`flow.js`). A move shown on the spot carries `gone`, how far
   it would have walked, so the foot stands on that moving ground. Jog, the hurt walk and a few others still slide: their recorded way does not
   fit the speed of their feet.
+- **The body's height never hops.** She stands on her lower foot, so her height comes from it, and with heels it jumped when one foot left and the
+  other landed (Phex: "her whole body gets appruptly displaced"). `level` in `flow.js` lets it go over like a spring, for every character; a foot near the ground stays there.
 - **Wrists and upper arms** turn along their length with two more bones each (`src/chars/twist.js`; `twist: true` in `rigged.js`), so a glove
   keeps its thickness. Only Vesper has it: hard arm guards like Nova's would wind up like cloth.
 
@@ -442,7 +444,7 @@ and the gun still aims straight ahead. `src/chars/gun/gunplay.js` leads the righ
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
 turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code, as in Phex's picture ("seriously there it should be"): the pouch hangs upright on the outside of her right thigh, a little ahead, the grip on top and to the back; a slim strap with two small buckles holds it on the belt, another with a buckle goes round her thigh. Both straps are skinned to her hip and thigh bone (`makeHolster`), so they bend with her. Where it hangs is `HIP`; places in `KEYS` that belong to her body and not to the holster go through `free`. It moves with
 the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
-`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with light seams, the revolver a little smaller (1.6 instead of 1.9, so it fits her hand and the pouch), three turns. The shot has no sound. Open: walking with the holster.
+`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. In every other move she wears it (`step(null)`; Phex agreed to the plan): the pouch goes with her thigh, a run blows the coat back behind it and it falls closed again when she stops; when she walks off in the middle of the show, the gun goes back into the holster within 0.3 s. The green test and Play all put it away. The key **Walk up** (`?coat=1&walkup=1`) is one scene: she comes up along the path (`walkUp` in `load-more.js`, the path without the standing at both ends, begun so that it ends facing you), stops, and the show begins (a choice made while building). Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with light seams, the revolver a little smaller (1.6 instead of 1.9, so it fits her hand and the pouch), three turns. The shot has no sound. Open: walking with the holster.
 
 #### The arms' space
 
@@ -503,6 +505,8 @@ huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both sta
 with 12 steps instead of 30 the body floats off the ground; each seed walks differently, so make a few and look at them on a character; it
 goes faster than the words say. In a run it throws the head back (29 degrees up) and looks past the way it goes (Phex: "i am actually more worried
 about where she looks"): `ahead()` in `to-moves.py` turns head and neck level and along the way, in a curve with the body.
+It also runs with the hips 20 to 28 degrees beside its way: `straight()` turns the whole body into it over the footprints it had, a standing foot keeps one spot and
+one direction, and she sits up to 3.5 cm lower where a leg would be too short.
 
 ### A staged fight
 

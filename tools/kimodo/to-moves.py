@@ -36,12 +36,41 @@ def ahead(Q,r):
     pitch=lambda d: np.arctan2(d[:,1],np.hypot(d[:,0],d[:,2])); hp=pitch(d); want=KEEP*(hp-smooth(hp,0.5))-np.radians(DOWN)*np.clip(speed/3,0,1)
     Q[:,4]=mul(spin(up,dy/2),Q[:,4]); Q[:,5]=mul(spin(up,dy),Q[:,5]); d=z(Q[:,5]); side=np.cross(up,d); side/=np.linalg.norm(side,axis=-1,keepdims=True)
     Q[:,5]=mul(spin(side,hp-want),Q[:,5])
+# Straight ahead: Kimodo runs with the body 20 to 28 degrees beside the way it goes. The whole body turns back into it, over the footprints it
+# had: a foot that stands (its toe low and slow) keeps one spot and one direction from landing to lifting, and the legs bend to reach them.
+# Turned hips are further from some footprints: there she runs up to LOWER metres lower, and a leg eases into its full length (from BENT of it on).
+BENT,EASE,LOWER=0.965,0.03,0.035
+def straight(W,P,r):
+    n=len(r); up=np.broadcast_to([0,1.,0],(n,3)); near=lambda a: np.arctan2(np.sin(a),np.cos(a)); at=lambda v,q: rot(q,np.broadcast_to(v,(n,3)))
+    v=np.stack([np.gradient(smooth(r[:,0],0.5)),np.gradient(smooth(r[:,2],0.5))],-1)*30; speed=np.hypot(*v.T); z=at([0,0,1.],W[:,0]); body=smooth(np.unwrap(np.arctan2(z[:,0],z[:,2])),0.5)
+    c=smooth(smooth(np.clip((speed-0.4)/0.8,0,1),0.4)*near(body-np.arctan2(v[:,0],v[:,1])),0.4); old=P.copy(); W[:]=mul(np.repeat(spin(up,-c)[:,None],J,1),W)
+    for j in range(1,J): P[:,j]=P[:,par[j]]+rot(W[:,par[j]],np.broadcast_to(off[j],(n,3)))
+    plan=[]
+    for s in('Left','Right'):
+        hip,knee,foot,toe=[N[s+x] for x in('Leg','Shin','Foot','ToeBase')]; T=old[:,toe]; fast=np.hypot(np.gradient(T[:,0]),np.gradient(T[:,2]))*30; down=(fast<1)&(T[:,1]<np.percentile(T[:,1],3)+0.04)
+        edge=np.flatnonzero(np.diff(np.r_[0,down.astype(int),0])); move=np.full((n,3),np.nan)
+        for a,b in zip(edge[::2],edge[1::2]):
+            if b-a<3: continue
+            move[a:b,0]=np.median(T[a:b,0])-T[a:b,0] if b-a<30 else 0; move[a:b,1]=np.median(T[a:b,2])-T[a:b,2] if b-a<30 else 0; move[a:b,2]=c[a:b].mean()-c[a:b] # longer: standing about, still enough as it is
+        ok=np.flatnonzero(~np.isnan(move[:,0])); move=np.stack([smooth(np.interp(np.arange(n),ok,move[ok,k]),0.07) for k in range(3)],-1)
+        turn=spin(up,-move[:,2]); W[:,foot]=mul(turn,W[:,foot]); W[:,toe]=mul(turn,W[:,toe]); l1,l2=np.linalg.norm(off[knee]),np.linalg.norm(off[foot])
+        ankle=T+np.stack([move[:,0],np.zeros(n),move[:,1]],-1)-at(off[toe],W[:,foot]); d=ankle-P[:,hip]; flat=np.hypot(d[:,0],d[:,2]); most=(l1+l2)*BENT
+        plan.append((hip,knee,foot,toe,l1,l2,ankle)); need=np.maximum(0,-d[:,1]-np.sqrt(np.maximum(0,most**2-flat**2))); low=need if s=='Left' else np.maximum(low,need)
+    k=4; low=np.minimum(LOWER,np.max([np.roll(np.pad(low,k,'edge'),i)[k:-k] for i in range(-k,k+1)],0)); low=smooth(low,0.25); P[:,:,1]-=low[:,None]; r[:,1]-=low
+    for hip,knee,foot,toe,l1,l2,ankle in plan:
+        A=P[:,hip]; d=ankle-A; far=np.linalg.norm(d,axis=-1); d/=far[:,None]; m=l1+l2; L=np.where(far<m*BENT,far,m*(BENT+EASE*(1-np.exp(-np.maximum(0,far/m-BENT)/EASE))))
+        bow=P[:,knee]-A; bow-=(bow*d).sum(-1)[:,None]*d; bow/=np.linalg.norm(bow,axis=-1)[:,None]
+        x=(l1*l1+L*L-l2*l2)/(2*L); K=A+d*x[:,None]+bow*np.sqrt(np.maximum(0,l1*l1-x*x))[:,None]; B=A+d*L[:,None]
+        for j,a,b,was in((hip,A,K,P[:,knee]-P[:,hip]),(knee,K,B,P[:,foot]-P[:,knee])):
+            W[:,j]=mul(np.stack([between(u/np.linalg.norm(u),w/np.linalg.norm(w)) for u,w in zip(was,b-a)]),W[:,j])
+        P[:,knee]=K; P[:,foot]=B; P[:,toe]=B+at(off[toe],W[:,foot])
 def bake(src):
     r=np.fromfile(src+'/root_positions.f32','<f4').reshape(-1,3).astype(float); q=np.fromfile(src+'/local_rotations_xyzw.f32','<f4').reshape(len(r),J,4).astype(float)
     W=np.zeros_like(q); P=np.zeros((len(r),J,3))
     for j in range(J):
         if par[j]<0: W[:,j]=q[:,j]; P[:,j]=r; continue
         W[:,j]=mul(W[:,par[j]],q[:,j]); P[:,j]=P[:,par[j]]+rot(W[:,par[j]],np.broadcast_to(off[j],(len(r),3)))
+    straight(W,P,r)
     Q=np.stack([mul(W[:,N[n]],np.broadcast_to(lead(n),(len(r),4))) for n in M],1)
     ahead(Q,r)
     for i in range(1,len(Q)): s=(Q[i]*Q[i-1]).sum(-1)<0; Q[i][s]*=-1
