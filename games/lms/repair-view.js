@@ -86,22 +86,22 @@ export function createRepairView({ host = document.body, game, me, view, running
   function pointAt(p) {
     const c = view().cam, was = { ...c }; look(p); if (!go) return; const to = go.to; go = null;
     Object.assign(c, to); spot = null; spotAt = 0; const s = arraySpot(p); Object.assign(c, was); if (!s) { look(p); return; }
-    const z = Math.min(to.z * 2.2, 1.6), off = (p.y - to.y) * to.z;   // off: the middle of the free part of the screen, in px
+    const z = Math.min(to.z * 2.2, 1.6), off = (p.y - to.y) * to.z; look(s); Object.assign(to, go.to); go = null;   // off: the middle of the free part of the screen, in px; then back to where ship and spot are both seen
     lead = { x: s.x, y: s.y, t: 0, from: was, there: { x: s.x, y: s.y - off / z, z }, to };
   }
   function leadOn(now) {
     if (!lead) return; const c = view().cam, l = lead; if (l.last && (Math.abs(c.x - l.last.x) > 0.5 || Math.abs(c.y - l.last.y) > 0.5)) { lead = null; return; }   // the player took the map in hand
     l.t += Math.min(0.1, (now - (l.at ?? now)) / 1000); l.at = now; const m = pointOut(l.t, still ? { go: 0, back: 0 } : {}), turned = l.turned ||= l.t > 0 && m.k >= 1, a = turned ? l.to : l.from, b = l.there;
-    c.x = a.x + (b.x - a.x) * m.k; c.y = a.y + (b.y - a.y) * m.k; c.z = Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * m.k); l.last = { x: c.x, y: c.y }; l.mark = m.mark; if (m.over) { lead = null; spotAt = 0; }
+    c.x = a.x + (b.x - a.x) * m.k; c.y = a.y + (b.y - a.y) * m.k; c.z = Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * m.k); l.last = { x: c.x, y: c.y }; l.mark = m.mark; if (m.over) { lead = null; spot = { x: l.x, y: l.y, shown: true }; }
   }
   const raiders = () => game().pirates.filter((x) => x.for === me());
-  // a free spot for the first array beside your ship, and on the screen
+  // a free spot for the first array beside your ship: one on the screen if there is one, else the nearest (the camera then shows it)
   function arraySpot(p) {
     if (lead) return lead;
     const now = performance.now(); if (spot && now - spotAt < 700) return spot; spotAt = now;
-    const { W, H } = view().size, low = H > W ? card.getBoundingClientRect().top : H - 60, ok = (x, y) => { const s = view().toScreen(x, y); return s.x > 90 && s.x < W - 130 && s.y > (H > W ? 210 : 90) && s.y < low - 30 && !game().bld.spot(me(), 'solar', x, y).why; };
-    if (spot && ok(spot.x, spot.y)) return spot; spot = null;
-    for (const r of [290, 340, 420, 520, 640]) for (let k = 0; k < 16 && !spot; k++) { const a = -Math.PI / 2 + k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (ok(x, y)) spot = { x, y }; }
+    const { W, H } = view().size, low = H > W ? card.getBoundingClientRect().top : H - 60, free = (x, y) => !game().bld.spot(me(), 'solar', x, y).why, ok = (x, y) => { const s = view().toScreen(x, y); return s.x > 90 && s.x < W - 130 && s.y > (H > W ? 210 : 90) && s.y < low - 30 && free(x, y); };
+    if (spot && (spot.shown ? free : ok)(spot.x, spot.y)) return spot; spot = null;   // the one the camera showed stays the one
+    for (const good of [ok, free]) for (const r of [290, 340, 420, 520, 640, 800]) for (let k = 0; k < 16 && !spot; k++) { const a = -Math.PI / 2 + k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (good(x, y)) spot = { x, y }; }
     return spot;
   }
   let rock = null, rockAt = -1e9;   // looked for once a second: the ring must not jump while you aim
