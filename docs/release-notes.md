@@ -5,6 +5,53 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
+## 2026-12-30, PR 692
+
+Since the release of 29 December in the afternoon (PR 652). New rules (44): running matches end, and everybody **reloads
+the page once** or takes the app's update.
+
+**Last Man Standing**
+
+- **Your star system in 3D.** The key 3D beside the small map opens the running system to look at: worlds, belts, fleets, fights,
+  monsters and whales, where they are right now. Tap one to follow it. Orders are still given on the map (PR 690).
+- **The galaxy map in Neon or Realistic**, a switch in your window under Settings. The key Grid has a new step that shows the
+  galaxy in 3D (PRs 690, 691).
+- **A sky behind every star system**: ten kinds, from nebulas to far galaxies, coloured by the star (PR 686).
+- **A new start for new players.** After the film your mothership is a wreck, and the crew helps you repair it in eight steps.
+  Skip opens everything at once. "Play the start again" under How to play shows it to anybody (PRs 653, 661, 671, 674).
+- **Seven languages**: English, German, French, Polish, Russian, Korean and Vietnamese. The game takes your phone's language if it has it;
+  the round key on the start screen or Settings picks another. Voices stay English (PR 655).
+- **Flags on the map**: your own, an event with its start time, places to teleport to, the primary target, and Defend. A double
+  tap does what the flag is for. There is a limit for each player (PRs 659, 681, 682).
+- **Rallies.** A rally leader plants the flag, you join, everyone gets a place in the formation, and the attack starts together. Testers have the
+  leader's badge for now (PRs 659, 681).
+- **Together**: your fleets fly in formation, as fast as the slowest one (PR 659).
+- **The Aerie Guard** patrols your faction's home side in white and gold. When a lair's monster goes for your miners, the
+  nearest patrol comes to help (PR 688).
+- **Nobody is without a Wing**: whoever has none is a Fledgling, with a chat of their own. A Wing's tag has 3 or 4 letters now, with the
+  faction's letter in front (PR 688).
+- **The Overview has tabs**: Fleets, War, Flags, Building and Mercs, with icons instead of sentences. War shows the battles of your Wing, of
+  your team, and the fights with monsters. Flags are sorted by Wing, and one partner Wing can be pinned on top (PRs 683, 684).
+- **The flagship flies in the middle** of Darts and Lances too (PR 689).
+- **Wing halls in solid 3D**: hearts, works and trophies in your Wing's colours (PR 670).
+- **New models** for the Aerie, the rift anchors, the headquarters and ten buildings, and for the Terran, Dice, Regal and Gravity ships (PR 650).
+- **Your time and UTC** stand under your picture. A battle's time left races down in hundredths (PR 656).
+- **Your picture** shows in the game's frame again, and you pick which part of it shows (PR 678).
+- **If the app stopped, it says so** at the next start and offers the phone's own record of it to share. View, which froze
+  the app once, starts more gently. We don't know yet whether that cures it (PR 680).
+- In the films the voices stay with the mouths after a tap for sound or a pause (PR 662).
+- In Brawl, also from the Aerie, Ivan fights in his skirt and cape, and they swing (PRs 679, 685, 687).
+
+**On the site** (it follows `main`, no release needed)
+
+- **The Pointella studio**: all eight tools in one place, with the same nine keys for each. On a PC it has Claude's console beside
+  the preview (PRs 654, 657, 665).
+- **Characters**: smooth moves and better light. Vesper has a long coat, a ponytail and a holster, walks up and draws; Ivan has his skirt and
+  cape; "Walk a path" starts, turns, runs and stops (PRs 647, 658, 663, 666 to 668, 672, 676, 687).
+- The Character designer shows what keeps cloth off a body, to see and to change (PR 687).
+- The Dice colossus, the Walker and the pirate nest on the Buildings page, waiting for their fights (PR 677).
+- The System designer shapes skies (PR 686).
+
 ## 2026-12-29, PR 648
 
 Since the release of 28 December, late in the evening (PR 618). New rules (39): running matches end, and everybody **reloads
