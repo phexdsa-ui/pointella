@@ -68,6 +68,20 @@ Phex (2026-12-30): "flags need to be available in the overview in categories who
 A flag that ends or is taken down makes room at once. At the limit the ring says so when you pick the kind, before anything is dragged. Of My flags
 the phone keeps 30, and the 31st is refused: before, the oldest went without a word.
 
+## Many players
+
+Phex (2026-12-30): "how would flags look like if there are many players". Tried with 30 in a team, 20 of them (100 fleets) in one rally, and all 18
+flags a team can have. Everything here is a **choice**:
+
+- **Flags of one kind that stand close** (`NEAR`, 58 px between their feet) are one flag with their number at its corner; Teleport here also says
+  how many are free. A tap goes near enough to see each; when they stand on one spot it takes one of them. The flag in hand is always itself.
+- **Words only where there is room** (`roomFor`): the more pressing flag speaks first (Rally, Primary target, Defend, Event, Teleport here, My
+  flag). One without room for all keeps its time, a rally its players and fleets, else only the cloth.
+- **A rally of more than ten fleets from afar** (`CROWD` in `rally-view.js`): only your own keep their lilac rings, and one large ring goes round
+  all that are in their place.
+- **In the Overview** a group's teleport places are one row, "9 teleport places, 3 free", with the time of the first that ends; Go shows them all.
+  The tab still counts each.
+
 ## Together: your own formation flight
 
 Phex: "Own formation flight - just for yourself so your fleets don't scatter. Enable/Disable and as move order on the ring. same rule for

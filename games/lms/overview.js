@@ -4,7 +4,8 @@
 //   overviewRows(g, me, { asks })   what is running now, no DOM: [{ title, icon, count ("2 / 5"), rows: [{ id, icon, text, left (s or null), key, act }] }]
 //        asks: [{ id, icon, text, left }]   the help asks on screen, newest first
 //        flags: the flags you see, in groups by who set them, each { title, count, rows } (marks-view.js; Phex: "in categories who set them")
-//        act: { go: {x, y} } look there | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
+//        a row's n: it stands for so many (teleport places)
+//        act: { go: {x, y, wide} } look there, as far off as shows that width | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //   const ov = createOverview({ tab, panel, veil, rows, act })   rows(): the above; act(a): do it; ov.open / close / isOpen / tick(now)
 // A row's bar runs from the first time the page saw it: the rules keep no start time, so after a reload it starts again (choice).
 import { fleetState } from './fleet-state.js';
@@ -40,7 +41,7 @@ export function overviewRows(g, me, { asks = [], flags = [] } = {}) {
   return out;
 }
 // what the tab counts: all that runs, not what waits at home or is ready
-export const running = (groups) => groups.reduce((n, q) => n + q.rows.filter((r) => r.id !== 'home' && !r.idle).length, 0);
+export const running = (groups) => groups.reduce((n, q) => n + q.rows.reduce((k, r) => k + (r.id === 'home' || r.idle ? 0 : r.n ?? 1), 0), 0);
 
 const DOTS = `<span class="tri">${'<i></i>'.repeat(6)}</span>`;
 export function createOverview({ tab, panel, veil, rows, act }) {
