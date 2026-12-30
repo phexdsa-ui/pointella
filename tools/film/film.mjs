@@ -1,5 +1,5 @@
 // Our films (games/film.html, docs/opening-film.md) as files, drawn picture by picture without a graphics card:
-//   PW_MODULES=<folder>/node_modules node tools/film/film.mjs video  <opening|battle|pirates> <out folder> [--workers 4] [--width 3840] [--shots 0,3]
+//   PW_MODULES=<folder>/node_modules node tools/film/film.mjs video  <opening|battle|pirates|newyear> <out folder> [--workers 4] [--width 3840] [--shots 0,3]
 //        one small video a shot (one that is there already is kept, so it goes on where it stopped), then all with the film's sound: <out>/<film>.mp4
 //   ... film.mjs stills <film> <out folder> [--width 1280] [--shots 0,3]     one picture of each shot, two of long ones, for a look by eye
 //   ... film.mjs info   <film> <out.json>                                     its shots, blows and voices in seconds, for score.py
@@ -7,7 +7,7 @@
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; };
 const workers = opt('workers', '4'), wide = opt('width'), some = opt('shots'), [mode, film, out] = args, mods = process.env.PW_MODULES, FPS = 24, W = +(wide ?? (mode === 'video' ? 3840 : 1280)), H = W / 2;
-if (!['video', 'stills', 'info'].includes(mode) || !['opening', 'battle', 'pirates'].includes(film) || !out || !mods) { console.error('See the top of this file.'); process.exit(1); }
+if (!['video', 'stills', 'info'].includes(mode) || !['opening', 'battle', 'pirates', 'newyear'].includes(film) || !out || !mods) { console.error('See the top of this file.'); process.exit(1); }
 const { chromium } = createRequire(path.resolve(mods, 'x.js'))('playwright');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), server = http.createServer((q, r) => {

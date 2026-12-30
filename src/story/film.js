@@ -1,5 +1,5 @@
 // Our films put together (docs/opening-film.md): the station's halls and people (intro/), the fleets, whales and monsters (battle/), a shot list.
-//   const film = await createStory(stage, { film, step })      film: 'opening', 'pirates' or 'battle' (FILMS in shots.js); only what it needs is loaded
+//   const film = await createStory(stage, { film, step })      film: 'opening', 'pirates', 'battle' or 'newyear' (FILMS in shots.js); only what it needs is loaded
 //     .cut        { shots, secs, hits, show(t, faces) } (shots.js)      .draw()   the picture as it stands, with the film look
 //     .people     everybody in it (intro/people.js), if there are any      .view({ set, id }, at, faces, change)   one scene
 // Everything follows from the film's time: played, jumped about in or recorded picture by picture, it is the same film.
@@ -9,12 +9,16 @@ import { createIntro } from './intro/film.js';
 import { createLights } from './intro/kit.js';
 import { CAST } from './intro/people.js';
 import { createArmada } from './battle/armada.js';
+import { createParty } from './party/party.js';
 import { cutOf, FILMS } from './shots.js';
 
 const GUESTS = [['captain', { jaw: true }], ['delinda', { small: true }], ['mechanic', { small: true }], ['polar-bear', { small: true }]]; // who is only in the opening
 
 export async function createStory(stage, { film: name = 'opening', step = async () => {} } = {}) {
   const { shots, needs } = FILMS[name], both = needs.length > 1; let intro = null, armada = null; stage.scene.background = new THREE.Color(0, 0, 0);
+  if (needs.includes('party')) { // the New Year film: one set of its own (party/party.js)
+    const film = createFilm(stage, {}), party = await createParty(stage, { film, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
+  }
   if (needs.includes('intro')) intro = await createIntro(stage, { cast: both ? [...CAST, ...GUESTS] : CAST, step: (a, text) => step(a * (both ? 0.7 : 1), text) });
   const film = intro?.film ?? createFilm(stage, {});
   if (needs.includes('armada')) { armada = await createArmada(stage, { people: both ? intro.people : null, lights: intro?.lights ?? createLights(stage.scene), film, step: (a) => step(both ? 0.7 + a * 0.3 : a, 'The fleets') }); if (both) armada.hide(); }
