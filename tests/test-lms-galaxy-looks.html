@@ -65,7 +65,7 @@ try {
 
   section('what the map says stays');
   { const all = [...Array(440).keys()], known = new Set([home]); draw(o); const n = gv.gpu.worlds; gv.setKnown(known); draw(o); const few = gv.gpu.worlds; check('not found yet: no sun and no planet gives it away', few > 0 && few < n / 2 && all.length > 0, `${n}, then ${few}`); gv.setKnown(null); }
-  gv.pick(-1); gv.whole(); await wait(200); draw(o); check('from afar: points of light, hardly a ball', gv.gpu.worlds < 10 && gv.gpu.ways === 0 && gv.gpu.count > 1000, `${gv.gpu.worlds} worlds, ${gv.gpu.count} dots`);
+  gv.pick(-1); gv.whole(); await rest(o, home); check('from afar: points of light, hardly a ball', gv.gpu.worlds < 10 && gv.gpu.ways === 0 && gv.gpu.count > 1000, `${gv.gpu.worlds} worlds, ${gv.gpu.count} dots`);
   gv.setLayer('stars'); draw(o); check('the stars alone too', gv.gpu.count > 1000); gv.setLayer('grid');
   await until(() => gv.gpu.sky.shown > 0.99, 60000); { const spots = [[30, 600], [380, 560], [200, 640], [385, 200], [30, 220]], lit = spots.map((p) => sum(seen(o, p, 10))); check('a sky behind it, darker than any sector\'s border', Math.max(...lit) > 14 && Math.max(...lit) < 330, lit.map((v) => v.toFixed(0)).join()); }
 
