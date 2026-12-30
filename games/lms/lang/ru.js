@@ -2323,5 +2323,9 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "No Wing": "Без крыла",
 "[{tag}] is your partner Wing. Tap to unpin it": "[{tag}]: твоё крыло-партнёр. Нажми, чтобы открепить",
 "Pin [{tag}] as your partner Wing": "Закрепить [{tag}] как крыло-партнёра",
-"Partner Wing": "Крыло-партнёр"
+"Partner Wing": "Крыло-партнёр",
+"Galaxy map": "Карта галактики",
+"How its suns and planets look": "Как выглядят её солнца и планеты",
+"Neon": "Неон",
+"Realistic": "Реализм"
 } };

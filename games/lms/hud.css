@@ -95,6 +95,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #meFit { flex: none; position: relative; padding: 0; border: 0; background: none; border-radius: 30px; cursor: pointer; } #meFit .mw-pic { display: block; } #meFit:disabled { cursor: default; } #meFit:focus-visible { outline: 2px dotted var(--dot); outline-offset: 4px; }
 #meFit .ti { position: absolute; right: -9px; bottom: -9px; width: 34px; height: 34px; padding: 5px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--dot); background: var(--night-700); }
 /* which part of the picture shows (picture-fit.js), in the tabs' place: the picture in full, dimmed beside the frame */
+#meWin .mw-two { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } #meWin .mw-two .pt-chip { min-height: 44px; flex: 1 1 0; justify-content: center; border: 1px solid var(--rim-strong); background: var(--night-700); color: var(--ink-soft); font: 500 14px/1 var(--font-text); cursor: pointer; } #meWin .mw-two .pt-chip.on { border-color: var(--dot); background: var(--dot); color: #fff; }
 #meWin.fitting .mw-pane { display: none; }
 #meWin .mw-fit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .pf-stage { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; border-radius: 20px; border: 1px solid var(--rim-strong); background: var(--night-900); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; container-type: size; }

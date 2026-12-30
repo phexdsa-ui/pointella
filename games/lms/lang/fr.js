@@ -2323,5 +2323,9 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "No Wing": "Sans escadre",
 "[{tag}] is your partner Wing. Tap to unpin it": "[{tag}] est ton escadre partenaire. Touche pour la détacher",
 "Pin [{tag}] as your partner Wing": "Épingler [{tag}] comme escadre partenaire",
-"Partner Wing": "Escadre partenaire"
+"Partner Wing": "Escadre partenaire",
+"Galaxy map": "Carte de la galaxie",
+"How its suns and planets look": "L'aspect de ses soleils et de ses planètes",
+"Neon": "Néon",
+"Realistic": "Réaliste"
 } };

@@ -1,11 +1,11 @@
 // Last Man Standing: the galaxy map in 3D (docs/lms/galaxy.md, "In 3D"; Phex: "i think the same should be done with the map. but maybe just add it to
-// the existing view toggle button", "3D is for viewing it"). Drawn by the Galaxy designer's own pictures in its Neon look (games/galaxy-designer/scene.js,
+// the existing view toggle button", "3D is for viewing it"). Drawn by the Galaxy designer's own pictures in the look the player picked, Neon or Realistic (games/galaxy-designer/scene.js,
 // deep.js), so close by every system stands there with its star and planets. What your team has not found stays a grey light, as on the flat map.
 // Loaded with three.js the first time someone looks. Nothing is picked and nobody jumps from here.
 //
 //   const g3 = createGalaxy3d({ host, before, gal, zone, frame, nameOf })   throws without WebGL2. host: the galaxy's element; before: its canvas goes in front
 //                              of that one; zone(s), frame(id): the region of a system, and where it lies (galaxy-tactical.js); nameOf(s): '' while not found
-//   g3.show(now, { x, y, span })   from now on; now(): { team, here, home, known, people } as it is at that moment; the spot the flat map shows, a flight starts there
+//   g3.show(now, { x, y, span })   from now on; now(): { team, here, home, known, people, look: 'neon' or 'real' } as it is at that moment; the spot the flat map shows, a flight starts there
 //   g3.draw(ms)                every frame
 //   g3.whole()   g3.go(id)     all of it; to a system, close
 //   g3.spot                    { x, y, span }: what it looks at, for the flat map after it
@@ -37,7 +37,7 @@ export function createGalaxy3d({ host, before = null, gal, zone, frame, nameOf }
   sky = createSky(stage, gal); deep = createDeep(stage, gal); deep.style('neon'); stage.scene.add(deep.sky, deep.root, sky.root);
   const view = createMapView(canvas, { yaw: 0, pitch: 1.5, nearest: 0.004, farthest: 1.3, low: 0.16, high: 1.52, reach: 1.2 * UNIT, tap });
   const shape = emptyShape(), things = thingsOf(gal, shape), v = new THREE.Vector3(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let now = () => ({}), far = 60, frames = 0, last = 0, is = '', ringed = '', near = -1, seen = null;
+  let now = () => ({}), far = 60, frames = 0, last = 0, is = '', ringed = '', near = -1, seen = null, look = 'neon';
 
   // rings that say where you are and where people are: they face you, the same size from everywhere
   const marks = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uPx: { value: 1 }, uTime: { value: 0 }, uHalf: { value: new THREE.Vector2(1, 1) } },
@@ -51,6 +51,7 @@ export function createGalaxy3d({ host, before = null, gal, zone, frame, nameOf }
   }
   // the galaxy as your team knows it: not found is a grey light without anything round it, another team's own hall is not there at all
   function lay(o) {
+    if ((o.look ?? 'neon') !== look) deep.style(look = o.look);
     const who = `${o.here}|${[...(o.people ?? [])].join(';')}`; if (who !== ringed) { ringed = who; ring(o); }
     const key = `${o.team}|${o.known?.size ?? 'all'}`; if (key === is) return; is = key; const known = (i) => !o.known || o.known.has(i);
     seen = { ...gal, systems: gal.systems.map((s) => (s.own != null && s.own !== o.team ? { ...s, gone: true } : known(s.id) ? s : { ...s, veiled: true, star: 'unknown', special: null, prize: false, heart: false })) };
@@ -91,7 +92,7 @@ export function createGalaxy3d({ host, before = null, gal, zone, frame, nameOf }
       if (near >= 0 && view.held) near = -1;   // your own fingers go on from there
       eye.aspect = cam.aspect; eye.updateProjectionMatrix(); far = view.place(eye, SIZE, { room: ROOM, dt }); if (far < LEAST) { view.zoom *= LEAST / far; far = view.place(eye, SIZE, { room: ROOM }); }
       cam.position.copy(eye.position).add(view.seen); cam.quaternion.copy(eye.quaternion); cam.updateMatrixWorld();
-      const t = ms / 1000; deep.draw(t, cam, [view.seen.x / UNIT, view.seen.z / UNIT], far, still); sky.style(2, deep.near, deep.close, deep.floor); sky.draw(t, far, still);
+      const t = ms / 1000; deep.draw(t, cam, [view.seen.x / UNIT, view.seen.z / UNIT], far, still); sky.style(look === 'neon' ? 2 : 1, deep.near, deep.close, deep.floor); sky.draw(t, far, still);
       const u = marks.material.uniforms; u.uPx.value = stage.pixels; u.uTime.value = still ? 0 : t; u.uHalf.value.set(stage.width / 2, stage.height / 2);
       stage.judge(dt * 1000); stage.draw(); label(o); frames++;
     },

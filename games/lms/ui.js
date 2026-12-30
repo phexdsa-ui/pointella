@@ -788,6 +788,11 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
+// how the galaxy map looks (Phex: "neon and realistic. make a setup switch"; docs/lms/galaxy.md): Settings in the own window
+const LOOK_KEY = 'lms.gallook', lookKeys = $('meGalaxy').querySelectorAll('[data-look]');
+let mapLook = kept(LOOK_KEY) === 'real' ? 'real' : 'neon'; const showLook = () => { for (const b of lookKeys) { b.classList.toggle('on', b.dataset.look === mapLook); b.setAttribute('aria-checked', String(b.dataset.look === mapLook)); } };
+for (const b of lookKeys) b.addEventListener('click', () => { mapLook = b.dataset.look; keep(LOOK_KEY, mapLook); showLook(); galView?.setStyle(mapLook); });
+showLook();
 const langKeys = createLanguageKeys({ box: $('langs'), key: $('langKey'), card: $('meLang') });
 for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
@@ -1323,6 +1328,7 @@ function makeGalaxy() {
   // 3D is the fourth step (Phex: "just add it to the existing view toggle button"); it is not kept: the map opens flat again, for playing (choice)
   gridWord = (l) => { const k = $('gk-grid'), [word, title] = GRID[l]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', l !== 'stars'); };
   galView.setLayer(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { galView.setLayer(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.flat); });
+  galView.setStyle(mapLook);
   $('gk-route').addEventListener('click', () => galView.showRoute());
   $('gk-visit').addEventListener('click', () => galVisit(galaxy.systems[galView.picked]));
   galVisit = (s) => { if (!s) return;

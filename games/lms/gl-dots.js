@@ -18,6 +18,9 @@
 //   c.glFx(effect)                     one, in its place too; gd.fx: how many the last frame; c.glFxOn(): they are there
 //   gd.setWorlds(painter)              suns, planets and rocks (world-gl.js worldPainter): once it is ready, c.glWorld and c.glRock draw them
 //   c.glWorld({ x, y, r, ... })        one, in CSS px, in its place among the dots; c.glWorldsOn(): they are there; gd.worlds, gd.rocks: how many the last frame
+//   c.glWay({ x, y, r, ky, ... })      what lies round a star (world-gl.js), where the painter has it; c.glMist(x, y, r, [r, g, b], a): a soft patch of colour
+//   gd.aside(canvas2d, W, H, dpr, clear, draw)   a small picture of its own for a 2D canvas on the page, before begin(): draw() draws it on the stand-in. It is read
+//                                      back without holding the phone up, so it is there some frames later: true when this call began one
 //   gd.setSky(painter)                 what lies behind it all (sky-gl.js skyPainter); gd.sky.view = { x, y, z } each frame it shall show
 //   c.glDot(x, y, r, [r, g, b, a])     a plain dot, for models drawn dot by dot (looks.js rocks); c.glOn(): the GPU is there
 import { ROOM } from './ship-art.js';
@@ -110,7 +113,7 @@ export function glDots(canvas) {
   gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 4, gl.UNSIGNED_BYTE, true, STRIDE, 16); gl.vertexAttribDivisor(aCol, 1);
   const uSize = gl.getUniformLocation(prog, 'size');
   let pic = null, pics = [], cuts = [];   // the ships' painter and program once setShips was called; this frame's ships; [dots before it, 'pic', 'fx', 'world' or 'rock', the first one] for each run of them
-  let fxp = null, fxs = [], wp = null, worlds = [], rocks = [];
+  let fxp = null, fxs = [], wp = null, worlds = [], rocks = [], ways = [], beside = false, reading = null;
 
   let buf = new ArrayBuffer(STRIDE * 8192), F = new Float32Array(buf), U = new Uint8Array(buf), n = 0, cap = 8192, bufBytes = 0;
   const grow = () => { const nb = new ArrayBuffer(buf.byteLength * 2); new Uint8Array(nb).set(U); buf = nb; F = new Float32Array(buf); U = new Uint8Array(buf); cap *= 2; };
@@ -154,12 +157,12 @@ export function glDots(canvas) {
   gd.begin = (w, h, dpr, clear) => {
     const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    W = cw; H = ch; n = 0; pics = []; fxs = []; worlds = []; rocks = []; cuts = [];
+    W = cw; H = ch; n = 0; pics = []; fxs = []; worlds = []; rocks = []; ways = []; cuts = [];
     const c = parseColour(clear) ?? [0, 0, 0, 1];
     gl.viewport(0, 0, cw, ch); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   };
   gd.end = () => {
-    gd.count = n; gd.pics = pics.length; gd.fx = fxs.length; gd.worlds = worlds.length; gd.rocks = rocks.length;
+    if (!beside) { gd.count = n; gd.pics = pics.length; gd.fx = fxs.length; gd.worlds = worlds.length; gd.rocks = rocks.length; gd.ways = ways.length; }
     if (gd.sky?.view && !gd.lost) { gd.sky.draw(W, H, gd.sky.view, performance.now() / 1000); gd.sky.view = null; }
     if ((!n && !cuts.length) || gd.lost) return;
     let sheet = null;
@@ -172,7 +175,7 @@ export function glDots(canvas) {
     if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, U, 0, n * STRIDE);
     if (!cuts.length) { drawDots(0, n); return; }
     if (fxs.length) fxp.load(fxs);
-    if (worlds.length || rocks.length) wp.load(worlds, rocks, W, H, performance.now());
+    if (worlds.length || rocks.length || ways.length) wp.load(worlds, rocks, W, H, performance.now(), ways, beside);
     // the ships and effects in their place: the dots before one, then it (and those right after it), then the dots after
     if (pics.length) {
       gl.bindBuffer(gl.ARRAY_BUFFER, pic.buffer);
@@ -184,9 +187,23 @@ export function glDots(canvas) {
     cuts.forEach(([d, what, from], i) => {
       drawDots(dots, d); dots = d;
       const next = cuts.slice(i + 1).find((c) => c[1] === what)?.[2];
-      if (what === 'pic') drawPics(from, next ?? pics.length); else if (what === 'fx') fxp.draw(from, next ?? fxs.length, W, H); else if (what === 'world') wp.drawWorlds(from, next ?? worlds.length); else wp.drawRocks(from, next ?? rocks.length);
+      if (what === 'pic') drawPics(from, next ?? pics.length); else if (what === 'fx') fxp.draw(from, next ?? fxs.length, W, H); else if (what === 'way') wp.drawWays(from, next ?? ways.length); else if (what === 'world') wp.drawWorlds(from, next ?? worlds.length); else wp.drawRocks(from, next ?? rocks.length);
     });
     drawDots(dots, n);
+  };
+
+  // a picture for somewhere else: drawn into this canvas's corner, copied on the graphics card and fetched once it is there
+  gd.aside = (c2, w, h, dpr, clear, draw) => {
+    if (gd.lost) return false;
+    if (reading) { const s = gl.clientWaitSync(reading.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED) return false;
+      const { buffer, W: pw, H: ph, c: to } = reading; gl.deleteSync(reading.sync); reading = null; const got = new Uint8Array(pw * ph * 4), img = new ImageData(pw, ph); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, got); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buffer);
+      for (let y = 0; y < ph; y++) img.data.set(got.subarray(y * pw * 4, (y + 1) * pw * 4), (ph - 1 - y) * pw * 4);   // it comes upside down
+      if (s !== gl.WAIT_FAILED && to.canvas.width === pw && to.canvas.height === ph) to.putImageData(img, 0, 0); }
+    if (!draw) return false;
+    const pw = Math.min(canvas.width, Math.round(w * dpr)), ph = Math.min(canvas.height, Math.round(h * dpr)); if (!pw || !ph) return false;
+    beside = true; gd.begin(canvas.width / dpr, canvas.height / dpr, dpr, clear); draw(); gd.end(); beside = false;
+    const buffer = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.bufferData(gl.PIXEL_PACK_BUFFER, pw * ph * 4, gl.STREAM_READ); gl.readPixels(0, canvas.height - ph, pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    reading = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), buffer, W: pw, H: ph, c: c2 }; gl.flush(); return true;
   };
 
   // the stand-in for a 2D context: forwards everything, keeps the path, and on fill() sends whole
@@ -267,7 +284,7 @@ export function glDots(canvas) {
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
       const l = list(); run(what, l.length); l.push({ ...o, x: m.a * o.x + m.c * o.y + m.e, y: m.b * o.x + m.d * o.y + m.f, r: o.r * gs });
     };
-    w.glWorld = big('world', () => worlds); w.glRock = big('rock', () => rocks);
+    w.glWorld = big('world', () => worlds); w.glRock = big('rock', () => rocks); w.glWay = big('way', () => ways);
     w.glDot = (x, y, r, c) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
@@ -278,6 +295,12 @@ export function glDots(canvas) {
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
       glowC[0] = rgb[0]; glowC[1] = rgb[1]; glowC[2] = rgb[2];
       put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * gs, 2, glowC, a * ga);
+    };
+    w.glMist = (x, y, r, rgb, a) => {
+      if (mDirty) { m = real.getTransform(); mDirty = false; }
+      if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+      glowC[0] = rgb[0]; glowC[1] = rgb[1]; glowC[2] = rgb[2];
+      put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * gs, 1, glowC, a * ga);
     };
     for (const k of ['stroke', 'clip', 'isPointInPath', 'isPointInStroke']) w[k] = (...a) => { sync(); replay(); return real[k](...a); };
     w.__real = real;
