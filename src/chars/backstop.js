@@ -18,6 +18,7 @@ export const STOP = {
   over: 0.9,         // most a bar pushes
   keep: 0.5,         // a bar lets cloth in half as deep as it lay at rest (0: her hips bulge, 1: a crouched thigh shows)
   grow: 1.12,        // the bars here against those of the swinging lines: a knee is thicker than its bar
+  share: 1,          // how much of the way out a bar pushes: less than all keeps cloth with an inside of its own in its order, the lining under the leather
   smooth: 8,         // rounds of evening out which way is out of the body
 };
 
@@ -46,7 +47,8 @@ export function createStop(mesh, cloth, opts = {}) {
   }
   G.setAttribute('stopAt', new THREE.BufferAttribute(spot, 3)); G.setAttribute('stopOut', new THREE.BufferAttribute(out, 4)); G.setAttribute('stopIndex', new THREE.BufferAttribute(J, 4)); G.setAttribute('stopWeight', new THREE.BufferAttribute(w4, 4));
   // the bars at rest in the mesh's own space; how deep each point is in them at rest is how deep it may be
-  const bars = (S.bars ?? []).slice(0, 4).map((x) => { const e = [x.from, x.to].map((k) => names.indexOf(k)), at = e.map((j) => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.bones[j].matrixWorld).applyMatrix4(mesh.matrixWorld.clone().invert())); return { e, at, r: x.r * S.grow / unit, r2: x.r2 * S.grow / unit }; }), still = new Float32Array(q * 4);
+  const untie = mesh.bindMatrix.clone().invert(), turned = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(mesh.getWorldQuaternion(new THREE.Quaternion()).invert()));
+  const bars = (S.bars ?? []).slice(0, 4).map((x) => { const e = [x.from, x.to].map((k) => names.indexOf(k)), at = e.map((j) => { const p = new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[j].clone().invert()).applyMatrix4(untie); return x.move ? p.add(new THREE.Vector3(...x.move).applyMatrix3(turned).divideScalar(unit)) : p; }); return { e, at, r: x.r * S.grow / unit, r2: x.r2 * S.grow / unit }; }), still = new Float32Array(q * 4); // from the skeleton as it was tied, so in any pose
   bars.forEach((x, k) => { const d = b.copy(x.at[1]).sub(x.at[0]).clone(), l2 = d.lengthSq(); for (let i = 0; i < q; i++) { a.fromBufferAttribute(C, i).sub(x.at[0]); const u = Math.max(0, Math.min(1, a.dot(d) / l2)); still[i * 4 + k] = S.keep * Math.max(0, x.r + (x.r2 - x.r) * u - a.addScaledVector(d, -u).length()); } });
   const trunk = new Float32Array(q); for (let i = 0; i < q; i++) { arms(CI, CW, i, pair); trunk[i] = Math.max(0, 1 - 1.5 * (pair[0] + pair[1])); } if (bars.length) G.setAttribute('stopTrunk', new THREE.BufferAttribute(trunk, 1));
   if (bars.length) G.setAttribute('stopStill', new THREE.BufferAttribute(still, 4));
@@ -61,7 +63,7 @@ export function createStop(mesh, cloth, opts = {}) {
       float ml = length(more); if (ml > 0.0) transformed += more * min(1.0, ${f(S.over)} / ml) * loose; }` : ''}`;
   const stop = { count, into(material) {
     const pars = bars.length ? `attribute vec4 stopStill; attribute float stopTrunk;
-    vec3 outOfBar(vec3 p, vec3 a, vec3 b, float r, float r2, float still) { vec3 d = b - a; float u = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); vec3 o = p - a - d * u; float l = length(o); return l < 1e-6 ? vec3(0.0) : o / l * max(0.0, mix(r, r2, u) - still - l); }\n` : '', was = material.onBeforeCompile, own = material.customProgramCacheKey; material.onBeforeCompile = function (s, r) { was?.call(this, s, r); s.vertexShader = head + pars + s.vertexShader.replace('#include <skinning_vertex>', body); }; material.customProgramCacheKey = function () { return `${own?.call(this) ?? ''}|stop${body}`; }; material.needsUpdate = true; return material;
+    vec3 outOfBar(vec3 p, vec3 a, vec3 b, float r, float r2, float still) { vec3 d = b - a; float u = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); vec3 o = p - a - d * u; float l = length(o); return l < 1e-6 ? vec3(0.0) : o / l * ${S.share.toFixed(2)} * max(0.0, mix(r, r2, u) - still - l); }\n` : '', was = material.onBeforeCompile, own = material.customProgramCacheKey; material.onBeforeCompile = function (s, r) { was?.call(this, s, r); s.vertexShader = head + pars + s.vertexShader.replace('#include <skinning_vertex>', body); }; material.customProgramCacheKey = function () { return `${own?.call(this) ?? ''}|stop${body}`; }; material.needsUpdate = true; return material;
   }, shadow(material) { stop.into(material); return stop.into(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: material.side })); } };
   cloth.userData.stop = stop; return stop;
 }
