@@ -1,5 +1,7 @@
 // Last Man Standing in Russian: the English text, then ours (docs/lms/languages.md). Loaded by pick.js; checked by tests/texts.mjs.
 window.POINTELLA_WORDS = { id: 'ru', words: {
+"The game stopped the last time": "В прошлый раз игра остановилась",
+"Your phone wrote down why. Share it and we can fix it. It says what the app was doing and what phone it is, nothing about you.": "Телефон записал почему. Поделись этим, и мы сможем это исправить. Там сказано, что делало приложение и какой это телефон, о тебе ничего.",
 "Rift Breach": "Прорыв разлома",
 "Battle": "Битва",
 "Joining {what}…": "Вход: {what}…",
