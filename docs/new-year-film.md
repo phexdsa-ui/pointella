@@ -12,6 +12,8 @@ A small ship and two whales on the way to a planet that shines. The crew lands, 
 Ivan won't. Ten to go; his foot has started to tap. Midnight: 2027 in fireworks, the whales fly through them, Ivan looks left, looks right, and dances. Then everybody does the same steps, our dot
 face winks from the sky, the planet from space with fireworks all over it. And back to the floor: "Your turn".
 
+Nova, Delinda and Nyx wear their New Year looks (`coat` in `rigged.js`). At midnight Vesper and Nova clap hands. Ivan's arms once begin to dance without him; he notices and crosses them again.
+
 Who is where, what they dance, and that Ivan is the grumpy one are choices made while building.
 
 ## The parts (`src/story/party/`)
