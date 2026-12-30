@@ -96,6 +96,14 @@ try {
   check('and all your fleets', $$('#side .fl').filter((e) => e.getClientRects().length).length === me().fleets.length && L.view.selected.size === me().fleets.length && seen('#orders'));
   await tap($('#repairSkip')); await wait(300); check('Close: the card is gone, and it does not come again', !seen('#repairCard') && !frame.contentDocument.body.dataset.fix && localStorage.getItem(REPAIR_KEY) === '1' && !L.repair.wanted());
 
+  section('where to build, wherever your ship lies');
+  for (const k of [REPAIR_KEY, SHIP_KEY]) localStorage.removeItem(k); await load('galaxy&repair'); await until(() => L.repair.scene === 'core', 20000); L.insideDoor.close();
+  { const q = me(), ore = L.g.deposits.filter((d) => d.kind === 'ore'), bad = []; let n = 0; // by ore rocks, some with rocks all round: the camera found no spot on the screen there and stayed
+    for (let i = 6; i < 12; i++) { const d = ore[i % ore.length], x = d.x + Math.cos(i * 2.4) * 800, y = d.y + Math.sin(i * 2.4) * 800; if (L.g.inRock(x, y, 80) || Math.hypot(x, y) < 900) continue; n++;
+      q.fix = STEP.power; q.ore = 6; await until(() => L.repair.scene === 'power', 3000); Object.assign(q, { x, y }); for (const f of q.fleets) Object.assign(f, { x, y }); await wait(800); q.ore = 40; await until(() => L.repair.leading, 3000); const l = L.repair.leading; if (!l) { bad.push(`${i}: no spot`); continue; }
+      await until(() => !L.repair.leading, 12000); const { W, H } = L.view.size, on = [l, q].every((o) => { const s = L.view.toScreen(o.x, o.y); return s.x > 15 && s.x < W - 15 && s.y > 50 && s.y < H - 15; }); if (!on || L.g.bld.spot(L.ME, 'solar', l.x, l.y).why) bad.push(`${i}: ${on ? 'not free' : 'not both seen'}`); }
+    check('the camera shows a free spot everywhere, and then ship and spot are both seen', n > 3 && !bad.length, `${n}: ${bad.join(', ')}`); }
+
   section('Skip, and who does not get it');
   for (const k of [REPAIR_KEY, SHIP_KEY]) localStorage.removeItem(k); await load('galaxy&repair'); await until(() => L.repair.scene === 'core', 20000); await tap($('#repairSkip')); await until(() => !L.repair.scene, 5000); await wait(300);
   check('Skip at the first step: the whole game, at once', me().fix === STEP.done && !L.insideDoor.isOpen && !frame.contentDocument.body.dataset.fix && seen('#sk-build') && localStorage.getItem(REPAIR_KEY) === '1', `fix ${me().fix}, inside ${L.insideDoor.isOpen}, ${frame.contentDocument.body.dataset.fix}, build ${seen('#sk-build')}, galaxy ${L.galView.isOpen}`);
