@@ -71,6 +71,11 @@ try {
     const c = clip('proud'), e = 1 / 60, v = (t) => angle(poseAt('proud', t), poseAt('proud', t + e)); let most = 0; for (let t = 0.2; t < c.secs - 0.4; t += e) most = Math.max(most, v(t)); const seam = Math.max(...[-3, -2, -1, 0, 1, 2].map((k) => v(c.secs + k * e)));
     check('his walk goes round: no jump where it begins again, straight on', seam <= most * 1.1 && Math.abs(poseAt('proud', c.secs * 5).hip[0] - poseAt('proud', 0).hip[0]) < 0.02 && c.stride > 0.8, `${seam.toFixed(3)} there, ${most.toFixed(3)} elsewhere, stride ${c.stride}`);
     check('who has a walk of their own has one there is', Object.values(RIGGED).filter((r) => r.walk).every((r) => MORE[r.walk]?.loop) && RIGGED.warrior.walk === 'proud'); }
+  { // the New Year party (Phex: "The party must feel alive. We need dancing"): the dances go round without a jump and are lively, the rest ends where it is
+    const v = (k, t) => angle(poseAt(k, t), poseAt(k, t + 1 / 60)), bad = [], slow = [];
+    for (const k of ['disco', 'wild', 'hiphop', 'waving', 'jump']) { const c = clip(k); let most = 0, all = 0, n = 0; for (let t = 0.2; t < c.secs - 0.2; t += 1 / 30) { const x = v(k, t); most = Math.max(most, x); all += x; n++; } const seam = Math.max(...[-3, -2, -1, 0, 1, 2].map((i) => v(k, c.secs + i / 60))); if (!c.loop || seam > most * 1.1) bad.push(`${k} ${seam.toFixed(3)} of ${most.toFixed(3)}`); if (all / n * 60 < 1.2) slow.push(`${k} ${(all / n * 60).toFixed(2)}`); }
+    check('the party dances go round without a jump', !bad.length, bad.join()); check('and each is lively all through', !slow.length, slow.join());
+    check('down the ramp, a cheer, Ivan sulking, pointing at the fireworks, a high five: each once', ['rampDown', 'rampWow', 'cheer', 'sulk', 'fireworks', 'highfive'].every((k) => MORE[k] && !MORE[k].loop)); }
   { const a = poseAt('stroll', 0), b = poseAt('stroll', clip('stroll').secs); check('as a clip a walk goes on: a round later it is a stride further', b.hip[2] - a.hip[2] > 1, (b.hip[2] - a.hip[2]).toFixed(2)); }
 
   for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].stiff)) {

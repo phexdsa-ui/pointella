@@ -508,6 +508,11 @@ where the last one ended, facing the way it faced (`turn` in `made.js`), on the 
 | `src/chars/moves/made.js`, `made.bin` | the list and the poses (made, never edited), in the form of `more.bin`; loaded with it |
 | `tools/kimodo/to-moves.py` | turns Kimodo's output into both; the command is at its top |
 
+The New Year party (Phex: "The party must feel alive. We need dancing") brought eleven more: down a ship's ramp (`rampDown`, and `rampWow`, amazed), five
+dances (`disco`, `wild`, `hiphop`, `waving`, `jump`), `cheer`, `sulk` (Ivan, arms crossed, nearly dances), `fireworks` (points up), `highfive`. After the
+folder in the command, `=as` leaves a take as Kimodo made it, `=dance` finds the liveliest stretch whose end fits its beginning and makes it go round.
+A key must be new in `more.js` too: `made.js` wins over it without a word.
+
 How one is made: build github.com/localai-org/kimodo.cpp (Release, without Vulkan; no graphics card needed), its models from LocalAI-io on
 huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both stay out of the repo), then `kmd-generate <motion> <text>
 --sequence 10 30 <seed> <out> <pictures> <words.txt> ...`, 30 pictures a second. Eleven seconds take about seven minutes on four cores. Learnt:
