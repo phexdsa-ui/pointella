@@ -22,6 +22,7 @@ import { createWindow } from '../../ui/window.js';
 
 const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
 const ROLE_WORD = { founder: txt('Founder'), steward: txt('Steward'), member: txt('Member') };
+const NPC_ABOUT = { guard: txt('Your faction\'s own patrols. They keep the home side safe.'), fledglings: txt('Home of everyone without a Wing, until they join or found one.') };
 const days = (ms) => Math.ceil(ms / 86400000);
 
 export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, partner = null, doc = document }) {
@@ -163,10 +164,16 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     // your team's Wings
     $('.wg-none').hidden = state.list.length > 0;
     $('.wg-list').replaceChildren(...state.list.map((w) => {
-      const r = row(`wing${m?.id === w.id ? ' me' : ''}`);
-      const both = text('both', ''); both.append(tagText(w), text('nm', w.name)); both.title = w.name;   // the name under the tag where it is narrow
+      const r = row(`wing${m?.id === w.id || (!m && w.npc === 'fledglings') ? ' me' : ''}`);
+      const both = text('both', ''); both.append(tagText(w), text('nm', w.npc ? txt(w.name) : w.name)); both.title = w.name;   // the name under the tag where it is narrow
+      if (w.npc) {   // the game's own two: nobody asks to join them, nobody reports them
+        const about = NPC_ABOUT[w.npc]; r.classList.add('npc'); r.title = both.title = about; both.append(text('ab', about));
+        r.append(crestCanvas(w.crest, 30), both, icon(w.npc === 'guard' ? 'shield' : 'people'), text('n', `${w.n}`));
+        return r;
+      }
       r.append(crestCanvas(w.crest, 30), both, icon('people'), text('n', `${w.n}`), text('k', 'LV'), text('n', `${w.level}`));
       if (!m) {
+        r.classList.add('ask');
         const waits = state.applied.includes(w.id);
         r.append(waits ? key('wait', txt('Waiting: tap to take it back'), () => send({ do: 'unapply', id: w.id })) : key('send', txt('Ask to join [{tag}]', { tag: longTag(w.team, w.tag) }), () => send({ do: 'apply', id: w.id }), 'main'));
       }

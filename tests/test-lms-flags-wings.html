@@ -75,9 +75,9 @@ try {
   const fold = (tag) => qa('#overview .body h4.fold').find((h) => h.dataset.group.includes(tag)), look = async () => { await wait(350); };
   await tap($('ovTab')); await tap(tab('flags')); await look();
   check('Wing and Team are tabs inside Flags too', vis(sub('wing')) && vis(sub('team')) && !sub('pve') && sub('wing').offsetHeight >= 36);
-  check('no Wing: it says how to see its flags', /Join a Wing/.test(q('#overview .body').textContent), q('#overview .body').textContent);
+  check('no Wing: you are a Fledgling, and none of you has a flag here', /Nothing here right now/.test(q('#overview .body').textContent), q('#overview .body').textContent);
   await tap(sub('team')); await look(); check('the team has none: it says so', /Nothing here right now/.test(q('#overview .body').textContent));
-  eve.plant('defend', 0, 0); check('a flag of somebody without a Wing', await until(() => rows().some((r) => /Eve: Defend/.test(r)), 4000), rows().join('; ')); check('one group only: it is open, nobody can be pinned', heads().join() === 'No Wing' && fold('No Wing').classList.contains('open') && !vis(fold('No Wing').querySelector('.st')), heads().join());
+  eve.plant('defend', 0, 0); await tap(sub('wing')); check('a flag of another Fledgling: with your Wing\'s', await until(() => rows().some((r) => /Eve: Defend/.test(r)), 4000), rows().join('; ')); await tap(sub('team')); await look(); check('…not with the team\'s', !rows().length && !fold('FLDG'), heads().join());
 
   section('by Wing');
   const act = (p, m) => p.say({ t: 'wing', ...m });
@@ -90,7 +90,7 @@ try {
   check('Wing: yours, then your Wing\'s, by name', heads()[0] === 'Your flags' && heads()[1] === 'Your Wing\'s flags' && /·SKYT\]/.test(q('#overview [data-group="Your Wing\'s flags"]').textContent) && rows().length === 3 && rows().filter((r) => r.startsWith('Bob: ')).length === 2, `${heads().join(', ')} | ${rows().join('; ')}`);
   check('nobody else\'s', !rows().some((r) => /Cat|Dan|Eve/.test(r))); check('its number and the team\'s', num('wing') === '3' && num('team') === '4', `${num('wing')} ${num('team')}`);
   await tap(sub('team')); await look();
-  check('Team: a fold for each Wing, those without one last, all shut', heads().map((h) => h.replace(/^\[[MRAL]·/, '[')).join() === '[NOVA] Night Owls,[EMBR] Ember Wolves,No Wing' && /^\[[MRAL]·NOVA/.test(heads()[0]) && !rows().length, `${heads().join()} | ${rows().join('; ')}`);
+  check('Team: a fold for each Wing, the Fledglings last, all shut', heads().map((h) => h.replace(/^\[[MRAL]·/, '[')).join() === '[NOVA] Night Owls,[EMBR] Ember Wolves,[FLDG] Fledglings' && !vis(fold('FLDG').querySelector('.st')) && /^\[[MRAL]·NOVA/.test(heads()[0]) && !rows().length, `${heads().join()} | ${rows().join('; ')}`);
   check('a shut one says how many and of which kinds, with its crest', fold('NOVA').querySelector('small').textContent === '2' && fold('EMBR').querySelector('.kd [data-ic=fl-rally]') && fold('EMBR').querySelector('canvas.crest'));
   check('big enough for a finger, nothing wider than the panel', qa('#overview .fold button').filter(vis).every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.getBoundingClientRect().right <= $('overview').getBoundingClientRect().right), qa('#overview .fold button').map((b) => `${b.offsetWidth}x${b.offsetHeight}`).join());
   await tap(fold('NOVA').querySelector('.fd')); await look(); check('a tap opens it: Dan\'s two places in one row', rows().join() === '2 teleport places, 2 free' && fold('NOVA').querySelector('.fd').getAttribute('aria-expanded') === 'true', rows().join());

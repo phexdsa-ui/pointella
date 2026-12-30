@@ -40,6 +40,7 @@ import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
+import { drawGuard } from './guard-view.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
 import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
@@ -776,6 +777,7 @@ export function createView(canvas, g, opts = {}) {
     drawField(); lap?.('field');
     drawMap();
     drawBattles(); lap?.('battles');
+    if (g.guard) drawGuard(ctx, g, { S, z: P.z, t: T, W, H });   // the Aerie Guard's patrols, under the people's ships
     drawMotherships(); lap?.('ms');
     drawTeleports();
     if (rift) drawWormholes(ctx, g, { S, z: P.z, t: T, W, H });   // both ends of every jump, for everyone

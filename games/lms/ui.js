@@ -585,7 +585,7 @@ function hallOpen(mine = null) {
 function wingGot(st) {
   const crest = st.mine?.crest ?? null;   // the banner carries it, also when you play offline later
   if (JSON.stringify(crest) !== JSON.stringify(commander.crest)) { commander = { ...commander, crest }; saveCommander(localStorage, commander); if (hangarView.isOpen) hangarView.commander.refresh(); }
-  wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
+  wingView.take(st); chat.wing(net?.sys != null); }
 function wingPlace() {
   if (!wingView.isOpen) return;
   wingView.place(FULL());
@@ -695,10 +695,12 @@ const fps = q.has('fps') ? createFps({ info: () => { const gd = $('mapgl').__glD
 export const TICK = 0.05;
 let acc = 0, prevX = new Float32Array(0), prevY = new Float32Array(0);
 const JUMP = 400;   // a teleport or a retreat home: drawn where it lands, not slid
+let prevG = [];   // where the Aerie Guard's patrols were
 function snapFleets() {
   const fl = g.fleets;
   if (prevX.length !== fl.length) { prevX = new Float32Array(fl.length); prevY = new Float32Array(fl.length); }
   for (let i = 0; i < fl.length; i++) { prevX[i] = fl[i].x; prevY[i] = fl[i].y; }
+  prevG = g.guard?.list.map((q) => [q.x, q.y]) ?? [];
 }
 // moves every fleet to its drawn spot, runs draw(), puts them back
 function drawBetween(draw) {
@@ -709,7 +711,9 @@ function drawBetween(draw) {
     const f = fl[i]; tx[i] = f.x; ty[i] = f.y;
     if (Math.abs(f.x - prevX[i]) + Math.abs(f.y - prevY[i]) < JUMP) { f.x = prevX[i] + (f.x - prevX[i]) * a; f.y = prevY[i] + (f.y - prevY[i]) * a; }
   }
-  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
+  const gl = g.guard?.list ?? [], was = gl.map((q) => [q.x, q.y]);
+  if (prevG.length === gl.length) gl.forEach((q, i) => { const [px, py] = prevG[i]; if (Math.abs(q.x - px) + Math.abs(q.y - py) < JUMP) { q.x = px + (q.x - px) * a; q.y = py + (q.y - py) * a; } });
+  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } gl.forEach((q, i) => { [q.x, q.y] = was[i]; }); }
 }
 let boot = null;   // the loading screen (below)
 function loop(now) {
@@ -968,7 +972,7 @@ function openNet() {
       if (n.sys !== null || g.phase === 'setup') wearFleets();
       updateSetup();
       if (n.sys !== null) { galaxyIn(n); if (!n.wingState) n.wing(); }   // your Wing: its chat tab, the Wing page
-      chat.wing(!!(n.sys !== null && n.wingState?.mine));
+      chat.wing(n.sys !== null);   // without a Wing: the Fledglings'
     },
     onLost(why) { const was = net; conn = null; lobby = null; if (was) leaveMatch(); showLobby(); netSay(why); } });
 }
