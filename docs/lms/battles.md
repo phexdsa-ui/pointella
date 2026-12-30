@@ -315,7 +315,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "all factions means i.e. Orb +
   Reef + Gravity"): a switch in each side's slot ("add a whole faction switch to the first side in each selection", read as: on the first page, one
   for each side), and for all sides at once behind the fight's key Details. Off, **One kind**, as in the game: a fleet's ships are all of its
-  type, behind its flagship. On, **All factions**: the side flies the three factions of its colour together, and its slot names them. The fleets
+  type, round its flagship. On, **All factions**: the side flies the three factions of its colour together, and its slot names them. The fleets
   take turns whose twelve ships and whose flagship they fly, the picked faction first; the other two send eight escorts of other kinds, among them
   four small flagships, so even one fleet shows all three. The first fleet of each side flies the picked faction's mothership in place of its
   flagship. In the result such a side goes by its colour. Such fleets fly a little wider. Looks only: the rules still count only ships of the

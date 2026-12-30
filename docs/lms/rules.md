@@ -78,6 +78,10 @@ until rules 39. Then **Phex** (2026-12-29, on Darts alone losing clearest to a m
 
 - **Phex**: every fleet flies under a **flagship** = its weapon modifier,
   picked in a setup phase; more modifiers can be picked up on the map.
+- **Where it flies**: in the middle of its ships. **Phex**, 2026-12-30, on Darts and Lances, whose flagship flew behind them: "the flagship in
+  the center like with the wards". Looks only. Choices: Darts stay an arrowhead (triangles round each other) and Lances a block four wide, both
+  open in the middle; ships are lost from the outside in, so a fleet stays closed round its flagship; the same on the map, in the 3D fight, the
+  simulator, the setup and the guide (`formation` in `games/lms/looks.js`).
 - **choice**, what each flagship does:
 
 | Flagship | Does |

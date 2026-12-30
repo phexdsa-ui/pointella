@@ -95,7 +95,7 @@ Checked by `tests/test-lms-fleets.html` and `server/test/lms.test.js`.
 Flagships:
 
 - About 30 px long at normal zoom, twice what the fleet's place gave the dot
-  hull, and further behind their Darts and Lances to keep clear of them.
+  hull, in the middle of its ships ([rules.md](rules.md), "Where it flies"); far out it covers some of their dots.
 - The bow follows the fleet's heading smoothly. A glow in the team colour lies
   under it; a little brighter than the big ships, to be read when small.
 - Its modifier's dots (ring, beam, hex plates, waves, shards) play over it once
