@@ -1,7 +1,9 @@
 // What the bodies of a star system look like, for the game's map (stars.js, world-gl.js) and the System designer (system-space.js),
 // so both show the same worlds. The drawing itself: src/engine/worlds.js. No DOM, no three.js.
 import { KINDS } from '../../src/engine/worlds.js';
+import { SPACES } from '../../src/engine/space.js';
 import { H } from '../../src/core/paint2d.js';
+import { OWN_SKIES } from './own-skies.js';
 
 // what a belt is made of: a and b its two colours, haze the glow of its dust, n the number of its shape and light in ROCK, more: how many
 // rocks and how much dust against stone. A comet has two tails (gas straight from the star, dust that stays behind) of so much strength
@@ -21,3 +23,36 @@ export const starKind = (kind) => (kind === 'pulsar' || kind === 'hole' ? KINDS[
 // the number a world's surface comes from. n: the planet's place from the star, 1 the nearest; r, d: its size and a moon's distance in the game's units at REF_R
 export const planetSeed = (n, r) => 1 + H((48 + n) * 3.1 + Math.round(r)) * 3, moonSeed = (d) => 0.5 + H(Math.round(d));
 export const HOLE_SIZE = 0.7;   // a hole is drawn smaller than its place, to leave room for its disc
+
+// ---- the space behind a system (src/engine/space.js). A sky: { kind, seed, ... }: which of SKIES, which clouds, and of SKY_FORM what is not
+// usual: hue and hue2, its two colours as shares of the colour wheel (none: its star's)
+export const SKIES = Object.freeze({ plain: 'Only stars', ...Object.fromEntries(Object.entries(SPACES).map(([id, s]) => [id, s.name])) });
+// how a sky can be shaped: [least, most, usual]. much: how strong; size: of its clouds; full: how much of it is clouds; dark: dust before
+// them; swirl: how twisted; turn: which way it lies; grain; stars: how bright; dots: built out of dots (Dot clouds are)
+export const SKY_FORM = Object.freeze({ much: [0.1, 2, 1], size: [0.4, 2.5, 1], full: [0, 2, 1], dark: [0, 2, 1], swirl: [0, 2.5, 1], turn: [0, 1, 0], grain: [0, 2.5, 1], stars: [0, 2, 1], dots: [0, 1, 0] });
+export const SKY_SEEDS = Object.freeze([1, 999]);
+const SKY_HUE = { yellow: 0.075, red: 0.005, blue: 0.6, twin: 0.045, pulsar: 0.71, hole: 0.03 }, AGAINST = { yellow: 0.565, red: 0.745, blue: 0.72, twin: 0.92, pulsar: 0.515, hole: 0.77 };   // each star's own colour, and the second beside it
+const STRONG = { plain: 0, dust: 0.6, nebula: 0.5, river: 0.6, veil: 0.5, dots: 0.5, pillars: 0.4, curtains: 0.55, shells: 0.75, cluster: 0.7, deep: 0.8 };   // how strong each is at 1: it stays behind what matters
+const wheel = (h, s, v) => [5, 3, 1].map((n) => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }), on = (v) => v - Math.floor(v);
+// What a system of the galaxy has (choice). Its seed says it, so it is the same for everyone and on every visit (Phex: "a system obviously keeps
+// its assigned one"). MIX is therefore never changed: a kind made later comes to a system by OWN_SKIES. A nebula where the system's plan is one
+const MIX = Object.freeze(['dust', 'nebula', 'river', 'pillars', 'curtains', 'dust', 'dots', 'cluster', 'nebula', 'deep', 'shells', 'veil']), BURST = Object.freeze(['veil', 'shells']);
+export function skyFor(seed, star, layout) {
+  const n = seed >>> 0; if (Object.hasOwn(OWN_SKIES, n)) return OWN_SKIES[n]; const pick = (l) => l[Math.floor(H(n % 7919 + 0.5) * l.length)];
+  return { kind: layout === 'nebula' ? 'nebula' : star === 'pulsar' || star === 'hole' ? pick(BURST) : pick(MIX), seed: 1 + n % 997 };
+}
+const usual = (k, kind) => (k === 'dots' ? +(kind === 'dots') : SKY_FORM[k][2]);
+// one made safe, only with what differs from the usual; null when it is none
+export function tidySky(x) {
+  if (!x || typeof x !== 'object' || !Object.hasOwn(SKIES, x.kind)) return null; const no = (v) => Math.round(v * 1e6) / 1e6, o = { kind: x.kind, seed: Math.round(Math.max(SKY_SEEDS[0], Math.min(SKY_SEEDS[1], Number.isFinite(x.seed) ? x.seed : 1))) };
+  for (const k of ['hue', 'hue2']) if (Number.isFinite(x[k])) o[k] = no(on(x[k]));
+  for (const [k, [lo, hi]] of Object.entries(SKY_FORM)) if (Number.isFinite(x[k])) { const v = no(Math.max(lo, Math.min(hi, x[k]))); if (v !== usual(k, x.kind)) o[k] = v; }
+  return o;
+}
+// every value of it, for a dial; own, own2: its star's colours
+export const skyForm = (sky, star) => { const own = SKY_HUE[star] ?? SKY_HUE.yellow, own2 = AGAINST[star] ?? AGAINST.yellow; return { ...Object.fromEntries(Object.keys(SKY_FORM).map((k) => [k, usual(k, sky.kind)])), ...sky, hue: sky.hue ?? own, hue2: sky.hue2 ?? own2, own, own2 }; };
+// what a painter wants of it: { kind, seed, a, b, form, size, turn } for its picture, { much, stars, dots } for a frame. Two systems with one kind of star are not quite the same colour
+export function skyLook(sky, star) {
+  if (!sky || !Object.hasOwn(SKIES, sky.kind)) return null; const f = skyForm(sky, star), h = sky.hue ?? f.hue + (H(sky.seed * 1.7) - 0.5) * 0.05, k = sky.hue2 ?? f.hue2 + (H(sky.seed * 2.9) - 0.5) * 0.08;
+  return { kind: sky.kind === 'plain' ? 'dust' : sky.kind, seed: sky.seed, a: wheel(on(h), 0.76, 1), b: wheel(on(k), 0.72, 0.78), form: [f.full, f.dark, f.swirl, f.grain], size: f.size, turn: f.turn, much: STRONG[sky.kind] * f.much, stars: f.stars, dots: f.dots };
+}

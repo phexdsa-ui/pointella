@@ -99,6 +99,16 @@ gives the same system.
 - The minimap shows the sun, the belt as a faint ring and the planets as
   dots of their colour.
 
+## The space behind it
+
+**Phex** (2026-12-30): "textures. something worth a space game", "or star dust clouds", then of five shown "All 5 and more to be designed. A system obviously keeps its assigned one".
+
+- Ten kinds ([picture](../mocks/systems/skies.jpg)), coloured by the system's star. A system's sky comes from its seed (`skyFor` in `games/lms/system-looks.js`), so it is the same for everybody on every visit,
+  and the System designer shows the same one. `tests/test-lms-sky.html` holds the assignment fast. Looks only: no rule knows of it.
+- It lies far behind: it moves a quarter as far as the map and grows less than the map does in a zoom (choice).
+- A sky shaped by hand comes in through `games/lms/own-skies.js` ([system-designer.md](../system-designer.md#the-space-behind-it)).
+- `?sky=<kind>` shows another one, `?sky=off` none (to compare the speed). Without the GPU map (`?gl=0`) there is none. Only star systems have one, not the Match or Rift maps.
+
 ## Speed
 
 40 people with 200 fleets crossing the system: about 0.5 ms a rules tick

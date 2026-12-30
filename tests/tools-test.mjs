@@ -48,6 +48,13 @@ u = up(); check('sent again: nothing, both releases count', u.code === 0 && /^0 
 writeFileSync(join(big, 'e'), 'e'); u = up({ CAP: 1 }); check('a refused file stops the build', u.code === 1 && /missing in the releases: e/.test(u.s), u.s);
 const tagsOf = (f, re) => readFileSync(join(ROOT, f), 'utf8').match(re)[1].match(/res-\d+/g).join();
 check('the app looks in the same releases as the upload fills', tagsOf('android/tools/upload-res.sh', /^tags=\((.*)\)/m) === tagsOf('android/shell/src/main/java/com/phex/dotface/ResFiles.java', /TAGS = \{(.*?)\}/));
+// a sky shaped in the System designer, for the players: only the sky of the file, under the system's seed
+const { wrap, write } = await import('../src/studio/file.js'), { buildGalaxy } = await import('../games/lms/galaxy.js'), { systemFrom } = await import('../games/lms/system-design.js');
+const gal = buildGalaxy(1), shaped = { ...systemFrom(gal, 7), sky: { kind: 'pillars', seed: 5, hue: 0.4, dark: 0.9, junk: 'x' } }, sysFile = join(T, 'sys.json'), skies = join(T, 'skies.mjs');
+const putSky = (content, ...a) => { writeFileSync(sysFile, write(wrap('system', content, { id: 's', title: 'Seven', base: { seed: 1, system: 7 } }))); const p = spawnSync(process.execPath, [join(ROOT, 'tools/studio/put-sky.mjs'), ...a, sysFile], { encoding: 'utf8', env: { ...process.env, PUT_SKY_TO: skies } }); return { code: p.status, s: p.stdout + p.stderr }; };
+let k = putSky(shaped); const own = (await import(skies)).OWN_SKIES[gal.systems[7].seed];
+check('a shaped sky goes to the players under its system\'s seed, and nothing else of the file', k.code === 0 && own?.kind === 'pillars' && own.seed === 5 && own.hue === 0.4 && own.dark === 0.9 && !('junk' in own), k.s + JSON.stringify(own));
+k = putSky(shaped, '--out'); check('taken out again: the game\'s own', k.code === 0 && !readFileSync(skies, 'utf8').includes(`${gal.systems[7].seed}:`), k.s);
 srv.close(); rmSync(T, { recursive: true, force: true });
 
 const y = spawnSync('python3', [join(ROOT, 'tools/youtube/test-upload.py')], { encoding: 'utf8' }); check('YouTube: the upload against a made-up YouTube', y.status === 0, y.stdout + y.stderr);

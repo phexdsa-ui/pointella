@@ -268,6 +268,11 @@ the screen, not their number (`games/lms/world-gl.js`):
 
 Headless they draw without an error at two pixels a dot; a phone's speed is not measured. Checked by `test-lms-worlds`.
 
+## The space behind a system (2026-12-30)
+
+The clouds ([star-system.md](star-system.md#the-space-behind-it)) are far too much work for every frame. `games/lms/sky-gl.js` paints them once into a picture of 2048 x 2048 dots, in 64 strips, one a frame,
+and fades it in. After that a frame costs one look into that picture for every pixel, plus the stars. It takes 16 MB on the graphics card. `?fps` with and without `?sky=off` shows what it costs; a phone's speed is not measured.
+
 ## Huge battles (2026-12-26)
 
 **Phex**'s phone, the simulator with 4 x 300 fleets (24,700 ships): 6 fps, the rules 141 of 167 ms a frame, the 3D code 32. In `fight()` every
