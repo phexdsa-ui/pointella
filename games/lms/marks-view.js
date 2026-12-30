@@ -17,6 +17,7 @@ import { createAimRing } from './aim-ring.js';
 import { insets } from './hud.js';
 import { MARK_EVENTS, MARK_EACH, EVENT_AHEAD } from './marks.js';
 import { KEEP_MAX, xyText } from './places.js';
+import { longTag } from './wings.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, BG = 'Bungee, Fredoka, system-ui', FR = 'Fredoka, system-ui';
 export const FLAG_COLOUR = Object.freeze({ own: C['mood-mint'], event: C['mood-amber'], tp: C['mood-sky'], rally: C['mood-lilac'], prime: C.bad, defend: C.dot });
@@ -312,13 +313,13 @@ export function createFlags(ui, { kept, here, partner = null, now = Date.now, do
     // Chill: your Wing and the team apart, the team folded Wing by Wing with your partner Wing on top (Phex)
     const tagOf = (pid) => ui.net?.tags?.get(pid) ?? '', wings = ui.net?.wingState?.list ?? [], home = ui.net?.wingState?.mine?.tag || tagOf(ui.ME), by = new Map(), star = partner?.get();
     for (const m of rest) { const k = tagOf(m.by); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
-    const mates = home ? by.get(home) ?? [] : []; if (home) by.delete(home);
+    const long = (tag) => longTag(team(), tag), mates = home ? by.get(home) ?? [] : []; if (home) by.delete(home);
     if (star && star.tag !== home && !by.has(star.tag)) by.set(star.tag, []);
     const pinned = (k) => !!star && k === star.tag, order = [...by].sort(([a, x], [b, y]) => pinned(b) - pinned(a) || !a - !b || y.length - x.length || a.localeCompare(b));
-    return [{ ...you, sub: 'wing' }, { title: txt('Your Wing\'s flags'), word: home ? `[${home}]` : '', icon: 'wing', rows: few(mates.map(line), 'wing'), sub: 'wing' }, { ...quiet, sub: 'wing' },
+    return [{ ...you, sub: 'wing' }, { title: txt('Your Wing\'s flags'), word: home ? `[${long(home)}]` : '', icon: 'wing', rows: few(mates.map(line), 'wing'), sub: 'wing' }, { ...quiet, sub: 'wing' },
       { ghost: true, sub: 'wing', rows: [], none: home ? txt('Nothing here right now') : txt('Join a Wing to see its flags here') }, { ghost: true, sub: 'team', rows: [], none: txt('Nothing here right now') },
-      ...order.map(([k, ms]) => { const w = wings.find((q) => q.tag === k); return { title: k ? `[${k}]${w?.name ? ` ${w.name}` : ''}` : txt('No Wing'), fold: `w${k}`, open: pinned(k) || order.length === 1, keep: pinned(k), icon: k ? 'wing' : 'people', crest: w?.crest ?? null, kinds: [...new Set(ms.map((m) => `fl-${m.kind}`))], rows: few(ms.map(line), `w${k}`), sub: 'team',
-        star: partner?.can(k) ? { on: pinned(k), go: () => partner.toggle(k), word: pinned(k) ? txt('[{tag}] is your partner Wing. Tap to unpin it', { tag: k }) : txt('Pin [{tag}] as your partner Wing', { tag: k }) } : null }; })];
+      ...order.map(([k, ms]) => { const w = wings.find((q) => q.tag === k); return { title: k ? `[${long(k)}]${w?.name ? ` ${w.name}` : ''}` : txt('No Wing'), fold: `w${k}`, open: pinned(k) || order.length === 1, keep: pinned(k), icon: k ? 'wing' : 'people', crest: w?.crest ?? null, kinds: [...new Set(ms.map((m) => `fl-${m.kind}`))], rows: few(ms.map(line), `w${k}`), sub: 'team',
+        star: partner?.can(k) ? { on: pinned(k), go: () => partner.toggle(k), word: pinned(k) ? txt('[{tag}] is your partner Wing. Tap to unpin it', { tag: long(k) }) : txt('Pin [{tag}] as your partner Wing', { tag: long(k) }) } : null }; })];
   }
   return {
     open, close, tap, list, shown, frame, sheet,

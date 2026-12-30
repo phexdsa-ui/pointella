@@ -87,10 +87,10 @@ try {
   L.net.wing(); await wait(200);
   L.g.plant(L.ME, 'tp', L.g.P(L.ME).x + 300, L.g.P(L.ME).y); bob.plant('tp', 300, 300); bob.plant('defend', 0, 0); for (let i = 0; i < 2; i++) dan.plant('tp', 300 + i * 200, -300); cat.plant('rally', -400, 300);
   await until(() => L.g.marks.length === 7, 4000); await look(); await tap(sub('wing')); await look();
-  check('Wing: yours, then your Wing\'s, by name', heads()[0] === 'Your flags' && heads()[1] === 'Your Wing\'s flags' && /\[SKYT\]/.test(q('#overview [data-group="Your Wing\'s flags"]').textContent) && rows().length === 3 && rows().filter((r) => r.startsWith('Bob: ')).length === 2, `${heads().join(', ')} | ${rows().join('; ')}`);
+  check('Wing: yours, then your Wing\'s, by name', heads()[0] === 'Your flags' && heads()[1] === 'Your Wing\'s flags' && /·SKYT\]/.test(q('#overview [data-group="Your Wing\'s flags"]').textContent) && rows().length === 3 && rows().filter((r) => r.startsWith('Bob: ')).length === 2, `${heads().join(', ')} | ${rows().join('; ')}`);
   check('nobody else\'s', !rows().some((r) => /Cat|Dan|Eve/.test(r))); check('its number and the team\'s', num('wing') === '3' && num('team') === '4', `${num('wing')} ${num('team')}`);
   await tap(sub('team')); await look();
-  check('Team: a fold for each Wing, those without one last, all shut', heads().join() === '[NOVA] Night Owls,[EMBR] Ember Wolves,No Wing' && !rows().length, `${heads().join()} | ${rows().join('; ')}`);
+  check('Team: a fold for each Wing, those without one last, all shut', heads().map((h) => h.replace(/^\[[MRAL]·/, '[')).join() === '[NOVA] Night Owls,[EMBR] Ember Wolves,No Wing' && /^\[[MRAL]·NOVA/.test(heads()[0]) && !rows().length, `${heads().join()} | ${rows().join('; ')}`);
   check('a shut one says how many and of which kinds, with its crest', fold('NOVA').querySelector('small').textContent === '2' && fold('EMBR').querySelector('.kd [data-ic=fl-rally]') && fold('EMBR').querySelector('canvas.crest'));
   check('big enough for a finger, nothing wider than the panel', qa('#overview .fold button').filter(vis).every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.getBoundingClientRect().right <= $('overview').getBoundingClientRect().right), qa('#overview .fold button').map((b) => `${b.offsetWidth}x${b.offsetHeight}`).join());
   await tap(fold('NOVA').querySelector('.fd')); await look(); check('a tap opens it: Dan\'s two places in one row', rows().join() === '2 teleport places, 2 free' && fold('NOVA').querySelector('.fd').getAttribute('aria-expanded') === 'true', rows().join());
@@ -98,9 +98,9 @@ try {
 
   section('the partner Wing');
   await tap(fold('EMBR').querySelector('.st')); await look();
-  check('its star: pinned at the top and open', heads()[0].startsWith('[EMBR]') && fold('EMBR').classList.contains('open') && rows().some((r) => r.startsWith('Cat: Rally')), `${heads().join()} | ${rows().join()}`);
-  { const m = L.g.marks.find((x) => x.by === cat.seat().p.id); cat.say({ t: 'cmd', name: 'unplant', args: [m.id] }); await until(() => !L.g.marks.includes(m), 3000); await look(); check('it stays on top without a flag', heads()[0].startsWith('[EMBR]') && fold('EMBR').querySelector('small').textContent === '0', heads().join()); }
-  await tap(fold('NOVA').querySelector('.st')); await look(); check('one partner at a time: another star moves it', heads()[0].startsWith('[NOVA]') && !fold('EMBR'), heads().join());
+  check('its star: pinned at the top and open', heads()[0].includes('·EMBR]') && fold('EMBR').classList.contains('open') && rows().some((r) => r.startsWith('Cat: Rally')), `${heads().join()} | ${rows().join()}`);
+  { const m = L.g.marks.find((x) => x.by === cat.seat().p.id); cat.say({ t: 'cmd', name: 'unplant', args: [m.id] }); await until(() => !L.g.marks.includes(m), 3000); await look(); check('it stays on top without a flag', heads()[0].includes('·EMBR]') && fold('EMBR').querySelector('small').textContent === '0', heads().join()); }
+  await tap(fold('NOVA').querySelector('.st')); await look(); check('one partner at a time: another star moves it', heads()[0].includes('·NOVA]') && !fold('EMBR'), heads().join());
   await tap(fold('NOVA').querySelector('.st')); await look(); check('the same star again: none', !qa('#overview .st.on').length);
   await tap($('ovTab')); await wait(100);
   await tap($('meWing')); await until(() => L.wingView.isOpen, 2000); await tap(q('#wings [data-tab="team"]')); await wait(200); const star = () => qa('#wings .wg-list .wg-row').find((r) => /EMBR/.test(r.textContent))?.querySelector('.wg-star');
@@ -108,7 +108,7 @@ try {
   { const b = star().getBoundingClientRect(); check('…on the screen', b.right <= w.innerWidth && b.width >= 40, `${b.right | 0} ${b.width | 0}`); }
   check('…and the Wing\'s name is still whole', qa('#wings .wg-list .nm').every((e) => e.scrollWidth <= e.clientWidth), qa('#wings .wg-list .nm').map((e) => `${e.scrollWidth}/${e.clientWidth}`).join());
   await tap(star()); await wait(150); check('…it pins', star().classList.contains('on')); await tap(q('#wings .wg-close')); await wait(100);
-  await tap($('ovTab')); await look(); check('and Flags has it on top', heads()[0]?.startsWith('[EMBR]'), heads().join());
+  await tap($('ovTab')); await look(); check('and Flags has it on top', heads()[0]?.includes('·EMBR]'), heads().join());
 
   section('its name changes, it is gone');
   { const kept = { 'lms.partner': '{"id":4,"tag":"OLD","name":"Old"}' }, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } }; let list = [];

@@ -14,7 +14,7 @@
 
 export const MID = 500, STEP = 100;
 export const KEEP_MAX = 30, KEEP_NAME = 20;
-const LETTER = 'MRAL';   // the teams: Mint, Rose, Amber, Lilac
+export const LETTER = 'MRAL';   // the teams: Mint, Rose, Amber, Lilac
 
 const pad = (n) => String(n).padStart(2, '0');
 

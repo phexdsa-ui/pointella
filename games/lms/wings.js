@@ -4,6 +4,9 @@
 //
 //   WING                      the numbers (members, stewards, name and tag lengths, renames, reports)
 //   wingName(s) / wingTag(s)  { ok, v } a cleaned name or tag, or { ok: false, why }
+//                             old: true for one already in use (a saved copy): two letters and reserved ones stay
+//   longTag(team, tag)        'M·SKYT': the tag as it is shown, the faction's letter first (Phex: "wings need their faction
+//                             embedded when named short to stay unique"); a tag is unique inside its team only
 //   badWord(s)                true when a name or tag holds a word on the filter list
 //   crestOk(c)                a crest as the server keeps it: { bits, sym, a, b, shape } (else null)
 //   crestGrid(c)              its 7 × 7 dots: 0 none, 1 colour a, 2 colour b (the middle dot)
@@ -12,12 +15,13 @@
 //   hallTier(level, members)  0 none yet, 1 Outpost, 2 Hall, 3 Citadel, 4 Wonder
 
 import { t as txt } from '../../ui/text.js';
+import { LETTER } from './places.js';
 export const WING = Object.freeze({
   minMembers: 3,      // a real Wing from 3 (choice); founded with 1
   maxMembers: 30,
   stewards: 3,        // besides the founder
   nameMin: 3, nameMax: 24,
-  tagMin: 2, tagMax: 4,
+  tagMin: 3, tagMax: 4,   // Phex: "i would suggest 3-4"; the faction's letter comes on top
   renameMs: 7 * 24 * 3600 * 1000,   // a new name or tag once a week; the old tag stays reserved as long
   reports: 3,         // reports from this many different teams hide a name
   applyMax: 20,       // waiting applications a Wing keeps
@@ -39,27 +43,32 @@ export function badWord(s) {
   return words.some((w) => WORDS.has(w)) || ANYWHERE.some((w) => joined.includes(fold(w)));
 }
 
+// the key two names clash by: case and look-alikes ignored
+export const nameKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
+// kept for the game's own Wings: the NPC army of the safe systems (Phex: "[TAG] The Aerie Guard") and the newcomers' home, Fledglings [FLDG]
+const TAG_KEPT = new Set(['TAG', 'FLDG']), NAME_KEPT = new Set(['The Aerie Guard', 'Aerie Guard', 'Fledglings'].map((s) => nameKey(s)));
 // no control or invisible characters, letters of any script, digits, spaces, - and '
-export function wingName(v) {
+export function wingName(v, { old = false } = {}) {
   if (typeof v !== 'string') return { ok: false, why: txt('Give your Wing a name') };
   const s = v.normalize('NFC').replace(/\s+/g, ' ').trim();
   if (s.length < WING.nameMin || s.length > WING.nameMax) return { ok: false, why: txt('A name has {nameMin} to {nameMax} letters', { nameMin: WING.nameMin, nameMax: WING.nameMax }) };
   if (!/^[\p{L}\p{N}][\p{L}\p{N} '-]*$/u.test(s)) return { ok: false, why: txt('Letters, digits, spaces, - and \' only') };
   if (badWord(s)) return { ok: false, why: txt('Pick another name') };
+  if (!old && NAME_KEPT.has(nameKey(s))) return { ok: false, why: txt('That name is taken') };
   return { ok: true, v: s };
 }
 // tags that are hate symbols as letters or numbers
 const TAG_BAD = new Set(['SS', 'SA', 'SD', 'KKK', 'HJ', 'HH', '88', '18', '14', '1488', '1418', 'NSDA', 'AH', 'WP', 'ACAB']);
-export function wingTag(v) {
+export const longTag = (team, tag) => (tag && LETTER[team] ? `${LETTER[team]}·${tag}` : tag ?? '');
+export function wingTag(v, { old = false } = {}) {
   if (typeof v !== 'string') return { ok: false, why: txt('Give your Wing a tag') };
   const s = v.trim().toUpperCase();
-  if (s.length < WING.tagMin || s.length > WING.tagMax) return { ok: false, why: txt('A tag has {tagMin} to {tagMax} letters', { tagMin: WING.tagMin, tagMax: WING.tagMax }) };
+  if (s.length < (old ? 2 : WING.tagMin) || s.length > WING.tagMax) return { ok: false, why: txt('A tag has {tagMin} to {tagMax} letters', { tagMin: WING.tagMin, tagMax: WING.tagMax }) };
   if (!/^[A-Z0-9]+$/.test(s)) return { ok: false, why: txt('A tag is capital letters and digits') };
   if (TAG_BAD.has(s) || badWord(s)) return { ok: false, why: txt('Pick another tag') };
+  if (!old && TAG_KEPT.has(s)) return { ok: false, why: txt('That tag is taken') };
   return { ok: true, v: s };
 }
-// the key two names clash by: case and look-alikes ignored
-export const nameKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 
 // ---- the crest: 7 × 7 dots, mirrored; bits hold the left half (4 columns × 7 rows, 28 bits) or a quarter (4 × 4) ----
 export function crestOk(c) {

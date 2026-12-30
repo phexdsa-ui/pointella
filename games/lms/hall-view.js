@@ -20,6 +20,7 @@ import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, METALS, LIGHTS, DUSTS, NEBULAS,
 import { hallModel, pieceModel, stale } from './hall-art.js';
 import { drawHall } from './hall-models.js';
 import { LOOT, RARITY } from './treasure.js';
+import { longTag } from './wings.js';
 import { MONSTERS } from './rules.js';
 import { drawMonster, drawTreasure } from './monsters.js';
 import { BRAND } from '../../ui/brand.js';
@@ -159,7 +160,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     if (!recipe) return;
     const w = wing();
     const top = $('.hl-crest'); top.replaceChildren(); if (w?.crest) top.append(crestCanvas(w.crest, 30)); else top.innerHTML = ti('hall');
-    $('.hl-name').textContent = w ? `[${w.tag}] ${w.name}` : '';
+    $('.hl-name').textContent = w ? `[${longTag(w.team, w.tag)}] ${w.name}` : '';
     $('.hl-tier').innerHTML = `<span class="k">${ROMAN[tier]}</span>${ti('people')}${w?.members ?? 8}`;
     $('.hl-tiers').hidden = !preview;
     for (const b of el.querySelectorAll('.hl-tiers .pt-key')) b.classList.toggle('main', Number(b.dataset.tier) === tier);

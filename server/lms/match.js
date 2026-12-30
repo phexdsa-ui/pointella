@@ -329,7 +329,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const signs = people && google ? createSignIn({ people, now, ...google, tell: (token, m) => socks.get(token)?.(m) }) : null;
   // friends and the blacklist (social.js, docs/lms/friends.md); what every match needs to know of a person
   const live = (token) => ({ on: socks.has(token), sys: matches.find((m) => m.sys !== null && m.seats.get(token)?.send)?.sys ?? null });
-  const social = people && createSocial({ disk, people, now, live, tagOf: (t) => gx?.wings.tagOf(t) ?? '' });
+  const social = people && createSocial({ disk, people, now, live, tagOf: (t) => gx?.wings.longTagOf(t) ?? '' });
   // leaders: rally leaders by name and number, as friends write them ("Ann #4821"), or by public id
   const lead = new Set(leaders.map((s) => s.toLowerCase().replace(/\s+/g, '')));
   const leads = (t) => { const p = lead.size && people?.of(t); return !!p && (lead.has(`${p.name}#${p.no}`.toLowerCase().replace(/\s+/g, '')) || lead.has(p.id.toLowerCase())); };
@@ -727,7 +727,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const r = gx.wings.act(token, p.team, p.name, m);
           if (!r.ok) { say({ t: 'no', name: 'wing', why: r.why }); return; }
           for (const t of new Set([token, ...r.touched])) tellWing(t);
-          if ((m.do === 'accept' || m.do === 'decline') && people) away(people.byId(m.who)?.token, m.do === 'accept' ? `You are in the Wing [${gx.wings.tagOf(token)}] now: ${p.name} took you in` : `The Wing [${gx.wings.tagOf(token)}] did not take you in`);
+          if ((m.do === 'accept' || m.do === 'decline') && people) away(people.byId(m.who)?.token, m.do === 'accept' ? `You are in the Wing [${gx.wings.longTagOf(token)}] now: ${p.name} took you in` : `The Wing [${gx.wings.longTagOf(token)}] did not take you in`);
           if (r.hall) for (const x of systems()) { const s = gx.gal.systems[x.sys]; if (s && (s.hall != null || s.own != null) && s.arm === p.team) x.rehall(); }
         },
         // the Aerie's event board (wings.md step 5; Phex: "a central join the event view"): what's on, from your Aerie
@@ -847,9 +847,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (m.do === 'wing') {
             const id = gx?.wings.of(token), role = gx?.wings.roleOf(token);
             if (role !== 'founder' && role !== 'steward') { no('Only the founder and stewards write to the whole Wing'); return; }
-            const r = mail.wing(token, gx.wings.tagOf(token), gx.wings.members(id), m.text);
+            const r = mail.wing(token, gx.wings.longTagOf(token), gx.wings.members(id), m.text);
             if (!r.ok) { no(r.why); return; }
-            for (const t of r.to) tellMail(t, { got: { name: `[${gx.wings.tagOf(token)}] ${people.of(token).name}` } });
+            for (const t of r.to) tellMail(t, { got: { name: `[${gx.wings.longTagOf(token)}] ${people.of(token).name}` } });
             say({ t: 'mailed', to: `your Wing (${r.to.length})` }); return;
           }
           const r = mail.act(token, m); if (!r.ok) no(r.why); tellMail(token);

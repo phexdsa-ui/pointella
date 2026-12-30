@@ -22,6 +22,7 @@
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
 import { PRACTICE, practiceUrl } from './practice.js';   // first: it says what localStorage is
+import { longTag } from './wings.js';
 import { createGame, defaultPlayers, TYPE_IDS, TEAMS, RULES, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
@@ -446,7 +447,7 @@ const wingView = createWingView({ before: $('hud'), partner, send: (m) => conn?.
 const HALL_KEY = 'lms.hall';
 const hallKept = () => { try { const v = localStorage.getItem(HALL_KEY); return v ? unpackRecipe(v) : null; } catch { return null; } };
 const hallView = createHallView({ before: $('hud'), onHangar: () => { hallView.close(); hangarView.open(looks); },
-  wing: () => { const m = wingView.state?.mine; return m ? { name: m.name, tag: m.tag, crest: m.crest, level: m.level, members: m.n, on: m.n } : null; },
+  wing: () => { const m = wingView.state?.mine; return m ? { name: m.name, tag: m.tag, team: m.team, crest: m.crest, level: m.level, members: m.n, on: m.n } : null; },
   // online the Wing's hall is kept by the server (step 3): it stands on its place, or in your own-hall system
   onBuild(r) { const m = wingView.state?.mine;
     if (net?.sys != null && m) { const c = costOf(m.hall ? unpackRecipe(m.hall) : null, r);
@@ -532,7 +533,7 @@ const storyAsks = (!TEST || q.has('story')) && !PRACTICE;
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
 function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
-  hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? txt('[{tag}] · place {hall}', { tag: wingView.state.mine.tag, hall: galaxy.systems[s].hall }) : txt('[{tag}] · your hall', { tag: wingView.state.mine.tag }); },
+  hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? txt('[{tag}] · place {hall}', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag), hall: galaxy.systems[s].hall }) : txt('[{tag}] · your hall', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag) }); },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(inLang(r.why)); return; } aerieView.close(); hint(txt('Teleporting to your Wing\'s hall…'), 3000); } });
 function placesShow() {   // the places at the bottom that not every game has
   $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online

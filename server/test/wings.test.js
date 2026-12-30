@@ -3,7 +3,7 @@
 // rename, report, tags on seats and chat, Wing chat across systems, the galaxy copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wingName, wingTag, badWord, crestOk, crestGrid, crestFrom, wingLevel, hallTier, WING } from '../../games/lms/wings.js';
+import { wingName, wingTag, longTag, badWord, crestOk, crestGrid, crestFrom, wingLevel, hallTier, WING } from '../../games/lms/wings.js';
 import { createWings } from '../lms/wings.js';
 import { createLobby } from '../lms/match.js';
 import { createGalaxy } from '../lms/galaxy.js';
@@ -21,8 +21,35 @@ test('names and tags: chosen by the Wing, cleaned, the filter', () => {
   for (const bad of ['f4ggot crew', 'N1GGA', 'Hitler Youth', 'nazis united']) assert.equal(wingName(bad).ok, false, bad);
   for (const ok of ['Torpedo Bay', 'Scunthorpe', 'Classic Wings', 'Assassins']) assert.equal(wingName(ok).ok, true, ok);
   assert.deepEqual(wingTag(' skyt '), { ok: true, v: 'SKYT' });
-  for (const bad of ['S', 'TOOLONG', 'A-B', 'SS', '88', '1488', 'KKK']) assert.equal(wingTag(bad).ok, false, bad);
+  for (const bad of ['S', 'AB', 'TOOLONG', 'A-B', 'SS', '88', '1488', 'KKK']) assert.equal(wingTag(bad).ok, false, bad);
   assert.equal(badWord('h1tl3r'), true, 'look-alike letters folded');
+});
+
+test('tags: 3 to 4 letters, unique in their team, the faction\'s letter in front, two kept for the game', () => {
+  assert.deepEqual([longTag(0, 'TAG'), longTag(1, 'TAG'), longTag(2, 'TAG'), longTag(3, 'TAG'), longTag(0, '')], ['M·TAG', 'R·TAG', 'A·TAG', 'L·TAG', '']);
+  assert.equal(wingTag('tag').why, 'That tag is taken', 'the Aerie Guard\'s'); assert.equal(wingTag('FLDG').ok, false, 'the Fledglings\'');
+  assert.equal(wingName('the aerie guard').ok, false); assert.equal(wingName('Fledglings').ok, false); assert.equal(wingName('Aerie Guardians').ok, true);
+  let now = 1e12; const w = createWings({ now: () => now });
+  assert.ok(w.act(T(1), 0, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }).ok);
+  assert.ok(w.act(T(2), 1, 'Bob', { do: 'found', name: 'Sky Terrors', tag: 'SKYT' }).ok, 'another faction may have the same tag');
+  assert.equal(w.act(T(3), 1, 'Cat', { do: 'found', name: 'Third', tag: 'SKYT' }).why, 'That tag is taken');
+  assert.equal(w.act(T(3), 1, 'Cat', { do: 'found', name: 'Sky Talons', tag: 'CAT' }).why, 'That name is taken', 'names stay one of a kind in the galaxy');
+  assert.deepEqual([w.longTagOf(T(1)), w.longTagOf(T(2)), w.longTagOf(T(3))], ['M·SKYT', 'R·SKYT', '']);
+  // a tag given up is kept for its own faction only
+  w.act(T(2), 1, 'Bob', { do: 'leave' });
+  assert.equal(w.act(T(3), 1, 'Cat', { do: 'found', name: 'Third', tag: 'SKYT' }).why, 'That tag is taken');
+  assert.ok(w.act(T(4), 2, 'Dan', { do: 'found', name: 'Fourth', tag: 'SKYT' }).ok);
+});
+
+test('Wings from before: a two-letter tag and a tag kept by now stay until they are renamed', () => {
+  const now = 1e12, a = createWings({ now: () => now });
+  a.act(T(1), 0, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }); a.act(T(2), 0, 'Bob', { do: 'found', name: 'Two', tag: 'TWO' });
+  const old = JSON.parse(JSON.stringify(a.copy())); old.wings[0].tag = 'SK'; old.wings[1].tag = 'TAG'; old.held = [['GONE', now + 1000]];
+  const b = createWings({ now: () => now }); b.take(old);
+  assert.deepEqual([b.tagOf(T(1)), b.tagOf(T(2))], ['SK', 'TAG'], 'nobody loses their Wing');
+  assert.equal(b.act(T(1), 0, 'Ann', { do: 'rename', name: 'New Talons', tag: 'SK' }).ok, false, 'a new name needs a tag of 3 or 4');
+  assert.ok(b.act(T(1), 0, 'Ann', { do: 'rename', name: 'New Talons', tag: 'NEW' }).ok);
+  assert.equal(b.act(T(3), 1, 'Cat', { do: 'found', name: 'Third', tag: 'GONE' }).why, 'That tag is taken', 'a tag held in an older copy');
 });
 
 test('crests and levels', () => {
@@ -168,7 +195,7 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   const recipe = packRecipe(cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1, level: 1 }));
   const L = (i) => String.fromCharCode(65 + i);
   const founders = Array.from({ length: HALLS.places + 2 }, (_, i) => T(100 + i));
-  founders.forEach((t, i) => { assert.ok(w.act(t, 0, `P${i}`, { do: 'found', name: `Wing ${L(i)}${L(i)}`, tag: `K${i}` }).ok); w.points(t, 'built', i); });
+  founders.forEach((t, i) => { assert.ok(w.act(t, 0, `P${i}`, { do: 'found', name: `Wing ${L(i)}${L(i)}`, tag: `K${i}X` }).ok); w.points(t, 'built', i); });
   assert.equal(w.act(founders[0], 0, 'x', { do: 'hall', recipe }).why, 'A hall needs 3 members', 'a Wing of one has no hall yet');
   founders.forEach((t, i) => { for (const k of [0, 1]) { const x = T(500 + i * 2 + k); w.act(x, 0, 'M', { do: 'apply', id: w.of(t) }); w.act(t, 0, 'x', { do: 'accept', who: w.idOf(x) }); } });
   const member = T(300); w.act(member, 0, 'Mem', { do: 'apply', id: w.of(founders[0]) }); w.act(founders[0], 0, 'P0', { do: 'accept', who: w.idOf(member) });
@@ -177,10 +204,10 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   for (const t of founders) { w.give(t, 1e5); assert.ok(w.act(t, 0, 'x', { do: 'hall', recipe }).ok); }
   done();
   const top = gx.hallFor(gal.halls[0][0], member);
-  assert.equal(top.tag, `K${HALLS.places + 1}`, 'place 1: the Wing with the most points');
+  assert.equal(top.tag, `K${HALLS.places + 1}X`, 'place 1: the Wing with the most points');
   assert.equal(top.recipe, recipe);
   assert.equal(gx.hallsOf(0).length, 15, 'the map shows 15 places taken');
-  assert.equal(gx.hallFor(gal.owns[0], founders[0]).tag, 'K0', 'the own-hall system: your Wing\'s hall, it has no place');
+  assert.equal(gx.hallFor(gal.owns[0], founders[0]).tag, 'K0X', 'the own-hall system: your Wing\'s hall, it has no place');
   assert.equal(gx.hallFor(gal.owns[0], founders[5]), null, 'a Wing with a place sees no hall in the own-hall system');
   assert.equal(gx.hallFor(gal.owns[1], founders[0]), null, 'another team\'s own-hall system: nothing');
   assert.equal(gx.hallFor(gal.homes[0], founders[0]), null, 'a plain system: no hall');

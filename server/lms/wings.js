@@ -11,6 +11,7 @@
 //   wings.view(token, team)            { mine, list, applied } for that person (see below)
 //   wings.idOf(token)                  their public id (above)
 //   wings.of(token) / tagOf(token)     the Wing's id / its tag ('' when none, '????' while hidden)
+//   wings.longTagOf(token)             that tag with the faction's letter ('M·SKYT'), for what other people read as text
 //   wings.members(id)                  the tokens of a Wing
 //   wings.points(token, kind, n)       a member earned the Wing points (WING_POINTS)
 //   wings.named(token, pname)          a member's name changed
@@ -29,7 +30,7 @@
 
 import { HALLS } from '../../games/lms/galaxy.js';
 import { cleanRecipe, packRecipe, unpackRecipe, costOf, TREASURE_PIECE, TROPHIES } from '../../games/lms/hall.js';
-import { WING, wingName, wingTag, nameKey, crestOk, crestFrom, wingLevel, hallTier, WING_POINTS } from '../../games/lms/wings.js';
+import { WING, wingName, wingTag, longTag, nameKey, crestOk, crestFrom, wingLevel, hallTier, WING_POINTS } from '../../games/lms/wings.js';
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
@@ -53,7 +54,7 @@ export function createIds() {
 export function createWings({ now = () => Date.now(), seen = () => null, idOf = createIds().of } = {}) {
   const wings = new Map();    // id -> wing
   const of = new Map();       // token -> wing id
-  const held = new Map();     // tag -> until (ms): a tag given up stays reserved a while
+  const held = new Map();     // team:tag -> until (ms): a tag given up stays reserved a while
   let next = 1;
   // step 3b, the weekly ranking (Phex's plan: "re-ranked every Monday by the week's Wing points"): the places of each
   // team as ranked at the start of the week; a hall built since fills an empty place at once (choice)
@@ -70,21 +71,23 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
   const role = (w, token) => (w.founder === token ? 'founder' : w.stewards.has(token) ? 'steward' : w.members.has(token) ? 'member' : null);
   const leads = (w, token) => role(w, token) === 'founder' || role(w, token) === 'steward';
   const no = (why) => ({ ok: false, why });
-  const taken = (name, tag, but = null) => {
+  const heldKey = (team, tag) => `${team}:${tag}`;
+  // a name is one of a kind in the galaxy, a tag in its team (it is shown with the faction's letter: longTag)
+  const taken = (name, tag, team, but = null) => {
     const k = nameKey(name);
     for (const w of wings.values()) {
       if (w.id === but) continue;
       if (name && nameKey(w.name) === k) return 'That name is taken';
-      if (tag && w.tag === tag) return 'That tag is taken';
+      if (tag && w.team === team && w.tag === tag) return 'That tag is taken';
     }
-    if (tag && (held.get(tag) ?? 0) > now() && !(but && wings.get(but)?.was === tag)) return 'That tag is taken';
+    if (tag && (held.get(heldKey(team, tag)) ?? 0) > now() && !(but && wings.get(but)?.was === tag)) return 'That tag is taken';
     return null;
   };
   const shown = (w) => !w.hidden;
-  const summary = (w) => ({ earned: w.earned ?? [], hall: w.hall ?? null, bank: w.bank ?? 0, week: w.week ?? 0, building: w.build ? { recipe: w.build.recipe, at: w.build.at } : null, id: w.id, name: shown(w) ? w.name : `Wing ${w.id}`, tag: shown(w) ? w.tag : '????', crest: w.crest, n: w.members.size, level: wingLevel(w.points), tier: hallTier(wingLevel(w.points), w.members.size), points: w.points });
+  const summary = (w) => ({ team: w.team, earned: w.earned ?? [], hall: w.hall ?? null, bank: w.bank ?? 0, week: w.week ?? 0, building: w.build ? { recipe: w.build.recipe, at: w.build.at } : null, id: w.id, name: shown(w) ? w.name : `Wing ${w.id}`, tag: shown(w) ? w.tag : '????', crest: w.crest, n: w.members.size, level: wingLevel(w.points), tier: hallTier(wingLevel(w.points), w.members.size), points: w.points });
   function drop(w, token) {
     w.members.delete(token); w.stewards.delete(token); of.delete(token);
-    if (!w.members.size) { held.set(w.tag, now() + WING.renameMs); wings.delete(w.id); return; }
+    if (!w.members.size) { held.set(heldKey(w.team, w.tag), now() + WING.renameMs); wings.delete(w.id); return; }
     if (w.founder === token) {   // the founder goes: the oldest steward, else the oldest member
       const by = (list) => [...list].sort((a, b) => w.members.get(a).at - w.members.get(b).at)[0];
       w.founder = by(w.stewards.size ? w.stewards : w.members.keys());
@@ -102,7 +105,7 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
           if (mine) return no('Leave your Wing first');
           const n = wingName(m.name); if (!n.ok) return n;
           const t = wingTag(m.tag); if (!t.ok) return t;
-          const clash = taken(n.v, t.v); if (clash) return no(clash);
+          const clash = taken(n.v, t.v, team); if (clash) return no(clash);
           const id = next++, at = now();
           const w = { id, team, name: n.v, tag: t.v, crest: crestOk(m.crest) ?? crestFrom(id * 7919), founder: token, stewards: new Set(), members: new Map([[token, { name, at }]]), apps: new Map(), points: 0, at, renamed: 0, reports: new Set(), hidden: false, was: null };
           wings.set(id, w); of.set(token, id);
@@ -157,8 +160,8 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
           if (now() - mine.renamed < WING.renameMs && !mine.hidden) return no('A new name once a week');
           const n = wingName(m.name); if (!n.ok) return n;
           const t = wingTag(m.tag); if (!t.ok) return t;
-          const clash = taken(n.v, t.v === mine.tag ? null : t.v, mine.id); if (clash) return no(clash);
-          if (t.v !== mine.tag) { held.set(mine.tag, now() + WING.renameMs); mine.was = mine.tag; }
+          const clash = taken(n.v, t.v === mine.tag ? null : t.v, mine.team, mine.id); if (clash) return no(clash);
+          if (t.v !== mine.tag) { held.set(heldKey(mine.team, mine.tag), now() + WING.renameMs); mine.was = mine.tag; }
           mine.name = n.v; mine.tag = t.v; mine.renamed = now(); mine.hidden = false; mine.reports.clear();
           return { ok: true, touched: [...mine.members.keys()] };
         }
@@ -227,6 +230,7 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
     roleOf(token) { const w = wings.get(of.get(token)); return w ? role(w, token) : null; },
     levelOf(token) { const w = wings.get(of.get(token)); return w ? wingLevel(w.points) : 0; },   // mercs: an Ace needs Wing level 3
     tagOf(token) { const w = wings.get(of.get(token)); return !w ? '' : w.hidden ? '????' : w.tag; },
+    longTagOf(token) { const w = wings.get(of.get(token)); return w ? longTag(w.team, api.tagOf(token)) : ''; },
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
     points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) { rerank(); w.points += p; w.week = (w.week ?? 0) + p; } },
     named(token, pname) { const w = wings.get(of.get(token)); if (w && typeof pname === 'string') w.members.get(token).name = pname.slice(0, 16); },
@@ -250,8 +254,8 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
       if (!c || !Array.isArray(c.wings)) return false;
       for (const x of c.wings) {
         if (!x || !Number.isInteger(x.id) || wings.has(x.id) || !Number.isInteger(x.team)) continue;
-        const n = wingName(x.name), t = wingTag(x.tag), crest = crestOk(x.crest);
-        if (!n.ok || !t.ok || !crest || taken(n.v, t.v) || typeof x.founder !== 'string' || !TOKEN.test(x.founder)) continue;
+        const n = wingName(x.name, { old: true }), t = wingTag(x.tag, { old: true }), crest = crestOk(x.crest);
+        if (!n.ok || !t.ok || !crest || taken(n.v, t.v, x.team) || typeof x.founder !== 'string' || !TOKEN.test(x.founder)) continue;
         const members = new Map((Array.isArray(x.members) ? x.members : []).filter((e) => Array.isArray(e) && TOKEN.test(e[0]) && !of.has(e[0]) && e[1] && typeof e[1].name === 'string')
           .slice(0, WING.maxMembers).map(([tk, v]) => [tk, { name: v.name.slice(0, 16), at: Number(v.at) || 0 }]));
         if (!members.has(x.founder)) continue;
@@ -264,7 +268,7 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
       if (Number.isInteger(c.next)) next = Math.max(next, c.next);
       if (Number.isInteger(c.ranked) && Array.isArray(c.ranks) && ranked === null) { ranked = c.ranked; for (const e of c.ranks) if (Array.isArray(e) && Number.isInteger(e[0]) && Array.isArray(e[1])) ranks.set(e[0], e[1].filter(Number.isInteger)); }
       for (const w of wings.values()) next = Math.max(next, w.id + 1);
-      if (Array.isArray(c.held)) for (const e of c.held) if (Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])) held.set(e[0], Math.max(held.get(e[0]) ?? 0, e[1]));
+      if (Array.isArray(c.held)) for (const e of c.held) if (Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])) for (const k of e[0].includes(':') ? [e[0]] : [0, 1, 2, 3].map((team) => heldKey(team, e[0]))) held.set(k, Math.max(held.get(k) ?? 0, e[1]));   // an older copy held a tag for all teams
       return true;
     },
   };
