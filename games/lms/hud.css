@@ -59,6 +59,8 @@
 #galaxy { position: fixed; inset: 0; background: var(--night-900, #05070f); touch-action: none; }
 #galaxy[hidden] { display: none; }
 #galaxy canvas { position: absolute; inset: 0; display: block; }
+#galaxy .gal-3d { width: 100%; height: 100%; touch-action: none; }
+#galaxy.deep canvas:not(.gal-3d), #galaxy.coming .gal-3d, #galaxy.coming .fp-names, #galaxy:not(.deep) :is(.gal-3d, .fp-names, .fp-wait) { visibility: hidden; }   /* in 3D: the flat map's pictures away first, its own after the third frame (docs/lms/battles.md, "The freeze on View") */
 body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
 #compass #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
 /* the galaxy server not reached yet: a dotted amber ring turns round 🌌 (ui.js galStatus) */
@@ -987,10 +989,10 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-items .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; } #fight .fp-items .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); background: rgba(255, 209, 102, .45); }
 @media (max-width: 400px) and (max-height: 700px) { body[data-mode]:not([data-mode=chill]) #fight .fp-keys { right: 122px; gap: 18px; } }   /* a battle has no places, so the Compass stands low there: the keys make room beside it */
 @media (max-height: 420px) { #fight .fp-side { gap: 5px; top: calc(50% + 2px); } #fight .fp-fl, #fight .fp-fl .d { height: 40px; } #fight .fp-fl .d { width: 40px; } #fight .fp-fl .ic { left: 5px; top: 2px; width: 18px; height: 18px; } #fight .fp-fl .n { bottom: 4px; } }
-:is(#fight, #sys3d) .fp-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-:is(#fight, #sys3d) .fp-names span { position: absolute; left: 0; top: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--font-text); text-shadow: 0 0 4px #000, 0 1px 3px #000; will-change: transform; }
+:is(#fight, #sys3d, #galaxy) .fp-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+:is(#fight, #sys3d, #galaxy) .fp-names span { position: absolute; left: 0; top: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--font-text); text-shadow: 0 0 4px #000, 0 1px 3px #000; will-change: transform; }
 /* the fleet the camera follows: its name in a pill, its disc at the side lit */
-:is(#fight, #sys3d) .fp-names span.on { padding: 3px 9px; border-radius: 12px; background: rgba(18, 24, 48, .82); box-shadow: 0 0 0 1.5px currentColor; }
+:is(#fight, #sys3d, #galaxy) .fp-names span.on { padding: 3px 9px; border-radius: 12px; background: rgba(18, 24, 48, .82); box-shadow: 0 0 0 1.5px currentColor; }
 #fight .fp-names span.aim { padding: 2px 8px; border-radius: 12px; background: rgba(18, 24, 48, .6); box-shadow: 0 0 0 1.5px var(--bad); }   /* and whom it shoots at */
 #fight .fp-fl.on .d { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
 /* straight from above, like the map: at the left, over the keys; not over the result or the simulator's sliders */
@@ -1009,8 +1011,8 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 /* Hide: only the battle, and a faint eye where the key was */
 #fight.bare > :not(.fp-3d, .fp-hide) { visibility: hidden; } #fight.bare > :not(.fp-3d, .fp-hide) * { visibility: hidden; pointer-events: none; }
 #fight.bare .fp-hide { opacity: .4; background: none; border-color: transparent; box-shadow: none; } #fight.bare .fp-hide .lms-lbl { display: none; } body:has(#fight.bare) #upd { visibility: hidden; }
-:is(#fight, #sys3d) .fp-wait, :is(#fight, #sys3d) .fp-end { position: absolute; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; font: 400 18px/1.2 var(--font-display); text-shadow: 0 2px 10px #000; }
-:is(#fight, #sys3d) .fp-wait { top: 48%; color: var(--ink-muted); }
+:is(#fight, #sys3d, #galaxy) .fp-wait, :is(#fight, #sys3d) .fp-end { position: absolute; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; font: 400 18px/1.2 var(--font-display); text-shadow: 0 2px 10px #000; }
+:is(#fight, #sys3d, #galaxy) .fp-wait { top: 48%; color: var(--ink-muted); }
 #fight .fp-end { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 180px); bottom: calc(max(8px, var(--in-b)) + 92px); font-size: 24px; }
 /* your fleets are gone, the enemy is not: under the score, clear of the fleets and the keys */
 #fight .fp-end[data-quiet] { bottom: auto; top: calc(max(8px, var(--in-t)) + 166px); font-size: 19px; max-width: calc(100% - 24px); }
@@ -1024,7 +1026,7 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
    under the fight are put away, and the fight's own only comes on the screen once it has been drawn (docs/lms/battles.md, "The freeze on View") */
 /* the star system in 3D (system-page.js, docs/lms/system-3d.md): the fight's page without a fight, one key at the lower left */
 #sys3d .sy-whole { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 22px); width: 48px; height: 48px; display: grid; place-items: center; } #sys3d .sy-whole canvas.di { width: 28px; height: 28px; }
-#sys3d .fp-names span { max-width: 150px; } #sys3d .fp-names span.small { font-size: 11px; opacity: .8; }
+#sys3d .fp-names span { max-width: 150px; } :is(#sys3d, #galaxy) .fp-names span.small { font-size: 11px; opacity: .8; }
 body:is([data-fight], [data-space]) #map, body:is([data-fight], [data-space]) #mapgl, :is(#fight, #sys3d).coming .fp-3d { visibility: hidden; }
 body:is([data-fight], [data-space]) #hud { z-index: 21; }
 body:is([data-fight], [data-space]) #hud, body:is([data-fight], [data-space]) #avatar, body:is([data-fight], [data-space]) #cams, body:is([data-fight], [data-space]) #asks, body:is([data-fight], [data-space]) #chatBar, body:is([data-fight], [data-space]) #tracks, body:is([data-fight], [data-space]) #edge { visibility: hidden; }

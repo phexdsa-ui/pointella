@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy in 3D test</title>
+<!--
+  The galaxy map in 3D (Phex: "i think the same should be done with the map. but maybe just add it to the existing view toggle button";
+  docs/lms/galaxy.md, "In 3D"), with touches: the Grid key's fourth step, how it opens, tapping closer, the galaxy's keys, what your team has not
+  found, and the way back. How fast it is on a phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 430px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 640px; border: 0; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+async function open(before = () => {}) {
+  const frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4'; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 60000); const w = frame.contentWindow; safeCapture(w); before(w);
+  w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+  const $ = (id) => w.document.getElementById(id), gv = w.__lms.galView; if (!gv.isOpen) await tap($('cam-galaxy')); await until(() => gv.isOpen, 5000); gv.pick(-1); return { frame, w, $, gv };
+}
+try {
+  const said = [], { frame, w, $, gv } = await open((v) => { v.Android = { ...v.Android, doing: (s) => said.push(s) }; });
+  const G = $('galaxy'), gal = w.__lms.galaxy ?? gv.gal, kept = w.localStorage.getItem('lms.galgrid'), shows = (e) => e && w.getComputedStyle(e).visibility !== 'hidden', word = () => $('gk-grid').textContent.trim();
+  const at = (id) => { const r = gv.deep.canvas.getBoundingClientRect(), [x, y] = gv.deep.at(id); return { x: r.left + x, y: r.top + y }; }, rest = async () => { let z; do { z = JSON.stringify([gv.deep.spot, gv.deep.view.pitch]); const n = gv.deep.frames; await wait(300); await until(() => gv.deep.frames > n + 2, 20000); } while (JSON.stringify([gv.deep.spot, gv.deep.view.pitch]) !== z); };
+  const flat = [...G.querySelectorAll('canvas')];
+
+  section('the key: Grid, Sectors, Stars, 3D');
+  gv.setLayer('grid'); const words = [word()]; for (let i = 0; i < 2; i++) { await tap($('gk-grid')); words.push(word()); }
+  let early = false; const watch = setInterval(() => { const c = G.querySelector('.gal-3d'); if (c && shows(c) && !(gv.deep?.frames >= 3)) early = true; }, 10);
+  await tap($('gk-grid')); words.push(word()); check('one key goes through all four', words.join() === 'Grid,Sectors,Stars,3D', words.join());
+  check('the flat map\'s pictures are away at once, a word says it is coming', flat.length > 0 && flat.every((c) => !shows(c)) && /Flying in/.test(G.querySelector('.fp-wait').textContent));
+  await until(() => gv.deep?.frames > 3, 90000); clearInterval(watch); check('the 3D picture shows after its third frame, not before', !early && shows(gv.deep.canvas) && G.querySelector('.fp-wait').textContent === '');
+  check('the app is told each step of it', ['loading', 'setting up', 'frame 1', 'running'].every((q) => said.some((s) => s.includes(q))), said.join(' / '));
+  gv.deep.stage.judge = () => {}; const g3 = gv.deep; await rest();
+  { const r = g3.canvas.getBoundingClientRect(); check('the picture fills the map, not larger than it', Math.abs(r.width - G.clientWidth) < 1 && Math.abs(r.height - G.clientHeight) < 1, `${r.width}x${r.height}`); }
+  { const [hx, hy] = g3.at(gv.home), far = gal.homes.map((id) => g3.at(id)); check('all of the galaxy is there, your home at the bottom, as on the flat map', far.every(([x, y]) => x > 0 && x < G.clientWidth && y > 0 && y < G.clientHeight && y <= hy + 0.5) && Math.abs(hx - G.clientWidth / 2) < 12, `${hx | 0},${hy | 0}`); }
+  { const s = [...g3.names.children].map((e) => e.textContent); check('names from afar: you, the regions, the Core', ['You', 'Amber', 'Rose', 'Lilac', 'Core'].every((n) => s.includes(n)), s.join());
+    const b = [...g3.names.children].map((e) => e.getBoundingClientRect()); check('…none over another', !b.some((p, i) => b.some((q, k) => k > i && p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom))); }
+
+  section('only to look at');
+  const z0 = g3.spot.span; await tap(g3.canvas, { at: at(gv.home) }); await rest(); const z1 = g3.spot.span;
+  check('a tap on a star from afar goes into its region, and picks nothing', z1 < z0 * 0.6 && gv.picked === -1 && g3.near === -1, `${z0.toFixed(2)} to ${z1.toFixed(2)}, ${gv.picked}`);
+  await tap(g3.canvas, { at: at(gv.home) }); await rest(); const z2 = g3.spot.span;
+  check('the next goes to the system, close by it', z2 < z1 * 0.4 && g3.near === gv.home, `${z1.toFixed(2)} to ${z2.toFixed(2)}, ${g3.near}`);
+  check('…still nothing picked: no card, no Route, no Jump', gv.picked === -1 && gv.board.hidden && ['gk-route', 'gk-visit'].every((k) => $(k).disabled || $(k).classList.contains('off') || $(k).getAttribute('aria-disabled') === 'true'), $('gk-route').className);
+  { const on = g3.names.querySelector('.on')?.textContent ?? ''; check('…its name over it', on.startsWith('You · '), on); }
+  { const y = g3.view.yaw; { const a = at(gv.home); await drag(g3.canvas, a, { x: a.x + 90, y: a.y + 20 }); } await wait(300); check('a drag moves the view and lets go of the system', g3.near === -1 && (g3.view.yaw !== y || Math.hypot(g3.spot.x - gal.systems[gv.home].x, g3.spot.y - gal.systems[gv.home].y) > 0.001)); }
+  await tap($('gk-whole')); await rest(); check('Galaxy shows all of it again', g3.spot.span > z0 * 0.95 && gv.layer === '3d', g3.spot.span.toFixed(2));
+  check('the Compass has Home, not Inside', /^Home/.test($('gk-home').textContent.trim())); await tap($('gk-home')); await rest(); check('Home flies to your home, still in 3D', g3.near === gv.home && gv.layer === '3d');
+
+  section('what your team has not found');
+  const S = gal.systems, known = new Set(S.filter((s) => s.id % 2 || s.id === gv.home).map((s) => s.id)); gv.setKnown(known); await tap($('gk-whole')); await rest();
+  { const hid = g3.seen.systems.filter((s) => s.veiled), own = g3.seen.systems.filter((s) => s.gone);
+    check('not found: a grey light, nothing that says what it is', hid.length > 200 && hid.every((s) => !known.has(s.id) && s.star === 'unknown' && !s.special && !s.prize && !s.heart), hid.length);
+    check('another team\'s own hall is not there at all', own.length === S.filter((s) => s.own != null && s.own !== g3.seen.systems.find((q) => q.id === gv.home).home).length && own.length > 0, own.length);
+    check('no lane between two that are not found', g3.seen.lanes.every(([a, b]) => known.has(a) || known.has(b)) && g3.seen.lanes.length < gal.lanes.length);
+    const u = hid.find((s) => s.own == null && Math.hypot(s.x, s.y) > 0.3); g3.go(u.id); await rest(); const s = [...g3.names.children].map((e) => e.textContent), names = hid.map((q) => gv.nameFor(q.id)).filter(Boolean);
+    check('close by one: "Unknown system", no hidden name anywhere', s.includes('Unknown system') && !names.some((n) => s.includes(n)), s.join()); }
+  gv.setKnown(null); await wait(300); check('all found: all there', !g3.seen.systems.some((s) => s.veiled));
+
+  section('back to the flat map');
+  g3.go(gv.home); await rest(); const spot = g3.spot; await tap($('gk-grid')); await wait(300);
+  { const [x, y] = gv.at(gv.home); check('the next tap is Grid again, looking at the same place', word() === 'Grid' && gv.layer === 'grid' && !gv.deep && flat.every(shows) && !shows(g3.canvas) && Math.hypot(x - G.clientWidth / 2, y - G.clientHeight / 2) < 140 && gv.cam.z > 3, `${x | 0},${y | 0} ${gv.cam.z.toFixed(1)} ${spot.span.toFixed(2)}`); }
+  gv.setLayer('stars'); await tap($('gk-grid')); await until(() => gv.deep?.frames > 3, 20000); check('in 3D again, at once from the second time', gv.deep === g3);
+  await tap($('cam-galaxy')); check('the galaxy map closes from 3D', !gv.isOpen && gv.layer === 'stars'); const n = g3.frames; await wait(400); check('…and draws no more', g3.frames === n);
+  await tap($('cam-galaxy')); await wait(200); check('it opens flat, as it was before 3D (choice)', gv.isOpen && gv.layer === 'stars' && word() === 'Stars' && flat.every(shows));
+  await tap($('gk-grid')); await until(() => gv.deep, 20000); gv.pick(gv.home); await wait(100); check('a system picked from elsewhere (the search, a mail) shows on the flat map, with its card', gv.layer === 'stars' && gv.picked === gv.home && !gv.board.hidden);
+  if (kept === null) w.localStorage.removeItem('lms.galgrid'); else w.localStorage.setItem('lms.galgrid', kept); frame.remove();
+
+  section('a phone that cannot');
+  { const o = await open(); o.gv.setLayer('stars'); const get = o.w.HTMLCanvasElement.prototype.getContext; o.w.HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : get.call(this, k, ...a); };
+    await tap(o.$('gk-grid')); await until(() => o.gv.layer !== '3d', 60000); check('no WebGL: the flat map is back, and a line says so', o.gv.layer === 'stars' && o.w.document.body.textContent.includes('The 3D view did not load') && shows.call(null, o.$('galaxy').querySelector('canvas:not(.gal-3d)'))); o.frame.remove(); }
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); }
+t.done();
+</script>

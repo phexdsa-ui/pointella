@@ -22,8 +22,8 @@ import { planOf } from '../lms/system-plan.js';
 
 export const UNIT = 10;
 const C = BRAND.color, TAU = Math.PI * 2, W = 64, H = 16, NREG = REGIONS.length, regionIndex = Object.fromEntries(REGIONS.map((r, i) => [r.id, i])); // W x H: systems at most in the texture of places
-export const STAR_COLOUR = { yellow: C['mood-amber'], red: C['mood-coral'], blue: C['mood-sky'], twin: C['dot-soft'], pulsar: C['mood-lilac'], hole: C['mood-rose'] };
-const KIND = { yellow: 0, red: 1, blue: 2, twin: 3, pulsar: 4, hole: 5 }, BIG = { yellow: 1, red: 0.82, blue: 1.2, twin: 1, pulsar: 0.9, hole: 1.1 };
+export const STAR_COLOUR = { yellow: C['mood-amber'], red: C['mood-coral'], blue: C['mood-sky'], twin: C['dot-soft'], pulsar: C['mood-lilac'], hole: C['mood-rose'], unknown: '#8a90a8' };
+const KIND = { yellow: 0, red: 1, blue: 2, twin: 3, pulsar: 4, hole: 5, unknown: 0 }, BIG = { yellow: 1, red: 0.82, blue: 1.2, twin: 1, pulsar: 0.9, hole: 1.1, unknown: 0.5 };   // unknown: the game's map, not found yet
 const LOOK = { mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], peri: C['mood-peri'], coral: C['mood-coral'], lilac: C['mood-lilac'], rose: C['mood-rose'], ink: '#dff4ff' };
 const rgb = (hex, k = 1) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255 * k, (n >> 8 & 255) / 255 * k, (n & 255) / 255 * k]; }; // as they are on the screen: the shaders write them so
 
@@ -99,6 +99,7 @@ export function createSky(engine, base) {
     const M = { w: [], h: [], c: [] }, I = { w: [], h: [], c: [] }, add = (B, id, rad, ang, spin, size, a, c, high = 0) => { B.w.push(id, rad, ang, spin); B.h.push(size, a, high); B.h.push(0); B.c.push(...rgb(c)); };
     const ring = (id, rad, n, spin, size, a, c) => { for (let i = 0; i < n; i++) add(M, id, rad, i / n * TAU, spin, size, a, Array.isArray(c) ? c[i % c.length] : c); };
     for (const s of gal.systems) {
+      if (s.gone || s.veiled) continue;   // the game: not to be seen, or not found yet (galaxy-3d.js)
       if (s.home != null) ring(s.id, 0.024, 22, -0.4, 0.045, 1, TEAMS[s.home].color);
       if (s.aerie != null) { ring(s.id, 0.026, 26, 0.15, 0.04, 0.95, [C.dot, C.dot, C.dot, TEAMS[s.aerie].color]); ring(s.id, 0.017, 16, -0.25, 0.03, 0.8, C.dot); }
       if (s.hall != null || s.own != null) { const c = s.own != null || s.hall > 3 ? TEAMS[s.arm].color : C['mood-amber']; for (let i = 0; i < 16; i++) { const e = i % 4 / 2 - 1, [u, v] = [[e, -1], [1, e], [-e, 1], [-1, -e]][i >> 2]; add(M, s.id, Math.hypot(u, v) * 0.012, Math.atan2(v, u), 0, 0.022, 0.6, c); } }
@@ -114,9 +115,9 @@ export function createSky(engine, base) {
       for (const b of P.belts) for (let q = 0; q < 46; q++) add(I, s.id, b * R * (1 + ((q * 13) % 7 - 3) * 0.014), q / 46 * TAU, 0.04, 0.009 + (q % 3) * 0.003, 0.6, q % 4 ? '#9aa3c7' : C['mood-amber'], ((q * 5) % 3 - 1) * 0.0003);
       for (let i = 0; i < P.cloud.length; i += 2) { const [u, v, w] = P.cloud[i]; add(I, s.id, Math.hypot(u, v) * R, Math.atan2(v, u), 0.02, 0.05 + w * 0.05, 0.22, w > 0.5 ? C['mood-lilac'] : C['mood-rose']); }
     }
-    for (const isl of gal.islands) for (const id of isl.gates) ring(id, 0.032, 20, 0.3, 0.036, 0.75, C['mood-amber']); // the Warden's gates
+    for (const isl of gal.islands) for (const id of isl.gates) if (!gal.systems[id].veiled) ring(id, 0.032, 20, 0.3, 0.036, 0.75, C['mood-amber']); // the Warden's gates
     for (const [p, B] of [[marks, M], [insides, I]]) fill(p, { position: [3, new Float32Array(B.c.length)], aWay: [4, B.w], aHow: [4, B.h], aCol: [3, B.c] });
-    const st = [], col = []; for (const s of gal.systems) { st.push(s.id, KIND[s.star], (s.heart ? 2 : 1) * BIG[s.star] * (s.hall != null || s.own != null ? 0.75 : 1), (s.id * 0.618) % 1); col.push(...rgb(STAR_COLOUR[s.star])); }
+    const st = [], col = []; for (const s of gal.systems) { if (s.gone) continue; st.push(s.id, KIND[s.star], (s.heart ? 2 : 1) * BIG[s.star] * (s.hall != null || s.own != null ? 0.75 : 1), (s.id * 0.618) % 1); col.push(...rgb(STAR_COLOUR[s.star])); }
     fill(stars, { position: [3, new Float32Array(st.length / 4 * 3)], aStar: [4, st], aCol: [3, col] }); image.geometry = stars.geometry;
   }
 
@@ -131,7 +132,7 @@ export function createSky(engine, base) {
     show(g, s) {
       gal = g; shape = s; const d = seat.image.data; for (const o of g.systems) { d[o.id * 4] = o.x; d[o.id * 4 + 1] = o.y; } seat.needsUpdate = true;
       REGIONS.forEach((r, i) => { const [x, y] = regionMid(r.id), [u, v] = regionMid(r.id, s), o = s.regions[r.id] ?? {}, k = o.size ?? 1; reg.uMid.value[i].set(x, y, u, v); reg.uTurn.value[i].set(Math.cos(o.turn ?? 0) * k, Math.sin(o.turn ?? 0) * k); });
-      const l = g.systems.map((o) => `${o.star}${o.layout}${o.special}${o.seed}`).join(); if (l !== looks) { looks = l; go(g); }
+      const l = g.systems.map((o) => `${o.star}${o.layout}${o.special}${o.seed}${o.gone ? 'x' : ''}`).join(); if (l !== looks) { looks = l; go(g); }
       const w = g.lanes.join('|'); if (w !== ways) { ways = w; layLanes(); }
     },
     light(what) { lit = { region: what.region ?? null, lanes: what.lanes ?? new Set() }; REGIONS.forEach((r, i) => { reg.uLit.value[i] = r.id === lit.region ? 1 : 0; }); layLanes(); },
