@@ -21,6 +21,7 @@
 //   twist   soft sleeves or gloves: the turn of the hand runs up the forearm (src/chars/twist.js). Not for hard arm guards,
 //           which would wind like cloth
 //   bars    (a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
+//   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); the game, fights and scenes keep the other
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
 //           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
@@ -63,7 +64,7 @@ export const RIGGED = {
   rivet: { title: 'Rivet', made: 'Rodin', guest: true, undead: true, texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
   grimm: { title: 'Grimm', made: 'Rodin', guest: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
   warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'],
-    looks: { coat: { title: 'Skirt and cape', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], bars: ivanBars, tune: warriorCoat } } },
+    looks: { coat: { title: 'Cape', first: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], bars: ivanBars, tune: warriorCoat } } },
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
 // (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
