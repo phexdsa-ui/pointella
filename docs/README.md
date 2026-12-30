@@ -21,7 +21,7 @@ request keeps these true and extends them: what to update is listed in
 | [ship-designer.md](ship-designer.md) | The Ship designer: a ship from parts that snap together, shaped, painted, flown and tried in a fight; its file, and how the finished models are made from it. |
 | [system-designer.md](system-designer.md) | The System designer: a star system of Last Man Standing shaped by hand: planets, belts, what there is to gather, lairs, places and stories; its check, its file, and how an AI helps. |
 | [interior-designer.md](interior-designer.md) | The Interior designer: a station's five rooms in solid 3D with dots on them, 23 things to furnish them, ship levels, and the check of what stands in the way. |
-| [studio.md](studio.md) | The studio's three tools (galaxy, star system, station interior) and the file they share. |
+| [studio.md](studio.md) | The Pointella studio: a PC program with toolbars, a live preview and the real Claude Code as its console; the file and the desk all tools share. |
 | [galaxy-designer.md](galaxy-designer.md) | The Galaxy designer: the whole galaxy looked at in four styles (dots, realistic, neon, and a tactical map in sectors), adjusted and extended by hand, what lies in the void, ideas from Claude taken one at a time, what its check knows, its file. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the Lip tool that fixes a mouth shape by hand; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
@@ -33,6 +33,7 @@ request keeps these true and extends them: what to update is listed in
 | [ships.md](ships.md) | Ships: textured models from pictures with glowing dot highlights on top; how a ship is made from a view sheet with Tripo, or from one picture with Sogni. |
 | [model-kit.md](model-kit.md) | From a picture to a ship, building or gear piece in the repo: the tools (`tools/model-kit`), the steps, what was tried; a character model of your own from a picture or words (`character.mjs`). |
 | [beasts.md](beasts.md) | Monsters and space whales: nine moving 3D models, their page and how they swim and fight on the map. |
+| [blender.md](blender.md) | How stations and other hard, repeating things are built in Blender by script: the pieces, the textures, the light copy for the map. |
 | [builds.md](builds.md) | Buildings: station, turret, warp portal, drill and a wrecked ship as textured models with glowing dots, and their page. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key, viewer page); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus, of the dice table and of the floater and singer (https://github.com/phexdsa-ui/pointella-floater): floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
@@ -56,17 +57,19 @@ request keeps these true and extends them: what to update is listed in
 | [lms/wings.md](lms/wings.md) | Last Man Standing: draft of Wings (player groups in a team), their optional showcase hall systems on the safe island with deep customization, and treasures analysed at the hall for Wing, mothership, flagship and fleet looks. Built: Wings, names and tags, the Wing page and Wing chat (step 1); the hall model and its editor, `?hall` (step 2); treasures opened at the hall, looks and the Hangar, `?hangar` (step 4a). |
 | [lms/mercs.md](lms/mercs.md) | Last Man Standing: draft of Mercs: up to 3 bot crews hired at the Aerie's Merc dock and called for one mission at a time in the chill galaxy (hourly rent, missions with 10-minute breaks, no ship regrowth in a mission, looks). Built: rules, the crews' brain, the Mercs page, the looks, the Aerie in the galaxy, online. |
 | [lms/testers.md](lms/testers.md) | Last Man Standing: testers: the code (1234) that gives the badge, where the badge shows, the Tester tab (bug reports to the server, game speed, a full bank, the preview). |
+| [lms/repair-start.md](lms/repair-start.md) | Last Man Standing: the start of Chill for a new player, repairing the mothership in eight guided steps: what each asks and wakes, the crew's lines, who gets it, the rules behind it. |
 | [lms/opening.md](lms/opening.md) | Last Man Standing: the chill opening scene: the first time someone picks Chill, about 46 s in their own galaxy and home system (galaxy, home, gather, build, pirates warping in, further in, your turn) with the cast talking in a chat (their textured models' heads and the new ships in live 3D), Skip, Replay in the guide. Built offline; online not tried on the real server. |
 | [lms/people.md](lms/people.md) | Last Man Standing: who the players are for the server: name and number, keys, the recovery code, what is kept on the server's disk and its backups. |
 | [lms/google.md](lms/google.md) | Last Man Standing: signing in with Google: one account a player, the page in the browser, why there is a number, signing out other phones, how it was switched on. |
 | [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
 | [lms/mail.md](lms/mail.md) | Last Man Standing: mail (players, the Wing, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
 | [lms/translate.md](lms/translate.md) | Last Man Standing: the chat in your language: Microsoft Translator on the server, the phone itself when that can't, the free amount, the key. |
-| [lms/languages.md](lms/languages.md) | the game's words, times and numbers in one place (`ui/text.js`), the ground for the languages |
+| [lms/languages.md](lms/languages.md) | Last Man Standing in seven languages: which one a player gets, how a new text or language goes in, letters, does it fit, voice packs later. Read before adding any text to the game |
 | [lms/events.md](lms/events.md) | Last Man Standing: events for everybody and for a Wing: yes, maybe, no, invitations, the countdown and the mail when one starts. |
 | [lms/coordinates.md](lms/coordinates.md) | Last Man Standing: coordinates: every system's sector number, a spot's numbers, the card of a spot, coordinates in the chat that take you there, places you keep. |
 | [lms/battles.md](lms/battles.md) | Last Man Standing: a fight's centre on the map, what a tap on it offers (join, speed join, view, retreat, cancel) the running fight in 3D with your fleets at its side, and the battle simulator (two to four sides) in the Aerie and as its own app. |
 | [lms/pooled-battles.md](lms/pooled-battles.md) | Last Man Standing: a test of pooled maths for battles with thousands of fleets (join, tick, final transformation, leave), in the battle simulator only, and how it compares with today's rules. |
+| [lms/flags.md](lms/flags.md) | Last Man Standing: flags on the map: your own, events with their time, teleport places, the target, Defend; your fleets in formation; rallies and their leaders. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/inside.md](lms/inside.md) | Last Man Standing: the rooms of your mothership, opened from your frame over the running game, to walk through and furnish; your ship's level, 1 to 15, earned in Chill, which opens them. |
 | [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (three fleets a team to choose from), slanted over the flat map, turning. Built: motherships, flagships, fleets, convoys, pirates and buildings. |
@@ -74,6 +77,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |
 | [lms-vps.md](lms-vps.md) | Last Man Standing: the players' game server on OVH: setup, deploys on every release, what it measured. |
+| [names.md](names.md) | Real names stay out of the repos: the check before each commit and on GitHub, where the names come from, what to do when it stops one. |
 | [testing.md](testing.md) | Where the test pages run: on GitHub for every pull request and every night, on a computer, on the phone. |
 | [fresh-files.md](fresh-files.md) | The site always loads one build's files: the deploy stamps every code URL with the build, the start screens say Old files · reload. |
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |

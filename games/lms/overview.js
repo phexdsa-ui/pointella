@@ -3,6 +3,7 @@
 //
 //   overviewRows(g, me, { asks })   what is running now, no DOM: [{ title, icon, rows: [{ id, icon, text, left (s or null), key, act }] }]
 //        asks: [{ id, icon, text, left }]   the help asks on screen, newest first
+//        flags: the team's flags as rows (marks-view.js)
 //        act: { go: {x, y} } look there | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //   const ov = createOverview({ tab, panel, veil, rows, act })   rows(): the above; act(a): do it; ov.open / close / isOpen / tick(now)
 // A row's bar runs from the first time the page saw it: the rules keep no start time, so after a reload it starts again (choice).
@@ -10,43 +11,44 @@ import { fleetState } from './fleet-state.js';
 import { STRUCT, BUILD } from './build.js';
 import { MISSION_NAMES } from './mercs.js';
 import { ti, dotIcons } from '../../ui/icons.js';
-import { countdown } from '../../ui/text.js';
+import { countdown, t as txt, lower, tn as txn } from '../../ui/text.js';
 
 
-export function overviewRows(g, me, { asks = [] } = {}) {
+export function overviewRows(g, me, { asks = [], flags = [] } = {}) {
   const p = g.P(me), out = [], add = (title, icon, rows) => { if (rows.length) out.push({ title, icon, rows }); };
-  add('Help asks', 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, left: a.left, key: 'Go', act: { ask: a.id } })));
+  add(txt('Help asks'), 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, left: a.left, key: txt('Go'), act: { ask: a.id } })));
+  add(txt('Flags'), 'flag', flags);
   // your team's sites and next levels: the convoy's way there, or a ruin's repair
-  add('Building', 'build', (g.structs ?? []).filter((s) => s.team === p.team && (!s.built || s.up)).map((s) => {
+  add(txt('Building'), 'build', (g.structs ?? []).filter((s) => s.team === p.team && (!s.built || s.up)).map((s) => {
     const h = g.haulers.find((q) => q.kind === 'convoy' && q.to === s.id);
     const left = h ? Math.max(0, Math.hypot(s.x - h.x, s.y - h.y) - 40) / BUILD.convoy : s.fixAt != null ? s.fixAt - g.T : null;
-    return { id: `b${s.id}${s.up ?? ''}`, icon: `st-${s.kind}`, text: `${STRUCT[s.kind].name}${s.up ? `, level ${s.up}` : ''}`, left, key: 'Go', act: { go: { x: s.x, y: s.y } } };
+    return { id: `b${s.id}${s.up ?? ''}`, icon: `st-${s.kind}`, text: `${STRUCT[s.kind].name}${s.up ? txt(', level {up}', { up: s.up }) : ''}`, left, key: txt('Go'), act: { go: { x: s.x, y: s.y } } };
   }));
   const fl = [], docked = [];
   for (const f of p.fleets) {
     const s = fleetState(g, f);
     if (s.key === 'docked') { docked.push(f); continue; }
     const fast = s.eta != null && f.boostReady <= g.T;
-    fl.push({ id: `f${f.id}${s.key}`, icon: s.icon, text: `Fleet ${f.idx + 1}: ${s.word.toLowerCase()}`, left: s.eta, key: s.key === 'lost' ? null : fast ? 'Speed' : 'Go', act: fast ? { boost: f.id } : { go: { x: f.x, y: f.y } } });
+    fl.push({ id: `f${f.id}${s.key}`, icon: s.icon, text: txt('Fleet {n}: {word}', { n: f.idx + 1, word: lower(s.word) }), left: s.eta, key: s.key === 'lost' ? null : fast ? txt('Speed') : txt('Go'), act: fast ? { boost: f.id } : { go: { x: f.x, y: f.y } } });
   }
-  if (docked.length && !p.defeated) fl.push({ id: 'home', icon: 'docked', text: `Fleet${docked.length > 1 ? 's' : ''} ${docked.map((f) => f.idx + 1).join(', ')} at home`, left: null, key: 'Send', act: { pick: docked.map((f) => f.id) } });
-  add('Fleets', 'send', fl);
-  add('Mercs', 'merc', (g.merc?.crews[me] ?? []).map((c) => {
+  if (docked.length && !p.defeated) fl.push({ id: 'home', icon: 'docked', text: txn(docked.length, 'Fleet {list} at home', 'Fleets {list} at home', { list: docked.map((f) => f.idx + 1).join(', ') }), left: null, key: txt('Send'), act: { pick: docked.map((f) => f.id) } });
+  add(txt('Fleets'), 'send', fl);
+  add(txt('Mercs'), 'merc', (g.merc?.crews[me] ?? []).map((c) => {
     const at = c.mission && g.P(c.seat), rest = !c.mission && c.breakUntil > g.T;
-    return { id: `m${c.id}${c.mission ? 'on' : rest ? 'rest' : ''}`, icon: 'merc', text: `${c.name}: ${c.mission ? MISSION_NAMES[c.mission.kind].toLowerCase() : rest ? 'on a break' : 'ready'}`, left: rest ? c.breakUntil - g.T : null, key: at ? 'Go' : rest ? null : 'Call', act: at ? { go: { x: at.x, y: at.y } } : { mercs: true } };
+    return { id: `m${c.id}${c.mission ? 'on' : rest ? 'rest' : ''}`, icon: 'merc', text: `${c.name}: ${c.mission ? lower(MISSION_NAMES[c.mission.kind]) : rest ? txt('on a break') : txt('ready')}`, left: rest ? c.breakUntil - g.T : null, key: at ? txt('Go') : rest ? null : txt('Call'), act: at ? { go: { x: at.x, y: at.y } } : { mercs: true }, idle: !at && !rest };
   }));
   return out;
 }
 // what the tab counts: all that runs, not what waits at home or is ready
-export const running = (groups) => groups.reduce((n, q) => n + q.rows.filter((r) => r.id !== 'home' && r.key !== 'Call').length, 0);
+export const running = (groups) => groups.reduce((n, q) => n + q.rows.filter((r) => r.id !== 'home' && !r.idle).length, 0);
 
 const DOTS = `<span class="tri">${'<i></i>'.repeat(6)}</span>`;
 export function createOverview({ tab, panel, veil, rows, act }) {
   const first = new Map();   // row id -> the most seconds it ever had left
   let on = false, last = -1e9;
-  tab.innerHTML = `${DOTS}<b class="cnt" hidden></b>`; panel.innerHTML = '<h3>Overview</h3><div class="body"></div>';
+  tab.innerHTML = `${DOTS}<b class="cnt" hidden></b>`; panel.innerHTML = `<h3>${txt('Overview')}</h3><div class="body"></div>`;
   const body = panel.querySelector('.body'), cnt = tab.querySelector('.cnt');
-  const arrow = () => { (on ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((v, i) => tab.firstChild.children[i].classList.toggle('o', !!v)); const t = on ? 'Close the overview' : 'Overview: all that is running'; tab.title = t; tab.setAttribute('aria-label', t); tab.setAttribute('aria-expanded', String(on)); };
+  const arrow = () => { (on ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((v, i) => tab.firstChild.children[i].classList.toggle('o', !!v)); const t = on ? txt('Close the overview') : txt('Overview: all that is running'); tab.title = t; tab.setAttribute('aria-label', t); tab.setAttribute('aria-expanded', String(on)); };
   function set(v) { if (v === on) return; on = v; panel.hidden = veil.hidden = !on; tab.classList.toggle('open', on); arrow(); last = -1e9; api.tick(performance.now()); if (!on) body.replaceChildren(); }
   function row(r) {
     let el = body.querySelector(`[data-row="${r.id}"]`);

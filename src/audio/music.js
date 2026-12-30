@@ -12,6 +12,7 @@
 // The loops go round inside their file (TRACKS secs, LEAD), because an mp3 has a little silence at both ends;
 // media/music/cut.py writes the files and prints secs.
 
+import { t } from '../../ui/text.js';
 import { keepFetch } from '../res/keep.js';
 
 export const LEAD = 0.25; // seconds of the loop's end that come before its start in the file
@@ -93,5 +94,5 @@ export function createMusic({ base = '../', allowed = true, store = (() => { try
 
 export function musicButton(button, music) {
   button.addEventListener('click', () => { music.set(!music.on); music.unlock(); });
-  music.onChange((on) => { button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); button.title = on ? 'Music is on: tap to switch it off' : 'Music is off: tap to switch it on'; button.setAttribute('aria-label', button.title); });
+  music.onChange((on) => { button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); button.title = on ? t('Music is on: tap to switch it off') : t('Music is off: tap to switch it on'); button.setAttribute('aria-label', button.title); });
 }

@@ -90,7 +90,9 @@ Heart or a battle zone than the rest; a name that is there twice. To look at: te
 systems too close to tap apart, very long lanes, more than 7 lanes, a pirate haven where no pirates come, systems outside the edge. The generated galaxies come out clean.
 
 For Claude, the same without the page: `node tools/studio/check-galaxy.mjs <file>`, with `--brief [region]` for the words above and
-`--ideas <answer>` to try an answer.
+`--ideas <answer>` to try an answer, and `--take <answer>` to put it into the file, or into a new one.
+
+In the [studio](studio.md#the-galaxy-in-it) this tool has the studio's toolbars instead of its own keys (`?in=studio`, `games/studio/galaxy.js`).
 
 ## The file
 

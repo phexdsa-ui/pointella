@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: skirt, cape and hair</title>
+<!--
+  Clothes in layers (tools/model-kit/outfit.mjs, src/chars/swing.js `over`, worn.js; docs/characters.md, "What swings"): a part worn over
+  another one stays on its outer side; then Ivan on the Characters page with touches: his key has its own name and no revolver, he wears
+  skirt, cape and hair, nothing is thrown far, his body stays under the skirt and the skirt under the cape (counted in pixels), and they
+  come off again. How smooth it runs is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, until, wait, keepStorage, frameErrors } from './test-touch.js';
+import { createBleed } from './bleed.js';
+import { addSwing, createSwing } from '../src/chars/swing.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as THREE from 'three';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), $ = (id) => frame.contentDocument.getElementById(id), one = (q) => frame.contentDocument.querySelector(q), R = () => frame.contentWindow.__rigged;
+
+try {
+  section('a part over another one');
+  { // two rows of threads behind a hip, the outer one 0.3 further back; wind from behind blows the light outer one into the inner one
+    const blown = (over) => {
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([0, 9, 0, 0, 5, 0, 1, 5, 0], 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(12).fill(0), 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+      const hip = new THREE.Bone(), mesh = new THREE.SkinnedMesh(G, new THREE.MeshBasicMaterial()); hip.name = 'Hip'; hip.position.y = 5; mesh.add(hip); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton([hip]));
+      const rows = (z) => [-0.4, 0, 0.4].map((x) => [0, 1, 2, 3].map((i) => [x, 5 - i, z]));
+      const parts = addSwing(mesh, [{ name: 'under', on: 'Hip', ring: 'open', stiff: 1, drag: 0, thick: 0.05, rows: rows(-0.6) }, { name: 'cape', on: 'Hip', ring: 'open', stiff: 0.02, drag: 0.9, thick: 0.05, rows: rows(-0.9), ...(over ? { over: 'under', gap: 0.1 } : {}) }]);
+      const S = createSwing(mesh, parts, { body: [], floor: 0 }), of = (n) => S.at.filter((x) => x.p.name === n && x.i > 0);
+      let least = 9; for (let i = 0; i < 150; i++) { S.step(1 / 60, { wind: [0, 0, 25] }); if (i > 30) for (const c of of('cape')) { let u = null, d = 9; for (const x of of('under')) { const e = x.now.distanceTo(c.now); if (e < d) { d = e; u = x; } } if (d < 0.8) least = Math.min(least, u.now.z - c.now.z); } }
+      return least; };
+    const without = blown(false), kept = blown(true);
+    check('blown at it, the outer part stays outside; without the setting it goes through', without < 0 && kept > 0, `${without.toFixed(2)} without, ${kept.toFixed(2)} with`); }
+
+  section('Ivan in his skirt and cape');
+  frame.src = '../games/rigged.html?who=warrior&voice=0&px=1&gun=1&clock'; await until(() => R()?.who || R()?.error, 90000);
+  check('he comes in skirt, cape and hair by himself (Phex: "yes"), without the Outfit key: gear fits his other look', R().worn?.meshes.length === 3 && $('coat').classList.contains('on') && $('dress').hidden, R().error);
+  await tap($('coat')); check('a tap on his key: his other look, with the Outfit key', await until(() => R().who && !R().worn && !R().loading, 90000) && !$('dress').hidden);
+  check('his key says what it puts on', R().who === 'warrior' && !$('coat').hidden && $('coat').textContent.trim() === 'Cape' && !R().worn, $('coat').textContent.trim());
+  await tap($('coat')); check('a tap on it: skirt, cape and hair', await until(() => R().worn?.meshes.length === 3, 90000) && R().worn.meshes.map((m) => m.name).sort().join() === 'cape,hair,skirt', R().worn?.meshes.map((m) => m.name).join() ?? R().error);
+  check('the revolver is Vesper\'s: no key for it here', $('gun').hidden && !R().gun);
+  const w = R().worn, S = R().stage, B = createBleed(S.three), by = (n) => w.meshes.find((m) => m.name === n), model = S.scene.getObjectsByProperty('isSkinnedMesh', true).filter((m) => m.visible && !w.meshes.includes(m)); await wait(2000);
+  { // his eyes (Phex: "it looks like he didnt get the eye treatment"): the paint in the middle of each is a black pupil, round it a blue iris (tools/model-kit/eyes.mjs); a smeared one is grey all over
+    let mesh = null; const M = RIGGED.warrior.looks.coat.tune.marks, at = '../src/chars/cast/models/warrior/coat/', F = await (await fetch(`${at}views/face.json`)).json(), file = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${at}body.glb`); file.scene.updateMatrixWorld(true); file.scene.traverse((o) => { if (o.isMesh) mesh = o; });
+    const G = mesh.geometry, v = new THREE.Vector3(), P = G.attributes.position, U = G.attributes.uv, im = mesh.material.map.image, k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    for (const [name, e] of [['one', M.eyes[0]], ['the other', M.eyes[1]]]) { const x = (e[0] + e[2]) / 2, y = (e[4] + e[5]) / 2, wide = Math.abs(e[2] - e[0]), dark = [], blue = [];
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld).multiplyScalar(10); const d = Math.hypot(-v.z - F.nose[0] - x, v.y - F.nose[1] - y) / wide; if (d > 0.18 || v.x < 0.3) continue; /* the file is one high and faces +x */ const p = g.getImageData(Math.floor(U.getX(i) * k.width), Math.floor(U.getY(i) * k.height), 1, 1).data; if (d < 0.05) dark.push(Math.max(p[0], p[1], p[2])); else if (d > 0.11) blue.push(p[2] - p[0]); }
+      const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length; check(`${name} of his eyes has a pupil and an iris`, dark.length > 2 && blue.length > 5 && mean(dark) < 45 && mean(blue) > 12, `pupil ${mean(dark).toFixed(0)}, blue ${mean(blue).toFixed(0)}, ${dark.length} and ${blue.length} points`); } }
+  const back = S.cam.clone(), l = Math.hypot(S.cam.position.x, S.cam.position.z), behind = (y) => { back.position.set(Math.sin(y) * l, S.cam.position.y, Math.cos(y) * l); back.lookAt(0, 0, 0); back.updateMatrixWorld(); return back; };
+  // the page's clock is held and moved on in even steps (src/promo/clock.js): by the wall clock a busy machine moved him on further than the cloth, and the kick failed there
+  // (one frame a step, not drawn: only the looks need the picture; a step is no longer than the cloth can follow in a frame, MOST in swing.js), and every move begins from standing still
+  const C = frame.contentWindow.__clock, go = async (steps, step = 1 / 30) => { S.scene.visible = false; for (let i = 0; i < steps; i++) { C.step(step); await new Promise((r) => frame.contentWindow.requestAnimationFrame(r)); } S.scene.visible = true; }, begin = async (m) => { await tap(one(`[data-move="${m}"]`)); return until(() => R().move === m, 20000); }; C.hold();
+  const LIMITS = { idle: [900, 300], walk: [900, 300], punch: [1100, 500], kick: [1500, 4000] }; // pixels of 400 x 640: his body through the skirt, the skirt through the cape. The kick: the skirt's waistband shows for a tenth of a second, 280 to 2770 from one kick to the next (docs/gaps.md), so there only a gross fault is caught
+  for (const [m, [skin, fur]] of Object.entries(LIMITS)) {
+    await begin('idle'); await go(60); await begin(m); let a = 0, b = 0, cloth = 0, far = 0;
+    for (let i = 0; i < 8; i++) { await go(6); a = Math.max(a, B.look(S.scene, S.cam, { body: model, cloth: [by('skirt')], w: 400, h: 640 }).bad); for (const y of [2.6, -2.6]) { const r = B.look(S.scene, behind(y), { body: [by('skirt')], cloth: [by('cape')], skip: null, w: 400, h: 640 }); b = Math.max(b, r.bad); cloth = Math.max(cloth, r.cloth); }
+      for (const mesh of w.meshes) for (const k of mesh.skeleton.bones) { const e = k.matrixWorld.elements; far = Math.max(far, e.every(Number.isFinite) ? Math.hypot(e[12], e[13], e[14]) : 1e9); } }
+    check(`${m}: his body stays under the skirt, the skirt under the cape`, a < skin && b < fur && cloth > 5000 && far < 20, `${a} and ${b} pixels, cape ${cloth}`); }
+  // no point of the skirt is thrown to and fro (Phex: "his skirt is flickering and jumping around like crazy"): how much a point's way changes from one picture to the next, 60 a second
+  for (const [m, most, often] of [['idle', 0.1, 0], ['walk', 0.4, 0.005], ['kick', 9, 0.11]]) { await begin('idle'); await go(60); await begin(m); const P = w.swing.at.filter((x) => x.p.name === 'coat'); let was = null, way = null, big = 0, n = 0, top = 0;
+    for (let i = 0; i < 180; i++) { await go(1, 1 / 60); const now = P.map((x) => x.now.clone()), v = was && now.map((x, k) => x.clone().sub(was[k])); if (way && i > 20) v.forEach((x, k) => { const j = x.distanceTo(way[k]); n++; if (j > 0.12) big++; top = Math.max(top, j); }); was = now; way = v; }
+    check(`${m}: his skirt swings and does not jump`, top < most && big / n <= often, `most ${top.toFixed(2)}, ${(1000 * big / n).toFixed(1)} of 1000`); }
+  C.go(); await tap($('coat')); check('another tap takes them off', await until(() => R().who && !R().worn && !R().loading, 90000));
+  frame.src = '../games/rigged.html?who=warrior&gear=blade&voice=0&px=1'; await wait(300); check('with gear on he comes in the look it fits', await until(() => R()?.who === 'warrior' && !R().loading, 90000) && !R().worn && R().outfit.gear.join() === 'blade', R()?.error);
+  frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await wait(300); check('Vesper still comes in her suit', await until(() => R()?.who === 'femme-fatale' && !R().loading, 90000) && !R().worn && !$('coat').hidden);
+  frame.src = '../games/rigged.html?who=femme-fatale&coat=1&voice=0&px=1'; await wait(300); await until(() => R()?.worn || R()?.error, 90000);
+  check('Vesper keeps her Long coat and her revolver', $('coat').textContent.trim() === 'Long coat' && !$('gun').hidden, $('coat').textContent.trim());
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' '));
+} catch (e) { check('the test ran to its end', false, e.stack); }
+restore(); frame.src = 'about:blank';
+t.done();
+</script>

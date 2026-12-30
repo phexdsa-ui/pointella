@@ -24,6 +24,7 @@ export const BUNDLES = {
     { id: 'map-fleets', title: '', each: true, files: ['orb', 'reef', 'aexes', 'thorn', 'regal', 'relic', 'dusk'].map((id) => `src/ships/game/${id}-*`) },
     { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the battle simulator's the Details slider, only the factions in the fight
     { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
+    { id: 'halls', title: '', each: true, files: ['src/builds/hall/*'] }, // the Wing halls' pieces, only those looked at
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
   // the battle simulator: all its ships come with the first one, so it plays offline from then on (its page says how far)

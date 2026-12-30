@@ -216,13 +216,14 @@ export function finishModel(b) {
 // view: { yaw, pitch, zoom, dy, fix (0..1 repaired), step (draw every n-th point), dot (dot size), team ([r, g, b]) }
 export function drawStruct(g, m, w, h, t, v = {}) {
   // on GPU dots (gl-dots.js: the 🏗 page's model, Phex: "do 2 & 3"): every dot straight to the GPU, added like the sprites
-  if (g.glGlow && g.glOn()) { eachDot(m, w, h, t, v, (sx, sy, r, ci, a) => g.glGlow(sx, sy, r, ci === CI.team && v.team ? v.team : PAL[NAMES[ci]], a)); return; }
+  if (g.glGlow && g.glOn()) { eachDot(m, w, h, t, v, (sx, sy, r, ci, a) => g.glGlow(sx, sy, r, dotColour(ci, v.team), a)); return; }
   g.save(); g.globalCompositeOperation = 'lighter';
   eachDot(m, w, h, t, v, (sx, sy, r, ci, a) => { g.globalAlpha = a; g.drawImage(sprite(ci, v.team), sx - r, sy - r, r * 2, r * 2); });
   g.restore();
 }
-// every dot of the model as it is seen now: put(sx, sy, radius, colour index, alpha); the soft sprite's look is the caller's
-function eachDot(m, w, h, t, v, put) {
+export const dotColour = (ci, team) => (ci === CI.team && team ? team : PAL[NAMES[ci]]);   // [r, g, b]
+// every dot of the model as it is seen now: put(sx, sy, radius, colour index, alpha, how far away); the soft sprite's look is the caller's
+export function eachDot(m, w, h, t, v, put) {
   const yaw = v.yaw ?? t * 0.35, pitch = v.pitch ?? 0.32, S = Math.min(w, h) * 0.4 * (v.zoom ?? 1), cx = w / 2, cy = h / 2 + (v.dy ?? 0) * h;
   const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), step = v.step ?? 1, ds = v.dot ?? Math.max(0.9, Math.min(w, h) / 260);
   const pr = m.parts.map((p) => { let a = p.spin * t; if (p.track) a = Math.sin(t * 0.7) * 0.9; return { ...p, ca: Math.cos(a), sa: Math.sin(a), sl: p.slide ? Math.sin(t * 0.5) * 0.55 : 0 }; });
@@ -244,7 +245,7 @@ function eachDot(m, w, h, t, v, put) {
     else if (L === 2) a *= 0.45 + 0.9 * Math.max(0, 1 - Math.abs(((t * 0.4) % 2) - 0.5 - (x + 1) / 2) * 3);
     else if (L === 3) a *= 0.7 + 0.3 * Math.sin(t * 3 + m.h[i] * 6);
     let ci = m.c[i]; if (v.fix != null && ci === CI.team && m.h[i] > fix) ci = CI.grey;
-    put(sx, sy, m.s[i] * ds * k * 1.6, ci, Math.min(1, a * 0.9));
+    put(sx, sy, m.s[i] * ds * k * 1.6, ci, Math.min(1, a * 0.9), Z);
   }
 }
 // The same model drawn often on the map (Rift Breach's anchors and HQs, Phex: "check it for optimisation in

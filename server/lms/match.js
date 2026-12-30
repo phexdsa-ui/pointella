@@ -95,7 +95,7 @@ const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b)
 // galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
 // idOf(token): the public id others get with a seat and a chat line (people.js); mutes(token, from): token does not want from's lines; heard(text): somebody said that (translate.js)
 // tester(token): that phone showed the tester code (docs/lms/testers.md): its badge goes with its seat's news and chat lines
-export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false, idOf = () => null, mutes = () => false, heard = () => {} }) {
+export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false, leads = () => false, idOf = () => null, mutes = () => false, heard = () => {} }) {
   const chill = mode === 'chill' || !!galaxy;
   if (galaxy) mode = 'chill';
   const rift = mode === 'rift';
@@ -130,6 +130,8 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   }
   const tokenOf = (pid) => [...seats].find(([, s]) => s.pid === pid)?.[0];
   const whoAt = (pid) => { const t = tokenOf(pid); return t ? idOf(t) : null; };
+  // the rally leader's badge (docs/lms/flags.md): testers have it, others only when the server's list names them
+  const badge = (s, token) => { const on = tester(token) || leads(token); if (!!g.P(s.pid).leader !== on) g.leader(s.pid, on); };
   const testerAt = (pid) => { const t = tokenOf(pid); return !!t && !g.P(pid).bot && tester(t); };
   const testers = () => [...seats].filter(([t, s]) => tester(t) && !g.P(s.pid).bot).map(([, s]) => s.pid);
   // a person's Wing tag (docs/lms/wings.md) goes with their seat and their chat lines; '' when none
@@ -194,6 +196,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       if (s.send && s.send !== send) s.send(JSON.stringify({ t: 'moved' }));
       const p = g.P(s.pid);
       if (chill) { if (p.away) g.seat(p.id, name ?? p.name, carry ?? undefined); } else { p.bot = false; if (name) p.name = name; }
+      badge(s, token);
       flush();   // what came before is in the state this phone starts from
       s.send = send;
       start(s);
@@ -210,7 +213,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       to.name = from.name; to.bot = false;
       from.name = botName[from.id]; from.bot = true;
       from.fleets.forEach((f, i) => { g.setType(to.id, to.fleets[i].id, f.type); g.setFlag(to.id, to.fleets[i].id, f.flag); });
-      s.pid = to.id;
+      s.pid = to.id; g.leader(from.id, false); badge(s, token);
       start(s); seatNews(from.id);
     },
     command(token, name, args) {
@@ -249,7 +252,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       seatNews(s.pid); roomNews();
     },
     // the tester badge went on or off for this phone: everyone in the match hears it
-    testerNews(token) { const s = seats.get(token); if (s) seatNews(s.pid); },
+    testerNews(token) { const s = seats.get(token); if (s) { badge(s, token); seatNews(s.pid); } },
     go(token) { if (seats.has(token) && seats.get(token).pid === host()) g.begin(); },
     key(token) { flush(); seats.get(token)?.send?.(JSON.stringify({ t: 'key', n, state: g.save() })); },
     // send: the socket that closed; a newer one of the same phone stays
@@ -260,7 +263,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       seats.delete(token);
       const p = g.P(s.pid);
       if (galaxy) galaxy.gx.out(token, p, g.T, g);   // their bank and mercs go with them
-      if (chill) g.unseat(p.id); else { p.bot = true; p.name = botName[s.pid]; }
+      if (chill) g.unseat(p.id); else { p.bot = true; p.name = botName[s.pid]; g.leader(p.id, false); }
       seatNews(s.pid); roomNews();
     },
     step(dt) {
@@ -309,8 +312,9 @@ const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
+// leaders: who has the rally leader's badge besides the testers (docs/lms/flags.md)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now(), disk = null, hash, google = null, translate = null, news = NEWS, calendar = CALENDAR } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, leaders = [], log = () => {}, now = () => Date.now(), disk = null, hash, google = null, translate = null, news = NEWS, calendar = CALENDAR } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
@@ -324,7 +328,10 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // friends and the blacklist (social.js, docs/lms/friends.md); what every match needs to know of a person
   const live = (token) => ({ on: socks.has(token), sys: matches.find((m) => m.sys !== null && m.seats.get(token)?.send)?.sys ?? null });
   const social = people && createSocial({ disk, people, now, live, tagOf: (t) => gx?.wings.tagOf(t) ?? '' });
-  const who = { tester, idOf: (t) => people?.of(t)?.id ?? null, mutes: (token, from) => !!social?.blocks(token, from), heard: (text) => translate?.heard(text) };
+  // leaders: rally leaders by name and number, as friends write them ("Ann #4821"), or by public id
+  const lead = new Set(leaders.map((s) => s.toLowerCase().replace(/\s+/g, '')));
+  const leads = (t) => { const p = lead.size && people?.of(t); return !!p && (lead.has(`${p.name}#${p.no}`.toLowerCase().replace(/\s+/g, '')) || lead.has(p.id.toLowerCase())); };
+  const who = { tester, leads, idOf: (t) => people?.of(t)?.id ?? null, mutes: (token, from) => !!social?.blocks(token, from), heard: (text) => translate?.heard(text) };
   const tellPeople = (token, more = {}) => socks.get(token)?.({ t: 'people', kept: !!people, ...social?.view(token), ...more });
   // the mail (mail.js, docs/lms/mail.md)
   const mail = people && createMail({ disk, people, social, now, news });

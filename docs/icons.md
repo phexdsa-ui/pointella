@@ -61,6 +61,21 @@ the menu, the guide and the chat). "Was" says what a control showed before: an e
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
 
+### Flags
+
+On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (Phex).
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `flag` | Flag | steel, soft, ink | the ring with all kinds |  |
+| `fl-own` | Mine | steel, mint, ink | only you see it |  |
+| `fl-event` | Event | steel, amber, ink | starts at a time |  |
+| `fl-tp` | Teleport here | sky, steel, ink | a numbered place |  |
+| `fl-prime` | Primary target | bad, amber, ink | all on this one |  |
+| `fl-rally` | Rally | steel, lilac, ink | fleets gather here and attack in one formation |  |
+| `leader` | Rally leader | lilac, amber | the badge of who may order a rally's attack |  |
+| `fl-defend` | Defend | dot, ink | hold this |  |
+
 ### Move round
 
 | Key | Icon | Colours | Used for | Was |
@@ -99,6 +114,8 @@ nothing in the game uses the new drawings yet.
 | `boost` | Speed up | amber, coral |  |  |
 | `retreat` | Retreat | lilac, ink |  |  |
 | `send` | Send | dot, ink |  |  |
+| `form` | Together | mint, dot, soft | fleets flying in formation ([lms/flags.md](lms/flags.md)) |  |
+| `away` | Break away | coral, dot | out of the formation |  |
 | `group` | In the group | dot, mint |  |  |
 | `ungroup` | Not in the group | peri, coral |  | grey |
 | `shield` | Shield | sky, ink |  |  |
@@ -359,6 +376,8 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `credit` | Credits | amber, rose | money: the sign before a sum |  |
 | `raise` | Raise | coral, amber | a price up |  |
 | `lower` | Lower | peri, sky | a price down |  |
+| `greentest` | Green test | peri, mint | the body in flat green under what is worn: the Characters page, the Character designer |  |
+| `gunslinger` | Gunslinger | sky, amber, peri | draws, shoots, spins and holsters a revolver: the Characters page |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 

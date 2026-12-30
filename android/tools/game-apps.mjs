@@ -46,11 +46,11 @@ export const GAME_APPS = {
   brawl: {
     name: 'Pointella Brawl', page: 'games/brawl.html', release: 'brawl', apk: 'pointella-brawl.apk',
     about: 'The fighting game: ten fighters, eleven fleets for the hypers.', first: 'The first start downloads the fighters and ships once (93 MB), then it plays offline.',
-    files: ['games/brawl/art/*.webp', 'src/chars/gear/models/*.glb', 'src/chars/moves/more.bin',
+    files: ['games/brawl/art/*.webp', 'src/chars/gear/models/*.glb', 'src/chars/moves/*.bin',
       ...fighters.flatMap((id) => [...person(id), `src/chars/cast/models/${id}/paint.png`, `src/chars/gear/portraits/${id}.jpg`]),
       ...Object.values(FLEETS).flatMap((f) => [f.ms, ...f.fleet, ...FLAGS.map((x) => `${f.flags}-${x}`)]).flatMap(light)],
     bundles: [
-      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/more.bin'] },
+      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/*.bin'] },
       { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png'] },
       { id: 'ships', title: '', files: ['src/ships/game/*'] },
     ],
@@ -67,9 +67,9 @@ export const GAME_APPS = {
   relic: {
     name: 'Relic Dealer', page: 'games/relic.html', pages: ['games/relic-workshop.html'], release: 'relic-dealer', apk: 'pointella-relic.apk',
     about: 'Ivan sells junk as ancient treasure: bluff your customers through the day.', first: 'The first start downloads the characters once (58 MB), then it plays offline.',
-    files: ['media/music/chill.mp3', 'src/chars/moves/more.bin', ...sellers.flatMap((id) => [...person(id), ...said(id)])],
+    files: ['media/music/chill.mp3', 'src/chars/moves/*.bin', ...sellers.flatMap((id) => [...person(id), ...said(id)])],
     bundles: [
-      { id: 'people', title: 'Ivan and his customers', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/more.bin'] },
+      { id: 'people', title: 'Ivan and his customers', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/*.bin'] },
       { id: 'music', title: '', files: ['media/music/*.mp3'] },
     ],
   },
@@ -86,8 +86,8 @@ export const GAME_APPS = {
   character: {
     name: 'Character Designer', page: 'games/designer.html', release: 'character-designer', apk: 'pointella-character-designer.apk', tool: true,
     about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.', first: 'A character downloads once, when you open it, then it works offline.',
-    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/more.bin', ...dressed.flatMap((id) => [...person(id), `src/chars/cast/models/${id}/paint.png`])],
-    bundles: [PEOPLE_EACH, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/more.bin'] }],
+    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...dressed.flatMap((id) => [...person(id), `src/chars/cast/models/${id}/paint.png`])],
+    bundles: [PEOPLE_EACH, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
   },
   galaxy: { // with the System designer, which its key Inside opens
     name: 'Galaxy Designer', page: 'games/galaxy-designer.html', pages: ['games/system-designer.html'], release: 'galaxy-designer', apk: 'pointella-galaxy-designer.apk', tool: true,
@@ -100,15 +100,15 @@ export const GAME_APPS = {
   interior: {
     name: 'Interior Designer', page: 'games/interior-designer.html', release: 'interior-designer', apk: 'pointella-interior-designer.apk', tool: true,
     about: 'Furnish a station: rooms in 3D, things to place, turn and paint, and what opens at each level.', first: 'The first start downloads the crew once (13 MB), then it works offline.',
-    files: ['src/chars/moves/more.bin', ...SMALL.flatMap((id) => [`src/chars/cast/models/${id}/${id}-small.glb`, `src/chars/cast/models/${id}/${RIGGED[id].rigged}`, `src/chars/cast/models/${id}/${RIGGED[id].lines}`, `src/chars/cast/models/${id}/views/face.json`])],
-    bundles: [{ id: 'crew', title: 'the crew', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/more.bin'] }],
+    files: ['src/chars/moves/*.bin', ...SMALL.flatMap((id) => [`src/chars/cast/models/${id}/${id}-small.glb`, `src/chars/cast/models/${id}/${RIGGED[id].rigged}`, `src/chars/cast/models/${id}/${RIGGED[id].lines}`, `src/chars/cast/models/${id}/views/face.json`])],
+    bundles: [{ id: 'crew', title: 'the crew', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/*.bin'] }],
   },
   scene: { // the scene itself plays in a frame
     name: 'Scene Editor', page: 'games/scene-editor.html', pages: ['games/scene.html'], release: 'scene-editor', apk: 'pointella-scene-editor.apk', tool: true,
     about: 'Write what two people say, pick who they are, their moods and the ships behind them, and play it.', first: 'People and ships download once, when a scene first has them, then it works offline.',
-    files: ['src/chars/gear/portraits/*.jpg', 'src/chars/voices/*/mouth.json', 'src/chars/voices/*/*.ogg', ...textured.flatMap(person), ...Object.keys(SHIPS).flatMap((id) => [...hull(id), ...light(id).filter((f) => existsSync(join(TOP, f)))]), // two ships have no light picture: the page draws a sign for them
+    files: ['src/builds/models/vault/vault-light.glb', 'src/builds/models/vault/vault-low.glb', ...['solar', 'drill', 'station', 'turret', 'reactor', 'shipyard', 'dock', 'portal', 'grid', 'network'].map((id) => `src/builds/models/${id}/${id}-low.glb`), 'src/chars/gear/portraits/*.jpg', 'src/chars/voices/*/mouth.json', 'src/chars/voices/*/*.ogg', ...textured.flatMap(person), ...Object.keys(SHIPS).flatMap((id) => [...hull(id), ...light(id).filter((f) => existsSync(join(TOP, f)))]), // two ships have no light picture: the page draws a sign for them
       ...Object.keys(RIGGED).filter((id) => !RIGGED[id].texture).flatMap((id) => [RIGGED[id].shape, RIGGED[id].rigged, 'views/face.json', ...['front', 'left', 'back', 'right'].map((v) => `views/${v}.jpg`)].map((f) => `src/chars/cast/models/${id}/${f}`))], // Jade, in dots
-    bundles: [PEOPLE_EACH, { id: 'ships', title: '', each: true, files: ['src/ships/models/*/*.glb'] }, { id: 'pictures', title: '', files: ['src/ships/game/*'] }],
+    bundles: [PEOPLE_EACH, { id: 'ships', title: '', each: true, files: ['src/ships/models/*/*.glb', 'src/builds/models/vault/*.glb'] }, { id: 'plans', title: '', files: ['src/builds/models/*/*-low.glb'] }, { id: 'pictures', title: '', files: ['src/ships/game/*'] }],
     stay: ['src/chars/voices/*/*.ogg'],
   },
   face: {

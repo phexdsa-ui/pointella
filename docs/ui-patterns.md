@@ -123,7 +123,10 @@ the [Character designer](designer.md), the [Interior designer](interior-designer
 | Colours | A field of dots to slide a finger over, and Strength | `createColours()` |
 | Plan | A card for every part with a picture and its state, a line of dots to where it sits; free places are cards too | `tile('card', …)`, `cardLine()` |
 
-A new option goes on one of these, never in a row of keys. `tests/test-viewers-tools.html` checks each view and each ring on six sizes.
+**The studio** ([studio.md](studio.md)) is the exception, by Phex's word (2026-12-29): "clear working tools presented as toolbars". There the same nine tools stand in a bar at the left
+(a phone: under the picture), the piece's own options over the preview, and numbers at the right. The tools on their own stay workshops.
+
+In a workshop a new option goes on one of these, never in a row of keys. `tests/test-viewers-tools.html` checks each view and each ring on six sizes.
 
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
@@ -195,7 +198,7 @@ made so. Ships has a tour and battles of its own and takes the look (`.vw-sky`, 
 A window of the game (Aerie, Wing, People, Mercs, Hall, Hangar, what you built, a commander's card, watching, the fight) starts with
 `createWindow` in `ui/window.js`: it is hidden, keeps its touches away from the map, draws its icons, and has the pieces every window
 needs: rows, keys, texts, icons, one line of message and tabs. How it looks stays in its own classes. A new window starts there too.
-Fixed words go through the text table ([languages](lms/languages.md)); names and what people write go in with `text` or `tag`, which
+Fixed words go through the text table and come in every language ([languages](lms/languages.md)); names and what people write go in with `text` or `tag`, which
 never translate and never read HTML.
 
 ### 8b. A level track (`ui/level-track.js`, styles in `ui/workshop.css`)

@@ -7,11 +7,13 @@
 //                     trophy ring, the sky's dust and nebula; tier 1..4 sets the size and the slots
 //   pieceModel(kind, key, recipe)   one piece alone for an option key: 'heart', 'frame', 'work',
 //                     'trophy', 'dust', 'light' (kept per kind + key + colours)
-//   drawStruct        (struct-art.js) draws either; view.team gives the team colour as [r, g, b]
+//   stale(model)      a solid piece has arrived since it was made (hall-models.js): make it again
+//   drawHall          (hall-models.js) draws either, its pieces solid; view.team gives the team colour as [r, g, b]
 //
 // Art: its own colours and light (brand.md: art keeps its own). The team's colour stays on the heart's
 // plate and the member lights, so a hall always shows whose side it is on (choice in the plan).
 import { dotBuilder as B, finishModel } from './struct-art.js';
+import { hallArt } from './hall-models.js';
 import { cleanRecipe, worksMax, trophyMax } from './hall.js';
 import { H, TAU } from '../../src/core/paint2d.js';
 
@@ -116,43 +118,52 @@ function nebula(b, tint, R) {
 // the slot size and heart size by tier
 const heartR = (tier) => 0.14 + tier * 0.03;
 const workK = (tier) => 0.07 + tier * 0.01;
+// the solid models a little larger than their dots, to be read (choice)
+const HEART_K = 1.35, WORK_K = 1.45, TROPHY_K = 1.1;
 
 export function hallBuilder(recipe, { tier = 1, members = 8, on = members } = {}) {
   tier = Math.max(1, Math.min(4, tier | 0));
   const r = cleanRecipe(recipe, { tier, level: 99, earned: recipe.trophies ?? [], owned: OWN_ALL }), b = B();
   const c = { r: heartR(tier), a: r.a, b: r.b, metal: r.metal, lit: LIT[r.lights] };
   nebula(b, r.nebula, 0.5 + tier * 0.17 + 0.5);
-  HEART[r.heart](b, c);
+  // a piece whose model is here stands solid (hall-models.js), else in its dots
+  b.pieces = [];
+  const put = (id, dots, p, k, spin = 0) => { if (hallArt.has(id)) b.pieces.push({ id, p, k, spin, a: r.a, b: r.b, metal: r.metal }); else dots(); };
+  put(`heart-${r.heart}`, () => HEART[r.heart](b, c), [0, 0, 0], c.r * HEART_K);
   // the heart's plate: a ring of the team's colour under the heart (whose side the hall is on)
   b.ring(0, -c.r * 1.6, 0, c.r * 1.3, 'team', 0, 1, 0);
   const S = frame(b, c, r.frame, tier);
-  r.works.slice(0, worksMax(tier)).forEach((w, i) => WORK[w](b, S[i % S.length], workK(tier), c));
+  r.works.slice(0, worksMax(tier)).forEach((w, i) => { const p = S[i % S.length]; put(`work-${w}`, () => WORK[w](b, p, workK(tier), c), p, workK(tier) * WORK_K); });
   // member lights: one per member, lit for each who played today
   const m = Math.max(0, Math.min(30, members | 0)), mr = c.r + 0.12;
   b.light(c.lit || 1); for (let i = 0; i < m; i++) { const a = i / Math.max(1, m) * TAU; b.pt(Math.cos(a) * mr, -0.02, Math.sin(a) * mr, i < on ? 'team' : 'grey', i < on ? 1.3 : 0.8); } b.light(0);
   // the trophy ring
   const tr = r.trophies.slice(0, trophyMax(tier));
   if (tr.length) { const RR = 0.5 + tier * 0.17 + 0.12; b.part([0, 0, 0], -0.08); b.ring(0, -0.25, 0, RR, 'gold', Math.ceil(TAU * RR / 0.05), 0.5);
-    tr.forEach((t, i) => { const a = i / tr.length * TAU + 0.4; TROPHY[t](b, [Math.cos(a) * RR, -0.25, Math.sin(a) * RR], 0.12, c); }); b.root(); }
+    tr.forEach((t, i) => { const a = i / tr.length * TAU + 0.4; const p = [Math.cos(a) * RR, -0.25, Math.sin(a) * RR]; put(`trophy-${t}`, () => TROPHY[t](b, p, 0.12, c), p, 0.12 * TROPHY_K, -0.08); }); b.root(); }
   dust(b, r.dust, c, 0.5 + tier * 0.17 + 0.4);
   return b;
 }
-export const hallModel = (recipe, state) => finishModel(hallBuilder(recipe, state));
+export const hallModel = (recipe, state) => { const b = hallBuilder(recipe, state); return Object.assign(finishModel(b), { pieces: b.pieces, version: hallArt.version }); };
+// a model made before a piece arrived: make it again
+export const stale = (m) => m.version !== hallArt.version;
 
 // one piece alone, for the editor's option keys (kept: few kinds, few colours)
 const pieces = new Map();
 export function pieceModel(kind, key, recipe = {}) {
   const c = { r: 0.5, a: recipe.a ?? 'sky', b: recipe.b ?? 'mint', metal: recipe.metal ?? 'steel', lit: LIT[recipe.lights] ?? 0 };
-  const id = `${kind}:${key}:${c.a}:${c.b}:${c.metal}:${c.lit}`;
+  const solid = ['heart', 'work', 'trophy'].includes(kind) && hallArt.has(`${kind}-${key}`);
+  const id = `${solid ? 'solid ' : ''}${kind}:${key}:${c.a}:${c.b}:${c.metal}:${c.lit}`;
   if (pieces.has(id)) return pieces.get(id);
   const b = B();
-  if (kind === 'heart') HEART[key](b, c);
+  if (solid) b.pieces = [{ id: `${kind}-${key}`, p: [0, 0, 0], k: 0.92, spin: 0, a: c.a, b: c.b, metal: c.metal }];
+  else if (kind === 'heart') HEART[key](b, c);
   else if (kind === 'frame') { const S = frame(b, c, key, 3); for (const p of S) b.pt(p[0], p[1], p[2], 'amber', 2); b.light(3).sphere(0, 0, 0, 0.12, c.a, 60, 1).light(0); }
   else if (kind === 'work') WORK[key](b, [0, -0.1, 0], 0.75, c);
   else if (kind === 'trophy') TROPHY[key](b, [0, 0, 0], 0.9, c);
   else if (kind === 'light') { b.light(LIT[key] ?? 0); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; b.pt(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6, k % 2 ? c.a : c.b, 2.2); } b.light(0).sphere(0, 0, 0, 0.14, c.a, 40, 1); }
   else if (kind === 'dust') { b.sphere(0, 0, 0, 0.15, c.a, 50, 1); if (key === 'none') b.ring(0, 0, 0, 0.5, 'grey', 40, 0.6); else dust(b, key, c, 0.45); }
-  const m = finishModel(b);
+  const m = Object.assign(finishModel(b), { pieces: b.pieces ?? [], version: hallArt.version });
   if (pieces.size > 200) pieces.clear();
   pieces.set(id, m);
   return m;

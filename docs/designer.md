@@ -21,12 +21,13 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 | Add gear | The **shelf**: a picture of every piece, by where it is worn. Tap it on or off, or drag it onto the body (the same outfit as on the Characters page) |
 | Stand | Goes through the poses: stand, arms out, guard, strike, walk |
 | Close | A piece in hand is looked at from close, or the whole body stays |
-| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` |
+| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` **Green test** draws the body flat green and the gear flat violet (loose hair orange) and plays every move after the other ([characters.md](characters.md#the-green-test)). **Left arm** and **Right arm** hang the arms further off the body in every move ([characters.md](characters.md#the-arms-space)) |
 | Menu | The characters with their pictures, Save, Open, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
 
 - A pair of pads is set together: the right one is the mirror of the left.
 - While a thing in the hand is dragged it is shown as it is held; let go, wrist and arm turn it clear of the body again.
 - Undo takes back a setting, and putting on or taking off. What is set stays on the device until it is in the file.
+- It also works in the studio, with the studio's tools: [studio.md](studio.md#a-character-in-it).
 - **Save** or **Copy** gives a file for this character, the studio's ([studio.md](studio.md)): `pointella-character`, with `who` in `base`, and what
   they wear, the colours and how each piece sits under `character`. **Open** brings one back, for whichever character it is; Undo takes it
   off again. When others were changed too, the line at the bottom names them: each has a file of their own.

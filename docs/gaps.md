@@ -7,10 +7,16 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
 - Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
+- The game's languages ([lms/languages.md](lms/languages.md)): confirm the choices marked there (the phone's language first, where the key stands). The translations were written by
+  Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
 - Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server has it since the release of 2026-12-29 (PR 648) and says it is on.
   Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
+- Last Man Standing's flags ([lms/flags.md](lms/flags.md)): not tried on a phone: taking hold of the see-through flag, hitting a flag's cloth. Bots do not follow them yet. Together: is the wedge readable zoomed out. Rally: never flown with several people online; the leader's badge cannot be earned yet.
+- The freeze on View in the app ([lms/battles.md](lms/battles.md#the-freeze-on-view)): once on Phex's phone (2026-12-30), cause in the web view, what we changed is a guess: does it stay away. The panel after a stop: did its Share key work.
+- Last Man Standing's clock and racing time left ([lms/hud.md](lms/hud.md#the-time-of-day)): not tried on a phone: are the racing digits calm enough at the top.
 - Last Man Standing's chat panel ([lms/hud.md](lms/hud.md#the-chat)): not tried on a phone: does it end right at the keyboard, upright and on its side.
 - Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.
 - Last Man Standing's Compass in every view ([lms/hud.md](lms/hud.md#the-compass)): not tried on a phone: full screen from inside the ship's rooms, the keys over the 3D fight.
@@ -33,7 +39,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   controls beside the camera hole, the update bubble. Confirm the choices: the names, the icons, which three games.
 - The tools' apps ([game-apps.md](game-apps.md#the-tools)): not tried on a phone: Save into the downloads and Open again, Copy and Paste, the back key from a
   system to the galaxy, how smoothly they run. Confirm the choices: which eight, names, icons, people and ships one at a time. The Battle app still has no Save
-  to a file. The release `res` holds about 740 of the 1,000 files GitHub allows with them.
+  to a file.
 - The Lip tool ([voices.md](voices.md), "Fixed by hand"): not tried on a phone: are the blocks and dots big enough for a finger, does Slow sound
   right, is the mouth in time over the phone's speaker? Confirm the choices marked there.
 - Last Man Standing's coordinates ([lms/coordinates.md](lms/coordinates.md)): not tried on a phone (does the hold feel right, does Copy work in
@@ -179,6 +185,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
+  relaxed standing pose is liked.
+- The game in its six languages, in the app ([lms/languages.md](lms/languages.md)): that a Korean or Russian phone starts in its own language, and the letters.
+- The studio ([studio.md](studio.md)): the page on a phone, and a talk with Claude in its console on Phex's PC (Claude Code starts in it; signing in and a whole change by it were not tried).
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
   and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
 - Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Idea, not built: a page whose files did not change keeps its pass.
@@ -232,7 +242,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
 - `test-dice-dots` (ran into a missing part) failed once in the release run of 2026-12-22 and passed alone.
-- `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
+- `test-talk` ("tap Joy: lit, the face smiles while it talks", since 2026-12-30 in `test-cast`) and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
   fails in about every third run on GitHub (3 of 8 on 2026-12-22), with fewer size steps than usual. Likely the
@@ -244,7 +254,17 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
-- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`,
+- The studio ([studio.md](studio.md)): no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
+- A mouth opened very wide shows a torn patch under the chin on Nova, Delinda and Ivan (`src/chars/face-rig.js`: the chin goes down, the piece of throat behind it stays). Seen 2026-12-29 on the
+  Characters page, older than the new light. Next: let the throat's top go down with the jaw.
+- Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
+  ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; since its front comes free above the belt (250 points) she shows through more for a moment in Turn and run and Sprint, less in most others; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
+  their second look; gunslinger, next: a sound for the shot, walking with the holster on; recordings of starting, stopping and turning, which also end the sliding feet of jog, limp and stagger.
+- Ivan's second look with skirt and cape ([characters.md](characters.md#what-swings)): not tried on a phone (18 MB to load, two cloths and the hair at once); fur comes through the cape at the waist in six wild moves; in the kick the skirt's waistband shows through at his back for a tenth of a second, more or less of it each time (a wider gap, a stronger push and a longer waistband in `outside()` of `swing.js` did not cure it);
+  he comes up first on the Characters page (Phex: "yes"); whether also in the fights and scenes waits for his speed on the phone.
+- Still English in every language: the update bubble's error texts, which come from the app's own code, and the pages the game opens in a frame (interior designer, battle
+  simulator, Brawl, the opening film). `WebAssets.mime` has no line for `.woff2`; browsers load the fonts all the same.
+- Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`, `tools/names.mjs` (in all four repos),
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
 - The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.
@@ -257,7 +277,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update.
 - Pages and scripts as a set ([resources.md](resources.md)): an update without an install works on Phex's
   phone (2026-12-22, 953 to 954). Not yet seen on a phone: the way back when a set does not start.
-- The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
+- The releases `res`, `res-2` and so on keep every version of every big file; `res` is full (1000 files), four in all are planned for. Not tried on a phone: a download from `res-2`.
 - Living dice at rest (plain numbers after landing, PR for Phex's tower
   screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
@@ -303,16 +323,22 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The Regal ships ([ships.md](ships.md), "The fleet"; pearl white and gold, made with Sogni): the name, the weapons and the blue crystals that stay blue in every team are choices for Phex; not tried on a phone (6 to 10 MB a ship). The scripts that lay the picture back on the model ([model-kit.md](model-kit.md)) are not in the repo yet.
 - The Aexes ships ([ships.md](ships.md), "The fleet"; red armour with black war paint, made with Sogni): weapons, and the red that stays red in every team, are choices for Phex; not tried on a phone (8 to 11 MB a ship); up close the fine panel lines are softer than in the pictures.
 - The Orb ships ([ships.md](ships.md), "The fleet"; grey spheres, built by code): name, weapons and the six designs beyond Phex's picture are choices for Phex; not tried on a phone; the dart is thin seen from above.
-- Full models of the ships ([ships.md](ships.md), "Light copies and full models"): scenes and recordings on a computer use them, phones the light copies; not tried on a phone (2 to 21 MB and well over 100 MB of graphics memory each); all nine of Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic are in, and the 22 older ships made with Sogni; the three Rim ships (hauler, mining ship, raider) have none yet.
+- Full models of the ships ([ships.md](ships.md), "Light copies and full models"): scenes and recordings on a computer use them, phones the light copies; not tried on a phone (2 to 21 MB and well over 100 MB of graphics memory each); all nine of Thorn, Dusk, Orb, Aexes, Reef and Relic are in, and the Alien flagships and the Terran heavy cruiser; the three Rim ships (hauler, mining ship, raider) have none yet.
 - The Reef ships ([ships.md](ships.md), "The fleet"; sea creatures in dark pewter, made with Sogni): that they are a second look for the Alien ships, and the weapons are choices for Phex; not tried on a phone (6 to 9 MB a ship); the mothership's glass dome is solid.
 - Monsters and whales ([beasts.md](beasts.md)): a monster fight on Last Man Standing's map runs smoothly on Phex's phone (2026-12-23); the page is not tried there, and the effects ([beasts.md](beasts.md), "Effects") are not measured on a phone's graphics chip; the story scene and the fleets' own shots still use dots; feeding the whales for treasure is not built; the watcher's model has ten small eyes, the game's text says nine; the looks, sizes and whales in every Chill system are choices for Phex.
 - The Dusk ships ([ships.md](ships.md), "The fleet"; dark steel with violet light, made with Sogni): name, weapons, the violet that stays violet in every team, and a faction's tab that also has its flagships are choices for Phex; not tried on a phone (8 to 10 MB a ship); the undersides are rougher than the tops.
 - The Thorn ships ([ships.md](ships.md), "The fleet"; black living ships, made with Sogni): name, weapons and the red light that stays red in every team are choices for Phex; not tried on a phone.
+- The Aerie in 3D ([lms/model-ships.md](lms/model-ships.md), "The Aerie"): not tried on a phone (map and Buildings page); that it stands still and where its pier points are choices for Phex. The same for the rift anchor, the headquarters and the Vault (Phex on their looks: "yes"; the Vault's running lights and its light beams are new since; do 366 beams stay smooth on a phone); their guns, crystal and aerial can turn but stand still on the map.
+- The Dice colossus, the Walker and the pirate nest ([builds.md](builds.md)): on the Buildings page only, no fight or event uses them yet (they get a light copy then); not tried on a phone; Phex's word on their looks and moves is open.
+- The Wing halls' pieces in 3D ([lms/wings.md](lms/wings.md), "The pieces in 3D"): not tried on a phone (a full hall draws up to 17 pieces in one picture each frame, on the map and in the editor); Phex on the looks: "yes fine"; the choices there are open; they are not on the Buildings page.
+- The Dice fleet and ten buildings built by code ([blender.md](blender.md)): not tried on a phone (map with many buildings, 3D fights, Ships and Buildings pages); no Full 4K copies of the Dice flagships any more is a choice for Phex.
+- The Terran (but the heavy cruiser), Regal and Gravity ships built by code ([ships.md](ships.md), "The fleet"; Phex on their looks: good, "nice", "beautiful"): not tried on a phone (Ships page, map, 3D fights); that they have no Full 4K copies any more, and that Gravity's ice blue rings take the team's colour, are choices for Phex.
 - Buildings ([builds.md](builds.md)): not tried on a phone; the page works on the site only (the Pointella app leaves the models out); the light ones on Last Man Standing's map are not tried on a phone; not used yet in the scenes, trailers or the page of a team's buildings; the page of their own and the wreck made from the heavy cruiser are choices for Phex.
 - The flagships ([ships.md](ships.md), "The fleet"; Terran, alien, dice and Gravity looks, made with Sogni) and the Gravity mothership and dart: their tab and weapons are choices for Phex; not tried on a phone.
 - Last Man Standing's 3D ships ([lms/model-ships.md](lms/model-ships.md)): the motherships looked fine to Phex on the phone (2026-12-22); the flagships, the fleets' ships, convoys and pirates are not tried there yet (the graphics load in a big fight close in, `?fps`; how they read at normal zoom). Sizes, the slant, the turning, the ring of dots in the team colour, the grey beaten look and the ships staying dots at home and far out are choices for Phex.
 - Three fleets a team ([lms/model-ships.md](lms/model-ships.md), "Three fleets a team"): which team gets which fleets, bots staying in the usual one and each player picking alone are choices for Phex; not tried on a phone (loading, and how well Orb, Regal and Relic motherships show their team).
 - Voices ([voices.md](voices.md)): each character's description and every line's mood (`LINE_MOODS`, src/chars/voices/moods.js) are choices for Phex (listen in the talking frame or the scene); a mood's take may still drift a little from the calm voice; not tried on a phone (sound starts on the first touch; a WebView may need one too); about 13 MB of voice files, in the APK too.
+- Repairing the mothership at the start ([lms/repair-start.md](lms/repair-start.md)): not tried on a phone (nor "Play the start again", nor the camera that shows where to build), nor online with the real server (the server's part is tested). Its numbers and the array without ice are choices for Phex. Offline, closing the page in the middle ends it.
 - Last Man Standing chill opening scene ([lms/opening.md](lms/opening.md)): not tried on a phone or with the real galaxy server (the scene is local looks, so it should play the same online; the staged spots are taken when it starts, so a move to the online copy of your system meanwhile can put them off your mothership). Words, beat lengths, who says what in the chat and taking the staged station away at the end are choices for Phex. Bärchen has no portrait yet. The live 3D (cast heads, ships) is not tried on a phone: how long the start card's bar takes on a phone (about 45 MB and 2 s of work a head on a fast computer), the graphics memory with seven textured heads, how they look small in the chat frame and how the ships read from above are for Phex to judge; Jade has no textured model, so he stays in dots; the 3D pirates do not show the 2D ones' fire. The app is about 49 MB bigger. The voices and the Tap to begin card are not tried on a phone (sound in the app's WebView, full screen in a browser). No sound effects yet. Phone stutter (Phex: "some stuttering, switches nit smooth"): the stalls at each first line and first ship are fixed by readying the models while loading, and switches go through a moment of dark; measured headless only (software drawing), so how smooth it is on the phone is for Phex to see again; the danger beat with nine ships is the heaviest.
 - Last Man Standing app: the frame's photo (camera app, its small picture), picture (Android's picker) and share (share sheet) discs are not tried on a phone ([lms/rules.md](lms/rules.md), "Your frame's discs in the app"); which disc Phex saw open the wrong thing is still to confirm with the new page titles.
 - Docs whose opening lines are behind the code: [lms/mercs.md](lms/mercs.md) and [lms/wings.md](lms/wings.md) ("nothing is built"), [lms/planets.md](lms/planets.md) (draft, open questions that are answered), [lms/online-server.md](lms/online-server.md) and [lms-render.md](lms-render.md), "Hosting" (Render as the host, the next one open: it is OVH since PR 337), [lms/testers.md](lms/testers.md) (the reports' address is Render's). For whoever works on that part next.

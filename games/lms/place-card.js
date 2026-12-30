@@ -5,22 +5,23 @@
 //     view(): the map's view (toScreen); here(): the system you are in, or null outside the galaxy;
 //     info(sys): { code, name } of a system; kept: createKept() (places.js);
 //     onMail(p): write a mail with it, null: no such key now (pc.mail(on));
-//     onShare(p) / onCopy(p) / onGo(p): p = { sys, x, y }
+//     onFlag(p): the flags' ring there (marks-view.js); onShare(p) / onCopy(p) / onGo(p): p = { sys, x, y }
 //   pc.open(x, y) / pc.close() / pc.isOpen / pc.spot      the spot is on the map: it goes along when you look elsewhere
 //   pc.tick()             every frame: keeps it at its spot; closed when the spot has left the screen
 import { insets } from './hud.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { KEEP_NAME, longText } from './places.js';
+import { t as txt, translate } from '../../ui/text.js';
 
 const GAP = 26, OUT = 60;   // px: from the spot to the card; how far off the screen the spot may be
 
-export function createPlaceCard({ before, view, here, info, kept, onShare, onCopy, onGo, onMail = null, doc = document }) {
+export function createPlaceCard({ before, view, here, info, kept, onShare, onCopy, onGo, onFlag, onMail = null, doc = document }) {
   const el = doc.createElement('div'); el.id = 'place'; el.className = 'pt-panel'; el.hidden = true;
   el.innerHTML = `<b class="pl-name"></b>
-    <div class="pl-keys"><button class="pt-key" data-do="share" data-ic="chat" title="Put it in the chat"><span>Chat</span></button><button class="pt-key" data-do="mail" data-ic="mail" title="Send it by mail"><span>Mail</span></button><button class="pt-key" data-do="copy" data-ic="copy" title="Copy it"><span>Copy</span></button><button class="pt-key" data-do="keep" data-ic="place"><span>Keep</span></button><button class="pt-key" data-do="list" data-ic="more" title="The places you keep" aria-expanded="false"><span>Kept</span></button><button class="pt-key" data-do="close" data-ic="close" title="Close"><span>Close</span></button></div>
+    <div class="pl-keys"><button class="pt-key" data-do="flag" data-ic="flag" title="${txt('Put a flag here')}"><span>${txt('Flag')}</span></button><button class="pt-key" data-do="share" data-ic="chat" title="Put it in the chat"><span>Chat</span></button><button class="pt-key" data-do="mail" data-ic="mail" title="Send it by mail"><span>Mail</span></button><button class="pt-key" data-do="copy" data-ic="copy" title="Copy it"><span>Copy</span></button><button class="pt-key" data-do="keep" data-ic="place"><span>Keep</span></button><button class="pt-key" data-do="list" data-ic="more" title="The places you keep" aria-expanded="false"><span>Kept</span></button><button class="pt-key" data-do="close" data-ic="close" title="Close"><span>Close</span></button></div>
     <div class="pl-list" hidden></div>`;
   const pin = doc.createElement('i'); pin.id = 'placePin'; pin.hidden = true;
-  before.parentNode.insertBefore(pin, before); before.parentNode.insertBefore(el, before); dotIcons(el);
+  before.parentNode.insertBefore(pin, before); before.parentNode.insertBefore(el, before); translate(el); dotIcons(el);
   const $ = (s) => el.querySelector(s), list = $('.pl-list'), keep = $('[data-do="keep"]');
   let spot = null;
   const textOf = (p) => longText({ ...(p.sys === null ? {} : info(p.sys)), x: p.x, y: p.y });
@@ -28,7 +29,7 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
   function paint() {
     $('.pl-name').textContent = textOf(spot);
     const on = kept.has(spot); keep.classList.toggle('on', on); keep.setAttribute('aria-pressed', String(on));
-    keep.title = on ? 'Kept: tap to forget it' : 'Keep this place'; keep.setAttribute('aria-label', keep.title);
+    keep.title = on ? txt('Kept: tap to forget it') : txt('Keep this place'); keep.setAttribute('aria-label', keep.title);
     $('[data-do="list"]').disabled = !kept.list.length;
     if (!kept.list.length) showList(false);
     list.replaceChildren(...kept.list.map(row));
@@ -36,12 +37,12 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
   function row(p) {
     const r = doc.createElement('div'), name = doc.createElement('input'), go = doc.createElement('button'), off = doc.createElement('button');
     r.className = 'pl-row';
-    name.maxLength = KEEP_NAME; name.value = p.name; name.placeholder = 'Name it'; name.setAttribute('aria-label', `Name of ${textOf(p)}`); name.autocomplete = 'off'; name.enterKeyHint = 'done';
+    name.maxLength = KEEP_NAME; name.value = p.name; name.placeholder = txt('Name it'); name.setAttribute('aria-label', txt('Name of {place}', { place: textOf(p) })); name.autocomplete = 'off'; name.enterKeyHint = 'done';
     name.addEventListener('change', () => kept.name(p, name.value));
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
-    go.className = 'pt-key pl-go'; go.title = 'Go there'; const at = doc.createElement('span'); at.textContent = textOf(p); go.append(at); dotIcon(go, 'target');
+    go.className = 'pt-key pl-go'; go.title = txt('Go there'); const at = doc.createElement('span'); at.textContent = textOf(p); go.append(at); dotIcon(go, 'target');
     go.addEventListener('click', () => onGo(p));
-    off.className = 'pt-key pl-off'; off.title = 'Forget it'; off.setAttribute('aria-label', off.title); dotIcon(off, 'close');
+    off.className = 'pt-key pl-off'; off.title = txt('Forget it'); off.setAttribute('aria-label', off.title); dotIcon(off, 'close');
     off.addEventListener('click', () => { kept.drop(p); paint(); place(); });
     r.append(name, go, off); return r;
   }
@@ -66,6 +67,7 @@ export function createPlaceCard({ before, view, here, info, kept, onShare, onCop
     tick() { if (spot) place(); },
   };
   const DO = {
+    flag() { const p = spot; api.close(); onFlag(p); },
     share() { const p = spot; api.close(); onShare(p); },
     mail() { const p = spot; api.close(); onMail?.(p); },
     copy() { onCopy(spot); },

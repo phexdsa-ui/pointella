@@ -107,7 +107,7 @@ function lids(face, x, y) {
     const a = Math.max(0, 1 - q * q), mid = (iy + oy) / 2, base = iy + (oy - iy) * (q + 1) / 2, open = up - low;
     const U = base + Math.max(0, up - mid) * a, L = base + Math.min(0, low - mid) * a, H = U - L, meet = L + H * E.meet, edge = 1 - sm(0.95, 1.12, Math.abs(q));
     const upTo = (t) => { // the upper lid moves by t; the skin over it (its lashes whole) follows, less and less
-      const d = (y - U) / open; return d < 0 ? 0 : t * (1 - sm(E.lash, E.above, d));
+      const d = (y - U) / open, to = face.lidSkin ?? E.above; return d < 0 ? 0 : t * (1 - sm(Math.min(E.lash, to * 0.3), to, d)); // low brows: less skin moves, or a shut eye pulls them down
     }, lowTo = (t) => { const d = (L - y) / open; return d < 0 ? 0 : t * (1 - sm(0, E.below, d)); };
     const within = y <= U && y >= L, k = H > 1e-6 ? (y - L) / H : 0;
     const put = (i, tu, tl) => { lid[i] = (within ? tl + (tu - tl) * k : y > U ? upTo(tu) : lowTo(tl)) * edge; };
@@ -119,6 +119,8 @@ function lids(face, x, y) {
   }
   return false;
 }
+// the same as an own list, for tests: [close, wide, squint, sideways, up]
+export const lidMoves = (face, x, y) => (lids(face, x, y), [...lid]);
 
 // Height under the nose -> the face map's v, through the marks; and how many v a unit of height is there.
 function heights(face) {
@@ -224,7 +226,7 @@ export function splitFace(model, pos, nose, face, material) {
 // widest round the mouth, narrow at the nose and the eyes, none at the face's border.
 export function smoothShade(mesh, pos, nose, face) {
   const g = mesh.geometry, E = mesh.matrixWorld.clone().invert().elements, local = (x, y, z) => [E[0] * x + E[4] * y + E[8] * z, E[1] * x + E[5] * y + E[9] * z, E[2] * x + E[6] * y + E[10] * z]; // world -> the model's own axes
-  const N = g.attributes.normal, n = pos.length / 3, size = face.corner / 0.15, cell = SHADE.mouth * size, grid = new Map(), out = new Float32Array(n * 3);
+  const N = g.attributes.normal, n = pos.length / 3, size = face.corner / 0.15, cell = SHADE.mouth * size, grid = new Map(), out = new Float32Array(n * 3), on = new Float32Array(n);
   const k3 = (x, y, z) => x * 73856093 ^ y * 19349663 ^ z * 83492791, of = (v) => Math.floor(v / cell);
   for (let i = 0; i < n; i++) { const k = k3(of(pos[i * 3]), of(pos[i * 3 + 1]), of(pos[i * 3 + 2])); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
   // each point's direction from the triangles round it (the file's own ones are wrong in places), by their size
@@ -239,7 +241,7 @@ export function smoothShade(mesh, pos, nose, face) {
   for (let i = 0; i < n; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], dx = x - nose[0] - face.cx, dy = y - nose[1], gx = D[i * 3], gy = D[i * 3 + 1], gz = D[i * 3 + 2], nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
     const within = (1 - sm(0.42 * size, 0.56 * size, Math.abs(dx))) * (1 - sm(face.brow + 0.1 * size, face.brow + 0.35 * size, dy)) * sm(face.chin - 0.08, face.chin, dy) * (1 - sm((face.depth ?? 0.32) + 0.15, (face.depth ?? 0.32) + 0.45, nose[2] - z));
-    const low = 1 - sm(face.seam * 0.55, face.seam * 0.15, dy), R = (SHADE.face + (SHADE.mouth - SHADE.face) * low) * size;
+    on[i] = within; const low = 1 - sm(face.seam * 0.55, face.seam * 0.15, dy), R = (SHADE.face + (SHADE.mouth - SHADE.face) * low) * size;
     let sx = 0, sy = 0, sz = 0;
     if (within > 0) for (let a = of(x - R); a <= of(x + R); a++) for (let b = of(y - R); b <= of(y + R); b++) for (let c = of(z - R); c <= of(z + R); c++) for (const j of grid.get(k3(a, b, c)) ?? []) {
       const d = ((pos[j * 3] - x) ** 2 + (pos[j * 3 + 1] - y) ** 2 + (pos[j * 3 + 2] - z) ** 2) / (R * R); if (d >= 1) continue;
@@ -249,7 +251,7 @@ export function smoothShade(mesh, pos, nose, face) {
     const l = Math.hypot(sx, sy, sz), q = l ? within / l : 0, ox = nx * (1 - within) + sx * q, oy = ny * (1 - within) + sy * q, oz = nz * (1 - within) + sz * q, m = Math.hypot(ox, oy, oz) || 1;
     out[i * 3] = ox / m; out[i * 3 + 1] = oy / m; out[i * 3 + 2] = oz / m;
   }
-  g.setAttribute('normal', new BufferAttribute(out, 3));
+  g.setAttribute('normal', new BufferAttribute(out, 3)); g.setAttribute('aFace', new BufferAttribute(on, 1)); // aFace: 1 on the face, 0 at its border (rigMesh, uClear)
 }
 
 // Cut a mesh along the lips' line, as wide as the mouth and a little more (past its corners both sides move as one): a triangle across it becomes its part over the line,
@@ -310,17 +312,18 @@ export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
   // the hinge in the model's own units: a point and the axis (world x)
   const P = [nose[0], R.hinge[0], R.hinge[1]], hp = [e[0] * P[0] + e[4] * P[1] + e[8] * P[2] + e[12], e[1] * P[0] + e[5] * P[1] + e[9] * P[2] + e[13], e[2] * P[0] + e[6] * P[1] + e[10] * P[2] + e[14]];
   const ax = local(1, 0, 0), al = Math.hypot(...ax);
-  const U = { uJawA: { value: 0 }, uOpen: { value: 0 }, uSoft: { value: 1 } };
+  const U = { uJawA: { value: 0 }, uOpen: { value: 0 }, uSoft: { value: 1 }, uClear: { value: 0 }, uSun: { value: 0.72 }, uFill: { value: 1.3 }, uBump: { value: 0.55 } }; // uClear 1 (studio.js): the face in soft light: no thrown shadow, less of the first lamp (uSun), more from all round (uFill), a flatter normal map (uBump)
+  if (!g.attributes.aFace) g.setAttribute('aFace', new BufferAttribute(new Float32Array(n), 1));
   const f = (v) => v.map((x) => x.toFixed(6)).join(', ');
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (sh, r) => {
     before?.call(material, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap; attribute vec2 aLip; uniform float uJawA, uOpen; varying float vDrop, vInside, vGap; varying vec2 vLip;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap, aFace; attribute vec2 aLip; uniform float uJawA, uOpen; varying float vDrop, vInside, vGap, vFace; varying vec2 vLip;')
       .replace('#include <skinning_vertex>', `{ // the jaw: turned about its hinge (face-rig.js), before the skin
   float a = uJawA * aJaw; vec3 k = vec3(${f(ax.map((x) => x / al))}), q = transformed - vec3(${f(hp)});
   transformed = vec3(${f(hp)}) + q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a));
-  vDrop = aSide < 0.0 ? uOpen * aInside : 0.0; vInside = aInside; vGap = aGap; vLip = aLip; }
+  vDrop = aSide < 0.0 ? uOpen * aInside : 0.0; vInside = aInside; vGap = aGap; vLip = aLip; vFace = aFace; }
 #include <skinning_vertex>`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 if (aGap > 0.5) { vec4 back = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - ${f([0.003 * size])}, 1.0); gl_Position.z = back.z / back.w * gl_Position.w; } // the strip lies a hair behind the lips, so its triangles never show through them`);
@@ -328,7 +331,11 @@ if (aGap > 0.5) { vec4 back = projectionMatrix * vec4(mvPosition.xy, mvPosition.
     for (const [k, part] of [['vertexShader', 'uv_pars_vertex'], ['fragmentShader', 'uv_pars_fragment']]) sh[k] = sh[k].replace(`#include <${part}>`, ShaderChunk[part].replace('varying vec2 vMapUv', 'centroid varying vec2 vMapUv'));
     // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade; the lips' edges run softly into it (SOFT)
     // seen(): the mouth's own colours are as the eye sees them; drawn into a picture of light (glow.js, film.js) they must be light, else they shine
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen, uSoft; varying float vDrop, vInside, vGap; varying vec2 vLip;\nvec3 seen(vec3 c) { return linearToOutputTexel(vec4(0.5)).r > 0.6 ? c : pow(c, vec3(2.2)); }')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen, uSoft, uClear, uSun, uFill, uBump; varying float vDrop, vInside, vGap, vFace; varying vec2 vLip;\nvec3 seen(vec3 c) { return linearToOutputTexel(vec4(0.5)).r > 0.6 ? c : pow(c, vec3(2.2)); }')
+      .replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * mix(1.0, uBump, uClear * vFace);'))
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directional[^;]+);/, 'directLight.color *= mix( $1, 1.0, uClear * vFace );')
+        .replace(/(RE_Direct\( directLight,[^;]+;\s+\}\s+#pragma unroll_loop_end\s+#endif\s+#if \( NUM_RECT)/, '#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= mix( 1.0, uSun, uClear * vFace );\n#endif\n$1')
+        + '\n#if defined( RE_IndirectDiffuse )\nirradiance += uClear * vFace * uFill * mix( vec3( 0.16, 0.11, 0.15 ), vec3( 0.86, 0.91, 1.0 ), 0.5 + 0.5 * dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) );\n#endif')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP // a shut mouth keeps most of its painted line
 float lipNear = uSoft * mix(0.35, 1.0, smoothstep(0.0, ${f([SOFT.open * size])}, uOpen)) * (1.0 - smoothstep(1.0, 1.15, abs(vLip.x))) * (1.0 - smoothstep(${f([SOFT.from])}, ${f([SOFT.to])}, abs(vLip.y)));

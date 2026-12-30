@@ -50,7 +50,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export const buildOf = (code) => Math.max(0, Number(code) - BUILD_OFFSET);
 
-export function createUpdateNotice({ el, app = globalThis.Android, busy = () => false, react = () => {}, step: onStep = () => {}, ms = SHOW_MS, name: appName = 'Pointella', skipKey = SKIP_KEY } = {}) {
+export function createUpdateNotice({ el, words = () => {}, app = globalThis.Android, busy = () => false, react = () => {}, step: onStep = () => {}, ms = SHOW_MS, name: appName = 'Pointella', skipKey = SKIP_KEY } = {}) {
   let latest = 0;
   let mine = 0;
   let timer = 0;
@@ -134,6 +134,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
     if (!step && busy()) { missed = true; return false; }
     missed = false;
     if (!render()) return false;
+    words(text);
     if (covered) { shown = false; el.classList.remove('show'); return true; }
     el.classList.add('show');
     if (!shown) react();

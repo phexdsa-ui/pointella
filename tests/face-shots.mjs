@@ -1,9 +1,9 @@
 // Pictures of a character's face from the Face tool (games/face.html), for a look by eye: its points on the face and what
 // they do (lids shut, mouth open, "oo", brows), and every mood. Used when a face is measured or tuned (docs/characters.md).
 //
-//   PW_MODULES=<folder>/node_modules node tests/face-shots.mjs <out folder> [character ids ...] [--face=<file>]
+//   PW_MODULES=<folder>/node_modules node tests/face-shots.mjs <out folder> [character ids ...] [--face=<file>] [--look=coat]
 //
-// PW_MODULES as for tests/run-all.mjs. --face: another settings file in place of the character's face.js (one character).
+// PW_MODULES as for tests/run-all.mjs. --face: another settings file in place of the character's face.js (one character). --look: another look of it (rigged.js looks).
 // Writes <id>-measure.jpg (both eyes and the mouth on a grid of the marks' own units, 0.02 a square: read the points off it),
 // <id>-points.jpg and <id>-moods.jpg into the out folder (keep it outside the repo).
 import { createRequire } from 'node:module';
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO = fileURLToPath(new URL('../', import.meta.url)), NM = process.env.PW_MODULES, [OUT, ...more] = process.argv.slice(2);
 if (!NM || !existsSync(join(NM, 'playwright')) || !OUT) { console.error('Usage: PW_MODULES=<folder>/node_modules node tests/face-shots.mjs <out folder> [ids ...] [--face=<file>]'); process.exit(2); }
 const { chromium } = createRequire(join(NM, 'x.js'))('playwright'), { RIGGED } = await import(pathToFileURL(join(REPO, 'src/chars/cast/rigged.js')));
-const FACE = more.find((x) => x.startsWith('--face='))?.slice(7), ids = more.filter((x) => !x.startsWith('--')), LIST = ids.length ? ids : Object.keys(RIGGED).filter((id) => RIGGED[id].tune);
+const FACE = more.find((x) => x.startsWith('--face='))?.slice(7), LOOK = more.find((x) => x.startsWith('--look='))?.slice(7), ids = more.filter((x) => !x.startsWith('--')), LIST = ids.length ? ids : Object.keys(RIGGED).filter((id) => RIGGED[id].tune);
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
 const serve = (route, file) => (existsSync(file) && !statSync(file).isDirectory() ? route.fulfill({ headers: { 'content-type': MIME[extname(file)] || 'application/octet-stream' }, body: readFileSync(file) }) : route.fulfill({ status: 404, body: '' }));
 mkdirSync(OUT, { recursive: true });
@@ -23,12 +23,12 @@ for (const id of LIST) {
   const page = await browser.newPage({ viewport: { width: 560, height: 900 } });
   await page.route('**/*', (route) => {
     const u = new URL(route.request().url()), path = decodeURIComponent(u.pathname);
-    if (u.host === 'pt.test') return serve(route, FACE && path.endsWith(`/models/${id}/face.js`) ? FACE : join(REPO, path));
+    if (u.host === 'pt.test') return serve(route, FACE && path.endsWith(`/models/${id}/${LOOK ? `${LOOK}/` : ''}face.js`) ? FACE : join(REPO, path));
     if (u.host === 'cdn.jsdelivr.net') return serve(route, join(NM, path.slice(5).replace(/^([^/@]+)@[^/]+/, '$1')));
     return route.abort();
   });
   page.on('pageerror', (e) => { console.error(`${id}: ${e.message}`); process.exit(1); });
-  await page.goto(`http://pt.test/games/face.html?who=${id}&voice=0`);
+  await page.goto(`http://pt.test/games/face.html?who=${id}&voice=0${LOOK ? `&look=${LOOK}` : ''}`);
   await page.waitForFunction(() => window.__face?.ready || window.__face?.error, null, { timeout: 120000 });
   const [measure, points, moods] = await page.evaluate(async () => {
     const S = window.__face; S.paused = true; const tab = (t) => document.querySelector(`[data-tab="${t}"]`).click(), next = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));

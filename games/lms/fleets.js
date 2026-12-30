@@ -6,6 +6,7 @@
 //   fleetOk(team, id)     that team may fly it
 //   FLEET_ABOUT[id]       a line about it, for the start screen; fleetPicture(team, id): its small picture there (games/lms/factions/)
 //   loadPicks(store), savePicks(store, picks)   [id of team 0, team 1, ...], always fleets that team may fly
+import { t as txt } from '../../ui/text.js';
 const own = (id, name) => Object.freeze({ name, ms: `${id}-mothership`, flags: id, fleet: Object.freeze([`${id}-dart`, `${id}-destroyer`, `${id}-cruiser`]) });
 export const FLEETS = Object.freeze({
   gravity: Object.freeze({ name: 'Gravity', ms: 'gravity-mothership', flags: 'gravity', fleet: Object.freeze(['gravity-dart', 'destroyer', 'cruiser']) }),
@@ -20,10 +21,10 @@ export const TEAM_FLEETS = Object.freeze([
   Object.freeze(['alien', 'dusk', 'reef']),      // Lilac: Reef twice, eleven fleets for twelve places
 ]);
 export const FLEET_ABOUT = Object.freeze({   // choice: looks, never strength
-  gravity: 'Dark hulls held together by rings of pull', orb: 'Grey spheres on one long, burning drive', reef: 'Deep sea glass that swims through space',
-  terran: 'White station rings, straight out of the yard', aexes: 'Scrap steel under red war paint', thorn: 'Black living hulls round a burning heart',
-  dice: 'White dice, thrown and locked in orbit', regal: 'White and gold, dressed for the throne', relic: 'Bronze shells round an old light',
-  alien: 'Grown, not built, and very much awake', dusk: 'Swept silver wings with violet eyes',
+  gravity: txt('Dark hulls held together by rings of pull'), orb: txt('Grey spheres on one long, burning drive'), reef: txt('Deep sea glass that swims through space'),
+  terran: txt('White station rings, straight out of the yard'), aexes: txt('Scrap steel under red war paint'), thorn: txt('Black living hulls round a burning heart'),
+  dice: txt('White dice, thrown and locked in orbit'), regal: txt('White and gold, dressed for the throne'), relic: txt('Bronze shells round an old light'),
+  alien: txt('Grown, not built, and very much awake'), dusk: txt('Swept silver wings with violet eyes'),
 });
 export const fleetPicture = (team, id) => `${['mint', 'rose', 'amber', 'lilac'][team]}-${id}.webp`;
 export const PICKS_KEY = 'lms.ships';

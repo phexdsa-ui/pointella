@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing clock test</title>
+<!--
+  The time of day under your frame (Phex: "the game needs a UTC+local time clock too") and the time left that races down
+  (Phex: "do as timer showing milliseconds and moving rapid down"). games/lms/day-clock.js, race and timeOfDay in ui/text.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { race, timeOfDay } from '../ui/text.js';
+import { createDayClock } from '../games/lms/day-clock.js';
+import { createChecks, wait, until, tap } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query) {
+  const f = document.createElement('iframe'); f.src = `../games/lms.html?test${query}`; document.body.append(f);
+  await until(() => f.contentWindow?.__lms?.g, 15000);
+  f.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  return f;
+}
+try {
+  section('the numbers');
+  check('a timer in two halves: 7:40 and .28', race(460.28).join('|') === '7:40|.28');
+  check('…under a second, at nought and below', race(0.5).join('') === '0:00.50' && race(0).join('') === '0:00.00' && race(-3).join('') === '0:00.00');
+  check('…the halves never disagree at a full second', race(60).join('') === '1:00.00' && race(59.999).join('') === '0:59.99');
+  const at = Date.UTC(2026, 11, 29, 4, 7), d = new Date(at), p = (n) => String(n).padStart(2, '0');
+  check('UTC and this phone\'s own time, 24 hours', timeOfDay(at, { utc: true }) === '04:07' && timeOfDay(at) === `${p(d.getHours())}:${p(d.getMinutes())}`);
+  { const el = document.createElement('span'); el.innerHTML = '<b></b><small></small>'; let now = at; const c = createDayClock(el, { now: () => now });
+    check('the clock shows both', el.children[0].textContent === timeOfDay(at) && el.children[1].textContent.startsWith('04:07'));
+    now += 59999; el.children[1].textContent = 'x'; c.tick(); check('…writes nothing within the minute', el.children[1].textContent === 'x');
+    now += 1; c.tick(); check('…and the next minute as it comes', el.children[1].textContent.startsWith('04:08')); }
+
+  section('in a battle');
+  let f = await open(''), L = f.contentWindow.__lms, $ = (id) => f.contentDocument.getElementById(id);
+  const under = () => { const a = $('cam-me').getBoundingClientRect(), c = $('dayClock').getBoundingClientRect(); return c.height > 0 && c.top >= a.bottom && c.top - a.bottom < 12 && Math.abs((c.left + c.right) - (a.left + a.right)) < 4; };
+  check('it stands right under your frame', under());
+  check('it shows now', [timeOfDay(Date.now()), timeOfDay(Date.now() - 60000)].includes($('dayClock').children[0].textContent));
+  await until(() => L.g.T > 0.2 && /\.\d\d$/.test($('clock').textContent), 8000); await wait(150);   // racing already, its bar as wide as it stays
+  const seen = new Set(); const wide = new Map(); let still = true;   // its width for each second: 14:58 is a little narrower than 14:59, but the racing digits move nothing
+  for (let i = 0; i < 12; i++) { await wait(40); seen.add($('clock').textContent); const sec = $('clock').textContent.split('.')[0], w = $('clock').offsetWidth; still &&= (wide.get(sec) ?? w) === w; wide.set(sec, w); }
+  check('the time left races: a new number nearly every frame', seen.size >= 6, [...seen].slice(0, 4).join(' '));
+  check('…as m:ss.hh, and the bar holds still', [...seen].every((x) => /^\d+:\d\d\.\d\d$/.test(x)) && still, `${[...seen].join(' ')}, ${[...wide].join(' ')}`);
+  const left = [...seen].map((x) => { const [m, s] = x.split(':'); return m * 60 + +s; });
+  check('…only ever down', left.every((x, i) => !i || x < left[i - 1]), left.join(' '));
+  await tap($('dayClock').children[0]); await wait(80);
+  check('a tap on it opens nothing', $('meWin').hidden);
+  f.remove();
+
+  section('in Chill');
+  f = await open('&chill&seed=4'); L = f.contentWindow.__lms; $ = (id) => f.contentDocument.getElementById(id);
+  await until(() => L.galView?.isOpen, 12000); await wait(300);
+  check('on the galaxy map', under());
+  $('cam-galaxy').click(); await until(() => !L.galView.isOpen, 6000); await wait(300);
+  check('in a system, where no time runs out', under() && $('clock').getClientRects().length === 0);
+  { const a = L.hudAudit(f.contentDocument); check('nothing lies on it', !a.overlap.length && !a.off.length, a.overlap.concat(a.off).join('; ')); }
+  f.remove();
+} catch (e) { check(`the page ran through (${e.message})`, false); }
+t.done();
+</script>

@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing together test</title>
+<!--
+  Your own formation flight (docs/lms/flags.md; Phex: "just for yourself so your fleets don't scatter. Enable/Disable and as move order
+  on the ring"). How they fly: server/test/formation.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, fire, keepStorage } from './test-touch.js';
+const back = keepStorage(), t = createChecks(document.getElementById('out')), { check, section } = t;
+localStorage.removeItem('lms.together');
+let f, L, D, $;
+async function open(query = '', w = 412, h = 780) {
+  f?.remove(); f = document.createElement('iframe'); f.style.width = `${w}px`; f.style.height = `${h}px`; f.src = `../games/lms.html?test${query}`; document.body.append(f);
+  await until(() => f.contentWindow?.__lms?.g, 15000); L = f.contentWindow.__lms; D = f.contentDocument; $ = (id) => D.getElementById(id);
+  f.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+}
+const onMap = async (dx, dy) => { const p = L.g.P(0), s = L.view.toScreen(p.x + dx, p.y + dy); fire(f.contentWindow, $('map'), 'pointerdown', s.x, s.y); fire(f.contentWindow, $('map'), 'pointerup', s.x, s.y); await wait(80); };
+const disc = (id) => D.querySelector(`#aring [data-id="${id}"]`), mine = () => L.g.P(0).fleets, hint = () => $('hintText').textContent;
+try {
+  section('as a move order on the ring');
+  await open(); L.g.rocks.length = 0; L.g.monsters.length = 0;
+  await onMap(100, 330); check('the ring round the spot has Together', !!disc('form')?.offsetParent && /Together/.test(disc('form').textContent));
+  { const r = [...D.querySelectorAll('#aring .pt-disc')].map((b) => b.getBoundingClientRect()); check('its discs stand clear of each other', r.every((a, i) => r.every((b, j) => j <= i || Math.hypot(a.x - b.x, a.y - b.y) >= Math.min(a.width, b.width)))); }
+  await tap(disc('form')); await wait(200);
+  check('all five fly together', L.g.forms.length === 1 && mine().every((q) => q.form === L.g.forms[0].id) && /5 fleets together/.test(hint()), hint());
+  check('the switch stays off', !L.g.P(0).together && !$('formAll').classList.contains('lit'));
+  await onMap(-120, 330); await tap(disc('main')); await wait(150);
+  check('another order: out of the formation, at full speed', mine().every((q) => q.form == null && q.pace == null) && /full speed/.test(hint()), hint());
+
+  section('the switch');
+  await tap($('formAll')); await until(() => $('formAll').classList.contains('lit'), 1000);
+  check('it lights and is on for you', L.g.P(0).together && $('formAll').getAttribute('aria-pressed') === 'true' && /formation/.test(hint()));
+  await onMap(150, 330); check('no key of its own on the ring then: Move does it', !disc('form')); await tap(disc('main')); await wait(150);
+  check('…together', L.g.forms.length === 1 && /together/.test(hint()), hint());
+  await tap($('homeAll')); await wait(150); check('Home: each as fast as it can', mine().every((q) => q.form == null));
+  for (const [w, h] of [[412, 780], [360, 640], [780, 360], [640, 360]]) { f.style.width = `${w}px`; f.style.height = `${h}px`; await wait(350); const a = L.hudAudit(D); check(`${w} x ${h}: four orders, nothing on anything`, !a.overlap.length && !a.off.length, a.overlap.concat(a.off).join('; ')); }
+  await open(); await until(() => $('formAll').classList.contains('lit'), 3000); check('the next game remembers it', L.g.P(0).together);
+  await tap($('formAll')); check('and off again', !L.g.P(0).together && localStorage.getItem('lms.together') === '0');
+} catch (e) { check(`the page ran through (${e.message})`, false); }
+f?.remove(); back(); t.done();
+</script>

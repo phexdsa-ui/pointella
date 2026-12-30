@@ -101,7 +101,8 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
 #top .pt-fresh { pointer-events: auto; height: 28px; margin: 0; }   /* Old files · reload (ui/fresh.js): a page from an old cached copy */
-#clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
+#clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; gap: 1px; }
+#clock small { width: 19px; font-size: 10px; color: var(--mood-amber); text-align: left; }   /* the racing digits: always as wide, so the bar holds still */
 /* the counters: gauge rings between the avatar frame and the minimap (Phex picked B); gauges.js places and scales them */
 #gauges { position: fixed; pointer-events: none; z-index: 1; overflow: visible; }
 #gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
@@ -196,13 +197,13 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #bfring { --R: 78px; --R2: 128px; --s: 50px; --S: 212px; --ring-bg: rgba(18, 24, 48, .92); }
 #bfring .pt-disc[data-id=fast] { border-color: var(--dot); box-shadow: var(--glow-dot); }
 /* the move indicator's ring (aim-ring.js): what the picked fleets do there on top, lit; under a see-through station Teleport and Cancel */
-#aring { --R: 66px; --s: 50px; --S: 212px; --ring-bg: rgba(10, 14, 31, .92); }
-#aring[data-kind=tp] { --R: 88px; }
-#aring .main { --s: 58px; border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
-#aring .pt-disc > canvas.di { width: 30px; height: 30px; }
-#aring .pt-disc[disabled] { opacity: 1; } #aring .pt-disc[disabled] > canvas.di { opacity: .35; } #aring .main[disabled] { border-color: var(--rim-strong); box-shadow: none; }
-#aring .w { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1.1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
-#aring .w b { display: inline-flex; align-items: center; gap: 1px; font: 400 12px/1 var(--font-display); color: var(--mood-coral); } #aring .w b.poor { color: var(--bad); text-decoration: line-through; } #aring .w .ti, #aring .w .ti canvas.di { width: 15px; height: 15px; }
+:is(#aring, #flring) { --R: 66px; --s: 50px; --S: 212px; --ring-bg: rgba(10, 14, 31, .92); }
+#aring[data-kind=tp], #flring { --R: 88px; }
+:is(#aring, #flring) .main { --s: 58px; border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+:is(#aring, #flring) .pt-disc > canvas.di { width: 30px; height: 30px; }
+:is(#aring, #flring) .pt-disc[disabled] { opacity: 1; } :is(#aring, #flring) .pt-disc[disabled] > canvas.di { opacity: .35; } :is(#aring, #flring) .main[disabled] { border-color: var(--rim-strong); box-shadow: none; }
+:is(#aring, #flring) .w { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1.1 var(--font-text); color: var(--ink); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
+:is(#aring, #flring) .w b { display: inline-flex; align-items: center; gap: 1px; font: 400 12px/1 var(--font-display); color: var(--mood-coral); } :is(#aring, #flring) .w b.poor { color: var(--bad); text-decoration: line-through; } :is(#aring, #flring) .w .ti, :is(#aring, #flring) .w .ti canvas.di { width: 15px; height: 15px; }
 #fring { --R: 66px; --R2: 128px; --s: 46px; --S: 212px; --ring-bg: rgba(27, 38, 71, .94); }
 #fring .outer { --ring-bg: rgba(10, 14, 31, .94); }
 #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
@@ -274,7 +275,7 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview .bar { grid-column: 1 / 3; height: 5px; position: relative; background: radial-gradient(circle at 2.5px 2.5px, var(--rim-strong) 1.6px, transparent 2px) 0 0 / 7px 5px; } #overview .bar[hidden] { display: none; }
 #overview .bar i { position: absolute; inset: 0 auto 0 0; background: radial-gradient(circle at 2.5px 2.5px, var(--mood-amber) 2px, transparent 2.4px) 0 0 / 7px 5px; }
 #overview .pt-key { flex: none; min-width: 72px; }
-body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { display: none; }
+:is(body[data-galaxy], body[data-watch], body[data-fight], body[data-built]) :is(#ovTab, #rbar) { display: none; }
 #ovTab:focus-visible, #camsFold:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
 /* the two you need most, big in the corner: Galaxy and Station, in a battle Map and Station */
 #compass { position: fixed; --big: 56px; display: flex; gap: 10px; pointer-events: none !important; }
@@ -286,6 +287,9 @@ body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { dis
 #avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
 @media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
 #avatar > * { pointer-events: auto; }
+/* what time it is, right under your frame in every view (Phex: "the game needs a UTC+local time clock too"; day-clock.js) */
+#avatar > #dayClock { position: absolute; left: 0; right: 0; top: calc(100% + 5px); display: grid; justify-items: center; gap: 2px; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; white-space: nowrap; }
+#dayClock b { font: 400 15px/1 var(--font-display); color: var(--ink); } #dayClock small { font: 500 11px/1 var(--font-text); color: var(--dot-soft); }
 #cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
 #cam-me img, #cam-me canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #cam-me img:not([src]), #cam-me img[src=""] { display: none; }
@@ -389,7 +393,7 @@ body[data-mode=rift] #sideTop { right: calc(var(--mm) * 2.3 + 8px); }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#flring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
@@ -693,6 +697,10 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hall .hl-right { right: 14px; }
 #hall .hl-build { gap: 6px; padding: 0 14px; font: 400 14px/1 var(--font-display); }
 #hall .hl-build .ti, #hall .hl-cost .ti { width: 20px; height: 20px; vertical-align: middle; }
+@media (max-width: 480px) { /* a dear hall's key beside the four: no overlap */
+  #hall .hl-keys { gap: 5px; } #hall .hl-left { left: 10px; } #hall .hl-right { right: 10px; }
+  #hall .hl-build { gap: 4px; padding: 0 8px; font-size: 13px; } #hall .hl-build .ti, #hall .hl-cost .ti { width: 17px; height: 17px; }
+}
 #hall .hl-cost { display: inline-flex; align-items: center; gap: 4px; }
 #hall .hl-side { flex: 1 1 45%; min-width: 0; max-width: 560px; margin: 8px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; box-sizing: border-box; }
 #hall .hl-tabs { flex: none; overflow-x: auto; }
@@ -1004,7 +1012,7 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #place { position: fixed; left: 0; top: 0; z-index: 5; max-width: calc(100vw - 16px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; text-align: center; }
 #place[hidden], #place .pl-list[hidden], #placePin[hidden] { display: none; }
 #place .pl-name { font: 400 15px/1.2 var(--font-display); letter-spacing: .02em; user-select: text; -webkit-user-select: text; }
-#place .pl-keys { display: flex; gap: 6px; justify-content: center; }
+#place .pl-keys { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 210px; margin: 0 auto; }   /* four and three */
 #place .pl-keys .pt-key { width: 48px; height: 50px; padding: 0; flex-direction: column; gap: 2px; }
 #place .pl-keys .pt-key span { font: 500 10px/1 var(--font-text); }   /* a small word under each icon, as under the discs (Phex) */
 #place .pt-key:disabled { opacity: .4; }
@@ -1178,6 +1186,72 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people p.ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 #people .pp-new-event > input { flex: 0 0 auto; }
 #people .ev-at { color-scheme: dark; }
+
+/* ---------- the start: repairing your mothership (repair-view.js, docs/lms/repair-start.md) ----------
+   body[data-fix="<scene>"]: the page's buttons wake one after another, each with the scene that needs it */
+body[data-fix]:not([data-fix=done]) :is(#camsFold, #ovTab, #chatBar, #chat, #asks, #sideTop, #cams, #avBadge, #upd),
+body[data-fix]:not([data-fix=done]) #skills > :not(#sk-build, #gk-visit), body[data-fix]:not([data-fix=done]):not([data-fix=jump]) #skills > #gk-visit,
+body[data-fix]:not([data-fix=done]) :is(#gk-home, .gal-board), body[data-fix=done] #hint, body[data-fix]:not([data-fix=done]) #aring[data-kind=aim] [data-id=tp],
+body:is([data-fix=raid], [data-fix=bridge], [data-fix=jump]) #sk-build, body:is([data-fix=core], [data-fix=ore], [data-fix=hangar]) :is(#sk-build, #minimap), body[data-fix]:not([data-fix=done]) #orders, body[data-fix]:not([data-fix=done]) #side .row ~ .row,
+body[data-fix=core] :is(#side, #gauges),
+body:is([data-fix=core], [data-fix=ore], [data-fix=hangar], [data-fix=power], [data-fix=raid], [data-fix=bridge]) #cam-galaxy,
+body[data-fix]:not([data-fix=done])[data-inside] #compass { display: none !important; }
+#repairCard { position: fixed; z-index: 47; left: max(10px, var(--in-l)); bottom: max(10px, var(--in-b)); width: min(400px, 100vw - max(10px, var(--in-l)) - max(10px, var(--in-r)) - 76px); box-sizing: border-box;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; }
+/* Build (and Jump on the galaxy map) stands in the corner: the card beside it, on an upright phone above it */
+#repairCard:is([data-scene=power], [data-scene=jump]) { left: calc(max(10px, var(--in-l)) + 78px); }
+@media (orientation: portrait) { #repairCard:is([data-scene=power], [data-scene=jump]) { left: max(10px, var(--in-l)); bottom: calc(max(10px, var(--in-b)) + 106px); } }
+#repairCard[hidden], #repairMark[hidden] { display: none; }
+#repairCard canvas { width: 56px; height: 67px; border-radius: 12px; background: var(--night-900); }
+#repairCard .rp-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#repairCard b { font: 400 14px/1.2 var(--font-display); letter-spacing: .04em; }
+#repairCard span { font: 500 15px/1.3 var(--font-text); color: var(--ink); }
+#repairCard em { font: 500 14px/1.3 var(--font-text); font-style: normal; color: var(--dot-soft); }
+#repairCard .rp-dots { display: flex; gap: 6px; margin-top: 3px; }
+#repairCard .rp-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--night-600); }
+#repairCard .rp-dots i.on { background: var(--dot); } #repairCard .rp-dots i.now { background: var(--dot-soft); box-shadow: 0 0 8px var(--dot); }
+#repairCard .rp-keys { display: contents; }
+#repairSkip { grid-column: 3; align-self: start; min-height: 40px; padding: 0 14px; }
+#repairGo { grid-column: 1 / -1; grid-row: 2; min-height: 46px; justify-content: center; text-align: center; } #repairGo[hidden] { display: none; }
+#repairMark { position: fixed; left: 0; top: 0; z-index: 46; width: 132px; height: 132px; pointer-events: none; }
+/* the end: every button is back at the bottom, so the card stands at the top */
+#repairCard[data-scene=done] { bottom: auto; left: 50%; translate: -50% 0; top: calc(max(8px, var(--in-t)) + 50px); }
+@media (orientation: portrait) { #repairCard[data-scene=done] { left: max(10px, var(--in-l)); translate: none; top: calc(max(8px, var(--in-t)) + 176px); } }
+body[data-inside] #repairCard { width: min(320px, 100vw - 20px); }
+@media (max-height: 560px) { body:has(#bring:not([hidden])) #repairCard { visibility: hidden; } }   /* the build ring needs the room; the mark says what to tap */
+@media (max-width: 480px) { #repairCard { padding: 8px 10px; gap: 4px 10px; } #repairCard span { font-size: 14px; } }
+
+/* an event flag's time (marks-view.js): beside the see-through flag */
+#flWhen { position: fixed; left: 0; top: 0; z-index: 5; width: 300px; box-sizing: border-box; padding: 10px; border-radius: 18px; text-align: center; }
+#flWhen.narrow .fw-two { grid-template-columns: 1fr; gap: 4px; }
+#flWhen[hidden] { display: none; }
+#flWhen .fw-row { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; }
+#flWhen .fw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#flWhen .pt-key { height: 40px; padding: 0; font-size: 18px; }
+#flWhen b { font: 400 14px/1.1 var(--font-display); display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; }
+#flWhen b .ti, #flWhen b .ti canvas.di { width: 22px; height: 22px; }
+#flWhen .fw-at { display: block; margin: 6px 0 4px; font: 500 12px/1 var(--font-text); color: var(--ink-muted); }
+#flWhen small { display: block; margin-top: 8px; font: 500 12px/1.2 var(--font-text); color: var(--ink-muted); }
+body:has(#flWhen:not([hidden])) :is(#compass, #cams, #camsFold) { visibility: hidden; }   /* its time stands there on a small screen */
+#formAll.lit { border-color: var(--mood-mint); box-shadow: 0 0 12px rgba(94, 240, 160, .5); }
+
+/* a rally (rally-view.js, docs/lms/flags.md): one bar under the orders; a tap on it opens who is in */
+#rbar { position: fixed; left: 0; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; max-width: 300px; box-sizing: border-box; padding: 4px 6px; border-radius: 22px; background: rgba(10, 14, 31, .94); border: 1.5px solid var(--mood-lilac); color: var(--ink); }
+#rbar[hidden], #rbar [hidden] { display: none !important; }
+#rbar.go { border-color: var(--bad); }
+#rbar .rb-head { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 40px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+#rbar .rb-head > span { min-width: 0; }
+#rbar .ic { width: 26px; height: 26px; display: grid; place-items: center; flex: none; } #rbar .ic canvas.di { width: 26px; height: 26px; }
+#rbar .big { font: 400 26px/1 var(--font-display); min-width: 24px; text-align: center; }
+#rbar b { display: block; font: 400 14px/1.1 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rbar b em { display: inline-block; width: 1.9em; font-style: normal; font-size: .7em; color: var(--mood-amber); }
+#rbar small { display: block; font: 400 12px/1.2 var(--font-text); color: var(--ink-muted); }
+#rbar .pips { display: flex; gap: 4px; margin-top: 5px; } #rbar .pips i { width: 9px; height: 9px; border-radius: 50%; background: var(--night-700); } #rbar .pips i.on { background: var(--mood-mint); }
+#rbar .pt-key { height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+#rbar .rb-who { flex: 1 0 100%; padding: 4px 8px; overflow: auto; box-sizing: border-box; }
+#rbar .rb-who div { display: flex; align-items: center; gap: 8px; min-height: 30px; font: 500 14px/1.2 var(--font-text); } #rbar .rb-who div span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#rbar .rb-who .ti, #rbar .rb-who .ti canvas.di { width: 22px; height: 22px; }
+#rbar .rb-out { width: 100%; margin: 4px 0; }
 /* the app stopped the last time (last-stop.js) */
 #lastStop { position: fixed; z-index: 70; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(420px, calc(100vw - 32px)); padding: 16px 20px; display: grid; gap: 12px; }
 #lastStop .keys { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }

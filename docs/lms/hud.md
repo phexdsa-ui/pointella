@@ -40,14 +40,16 @@ for by its job, the names themselves are choices for Phex to confirm.
 | Name | What stands in it | In the code |
 | --- | --- | --- |
 | **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
-| **Orders** | Speed, Home, All: for your fleets | `#orders` |
+| **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
+| **Rally bar** | a rally you are in, the count before its attack, its flight ([flags.md](flags.md)); under the Orders | `#rbar` |
 | **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
 | **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
-| **Actions** | what you do: Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Actions** | what you do: Build, Teleport, Flag ([flags.md](flags.md)), Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
 | **Overview tab** | opens everything of yours that is running | `#ovTab` |
 | **Chat line** | opens the chat | `#chatBar` |
 
@@ -70,6 +72,17 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 - It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
 - It steps aside while you furnish a room (a shelf, the plan or a thing in hand is open), with the fight's controls hidden and under its camera menu (choice).
 - Pages with a title and a ✕ of their own (Built, Mail, Wing, Hangar ...) are menus, not places: no Compass there (choice).
+
+## The time of day
+
+Phex, 2026-12-29: "the game needs a UTC+local time clock too" ([mock-up](../mocks/lms/flags-clock.jpg), "Build it all"). Right under your frame, in
+every view and at every size: your own time large, UTC small under it (events and the Wing ranking go by UTC). `games/lms/day-clock.js`, test
+`tests/test-lms-clock.html`.
+
+- Both are 24 hours, whatever the phone is set to (**choice**).
+- **A number that races down is time left, one that stands is a time of day.** Phex took the time left on a rally flag for a time of day: "do as timer
+  showing milliseconds and moving rapid down would do the trick too". So a battle's time left at the top runs in hundredths, the last two digits small
+  and amber (`race` in `ui/text.js`). A new timer that runs out on the map does the same.
 
 ## Every side has its job
 

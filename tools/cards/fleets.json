@@ -1,0 +1,9 @@
+{
+ "spheres": {"set": "orb", "file": "/models-full/ships/orb-{}.glb", "mirror": 0.12, "expo": 1.05, "rim": "#b9c6d8", "team": "#5ef0a0"},
+ "thorn": {"set": "thorn", "file": "/models-full/ships/thorn-{}.glb", "mirror": 0.7, "expo": 1.15},
+ "dusk": {"set": "dusk", "file": "/models-full/ships/dusk-{}.glb", "mirror": 0.18, "expo": 1.1},
+ "light": {"set": "regal", "file": "/src/ships/models/regal-{}/regal-{}.glb", "mirror": 0.35, "expo": 0.6},
+ "bronze": {"set": "relic", "file": "/models-full/ships/relic-{}.glb", "mirror": 0.6, "expo": 1.1, "team": "#0f6cff", "emit": 0.45},
+ "red": {"set": "aexes", "file": "/models-full/ships/aexes-{}.glb", "mirror": 0.5, "expo": 0.9},
+ "sea": {"set": "reef", "file": "/models-full/ships/reef-{}.glb", "mirror": 0.5, "expo": 1.15, "size": {"mothership": 0.85}}
+}

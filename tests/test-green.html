@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: moving coat and green test</title>
+<!--
+  Clothes that swing (src/chars/swing.js, worn.js; docs/characters.md, "What swings") and the green test (src/chars/green.js, tests/bleed.js):
+  Vesper in her long coat on the Characters page: the Long coat key, the coat hangs, swings and comes to rest, no thread gets longer, a slow
+  frame does not throw it; her body hardly comes through it standing, walking, punching and kicking (counted in pixels). Her ponytail stays behind her and out of her head. The Green test key
+  there and in the Character designer: flat colours, every move after the other, a tap on a move stays, off gives every material back.
+  How smooth it runs is for a phone. In three parts on GitHub (parts.js): threads, what comes through and the designer; her revolver; her ponytail and
+  the Green test key. Each one starts with Vesper in her coat.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, until, wait, keepStorage, frameErrors } from './test-touch.js';
+import { createBleed } from './bleed.js';
+import { mine } from './parts.js';
+import { addSwing, createSwing } from '../src/chars/swing.js';
+import { tuckIn } from '../src/chars/worn.js';
+import * as THREE from 'three';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
+const R = () => W().__rigged, D = () => W().__designer;
+// (other: also the edges, blended where two colours meet)
+// what is on the picture: how many of a few hundred points are green, violet, something else that is not the ground
+const colours = (stage) => { stage.draw(); const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(stage.three.domElement, 0, 0, 90, 160);
+  const p = x.getImageData(0, 0, 90, 160).data, n = { green: 0, violet: 0, inside: 0, hair: 0, other: 0 }; for (let i = 0; i < p.length; i += 4) { const [r, g, b, a] = p.subarray(i, i + 4); if (a < 128 || r + g + b < 60) continue; const is = (x, y, z) => Math.abs(r - x) + Math.abs(g - y) + Math.abs(b - z) < 30; n[is(40, 255, 90) ? 'green' : is(150, 90, 235) ? 'violet' : is(45, 40, 110) ? 'inside' : is(255, 154, 31) ? 'hair' : 'other']++; } return n; };
+
+try {
+  if (mine(1)) {
+  section('threads by themselves');
+  { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([0, 9, 0, 0, 5, 0, 1, 5, 0], 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(12).fill(0), 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+    const hip = new THREE.Bone(), mesh = new THREE.SkinnedMesh(G, new THREE.MeshBasicMaterial()); hip.name = 'Hip'; hip.position.y = 5; mesh.add(hip); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton([hip]));
+    const parts = addSwing(mesh, [{ name: 'tail', on: 'Hip', ring: false, stiff: 0.05, drag: 0.5, thick: 0.05, rows: [[[0, 5, -0.5], [0, 4, -0.5], [0, 3, -0.5], [0, 2, -0.5]]] }]), S = createSwing(mesh, parts, { body: [], floor: 0 });
+    const P = () => { const p = S.points('tail'); return (Array.isArray(p[0]) ? p.flat() : p).map((x) => (x.isVector3 ? x.clone() : new THREE.Vector3(...[].concat(x)))); }, long = () => { const p = P(); let most = 0; for (let i = 1; i < p.length; i++) most = Math.max(most, Math.abs(p[i].distanceTo(p[i - 1]) - 1)); return most; };
+    let most = 0, swung = 0; for (let i = 0; i < 90; i++) { hip.position.x = Math.sin(i / 8) * 1.5; mesh.updateMatrixWorld(true); S.step(1 / 60, { wind: [0, 0, 0] }); most = Math.max(most, long()); swung = Math.max(swung, Math.abs(P().at(-1).x - P()[0].x)); }
+    check('shaken, it swings and its threads keep their length', swung > 0.4 && most < 0.12, `swung ${swung.toFixed(2)}, ${most.toFixed(3)} longer`);
+    for (let i = 0; i < 360; i++) S.step(1 / 60, { wind: [0, 0, 0] }); const a = P().at(-1).clone(); for (let i = 0; i < 30; i++) S.step(1 / 60, { wind: [0, 0, 0] }); check('left alone it comes to rest', P().at(-1).distanceTo(a) < 0.02, P().at(-1).distanceTo(a).toFixed(3));
+    for (const dt of [0.5, 0, 1]) S.step(dt, { wind: [0, 0, 20] }); check('a very slow frame does not throw it', long() < 0.4 && P().every((p) => p.length() < 12), long().toFixed(2));
+    const rest = Float32Array.from([1, 2, 3, 4, 5, 6]); mesh.scale.setScalar(2); mesh.updateMatrixWorld(true); tuckIn(rest, new THREE.Float32BufferAttribute([0.2, 0, 0, 0, 0, 0], 3), mesh); check('what is under the clothes is drawn in by what the file says, in its own size', Math.abs(rest[0] - 1.1) < 1e-6 && rest[3] === 4, [...rest].join(' ')); }
+  }
+
+  section('Vesper\'s long coat');
+  frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await until(() => R()?.who || R()?.error, 90000);
+  check('she loads in her suit, with a Long coat key', R().who === 'femme-fatale' && !$('coat').hidden && !R().worn, R().error);
+  await tap($('coat')); check('a tap on it: she wears the coat and the ponytail', await until(() => R().worn?.meshes.length === 2, 90000) && $('coat').classList.contains('on'), R().error);
+  const w = R().worn, G0 = () => R().cur?.gun; await tap(one('[data-move="idle"]')); await wait(2500);
+  check('the coat hangs: nothing is lost or thrown far', w.meshes.every((m) => m.skeleton.bones.every((b) => b.matrixWorld.elements.every(Number.isFinite) && Math.hypot(...b.matrixWorld.elements.slice(12, 15)) < 20)));
+
+  section('nothing comes through (the green test, counted)');
+  const S = R().stage, find = (name) => w.meshes.find((m) => m.name === name) ?? w.meshes[0];
+  const B = createBleed(S.three), model = S.scene.getObjectsByProperty('isSkinnedMesh', true).filter((m) => m.visible && !w.meshes.includes(m));
+  if (mine(1)) {
+  await tap($('extras')); const LIMITS = { joy: 1500, happy: 1000, idle: 700, walk: 700, punch: 900, kick: 1100 }; // pixels of 400 x 640: about twice what it is, joy and happy spread her arms: her chest came through with 3000
+  for (const [m, most] of Object.entries(LIMITS)) { if (m === 'idle') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); let bad = 0, cloth = 0; for (let i = 0; i < 6; i++) { await wait(260); const r = B.look(S.scene, S.cam, { body: model, cloth: [find('coat')], w: 400, h: 640 }); bad = Math.max(bad, r.bad); cloth = Math.max(cloth, r.cloth); } check(`${m}: her body stays under the coat`, bad < most && cloth > 5000, `${bad} of ${cloth} pixels`); }
+
+  section('the stop behind the coat (src/chars/backstop.js)');
+  { const coat = find('coat'), stop = coat.userData.stop, look = () => B.look(S.scene, S.cam, { body: model, cloth: [coat], w: 400, h: 640 }); let on = 0, off = 0, same = 0, cloth = 1e9;
+    check('the coat has one, on the page and in its shadow', stop?.count > 1000 && !!coat.customDepthMaterial, `${stop?.count} points`);
+    for (const m of ['punch']) { await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); for (let i = 0; i < 14; i++) { await wait(170); const a = look(); delete coat.userData.stop; const b = look(); coat.userData.stop = stop; on += a.bad; off += b.bad; same = Math.max(same, Math.abs(a.cloth - b.cloth) / b.cloth); cloth = Math.min(cloth, a.cloth); } }
+    check('in the same moments less of her comes through with it than without', cloth > 5000 && on < off * 0.9, `${on} with, ${off} without`);
+    check('and the coat keeps its size', same < 0.12, same.toFixed(3)); }
+
+  section('her arms and the coat (src/chars/arm-room.js; Phex: "her arms swing through the coat")');
+  { const coat = find('coat'), cam = S.cam.clone(), l = Math.hypot(S.cam.position.x, S.cam.position.z), LIM = { idle: 500, walk: 500, sad: 700 }; // pixels of 400 x 640, seen from both sides; without the room for her arms 1500 and more
+    const side = (y) => { cam.position.set(Math.sin(y) * l, S.cam.position.y, Math.cos(y) * l); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); return B.arms(S.scene, cam, { body: model, cloth: [coat], w: 400, h: 640 }); };
+    for (const [m, most] of Object.entries(LIM)) { if (m === 'sad') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); await wait(500); let bad = 0, arms = 0; for (let i = 0; i < 5; i++) { await wait(220); for (const y of [0.9, -0.9]) { const r = side(y); bad += r.bad / 10; arms = Math.max(arms, r.arms); } } check(`${m}: forearms and hands stay out of the coat`, bad < most && arms > 1500, `${bad.toFixed(0)} of ${arms} pixels`); }
+    await tap($('extras')); await tap(one('[data-move="idle"]')); await wait(900); const turns = w.arms.sides.map((s) => s.turn);
+    check('standing, both arms are turned out a little, and not like wings', turns.every((a) => a > 0.03 && a < 0.42), turns.map((a) => (a * 57.3).toFixed(1)).join(' and ') + ' degrees'); }
+
+  { const G = (n) => w.arms.sides[n].room; check('her right arm hangs further off the coat than the left (Phex: "right arm a bit more off")', G(1) > G(0) + 0.1 && w.arms.sides[1].turn > w.arms.sides[0].turn, `${G(0)} and ${G(1)}`); }
+  }
+
+  if (mine(2)) {
+  section('her revolver (src/chars/gun/gunplay.js; Phex: "can we do such gunslinger moves?")');
+  { await tap($('gun')); check('the Gunslinger key: a gun and a holster', await until(() => R().view && G0()?.gun.visible && G0().holster.visible, 30000) && $('gun').classList.contains('on'), R().moveError);
+    const g = G0(), bone = (n) => S.scene.getObjectByProperty('isSkinnedMesh', true).skeleton.bones.find((b) => b.name === n), P = (o) => o.getWorldPosition(new THREE.Vector3()), up = () => new THREE.Vector3(0, 1, 0).applyQuaternion(g.gun.getWorldQuaternion(new THREE.Quaternion()));
+    const hand = () => P(bone('R_Hand')).distanceTo(P(g.gun)), at = (s) => { R().gunHeld = s; }, pic = () => new Promise((f) => W().requestAnimationFrame(() => W().requestAnimationFrame(f))), seen = async (s, good = () => true) => { at(s); await pic(); for (let i = 0; i < 25 && !good(); i++) await pic(); };
+    await seen(0.1, () => up().y < -0.75); check('at first it sits in the holster, barrel down, the hand away from it', !g.now.hold && up().y < -0.75 && hand() > 1, `${up().y.toFixed(2)}, ${hand().toFixed(2)}`);
+    await seen(2.5, () => g.now.hold && up().z > 0.8); const near = hand(); check('drawn: in her hand and level, pointing forward', g.now.hold && up().z > 0.8 && near < 1, `${up().z.toFixed(2)}, ${near.toFixed(2)}`);
+    { // her hips throw the coat back (Phex: "she got to move the coat back with a swing of her hips"): its right front edge goes behind the holster and stays there
+      const front = w.swing.at.filter((x) => { const r = x.home.clone().applyMatrix4(x.L.at0); return x.p.name === 'coat' && x.i > 1 && r.x < -0.1 && r.z > 0.3; }), edge = () => { const hip = P(bone('Hip')); return front.reduce((n, x) => n + x.now.z - hip.z, 0) / front.length; };
+      const coat = w.swing.at.filter((x) => x.p.name === 'coat'), all = coat[0].p.lines.length, rim = coat.filter((x) => x.p.lines.indexOf(x.L) === all - 1 && x.i > 1), right = coat.filter((x) => x.p.lines.indexOf(x.L) >= (all - 1) / 3).length, rimHip = () => { const inv = g.holster.matrixWorld.clone().invert(), box = new THREE.Box3().setFromBufferAttribute(g.holster.children[0].geometry.attributes.position).applyMatrix4(g.holster.children[0].matrix), mid = box.getCenter(new THREE.Vector3()).applyMatrix4(g.holster.matrixWorld), v = new THREE.Vector3(); return Math.max(...rim.filter((x) => x.now.y > mid.y - 1.2 && x.now.y < P(g.gun).y + 0.3).map((x) => v.copy(x.now).sub(mid).applyQuaternion(bone('Hip').getWorldQuaternion(new THREE.Quaternion()).invert()).z)); }, inHand = () => Math.min(...rim.map((x) => x.now.distanceTo(P(bone('R_Middle1') ?? bone('R_Mid1')))));
+      check('its front edge comes free above the belt, on her right only (Phex: "you need the points higher up")', (() => { const y = (n) => coat.find((x) => x.p.lines.indexOf(x.L) === n && !x.i).home.clone().applyMatrix4(coat.find((x) => x.p.lines.indexOf(x.L) === n).L.at0).y; return y(all - 1) > y(0) + 0.8; })());
+      check('the coat hangs on 250 points, most of them on her right (Phex: "try 250 points but place them where needed")', coat.length === 250 && right > 160, `${right} of ${coat.length}`);
+      const hang = (n) => { for (let i = 0; i < n; i++) w.swing.step(1 / 60, { wind: [0, 0, 0] }); }, play = async (from, to) => { for (let x = from; x <= to; x += 0.1) { at(x); await pic(); hang(6); } await pic(); hang(150); return edge(); } /* the cloth gets its own time, so a slow machine sees the same as a fast one */, shut = await play(6.2, 7.8), loose = inHand(), held = (await play(0.1, 0.8), inHand()), open = await play(0.9, 1.9), rim0 = rimHip(), late = (await play(2, 6), rimHip()), after = await play(6.1, 7.8);
+      check('her hand takes the edge of the coat', held < 0.7 && loose > held + 0.3, `${loose.toFixed(2)}, then ${held.toFixed(2)} from it`); check('and sweeps it back behind the holster, before she draws', open < shut - 0.35, `${shut.toFixed(2)}, then ${open.toFixed(2)} in front of her`);
+      check('no part of its edge hangs in front of the holster, till the gun is back in it (Phex: "let it stay there till end of the scene")', rim0 < 0 && late < 0, `${rim0.toFixed(2)}, ${late.toFixed(2)}`); check('and a second swing of her hips throws it closed', after > open + 0.25, after.toFixed(2)); const q = bone('R_Thigh'), leg = P(bone('R_Calf')).sub(P(q)).normalize(); await seen(0.1, () => up().y < -0.75);
+      const away = P(g.gun).sub(P(q)), side = away.clone().addScaledVector(leg, -away.dot(leg)); check('the holster is on the outside of her right thigh (Phex: "basically between her legs"), a little ahead (Phex\'s picture)', side.x < -0.35 && side.z > 0.05 && side.z < 0.6, side.toArray().map((n) => n.toFixed(2)).join(' '));
+      await seen(2.5, () => g.now.hold); }
+    { // no blue patches in the folds below a raised arm (Phex: "and can we fix that section?"): the coat alone, seen from her right, as she lifts her hand
+      await seen(0.5); const coat = w.meshes.find((m) => m.name === 'coat'), hid = []; S.scene.traverse((o) => { if ((o.isMesh || o.isPoints) && o !== coat && o.visible) { hid.push([o, o.layers.mask]); o.layers.mask = 0; } });
+      const cam = S.camera ?? S.cam, was = [cam.position.clone(), cam.quaternion.clone(), cam.fov], mid = P(bone('Spine02') ?? bone('Hip')), tall = P(bone('Head')).distanceTo(P(bone('Hip'))); cam.position.copy(mid).add(new THREE.Vector3(-tall * 3, 0, tall * 2)); cam.lookAt(mid); cam.fov = 16; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+      const T = S.three, ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); ctx.canvas.width = 180; ctx.canvas.height = 320; T.render(S.scene, cam); ctx.drawImage(T.domElement, 0, 0, 180, 320); let blue = 0, n = 0; const px = ctx.getImageData(0, 0, 180, 320).data; for (let i = 0; i < px.length; i += 4) { if (px[i + 3] < 200 || px[i] + px[i + 1] + px[i + 2] < 40) continue; n++; if (px[i + 2] > px[i] * 1.15 && px[i + 2] > 60) blue++; }
+      for (const [o, m] of hid) o.layers.mask = m; cam.position.copy(was[0]); cam.quaternion.copy(was[1]); cam.fov = was[2]; cam.updateProjectionMatrix(); check('no blue patches in the folds at her side', n > 3000 && blue < n * 0.004, `${blue} of ${n}`); }
+    { const st = w.swing.solid.find((c) => c.for === 'coat' && c.pa), gone = []; for (let x = 0; x < g.secs; x += 1 / 60) if (x < 0.65 || x > 6.37) { g.step(x, { arms: w.arms, swing: w.swing }); if (!(st.r > 0.3)) gone.push(x.toFixed(2)); } check('the holster keeps the closed coat off itself without a gap (its tip flashed through)', !!st && !gone.length, gone.slice(0, 5).join(' ')); }
+    let most = 0, off = 0, back = 0; for (let x = 2.75; x < 3.85; x += 1 / 60) { g.step(x); if (g.now.spin > 0) { if (g.now.spin < most) back++; most = Math.max(most, g.now.spin); if (x > 2.95 && x < 3.7) off = Math.max(off, P(bone('R_Index3')).distanceTo(P(g.gun))); } }
+    check('it spins about three times, and stays on the trigger finger', most > 1000 && most <= 1081 && !back && off < 0.25, `${most.toFixed(0)} degrees, ${off.toFixed(2)} off the finger`);
+    { let turned = 0, high = 1, far = 0, open = 0; g.step(2.6); const fist = P(bone('R_Mid3')).distanceTo(P(bone('R_Hand')));
+      for (let x = 4.02; x < 4.86; x += 1 / 60) { g.step(x); turned = Math.max(turned, g.now.palm); if (x > 4.15 && x < 4.75) { high = Math.min(high, P(g.gun).y - P(bone('R_Hand')).y); far = Math.max(far, P(g.gun).distanceTo(P(bone('R_Mid1')))); open = Math.max(open, Math.abs(up().y)); } } g.step(4.4); const flat = P(bone('R_Mid3')).distanceTo(P(bone('R_Hand')));
+      check('then it spins flat over her open palm, three times', turned > 1000 && turned <= 1081 && open < 0.4 && high > -0.05 && far < 0.7 && flat > fist * 1.15, `${turned.toFixed(0)} degrees, tilt ${open.toFixed(2)}, ${high.toFixed(2)} above the hand, ${far.toFixed(2)} from the palm, hand ${fist.toFixed(2)} then ${flat.toFixed(2)}`); g.step(5.2); check('and her hand closes round it again', g.now.hold && P(bone('R_Mid3')).distanceTo(P(bone('R_Hand'))) < flat * 0.9); }
+    { g.step(0.05); const lean = up().angleTo(new THREE.Vector3(0, -1, 0)) * 57.3, back = up().z; const grip = new THREE.Vector3(0, -0.38, 0.045).applyMatrix4(g.gun.matrixWorld).sub(P(g.gun)).applyQuaternion(bone('Hip').getWorldQuaternion(new THREE.Quaternion()).invert()); check('the holster hangs upright, the grip on top and to the back (Phex\'s picture: "seriously there it should be")', lean < 20 && grip.y > 0.15, `${lean.toFixed(0)} degrees, ${back.toFixed(2)}`);
+      const S = g.straps, v = new THREE.Vector3(), far = (o, b) => { let d = 0; const A = o.geometry.attributes.position; for (let i = 0; i < A.count; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); d = Math.max(d, v.distanceTo(P(bone(b)))); } return d; }, soft = S.children.filter((o) => o.isSkinnedMesh), rest = soft.map((o) => far(o, 'R_Thigh')); g.step(1.6); const now = soft.map((o) => far(o, 'R_Thigh'));
+      check('a slim strap holds it on the belt and one goes round her thigh, and both go along with her', S.visible && soft.length === 9 && [...rest, ...now].every((d) => d < 2.2), [...rest, ...now].map((d) => d.toFixed(1)).join(' ')); g.step(0.05);
+      let jump = 0, when = 0; const was = P(g.gun); for (let x = 0.05; x < g.secs; x += 1 / 60) { g.step(x); const d = P(g.gun).distanceTo(was); if (d > jump) { jump = d; when = x; } was.copy(P(g.gun)); } check('the gun never jumps away (it was gone for two pictures on its way into the holster)', jump < 1, `${jump.toFixed(2)} at ${when.toFixed(2)} s`); }
+    g.step(2.1); const before = g.shot.flash || g.shot.smoke > 0; g.step(2.18); const flash = g.shot.flash, end = g.shot.from.clone().applyMatrix4(g.gun.parent.matrixWorld).distanceTo(P(g.gun)); g.step(2.5); const smoke = g.shot.smoke, dark = !g.shot.flash; g.step(4); check('it goes off from the hip: a flash at the end of the barrel, then smoke that clears', !before && flash && end > 0.8 && end < 2.5 && dark && smoke > 8 && !g.shot.smoke, `${end.toFixed(2)} from the hand, ${smoke} puffs, then ${g.shot.smoke}`);
+    await seen(5.8, () => !g.now.hold && up().y < -0.75); check('and goes back into the holster', !g.now.hold && up().y < -0.75, up().y.toFixed(2)); await seen(7.7, () => g.now.k < 0.01 && w.arms.sides[1].led < 0.01); check('then her arm is free again', g.now.k < 0.01 && w.arms.sides[1].led < 0.01);
+    R().gunHeld = null; await pic(); const n0 = R().gunAt; check('and by itself it goes on', n0 > 0 && await until(() => g.now.hold, 20000));
+    await tap(one('[data-move="walk"]')); await wait(200); check('another move puts it away', !R().gun && !g.gun.visible && !g.holster.visible && !$('gun').classList.contains('on')); }
+  }
+
+  if (mine(3)) {
+  section('her ponytail (Phex: "her ponytail jumps in the front at many moves and passes through her head or shoulders")');
+  { const tail = w.swing.at.filter((x) => x.p.name === 'ponytail'), sk = w.meshes.find((m) => m.name === 'ponytail').skeleton, last = tail.length - 1, HEAD = [new THREE.Vector3(0, 0.8, 0.02), new THREE.Vector3(0, 0.4, 0.12)], q = new THREE.Vector3(), n = new THREE.Vector3(), line = new THREE.Line3(...HEAD);
+    const still = (name, p) => { const i = sk.bones.findIndex((b) => b.name === name); const rest = sk.boneInverses[i].clone().invert(), big = sk.bones[i].matrixWorld.getMaxScaleOnAxis() / rest.getMaxScaleOnAxis(); return q.copy(p).applyMatrix4(rest.clone().multiply(sk.bones[i].matrixWorld.clone().invert())).sub(n.setFromMatrixPosition(rest)).multiplyScalar(big); }; // how far the point is from that bone, turned as if she stood still
+    for (const m of ['joy', 'uppercut', 'salute', 'kick', 'runBack']) { const key = one(`[data-move="${m}"]`); if (!key.getClientRects().length) await tap($('extras')); await tap(key); await until(() => R().move === m, 20000); const n0 = R().frames; await until(() => R().frames > n0 + 10, 20000); let front = -9, skull = 9; // after the turn into the move: half round within a few slow pictures, hair and chest are read at different moments
+      for (let i = 0; i < 14; i++) { await wait(110); for (const x of tail) { if (x.i < 2) continue; const k = x.i / last; front = Math.max(front, k < 0.45 ? still('Head', x.now).z : k > 0.65 ? still('Spine02', x.now).z : -9); still('Head', x.now); skull = Math.min(skull, q.distanceTo(line.closestPointToPoint(q, true, n))); } }
+      check(`${m}: it stays behind her and out of her head`, front < 0.15 && skull > 0.42, `${front.toFixed(2)} ahead of her middle (below 0.15), ${skull.toFixed(2)} from the middle of her head (above 0.42)`); }
+    if (!one('[data-move="idle"]').getClientRects().length) await tap($('extras')); }
+
+  section('the Green test key');
+  await tap(one('[data-move="idle"]')); await wait(200); const was = w.meshes[0].material;
+  const plain = colours(S); await tap($('green')); await wait(400); const flat = colours(S);
+  check('her body is flat green, the coat flat violet, and nothing else is drawn', plain.green < 5 && flat.green > 200 && flat.violet > 200 && flat.other < (flat.green + flat.violet) * 0.2, JSON.stringify(flat));
+  { const S2 = R().stage, at = S2.cam.position.clone(), turn = S2.cam.quaternion.clone(); S2.cam.position.set(0, at.y, -Math.hypot(at.x, at.z)); S2.cam.lookAt(0, at.y, 0); S2.cam.updateMatrixWorld(); const from = colours(S2); S2.cam.position.copy(at); S2.cam.quaternion.copy(turn); check('from behind her hair is flat orange, unlike coat and body (Phex: "maybe hairs should have another distinguishable color")', from.hair > 40 && from.violet > 200, JSON.stringify(from)); }
+  check('the move that plays is named', !$('name').hidden && $('name').textContent === 'Idle', $('name').textContent);
+  check('by itself it goes on to the next move', await until(() => R().move !== 'idle', 6000), R().move);
+  await tap(one('[data-move="walk"]')); await wait(3200); check('a tap on a move stays with that one', R().move === 'walk' && $('name').textContent === 'Walk' && R().green);
+  await tap($('green')); await wait(300); const back = colours(S); check('off: every material is as it was', w.meshes[0].material === was && back.green < 5 && $('name').hidden, JSON.stringify(back));
+
+  section('the coat off');
+  await tap($('coat')); check('another tap takes it off', await until(() => R().who && !R().worn && !R().loading, 90000) && !$('coat').classList.contains('on'));
+  await tap($('green')); await wait(300); check('the green test works without a coat too', R().green && colours(R().stage).green > 200); await tap($('green'));
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' '));
+  }
+
+  if (mine(1)) {
+  section('in the Character designer');
+  localStorage.setItem('pointella-outfits', JSON.stringify({ 'punk-man': { gear: ['blade', 'steel'], scheme: 'original', glow: 'scheme' } }));
+  frame.src = '../games/designer.html?who=punk-man&px=1'; await until(() => D()?.ready || D()?.error, 120000); await wait(600); await tap($('check')); await tap($('green')); await wait(500);
+  const g = colours(D().stage); check('Check has the key: body green, the gear violet, the moves play', D().green && D().playing && g.green > 200 && g.violet > 10 && g.other < g.green * 0.2, JSON.stringify(g));
+  const first = D().move; check('one move after the other', await until(() => D().move !== first, 15000), `${first}, ${D().move}`);
+  await tap($('play')); const held = D().move; await wait(700); check('Play stops at a move, still in green', !D().playing && D().move === held && D().green && $('green').classList.contains('on'));
+  await tap($('menu')); await wait(300); check('leaving Check gives the picture back', colours(D().stage).green < 20); await tap($('check')); await wait(300); check('and Check has it again', colours(D().stage).green > 200); await tap($('green')); await wait(300); check('off', !D().green && colours(D().stage).green < 20);
+  check('no errors in the designer', frameErrors(frame).length === 0, frameErrors(frame).join(' '));
+  }
+} catch (e) { check('the test ran to its end', false, e.stack); }
+restore(); frame.src = 'about:blank';
+t.done();
+</script>

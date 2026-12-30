@@ -5,7 +5,7 @@ import { teamColor } from './view.js';
 import { drawMothership, TEAM_LOOKS } from './looks.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createOverview, overviewRows } from './overview.js';
-import { far } from '../../ui/text.js';
+import { far, t as txt } from '../../ui/text.js';
 
 export function createAsks(ui) {
   const { $ } = ui;
@@ -49,8 +49,8 @@ export function createAsks(ui) {
       const el = document.createElement('div');
       el.className = 'ask';
       el.dataset.pid = String(p.id); el.dataset.kind = h.kind; el.dataset.until = String(ui.g.T + ASK_S);
-      el.title = `${ui.g.P(h.from).name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}`;
-      el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b data-ic="${h.kind === 'defend' ? 'defend' : 'attack'}"></b></span><button class="pt-disc look" title="Look there and mark him"></button><span class="far"></span>`;
+      el.title = `${ui.g.P(h.from).name}: ${h.kind === 'defend' ? txt('help, we are attacked!') : txt('attack with us!')}`;
+      el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b data-ic="${h.kind === 'defend' ? 'defend' : 'attack'}"></b></span><button class="pt-disc look" title="${txt('Look there and mark him')}"></button><span class="far"></span>`;
       dotIcon(el.querySelector('.look'), 'target'); dotIcons(el);
       el.querySelector('.look').addEventListener('click', () => markAsk(el, p.id));
       $('asks').append(el);
@@ -74,11 +74,11 @@ export function createAsks(ui) {
   // ---------- the Overview: all that runs, from the tab on the left edge (overview.js) ----------
   const overview = createOverview({
     tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'),
-    rows: () => overviewRows(ui.g, ui.ME, { asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
+    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.rows(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
     act(a) {
       if (a.go) lookThere(a.go.x, a.go.y);
       else if (a.boost != null) { ui.boostFleets([ui.g.F(a.boost)]); return false; }   // the panel stays: there may be more to speed up
-      else if (a.pick) { ui.closeRing(); ui.view.selected.clear(); for (const id of a.pick) ui.view.selected.add(id); ui.updateSide(); ui.hint(`${a.pick.length} selected: tap the map`, 2600); }
+      else if (a.pick) { ui.closeRing(); ui.view.selected.clear(); for (const id of a.pick) ui.view.selected.add(id); ui.updateSide(); ui.hint(txt('{n} selected: tap the map', { n: a.pick.length }), 2600); }
       else if (a.ask != null) { const el = $('asks').querySelector(`.ask[data-pid="${a.ask}"]`); if (el && !el.classList.contains('marked')) markAsk(el, Number(a.ask)); }
       else if (a.mercs) ui.mercToggle(true);
     },

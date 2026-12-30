@@ -277,6 +277,20 @@ it came from (`p.found[kind]`); they are carried on a jump.
    - works fill the frame's slots in order (dragging them to a slot is not
      built), a tap on a placed one takes it away.
    Tests: `tests/test-lms-hall.html`.
+   **The pieces in 3D** (**built**, 2026-12-29; Phex: "serious high quality
+   models and textures"): the nine hearts, ten works and four trophies are
+   solid models, built by code in Blender (`tools/blender/hall.py`), made
+   light by `tools/model-kit/hall.mjs` into `src/builds/hall/` (100 KB to
+   1.4 MB each, two pictures for all) and drawn by
+   `games/lms/hall-models.js` in the hall, the editor, its keys, the
+   Hangar's hearts and How to play. They wear the Wing's colours A and B
+   and its metal, their parts turn. Only the pieces a hall has are fetched;
+   until one is here, and without WebGL2 or with `?ships=0`, it is its dots.
+   Choices while building, for Phex to confirm: orbits, member lights,
+   team plate, dust and nebula stay dots; a solid hall is seen from above
+   (its dots could be read either way); pieces stand 1.1 to 1.45 times as
+   large as their dots; hearts, swarm, arch and ring world have a halo in
+   colour A; the eye's, maw's and tentacles' skin keeps its own colour.
 3. **Halls in the galaxy**: 3a **built**, 3b next.
    - **3a** (built): `LAYOUT` 6 in `galaxy.js` adds `HALLS` (15 places
      and an own-hall system a team, 508 systems, ids 0 to 443 kept):

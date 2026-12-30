@@ -10,6 +10,7 @@ direction was found and typed by hand.
 | `tools/model-kit/character.mjs` | a character model for yourself, in one go: picture or words in, 3D model out (below) |
 | `tools/model-kit/finish.mjs` | the raw model stands up, nose to +z, only its colour, compressed, and the light copy for the highlights: about 3 s |
 | `tools/model-kit/rodin-ship.mjs` | a ship from Hyper3D Rodin's website: light copy, highlights mesh and full model, its lights in the team's colour ([ships.md](ships.md), "Made with Rodin") |
+| `tools/model-kit/hall.mjs` | the Wing halls' pieces from `tools/blender/hall.py`, made light: one small file each and two shared pictures ([lms/wings.md](lms/wings.md)) |
 | `tools/model-kit/look.mjs` | one picture with every side of it, the back with a grid |
 | `tools/model-kit/match.mjs` | brings a full model's colour to its light copy's and takes some of the metal's darkness away; `amber` for a core that came red |
 | `tools/model-kit/tip.mjs` | paints everything ahead of a point as polished silver, for a steel spike that came black |
@@ -19,6 +20,8 @@ direction was found and typed by hand.
 | `tools/model-kit/skin.mjs` | the Reef fleet's skin, used by `finish.mjs --skin`; test: `tests/test-model-kit.html` |
 | `tools/model-kit/geometry.mjs` | the maths; test: `tests/test-model-kit.html` |
 | `src/chars/gear/bake-piece.mjs` | the same step for a gear piece, which hangs on a body ([gear.md](gear.md)) |
+
+Hard, repeating things are built in Blender instead: [blender.md](blender.md).
 
 What each needs installed (outside the repo) and every option stands at its top.
 
@@ -169,6 +172,11 @@ A model's texture is softer than its picture: up close the borders between two c
 It needs a model that is the same left and right. A soft, flowing picture gives a melted model that no texture saves: make the picture
 again. Editing one good ship's crisp picture into its sister gave clean, matching models every time. The scripts (Python with OpenCV, and a
 browser for the bake) lie in the project's files, not in the repo yet ([gaps.md](gaps.md)).
+
+## Clips and music
+
+`sogni-clips.mjs` sends video clips (from a first picture) and music to Sogni and fetches them later; the jobs stand in a file, its top says how. Moved here
+2026-12-29 from the scripts of the battle video and the parade, put together into one; run with a made-up Sogni only (`tests/tools-test.mjs`), not yet for real.
 
 ## What was tried
 

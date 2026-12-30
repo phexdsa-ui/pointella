@@ -10,7 +10,7 @@
 //   loadShip(id, material, { step, len, full })   full: the full model instead of the light copy (entries with `full`)
 //     returns { root, model, dots, textured, lines, size }
 //   loadModel(entry, { model, lines }, material, { step, len })   the same for a model of another
-//                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen
+//                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen, same
 //   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
 //                             team colour; the rest of the hull keeps the ship's own colour
 //   mirror(ship, env)         a ship whose file says what is metal (finish.mjs --maps) mirrors env, a prepared
@@ -63,7 +63,7 @@ export async function loadModel(S, f, material, { step = async () => {}, len = 1
   const b0 = new THREE.Box3().setFromObject(group), s = len / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
   group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
   const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = S.turn ?? Math.PI / 2; lg.updateMatrixWorld(true);
-  { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
+  if (S.same) { lg.scale.copy(group.scale); lg.position.copy(group.position); lg.updateMatrixWorld(true); } else { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
     lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
   const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });
   const geo = new THREE.BufferGeometry();
@@ -71,7 +71,7 @@ export async function loadModel(S, f, material, { step = async () => {}, len = 1
   const dots = new THREE.Points(geo, material);
   const root = new THREE.Group(); root.add(group, dots);
   let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
-  return { root, model: group, dots, textured, lines: E.pos.length / 3, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
+  return { root, model: group, dots, textured, code: !!S.code, lines: E.pos.length / 3, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
 }
 
 export function teamPaint(material, team) {
@@ -95,9 +95,19 @@ export function mirror(ship, env, strength = 0.45) {
 }
 
 // ship: { model, dots } as loadShip gives them; highlights: a team dotsMaterial whose uniforms are shared
+// a line of light of a model built by code (tools/blender/kit.py TEAL): it has no picture, all of it is the team's
+function teamLine(material, team) {
+  material.onBeforeCompile = (sh) => { sh.uniforms.uTeam = team; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTeam;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = uTeam * 1.1;'); };
+  material.customProgramCacheKey = () => 'team-line';
+}
+// the ice blue lamps and rings of a ship built by code (the Gravity fleet's): as bright as they are, in the team's colour
+function teamLight(material, team) {
+  material.onBeforeCompile = (sh) => { sh.uniforms.uTeam = team; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTeam;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = uTeam * max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));'); };
+  material.customProgramCacheKey = () => 'team-light';
+}
 export function teamShip(ship, team, highlights, { paint = true } = {}) {
   const group = ship.model.clone(true);
-  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
+  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.name === 'teal') { o.material = o.material.clone(); teamLine(o.material, team); } else if (o.isMesh && ship.code && o.material?.name === 'core') { o.material = o.material.clone(); teamLight(o.material, team); } else if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
   const g = ship.dots.geometry, geo = new THREE.BufferGeometry();
   geo.setAttribute('position', g.attributes.position); geo.setAttribute('aCol', g.attributes.aCol);
   const mat = highlights.clone(); mat.uniforms = { ...highlights.uniforms, uTeam: team };

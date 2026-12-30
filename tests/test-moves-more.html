@@ -24,6 +24,7 @@ import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 import { loadGlb } from '../src/chars/sample.js';
 import { restOf, tidySkin } from '../src/chars/skin.js';
 import { createActor, poseAt, clip, MOVE_NAMES, SHOWS } from '../src/chars/moves/play.js';
+import { BONES } from '../src/chars/moves/bones.js';
 import { MORE, MORE_GROUPS, loadMore, morePose } from '../src/chars/moves/load-more.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__rigged, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
@@ -38,14 +39,27 @@ try {
   section('the moves');
   const keys = Object.keys(MORE), size = (await (await fetch('../src/chars/moves/more.bin')).arrayBuffer()).byteLength;
   await Promise.all([loadMore(), loadMore()]);
-  check(`${keys.length} moves, the file as long as they say`, keys.length > 80 && size === Math.max(...Object.values(MORE).map((m) => m.at + m.n * (16 + 22 * 8))), size);
+  check(`${keys.length} moves, the file as long as they say`, keys.length > 80 && size === Math.max(...Object.values(MORE).filter((m) => !m.path).map((m) => m.at + m.n * (16 + 22 * 8))), size);
   check('no move called like a shared one or a key of the page', !keys.some((k) => MOVE_NAMES.includes(k) || k in SHOWS || ['idle', 'look', 'swing'].includes(k)));
   check('each belongs to a tab, no tab is empty, no two in it have one name', keys.every((k) => MORE_GROUPS[MORE[k].group]) && Object.keys(MORE_GROUPS).every((g) => { const n = Object.values(MORE).filter((m) => m.group === g).map((m) => m.title); return n.length && new Set(n).size === n.length; }));
   const round = (k) => clip(k).secs + (MORE[k].loop ? 0 : 1.5);
-  const jump = keys.filter((k) => { const a = morePose(k, 0).pose, b = morePose(k, round(k) - 1e-4).pose; return angle(a, b) > 0.15 || Math.hypot(a.hip[0] - b.hip[0], a.hip[2] - b.hip[2]) > 0.05; });
+  const jump = keys.filter((k) => !MORE[k].path).filter((k) => { const a = morePose(k, 0).pose, b = morePose(k, round(k) - 1e-4).pose; return angle(a, b) > 0.15 || Math.hypot(a.hip[0] - b.hip[0], a.hip[2] - b.hip[2]) > 0.05; });
   check('shown over and over, each begins where it ended', !jump.length, jump.join());
   const away = keys.filter((k) => [0.25, 0.5, 0.75, 1].some((x) => { const h = morePose(k, clip(k).secs * x * 0.999).pose.hip; return Math.hypot(h[0], h[2]) > 3; }));
   check('none leaves the picture', !away.length, away.join());
+  { // made from words (Kimodo): a path that goes on where it ended
+    const c = clip('path'), round = c.secs + 0.6, at = (t) => morePose('path', t).pose, far = (a, b) => Math.hypot(a.gone[0] - b.gone[0], a.gone[1] - b.gone[1]), fast = (t) => far(at(t), at(t + 0.1)) / 0.1, /* they snap down in a run */ noToes = (p) => ({ q: p.q.filter((_, i) => !/Toe/.test(BONES[Math.floor(i / 4)])) });
+    let gap = 0, seam = 0, step = 0; for (let t = 0; t < round * 2.5; t += 1 / 30) { const a = angle(noToes(at(t)), noToes(at(t + 1 / 30))), late = t % round; gap = Math.max(gap, a); if (late > c.secs - 0.2 || late < 0.2) seam = Math.max(seam, a); step = Math.max(step, far(at(t), at(t + 1 / 30))); }
+    let top = 0; for (let t = 0; t < c.secs; t += 0.1) top = Math.max(top, fast(t));
+    check('the path: she stands, goes, and stands again', fast(0.3) < 0.15 && top > 1 && fast(c.secs - 0.15) < 0.4, `${fast(0.3).toFixed(2)}, ${top.toFixed(2)}, ${fast(c.secs - 0.15).toFixed(2)} leg lengths a second`);
+    { // where the eyes go (Phex: "i am actually more worried about where she looks"): level, and in a run along the way
+      const H = BONES.indexOf('Head') * 4, ahead = (p) => { const [x, y, z, w] = p.q.slice(H, H + 4); return [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]; }; let tilt = 0, past = 0;
+      for (let t = 0; t < c.secs - 0.3; t += 1 / 15) { const a = at(t), b = at(t + 0.25), d = ahead(a), v = [b.gone[0] - a.gone[0], b.gone[1] - a.gone[1]]; tilt = Math.max(tilt, Math.abs(Math.asin(d[1])));
+        if (Math.hypot(...v) / 0.25 > 4) past = Math.max(past, Math.abs(Math.atan2(d[0] * v[1] - d[2] * v[0], d[0] * v[0] + d[2] * v[1]))); }
+      check('she looks ahead: not into the air, and in the run the way she goes', tilt < 0.21 && past < 0.35, `${tilt.toFixed(2)} up or down, ${past.toFixed(2)} past the way (radians)`); }
+    check('it turns, and the next round goes on from there without a jump', Math.abs(c.turn) > 0.5 && seam < 0.1 && gap < 0.7 && step < 0.25, `turn ${c.turn}, ${seam.toFixed(2)} radians in a picture there, ${gap.toFixed(2)} in the run, ${step.toFixed(2)} legs in a picture`);
+    const h = at(4).hip; check('on the spot all the while', h[0] === 0 && h[2] === 0);
+  }
   { const a = poseAt('stroll', 0), b = poseAt('stroll', clip('stroll').secs); check('as a clip a walk goes on: a round later it is a stride further', b.hip[2] - a.hip[2] > 1, (b.hip[2] - a.hip[2]).toFixed(2)); }
 
   for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].stiff)) {
@@ -72,6 +86,10 @@ try {
   check('tap Dance: the dances', kind('dance').classList.contains('on') && !move('moonwalk').hidden && move('salute').hidden);
   await tap(move('moonwalk'));
   check('tap Moonwalk: it plays, its key lit', await until(() => s().move === 'moonwalk', 30000) && move('moonwalk').classList.contains('on') && !d().querySelector('#moves .on'), s().moveError);
+  await tap(kind('walk')); await tap(move('path'));
+  check('tap Walk a path: it plays, dots on the ground go by', await until(() => s().move === 'path' && s().ground.dots.visible, 30000), s().moveError); { const G = s().ground.dots.position, seen = new Set(); await until(() => { seen.add(`${G.x.toFixed(2)} ${G.z.toFixed(2)}`); return seen.size > 5; }, 20000); check('and they move under her', seen.size > 5, seen.size); }
+  check('its credit is Kimodo', /made with Kimodo/.test(el('credit').textContent), el('credit').textContent);
+  await tap(kind('dance')); await tap(move('moonwalk')); check('another move: no dots', await until(() => s().move === 'moonwalk' && !s().ground.dots.visible, 20000));
   check('the credit says where the move is from', /move from Rodin/.test(el('credit').textContent), el('credit').textContent);
   { const shot = () => { const c = el('tex'), g = document.createElement('canvas'); g.width = 60; g.height = 100; g.getContext('2d').drawImage(c, 0, 0, 60, 100); return g.getContext('2d').getImageData(0, 0, 60, 100).data; };
     const n = s().frames; await wait(400); check('it is drawn, frame after frame', s().frames > n && shot().length > 0); }

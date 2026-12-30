@@ -26,6 +26,7 @@ import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
+import { LANGS, allProblems, textProblems } from './texts.mjs';
 import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
 import { FLEETS } from '../games/lms/fleets.js';
@@ -120,6 +121,18 @@ export function twins({ gaps = '', readme = '', news = [] }) {
   return bad;
 }
 
+// CLAUDE.md's reference, "Skills and tools": every skill of .claude/skills and every script of the repo stands there, and what stands there exists.
+// files: all of the repo's; skill(name): its SKILL.md. The parts of tools/blender/ count as one. [] when nothing.
+export function referenceProblems({ claude = '', files = [], skill = () => '' }) {
+  const text = claude.split('\n## ').find((s) => s.startsWith('Skills and tools')) ?? '', named = new Set([...text.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1].split(/\s+/))), bad = [];
+  const tools = files.filter((f) => /\.(mjs|py|sh)$/.test(f) && !f.startsWith('tools/blender/')), skills = files.map((f) => f.match(/^\.claude\/skills\/([^/]+)\/SKILL\.md$/)?.[1]).filter(Boolean);
+  for (const f of tools) if (!named.has(f) && !named.has(f.split('/').pop())) bad.push(`${f} is not in CLAUDE.md, "Skills and tools"`);
+  for (const s of skills) { if (!named.has(s)) bad.push(`the skill ${s} is not in CLAUDE.md, "Skills and tools"`); if (!new RegExp(`^---\\nname: "?${s}"?\\ndescription: \\S`).test(skill(s))) bad.push(`the skill ${s} does not begin with its name and description`); }
+  for (const n of named) if (/\.(mjs|py|sh)$/.test(n) && !files.some((f) => f === n || f.endsWith('/' + n))) bad.push(`CLAUDE.md names ${n}, which is not there`);
+  for (const [, n] of text.matchAll(/^\| `([\w-]+)` \|/gm)) if (!skills.includes(n)) bad.push(`CLAUDE.md names the skill ${n}, which is not there`);
+  return bad;
+}
+
 // The dice apps (android/dice) copy only the files listed in their build.gradle.kts and the three.js addon folders
 // that android/tools/fetch-vendor.sh keeps. What games/dice.html imports and they leave out is a 404 in the app
 // (2026-12-15: games/head-shapes.js). Returns what is missing: [] when nothing.
@@ -187,6 +200,13 @@ for (const f of files) {
   }
 }
 check(`all ${parsed} scripts in ${files.length} files parse`, failed === 0);
+{ // new files count before they are committed, too
+  const repo = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((f) => f && existsSync(join(ROOT, f)));
+  const bad = referenceProblems({ claude: readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8'), files: repo, skill: (s) => readFileSync(join(ROOT, '.claude/skills', s, 'SKILL.md'), 'utf8') });
+  check('CLAUDE.md names every skill and every tool of the repo, and only those', !bad.length, bad.join('\n'));
+  // git leaves hooks out of a clone, so this is where a clone without them shows (docs/names.md)
+  if (!process.env.CI) check('the name check runs before each commit (if not: node tools/names.mjs setup)', spawnSync('git', ['config', 'core.hooksPath'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() === '.githooks');
+}
 
 let tests = null;
 let home = null;
@@ -243,6 +263,11 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the dice apps carry every file games/dice.html imports (and the three.js addons it uses)', !miss.length, miss.join('\n'));
   const lms = diceApkMissing({ read: rd, start: 'games/lms.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
+  const words = allProblems();
+  check(`every text of Last Man Standing is in all its languages (${LANGS.join(', ')}; docs/lms/languages.md)`, LANGS.length >= 6 && !words.length, words.slice(0, 40).join('\n') + (words.length > 40 ? `\n... and ${words.length - 40} more: node tests/texts.mjs` : ''));
+  const lmsKts = rd('android/lms/build.gradle.kts') || '', langFiles = execFileSync('git', ['ls-files', 'games/lms/lang'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('/extra.js'));
+  const langMiss = diceApkMissing({ read: (f) => (f === 'x.html' ? langFiles.map((l) => `<script src="${l}"></script>`).join('') : rd(f)), start: 'x.html', gradle: lmsKts, gradlePath: 'android/lms/build.gradle.kts', tags: true });
+  check('the Last Man Standing app carries every language, with its letters', langFiles.length >= LANGS.length + 1 && !langMiss.length, langMiss.join('\n'));
   const brawl = diceApkMissing({ read: rd, start: 'games/brawl.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
@@ -458,7 +483,14 @@ if (process.argv.includes('--self-test')) {
   const lmsPage = { 'games/lms.html': '<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css"><script type="module" src="lms/ui.js"></script>', 'ui/brand.css': "src: url('../media/fonts/F.ttf')", 'games/lms/ui.js': "import { x } from './rules.js';" };
   check('self-test: a file the Last Man Standing app leaves out is caught (script, style, font, import)', diceApkMissing({ read: (f) => lmsPage[f] ?? '', start: 'games/lms.html', gradle: 'include("games/lms.html", "games/lms/ui.js")', gradlePath: 'L', tags: true }).sort().join() === 'games/lms/rules.js is not in L,media/fonts/F.ttf is not in L,test-errors.js is not in L,ui/brand.css is not in L');
   check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
+  { const all = new Map([['Fleet {n}', null], ['{n} ship', 2], ['Close', null]]), good = { 'Fleet {n}': 'Flota {n}', '{n} ship': { one: '{n} statek', few: '{n} statki', many: '{n} statków', other: '{n} statku' }, Close: 'Zamknij' };
+    const bad = (more, less) => { const w = { ...good, ...more }; if (less) delete w[less]; return textProblems('pl', w, all).length; };
+    check('self-test: a text a language misses, one too many, a lost gap and a missing plural form are caught', [bad(), bad({}, 'Close'), bad({ Old: 'Stary' }), bad({ 'Fleet {n}': 'Flota' }), bad({ '{n} ship': { one: '{n} statek' } })].join() === '0,1,1,1,3', [bad(), bad({}, 'Close'), bad({ Old: 'Stary' }), bad({ 'Fleet {n}': 'Flota' }), bad({ '{n} ship': { one: '{n} statek' } })].join()); }
   check('self-test: a gap, a doc and a news line in twice are caught', twins({ gaps: '- A b\n- A b\n- C', readme: '| [x.md](x.md) | a |\n| [x.md](x.md) | b |', news: [{ date: 'd', text: 't' }, { date: 'd', text: 't' }] }).length === 3);
+  const ref = '# x\n\n## Skills and tools: here\n\n| `fly` | a |\n\n- `tools/a.mjs`, `b.py`\n\n## Next\n`c.sh`', at = ['tools/a.mjs', 'x/b.py', '.claude/skills/fly/SKILL.md'], fly = () => '---\nname: "fly"\ndescription: "Use it"\n---';
+  check('self-test: a reference that names every skill and tool is fine', !referenceProblems({ claude: ref, files: at, skill: fly }).length);
+  check('self-test: a tool or a skill it leaves out, one that has left, and a skill with no description are caught', [[...at, 'c.sh'], [...at, '.claude/skills/new/SKILL.md'], at.slice(1), at.slice(0, 2)].every((files) => referenceProblems({ claude: ref, files, skill: fly }).length)
+    && referenceProblems({ claude: ref, files: at, skill: () => 'text' }).length === 1);
   check('self-test: an open line under Solved is caught', twins({ gaps: '- A\n\n## Solved\n\n- 2026-12-22: b\n- C' }).length === 1);
   check('self-test: ... and different ones are not', !twins({ gaps: '- A\n- B', readme: '| [x.md](x.md) |\n| [y.md](y.md) |', news: [{ date: 'd', text: 't' }] }).length);
   check('self-test: a phone check with no page and no gap is caught', phoneProblems({ checks: [{ id: 'a', page: 'x.html?q', gap: 'A' }], gaps: '- B', exists: () => false }).length === 2);
