@@ -69,7 +69,8 @@ try {
   { // his own walk (moves/made.js), and a cape that hangs and swings: in the shared walk, which stoops, it stood 27 to 36 degrees off his back like a board
     await begin('idle'); await go(30); await begin('walk'); check('his Walk is his own', await until(() => R().moreHere && /Kimodo/.test($('credit').textContent), 30000) && one('[data-move="walk"]').classList.contains('on'), $('credit').textContent);
     await go(60); const row = w.swing.at.filter((x) => x.b.name.startsWith('cape_5_')), lean = []; for (let i = 0; i < 100; i++) { await go(1); const a = row[0].now, b = row.at(-1).now; lean.push(Math.atan2(a.z - b.z, a.y - b.y) * 180 / Math.PI); }
-    const top = Math.max(...lean), low = Math.min(...lean); check('walking, the cape hangs down his back and swings', top < 26 && top - low > 3, `${low.toFixed(0)} to ${top.toFixed(0)} degrees`); }
+    const top = Math.max(...lean), low = Math.min(...lean), mid = lean.reduce((x, y) => x + y, 0) / lean.length; // by the middle: a single swing goes to 27 on a slow machine
+    check('walking, the cape hangs down his back and swings', mid < 24 && top - low > 3, `${low.toFixed(0)} to ${top.toFixed(0)} degrees, ${mid.toFixed(1)} in the middle`); }
   { // his arms push the cape aside (Phex: "his arm goes through the cape. cant we add one of those buffers that makes it move?"): seen from an arm to the back, the cape's net is never nearer than the arm is thick
     const sk = R().cur.mesh.skeleton, V = () => new THREE.Vector3(), at = (n) => V().setFromMatrixPosition(sk.bones.find((b) => b.name === n).matrixWorld), net = []; for (const x of w.swing.at) if (x.p.name === 'cape') (net[+x.b.name.split('_')[1]] ??= [])[x.i] = x;
     const ray = new THREE.Ray(), hit = V(); let n = 0, bad = 0;
