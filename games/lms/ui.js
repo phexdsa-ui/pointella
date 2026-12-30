@@ -233,13 +233,14 @@ function focusHome() {
 // ---------- hint pill ----------
 // the pill sits under the counters, never on them (Phex's phone: "Build: touch where it goes" lay over them)
 function dropHint() {   // clear of the counters, the time of day and the orders: under what it would lie on
-  const h = $('hint'); h.style.marginTop = ''; let down = 0;
+  const h = $('hint'); h.style.marginTop = h.style.marginBottom = ''; let down = 0;
   for (const el of [$('gauges'), $('dayClock'), $('orders'), $('rbar')]) {
     if (!el || (!el.offsetParent && getComputedStyle(el).position !== 'fixed')) continue;
     const a = h.getBoundingClientRect(), b = el.getBoundingClientRect(), foot = b.bottom + (el.id === 'orders' ? 14 : 0);   // the words under its discs
-    if (b.height && a.left < b.right && a.right > b.left && a.top < foot && a.bottom > b.top) { down += Math.ceil(foot - a.top + 6); h.style.marginTop = `${down}px`; }
+    if (b.height && a.left < b.right && a.right > b.left && a.top < foot && a.bottom > b.top) { down += Math.ceil(foot - a.top + 6); h.style.marginTop = `${down}px`; h.style.marginBottom = `${-down}px`; }   // both: its row stays as low as it was, or it would push the chat line off a low screen
   }
 }
+addEventListener('resize', () => { $('hint').style.marginTop = $('hint').style.marginBottom = ''; setTimeout(() => { if ($('hint').classList.contains('on')) dropHint(); }, 350); });   // the phone was turned: where it lay counts no more
 function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons (icons.js iconText)
   $('hintText').innerHTML = iconText(text); dotIcons($('hintText'));
   $('hint').classList.add('on');

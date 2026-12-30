@@ -23,8 +23,8 @@ let L, D, $;
 const disc = (box, id) => D.querySelector(`#${box} [data-id="${id}"]`), hint = () => $('hintText').textContent, at = (o) => L.view.toScreen(o.x, o.y);
 const touch = async (x, y) => { fire(f.contentWindow, $('map'), 'pointerdown', x, y); fire(f.contentWindow, $('map'), 'pointerup', x, y); await wait(90); };
 const audit = (what) => { const a = L.hudAudit(D); check(`${what}: nothing on anything`, !a.overlap.length && !a.off.length, a.overlap.concat(a.off).join('; ')); };
-const SIZES = [[412, 780], [360, 640], [780, 360], [640, 360]];
-const sizes = async (what) => { for (const [w, h] of SIZES) { f.style.width = `${w}px`; f.style.height = `${h}px`; await wait(260); audit(`${what}, ${w} x ${h}`); } f.style.width = '412px'; f.style.height = '780px'; await wait(200); };
+const SIZES = [[412, 780], [360, 640], [780, 360], [640, 360], [752, 302]];
+const sizes = async (what) => { for (const [w, h] of SIZES) { f.style.width = `${w}px`; f.style.height = `${h}px`; await wait(260); await until(() => { const a = L.hudAudit(D); return !a.overlap.length && !a.off.length; }, 900); audit(`${what}, ${w} x ${h}`); } f.style.width = '412px'; f.style.height = '780px'; await wait(200); };
 try {
   await until(() => f.contentWindow?.__lms?.g, 15000); L = f.contentWindow.__lms; D = f.contentDocument; $ = (id) => D.getElementById(id);
   f.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
@@ -35,6 +35,18 @@ try {
   put(me, 0, 700); if (mate) put(mate, 500, 700); g.players.filter((p) => p.team !== me.team).forEach((p, i) => put(p, i * 900, -2600));
   const look = (x, y, z) => { L.view.cam.x = x; L.view.cam.y = y; L.view.cam.z = z; return wait(80); };
   await wait(100); check('a tester has the leader\'s badge', me.leader === true);
+
+  section('sending fleets to its flag joins it');
+  { const st = (i) => D.querySelectorAll('#side .fl .st')[i].dataset.k, r = g.plant(0, 'rally', 0, 100), m0 = g.marks[0], pickTwo = () => { L.view.selected.clear(); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[1].id); };
+    await look(0, 300, 0.3); await wait(60); check('nobody yet: the flag says 0 and 0', L.flags.list()[0].counts.map((q) => q[1]).join() === '0,0', JSON.stringify(L.flags.list()[0].counts));
+    pickTwo(); const s = at({ x: m0.x + 130, y: m0.y }); await touch(s.x, s.y); check('beside the flag the ring says Join the rally', /Join the rally/.test(disc('aring', 'main')?.textContent ?? ''));
+    await wait(400); await touch(s.x, s.y); check('…and a double tap joins, with the two picked', me.fleets.filter((q) => q.rally === m0.id).length === 2 && /2 fleets flying to the rally/.test(hint()), hint());
+    await wait(150); check('on their way their discs say so', st(0) === 'rallying' && st(2) !== 'rallying', st(0)); for (let i = 0; i < 600; i++) g.step(0.05); await wait(150);
+    check('in their place: at the rally, not idle', st(0) === 'rally' && st(1) === 'rally', st(0)); check('the flag counts one player, two fleets', L.flags.list()[0].counts.map((q) => q[1]).join() === '1,2', JSON.stringify(L.flags.list()[0].counts));
+    await tap($('ovTab')); await wait(300); check('the Overview says so too', /Fleet 1: at the rally/.test($('overview').textContent) && /Rally, 1 player, 2 fleets/.test($('overview').textContent) && !/idle/i.test($('overview').textContent), $('overview').textContent); await tap($('ovTab'));
+    g.quitRally(0); L.view.selected.clear(); await wait(80); const c = at(m0); await touch(c.x, c.y); await wait(80); const open = !!disc('flring', 'join'); await wait(300); await touch(c.x, c.y);
+    check('a double tap on the flag itself: all of them join', open && me.fleets.every((q) => q.rally === m0.id) && $('flring').hidden, `${open} ${me.fleets.filter((q) => q.rally === m0.id).length}`);
+    g.unplant(0, m0.id); for (const q of me.fleets) { Object.assign(q, { x: me.x, y: me.y }); } g.send(0, me.fleets.map((q) => q.id), { kind: 'home' }); for (let i = 0; i < 200; i++) g.step(0.05); L.view.selected.clear(); }
 
   section('join');
   await look(0, 300, 0.3); await tap($('sk-flag')); await wait(80); await tap(disc('flring', 'rally')); await wait(80);

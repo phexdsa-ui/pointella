@@ -2275,5 +2275,10 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Your flags": "Твои флаги",
 "Rally leaders' flags": "Флаги ведущих",
 "Your team's flags": "Флаги команды",
-"Only you see these": "Видишь только ты"
+"Only you see these": "Видишь только ты",
+"Flying to the rally": "Летит на сбор",
+"At the rally": "На сборе",
+"flying to the rally": "летит на сбор",
+"Join the rally": "Вступить",
+"No fleet picked": "Флот не выбран"
 } };

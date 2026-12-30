@@ -97,7 +97,9 @@ export function createHud(doc = document) {
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
     const W = window.innerWidth, over = underMap(f.right), row = packed || f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 34 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: packed ? over + 6 : row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    cls(at, { col: !row }); cls(at, { two: false }); css(at, { '--s': low() ? 34 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: packed ? over + 6 : row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    // a very low window (a phone on its side with the browser's bar): the column would lie on the Compass, so two by two
+    const c = !row && box($('compass')), r = c && box(at); if (r && r.bottom + LABEL > c.top - 4 && r.left < c.right + 4) cls(at, { two: true });
   }
   // on its side the row belongs beneath the minimap too: where it does not fit, the fleets move down and get a little smaller
   // (Phex: "doesnt it fit beneath the minimap with some minor adjustments?", "fleet can also move a bit down"; docs/lms/hud.md)
@@ -106,7 +108,11 @@ export function createHud(doc = document) {
     const f = !upright() && fleets(); if (!f) return;
     const over = underMap(f.right), n = side.querySelectorAll('.fl').length; if (f.top - over >= 64) return;
     const head = over + 6 + (low() ? 34 : 40) + LABEL + 6, end = window.innerHeight - insets(doc).bottom - 6, size = side.querySelector('.fl').offsetHeight;
-    const pitch = Math.min(size + 6, (end - head + 4) / n), fl = Math.floor(Math.min(size, pitch - 4)); if (fl < 31) return;   // too low for that: they stay as they are
+    const pitch = Math.min(size + 6, (end - head + 4) / n), fl = Math.floor(Math.min(size, pitch - 4));
+    if (fl < 31) {   // too low for that: the orders stand left of them, and all five fleets fit under the minimap (Phex's picture had the fifth cut off)
+      if (f.bottom > end) { const t = over + 6, p = (end - t + 4) / n, small = Math.floor(Math.min(size, p - 4)); css(side, { '--fl': small, '--fg': `${p - small}px`, '--down': 0 }); cls(side, { tight: small < 44 }); css(side, { '--down': t - fleets().top }); }
+      return;
+    }
     packed = true; css(side, { '--fl': fl, '--fg': `${pitch - fl}px`, '--down': 0 }); cls(side, { tight: fl < 44 });
     const g = fleets(); css(side, { '--down': head + Math.max(0, end - head - (g.bottom - g.top)) / 2 - g.top });
   }

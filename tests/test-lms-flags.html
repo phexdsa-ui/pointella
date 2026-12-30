@@ -68,12 +68,21 @@ try {
   $('sk-teleport').click(); await wait(50);
   g.plant(foe.id, 'defend', foe.x, foe.y); check('another team\'s flags stay theirs', L.flags.list().length === 1);
 
+  section('a double tap does what the flag is for');
+  { const twice = async (m, on = 0) => { await cloth(m, on); await wait(300); await cloth(m, on); }, out = () => P.fleets.filter((q) => q.order && q.state !== 'home'), home = () => { for (const q of P.fleets) Object.assign(q, { state: 'home', order: null, path: null, x: P.x, y: P.y }); L.view.selected.clear(); };
+    for (const q of [...g.marks]) if (q.by === me || q.team === P.team) g.marks.splice(g.marks.indexOf(q), 1);
+    home(); g.plant(me, 'defend', P.x + 300, P.y + 500); await wait(80); await cloth(g.marks.at(-1)); check('Defend says Defend', /Defend/.test(disc('fly').textContent) && !disc('fly').disabled, disc('fly').textContent); L.flags.close();
+    await twice(g.marks.at(-1)); check('…and all free fleets go there', out().length === 5 && out().every((q) => q.order.kind === 'point'), out().map((q) => q.order.kind).join()); g.marks.pop();
+    home(); g.plant(me, 'tp', P.x + 300, P.y + 500); await wait(80); const place = g.marks.at(-1); await twice(place); check('Teleport here: the place is yours', place.who === me && !out().length); L.flags.close(); g.marks.pop();
+    home(); await plant('own'); await tap(disc('go')); await wait(80); const o = L.flags.list().find((q) => q.kind === 'own'); await cloth(o); check('your own with none picked: says so, sends nobody', disc('fly').disabled && /No fleet picked/.test(disc('fly').textContent)); L.flags.close();
+    L.view.selected.add(P.fleets[0].id); await twice(o); check('…with one picked: it flies there', /1 fleet on the way/.test(hint()) && P.fleets.filter((q) => q.state !== 'home').length === 1, hint()); home(); await cloth(o); await tap(disc('down')); g.plant(mate.id, 'tp', P.x + 200, P.y + 500); await wait(80); }
+
   section('in the Overview, by who set them; the limit');
   const other = g.players.find((q) => q.team === P.team && q.id !== me && q.id !== mate.id); other.leader = true;
   g.plant(other.id, 'defend', P.x - 400, P.y); await plant('own'); await tap(disc('go')); await wait(80); await plant('tp'); await tap(disc('go')); await wait(80);
   const groups = () => { const out = {}; let k = null; for (const el of $('overview').querySelectorAll('.body > *')) { if (el.tagName === 'H4') { k = el.dataset.group; out[k] = { n: el.querySelector('small').textContent, rows: [] }; } else out[k].rows.push(el); } return out; };
   const tabN = () => Number($('ovTab').querySelector('.cnt').textContent || 0);
-  const before = tabN(); L.flags.close(); await tap($('ovTab')); await wait(300); let G = groups(); const F = ['Your flags', 'Rally leaders\' flags', 'Your team\'s flags', 'Only you see these'];
+  L.flags.close(); await until(() => tabN() === 3, 1500); const before = tabN(); await tap($('ovTab')); await wait(300); let G = groups(); const F = ['Your flags', 'Rally leaders\' flags', 'Your team\'s flags', 'Only you see these'];
   check('four groups: yours, the rally leaders\', the team\'s, and those only you see', F.every((k) => G[k]?.rows.length === 1), Object.entries(G).map(([k, q]) => `${k}: ${q.rows.length}`).join(', '));
   check('who set it stands before it', G[F[2]].rows[0].textContent.includes(`${mate.name}: Teleport place 1`) && G[F[1]].rows[0].textContent.includes(`${other.name}: Defend`) && /^Teleport place 2/.test(G[F[0]].rows[0].querySelector('.nm').textContent), G[F[2]].rows[0].textContent);
   check('how many of how many', G[F[0]].n === '1 / 5' && G[F[3]].n === '1 / 30' && !G[F[2]].n, `${G[F[0]].n}, ${G[F[3]].n}`);

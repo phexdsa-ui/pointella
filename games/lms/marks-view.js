@@ -1,12 +1,12 @@
 // Last Man Standing: the flags on the map, drawn and planted (docs/lms/flags.md; the rules' part is marks.js).
 //
 //   drawFlag(ctx, sx, sy, f, t)      one flag of dots at a spot of the screen, its cloth waving; f: { kind, icon, n, name, time: ['7:40', '.28'],
-//                                    line, sub, on (a ring round what it stands on, its radius in px), ghost }
+//                                    line, sub, counts: [[icon, '2'], …], on (a ring round what it stands on, its radius in px), ghost }
 //   flagBox(sx, sy, f)               where its cloth is: what a tap takes hold of
 //   const fl = createFlags(ui, { kept, here })     the Flag key's ring, the see-through flag to drag, the event's time, a planted flag's ring
 //     fl.open(w)      the ring with the kinds round a spot of the map (the Flag key: the middle of what you see)
 //     fl.list(now)    the flags you see, as drawFlag wants them, with x, y on the map
-//     fl.tap(sx, sy)  true: that was a flag's cloth, its ring is open
+//     fl.tap(sx, sy)  true: that was a flag, its ring is open; the second tap on it does what the flag is for
 //     fl.grab / drag / drop(e)   the see-through flag under the finger
 //     fl.draw(ctx, S, z, t)  fl.frame(t)  fl.close()  fl.groups()  for the Overview, by who set them  fl.full()  the words when 30 are kept
 import { BRAND } from '../../ui/brand.js';
@@ -23,7 +23,7 @@ export const FLAG_KINDS = ['own', 'event', 'rally', 'tp', 'defend', 'prime'];
 const ICON = { own: 'place', prime: 'attack', defend: 'defend', rally: 'attack' };
 const NAME = { own: () => txt('My flag'), event: () => txt('Event'), rally: () => txt('Rally'), tp: () => txt('Teleport here'), prime: () => txt('Primary target'), defend: () => txt('Defend') };
 const SHORT = { own: () => txt('My flag'), event: () => txt('Event'), rally: () => txt('Rally'), tp: () => txt('Teleport'), prime: () => txt('Target'), defend: () => txt('Defend') };
-const POLE = 54, COLS = 11, ROWS = 7, STEP = 4.1, ON_R = 46;
+const POLE = 54, COLS = 11, ROWS = 7, STEP = 4.1, ON_R = 46, FOOT = 22;   // FOOT: px round its foot that are the flag's too, when it stands on nothing (choice)
 
 function ring(x, sx, sy, r, colour, n, size, spin, a = 1) {
   x.globalAlpha = a; x.fillStyle = colour; x.beginPath();
@@ -61,6 +61,10 @@ export function drawFlag(x, sx, sy, f, t) {
   if (f.n != null) label(x, String(f.n), cx, cy + 1, `400 19px ${BG}`, '#fff');
   else { x.fillStyle = 'rgba(5,7,15,.72)'; x.beginPath(); x.arc(cx, cy, 10.5, 0, 7); x.fill(); drawIcon(x, f.icon ?? ICON[f.kind], cx, cy, 17, t); }
   const mid = sx + COLS * STEP / 2; let y = foot - POLE - 10;
+  if (f.counts) {   // a rally: how many players, how many fleets in their place of all that come
+    x.font = `400 13px ${BG}`; const ws = f.counts.map(([, s]) => 20 + x.measureText(s).width), all = ws.reduce((p, q) => p + q, 0) + 10 * (ws.length - 1); let px = mid - all / 2;
+    f.counts.forEach(([ic, s], k) => { x.fillStyle = 'rgba(5,7,15,.72)'; x.beginPath(); x.arc(px + 8, y, 10, 0, 7); x.fill(); drawIcon(x, ic, px + 8, y, 17, t); label(x, s, px + 20, y + 0.5, `400 13px ${BG}`, C.ink, 'left'); px += ws[k] + 10; }); y -= 18;
+  }
   if (f.line) { label(x, f.line, mid, y, `500 12px ${FR}`, C.ink); y -= 15; }
   if (f.time) {
     const [m, h] = f.time; x.font = `400 15px ${BG}`; const w = x.measureText(m).width, l = mid - (w + (h ? 20 : 0)) / 2;
@@ -82,7 +86,7 @@ export function eventLines(m, now = Date.now()) {
 const RAD = Math.PI / 180, DAY = 1440, QUARTER = 15;
 export function createFlags(ui, { kept, here, now = Date.now, doc = document }) {
   const { $ } = ui, box = $('flring'), ringOf = createAimRing(box);
-  let at = null, kind = null, picked = null, hold = null, what = 'meet', day = 0, min = 0, mine = [], game = null, seenT = -1, seenAt = 0;
+  let at = null, kind = null, picked = null, first = null, hold = null, what = 'meet', day = 0, min = 0, mine = [], game = null, seenT = -1, seenAt = 0;
   const me = () => ui.g.P(ui.ME), team = () => me()?.team;
   const own = () => { const sys = here(); if (sys !== null) return kept.list.filter((p) => p.sys === sys); if (game !== ui.g) { game = ui.g; mine = []; } return mine; };   // a battle's own flags end with it
   const left = (m) => { const t = performance.now(); if (seenT !== ui.g.T) { seenT = ui.g.T; seenAt = t; } return m.until - ui.g.T - Math.min(0.05, (t - seenAt) / 1000); };   // smooth between two ticks
@@ -93,6 +97,7 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     const name = NAME[m.kind](), f = { id: m.id, kind: m.kind, x: m.x, y: m.y, on: m.on ? radius(m.on) : 0 };
     if (m.kind === 'event') return { ...f, icon: MARK_EVENTS[m.what].icon, name: MARK_EVENTS[m.what].name(), ...eventLines(m, now()) };
     if (m.kind === 'tp') return { ...f, n: m.n, sub: m.who == null ? txt('free') : m.who === ui.ME ? txt('You') : ui.g.P(m.who).name, time: race(left(m)) };
+    if (m.kind === 'rally') { const n = ui.g.rallyCount(m); return { ...f, name, time: race(left(m)), counts: [['people', String(n.players)], ['ships', n.there < n.fleets ? `${n.there} / ${n.fleets}` : String(n.fleets)]] }; }   // Phex: "number of players + fleets"
     return { ...f, name, time: race(left(m)) };
   }
   const list = () => [...own().map((p) => ({ kind: 'own', x: p.x, y: p.y, name: p.name || '', own: p })), ...ui.g.marksFor(team(), now()).map(look)];
@@ -158,15 +163,20 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
       const inIt = m.in.some((i) => i.pid === ui.ME);
       items.push({ id: 'join', icon: 'form', word: m.attack ? txt('It starts') : inIt ? txt('Send the rest') : txt('Join'), main: !inIt, off: !!m.attack, run: () => { const r = ui.g.join(ui.ME, m.id); close(); ui.hint(r.ok ? txn(r.sent, '{n} fleet flies to the rally', '{n} fleets fly to the rally') : r.why, 2600); } });
       if (inIt) items.push({ id: 'quit', icon: 'away', word: txt('Leave'), run: () => { ui.g.quitRally(ui.ME); close(); ui.hint(txt('Out of the rally. Your fleets stay where they are')); } });
-    } else if (fly.length) items.push({ id: 'fly', icon: m?.kind === 'prime' ? 'attack' : 'send', word: m?.kind === 'prime' ? txt('Attack') : txt('Fly there'), main: !items.length, run: () => {
-      const r = ui.g.send(ui.ME, fly, m?.on && (m.kind === 'prime' || m.on.kind === 'ms') ? (m.on.id === ui.ME && m.on.kind === 'ms' ? { kind: 'home' } : { ...m.on }) : { kind: 'point', x: picked.x, y: picked.y }); close(); ui.hint(r.ok ? txn(r.sent, '{n} fleet on the way', '{n} fleets on the way') : r.why); } });
+    } else if (m?.kind !== 'tp' || fly.length) {   // what the flag is for: Attack, Defend, else Fly there. Attack and Defend take all free fleets when none is picked (choice)
+      const all = m?.kind === 'prime' || m?.kind === 'defend', go = fly.length || !all ? fly : me().fleets.filter((f) => f.ships > 0 && !f.battle && !(f.retreat > 0)).map((f) => f.id);
+      items.push({ id: 'fly', icon: m?.kind === 'prime' ? 'attack' : m?.kind === 'defend' ? 'defend' : 'send', word: !go.length ? txt('No fleet picked') : m?.kind === 'prime' ? txt('Attack') : m?.kind === 'defend' ? txt('Defend') : txt('Fly there'), main: !items.length, off: !go.length, run: () => {
+        const r = ui.g.send(ui.ME, go, m?.on && (m.kind === 'prime' || m.on.kind === 'ms') ? (m.on.id === ui.ME && m.on.kind === 'ms' ? { kind: 'home' } : { ...m.on }) : { kind: 'point', x: picked.x, y: picked.y }); close(); ui.hint(r.ok ? txn(r.sent, '{n} fleet on the way', '{n} fleets on the way') : r.why); } });
+    }
     if (down) items.push({ id: 'down', icon: 'takedown', word: txt('Take down'), run: () => { if (picked.own) { if (picked.own.sys === null) mine = mine.filter((p) => p !== picked.own); else kept.drop(picked.own); } else { const r = ui.g.unplant(ui.ME, picked.id); if (!r.ok) ui.hint(r.why); } close(); } });
     items.push({ id: 'close', icon: 'close', word: txt('Close'), run: close });
     items.forEach((it, i) => { it.a = -Math.PI / 2 + i / items.length * TAU; });
-    ringOf.show('flag', items);
+    ringOf.show('flag', items); first = items.find((it) => it.main && !it.off) ?? null;
   }
   function tap(sx, sy) {
-    const hit = list().reverse().find((f) => { const s = ui.view.toScreen(f.x, f.y), b = flagBox(s.x, s.y, f); return sx > b.left && sx < b.right && sy > b.top && sy < b.bottom; });
+    const hit = list().reverse().find((f) => { const s = ui.view.toScreen(f.x, f.y), b = flagBox(s.x, s.y, f); return sx > b.left && sx < b.right && sy > b.top && sy < b.bottom || !f.on && Math.hypot(sx - s.x, sy - s.y) < FOOT; });
+    // the second tap does what the flag is for (Phex: "if i tap a flag its default action should be clear matching the flag")
+    if (hit && picked && (hit.own ? hit.own === picked.own : hit.id === picked.id)) { if (first) first.run(); return true; }
     if (hit) { pick(hit); return true; }
     if (picked || (at && !kind)) close();   // elsewhere: the ring shuts, the touch does its own job
     return false;
@@ -226,11 +236,12 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     for (const m of all) if (m.at <= t && !calls.ids.has(m.id)) { calls.ids.add(m.id); ui.hint(txt('{name} starts now', { name: MARK_EVENTS[m.what].name() }), 5000); }
   }
   // ---------- the Overview's lines: who set them ----------
+  const rallyWord = (m) => { const n = ui.g.rallyCount(m); return n.players ? `${NAME.rally()}, ${txn(n.players, '{n} player', '{n} players')}, ${txn(n.fleets, '{n} fleet', '{n} fleets')}` : NAME.rally(); };
   function groups() {
     const by = { mine: [], lead: [], team: [] };
     for (const m of ui.g.marksFor(team(), now())) {
       const p = ui.g.P(m.by), who = m.by === ui.ME ? 'mine' : p?.leader ? 'lead' : 'team';
-      const word = m.kind === 'event' ? `${MARK_EVENTS[m.what].name()} ${startsAt(m.at, now())}` : m.kind === 'tp' ? txt('Teleport place {n}', { n: m.n }) : NAME[m.kind]();
+      const word = m.kind === 'event' ? `${MARK_EVENTS[m.what].name()} ${startsAt(m.at, now())}` : m.kind === 'tp' ? txt('Teleport place {n}', { n: m.n }) : m.kind === 'rally' ? rallyWord(m) : NAME[m.kind]();
       by[who].push({ id: `k${m.id}`, icon: `fl-${m.kind}`, text: who === 'mine' || !p ? word : `${p.name}: ${word}`, left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } });
     }
     const only = own(), n = here() === null ? only.length : kept.list.length;

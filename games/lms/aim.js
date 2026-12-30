@@ -8,6 +8,7 @@ import { bodyAt } from './planet-card.js';
 import { RIFT } from './rift.js';
 import { inLang, t as txt, tn as txn } from '../../ui/text.js';
 
+const RALLY_NEAR = 200;   // how far from a rally's flag a tap still means the rally (choice)
 export function createAim(ui) {
   const { $ } = ui;
   // ---------- taps on the map ----------
@@ -89,10 +90,12 @@ export function createAim(ui) {
     if (dep) return { kind: 'deposit', id: dep.id };
     const bonus = nearest(ui.g.bonuses.filter((x) => x.active), w, px(70));
     if (bonus) return { kind: 'bonus', id: bonus.id };
+    const flag = ui.rally.near(w, px(RALLY_NEAR));   // fleets sent to a rally's flag join it (Phex sent theirs there and they stood idle)
+    if (flag) return { kind: 'rally', id: flag.id };
     return { kind: 'point', x: w.x, y: w.y };
   }
   const lastOwnTap = { id: null, t: 0 };
-  const WORD = { home: txt('coming home'), ms: txt('attacking the mothership'), fleet: txt('attacking the fleet'), battle: txt('joining the fight'), bonus: txt('fetching the bonus'), monster: txt('off to fight the monster'), deposit: txt('off to mine'), portal: txt('off through the portal'), pirate: txt('chasing the pirate'), point: txt('flying there') };
+  const WORD = { home: txt('coming home'), ms: txt('attacking the mothership'), fleet: txt('attacking the fleet'), battle: txt('joining the fight'), bonus: txt('fetching the bonus'), monster: txt('off to fight the monster'), deposit: txt('off to mine'), portal: txt('off through the portal'), pirate: txt('chasing the pirate'), point: txt('flying there'), rally: txt('flying to the rally') };
 
   let selectHints = 0;
   const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
@@ -101,7 +104,7 @@ export function createAim(ui) {
   let aimAt = null;
   function closeAim() { aimAt = null; ui.view.aim = null; if (aimRing.kind === 'aim') aimRing.close(); }
   // what the picked fleets would do there: the ring's first disc, and a second tap on the circle
-  const FIGHT = ['attack', txt('Attack')], MAIN = { point: ['send', txt('Move')], home: ['home', txt('Home')], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', txt('Join')], deposit: ['mine', txt('Mine')], portal: ['st-portal', txt('Go through')], bonus: ['send', txt('Fetch')] };
+  const FIGHT = ['attack', txt('Attack')], MAIN = { point: ['send', txt('Move')], home: ['home', txt('Home')], fleet: FIGHT, monster: FIGHT, pirate: FIGHT, battle: ['attack', txt('Join')], deposit: ['mine', txt('Mine')], portal: ['st-portal', txt('Go through')], bonus: ['send', txt('Fetch')], rally: ['fl-rally', txt('Join the rally')] };
   const mainOf = (t) => (t.kind === 'ms' ? (ui.g.hostile(t.id, ui.ME) ? FIGHT : ['send', txt('Fly there')]) : MAIN[t.kind] ?? MAIN.point);
   function aimShow() {
     const p = ui.g.P(ui.ME), wait = ui.g.eco ? 0 : Math.ceil(p.tpReady - ui.g.T), [icon, word] = mainOf(aimAt.t), lead = ui.rally.aims(aimAt.t), some = [...ui.view.selected].some((id) => ui.g.F(id)?.ships > 0), many = !lead && !p.together && FORM.kinds.includes(aimAt.t.kind) && [...ui.view.selected].filter((id) => ui.g.F(id)?.ships > 0).length > 1;   // switched on, every order is one already
@@ -116,7 +119,7 @@ export function createAim(ui) {
   const rallyAim = () => { const { t } = aimAt; closeAim(); ui.rally.attack(t); };
   function sendAim(how = null) { const { t, w } = aimAt; closeAim(); sendTo(t, w, how); }
   function sendTo(t, w, how = null) {
-    const r = how ? ui.g.send(ui.ME, [...ui.view.selected], t, how) : ui.g.send(ui.ME, [...ui.view.selected], t);
+    const r = t.kind === 'rally' ? ui.g.join(ui.ME, t.id, [...ui.view.selected]) : how ? ui.g.send(ui.ME, [...ui.view.selected], t, how) : ui.g.send(ui.ME, [...ui.view.selected], t);
     ui.hint(!r.ok ? r.why : r.broke ? txt('Out of the formation: at full speed') : r.formed ? txn(r.sent, '{n} fleet together', '{n} fleets together') : txn(r.sent, '{n} fleet {what}', '{n} fleets {what}', { what: WORD[t.kind] }));
     if (r.ok && (t.kind === 'point' || quickAction())) ui.view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
     ui.updateSide();
@@ -130,7 +133,7 @@ export function createAim(ui) {
       ui.view.aim.fids = [...ui.view.selected]; aimShow(); aimRing.place(p); aimRing.frame(t);
     } else if (tpAt) { tpShow(); const s = tpSpotNow(); if (s) aimRing.place(ui.view.toScreen(s.x, s.y)); }
   }
-  const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
+  const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : k === 'rally' ? 'mood-lilac' : 'dot'];
   function tapMap(sx, sy) {
     const w = ui.view.toWorld(sx, sy);
     const was = ui.placeCard.spot && ui.view.toScreen(ui.placeCard.spot.x, ui.placeCard.spot.y);   // a tap shuts the coordinates' card and does its own job

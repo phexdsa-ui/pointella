@@ -18,7 +18,7 @@ if (!NM || !existsSync(join(NM, 'playwright')) || !OUT) {
   process.exit(2);
 }
 const { chromium } = createRequire(join(NM, 'x.js'))('playwright');
-const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]]
+const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [752, 302], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]]
   .filter(([w, h]) => process.argv.length < 4 || process.argv.slice(3).includes(`${w}x${h}`));
 const inSystem = (L) => { if (L.galView?.isOpen) document.getElementById('cam-galaxy').click(); };
 const everyPlace = (L) => { if (L.galView?.isOpen) document.getElementById('cam-galaxy').click(); for (const id of ['cam-inside', 'cam-built', 'meWing', 'meMerc', 'cam-mail', 'cam-aerie']) Object.defineProperty(document.getElementById(id), 'hidden', { get: () => false, set() {} }), document.getElementById(id).removeAttribute('hidden'); };

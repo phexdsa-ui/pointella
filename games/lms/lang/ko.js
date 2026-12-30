@@ -2275,5 +2275,10 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Your flags": "내가 꽂은 깃발",
 "Rally leaders' flags": "집결 대장의 깃발",
 "Your team's flags": "팀의 깃발",
-"Only you see these": "나만 보여요"
+"Only you see these": "나만 보여요",
+"Flying to the rally": "집결지로 비행 중",
+"At the rally": "집결 완료",
+"flying to the rally": "집결지로 비행 중",
+"Join the rally": "집결 합류",
+"No fleet picked": "선택한 함대 없음"
 } };

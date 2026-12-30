@@ -2275,5 +2275,10 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Your flags": "Cờ của bạn",
 "Rally leaders' flags": "Cờ của chỉ huy",
 "Your team's flags": "Cờ của đội",
-"Only you see these": "Chỉ bạn thấy"
+"Only you see these": "Chỉ bạn thấy",
+"Flying to the rally": "Đang bay tới điểm tập hợp",
+"At the rally": "Ở điểm tập hợp",
+"flying to the rally": "đang bay tới điểm tập hợp",
+"Join the rally": "Tham gia",
+"No fleet picked": "Chưa chọn hạm đội"
 } };

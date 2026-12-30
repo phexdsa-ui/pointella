@@ -223,6 +223,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 /* the orders to your fleets, at their head: a row over them, on a low screen a column left of them (hud.js placeOrders) */
 #orders { position: fixed; --s: 40px; display: flex; gap: 10px; z-index: 1; pointer-events: none !important; }
 #orders.col { flex-direction: column-reverse; gap: 16px; }
+#orders.two { flex-flow: row wrap-reverse; width: calc(2 * var(--s) + 20px); gap: 16px 20px; }
 #orders .pt-disc { width: var(--s); height: var(--s); padding: 0; position: relative; pointer-events: auto; background: rgba(18, 24, 48, .88); }
 #orders canvas.di { width: 25px; height: 25px; } #orders #all canvas.di { width: 30px; height: 30px; }
 #skills .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
