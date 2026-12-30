@@ -17,7 +17,7 @@ import { GEAR } from './gear.js';
 import { spread, pick } from './clear.js';
 import * as THREE from 'three';
 
-export const THROUGH = 0.15, STEP = 1 / 30;
+export const THROUGH = 0.15, STEP = 1 / 30, RUN_UP = 2; // seconds played in before a moment is shown: which way the piece turned out of the body can hang on what came long before (disco: more than 0.6)
 const POINTS = 90, SLICE = 24; // points on a worn piece; ms of work a frame
 const FORE = ['L_Forearm', 'R_Forearm'], ARMS = ['L_Upperarm', 'R_Upperarm', ...FORE];
 const AGAINST = { back: ['Head', ...ARMS], shoulders: ['Head', ...FORE], head: ARMS, beside: ['Head', ...ARMS] };
@@ -34,7 +34,7 @@ export function createCheck({ actor, outfit }) {
   const pointsOf = (id, o) => (pts[id]?.o === o ? pts[id].p : (pts[id] = { o, p: pick(spread(o, new THREE.Matrix4()).all, new THREE.Vector3(), POINTS) }).p);
   const each = (id) => (outfit.partsOf(id)), raw = (id, name) => { let most = 0; each(id).forEach((o, i) => { const d = clear.depth(o, pointsOf(`${id}${i}`, o), [name]); if (d > most) { most = d; spot.copy(clear.where.worn); } }); return most; }, spot = new THREE.Vector3();
   const R = {
-    pose(move, t, { settle = false } = {}) { if (settle) for (let s = Math.max(0, t - 0.6); s < t - 1e-6; s += STEP) set(move, s); set(move, t); },
+    pose(move, t, { settle = false } = {}) { if (settle) for (let s = Math.max(0, t - RUN_UP); s < t - 1e-6; s += STEP) set(move, s); set(move, t); },
     // what already overlaps when nothing moves (a collar, a strap) is how the piece sits, not a fault of a move
     rest() { set('walk', 0); actor.home(); outfit.tick(0); for (const [id] of worn()) for (const n of AGAINST[GEAR[id].slot]) still[id + n] = raw(id, n); },
     depths() {
