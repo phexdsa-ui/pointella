@@ -672,5 +672,6 @@ entry: "All characters" (`tests/test-res-chars.html`, checks in
 the bones the moves use, it stands upright about 10 units tall and faces +z,
 the four views fit it, the face lines sit on its nose, dots tied to the
 skeleton stay home at rest, follow a turned head and hips and come back) and
-"Rigged characters page" (`tests/test-rigged.html`: each character's pill,
-Idle, Look around, Swing and a drag, with touches).
+"Every character" (`tests/test-cast.html`: the Characters page and the talking frame, with touches:
+textured and in dots, Idle, Look around, Swing, Punch, Fall, a drag, the face; `?who=<id>` for one).
+What does not depend on the character is in "Rigged characters page" (`tests/test-rigged.html`).

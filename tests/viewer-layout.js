@@ -1,7 +1,7 @@
 // The layout checks of the viewer pages, for tests/test-viewers.html (the pages to look at) and
 // tests/test-viewers-tools.html (the tools): a page is opened in `frame`, laid out at six sizes, and
 // every control on it is measured. What is checked and why: the top of test-viewers.html.
-import { until, wait } from './test-touch.js';
+import { tap, until, wait } from './test-touch.js';
 
 export function createLayout(frame, check) {
   const W = () => frame.contentWindow, d = () => frame.contentDocument;
@@ -81,5 +81,20 @@ export function createLayout(frame, check) {
     return until(() => W().location.href.includes(url.split('?')[0]) && ready(), ms);
   }
 
-  return { W, SIZES, audit, settle, sizes, boxesApart, wordsApart, tabInView, open, d };
+  // Every view of a tool, at all sizes. It is loaded once, on its first view; the others are opened by their keys, as a person does
+  // (loaded again for each view, the loading took longer than the looking). list: the views, the first one is where Menu leads back to
+  // (home: false: it has no such view); keys: a view's key when it is not #<view>, null: only a link leads there, so it is loaded.
+  async function views(what, url, at, list, { keys = {}, also, home = true, ms, each } = {}) {
+    const is = (tab) => W()[at]?.ready && W()[at].tab === tab, key = (q) => d().querySelector(q);
+    const back = async () => { if (home && !is(list[0])) { await tap(key('#menu')); await until(() => is(list[0]), 20000); } };
+    for (const tab of list) {
+      const q = tab in keys ? keys[tab] : `#${tab}`;
+      if (tab === list[0] || !q) check(`${what} loads on ${tab}`, await open(`${url}${tab}`, () => is(tab), ms));
+      else { await back(); if (key(q)) await tap(key(q)); check(`${what}, its key opens ${tab}`, await until(() => is(tab), 20000), key(q) ? W()[at].tab : `no ${q}`); await wait(400); }
+      await sizes(`${what}, ${tab}`, also); await each?.(tab);
+    }
+    await back(); await wait(400);
+  }
+
+  return { W, SIZES, views, audit, settle, sizes, boxesApart, wordsApart, tabInView, open, d };
 }

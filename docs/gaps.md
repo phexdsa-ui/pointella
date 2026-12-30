@@ -241,7 +241,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
 - `test-dice-dots` (ran into a missing part) failed once in the release run of 2026-12-22 and passed alone.
-- `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
+- `test-talk` ("tap Joy: lit, the face smiles while it talks", since 2026-12-30 in `test-cast`) and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
   fails in about every third run on GitHub (3 of 8 on 2026-12-22), with fewer size steps than usual. Likely the
