@@ -37,6 +37,9 @@ const spot = (o, [x, y]) => { const v = o.gv.seen(); return [v.ox + (x * v.sc - 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const rim = (o) => { const l = o.gv.sectors.rim('island0').map((q) => spot(o, q)).filter(([x, y]) => x > 5 && x < 395 && y > 5 && y < 695), n = 24; return mean(Array.from({ length: n }, (_, i) => light(o, ...l[Math.floor(i * l.length / n)]))); };
 const board = (o) => { const out = [], R = o.gv.seen().k * 1.1, c = spot(o, [0, 0]); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { const x = c[0] - R + (i + 0.5) * R / 6, y = c[1] - R + (j + 0.5) * R / 6; if (x > 15 && x < 385 && y > 15 && y < 685) out.push(light(o, x, y, 14)); } return out; };
+// the suns, planets and the sky are only on the GPU and come once they are made (test-lms-galaxy-looks.html looks at them): all there, or as it is without them
+const there = (o) => until(() => { draw(o); return o.gv.gpu?.worldArt.ready() && o.gv.gpu.sky.shown === 1; }, 60000);
+async function plain(o, fn) { const g = o.gv.gpu, ready = g.worldArt.ready, style = o.gv.style; g.worldArt.ready = () => false; g.sky.set(null); const got = fn(); g.worldArt.ready = ready; o.gv.setStyle(style); await there(o); return got; }
 // what a frame puts on the 2D canvas
 const shapes = (o) => { const c = o.cv.getContext('2d'), n = { fill: 0, stroke: 0, fillText: 0, drawImage: 0 }; for (const k in n) c[k] = (...a) => { n[k]++; return Object.getPrototypeOf(c)[k].apply(c, a); }; draw(o); for (const k in n) delete c[k]; return n; };
 try {
@@ -44,17 +47,17 @@ try {
   const o = await open(''); check('the map is on the GPU', !!o.gv.gpu && o.gv.gpu.count > 500 && o.w.document.querySelectorAll('.gal-gl').length === 1, `${o.gv.gpu?.count} dots`);
   { const n = shapes(o); check('the whole galaxy: no shape in 2D, only texts', n.fill === 0 && n.stroke === 0 && n.drawImage === 0 && n.fillText > 10, JSON.stringify(n)); }
   section('the picture');
-  const far = rim(o), night = light(o, 8, 640), whole = board(o); check('a region\'s border shines, beside the map it is night', far > 150 && night < 60, `${far.toFixed(0)} against ${night.toFixed(0)}`);
+  await there(o); const far = rim(o), night = light(o, 8, 640), whole = await plain(o, () => board(o)); check('a region\'s border shines, beside the map it is night', far > 150 && night < 60, `${far.toFixed(0)} against ${night.toFixed(0)}`);
   o.gv.setLayer('stars'); await wait(60); check('the stars alone: no borders', rim(o) < far * 0.6, `${rim(o).toFixed(0)}`); { const n = shapes(o); check('…and no shape in 2D', n.fill === 0 && n.stroke === 0, JSON.stringify(n)); } o.gv.setLayer('grid'); await wait(60);
   { const at = spot(o, o.gv.sectors.frame('island0') && [o.gv.sectors.frame('island0').x, o.gv.sectors.frame('island0').y]), r = o.cv.getBoundingClientRect(); await tap(o.cv, { at: { x: r.left + at[0], y: r.top + at[1] } }); await until(() => o.gv.cam.z > 2.2, 3000); await wait(500); check('a tap on a sector goes in', o.gv.region === 'island0', `${o.gv.region}, zoom ${o.gv.cam.z.toFixed(1)}, picked ${o.gv.picked}, at ${at.map(Math.round)}, ground ${o.gv.sectors.ground(o.gv.seen(), ...at)}, layer ${o.gv.layer}`); }
-  const near = board(o); { const n = shapes(o); check('from near: no shape in 2D either', n.fill === 0 && n.stroke === 0, JSON.stringify(n)); } check('…its ground and borders are there', mean(near) > night * 1.5, `${mean(near).toFixed(0)} against ${night.toFixed(0)}`);
+  const near = board(o), nearPlain = await plain(o, () => board(o)); { const n = shapes(o); check('from near: no shape in 2D either', n.fill === 0 && n.stroke === 0, JSON.stringify(n)); } check('…its ground and borders are there', mean(near) > night * 1.5, `${mean(near).toFixed(0)} against ${night.toFixed(0)}`);
   section('the GPU taken away');
-  { const was = o.gv.gpu, ext = was.gl.getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => o.gv.gpu && o.gv.gpu !== was, 4000); await wait(200); const again = mean(board(o));
+  { const was = o.gv.gpu, ext = was.gl.getExtension('WEBGL_lose_context'); ext.loseContext(); await until(() => o.gv.gpu && o.gv.gpu !== was, 4000); await there(o); const again = mean(board(o));
     check('a new canvas in its place, the old one is gone', o.gv.gpu && o.gv.gpu !== was && !o.gv.gpu.lost && o.w.document.querySelectorAll('.gal-gl').length === 1); check('…with the map on it', again > mean(near) * 0.8, `${again.toFixed(0)} against ${mean(near).toFixed(0)}`); }
   section('without it'); const o2z = o.gv.cam.z;
   const p = await open('&gl=0'); check('?gl=0: all in 2D', !p.gv.gpu && !p.w.document.querySelector('.gal-gl') && shapes(p).fill > 50);
   { const flat = board(p), off = mean(flat.map((v, i) => Math.abs(v - whole[i]))), all = mean(flat); check('the same light in the same places as on the GPU', flat.length === whole.length && off < all * 0.2, `${off.toFixed(1)} apart, ${all.toFixed(1)} bright, ${flat.length} places`);
-p.gv.enter('island0'); await until(() => p.gv.cam.z === o2z, 5000); await wait(600); const b = board(p), d = mean(b.map((v, i) => Math.abs(v - near[i]))); check('…and from near', b.length === near.length && d < mean(b) * 0.2, `${d.toFixed(1)} apart, ${mean(b).toFixed(1)} bright, ${b.length} places`); }
+p.gv.enter('island0'); await until(() => p.gv.cam.z === o2z, 5000); await wait(600); const b = board(p), d = mean(b.map((v, i) => Math.abs(v - nearPlain[i]))); check('…and from near', b.length === nearPlain.length && d < mean(b) * 0.2, `${d.toFixed(1)} apart, ${mean(b).toFixed(1)} bright, ${b.length} places`); }
 } catch (e) { check(`ran to its end: ${e.stack}`, false); }
 frame?.remove(); back?.(); t.done();
 </script>

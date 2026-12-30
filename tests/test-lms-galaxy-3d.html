@@ -15,8 +15,10 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
+import { createChecks, wait, until, tap, drag, fire, safeCapture } from './test-touch.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
+// a tap on the 3D picture, down and up in one go: where a frame takes long, a pause between them is a long press, not a tap
+const touch = (c, { x, y }) => { const w = c.ownerDocument.defaultView; fire(w, c, 'pointerdown', x, y); fire(w, c, 'pointerup', x, y); };
 async function open(before = () => {}) {
   const frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4'; document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.galView, 60000); const w = frame.contentWindow; safeCapture(w); before(w);
@@ -43,9 +45,9 @@ try {
     const b = [...g3.names.children].map((e) => e.getBoundingClientRect()); check('…none over another', !b.some((p, i) => b.some((q, k) => k > i && p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom))); }
 
   section('only to look at');
-  const z0 = g3.spot.span; await tap(g3.canvas, { at: at(gv.home) }); await rest(); const z1 = g3.spot.span;
+  const z0 = g3.spot.span; touch(g3.canvas, at(gv.home)); await rest(); const z1 = g3.spot.span;
   check('a tap on a star from afar goes into its region, and picks nothing', z1 < z0 * 0.6 && gv.picked === -1 && g3.near === -1, `${z0.toFixed(2)} to ${z1.toFixed(2)}, ${gv.picked}`);
-  await tap(g3.canvas, { at: at(gv.home) }); await rest(); const z2 = g3.spot.span;
+  touch(g3.canvas, at(gv.home)); await rest(); const z2 = g3.spot.span;
   check('the next goes to the system, close by it', z2 < z1 * 0.4 && g3.near === gv.home, `${z1.toFixed(2)} to ${z2.toFixed(2)}, ${g3.near}`);
   check('…still nothing picked: no card, no Route, no Jump', gv.picked === -1 && gv.board.hidden && ['gk-route', 'gk-visit'].every((k) => $(k).disabled || $(k).classList.contains('off') || $(k).getAttribute('aria-disabled') === 'true'), $('gk-route').className);
   { const on = g3.names.querySelector('.on')?.textContent ?? ''; check('…its name over it', on.startsWith('You · '), on); }
