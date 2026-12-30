@@ -10,7 +10,7 @@ Code: `games/lms/galaxy.js` (the layout, no DOM; the server builds it too),
 icon in `icons.js`; online (step 2): `games/lms/travel.js` (jump, carry,
 system records), `server/lms/galaxy.js` (what the galaxy remembers), hooks in
 `server/lms/match.js` and `games/lms/net.js`. Tests:
-`tests/test-lms-galaxy.html`, `tests/test-lms-galaxy-online.html`,
+`tests/test-lms-galaxy.html`, `tests/test-lms-galaxy-3d.html`, `tests/test-lms-galaxy-online.html`,
 `server/test/galaxy.test.js`.
 
 Each rule is marked **Phex** or **choice** (filled in while building; Phex
@@ -199,6 +199,24 @@ steps 3 and 4 still hold:
   only + × / and `sqrt` (and the + × `sin`/`cos` of `system.js`), so the
   server's Node and a phone build the same galaxy. It takes about 30 ms.
 
+## In 3D
+
+Phex, 2026-12-30, on [your system in 3D](system-3d.md): "i think the same should be done with the map. but maybe just add it to the existing view toggle
+button". So **3D** is the fourth step of the **Grid** key ([picture](../mocks/galaxy/galaxy-3d.jpg)). As there, "the map stays 2D from usability. 3D is for viewing it".
+
+- **The picture** is the [Galaxy designer's](../galaxy-designer.md) own, in its Neon look with the things in the void (`games/galaxy-designer/scene.js`,
+  `deep.js`): from afar stars and lanes, close by every system with its star and planets. `games/lms/galaxy-3d.js` puts it on the map, loaded with
+  three.js the first time someone looks. A ring of dots shows where you are, mint ones where people are. Your island is at the bottom, as on the flat map.
+- **It only looks**: a tap goes closer, first into the region, then to a system; nothing is picked, no card opens, Route and Jump rest. One finger moves,
+  two turn, tilt and zoom. Galaxy shows all of it, Home flies to your home.
+- **What your team has not found** is a small grey light there, "Unknown system" from near, without planets, marks or a name; a lane between two of
+  them is not drawn, and another team's own hall is not there at all.
+- **It opens like a fight's View** ([battles.md](battles.md), "The freeze on View"): the flat map's pictures go first, its own shows after the third frame,
+  and the app is told each step. A phone that cannot is back on the flat map with a line that says so.
+- **Choices**: it starts over the spot the flat map showed and leans back; leaving it, the flat map looks at the same place; the galaxy map opens flat
+  again next time; a system picked from elsewhere (the search, a mail) shows flat, with its card.
+- Tests: `tests/test-lms-galaxy-3d.html`. Not tried on a phone yet.
+
 ## The tactical map
 
 Phex, 2026-12-28, on the Galaxy designer's [tactical map](../galaxy-designer.md): "and in game this is the default galaxy map but the grid also can be
@@ -206,7 +224,8 @@ switched off". So the galaxy map is that map: each of the 13 regions a sector wi
 team's to the other's), its letter, how many systems it has, a dot for each special place your team has found, and a fine border round every system.
 
 - **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
-  ("Sectors"), the stars alone as the map was before ("Stars"), and round again. The device keeps it (`lms.galgrid`). Three steps and not two is a **choice**.
+  ("Sectors"), the stars alone as the map was before ("Stars"), then the galaxy in 3D ("3D", below), and round again. The device keeps the flat ones
+  (`lms.galgrid`). A step for the sectors alone is a **choice**.
 - **Every tap goes one step closer** (Phex, 2026-12-29: "it does select planets instead of zooming in the zone", then "touches should zoom in and not
   select"): from afar into the region, in there into its sector, then to the system, and only there its card opens (**choice**: the card with the last step,
   or there would be no way to Route and Jump). Near enough already, by pinch or wheel, the steps before are left out.

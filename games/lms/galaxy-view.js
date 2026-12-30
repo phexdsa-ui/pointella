@@ -4,7 +4,7 @@
 // colour. Drag to look round, pinch or wheel to zoom, tap a system: its name and what it is show beside
 // it on the map, no card. The HUD's buttons (ui.js) call home(), whole(), showRoute() and the visit.
 //
-//   const gv = createGalaxyView(host, gal, { team, before, onPick, onShare, gl })   gl: on the GPU where it is there (all but the texts);
+//   const gv = createGalaxyView(host, gal, { team, before, onPick, onShare, onLayer, onFail, gl })   onLayer(l): what is drawn changed; onFail(): no 3D here; gl: on the GPU where it is there (all but the texts);
 //                                                        onShare(id): a system's number tapped on the board
 //   gv.open(id?)  gv.close()  gv.pick(id)  gv.goHome()  gv.whole()  gv.showRoute()  gv.at(id) -> [x, y]  gv.isOpen  gv.cam
 //   online (step 2): gv.setTeam(t) your arm's home, gv.setHere(id) the system you are in ("You" is there, the
@@ -13,6 +13,8 @@
 //   gv.setWar(w)      step 4b: { war, prizes } (net.war): prizes in their holder's colour, the war score on the board
 //   gv.setHalls(list) the Wing halls on your island (docs/lms/wings.md step 3): [[sys, tag, name], ...]; a place shows its tag
 //   gv.setLayer(l)    'grid' (as it starts), 'sectors' or 'stars' (LAYERS): the tactical map (galaxy-tactical.js) with the systems' borders, without, not at all
+//                     '3d': the galaxy in 3D, only to look at (galaxy-3d.js, loaded then); a system picked from outside, or closing, goes back to the flat map
+//   gv.deep           that 3D picture, for tests
 //   gv.region         the region seen from near, cut into its own sectors; gv.enter('island0') goes in
 //   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
 
@@ -35,7 +37,7 @@ import { createSectorBoard, zoomFor } from './galaxy-tactical.js';
 import { glDots, parseColour } from './gl-dots.js';
 import { t as txt, tn as txn, lower, translate } from '../../ui/text.js';
 
-export const LAYERS = ['grid', 'sectors', 'stars'];   // the tactical map with every system's border, with its sectors only, the galaxy's stars alone
+export const LAYERS = ['grid', 'sectors', 'stars', '3d'];   // the tactical map with every system's border, with its sectors only, the galaxy's stars alone, all of it in 3D
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -44,7 +46,7 @@ const MAX_Z = 20;   // close enough to see a system's planets and moons
 const WALL_COLOUR = { veil: C['mood-sky'], warden: C['mood-amber'], rift: C['mood-lilac'] };
 const ZONE_NAME = Object.fromEntries(ZONES.map((z) => [z.id, z.name]));
 
-export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick, onShare = () => {}, gl: onGpu = false } = {}) {
+export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick, onShare = () => {}, onLayer = () => {}, onFail = () => {}, gl: onGpu = false } = {}) {
   let team = team0;
   const el = document.createElement('div'); el.id = 'galaxy'; el.hidden = true;
   el.innerHTML = '<canvas></canvas>';
@@ -410,7 +412,25 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     flush(); cx = pen;
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
-  function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
+  function draw(now) { if (tact === '3d') show3d(now); else render(now); if (isOpen) raf = requestAnimationFrame(draw); }
+  // in 3D (Phex: "just add it to the existing view toggle button"). It opens as a fight's View does (docs/lms/battles.md, "The freeze on View")
+  let g3 = null, making = null, up3 = false, flat = LAYERS[0]; const wait3 = document.createElement('p'); wait3.className = 'fp-wait'; wait3.setAttribute('role', 'status');
+  const doing = (what) => { try { window.Android?.doing?.(what); } catch { /* an older app */ } }, least = () => Math.min(W, H);
+  async function open3d() {
+    pick(-1); inPart = ''; glide = null; board.hidden = true; up3 = false; el.append(wait3); el.classList.add('deep', 'coming'); wait3.textContent = txt('Flying in…'); doing('3D galaxy: loading');
+    try {
+      making ??= import('./galaxy-3d.js').then((m) => m.createGalaxy3d({ host: el, before: wait3, gal, zone: sectors.zone, frame: sectors.frame, nameOf: (s) => (isKnown(s.id) ? nameOf(s) : '') }));
+      g3 = await making; if (tact !== '3d' || !isOpen || up3) return; doing('3D galaxy: setting up');
+      g3.show(() => ({ team, here, home, known, people }), { x: cam.x * sc + cam.y * ss, y: cam.y * sc - cam.x * ss, span: least() / scale() }); up3 = true; wait3.textContent = '';
+    } catch (e) { console.warn('galaxy in 3D:', e?.message ?? e); making = null; if (tact === '3d') { setLayer(flat); onFail(); } }
+  }
+  function show3d(now) { if (!up3) return; if (g3.frames < 3) doing(`3D galaxy: frame ${g3.frames + 1}`); g3.draw(now ?? performance.now()); if (g3.frames === 3) { doing('3D galaxy: running'); el.classList.remove('coming'); } }
+  function shut3d() { if (up3) { const p = g3.spot; [cam.x, cam.y] = V(p.x, p.y); cam.z = Math.max(0.8, Math.min(MAX_Z, least() / (p.span * room.k))); clampCam(); } up3 = false; el.classList.remove('deep', 'coming'); wait3.textContent = ''; doing('the map'); }
+  function setLayer(l) {
+    const was = tact; tact = LAYERS.includes(l) ? l : LAYERS[0]; if (tact !== '3d') flat = tact;
+    if (tact === '3d' && !isOpen) tact = flat; else if (tact === '3d' && was !== '3d') open3d(); else if (was === '3d' && tact !== '3d') { shut3d(); lookedAt = 0; }
+    onLayer(tact);
+  }
   // what a system is, for the line under its name on the map
   // a gate system: which wall, and how it opens (walls.js)
   const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? txt('{name} gate · open for your team', { name: WALLS[w].name }) : txt('{name} gate · {more}', { name: WALLS[w].name, more: w === 'veil' ? txt('build a veil anchor here') : w === 'warden' ? txt('beat its Warden') : txt('repair its ancient gate') }); };
@@ -469,7 +489,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // into a region: it fills the screen between the HUD's buttons, cut into its own sectors
   function enter(id) { if (picked >= 0) pick(-1); const f = sectors.frame(id); glideTo(f, zoomFor(f.r)); }
   function glideTo(p, z) { const [x, y] = V(p.x, p.y); glide = { t: performance.now(), x: cam.x, y: cam.y, z: cam.z, to: { x, y, z } }; }
-  addEventListener('resize', () => { if (isOpen) { size(); lookedAt = 0; render(); } });
+  addEventListener('resize', () => { if (isOpen) { size(); lookedAt = 0; if (tact !== '3d') render(); } });
   const api = {
     version(t) { ver = t; },
     get ver() { return ver; },
@@ -479,16 +499,16 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     nameFor: (id) => (isKnown(id) ? nameOf(gal.systems[id]) : ''),   // '' while your team has not found it: its number says enough
     planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
-    goHome() { const s = gal.systems[home], [x, y] = V(s.x, s.y); fly(x, y, Math.max(cam.z, 6)); pick(home); },
-    whole() { inPart = ''; fly(0, 0, 1); },
-    look(id, z = cam.z) { const s = gal.systems[id], [x, y] = V(s.x, s.y); fly(x, y, z); },   // the camera on a system (the map is turned)
+    goHome() { if (up3) { g3.go(home); return; } const s = gal.systems[home], [x, y] = V(s.x, s.y); fly(x, y, Math.max(cam.z, 6)); pick(home); },
+    whole() { if (up3) { g3.whole(); return; } inPart = ''; fly(0, 0, 1); },
+    look(id, z = cam.z) { if (tact === '3d') setLayer(flat); const s = gal.systems[id], [x, y] = V(s.x, s.y); fly(x, y, z); },   // the camera on a system (the map is turned)
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },
     // a line in amber at the top (the connection, ui.js), from a function called every frame; null: none
     status(fn) { status = fn; },
     get statusText() { return status?.() ?? null; },
     setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; turn(); },
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
-    setLayer(l) { tact = LAYERS.includes(l) ? l : LAYERS[0]; }, get layer() { return tact; }, get region() { return tact === 'stars' ? null : sectors.region; }, enter, get room() { return { ...room, goal, notes }; }, get sectors() { return sectors; }, seen,
+    setLayer, get layer() { return tact; }, get flat() { return flat; }, get deep() { return up3 ? g3 : null; }, get region() { return tact === 'stars' || tact === '3d' ? null : sectors.region; }, enter(id) { if (tact === '3d') setLayer(flat); enter(id); }, get room() { return { ...room, goal, notes }; }, get sectors() { return sectors; }, seen,
     setKnown(set) { known = set ?? null; },
     setOpened(set) { opened = set ?? null; },
     setWar(w) { war = w ?? null; warKey++; },
@@ -499,10 +519,10 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     isKnown,
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },
     get here() { return here; }, get people() { return people; },
-    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick(i) { pick(i); if (i >= 0 && (tooFar(i) || !inView(i))) { const s = gal.systems[i], [x, y] = V(s.x, s.y); fly(x, y, tooFar(i) ? CLOSE : cam.z); } },   // from outside: the map goes there
-    get atHome() { if (picked !== home || (tact !== 'stars' && cam.z < AFAR)) return false; const [x, y] = at(home); return x > 0 && x < W && y > 0 && y < H; },   // your home is what you look at
+    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick(i) { if (tact === '3d' && i >= 0) setLayer(flat); pick(i); if (i >= 0 && (tooFar(i) || !inView(i))) { const s = gal.systems[i], [x, y] = V(s.x, s.y); fly(x, y, tooFar(i) ? CLOSE : cam.z); } },   // from outside: the map goes there
+    get atHome() { if (tact === '3d' || picked !== home || (tact !== 'stars' && cam.z < AFAR)) return false; const [x, y] = at(home); return x > 0 && x < W && y > 0 && y < H; },   // your home is what you look at
     open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); placeRoom(performance.now(), true); pick(id >= 0 && !tooFar(id) && inView(id) ? id : -1); draw(); },   // picked at once only when you look at it from near
-    close() { el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },
+    close() { if (tact === '3d') setLayer(flat); el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },
   };
   return api;
 }

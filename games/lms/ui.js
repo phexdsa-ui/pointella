@@ -1292,7 +1292,8 @@ function makeGalaxy() {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
-  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
+  let gridWord = () => {};
+  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onLayer: (l) => gridWord(l), onFail: () => hint(txt('The 3D view did not load. Try again'), 3200), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = txt('The galaxy: 440 systems, four islands');
   $('compass').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, txt('Galaxy'));
   const GK = [['gk-home', 'home', txt('Your home system'), txt('Home')], ['gk-whole', 'whole', txt('The whole galaxy'), txt('Galaxy')],
@@ -1314,9 +1315,10 @@ function makeGalaxy() {
   $('gk-home').addEventListener('click', () => { if (!homeIn) { galView.goHome(); galHomeFn(); } else if (performance.now() - insideAt > 350) { closeGal(); goInside(); } });
   $('gk-whole').addEventListener('click', () => galView.whole());
   // the tactical map's layers (Phex: "in game this is the default galaxy map but the grid also can be switched off"): each tap one less, then all again
-  const GRID = { grid: [txt('Grid'), txt('The map: sectors and every system\'s border. Tap: sectors only')], sectors: [txt('Sectors'), txt('The map: sectors only. Tap: the stars alone')], stars: [txt('Stars'), txt('The map: the stars alone. Tap: sectors and every system\'s border')] };
-  const gridTo = (l) => { galView.setLayer(l); const k = $('gk-grid'), [word, title] = GRID[galView.layer]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', galView.layer !== 'stars'); };
-  gridTo(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { gridTo(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.layer); });
+  const GRID = { grid: [txt('Grid'), txt('The map: sectors and every system\'s border. Tap: sectors only')], sectors: [txt('Sectors'), txt('The map: sectors only. Tap: the stars alone')], stars: [txt('Stars'), txt('The map: the stars alone. Tap: the galaxy in 3D')], '3d': ['3D', txt('The galaxy in 3D, to look at. Tap: sectors and every system\'s border')] };
+  // 3D is the fourth step (Phex: "just add it to the existing view toggle button"); it is not kept: the map opens flat again, for playing (choice)
+  gridWord = (l) => { const k = $('gk-grid'), [word, title] = GRID[l]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', l !== 'stars'); };
+  galView.setLayer(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { galView.setLayer(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.flat); });
   $('gk-route').addEventListener('click', () => galView.showRoute());
   $('gk-visit').addEventListener('click', () => galVisit(galaxy.systems[galView.picked]));
   galVisit = (s) => { if (!s) return;
