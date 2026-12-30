@@ -27,6 +27,8 @@
 // ever go in as text.
 
 import { insets } from './hud.js';
+import { longTag } from './wings.js';
+import { guardName } from './guard.js';
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { iconText } from './words.js';
@@ -40,7 +42,7 @@ const YOU = txt('You');
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
+const PLACED = new Set(['guardHelp', 'mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
 
 const STRIP = 300;      // px: a page this short on its side has the keyboard up
 const KEEP = 80;        // lines a tab keeps
@@ -57,6 +59,7 @@ export function eventLine(g, me, e) {
   switch (e.type) {
     case 'begin': return [txt('The match begins')];
     case 'msDown': return [mine ? txt('Your mothership is destroyed by {name}', { name: g.P(e.by).name }) : txt('{who} destroyed {name}\'s mothership', { who: who(e.by), name: g.P(e.pid).name }), e.team];
+    case 'guardHelp': return e.team === g.P(me).team ? [e.pid === me ? txt('{name} comes to help your miners', { name: guardName(e) }) : txt('{name} comes to help {who}\'s miners', { name: guardName(e), who: g.P(e.pid).name }), e.team] : null;
     case 'monsterFight': return e.guard && mine ? [txt('The {name} guards its planet: your {fleet} has to fight it', { name: MONSTERS[g.M(e.mid).kind].name, fleet: fleet(e.fid) }), g.P(me).team] : null;
     case 'beaten': return mine ? [e.ships ? txt('Your {fleet} is beaten: home with {ships} ships', { fleet: fleet(e.fid), ships: e.ships }) : txt('Your {fleet} is destroyed. New ships join it at your mothership', { fleet: fleet(e.fid) }), e.team] : null;
     case 'shieldDown': return mine ? [e.why === 'time' ? txt('Your shield has run out') : e.why === 'broken' ? txt('Your shield was broken') : txt('Your shield is down: you attacked'), e.team] : null;
@@ -266,7 +269,8 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     // and its Match tab holds nothing else (Phex: "no events there. just human chat"); else your team's tab
     message({ pid, name, text, to, tag, team, me: mine, tester = false, who = null }) {
       const where = to === 'match' ? 'match' : to === 'wing' ? 'wing' : 'team', you = to === 'wing' ? !!mine : pid === me;
-      line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? YOU : tag ? `[${tag}] ${name}` : name, null, !!tester, you ? null : who);
+      const side = team ?? g.P(pid)?.team ?? g.P(me).team;
+      line(where, text, side, you ? YOU : tag ? `[${longTag(side, tag)}] ${name}` : name, null, !!tester, you ? null : who);
       if (you || (!box.hidden && tab === where)) return;
       bar.classList.add('new'); count[where]++; counts();
     },

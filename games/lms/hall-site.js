@@ -10,6 +10,7 @@
 import { hallModel, stale } from './hall-art.js';
 import { drawHall } from './hall-models.js';
 import { unpackRecipe, hallSpot, nearHall } from './hall.js';
+import { longTag } from './wings.js';
 import { TEAMS } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { hex as rgbOf } from '../../src/core/paint2d.js';
@@ -37,5 +38,5 @@ export function drawHallSite(ctx, g, site, { S, z, t }) {
   } else { ctx.fillStyle = BRAND.color['mood-amber']; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(sx, sy, Math.max(2, r * 0.4), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
   // its tag under it, in the face's blue (a label of the UI over the art)
   ctx.save(); ctx.font = `400 ${Math.round(Math.max(11, Math.min(16, r * 0.12)))}px ${BRAND.font.display}`; ctx.textAlign = 'center';
-  ctx.fillStyle = BRAND.color['dot-soft']; ctx.globalAlpha = 0.9; ctx.fillText(`[${site.hall.tag}]`, sx, sy + Math.max(r * 1.15, 14) + 12); ctx.restore();
+  ctx.fillStyle = BRAND.color['dot-soft']; ctx.globalAlpha = 0.9; ctx.fillText(`[${longTag(site.hall.team, site.hall.tag)}]`, sx, sy + Math.max(r * 1.15, 14) + 12); ctx.restore();
 }

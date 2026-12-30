@@ -9,7 +9,7 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/lang/*.js", "games/lms/lang/*.css", "games/lms/factions/*.webp", "games/playfield.js", "test-errors.js",
+        include("games/lms.html", "games/lms/*.js", "games/lms/*.css", "games/lms/lang/*.js", "games/lms/lang/*.css", "games/lms/factions/*.webp", "games/galaxy-designer/scene.js", "games/galaxy-designer/deep.js", "games/playfield.js", "test-errors.js",
                 "ui/brand.js", "ui/icons.js", "ui/text.js", "ui/window.js", "ui/fullscreen.js", "ui/ring.js", "ui/desk.js", "ui/fps.js", "version.js", "ui/brand.css", "media/fonts/*.ttf", "media/fonts/*.woff2",
                 "src/promo/clock.js") // the promo player's clock (docs/promo.md): does nothing without ?clock
         // the update bubble, shared with the dice apps and Pointella's floater
@@ -56,7 +56,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/cast/models/*/coat/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
-                "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/twist.js", "src/chars/swing.js", "src/chars/backstop.js", "src/chars/arm-room.js", "src/chars/worn.js", "src/chars/talk.js", "src/chars/voices/moods.js",
+                "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/twist.js", "src/chars/swing.js", "src/chars/backstop.js", "src/chars/bars.js", "src/chars/arm-room.js", "src/chars/worn.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
                 "src/core/rng.js", "src/core/paint2d.js", "src/ships/load-ship.js", "src/ships/light-mesh.js", "src/ships/ships.js", "src/ships/game/*", "src/builds/hall/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
                 "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",

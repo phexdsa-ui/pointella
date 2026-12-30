@@ -150,6 +150,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   frame, works, paint, sky), one hall over four tiers, the hall editor on a
   landscape phone, trophies and crests, treasures opened and what falls out
   ([../lms/wings.md](../lms/wings.md)). Not built yet.
+- [aerie-guard.jpg](lms/aerie-guard.jpg): The Aerie Guard's white and gold patrols on the map and in the list of Wings, numbers made up
+  ([../lms/guard.md](../lms/guard.md)). Built.
   [wings-map.jpg](lms/wings-map.jpg): Phex's sketch on the real galaxy:
   the top 3 places by the way in, 12 behind the island, the Aerie and its
   teleporter, your own hall below it.
@@ -217,5 +219,9 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 ## Systems
 
+- [skies.jpg](systems/skies.jpg): the ten kinds of space behind a star system, on the game's map (2026-12-30; Phex: "All 5 and more to be designed")
+- [system-3d.jpg](systems/system-3d.jpg): your star system in 3D from the game, as built (2026-12-30; Phex: "the map stays 2D from usability. 3D is for viewing it")
+- [galaxy-3d.jpg](galaxy/galaxy-3d.jpg): the galaxy map in 3D, all of it, a region and your system, as built (2026-12-30; Phex: "just add it to the existing view toggle button")
+- [neon-realistic.jpg](galaxy/neon-realistic.jpg): the galaxy map in Neon (left) and Realistic, all of it and close by, as built (2026-12-30; Phex: "neon and realistic. make a setup switch")
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
   C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.

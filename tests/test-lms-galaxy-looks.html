@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy map: Neon and Realistic test</title>
+<!--
+  The galaxy map's two looks (Phex: "neon and realistic. make a setup switch"; docs/lms/galaxy.md, "Neon and Realistic"), with touches: the switch
+  in Settings, suns, planets and their ways where the map has them, the sky, the card's picture, what is not found, 3D, no GPU.
+  How it runs on a phone is for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 430px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 700px; border: 0; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, keepStorage, safeCapture } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
+let frame;
+async function open(query = '') {
+  frame?.remove(); frame = document.createElement('iframe'); frame.src = `../games/lms.html?test&galaxy${query}`; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView?.isOpen, 60000); const w = frame.contentWindow, gv = w.__lms.galView; safeCapture(w); w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no'));
+  gv.pick(-1); gv.setLayer('grid'); return { w, d: w.document, $: (id) => w.document.getElementById(id), gv };
+}
+const draw = (o) => o.w.dispatchEvent(new o.w.Event('resize'));   // a frame now: read before it is shown
+// the picture round a spot: [r, g, b, how much it differs from spot to spot]
+function seen(o, [x, y], r) {
+  draw(o); const { gl, canvas } = o.gv.gpu, m = canvas.width / canvas.clientWidth, n = Math.max(2, Math.round(2 * r * m)), px = new Uint8Array(n * n * 4); gl.readPixels(Math.round((x - r) * m), canvas.height - Math.round((y - r) * m) - n, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const s = [0, 0, 0]; let v = 0; for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) { s[k] += px[i + k]; if (i) v += Math.abs(px[i + k] - px[i - 4 + k]); } return [...s.map((q) => q / (n * n)), v / (n * n)];
+}
+// the map has come to rest: a frame doesn't move the system any more
+const rest = async (o, id) => { const w = () => { draw(o); return o.gv.at(id).map((v) => v.toFixed(1)).join(); }; let a, b = w(); do { a = b; await wait(120); b = w(); } while (a !== b); };
+// what one frame asks of the graphics card: draw calls, kB sent
+function cost(o) { const gl = o.gv.gpu.gl, n = { calls: 0, kB: 0 }, up = Object.getPrototypeOf(gl), put = (k, f) => { gl[k] = (...a) => { f(a); return up[k].apply(gl, a); }; }, all = ['drawArrays', 'drawArraysInstanced', 'bufferData', 'bufferSubData'];
+  for (const k of all) put(k, (a) => { if (k.startsWith('draw')) n.calls++; else n.kB += (a.find((v) => v?.byteLength)?.byteLength ?? 0) / 1e3; }); draw(o); for (const k of all) delete gl[k]; return n; }
+const sum = (c) => c[0] + c[1] + c[2];
+const settings = async (o) => { await tap(o.$('cam-me')); await until(() => !o.$('meWin').hidden, 3000); await tap(o.d.querySelector('#meWin .pt-tab[data-me="settings"]')); await wait(80); };
+const key = (o, look) => o.d.querySelector(`#meGalaxy [data-look="${look}"]`), on = (o) => [...o.d.querySelectorAll('#meGalaxy [data-look]')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.look).join();
+try {
+  localStorage.removeItem('lms.gallook');
+  const o = await open('&keep'), { gv, $ } = o, S = gv.sectors, gal = o.w.__lms.galaxy ?? null, home = gv.home;
+  await until(() => gv.gpu?.worldArt?.ready(), 60000);
+
+  section('Neon from the start');
+  check('the map starts in Neon', gv.style === 'neon' && gv.gpu.worldArt.neon === 1);
+  gv.pick(home); await rest(o, home);
+  check('close by there are real suns and planets, and ways round them', gv.gpu.worlds > 8 && gv.gpu.ways > 8, `${gv.gpu.worlds} worlds, ${gv.gpu.ways} ways`);
+  const at = gv.at(home), neon = seen(o, at, 5); check('the sun shines where the system is', sum(neon) > 200, neon.map((v) => v.toFixed(0)).join());
+  check('no graphics error', gv.gpu.gl.getError() === 0);
+  { const pre = gv.board.querySelector('.gb-pre'), lit = () => { const q = pre.getContext('2d').getImageData(pre.width * 0.35, pre.height * 0.3, pre.width * 0.3, pre.height * 0.4).data; let s = 0; for (let i = 0; i < q.length; i += 4) s += q[i] + q[i + 1] + q[i + 2]; return s / (q.length / 4); };
+    await until(() => lit() > 45, 15000); check('the card shows the system in the same look', !gv.board.hidden && lit() > 45, lit().toFixed(0));
+    const q = pre.getContext('2d').getImageData(0, 0, pre.width, pre.height), row = (y) => { let s = 0; for (let x = 0; x < pre.width; x++) { const i = (y * pre.width + x) * 4; s += q.data[i] + q.data[i + 1] + q.data[i + 2]; } return s; };
+    let best = 0; for (let y = 0; y < pre.height; y++) if (row(y) > row(best)) best = y; check('…in its middle, not cut off', Math.abs(best / pre.height - 0.5) < 0.2, `${best} of ${pre.height}`); }
+
+  section('the switch in Settings');
+  await settings(o); check('two keys, Neon is on', on(o) === 'neon' && key(o, 'neon').getBoundingClientRect().height >= 40 && key(o, 'real').getBoundingClientRect().height >= 40, on(o));
+  { const a = key(o, 'neon').getBoundingClientRect(), b = key(o, 'real').getBoundingClientRect(), c = $('meGalaxy').getBoundingClientRect(); check('…beside each other, inside their card', (a.right <= b.left || a.bottom <= b.top) && b.right <= c.right && b.bottom <= c.bottom); }
+  { const rgb = (c) => c.match(/[\d.]+/g).map(Number), light = (c) => { const [r, g, b] = rgb(c); return (r * 0.3 + g * 0.6 + b * 0.1); }, look = (k) => { const c = o.w.getComputedStyle(key(o, k)); return [light(c.color), light(c.backgroundColor), c.backgroundColor]; }, [a, b] = [look('neon'), look('real')];
+    check('their words can be read, and the one that is on stands out', a[0] - a[1] > 80 && b[0] - b[1] > 80 && a[2] !== b[2], JSON.stringify([a, b])); }
+  await tap(key(o, 'real')); check('a tap: Realistic, at once, the window stays', on(o) === 'real' && gv.style === 'real' && gv.gpu.worldArt.neon === 0 && !$('meWin').hidden); await tap($('meClose')); await wait(100);
+  await rest(o, home); { const real = seen(o, gv.at(home), 5), far = [0, 1, 2].reduce((s, k) => s + Math.abs(real[k] - neon[k]), 0); check('the same sun looks different, and shines', sum(real) > 200 && far > 15, `${real.map((v) => v.toFixed(0))}`); }
+  for (const l of ['neon', 'real']) { gv.setStyle(l); draw(o); const n = cost(o); check(`${l}: a frame stays small`, n.calls > 5 && n.calls < 100 && n.kB < 300, `${n.calls} draw calls, ${n.kB.toFixed(0)} kB`); }
+  check('…nothing else moved: the same system, card and layer', gv.picked === home && !gv.board.hidden && gv.layer === 'grid');
+
+  section('what the map says stays');
+  { const all = [...Array(440).keys()], known = new Set([home]); draw(o); const n = gv.gpu.worlds; gv.setKnown(known); draw(o); const few = gv.gpu.worlds; check('not found yet: no sun and no planet gives it away', few > 0 && few < n / 2 && all.length > 0, `${n}, then ${few}`); gv.setKnown(null); }
+  gv.pick(-1); gv.whole(); await rest(o, home); check('from afar: points of light, hardly a ball', gv.gpu.worlds < 10 && gv.gpu.ways === 0 && gv.gpu.count > 1000, `${gv.gpu.worlds} worlds, ${gv.gpu.count} dots`);
+  gv.setLayer('stars'); draw(o); check('the stars alone too', gv.gpu.count > 1000); gv.setLayer('grid');
+  await until(() => gv.gpu.sky.shown > 0.99, 60000); { const spots = [[30, 600], [380, 560], [200, 640], [385, 200], [30, 220]], lit = spots.map((p) => sum(seen(o, p, 10))); check('a sky behind it, darker than any sector\'s border', Math.max(...lit) > 14 && Math.max(...lit) < 330, lit.map((v) => v.toFixed(0)).join()); }
+
+  section('3D has the same look');
+  gv.setLayer('3d'); await until(() => gv.deep?.frames > 3, 90000); gv.deep.stage.judge = () => {}; const neonOf = () => { let v = null; gv.deep.deep.root.traverse((m) => { v ??= m.material?.uniforms?.uNeon?.value ?? null; }); return v; };
+  check('Realistic in 3D', neonOf() === 0, neonOf()); await settings(o); await tap(key(o, 'neon')); await tap($('meClose')); { const n = gv.deep.frames; await until(() => gv.deep.frames > n + 2, 20000); } check('…and Neon after the switch', neonOf() === 1, neonOf());
+  gv.setLayer('grid');
+
+  section('kept, and a phone without it');
+  await settings(o); await tap(key(o, 'real')); await tap($('meClose')); check('the device keeps it', localStorage.getItem('lms.gallook') === '"real"', localStorage.getItem('lms.gallook'));
+  { const lose = gv.gpu.gl.getExtension('WEBGL_lose_context'), old = gv.gpu; lose.loseContext(); await until(() => gv.gpu && gv.gpu !== old && gv.gpu.worldArt?.ready(), 30000); check('the GPU taken away: the new canvas has the look again', gv.gpu !== old && gv.gpu.worldArt.neon === 0 && gv.style === 'real'); }
+  const p = await open('&keep'); check('the next start is Realistic', p.gv.style === 'real' && on(p) === 'real');
+  const q = await open('&gl=0'); q.gv.pick(q.gv.home); await wait(300); { const cv = q.d.querySelector('#galaxy canvas'), m = cv.width / cv.clientWidth, [x, y] = q.gv.at(q.gv.home), c = cv.getContext('2d').getImageData((x - 4) * m, (y - 4) * m, 8 * m, 8 * m).data; let s = 0; for (let i = 0; i < c.length; i += 4) s += c[i] + c[i + 1] + c[i + 2]; check('without a GPU: the older dots, no error', !q.gv.gpu && s / (c.length / 4) > 150, (s / (c.length / 4)).toFixed(0)); }
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); }
+frame?.remove(); back(); t.done();
+</script>

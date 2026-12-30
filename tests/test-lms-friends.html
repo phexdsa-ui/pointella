@@ -79,13 +79,14 @@ try {
   check('Bob has you too', bob.last('people').friends.length === 1);
 
   section('by name and number');
+  const FLEDGE = /\[\w·FLDG\] /;   // nobody here is in a Wing: the tag of the Fledglings stands before the name (docs/lms/wings.md)
   const cat = phone('Cat', (me.team + 1) % 4); cat.say({ t: 'me' });
   q('.pp-in-name').value = 'Cat'; await tap(q('.pp-ask'));
   check('without the number it says what is missing', /number/.test(q('.pp-say').textContent));
   q('.pp-in-name').value = `cat #${cat.last('me').no}`; await tap(q('.pp-ask'));
   check('asked', await until(() => q('.pp-say').textContent === 'Asked Cat' && q('.pp-in-name').value === '' && row('Cat'), 3000), q('.pp-say').textContent);
   cat.say({ t: 'people', do: 'accept', who: cat.last('people').asks[0].id });
-  check('another team: online, but not where', await until(() => /online/.test(row('Cat')?.textContent) && !/·/.test(row('Cat').textContent), 3000), row('Cat')?.textContent);
+  check('another team: online, but not where', await until(() => /online/.test(row('Cat')?.textContent) && !/·/.test(row('Cat').textContent.replace(FLEDGE, '')), 3000), row('Cat')?.textContent);
   for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
   frame.style.width = ''; frame.style.height = '';
 
@@ -107,9 +108,9 @@ try {
   check('the shut chat has no button in a button', !$('chatBar').querySelector('button'));
   await tap($('chatBar')); await wait(100);
   const name = [...d.querySelectorAll('#chat .lines.team .who')].at(-1);
-  check('the name in the chat is a button', name?.textContent === 'Bob: ');
+  check('the name in the chat is a button', name?.textContent.replace(FLEDGE, '') === 'Bob: ');
   await tap(name);
-  check('it opens Bob', await until(() => vis(q('.pp-one')) && q('.pp-one .pp-name')?.textContent === 'Bob' && keyOf(d, 'Block'), 3000));
+  check('it opens Bob', await until(() => vis(q('.pp-one')) && q('.pp-one .pp-name')?.textContent.replace(FLEDGE, '') === 'Bob' && keyOf(d, 'Block'), 3000), q('.pp-one .pp-name')?.textContent);
   await tap(keyOf(d, 'Block')); await wait(80);
   check('Block asks for a second tap', bob.last('people').friends.length === 1 && /Tap again/.test(q('.pp-say').textContent));
   await tap(keyOf(d, 'Block'));

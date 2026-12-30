@@ -38,6 +38,7 @@ export const MERC = Object.freeze({
   spawnR: 420,          // a crew warps in this far from where it is needed
 });
 export const MISSIONS = Object.freeze(['hunt', 'guard', 'escort', 'raid', 'aid']);
+export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
 export const MISSION_NAMES = Object.freeze({ hunt: txt('Hunt'), guard: txt('Guard'), escort: txt('Escort'), raid: txt('Break the raid'), aid: txt('Aid') });
 export const RANK_IDS = Object.freeze(Object.keys(MERC.ranks));
 // captains' names (the roster of the day draws from them)

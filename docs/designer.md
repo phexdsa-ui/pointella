@@ -35,7 +35,26 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
   and Last Man Standing use it from then on, since `makePiece` puts every piece there. Then make the
   portraits again ([gear.md](gear.md)) when a commander's look changed.
 
+## Buffers
+
+**Phex** (2026-12-30): "is there a view in the character designer where those buffers can be seen and edited?" The buffers are round
+bars along the bones that push a cape or a coat aside ([characters.md](characters.md#what-swings)). **Check**, then **Buffers**; the key is there for who has such
+clothes (Ivan's cape and skirt, Vesper's coat). The character comes in that look, without gear, and walks; every buffer is drawn over the body.
+
+| Where | What you do |
+| --- | --- |
+| A buffer | Tap it: its ring opens, and it gets a dot at the edge of each end. Drag the buffer to another place, drag a dot for how thick that end is. The move stands still under the finger, the cloth goes on |
+| The ring | **Thickness** (each end) and **Place** on the dial of dots, **Both sides** (lit: the other arm or leg changes with it, as in a mirror), **Turn off**, **Reset** (as the file has it) |
+| Below | Whose buffers (Cape, Skirt, Hair), **Slow**, **Play**, and the next move |
+
+Undo, Save, Open and Copy work as for gear: the changes stand in the character's file under `fits.bars`, only what differs from how it was made, and
+`tools/character-fits.mjs` puts them into `fits.js`. Every page uses them from then on. Choices: both sides together at first; a new buffer
+can't be added, only the ones there can be changed; the studio doesn't have this view yet.
+
 ## How it works
+
+- `src/chars/bars.js`: a buffer's name, its changes and their limits; `worn.bars.set()` (`worn.js`) puts them on at once; when the finger lets go the stop at
+  every point of the cloth (`backstop.js`) is made anew too. The view itself: `games/designer/buffers.js`.
 
 - `src/chars/gear/fit.js`: what a setting is (`move`, `turn`, `size` on top of the place `pieces.js` gives), its limits; `fits-file.js`: the same
   without the 3D library, and the text of `fits.js`; `character-file.js`: a character's own file.
@@ -55,4 +74,4 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 - Jade (drawn in dots, his gear is made anew with every change), and the four raiders, who have no gear.
 - Pieces against each other (a blade through a banner), hands and fingers.
 
-Test: `tests/test-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.
+Test: `tests/test-designer.html`, the buffers `tests/test-buffers.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

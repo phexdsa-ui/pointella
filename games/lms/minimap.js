@@ -196,6 +196,8 @@ export function createMinimap(ui) {
       if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
       else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
     }
+    // the Aerie Guard's patrols: gold (guard.js)
+    for (const q of G.guard?.list ?? []) { ring(X(q.x), Y(q.y), 2.6, 6, BRAND.color['mood-amber'], 0.95, 0.7); dot(X(q.x), Y(q.y), 1.1, MC.ink, 1); }
     // your fleets out on the map
     for (const f of G.fleets) if (f.owner === me && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
     // the team's last ask

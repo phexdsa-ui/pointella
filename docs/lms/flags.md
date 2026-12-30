@@ -49,7 +49,7 @@ Phex: "defense is usually associated with a blue flag". The other colours, all t
 
 Phex (2026-12-30): "flags need to be available in the overview in categories who set them. and i guess there must be a limit".
 
-**In the Overview** ([hud.md](hud.md#the-overview)) they are four groups (**choice**), each row with its time and Go:
+**In the Overview** ([hud.md](hud.md#the-overview)) they are four groups in a battle (**choice**; in Chill [by Wing](#by-wing)), each row with its time and Go:
 
 | Group | What | At its right |
 | --- | --- | --- |
@@ -67,6 +67,22 @@ Phex (2026-12-30): "flags need to be available in the overview in categories who
 
 A flag that ends or is taken down makes room at once. At the limit the ring says so when you pick the kind, before anything is dragged. Of My flags
 the phone keeps 30, and the 31st is refused: before, the oldest went without a word.
+
+## By Wing
+
+Phex (2026-12-30): "flags should also be split upon "wing" (thats "you" and wing member flags) anf team. the team is huge and needs to be
+collapsed inside per wing. also a personal favorite partner wing should be selectable and be pinned at the top". In Chill, so where there are
+Wings, Flags has two tabs of its own instead of the four groups; a battle outside the galaxy keeps the four.
+
+- **Wing**: You (with the count of your five), your Wing's (its tag, each with the name of who set it), and Only you.
+- **Team**: everyone else, one fold for each Wing with a flag here: its crest, tag (with the faction's letter, [wings.md](wings.md)) and name, the kinds of its flags while shut, how many. The one
+  with the most comes first, those without a tag last (**choice**; everyone without a Wing is in the Fledglings, [wings.md](wings.md#the-games-own-two-wings)). All are shut until you tap them; one alone is open (**choice**). A rally
+  leader has the badge behind the name, and a rally stands first in its group (**choice**).
+- **The partner Wing**: the star beside a fold, or in the Wing page's list, pins that Wing: it stands at the top of Team, open, also while it has
+  no flag. One at a time (**choice**); the star again unpins it. It is yours alone, kept on this phone (`games/lms/partner.js`), follows the
+  Wing's new name, and is not shown once that Wing is gone or its name is hidden. The other Wing hears nothing of it (**choice**).
+
+Tests: `tests/test-lms-flags-wings.html`.
 
 ## Many players
 

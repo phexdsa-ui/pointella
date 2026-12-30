@@ -13,6 +13,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
 - Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server has it since the release of 2026-12-29 (PR 648) and says it is on.
   Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
+- Last Man Standing's Aerie Guard ([lms/guard.md](lms/guard.md)) and Fledglings ([lms/wings.md](lms/wings.md#the-games-own-two-wings)): Phex has not said yes to the white and gold
+  look and the choices marked there. Not tried on a phone: the frame rate at home with two more patrols; Chill now loads the Regal ships too (about 2.5 MB, once).
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
 - Last Man Standing's flags ([lms/flags.md](lms/flags.md)): not tried on a phone: taking hold of the see-through flag, hitting a flag's cloth. Bots do not follow them yet. Together: is the wedge readable zoomed out. Rally: never flown with several people online; the leader's badge cannot be earned yet.
 - The freeze on View in the app ([lms/battles.md](lms/battles.md#the-freeze-on-view)): once on Phex's phone (2026-12-30), cause in the web view, what we changed is a guess: does it stay away. The panel after a stop: did its Share key work.
@@ -21,6 +23,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing's own window ([lms/hud.md](lms/hud.md#your-own-window)): not tried on a phone: does the name field stay in sight over the keyboard.
 - Last Man Standing's Compass in every view ([lms/hud.md](lms/hud.md#the-compass)): not tried on a phone: full screen from inside the ship's rooms, the keys over the 3D fight.
 - Last Man Standing's fleet slot, Speed or Retreat beside each fleet ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: easy to hit, no Retreat by mistake.
+- Last Man Standing's partner Wing ([lms/flags.md](lms/flags.md#by-wing)) is kept on the phone: another phone of the same player doesn't know it. War's Team tab doesn't pin it.
 - Last Man Standing's Overview ([lms/hud.md](lms/hud.md#the-overview)): not tried on a phone: is the thin tab easy to hit, does Android's back swipe from the left edge get in its way.
 - Last Man Standing's move ring and the see-through station ([lms/rules.md](lms/rules.md#sending)): not tried on a phone: does the finger hide the station while you drag it.
 - Last Man Standing's buttons, every side its job ([lms/hud.md](lms/hud.md#every-side-has-its-job)): not tried on a phone: is the thin strip easy to hit, are the places
@@ -93,10 +96,12 @@ against the code, and what was closed is noted under [Solved](#solved).
 - `tests/test-lms-battles.html` fails now and then in the 3D fight's follow camera: "for as long as you like, always in the picture" (the followed fleet was outside it in 3 of 40 looks).
   The fight there runs on unseeded chance; 8 of 9 runs passed on a computer (2026-12-26). Not looked into: the camera may really lose a fleet at times.
 - Compressed pictures on the graphics card ([engine.md](engine.md)): Phex saw Bärchen on the phone (2026-12-27: "it looks fine"), but could not zoom in on him yet; how they look close up and how long the packing takes is open (Phone check, "Compressed pictures").
+- The buffers in the Character designer ([designer.md](designer.md#buffers)) are not tried on a phone (dragging a dot at the edge, how fast the cloth runs there); the studio has no view of them; a buffer can't be added.
 - The Character designer ([designer.md](designer.md)) is not tried on a phone: its ring and dial, dragging a piece on the body and off the shelf, the plan, how long Check all takes there. No piece has been set with it yet: the worst
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
 - The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
   the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
+- The space behind a star system ([lms/star-system.md](lms/star-system.md#the-space-behind-it)) is not tried on a phone: how fast the map runs with it (`?fps`, against `?sky=off`), how the first seconds feel while it is painted, how long the System designer's dome takes. For Phex to judge: the ten kinds, how bright they are behind fleets and text. Shaped skies reach players only through `put-sky.mjs`.
 - The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, the map's fingers, how fast the belts' rocks and the planets' new surfaces run there, most of all close to a star. For Phex to judge: the seven belts, the seven comets and asteroids. The game does not read its files:
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
 - The star systems the game makes ([lms/star-system.md](lms/star-system.md)) often have planets that fly through each other or through the main belt: the System designer's check finds something of the kind in 416 of the 508
@@ -185,6 +190,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
+  whether the card's picture runs smoothly. To confirm: that it starts with Neon.
+- The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
+- Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, and how long the first opening takes.
 - Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
   gives the app only a small picture (`DiceActivity`, made for a 192 px frame); a full one needs an app change.
 - Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
@@ -256,20 +265,23 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- The system in 3D ([lms/system-3d.md](lms/system-3d.md)): a Wing hall is only its gold rings there.
 - The studio ([studio.md](studio.md)): no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - A mouth opened very wide shows a torn patch under the chin on Nova, Delinda and Ivan (`src/chars/face-rig.js`: the chin goes down, the piece of throat behind it stays). Seen 2026-12-29 on the
   Characters page, older than the new light. Next: let the throat's top go down with the jaw.
 - Moving clothes, the trial with Vesper (Phex picked "The whole trial with Vesper", 2026-12-29; [characters.md](characters.md#what-swings)): light, smooth moves, coat,
-  ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; since its front comes free above the belt (250 points) she shows through more for a moment in Turn and run and Sprint, less in most others; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model); the Character designer shows characters without
-  their second look; gunslinger, next: a sound for the shot; jog, limp and stagger still have sliding feet.
-- Ivan's second look with skirt and cape ([characters.md](characters.md#what-swings)): runs smoothly on Phex's phone on the Characters page (2026-12-30: "smooth"); not tried on a phone in Brawl, the staged fight and Brawl in the Aerie; fur comes through the cape at the waist in six wild moves; in the kick the skirt's waistband shows through at his back for a tenth of a second, more or less of it each time (a wider gap, a stronger push and a longer waistband in `outside()` of `swing.js` did not cure it);
+  ponytail and the green test are in. Open: not tried on a phone (does the coat hold 60 fps?); her hip comes through in deep crouches, rolls and floor moves; her arms still touch the coat in hip hop, some kicks and falls; since its front comes free above the belt (250 points) she shows through more for a moment in Turn and run and Sprint, less in most others; the collar has a hole at the back of each shoulder; with both arms up the cloth between chest and sleeve stretches into sharp folds (no hole; it needs more cloth under the arm in the model);
+  gunslinger, next: a sound for the shot; jog, limp and stagger still have sliding feet.
+- Ivan's second look with skirt and cape ([characters.md](characters.md#what-swings)): runs smoothly on Phex's phone on the Characters page (2026-12-30: "smooth"); Brawl with him "okay", 50 to 80 frames a second and 40 after a round, which is mended but not seen on the phone yet; not tried there: the staged fight and Brawl in the Aerie; fur comes through the cape at the waist in six wild moves; in the kick the skirt's waistband shows through at his back for a tenth of a second, more or less of it each time (a wider gap, a stronger push and a longer waistband in `outside()` of `swing.js` did not cure it);
   he comes up first on the Characters page and fights in it; the scenes, the game and the promo keep his first look. For Phex to confirm: how loose his cape hangs in a fight.
+- Ivan's cape behind his arms ([characters.md](characters.md#what-swings)): not tried on a phone; how wide it hangs at the shoulders is a choice for Phex to confirm.
+- Ivan's own walk ([characters.md](characters.md#moves-made-from-words)): not tried on a phone; which of the three walks is a choice for Phex to confirm; he runs, turns and stops with everyone's moves, and the fights and scenes keep the shared walk.
 - Still English in every language: the update bubble's error texts, which come from the app's own code, and the pages the game opens in a frame (interior designer, battle
   simulator, Brawl, the opening film). `WebAssets.mime` has no line for `.woff2`; browsers load the fonts all the same.
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`, `tools/names.mjs` (in all four repos),
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
-- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.
+- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. How to play keeps the older dots.
 - The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.

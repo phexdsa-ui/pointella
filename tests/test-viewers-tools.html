@@ -30,6 +30,8 @@ try {
   section('Character designer');
   await views('Character designer', 'games/designer.html?px=0.3&who=punk-man&gear=blade,jet&tab=', '__designer', ['build', 'add', 'plan', 'check', 'menu'], { also: apart });
   for (const ring of ['tools', 'move', 'turn', 'size']) { W().__designer.openRing('jet', ring); await wait(600); await sizes(`Character designer, the ring: ${ring}`, wordsApart); }
+  await views('Character designer, a cape\'s', 'games/designer.html?px=0.3&who=warrior&tab=', '__designer', ['buffers'], { also: apart });
+  for (const ring of [null, 'thick', 'place']) { W().__designer.openBuffer('L_Upperarm>L_Forearm:cape', ring); await wait(600); await sizes(`Character designer, a buffer's ring: ${ring ?? 'tools'}`, wordsApart); }
 
   section('Galaxy designer');
   await views('Galaxy designer', 'games/galaxy-designer.html?px=0.3&tab=', '__galaxy', ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu'], { keys: { story: '#tale', ideas: '#think' }, also: apart });

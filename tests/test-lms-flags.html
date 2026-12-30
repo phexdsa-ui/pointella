@@ -84,7 +84,8 @@ try {
   const tabN = () => Number($('ovTab').querySelector('.cnt').textContent || 0);
   L.flags.close(); await until(() => tabN() === 3, 1500); const before = tabN(); await tap($('ovTab')); await wait(80); await tap($('overview').querySelector('[data-tab=flags]')); await wait(300); let G = groups(); const F = ['Your flags', 'Rally leaders\' flags', 'Your team\'s flags', 'Only you see these'];
   check('four groups: yours, the rally leaders\', the team\'s, and those only you see', F.every((k) => G[k]?.rows.length === 1), Object.entries(G).map(([k, q]) => `${k}: ${q.rows.length}`).join(', '));
-  check('who set it stands before it', G[F[2]].rows[0].textContent.includes(`${mate.name}: Teleport place 1`) && G[F[1]].rows[0].textContent.includes(`${other.name}: Defend`) && /^Teleport place 2/.test(G[F[0]].rows[0].querySelector('.nm').textContent), G[F[2]].rows[0].textContent);
+  check('who set it stands before it', G[F[2]].rows[0].title.includes(`${mate.name}: Teleport place 1`) && G[F[1]].rows[0].title.includes(`${other.name}: Defend`) && /^Teleport place 2/.test(G[F[0]].rows[0].title), G[F[2]].rows[0].textContent);
+  check('in icons: the name, a place\'s number, where your own Defend or place is; no sentences', G[F[2]].rows[0].querySelector('.no').textContent === '1' && G[F[2]].rows[0].textContent.includes(mate.name) && ![...$('overview').querySelectorAll('.body .r')].some((r) => /Teleport|Defend/.test(r.textContent)));
   check('how many of how many', G[F[0]].n === '1 / 5' && G[F[3]].n === '1 / 30' && !G[F[2]].n, `${G[F[0]].n}, ${G[F[3]].n}`);
   check('the tab counts the three that run out, not your own', before === 3, String(before));
   { const a = L.hudAudit(D), b = $('overview').getBoundingClientRect(); check('nothing is wider than the panel', !a.overlap.length && [...$('overview').querySelectorAll('h4, .r, h4 small')].every((e) => e.getBoundingClientRect().right <= b.right), a.overlap.join('; ')); }
@@ -108,7 +109,7 @@ try {
     g.marks.length = 0; g.plant(me, 'tp', X, Y); g.plant(mate.id, 'tp', X + 4, Y); await far(1.2); L.view.cam.x = X; L.view.cam.y = Y; await wait(80); S = L.flags.shown(); await cloth(S[0]); check('two on one spot: the tap takes one of them', S.length === 1 && S[0].many.length === 2 && !!disc('claim')?.offsetParent && L.flags.shown().length === 2); L.flags.close();
     // the Overview
     g.marks.length = 0; other.leader = false; const rest = team.filter((q) => q.id !== me); for (let i = 0; i < 6; i++) g.plant(rest[i % rest.length].id, 'tp', X + i * 900, Y); const six = g.marks.length; await wait(300);
-    const n = tabN(); await tap($('ovTab')); await wait(300); const row = $('overview').querySelector('[data-row="tpteam"]'); check('the team\'s places are one row, the tab still counts each', six > 2 && new RegExp(`${six} teleport places, ${six} free`).test(row?.textContent) && $('overview').querySelectorAll('[data-group="Your team\'s flags"] ~ .r').length >= 1 && n >= six, `${row?.textContent}, ${n}`);
+    const n = tabN(); await tap($('ovTab')); await wait(300); const row = $('overview').querySelector('[data-row="tpteam"]'); check('the team\'s places are one row, the tab still counts each', six > 2 && new RegExp(`${six} teleport places, ${six} free`).test(row?.title) && row.textContent.includes(`0 / ${six}`) && $('overview').querySelectorAll('[data-group="Your team\'s flags"] ~ .r').length >= 1 && n >= six, `${row?.textContent}, ${n}`);
     await tap(row.querySelector('.pt-key')); await wait(80); check('Go shows them all', L.flags.shown().every((q) => q.sx > 0 && q.sx < f.clientWidth), L.flags.shown().map((q) => q.sx | 0).join()); g.marks.length = 0; other.leader = true; }
 
   section('in Chill');

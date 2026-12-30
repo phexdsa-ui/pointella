@@ -43,7 +43,7 @@ import warriorCoat from './models/warrior/coat/face.js';
 
 // what Ivan's clothes and hair can't go through (worn.js BODY is Vesper's): measured on his skeleton, armour and all
 const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.52, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.56, r2: 0.44, for: 'coat' }]),
-  { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.42, r2: 0.4, for: 'cape' }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.42, r2: 0.3, for: 'cape' }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
+  { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.58, r2: 0.48, for: 'cape', way: [0, 0, -1] }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.5, r2: 0.36, for: 'cape', way: [0, 0, -1] }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
   { from: 'Spine02', to: 'NeckTwist01', r: 0.6, r2: 0.36, for: 'hair' }, { from: 'NeckTwist01', to: 'Head', r: 0.34, r2: 0.4, for: 'hair' }];
 
 export const RIGGED = {
@@ -63,7 +63,7 @@ export const RIGGED = {
   viktor: { title: 'Viktor', made: 'Rodin', guest: true, undead: true, texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
   rivet: { title: 'Rivet', made: 'Rodin', guest: true, undead: true, texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
   grimm: { title: 'Grimm', made: 'Rodin', guest: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
-  warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'],
+  warrior: { title: 'Ivan', walk: 'proud', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'],
     looks: { coat: { title: 'Cape', first: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], bars: ivanBars, tune: warriorCoat } } },
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
