@@ -1,0 +1,45 @@
+{
+ "rigged": "delinda-body-rigged.glb",
+ "body": "delinda-body-tex.glb",
+ "out": "out",
+ "tuck": 0.12,
+ "net": {
+  "columns": 20,
+  "rows": 9,
+  "waist": [
+   0.8,
+   1.2
+  ],
+  "hem": -4.3
+ },
+ "layers": [
+  {
+   "name": "skirt",
+   "facing": "z",
+   "file": "gown-j.glb",
+   "at": [
+    0,
+    -1.48,
+    0.05
+   ],
+   "size": [
+    0.35,
+    0.302,
+    0.335
+   ],
+   "faces": 110000,
+   "margin": 0.04,
+   "single": true
+  }
+ ],
+ "armpit": [
+  0.28,
+  0.16
+ ],
+ "even": 8,
+ "bodice": [
+  1.6,
+  3.1,
+  1.4
+ ]
+}
