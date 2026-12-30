@@ -37,7 +37,7 @@ import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
-import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
+import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
 import { clearOf, drawMark, fleetMarkR, shipMarkR } from './fleet-mark.js';
 import { fightsOf, sidesOf } from './fights.js';
@@ -580,7 +580,7 @@ export function createView(canvas, g, opts = {}) {
       const fx = f.battle || f.state === 'monster' ? effectNow(f, g.T) : effectAt(f.type, T + f.idx * 0.7);
       const fight = !!f.battle;
       // 40 small Darts, 10 big Wards (RULES.size): a ship is drawn that much smaller or bigger, as in the 3D fight, and the Darts stand closer
-      const n = Math.min(f.ships, g.capOf(f.type)), big = g.size[f.type] ** -0.6, near2 = Math.min(1, big), ahead = near2 < 1 ? 9 : 0, form = (i) => { const [x, y] = formation(f.type, i, n); return [x * near2 + ahead, y * near2]; };
+      const n = Math.min(f.ships, g.capOf(f.type)), big = g.size[f.type] ** -0.6, near2 = Math.min(1, big), form = (i) => { const [x, y] = formation(f.type, i, n); return [x * near2, y * near2]; };
       const docked = f.state === 'home' && !f.battle;
       if (docked && broken(owner) && !fleetsNow(owner).includes(f)) continue;   // a wreck shows the one fleet that flies
       const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
@@ -625,17 +625,15 @@ export function createView(canvas, g, opts = {}) {
       }
       if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65 * big, col, near3[i + 2], f.type, T, i / 3, 'hull', look3);
       else ctx.fill();
-      // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
+      // the flagship: the fleet's modifier, in the middle of its ships (looks.js, formation)
       if (f.flag && (!docked || P.z > 0.25)) {
         const model = !docked && flagshipOf(col, f.flag, look3) >= 0;
-        // in 3D it is drawn bigger than its fleet's ships, so it shows at normal zoom, and keeps clear of them
+        // in 3D it is drawn bigger than its fleet's ships, so it shows at normal zoom
         const fs = model ? Math.max(ss * 1.5, Math.min(7.5, P.z * 25)) : docked ? Math.min(ss, 3.9) : ss;   // docked: a bright dot
-        let [fl, fy] = FLAG_AT[f.type]; if (f.type === 'dart') fl = -28;   // behind the last row of 40
-        if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -21 : -14) - fs * 1.8 / (sc * 1.4));
-        const bow = model ? bowOf(f, head) : null, fx0 = sx + (fl * cos - fy * sin) * sc * 1.4, fy0 = sy + (fl * sin + fy * cos) * sc * 1.4;
-        drawFlagship(ctx, fx0, fy0, fs, col, bow ? bow.a : head, f.flag, T, { fleet: look3, map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
+        const bow = model ? bowOf(f, head) : null;
+        drawFlagship(ctx, sx, sy, fs, col, bow ? bow.a : head, f.flag, T, { fleet: look3, map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
         const crown = !docked && ss >= 4 ? view.decoOf?.(f.owner)?.flagship?.crown : null;
-        if (crown) drawCrown(ctx, fx0, fy0, fs, bow ? bow.a : head, T, crown);
+        if (crown) drawCrown(ctx, sx, sy, fs, bow ? bow.a : head, T, crown);
       }
       if (docked) continue;   // at home: just the little constellation
       // its modifiers' icons when close enough to read: the flagship's, and a picked-up one

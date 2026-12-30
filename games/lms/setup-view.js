@@ -144,7 +144,7 @@ export function createSetup(ui) {
       const x = c.getContext('2d');
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.fillStyle = '#05070f'; x.fillRect(0, 0, w, h);
-      if (tl.stage) drawStage(x, w, h, t); else drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, 7, ui.myFleet());
+      if (tl.stage) drawStage(x, w, h, t); else drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, undefined, ui.myFleet());
     }
   }
 
