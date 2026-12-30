@@ -151,6 +151,12 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 | Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
 | Settings | full screen, music, the tester code, the menu |
 
+- **Your picture** (Phex: "picture / photo selection need a way to adjust the shown place"): after Photo or Picture the whole picture lies behind
+  the frame, dimmed beside it, your name on its foot as in the game. One finger moves it, two fingers, the wheel or the discs zoom (up to 6 times);
+  it never leaves the frame empty. **Keep it** puts that part in your frame; Cancel, a tab, ✕ or Escape change nothing. Later a tap on your
+  picture in the window (the small sign on its corner) opens it again as you left it. `games/lms/picture-fit.js`. Choices: the picture is kept
+  on this phone at up to 1024 px (`lms.pictureWhole`), the frame's part at 320 px (`lms.picture`); without a picture the tap opens the phone's
+  pictures; your commander's picture can't be moved.
 - The big pages (Hangar, People, Wing) stay full screen pages of their own: a card opens them and the window closes (choice).
 - The game goes on behind it. Enter in the name, the ✕, a tap beside it or Escape closes it and keeps the name typed.
 - Upright only the open tab has its word, the others their icon (as in the mock-up).

@@ -35,6 +35,7 @@ import { createChat } from './chat.js';
 import { createTranslate } from './translate.js';
 import { createHud, hudAudit, insets, discLabel } from './hud.js';
 import { createOwnWindow } from './own-window.js';
+import { createPictureFit, shrink } from './picture-fit.js';
 import { STRUCT } from './build.js';
 import { buildGalaxy, ZONES } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
@@ -1057,6 +1058,7 @@ const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/
 // a tap on your frame opens your own window (own-window.js); Enter in the name or closing it keeps the name typed
 const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value);
 const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
+  inner: () => pictureFit.close(),
   onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
   tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
 const meOpen = () => ownWin.isOpen;
@@ -1082,7 +1084,9 @@ function closeProfile(keep = true) { ownWin.close(keep); }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
 // ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
 // The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
-const PIC_KEY = 'lms.picture';
+// The whole picture stays too, with the place shown, so it can be moved later (picture-fit.js); no room for it: the frame's part alone.
+const PIC_KEY = 'lms.picture', PIC_WHOLE = 'lms.pictureWhole';
+let picShown = null;
 function avDots() {   // no picture yet: your outline in dots, to tap
   const cv = $('avDots'), S = 192; cv.width = cv.height = S; const x = cv.getContext('2d');
   const gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#1b2a5a'); gr.addColorStop(1, '#2a1640'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
@@ -1093,26 +1097,37 @@ function avDots() {   // no picture yet: your outline in dots, to tap
 function showAvatar() {
   let pic = ''; try { pic = (commander.picture && (localStorage.getItem(COMMANDER_PIC) || portraitOf(commander.who))) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
-  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
+  if (picShown !== pic) {   // this runs all the time: only what changed is set
+    picShown = pic; $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
+  }
+  const own = !!pic && !commander.picture, b = $('meFit'), say = own ? txt('Move or zoom your picture') : pic ? txt('Your commander') : txt('A picture from the phone');
+  if (b.title !== say) { b.title = say; b.setAttribute('aria-label', say); b.disabled = !!pic && !own; b.querySelector('.ti').hidden = !own; }
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || txt('Player'));
   if ($('avName').textContent !== n) $('avName').textContent = n;
   hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
 }
-// a picture: cut to a square and made small, so it fits in localStorage
+// a picture or photo: first which part of it shows (Phex: "a way to adjust the shown place"), then a small square of that
+const notOne = () => hint(txt('That file is not a picture'), 2200);
+const pictureFit = createPictureFit({ box: $('meWin'), name: () => $('avName').textContent, keep(square, whole) {
+  try { localStorage.removeItem(PIC_WHOLE); localStorage.setItem(PIC_KEY, square.toDataURL('image/jpeg', 0.84)); commanderOff(); hint(txt('Your picture is in your frame'), 2000); } catch { hint(txt('This phone would not keep the picture'), 2400); }
+  try { localStorage.setItem(PIC_WHOLE, JSON.stringify(whole)); } catch { /* no room: it can be moved within the square */ }
+  showAvatar(); } });
+async function fitPicture(o) { if (!meOpen()) openProfile(); else if (ownWin.tab !== 'you') ownWin.show('you'); if (!(await pictureFit.open(o))) notOne(); }
 function takePicture(file) {
   if (!file) return;
   const url = URL.createObjectURL(file), im = new Image();
-  im.onload = () => { const S = 192, cv = document.createElement('canvas'); cv.width = cv.height = S; const s = Math.min(im.width, im.height);
-    cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, S, S); URL.revokeObjectURL(url);
-    try { localStorage.setItem(PIC_KEY, cv.toDataURL('image/jpeg', 0.82)); commanderOff(); hint(txt('Your picture is in your frame'), 2000); } catch { hint(txt('This phone would not keep the picture'), 2400); }
-    showAvatar(); };
-  im.onerror = () => { URL.revokeObjectURL(url); hint(txt('That file is not a picture'), 2200); };
+  im.onload = () => { const small = shrink(im); URL.revokeObjectURL(url); fitPicture({ url: small }); };
+  im.onerror = () => { URL.revokeObjectURL(url); notOne(); };
   im.src = url;
 }
+$('meFit').addEventListener('click', () => {
+  let pic = '', whole = null; try { pic = localStorage.getItem(PIC_KEY) || ''; whole = JSON.parse(localStorage.getItem(PIC_WHOLE)); } catch { /* private mode, or not ours */ }
+  if (!pic) $('mePick').click(); else fitPicture(/^data:image\//.test(whole?.url) ? whole : { url: pic });
+});
 // in the app a file field with a camera opens only the picker, so the photo goes through Android.takePhoto: the
 // camera app's picture comes back here as a data URL (Phex: the frame's discs did nothing in the app)
 $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) window.Android.takePhoto(); else $('meFileCam').click(); });
-window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint(txt('That file is not a picture'), 2200)); };
+window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(notOne); };
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
@@ -1123,7 +1138,7 @@ $('cam-inside').addEventListener('click', () => { if (performance.now() - inside
 $('meMerc').addEventListener('click', () => { mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
-$('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
+$('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorage.removeItem(PIC_KEY); localStorage.removeItem(PIC_WHOLE); } catch { /* private mode */ } showAvatar(); });
 // ?: the guide, in the menu over the running game
 $('cam-help').addEventListener('click', () => { if (!running) return; closeProfile(); openMenu(); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
 avDots(); avReady = true; showAvatar();
@@ -1416,7 +1431,7 @@ $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().sto
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },
