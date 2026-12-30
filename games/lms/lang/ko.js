@@ -1690,6 +1690,8 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Pick another name": "다른 이름을 고르세요",
 "Give your Wing a tag": "윙 태그를 지으세요",
 "A tag has {tagMin} to {tagMax} letters": "태그는 {tagMin}~{tagMax}자예요",
+"That name is taken": "이미 쓰이는 이름이에요",
+"That tag is taken": "이미 쓰이는 태그예요",
 "A tag is capital letters and digits": "태그는 대문자와 숫자예요",
 "Pick another tag": "다른 태그를 고르세요",
 "raids twice as often, one pirate more each": "습격이 두 배 잦고, 해적이 하나씩 더 와요",

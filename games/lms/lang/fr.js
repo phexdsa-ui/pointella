@@ -1690,6 +1690,8 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Pick another name": "Choisis un autre nom",
 "Give your Wing a tag": "Donne un sigle à ton escadre",
 "A tag has {tagMin} to {tagMax} letters": "Un sigle a de {tagMin} à {tagMax} lettres",
+"That name is taken": "Ce nom est déjà pris",
+"That tag is taken": "Ce sigle est déjà pris",
 "A tag is capital letters and digits": "Un sigle se compose de majuscules et de chiffres",
 "Pick another tag": "Choisis un autre sigle",
 "raids twice as often, one pirate more each": "raids deux fois plus fréquents, un pirate de plus chacun",

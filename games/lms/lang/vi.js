@@ -1690,6 +1690,8 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Pick another name": "Hãy chọn tên khác",
 "Give your Wing a tag": "Đặt thẻ cho phi đoàn",
 "A tag has {tagMin} to {tagMax} letters": "Thẻ có từ {tagMin} đến {tagMax} chữ cái",
+"That name is taken": "Tên này đã có người dùng",
+"That tag is taken": "Thẻ này đã có người dùng",
 "A tag is capital letters and digits": "Thẻ gồm chữ in hoa và chữ số",
 "Pick another tag": "Hãy chọn thẻ khác",
 "raids twice as often, one pirate more each": "cướp thường gấp đôi, mỗi đợt thêm một cướp biển",

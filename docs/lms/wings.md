@@ -59,8 +59,16 @@ the trophy ring, which tells its own story.
   can change them. (**choice**, the rules:)
   - **Name**: 3 to 24 characters, letters, digits, spaces, `-` and `'`;
     one space between words; unique in the galaxy (case ignored).
-  - **Tag**: 2 to 4 characters, capital letters and digits only, shown in
-    brackets: `[EMBR]`. Unique in the galaxy. It stands before members' names
+  - **Tag**: 3 to 4 characters (**Phex**: "i would suggest 3-4"), capital
+    letters and digits only, shown in brackets with the faction's letter in
+    front: `[M·EMBR]` (**Phex**: "wings need their faction embedded when
+    named short to stay unique"; M, R, A, L as in a system's number,
+    **choice**). So it is unique in its faction, not in the galaxy; names
+    are one of a kind in the galaxy. `longTag(team, tag)` in
+    `games/lms/wings.js` writes it; messages and `net.tags` carry the bare
+    tag. A Wing from before with two letters keeps them until its next new
+    name. `TAG` (The Aerie Guard) and `FLDG` (Fledglings) are kept for the
+    game's own Wings. It stands before members' names
     in chat, the 👤 card and over their motherships, and on the hall's
     teleporter arch in the Aerie.
   - **Filter**: a word list of slurs and insults (with look-alike letters

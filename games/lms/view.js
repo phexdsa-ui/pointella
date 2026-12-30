@@ -18,6 +18,7 @@
 //                                 amber rings round it and a dotted trail from yours
 
 import { createPlayfield } from '../playfield.js';
+import { longTag } from './wings.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { glDots } from './gl-dots.js';
@@ -503,7 +504,7 @@ export function createView(canvas, g, opts = {}) {
       ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
       const tag = p.id === me ? '' : view.tagOf?.(p.id);   // a Wing's tag before the name (docs/lms/wings.md)
       const owner = crew ? g.P(p.merc.owner) : null;
-      ctx.fillText(p.id === me ? txt('You') : crew ? `${p.name} · ${owner.id === me ? txt('your crew') : txt('{name}\'s crew', { name: owner.name })}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + (p.id === me ? shipMarkR(P.z) + 7 : r * 1.6 + 2));
+      ctx.fillText(p.id === me ? txt('You') : crew ? `${p.name} · ${owner.id === me ? txt('your crew') : txt('{name}\'s crew', { name: owner.name })}` : tag ? `[${longTag(p.team, tag)}] ${p.name}` : p.name, sx, sy + (p.id === me ? shipMarkR(P.z) + 7 : r * 1.6 + 2));
       // the commander someone shows (docs/gear.md): a small picture under their name, close enough to read it; ui.js opens it large on a tap
       const face = p.id !== me && !p.bot && r >= FACE_R ? view.faceOf?.(p.id) : null;
       if (face) {

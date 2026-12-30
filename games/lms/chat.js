@@ -27,6 +27,7 @@
 // ever go in as text.
 
 import { insets } from './hud.js';
+import { longTag } from './wings.js';
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { iconText } from './words.js';
@@ -266,7 +267,8 @@ export function createChat({ box, bar, onSend, onLook, codes = () => null, nameO
     // and its Match tab holds nothing else (Phex: "no events there. just human chat"); else your team's tab
     message({ pid, name, text, to, tag, team, me: mine, tester = false, who = null }) {
       const where = to === 'match' ? 'match' : to === 'wing' ? 'wing' : 'team', you = to === 'wing' ? !!mine : pid === me;
-      line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? YOU : tag ? `[${tag}] ${name}` : name, null, !!tester, you ? null : who);
+      const side = team ?? g.P(pid)?.team ?? g.P(me).team;
+      line(where, text, side, you ? YOU : tag ? `[${longTag(side, tag)}] ${name}` : name, null, !!tester, you ? null : who);
       if (you || (!box.hidden && tab === where)) return;
       bar.classList.add('new'); count[where]++; counts();
     },
