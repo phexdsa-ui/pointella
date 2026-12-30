@@ -13,6 +13,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
 - Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server has it since the release of 2026-12-29 (PR 648) and says it is on.
   Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
+- Last Man Standing's Aerie Guard ([lms/guard.md](lms/guard.md)) and Fledglings ([lms/wings.md](lms/wings.md#the-games-own-two-wings)): Phex has not said yes to the white and gold
+  look and the choices marked there. Not tried on a phone: the frame rate at home with two more patrols; Chill now loads the Regal ships too (about 2.5 MB, once).
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
 - Last Man Standing's flags ([lms/flags.md](lms/flags.md)): not tried on a phone: taking hold of the see-through flag, hitting a flag's cloth. Bots do not follow them yet. Together: is the wedge readable zoomed out. Rally: never flown with several people online; the leader's badge cannot be earned yet.
 - The freeze on View in the app ([lms/battles.md](lms/battles.md#the-freeze-on-view)): once on Phex's phone (2026-12-30), cause in the web view, what we changed is a guess: does it stay away. The panel after a stop: did its Share key work.

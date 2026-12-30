@@ -64,7 +64,7 @@ try {
   const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.game.test'), team = gx.person(token).team;
   if (L.galView.isOpen) $('cam-galaxy').click();
   await wait(200);
-  check('no Wing yet: no Wing tab in the chat', q('#chat [data-chat="wing"]').hidden);
+  check('no Wing yet: the chat\'s Wing tab is the Fledglings\'', !q('#chat [data-chat="wing"]').hidden);
 
   // Bob: a second phone on Ann's team, in the same system
   const bob = { got: [], token: null };
@@ -80,7 +80,13 @@ try {
   section('the Wing disc');
   check('the row of places has the Wing disc', vis($('meWing')) && $('meWing').dataset.icon === 'wing');
   await tap($('meWing'));
-  check('a tap: the Wing page, on your team\'s Wings (none yet)', await until(() => L.wingView.isOpen && vis($('wings')), 2000) && L.wingView.tab === 'team' && vis(q('#wings .wg-none')));
+  check('a tap: the Wing page, on your team\'s Wings', await until(() => L.wingView.isOpen && vis($('wings')), 2000) && L.wingView.tab === 'team' && !vis(q('#wings .wg-none')));
+  await until(() => qa('#wings .wg-list .wg-row.npc .n')[1]?.textContent === '2', 2000);   // the fresh list is on its way
+  const own = qa('#wings .wg-list .wg-row.npc');
+  check('the game\'s own two are in it: The Aerie Guard with its 33 patrols, the Fledglings with you and Bob', own.length === 2 && /\[[MRAL]·TAG\]The Aerie Guard/.test(own[0].textContent) && own[0].querySelector('.n').textContent === '33' && /\[[MRAL]·FLDG\]Fledglings/.test(own[1].textContent) && own[1].querySelector('.n').textContent === '2', own.map((r) => r.querySelector('.n').textContent).join(' | '));
+  check('…you are marked as a Fledgling, neither has a key to ask or report', own[1].classList.contains('me') && !own[0].classList.contains('me') && !own.some((r) => r.querySelector('.pt-key')));
+  check('…each says what it is, all of it on the page', own.every((r) => { const a = r.querySelector('.ab'), b = a.getBoundingClientRect(), o = r.getBoundingClientRect(); return a.textContent.length > 20 && b.left >= o.left && b.right <= o.right && b.bottom <= o.bottom && a.scrollWidth <= a.clientWidth + 1; }));
+  check('Bob is a Fledgling on your map', await until(() => L.view.tagOf(bobPid()) === 'FLDG', 2000), L.view.tagOf(bobPid()));
   check('no Wing: no tab for yours', q('#wings [data-tab="mine"]').hidden);
   const full = (sel, inner) => { const r = q(inner).getBoundingClientRect(), f = $('cam-me').getBoundingClientRect(), hit = d.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
     return r.left <= 12 && r.top <= 12 && r.right >= w.innerWidth - 12 && r.bottom >= w.innerHeight - 12 && !!hit?.closest(sel); };
@@ -143,11 +149,11 @@ try {
   check('out takes two taps: the first only arms it', /Tap again/.test(q('#wings .wg-why').textContent) || gx.wings.of(bob.token) === wid);
   await tap(q('#wings .wg-members [data-ic="takedown"]'));
   check('the second: Bob is out', await until(() => gx.wings.of(bob.token) === null && qa('#wings .wg-members .wg-row').length === 1, 2000));
-  check('…and his tag is gone from your map', await until(() => !L.view.tagOf(bobPid()), 2000));
+  check('…and he is a Fledgling again on your map', await until(() => L.view.tagOf(bobPid()) === 'FLDG', 2000));
 
   section('your team\'s Wings');
   await tap(q('#wings [data-tab="team"]')); await wait(100);
-  check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row').length === 1 && /\[[MRAL]·SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
+  check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row:not(.npc)').length === 1 && qa('#wings .wg-list .wg-row.npc').length === 2 && qa('#wings .wg-list .wg-row.me').length === 1 && /\[[MRAL]·SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
   const fl = q('#wings .wg-list .fl'); check('…the faction\'s letter in front of the tag, in its colour', fl?.textContent === 'MRAL'[team] && fl.style.color !== '' && w.getComputedStyle(fl).color !== w.getComputedStyle(fl.parentNode).color, fl?.textContent);
   check('no ask key on your own', !q('#wings .wg-list [data-ic="send"]'));
 
@@ -260,8 +266,15 @@ try {
   await tap(q('#wings .wg-leave')); await wait(50);
   check('leaving takes two taps', gx.wings.of(token) === wid);
   await tap(q('#wings .wg-leave'));
-  check('the second: you left, the last one out: the Wing is gone', await until(() => gx.wings.of(token) === null && !L.wingView.state.mine, 2000) && gx.wings.view(token, team).list.length === 0);
-  check('the page goes to your team\'s Wings, the chat\'s Wing tab is gone', L.wingView.tab === 'team' && q('#chat [data-chat="wing"]').hidden);
+  check('the second: you left, the last one out: the Wing is gone', await until(() => gx.wings.of(token) === null && !L.wingView.state.mine, 2000) && gx.wings.view(token, team).list.every((x) => x.npc));
+  check('the page goes to your team\'s Wings, you are a Fledgling again', L.wingView.tab === 'team' && !!q('#wings .wg-row.npc.me') && !q('#chat [data-chat="wing"]').hidden);
+  // a Fledgling on a narrow phone: a Wing to ask has three keys, none runs over the row's edge or over the name
+  const was = frame.style.width; frame.style.width = '360px'; await wait(200);
+  L.wingView.take({ mine: null, applied: [], list: [{ id: 900, team, name: 'The Long Night Watchers', tag: 'WWWW', crest: { bits: 5, sym: 1, a: 'sky', b: 'ink', shape: 'disc' }, n: 28, level: 10, points: 1 }, ...L.wingView.state.list] }); await wait(150);
+  const nr = q('#wings .wg-row.ask'), parts = [...nr.children].map((e) => e.getBoundingClientRect()), box = nr.getBoundingClientRect();
+  const over = parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+  check('narrow: the three keys of a Wing stay in its row and off its name', nr.querySelectorAll('.pt-key').length === 3 && !over.length && parts.every((r) => r.left >= box.left && r.right <= box.right + 0.5) && parts[1].width > 60, `${over.length} over each other, name ${Math.round(parts[1].width)} px`);
+  frame.style.width = was; await wait(150);
   await tap(q('#wings .wg-close')); await wait(100);
   check('✕ closes the page', !L.wingView.isOpen && !vis($('wings')));
 

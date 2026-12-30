@@ -45,6 +45,7 @@ import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
 import { createWings, createIds } from './wings.js';
+import { guardCount } from '../../games/lms/guard.js';
 import { newCollection, cleanCollection, decoOf, ownsGear } from '../../games/lms/treasure.js';
 import { cleanSent, seenBy } from '../../games/lms/commander.js';
 
@@ -65,7 +66,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   // and when one of a team's structures last lost health ("sys:id" -> [hp, ms])
   const builders = new Map(), seen = new Map();
   const ids = createIds();   // token -> public id: what other phones may know of a person
-  const wings = createWings({ now, seen: (token) => gx.cmdOf(token), idOf: ids.of });
+  const wings = createWings({ now, seen: (token) => gx.cmdOf(token), idOf: ids.of, crowd: () => people, guards: (team) => guardCount(gal, team) });
   const commanders = new Map();   // token -> { who, gear, scheme, glow, show } (commander.js cleanSent)
   const looks = new Map();     // token -> the looks out of their treasures (treasure.js, wings.md step 4b)
   const isTeam = (t) => TEAMS.some((x) => x.id === t);

@@ -46,7 +46,9 @@ export function badWord(s) {
 // the key two names clash by: case and look-alikes ignored
 export const nameKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 // kept for the game's own Wings: the NPC army of the safe systems (Phex: "[TAG] The Aerie Guard") and the newcomers' home, Fledglings [FLDG]
-const TAG_KEPT = new Set(['TAG', 'FLDG']), NAME_KEPT = new Set(['The Aerie Guard', 'Aerie Guard', 'Fledglings'].map((s) => nameKey(s)));
+export const FLEDGE_NAME = txt('Fledglings'), FLEDGE_TAG = 'FLDG', TAG_KEPT = new Set(['TAG', FLEDGE_TAG]);   // the game's own Wings: The Aerie Guard (guard.js) and the Fledglings, everyone without a Wing
+export const FLEDGE_CREST = Object.freeze({ bits: [7, 10, 11, 14, 15, 16, 18, 19, 21, 22, 23].reduce((n, i) => n | (1 << i), 0), sym: 1, a: 'ink', b: 'peri', shape: 'disc' });   // an egg in its nest
+const NAME_KEPT = new Set(['The Aerie Guard', 'Aerie Guard', 'Fledglings'].map((s) => nameKey(s)));
 // no control or invisible characters, letters of any script, digits, spaces, - and '
 export function wingName(v, { old = false } = {}) {
   if (typeof v !== 'string') return { ok: false, why: txt('Give your Wing a name') };

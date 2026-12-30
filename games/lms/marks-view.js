@@ -318,7 +318,7 @@ export function createFlags(ui, { kept, here, partner = null, now = Date.now, do
     const pinned = (k) => !!star && k === star.tag, order = [...by].sort(([a, x], [b, y]) => pinned(b) - pinned(a) || !a - !b || y.length - x.length || a.localeCompare(b));
     return [{ ...you, sub: 'wing' }, { title: txt('Your Wing\'s flags'), word: home ? `[${long(home)}]` : '', icon: 'wing', rows: few(mates.map(line), 'wing'), sub: 'wing' }, { ...quiet, sub: 'wing' },
       { ghost: true, sub: 'wing', rows: [], none: home ? txt('Nothing here right now') : txt('Join a Wing to see its flags here') }, { ghost: true, sub: 'team', rows: [], none: txt('Nothing here right now') },
-      ...order.map(([k, ms]) => { const w = wings.find((q) => q.tag === k); return { title: k ? `[${long(k)}]${w?.name ? ` ${w.name}` : ''}` : txt('No Wing'), fold: `w${k}`, open: pinned(k) || order.length === 1, keep: pinned(k), icon: k ? 'wing' : 'people', crest: w?.crest ?? null, kinds: [...new Set(ms.map((m) => `fl-${m.kind}`))], rows: few(ms.map(line), `w${k}`), sub: 'team',
+      ...order.map(([k, ms]) => { const w = wings.find((q) => q.tag === k); return { title: k ? `[${long(k)}]${w?.name ? ` ${w.npc ? txt(w.name) : w.name}` : ''}` : txt('No Wing'), fold: `w${k}`, open: pinned(k) || order.length === 1, keep: pinned(k), icon: k ? 'wing' : 'people', crest: w?.crest ?? null, kinds: [...new Set(ms.map((m) => `fl-${m.kind}`))], rows: few(ms.map(line), `w${k}`), sub: 'team',
         star: partner?.can(k) ? { on: pinned(k), go: () => partner.toggle(k), word: pinned(k) ? txt('[{tag}] is your partner Wing. Tap to unpin it', { tag: long(k) }) : txt('Pin [{tag}] as your partner Wing', { tag: long(k) }) } : null }; })];
   }
   return {

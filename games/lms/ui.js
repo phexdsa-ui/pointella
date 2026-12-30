@@ -585,7 +585,7 @@ function hallOpen(mine = null) {
 function wingGot(st) {
   const crest = st.mine?.crest ?? null;   // the banner carries it, also when you play offline later
   if (JSON.stringify(crest) !== JSON.stringify(commander.crest)) { commander = { ...commander, crest }; saveCommander(localStorage, commander); if (hangarView.isOpen) hangarView.commander.refresh(); }
-  wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
+  wingView.take(st); chat.wing(net?.sys != null); }
 function wingPlace() {
   if (!wingView.isOpen) return;
   wingView.place(FULL());
@@ -967,7 +967,7 @@ function openNet() {
       if (n.sys !== null || g.phase === 'setup') wearFleets();
       updateSetup();
       if (n.sys !== null) { galaxyIn(n); if (!n.wingState) n.wing(); }   // your Wing: its chat tab, the Wing page
-      chat.wing(!!(n.sys !== null && n.wingState?.mine));
+      chat.wing(n.sys !== null);   // without a Wing: the Fledglings'
     },
     onLost(why) { const was = net; conn = null; lobby = null; if (was) leaveMatch(); showLobby(); netSay(why); } });
 }

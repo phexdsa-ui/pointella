@@ -429,15 +429,14 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   // a line to everyone in your Wing, wherever they are in the galaxy
   function wingSay(token, name, team, text) {
-    const id = gx.wings.of(token), clean = cleanText(text), say = socks.get(token);
-    if (id === null) { say?.({ t: 'no', name: 'say', why: 'You are in no Wing' }); return; }
+    const mate = gx.wings.with(token), clean = cleanText(text), say = socks.get(token);   // without a Wing: your team's Fledglings
     if (!clean) return;
     const now = performance.now(), said = (wingSaid.get(token) ?? []).filter((t) => now - t < CHAT_S * 1000);
     if (said.length >= WING_CHAT) { say?.({ t: 'no', name: 'say', why: 'Slow down: too many messages' }); return; }
     said.push(now); wingSaid.set(token, said);
     translate?.heard(clean);
     const line = { t: 'chat', to: 'wing', pid: -1, name, team, text: clean, tag: gx.wings.tagOf(token), me: false, ...(who.idOf(token) && { who: who.idOf(token) }) };
-    for (const t of gx.wings.members(id)) if (!who.mutes(t, token)) socks.get(t)?.({ ...line, me: t === token });
+    for (const [t, tell] of socks) if (mate(t) && !who.mutes(t, token)) tell({ ...line, me: t === token });
   }
   const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
   let warSaid = '', warIn = 60;
@@ -692,13 +691,13 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         fights() {
           if (!gx || match.sys === null) return;
           const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
-          const id = gx.wings.of(token), mates = new Set(id == null ? [] : gx.wings.members(id));
+          const mate = gx.wings.with(token);
           const list = matches.filter((q) => q.sys != null && !q.g.over && q.g.fleets.length).flatMap((q) => {
-            const wing = new Set([...q.seats].filter(([t]) => mates.has(t)).map(([, s]) => s.pid));
+            const wing = new Set([...q.seats].filter(([t]) => mate(t)).map(([, s]) => s.pid));
             return warOf(q.g, p.team, { me: q === match ? p.id : -1, wing }).map((f) => ({ sys: q.sys, ...f }));
           });
           list.sort((a, b) => (a.ft < 0) - (b.ft < 0) || (b.sys === match.sys) - (a.sys === match.sys) || b.own + b.their - a.own - a.their);
-          say({ t: 'fights', winged: id != null, list: [list.filter((f) => f.wing && !f.mon), list.filter((f) => !f.wing && !f.mon), list.filter((f) => f.mon).sort((a, b) => b.me - a.me || b.wing - a.wing)].flatMap((q) => q.slice(0, FIGHTS)) });
+          say({ t: 'fights', winged: true, list: [list.filter((f) => f.wing && !f.mon), list.filter((f) => !f.wing && !f.mon), list.filter((f) => f.mon).sort((a, b) => b.me - a.me || b.wing - a.wing)].flatMap((q) => q.slice(0, FIGHTS)) });
         },
         // 👁 Watch (step 4): look into another system of the galaxy without moving; it wakes if it sleeps.
         // Only a system where your team has built something (choice).
