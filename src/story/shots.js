@@ -154,7 +154,7 @@ export const FILMS = {
   opening: { shots: SHOTS, needs: ['intro', 'armada'], title: 'Last Man Standing', about: 'How it begins: the whales, the fleets, and the night the pirates came.', mb: 55 },
   pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal', about: 'The pirates come aboard.', mb: 34 },
   battle: { shots: BATTLE, needs: ['armada'], title: 'Fleet against fleet', about: 'Your first fight against other players.', mb: 4 },
-  newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 60 },
+  newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 135, lightMb: 90 },
 };
 
 export function cutOf(intro, list, F, beat = BEAT) {

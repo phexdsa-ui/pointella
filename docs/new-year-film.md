@@ -30,6 +30,7 @@ Who is where, what they dance, and that Ivan is the grumpy one are choices made 
 - **Everything follows from the film's time**; only cloth is worked out step by step, and gets a moment to settle after a jump.
 - **Guests**: only who can be in the picture is drawn, whole when nearer than 40 units, else with a sixth of the triangles; in the floor's mirror always so. `gap: [x, z, r]` in a scene or shot keeps a circle free of them.
 - **No strobe**: light swells on the beat, twice a second at most, so that nobody's eyes or health suffer.
+- **A phone** gets the small models of everybody the camera stays away from (`light`, `?light=1`): 90 MB in place of 135.
 - A dance keeps its beat by `DANCES` in `crowd.js`: how many beats one round of the move takes.
 
 ## Your turn
