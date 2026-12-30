@@ -502,6 +502,8 @@ huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both sta
 with 12 steps instead of 30 the body floats off the ground; each seed walks differently, so make a few and look at them on a character; it
 goes faster than the words say. In a run it throws the head back (29 degrees up) and looks past the way it goes (Phex: "i am actually more worried
 about where she looks"): `ahead()` in `to-moves.py` turns head and neck level and along the way, in a curve with the body.
+It also runs with the hips 20 to 28 degrees beside its way: `straight()` turns the whole body into it over the footprints it had, a standing foot keeps one spot and
+one direction, and she sits up to 3.5 cm lower where a leg would be too short.
 
 ### A staged fight
 
