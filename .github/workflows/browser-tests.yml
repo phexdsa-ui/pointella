@@ -15,6 +15,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  actions: read   # the notes of earlier runs (tests/kept.mjs)
 
 concurrency:
   group: browser-tests-${{ github.event.pull_request.number || github.run_id }}
@@ -32,6 +33,7 @@ jobs:
     outputs:
       shards: ${{ steps.pick.outputs.shards }}
       pages: ${{ steps.pick.outputs.pages }}
+      would: ${{ steps.kept.outputs.would }}
     steps:
       - name: Check out (SHA-256 repo)
         run: |
@@ -60,6 +62,20 @@ jobs:
           echo "shards=$(node -p "JSON.stringify(Array.from({ length: $s }, (_, i) => (i + 1) + '/$s'))")" >> "$GITHUB_OUTPUT"
           { echo 'pages<<END_OF_PAGES'; cat pages.txt; echo END_OF_PAGES; } >> "$GITHUB_OUTPUT"
           echo "$n pages to run" | tee -a "$GITHUB_STEP_SUMMARY"
+      # only counts so far: which pages could keep an earlier pass (docs/testing.md, "Kept passes"). Every page still runs.
+      - id: kept
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          node tests/kept.mjs fetch "$RUNNER_TEMP/notes"
+          node tests/kept.mjs "$RUNNER_TEMP/notes" < pages.txt > would.txt 2> count.txt || { cat count.txt; exit 1; }
+          cat would.txt count.txt
+          { echo; cat count.txt; echo '(only counted, all of them run)'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo 'would<<END_OF_WOULD'; cat would.txt; echo END_OF_WOULD; } >> "$GITHUB_OUTPUT"
 
   run:
     name: Pages ${{ matrix.shard }}
@@ -93,9 +109,21 @@ jobs:
           SHARD: ${{ matrix.shard }}
           RERUN: '1'
           SLOW: '3'   # no graphics card
+          WOULD_LIST: ${{ needs.pick.outputs.would }}
         run: |
           printf '%s\n' "$PAGES_LIST" > "$RUNNER_TEMP/pages.txt"
+          printf '%s\n' "$WOULD_LIST" > "$RUNNER_TEMP/would.txt"
+          export NOTES="$RUNNER_TEMP/passes.jsonl" WOULD="$RUNNER_TEMP/would.txt"
           PAGES="$RUNNER_TEMP/pages.txt" PW_MODULES="$RUNNER_TEMP/pw/node_modules" node tests/run-all.mjs 1
+      - name: Which files each passed page loaded, for later runs
+        if: always()   # also when a newer commit cancels this run
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: passes-${{ github.run_attempt }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/passes.jsonl
+          retention-days: 7
+          if-no-files-found: ignore
 
   browser:
     name: Browser tests
