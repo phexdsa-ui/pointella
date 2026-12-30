@@ -218,5 +218,6 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 ## Systems
 
 - [skies.jpg](systems/skies.jpg): the ten kinds of space behind a star system, on the game's map (2026-12-30; Phex: "All 5 and more to be designed")
+- [system-3d.jpg](systems/system-3d.jpg): your star system in 3D from the game, as built (2026-12-30; Phex: "the map stays 2D from usability. 3D is for viewing it")
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
   C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.

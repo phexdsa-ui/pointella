@@ -25,6 +25,7 @@ export function createWatchView({ before, onClose = () => {}, gl = () => true, d
     get isOn() { return !!w; },
     get view() { return view; },
     get watched() { return w; },
+    get name() { return $('.wv-name').textContent; },   // of the system
     get me() { return me; },   // the seat it is drawn as (the minimap too)
     start(watched, { name = '', team = 0, x = 0, y = 0 } = {}) {
       w = watched; el.hidden = false; doc.body.dataset.watch = '';

@@ -188,6 +188,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, and how long the first opening takes.
 - Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
   gives the app only a small picture (`DiceActivity`, made for a 192 px frame); a full one needs an app change.
 - Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
@@ -259,6 +260,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- The system in 3D ([lms/system-3d.md](lms/system-3d.md)): a Wing hall is only its gold rings there.
 - The studio ([studio.md](studio.md)): no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - A mouth opened very wide shows a torn patch under the chin on Nova, Delinda and Ivan (`src/chars/face-rig.js`: the chin goes down, the piece of throat behind it stays). Seen 2026-12-29 on the
   Characters page, older than the new light. Next: let the throat's top go down with the jaw.

@@ -80,6 +80,18 @@ try {
   check('Wards pulse: 60% less while the ring is up', effectAt('ward', 0.5).def === 0.4 && effectAt('ward', 2).def === 1);
   check('each type has its own constellation', JSON.stringify(formation('dart', 3, 10)) !== JSON.stringify(formation('lance', 3, 10)) && JSON.stringify(formation('ward', 3, 10)) !== JSON.stringify(formation('lance', 3, 10)));
 
+  // Phex: "the flagship in the center like with the wards"
+  { const TYPE_IDS = Object.keys(TYPES), at = (type, n) => Array.from({ length: n }, (_, i) => formation(type, i, n)), full = { dart: 40, lance: 20, ward: 10 };
+    // how wide the biggest gap is that a look round from the middle finds between two ships, in degrees
+    const gap = (q) => { const a = q.map(([x, y]) => Math.atan2(y, x)).sort((x, y) => x - y); return Math.max(...a.map((v, i) => (i ? v - a[i - 1] : v + Math.PI * 2 - a[a.length - 1]))) * 180 / Math.PI; };
+    const show = (f) => TYPE_IDS.map((t) => `${t} ${f(t)}`).join();
+    check('a full fleet flies all round its flagship\'s place in the middle', TYPE_IDS.every((t) => gap(at(t, full[t])) < 60), show((t) => gap(at(t, full[t])).toFixed()));
+    check('…a fleet that lost half of its ships too', TYPE_IDS.every((t) => gap(at(t, full[t] / 2)) < 80), show((t) => gap(at(t, full[t] / 2)).toFixed()));
+    check('…with room for it: no ship nearer than 10', TYPE_IDS.every((t) => at(t, full[t]).every((p) => Math.hypot(...p) > 10)), show((t) => Math.min(...at(t, full[t]).map((p) => Math.hypot(...p))).toFixed(1)));
+    check('…as many on its left as on its right, no two in one place', TYPE_IDS.every((t) => { const q = at(t, full[t]), s = new Set(q.map((p) => p.map((v) => v.toFixed(2)).join())); return s.size === full[t] && Math.abs(q.reduce((n, p) => n + p[1], 0)) < 1e-6; }));
+    check('Darts and Lances keep their places when others are lost', ['dart', 'lance'].every((t) => at(t, 7).every((p, i) => p.join() === formation(t, i, full[t]).join())));
+    const d = at('dart', 40), tip = d.reduce((a, p) => (p[0] > a[0] ? p : a)); check('Darts are an arrowhead, one at the tip; Lances a block four wide', tip[1] === 0 && d.filter((p) => p[0] === tip[0]).length === 1 && new Set(at('lance', 20).map((p) => p[1])).size === 4); }
+
   section('the high-res looks (looks.js)');
   {
     const cv = Object.assign(document.createElement('canvas'), { width: 200, height: 200 }), c = cv.getContext('2d');

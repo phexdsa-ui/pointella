@@ -30,7 +30,7 @@ const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 // which way a building looks: station and dock turn slowly, a turret and a grid to what they last shot at, the others
 // stand still, their fronts towards you
 const FACE = { drill: 0.5, turret: -0.6, grid: 0.6, reactor: 0.4, network: 0.3, forge: 0.5, beacon: 0.5, anchor: 0.3 }, aims = new Map();
-function faceOf(s, game, t) {
+export function faceOf(s, game, t) {
   if (s.kind === 'station' || s.kind === 'dock') return t * 0.12;
   if (s.kind === 'turret' || s.kind === 'grid') {
     const m = s.shot != null ? game.M?.(s.shot) : s.shotP != null ? game.pir?.p(s.shotP) : null;

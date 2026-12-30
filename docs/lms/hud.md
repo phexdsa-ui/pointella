@@ -42,7 +42,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
 | **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
 | **Counters** | what you have: command, resources | `#gauges` |
-| **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
+| **Minimap** | the small map, Map and 3D (in Chill, [system-3d.md](system-3d.md)) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
 | **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
 | **Rally bar** | a rally you are in, the count before its attack, its flight ([flags.md](flags.md)); under the Orders | `#rbar` |
 | **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
@@ -67,6 +67,7 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 | your ship's rooms | Galaxy | Outside: back to the map |
 | another system, Watch | Galaxy | Station: back to your own system, at your mothership |
 | a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
+| your system in 3D ([system-3d.md](system-3d.md)) | Galaxy | Station: flies to your mothership, still in 3D (choice) |
 | a battle's map | Map | Station |
 
 - It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
