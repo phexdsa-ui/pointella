@@ -28,8 +28,8 @@ the goal are both to be seen. **Skip** on the card makes everything work at once
 list, on the map, in hand and in the rules (`fleetsNow`; `g.send` moves no other). The others, and Together, Speed, Home and All, come when she flies again.
 
 **The camera shows where to build.** Phex: "we need a camera move (also in the scene editor) which points the player to a place to build". When the ore is there the
-map flies to the free spot by your ship, a ring with the array's icon marks it for two seconds, and it flies back so that ship and spot are both to be seen. A finger
-on the map ends it. The move is `src/engine/point-out.js`, the same as in the [scene editor](../story-scene.md#the-camera-points-at-a-place).
+map flies to the free spot by your ship, a ring with the array's icon marks it for two seconds, and it flies back so that ship and spot are both to be seen. With rocks all round the ship it takes the
+nearest free spot off the screen. A finger on the map ends it. The move is `src/engine/point-out.js`, the same as in the [scene editor](../story-scene.md#the-camera-points-at-a-place).
 
 ## Who gets it
 
