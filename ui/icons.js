@@ -215,6 +215,7 @@ export const SHAPES = {
   mail: I('You', 'Mail', 'the mail', [['dot', (d) => d.rr(8, 24, 84, 56, 10)], ['ink', (d) => d.l([[14, 32], [50, 58], [86, 32]], 7)], ['rose', (d) => d.c(84, 22, 11)]]),
   friend: I('You', 'Friends', 'the People page, add a friend', [['dot', (d) => person(d, 36, 54, 1.4)], ['mint', (d) => person(d, 72, 62, 1)], ['rose', (d) => { d.c(66, 18, 8); d.c(80, 18, 8); d.p([[59, 22], [87, 22], [73, 38]]); }]]),
   blocked: I('You', 'Blocked', 'the blacklist, block someone', [['steel', (d) => person(d, 50, 54, 1.2)], ['bad', (d) => { d.o(50, 50, 40, 8); d.l([[23, 77], [77, 23]], 8); }]]),
+  fit: I('You', 'Move your picture', 'which part of it shows', [['soft', (d) => { d.l([[12, 32], [12, 12], [32, 12]], 7); d.l([[68, 12], [88, 12], [88, 32]], 7); d.l([[88, 68], [88, 88], [68, 88]], 7); d.l([[32, 88], [12, 88], [12, 68]], 7); }], ['sky', (d) => { d.l([[50, 28], [50, 72]], 8); d.l([[28, 50], [72, 50]], 8); }], ['ink', (d) => d.c(50, 50, 7)]]),
   nopic: I('You', 'No picture', '', [['peri', (d) => person(d, 50, 54, 1.5)], ['coral', (d) => d.l([[14, 86], [86, 14]], 7)]], { was: 'grey' }),
   // testers (docs/lms/testers.md): the badge, and their bug report
   tester: I('You', 'Tester', 'the tester badge, the Tester tab', [['amber', (d) => { d.p([[30, 56], [20, 94], [38, 84], [46, 96], [48, 60]]); d.p([[70, 56], [80, 94], [62, 84], [54, 96], [52, 60]]); }], ['sky', (d) => d.star(50, 40, 38, 30, 10)], ['ink', (d) => d.l([[34, 40], [46, 52], [66, 28]], 8)]]),
@@ -297,6 +298,7 @@ export const SHAPES = {
   from: I('Pages', 'Start', 'a shot starts here', [['mint', (d) => d.rr(14, 14, 13, 72, 6)], ['sky', (d) => { d.l([[42, 50], [84, 50]], 10); d.l([[66, 30], [86, 50], [66, 70]], 10); }]]),
   till: I('Pages', 'End', 'a shot ends here', [['coral', (d) => d.rr(73, 14, 13, 72, 6)], ['sky', (d) => { d.l([[14, 50], [56, 50]], 10); d.l([[38, 30], [58, 50], [38, 70]], 10); }]]),
   plus: I('Pages', 'New', 'an empty one', [['mint', (d) => { d.l([[50, 18], [50, 82]], 12); d.l([[18, 50], [82, 50]], 12); }], ['ink', (d) => d.c(50, 50, 7)]]),
+  minus: I('Pages', 'Less', 'smaller', [['coral', (d) => d.l([[18, 50], [82, 50]], 12)], ['ink', (d) => d.c(50, 50, 7)]]),
   takeout: I('Pages', 'Remove', 'a block goes', [['steel', (d) => { d.rr(4, 34, 22, 32, 6); d.rr(74, 34, 22, 32, 6); }], ['coral', (d) => { d.l([[38, 38], [62, 62]], 9); d.l([[62, 38], [38, 62]], 9); }]]),
   mouth: I('Pages', 'Mouth', 'the mouth (the Face tool)', [['rose', (d) => d.e(50, 52, 42, 26, 0)], ['ink', (d) => d.r(26, 38, 48, 10)], ['coral', (d) => d.e(50, 64, 18, 8, 0)]]),
   reset: I('Pages', 'Reset', 'back to how it was', [['peri', (d) => d.a(50, 52, 32, -1.1, 3.9, 9)], ['amber', (d) => d.arrow(64, 20, 0.5, 18)], ['ink', (d) => d.c(50, 52, 8)]]),

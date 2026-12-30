@@ -184,6 +184,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
+  gives the app only a small picture (`DiceActivity`, made for a 192 px frame); a full one needs an app change.
 - Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
   relaxed standing pose is liked.
 - The game in its six languages, in the app ([lms/languages.md](lms/languages.md)): that a Korean or Russian phone starts in its own language, and the letters.

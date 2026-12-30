@@ -93,7 +93,7 @@ try {
     await until(() => copied && /copied/.test($('hintText').textContent), 1000);
     check('Share copies the link when the browser can\'t share', copied === $('meShare').dataset.link && /copied/.test($('hintText').textContent), copied);
     // the app (Phex: the frame's discs did nothing there): a fake window.Android that records its calls
-    { const calls = [], oldPic = localStorage.getItem('lms.picture');
+    { const calls = [], oldPic = localStorage.getItem('lms.picture'), oldWhole = localStorage.getItem('lms.pictureWhole');
       w.Android = { takePhoto: () => calls.push(['takePhoto']), share: (t, u) => calls.push(['share', t, u]) };
       let fileTaps = []; for (const id of ['meFileCam', 'meFile']) $(id).click = () => fileTaps.push(id);
       if ($('meWin').hidden) await tap($('cam-me'));
@@ -101,6 +101,7 @@ try {
       check('in the app the photo disc asks Android for the camera, not the file field', calls.some((c) => c[0] === 'takePhoto') && !fileTaps.includes('meFileCam'), JSON.stringify(calls) + fileTaps);
       const pc = d.createElement('canvas'); pc.width = 240; pc.height = 160; pc.getContext('2d').fillStyle = '#3dd68c'; pc.getContext('2d').fillRect(0, 0, 240, 160);
       w.__lmsPhoto(pc.toDataURL('image/jpeg'));
+      await until(() => L.pictureFit.isOpen, 3000); check('…its picture opens to be moved', L.pictureFit.isOpen); await tap(d.querySelector('.mw-fit [data-do=keep]'));
       check('…and the camera\'s picture comes back into your frame', await until(() => (localStorage.getItem('lms.picture') || '').startsWith('data:image/jpeg') && !!$('avPic').getAttribute('src'), 3000));
       if ($('meWin').hidden) await tap($('cam-me'));
       await tap($('mePick')); await wait(30);
@@ -114,7 +115,7 @@ try {
       check('Tester asks for the code', !$('meCode').form.hidden && $('meCode').placeholder === 'Tester code');
       if (!$('meWin').hidden) await tap($('cam-me'));
       delete w.Android; for (const id of ['meFileCam', 'meFile']) delete $(id).click;
-      if (oldPic == null) localStorage.removeItem('lms.picture'); else localStorage.setItem('lms.picture', oldPic); }
+      if (oldPic == null) localStorage.removeItem('lms.picture'); else localStorage.setItem('lms.picture', oldPic); if (oldWhole == null) localStorage.removeItem('lms.pictureWhole'); else localStorage.setItem('lms.pictureWhole', oldWhole); }
     // a touch elsewhere folds it and keeps the name typed
     if (!$('meWin').hidden) { await tap($('cam-me')); await wait(50); }   // still open after Share: the frame folds it
     await tap($('cam-me')); await wait(50);
