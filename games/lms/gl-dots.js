@@ -18,6 +18,7 @@
 //   c.glFx(effect)                     one, in its place too; gd.fx: how many the last frame; c.glFxOn(): they are there
 //   gd.setWorlds(painter)              suns, planets and rocks (world-gl.js worldPainter): once it is ready, c.glWorld and c.glRock draw them
 //   c.glWorld({ x, y, r, ... })        one, in CSS px, in its place among the dots; c.glWorldsOn(): they are there; gd.worlds, gd.rocks: how many the last frame
+//   gd.setSky(painter)                 what lies behind it all (sky-gl.js skyPainter); gd.sky.view = { x, y, z } each frame it shall show
 //   c.glDot(x, y, r, [r, g, b, a])     a plain dot, for models drawn dot by dot (looks.js rocks); c.glOn(): the GPU is there
 import { ROOM } from './ship-art.js';
 import { program } from '../../src/engine/program.js';
@@ -136,6 +137,7 @@ export function glDots(canvas) {
   };
   gd.setFx = (painter) => { if (!fxp && !gd.lost) fxp = painter; gl.bindVertexArray(vao); };
   gd.setWorlds = (make) => { if (!wp && !gd.lost) gd.worldArt = wp = make(gl); gl.bindVertexArray(vao); };
+  gd.setSky = (make) => { if (!gd.sky && !gd.lost) gd.sky = make(gl); gl.bindVertexArray(vao); };
   const drawDots = (from, to) => {
     if (to <= from) return;
     gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst);
@@ -158,6 +160,7 @@ export function glDots(canvas) {
   };
   gd.end = () => {
     gd.count = n; gd.pics = pics.length; gd.fx = fxs.length; gd.worlds = worlds.length; gd.rocks = rocks.length;
+    if (gd.sky?.view && !gd.lost) { gd.sky.draw(W, H, gd.sky.view, performance.now() / 1000); gd.sky.view = null; }
     if ((!n && !cuts.length) || gd.lost) return;
     let sheet = null;
     if (pics.length) { sheet = pic.painter.sheet(pics); gl.viewport(0, 0, W, H); }

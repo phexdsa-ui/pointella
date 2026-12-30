@@ -2,7 +2,7 @@
 
 `games/system-designer.html`, on the start page under Resources. One star system of Last Man Standing's galaxy, opened as the game makes
 it, to look at, change and extend: the star, planets, moons, belts, what there is to gather, lairs, special places, and the stories.
-It changes no system a player sees: the game does not read its files.
+It changes no system a player sees: the game does not read its files, but for a sky that is put in by hand ("The space behind it").
 
 It is one of the three tools of the coming studio ([studio.md](studio.md)). **Phex** (2026-12-27): "the other tools can start too or?", and
 the idea, on a call: AI makes, people cross-check, adjust and extend, and give it a human flavour. For a PC or a tablet first, still
@@ -18,9 +18,9 @@ In the [studio](studio.md#a-star-system-in-it) it has the studio's toolbars inst
 
 | View | What you do |
 | --- | --- |
-| The ring | Tap anything. **A planet**: Size, Way (how far Out, where Round, how long a Time, Other way), Look, Ring, Moon, Story, Remove. **The star**: Kind, Size, Story. **A belt**: Kind, Way, Shape, Rocks, Story, Remove. **The comet**: Kind, Size, Way, Story. A moon and a thing have the ones that fit; a thing has **Swap**. "How much" is a dial of dots |
+| The ring | Tap anything. **A planet**: Size, Way (how far Out, where Round, how long a Time, Other way), Look, Ring, Moon, Story, Remove. **The star**: Kind, Size, Story. **A belt**: Kind, Way, Shape, Rocks, Story, Remove. **The comet**: Kind, Size, Way, Story. A moon and a thing have the ones that fit; a thing has **Swap**. **The sky**: Kind, Colour, Clouds, Dust, Another. "How much" is a dial of dots |
 | Drag | What is in hand goes where the finger goes: a planet onto another way round, a thing onto a planet, a moon, the comet, into the main belt or into the open. The comet takes its way along. Close up, a belt pulled at its edge gets wider or narrower |
-| Add | A shelf: Worlds, Space (moon, seven belts, nebula), Mines, Lairs, Places. Tap one and it goes where such a thing belongs and is free, or lift it off and drag it over |
+| Add | A shelf: Worlds, Space (moon, seven belts, haze), Sky (ten kinds and "Only stars"), Mines, Lairs, Places. Tap one and it goes where such a thing belongs and is free, or lift it off and drag it over |
 | All | A card for the star, every planet, belt and thing in the open. Violet cards came from an AI and nobody has looked at them |
 | Check | What is wrong (coral) and what to look at, worst first; tap a line to go there, **Fix** moves it to the nearest free place |
 | The picture | Moved like the battle simulator's: see below |
@@ -65,6 +65,20 @@ also needs a rework and options". The last is read as the one body on a long way
 - The comet has two tails, as real ones: gas straight away from the star, dust that stays behind and bends. Near the star they are longer.
 - The game's own map has the stone belt and the ice comet in these looks ([lms/star-system.md](lms/star-system.md), "Look"); the other kinds are only here, as the game makes no such systems.
 
+## The space behind it
+
+**Phex** (2026-12-30): "can we experiment a bit with background coloring (obviously also in the system designer)", "textures. something worth a space game", "or star dust clouds"; of five
+shown: "All 5 and more to be designed. A system obviously keeps its assigned one"; "the system designer needs to be able to design those too clearly". The kinds, names and
+numbers are **choices** ([picture](mocks/systems/skies.jpg), [the game's side](lms/star-system.md#the-space-behind-it)).
+
+- **Kinds**: Star dust, Nebula, Star river, Veil, Dot clouds, Pillars, Curtains, Shells, Star cluster, Far galaxies, and Only stars. Pick one on the shelf's Sky tab.
+- **Its ring** (tap its card in All, or pick one): **Colour**: Colour, Second, Strength; they follow the star until set. **Clouds**: Size, Amount, Dark (dust that hides them), Swirl, Turn. **Dust**: Grain, Stars, Dots
+  (any sky can be made of dots). **Another** draws the same kind with other clouds.
+- It is painted on a dome round the system, a coarse picture at once and a fine one over the next half second. The game's map is flat: kind, colours and form are the same there, the clouds lie differently.
+- What was the Nebula tile, the coloured fog among the planets, is called **Haze** now; the file still says `nebula`.
+- **To the players**: `node tools/studio/put-sky.mjs <file>` writes a saved system's sky, and nothing else of it, into `games/lms/own-skies.js`; `--out <file>` gives the system the game's own again.
+- **A new kind**: its shape in `src/engine/space.js` (`SPACES`, `space()`), its name and strength in `games/lms/system-looks.js`. It must not go into `MIX` there: that would give systems another sky than the one they have.
+
 ## Out of a shaped galaxy
 
 **Phex** (2026-12-28): "i hope the tools can also load the files". So a system can come out of a galaxy that was shaped in the
@@ -102,6 +116,7 @@ What it changed is violet until a person changes it or taps **Fine** on its ring
 so it stays the same when the game's generator changes.
 
 - `star { kind, size }`, `nebula`, `comet`, `planets` with their `moons`, `belts` (the first is the main belt), `things` (what, and `on` which body, in the `belt` or in the `open`), `stories` for the star and the comet.
+- `sky { kind, seed, ... }`: with `hue`, `hue2` and its form (`SKY_FORM`: `much`, `size`, `full`, `dark`, `swirl`, `turn`, `grain`, `stars`, `dots`) only where they differ from the usual; `skyForm` gives all of them. A file without it has the game's own.
 - Ways (`orb`) are shares of the map's edge, places (`at`) shares of a round, times (`lap`) minutes, backwards below zero; sizes are the game's units.
 - The system file has the last word on its star and special place; name, place in the galaxy, lanes and zone belong to the galaxy's file.
 - A belt's `kind` and form (`BELT_FORM`: `wide`, `full`, `size`, `high`, `clump`, `gaps`, `gap`, `lean`, `to`) and the comet's (`COMET_FORM`: `size`, `tail`, `a`, `e`, `lap`) are in it only where they differ from the game's own; `beltOf` and `cometOf` give all of them.

@@ -121,6 +121,11 @@ To look for flicker, turn the view by a hair a frame and compare the light in sm
 dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
 What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer, the System designer and the game's map (`games/lms/world-gl.js`, WebGL2 without three.js) use it.
 
+## Space behind it all
+
+`SPACE` in `src/engine/space.js` is the shader for clouds, dust and far stars behind a scene: `space(p, kind, a, b, form)` gives the light in a direction `p`, `SPACES` names the ten kinds. It needs `NOISE` of `worlds.js`.
+It is heavy: paint it once into a picture and show that, as `games/lms/sky-gl.js` (flat, WebGL2 without three.js) and `games/lms/sky-dome.js` (a dome, three.js) do.
+
 ## Loading
 
 `createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.

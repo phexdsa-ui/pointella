@@ -24,6 +24,8 @@ import { glDots } from './gl-dots.js';
 import { fleetShipOf, flagshipOf, loadShipArt, shipPainter } from './ship-art.js';
 import { beltRock, drawSystem } from './stars.js';
 import { worldPainter } from './world-gl.js';
+import { skyPainter } from './sky-gl.js';
+import { SKIES, skyFor, skyLook } from './system-looks.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
@@ -72,6 +74,9 @@ export function createView(canvas, g, opts = {}) {
   const ships3D = (ok) => { if (ok && gd && !gd.lost) try { gd.setShips(shipPainter(gd.gl)); gd.setFx(fxPainter(gd.gl)); } catch (e) { console.warn('ships:', e?.message ?? e); } };
   loadShipArt().then(ships3D);
   if (gd && !gd.lost && g.sys) gd.setWorlds(worldPainter);   // the star system's suns, planets and rocks; plain dots until its shaders are made
+  if (gd && !gd.lost && g.sys) {   // the space behind it; opts.sky: another kind, or 'off'
+    const star = g.sys.sun.kind, sky = g.sys.plan?.sky ?? skyFor(g.seed ?? 1, star); gd.setSky(skyPainter); gd.sky.set(opts.sky === 'off' ? null : skyLook(Object.hasOwn(SKIES, opts.sky ?? '') ? { ...sky, kind: opts.sky } : sky, star));
+  }
   // where a mothership points: it turns towards the fleet it sent last and leans into the turn (Phex's clip of ships
   // that turn; only the look, no rule)
   const helms = new Map(), HELM = { rate: 1.6, ease: 2.2, lean: 0.35, watch: 2.5 };
@@ -767,6 +772,7 @@ export function createView(canvas, g, opts = {}) {
     if (gd && !gd.lost) { ctx.clearRect(0, 0, W, H); gd.begin(W, H, dpr, C['night-900']); }   // the night is the GPU canvas's, under this one
     else { ctx.fillStyle = C['night-900']; ctx.fillRect(0, 0, W, H); }
     view.gl = !!gd && !gd.lost;
+    if (view.gl && g.sys && gd.sky) gd.sky.view = { x: P.x / R, y: P.y / R, z: R * P.z * dpr };
     lap?.('ground');
     drawField(); lap?.('field');
     drawMap();

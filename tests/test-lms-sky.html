@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing skies test</title>
+<!--
+  The space behind a star system on the game's map (src/engine/space.js, games/lms/sky-gl.js, system-looks.js; docs/lms/star-system.md, "The space behind it"):
+    1. every system keeps its sky: the same on every visit and in every version, all kinds are in the galaxy
+    2. the painter on its own: every kind draws something of its own and stays behind what matters, dots lie over it, it moves less than the map
+    3. the page: the system's own sky is there, ?sky=off leaves the plain night
+  How fast it is on a phone: for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 430px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 700px; border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, wait, keepStorage } from './test-touch.js';
+import { glDots } from '../games/lms/gl-dots.js';
+import { STRIPS, skyPainter } from '../games/lms/sky-gl.js';
+import { SKIES, SKY_FORM, skyFor, skyLook, tidySky } from '../games/lms/system-looks.js';
+import { OWN_SKIES } from '../games/lms/own-skies.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { planOf } from '../games/lms/system-plan.js';
+import { SPACES } from '../src/engine/space.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+try {
+  section('a system keeps its sky');
+  const skies = buildGalaxy(1).systems.map((s) => planOf(s).sky), drawn = Object.keys(SPACES);
+  check('every system has one', skies.length > 500 && skies.every((s) => Object.hasOwn(SKIES, s.kind) && s.seed >= 1 && s.seed <= 999));
+  check('all kinds are out there', drawn.every((k) => skies.some((s) => s.kind === k)), drawn.map((k) => `${k} ${skies.filter((s) => s.kind === k).length}`).join(', '));
+  check('the same again', same(skies, buildGalaxy(1).systems.map((s) => skyFor(s.seed, s.star, s.layout))));
+  // pinned: whoever changes MIX or how a sky is picked gives players other skies. A new kind comes by OWN_SKIES instead
+  const own = buildGalaxy(1).systems.map((s, i) => (Object.hasOwn(OWN_SKIES, s.seed) ? null : skies[i])), print = [0, 1, 2, 100, 250, 400, 507].map((i) => own[i]?.kind ?? '-').join(' ');
+  check('and in every version of the game', print === 'veil cluster veil dust pillars shells cluster', print);
+  check('a sky keeps only what can be, and only what is not usual', same(tidySky({ kind: 'veil', seed: 4e9, hue: 1.25, much: 99, dark: 1, dots: 0, by: 'x', size: 'big' }), { kind: 'veil', seed: 999, hue: 0.25, much: SKY_FORM.much[1] }) && tidySky({ kind: 'toString' }) === null && tidySky(null) === null);
+  check('Dot clouds are of dots by themselves, and can be without', skyLook({ kind: 'dots', seed: 1 }, 'red').dots === 1 && tidySky({ kind: 'dots', seed: 1, dots: 0 }).dots === 0);
+  { const red = skyLook({ kind: 'nebula', seed: 5 }, 'red').a, blue = skyLook({ kind: 'nebula', seed: 5 }, 'blue').a; check('its colour is its star\'s', red[0] > red[2] * 2 && blue[2] > blue[0] * 2, `${red} / ${blue}`); }
+
+  section('the painter');
+  const W = 320, HH = 180, glc = document.createElement('canvas'), c2 = document.createElement('canvas'); for (const c of [glc, c2]) { c.width = W; c.height = HH; }
+  const gd = glDots(glc), ctx = gd.wrap(c2.getContext('2d')), gl = gd.gl, whole = { x: 0, y: 0, z: HH / 2 }; gd.setSky(skyPainter);
+  const frame = (view = whole, fn = () => {}) => { gd.begin(W, HH, 1, '#05070f'); gd.sky.view = view && { ...view }; fn(); gd.end(); };
+  const pixels = () => { const p = new Uint8Array(W * HH * 4); gl.readPixels(0, 0, W, HH, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+  const seen = (p) => { let sum = 0, sq = 0, n = 0, most = 0; for (let i = 0; i < p.length; i += 4) { const l = (p[i] + p[i + 1] + p[i + 2]) / 3; sum += l; sq += l * l; n++; if (l > 150) most++; } const m = sum / n; return { m, spread: Math.sqrt(sq / n - m * m), glare: most / n }; }, apart = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length; };
+  const show = async (look) => { gd.sky.set(look); for (let i = 0; i < 80 && !gd.sky.ready; i++) frame(); gd.sky.shown = 1; frame(); return pixels(); };
+  frame(null); const night = pixels(), dark = seen(night); check('without one it is the plain night', dark.spread < 1, `${dark.m}`);
+  gd.sky.set(skyLook({ kind: 'nebula', seed: 3 }, 'blue')); await until(() => { frame(); return gd.sky.ready; }, 30000); check(`painted in ${STRIPS} pieces, then it comes slowly`, gd.sky.ready && gd.sky.shown < 0.9, `${gd.sky.shown}`);
+  const got = {}; for (const k of drawn) { got[k] = await show(skyLook({ kind: k, seed: 3, stars: 0 }, 'yellow')); const s = seen(got[k]); check(`${SPACES[k].name}: something is there, and it is not flat`, s.m > dark.m + 1.5 && s.spread > 2, `mean ${s.m.toFixed(1)}, spread ${s.spread.toFixed(1)}`); check('…it stays behind what matters', s.m < 75 && s.glare < 0.04, `mean ${s.m.toFixed(1)}, ${(s.glare * 100).toFixed(1)}% bright`); await wait(0); }
+  { const near = Math.min(...drawn.flatMap((a, i) => drawn.slice(i + 1).map((b) => apart(got[a], got[b])))); check('no two kinds look the same', near > 1, near.toFixed(2)); }
+  const base = { kind: 'nebula', seed: 3, stars: 0 }, plain = await show(skyLook(base, 'yellow')); check('the same sky is the same picture', apart(plain, got.nebula) < 0.6, apart(plain, got.nebula).toFixed(3));
+  for (const [what, n] of [['other clouds', { seed: 4 }], ['its colour', { hue: 0.33 }], ['the second one', { hue2: 0.33 }], ['size', { size: 2 }], ['amount', { full: 0 }], ['dark dust', { dark: 0 }], ['swirl', { swirl: 0 }], ['turn', { turn: 0.25 }], ['dots', { dots: 1 }], ['stars', { stars: 2 }]]) { const p = await show(skyLook({ ...base, ...n }, 'yellow')); check(`${what} can be seen`, apart(p, plain) > 0.35, apart(p, plain).toFixed(2)); }
+  { await show(skyLook(base, 'yellow')); const strong = seen(await show(skyLook({ ...base, much: 2 }, 'yellow'))).m, weak = seen(await show(skyLook({ ...base, much: 0.1 }, 'yellow'))).m; check('strength', strong > weak + 4, `${weak.toFixed(1)} ${strong.toFixed(1)}`); }
+  { await show(skyLook(base, 'yellow')); frame(whole, () => { ctx.fillStyle = '#ff0000'; ctx.beginPath(); ctx.arc(100, 90, 12, 0, 7); ctx.fill(); }); const p = new Uint8Array(4); gl.readPixels(100, HH - 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); check('what is on the map lies over it, in its own colour', p[0] > 250 && p[1] < 4 && p[2] < 4, `${p}`); }
+  { const at = (view) => { frame(view); return pixels(); }, a = at(whole), b = at({ x: 0.3, y: 0, z: HH / 2 }), step = (dx) => { let d = 0, n = 0; for (let y = 0; y < HH; y += 3) for (let x = 60; x < W - 60; x += 3) { const i = (y * W + x) * 4, j = (y * W + x + dx) * 4; d += Math.abs(b[i] - a[j]) + Math.abs(b[i + 2] - a[j + 2]); n++; } return d / n; }; let best = 0; for (let dx = -50; dx <= 50; dx++) if (step(dx) < step(best)) best = dx;
+    check('it is far away: it goes along with the map, but less', best > 2 && best < 0.3 * HH / 2 * 0.8, `${best} px of ${0.3 * HH / 2}`); check('zoomed in it is another part, larger', apart(a, at({ x: 0, y: 0, z: HH * 4 })) > 0.5); }
+
+  section('the page');
+  const fr = document.createElement('iframe'); document.body.append(fr); const open = async (query) => { fr.src = `../games/lms.html?test&mode=chill${query}`; await until(() => fr.contentWindow?.location.search.endsWith(query || 'chill') && fr.contentWindow.__lms?.view && fr.contentWindow.__lms.g?.sys, 30000); return { L: fr.contentWindow.__lms, gd: fr.contentDocument.getElementById('mapgl')?.__glDots }; };
+  { const { L, gd: d } = await open(''); await until(() => d?.sky?.shown >= 1, 60000); check('a star system has its sky', d?.sky?.shown === 1 && !!L.g.sys, `${d?.sky?.shown}`); }
+  { const { gd: d } = await open('&sky=off'); await wait(600); check('?sky=off: the plain night', !d?.sky?.shown && !d?.sky?.ready); }
+  fr.remove();
+} catch (e) { check('the test ran to its end', false, String(e?.stack ?? e)); }
+restore(); t.done();
+</script>
