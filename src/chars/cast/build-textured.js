@@ -11,6 +11,7 @@
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
 //     small  true: its small model where it has one (rigged.js SMALL): many people at once, seen from some way off
+//     bars   its buffers' changes (src/chars/bars.js) in place of those in gear/fits.js
 //     look   another look of the character (rigged.js looks): its coat and hair are .worn (src/chars/worn.js), and update({ dt, gone, leg, move }) swings them
 //     gentle ms: it is put together in pieces of about so many ms a frame, so the picture that is up keeps moving (slice.js); pieces: { longest, all } is filled in
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
@@ -25,6 +26,7 @@ import { createSlices, inOne } from '../../engine/slice.js';
 import { binding, restOf, skinDots, tidying } from '../skin.js';
 import { addTwist, turnTwist } from '../twist.js';
 import { lookOf, filesOf } from './rigged.js';
+import { FITS } from '../gear/fits.js';
 import { steadyFetch } from '../../res/steady.js';
 import { meshWeights } from './build-rigged.js';
 import { squeeze } from '../../engine/squeeze.js';
@@ -89,7 +91,7 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null } = {}) {
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null, bars = null } = {}) {
   const R = lookOf(who, look), f = filesOf(who, undefined, look), work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
@@ -164,7 +166,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     turnTwist(mesh); if (worn && air) worn.step(air.dt, { wind: worn.wind(air) }); sk.update(); u.uBones.value = sk.boneTexture; u.uBind.value.copy(mesh.bindMatrix); u.uPlace.value.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
   }
   const rest = restOf(mesh.skeleton.bones), made = { model, mesh };
-  if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true, body: f.bars }); }
+  if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true, body: f.bars, bars: bars ?? FITS[who]?.bars }); }
   update();
   return {
     who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,

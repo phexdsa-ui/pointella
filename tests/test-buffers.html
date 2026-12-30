@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: buffers of the clothes test</title>
+<!--
+  The buffers that push a cape or a coat aside (src/chars/bars.js) and the Character designer's view of them (games/designer/buffers.js,
+  docs/designer.md "Buffers"): what is set holds together and comes back from the file; with simulated touches Ivan's cape: a buffer tapped,
+  made thicker by a dot at its edge, dragged to another place, slid on the dial, both sides or one, off, Reset, Undo; the cloth gives way to it. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Character designer"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, fire, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { barId, otherSide, tidyBar, tidyBars, withBars } from '../src/chars/bars.js';
+import { tidyFits, fitsText } from '../src/chars/gear/fits-file.js';
+import { characterFile, readCharacter } from '../src/chars/gear/character-file.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e) => Math.abs(a - b) <= e;
+const load = async (text) => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); try { return (await import(u)).FITS; } finally { URL.revokeObjectURL(u); } };
+const ARM = 'L_Upperarm>L_Forearm:cape', OTHER = 'R_Upperarm>R_Forearm:cape', LEG = 'L_Thigh>L_Calf:cape';
+const page = (p) => { const r = $('view').getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; }, spot = (id = s().buffer) => s().buffers.place(id);
+const mid = (p) => page({ x: (p.e[0].x + p.e[1].x) / 2, y: (p.e[0].y + p.e[1].y) / 2 }), touch = async (p) => { fire(W(), $('view'), 'pointerdown', p.x, p.y); await wait(40); fire(W(), $('view'), 'pointerup', p.x, p.y); await wait(150); };
+const bars = () => s().fits.warrior?.bars, solid = (id) => s().worn().swing.solid.find((c) => c.id === id);
+const dial = async (from, to) => { const r = $('ring').getBoundingClientRect(), at = (a) => [r.left + Math.sin(a * Math.PI / 180) * 60, r.top - Math.cos(a * Math.PI / 180) * 60], el = $('dial'); fire(W(), el, 'pointerdown', ...at(from)); for (let i = 1; i <= 6; i++) { fire(W(), el, 'pointermove', ...at(from + (to - from) * i / 6)); await wait(16); } fire(W(), el, 'pointerup', ...at(to)); await wait(200); };
+const still = async () => { if (s().playing) await tap($('run2')); await wait(300); };
+
+try {
+  section('what is set');
+  const made = [{ from: 'L_Upperarm', to: 'L_Forearm', r: 0.5, for: 'cape' }, { from: 'Hip', to: 'Spine02', r: 0.7, r2: 0.6 }];
+  check('a buffer has a name, and its other side', barId(made[0]) === ARM && otherSide(ARM) === OTHER && otherSide('Hip>Spine02') === null);
+  check('changes go on top, the rest stays', same(withBars(made, { [ARM]: { r: 0.9, move: [0, 0, -0.2] } }), [{ ...made[0], r2: 0.5, r: 0.9, move: [0, 0, -0.2] }, made[1]].map((b, i) => (i ? b : { from: b.from, to: b.to, r: 0.9, for: 'cape', r2: 0.5, move: b.move }))));
+  check('what cannot be is left out or held back', same(tidyBar({ r: 99, r2: -1, move: [9, 'x', 0] }), { r: 2.5, r2: 0, move: [1.5, 0, 0] }) && tidyBar({ r: NaN }) === null && tidyBars({ 'no name': { r: 1 }, [ARM]: {} }) === null);
+  const mine = { warrior: { bars: { [ARM]: { r: 0.8, move: [0.1, 0, -0.2] } } } };
+  check('they come back from fits.js and from the character\'s file as they went in', same(tidyFits(mine), mine) && same(await load(fitsText(mine)), mine) && same(readCharacter(JSON.stringify(characterFile('warrior', { gear: [] }, mine.warrior))).fits, mine.warrior), fitsText(mine));
+
+  section('the view');
+  localStorage.removeItem('pointella.designer'); frame.src = '../games/designer.html?px=0.5&who=punk-man&tab=check'; await until(() => s()?.ready, 120000);
+  check('who has no moving clothes has no key for it', $('buffers').hidden); frame.src = 'about:blank'; await wait(50);
+  frame.src = '../games/designer.html?px=0.5&who=warrior&gear=blade&tab=check'; await until(() => s()?.ready, 120000); await wait(500);
+  check('Ivan has: the key Buffers under Check', !$('buffers').hidden && !s().look2); await tap($('buffers'));
+  await until(() => s().look2 && s().ready, 120000); await until(() => s().frames > 3, 5000); await wait(500); s().worn = () => s().buffers.now().worn;
+  check('he comes in his cape and walks, with nothing in his hand', s().worn()?.meshes.some((m) => m.name === 'cape') && s().playing && s().cloth === 'cape' && !Object.keys(s().outfit.worn).length && /buffers/.test($('sum').textContent), $('sum').textContent);
+  check('with his own walk', s().buffers.now().R.walk === 'proud'); await still();
+  await touch(mid(spot(ARM))); check('a tap on the buffer of his arm opens its ring', s().buffer === ARM && !$('ring').hidden && one('#ring .mid').textContent.startsWith('Left upper arm'), `${s().buffer} ${one('#ring .mid').textContent}`);
+
+  section('by touch');
+  { const p = spot(), k = p.knobs[1], r = solid(ARM).r2, a = page(k), out = (k.x - p.e[1].x) * 0.8, up = (k.y - p.e[1].y) * 0.8; await drag($('view'), a, { x: a.x + out, y: a.y + up }); await wait(200);
+    check('a dot at its edge, dragged out: that end is thicker, the other stays', near(solid(ARM).r2, r * 1.8, r * 0.25) && bars()[ARM].r === undefined, `${r} then ${solid(ARM).r2}`); check('the right arm goes along', near(solid(OTHER).r2, solid(ARM).r2, 1e-6) && !$('undo').disabled); }
+  await tap($('undo')); await wait(150); check('Undo takes it back, on the body too', !bars() && near(solid(ARM).r2, 0.48, 1e-6));
+  { const c = solid(ARM), a0 = c.a1.toArray(), [x0, y0] = [spot().e[0].x, spot().e[0].y], p = mid(spot()); await drag($('view'), p, { x: p.x + 20, y: p.y - 12 }); await wait(300); const [x1, y1] = [spot().e[0].x, spot().e[0].y];
+    check('dragged in the middle it goes with the finger', near(x1 - x0, 20, 4) && near(y1 - y0, -12, 4), `${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`); const m = bars()[ARM].move, o = bars()[OTHER].move; check('and the right one as in a mirror', near(m[0], -o[0], 1e-6) && near(m[1], o[1], 1e-6) && !same(a0, c.a1.toArray()), JSON.stringify([m, o])); }
+  check('kept on the device', !!JSON.parse(localStorage.getItem('pointella.designer'))?.warrior?.bars);
+  await tap(one('[data-tool="reset"]')); await wait(150); check('Reset: as it was made', !bars());
+  await tap(one('[data-tool="both"]')); await tap(one('[data-tool="thick"]')); await wait(300);
+  { const f = s().buffers.dial.now().f; await dial((f - 0.5) * 300, 0); check('Both sides off, Thickness on the dial: only this one', near(solid(ARM).r, 1.25, 0.05) && !bars()[OTHER] && one('#ring .mid').textContent === 'Top45 cm', one('#ring .mid').textContent); }
+
+  section('the cloth');
+  { const cape = () => s().worn().swing.at.filter((x) => x.p.name === 'cape').map((x) => x.now.clone()), deep = () => { const c = solid(ARM), l = c.b1.clone().sub(c.a1), L = l.lengthSq(); return Math.max(0, ...cape().map((p) => { const k = Math.max(0, Math.min(1, p.clone().sub(c.a1).dot(l) / L)); return c.r + (c.r2 - c.r) * k - p.distanceTo(c.a1.clone().addScaledVector(l, k)); })); }, mean = (a) => a.reduce((x, p) => x + p.z, 0) / a.length;
+    await wait(1500); const z = mean(cape()); s().buffers.dial.grab(); s().buffers.dial.set(0); s().buffers.dial.drop(); await wait(2500); const z0 = mean(cape()); check('the thick arm holds the cape off his back, a thin one lets it hang nearer', z < z0 - 0.03, `${z.toFixed(2)} then ${z0.toFixed(2)}`); check('at the end no thread is deep in it', deep() < 0.15, deep().toFixed(2)); }
+  await tap($('undo')); await tap($('undo')); await tap(one('[data-tool="back"]')); await wait(200);
+  await tap(one('[data-tool="off"]')); await wait(200); check('Turn off: it pushes nothing', solid(ARM).r === 0 && solid(ARM).r2 === 0 && one('#ring .mid').textContent.endsWith('off')); await tap(one('[data-tool="off"]')); await wait(200); check('Turn on: as made', !bars() && solid(ARM).r > 0.5);
+  await touch(page({ x: 8, y: s().stage.height - 200 })); check('a tap beside everything closes the ring', s().buffer === null && $('ring').hidden);
+  { const m = s().move; await tap($('nextMove')); check('Move: the next one', s().move !== m); await tap($('cloth')); check('the first key goes on to the hair, with its own buffers', s().cloth !== 'cape' && s().buffers.place(ARM) === undefined || s().cloth !== 'cape'); }
+
+  section('and back');
+  s().fits.warrior = { ...s().fits.warrior, bars: { [LEG]: { r: 1.2 } } }; await tap($('menu')); await until(() => !s().look2 && s().ready, 120000); await wait(300);
+  check('Back: Check, in his gear again', s().tab === 'check' && !!s().outfit.worn.blade, JSON.stringify(s().outfit.outfit));
+  check('Save has the buffers in his file', readCharacter(s().fileText()).fits.bars?.[LEG]?.r === 1.2);
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join());
+} catch (e) { check('no exception', false, e.stack || e.message); }
+restore(); t.done();
+</script>

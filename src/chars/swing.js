@@ -13,7 +13,8 @@
 //               (her left side at rest, mirrored for the right): a cape with armholes hangs behind the arms, not round them
 //       behind  [{ on: 'Head', z }, { on: 'Spine02', z }]: never in front of her. Two walls, each turning with its bone, z behind (-) or before it
 //               at rest: the upper points stay behind the first, the lower ones behind the second, those between behind a mean of both
-//   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for }]: what it (or only the part `for`) can't go through
+//   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for, move, way }]: what it (or only the part `for`) can't go through;
+//                             move: off its bones, way: on which side of it the cloth belongs, both as [x, y, z] at rest. .bars(list): other r, r2 and move from now on (bars.js)
 //     .step(dt, { wind })     after the pose, before the skin moves. wind: the air that goes by, world units a second [x, y, z]
 //     .rest()                 hangs as at rest from here on (another move of another place, a jump in time)
 //     .fit({ size, floor })   she stands in another world than the one she was made in: so many times as big as at first, on a floor at this height
@@ -25,6 +26,7 @@
 //                             r: how thick (0: not there). Returns it: r can change, and limb (true: cloth goes round its outer side)
 //     .points(name)           where a part's points are, for tests
 import * as THREE from 'three';
+import { barId } from './bars.js';
 
 const G = 56;                 // world units: a character is 10 tall, so this is 9.81 m/s2 for 1.75 m
 const TICK = 1 / 120, MOST = 5; // a fixed small step; at most so many a frame (a slow phone gets slower cloth, no wild one)
@@ -78,8 +80,12 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     const next = at[r + 1] ?? (p.ring === 'closed' ? at[0] : null); if (!p.ring || !next) return;
     row.forEach((x, i) => { if (!next[i]) return; link(x, next[i], 0.7); if (i) { link(row[i - 1], next[i], 0.3); link(x, next[i - 1], 0.3); } }); // across, and slanted against shearing
   });
-  const solid = body.map((c) => ({ a: by[c.from], b: by[c.to], r: c.r, r2: c.r2 ?? c.r, for: c.for, limb: /Thigh|Calf/.test(c.from), off: c.off ? new THREE.Vector3(...c.off) : null, way: c.way ? new THREE.Vector3(...c.way).transformDirection((by.Spine02 ?? c.a ?? mesh.skeleton.bones[0]).matrixWorld.clone().invert()) : null, w: new THREE.Vector3(), a0: new THREE.Vector3(), a1: new THREE.Vector3(), b0: new THREE.Vector3(), b1: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3() })).filter((c) => c.a && c.b);
-  const limbs = () => { for (const c of solid) { if (c.way) c.w.copy(c.way).transformDirection(by.Spine02.matrixWorld); if (c.pa) { c.a1.copy(c.pa).applyMatrix4(c.a.matrixWorld); c.b1.copy(c.pb).applyMatrix4(c.a.matrixWorld); continue; } c.a1.setFromMatrixPosition(c.a.matrixWorld); c.b1.setFromMatrixPosition(c.b.matrixWorld); if (c.off) { c.a1.add(c.off); c.b1.add(c.off); } } };
+  let grown = 1; // how much bigger than it was built (fit)
+  const solid = body.map((c) => ({ a: by[c.from], b: by[c.to], r: c.r, r2: c.r2 ?? c.r, for: c.for, limb: /Thigh|Calf/.test(c.from), off: c.off ? new THREE.Vector3(...c.off) : null, way: c.way ? new THREE.Vector3(...c.way).transformDirection((by.Spine02 ?? c.a ?? mesh.skeleton.bones[0]).matrixWorld.clone().invert()) : null, w: new THREE.Vector3(), a0: new THREE.Vector3(), a1: new THREE.Vector3(), b0: new THREE.Vector3(), b1: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3(), id: barId(c) })).filter((c) => c.a && c.b);
+  // move: a bar beside its bones, each end turned with its own
+  const restTurn = new Map(solid.flatMap((c) => [c.a, c.b]).map((b) => [b, b.getWorldQuaternion(new THREE.Quaternion()).invert()])), shift = (c, move) => { c.ma = move ? new THREE.Vector3(...move).applyQuaternion(restTurn.get(c.a)) : null; c.mb = move ? new THREE.Vector3(...move).applyQuaternion(restTurn.get(c.b)) : null; };
+  body.filter((c) => by[c.from] && by[c.to]).forEach((c, i) => { solid[i].turn0 = restTurn.get(solid[i].a); shift(solid[i], c.move); }); // turn0: into its first bone, as it stood at rest
+  const limbs = () => { for (const c of solid) { if (c.way) c.w.copy(c.way).transformDirection(by.Spine02.matrixWorld); if (c.pa) { c.a1.copy(c.pa).applyMatrix4(c.a.matrixWorld); c.b1.copy(c.pb).applyMatrix4(c.a.matrixWorld); continue; } c.a1.setFromMatrixPosition(c.a.matrixWorld); c.b1.setFromMatrixPosition(c.b.matrixWorld); if (c.off) { c.a1.add(c.off); c.b1.add(c.off); } if (c.ma) { c.a1.add(vd.copy(c.ma).multiplyScalar(grown).applyQuaternion(c.a.getWorldQuaternion(qa))); c.b1.add(vd.copy(c.mb).multiplyScalar(grown).applyQuaternion(c.b.getWorldQuaternion(qa))); } } };
   // where the limbs are at rest, seen from the hip: the cloth starts round those and the limbs move into the pose, so no leg starts outside
   const hip = by.Hip ?? mesh.skeleton.bones[0]; limbs(); ma.copy(hip.matrixWorld).invert(); for (const c of solid) { c.ha = c.a1.clone().applyMatrix4(ma); c.hb = c.b1.clone().applyMatrix4(ma); }
   // which way is out of the coat, more to the side than to the front: an open coat goes round a leg, not over it
@@ -227,13 +233,15 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
 
   let big = 1;
   function fit({ size = big, floor: ground = floor }) { // all that is a length in the world goes along (a stopper has its own r)
-    const k = size / big; hung = null; big = size; floor = ground; fresh = true; if (k === 1) return;
+    const k = size / big; hung = null; grown *= k; big = size; floor = ground; fresh = true; if (k === 1) return;
     for (const l of links) l.long *= k; for (const x of P) { x.top *= k; x.still = null; } for (const p of parts) p.thick *= k; for (const o of overs) o.gap *= k;
     for (const c of solid) if (!c.pa) { c.r *= k; c.r2 *= k; }
   }
 
+  // other sizes and places for the bars, at once (the Character designer): the whole list, as given at first
+  function bars(list) { for (const n of list) for (const c of solid) if (c.id === barId(n) && !c.pa) { c.r = n.r * grown; c.r2 = (n.r2 ?? n.r) * grown; shift(c, n.move); } }
   return {
-    parts, solid, fit, get ticks() { return ticks; }, // how many small steps so far: tests
+    parts, solid, fit, bars, get ticks() { return ticks; }, // how many small steps so far: tests
     // how deep the worst thread of a part lies inside a limb, as a share of its thickness (0: none; not at the hip joint, where a coat lies close): tests
     inside(name, limb = /Thigh|Calf/) { let most = 0, worst = null; const s0 = new THREE.Vector3(), s1 = new THREE.Vector3(), ray = new THREE.Ray(); for (const { a, b, soft } of links) { if (a.p.name !== name || soft < 0.5) continue; for (const c of solid) { if (!limb.test(c.a.name)) continue; va.copy(c.b1).sub(c.a1); const l = va.length(); ray.origin.copy(c.a1); ray.direction.copy(va).divideScalar(l); const d = Math.sqrt(ray.distanceSqToSegment(a.now, b.now, s0, s1)), k = s0.distanceTo(c.a1) / l; if (k <= 1 && (k > 0.3 || !/Thigh/.test(c.a.name))) { const q = 1 - d / (c.r + (c.r2 - c.r) * k); if (q > most) { most = q; worst = `${c.a.name} ${k.toFixed(2)} ${a.b.name} ${b.b.name}`; } } } } this.worst = worst; return most; },
     rest() { fresh = true; }, sweep, stopper, grip, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,

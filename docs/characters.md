@@ -402,6 +402,7 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
   bars that push to the nearest side sent the cloth the wrong way once an elbow was through. Now a bar can say on which side of it the cloth belongs (`way` in `rigged.js`: behind the arm), also
   where the arm has already gone through. The first lines from both edges are no longer fast at the armhole (`loose` in `HANGS`, `worn.js`): they are drawn to a place behind the arm (a choice), so no strip of cloth
   lies across it. `tests/test-outfit.html` looks from the arms to the back while he walks.
+- The buffers are seen and changed in the Character designer ([designer.md](designer.md#buffers)).
 - `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
 - Checks: `tests/test-outfit.html`.
 

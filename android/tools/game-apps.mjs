@@ -40,6 +40,7 @@ const said = (id) => [`src/chars/voices/${id}/mouth.json`, ...[...new Set(lines[
 
 const voiced = (id, texts) => texts.filter((t) => hasVoice(id, t)).map((t) => `src/chars/voices/${id}/${lineKey(t)}.ogg`);
 const textured = Object.keys(RIGGED).filter((id) => RIGGED[id].texture), dressed = textured.filter((id) => !RIGGED[id].stiff && !RIGGED[id].guest); // who the Character designer has: canDress in src/chars/gear/gear.js
+const clothes = (id) => Object.keys(RIGGED[id].looks ?? {}).flatMap((look) => { const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }); // the look with a cape or a coat, whose buffers it shows
 const hull = (id) => [`src/ships/models/${id}/${SHIPS[id].model}`, `src/ships/models/${id}/${SHIPS[id].lines}`];
 const PEOPLE_EACH = { id: 'people', title: 'the character', each: true, files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/paint.png'] };
 
@@ -87,8 +88,8 @@ export const GAME_APPS = {
   character: {
     name: 'Character Designer', page: 'games/designer.html', release: 'character-designer', apk: 'pointella-character-designer.apk', tool: true,
     about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.', first: 'A character downloads once, when you open it, then it works offline.',
-    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...dressed.flatMap((id) => [...person(id), `src/chars/cast/models/${id}/paint.png`])],
-    bundles: [PEOPLE_EACH, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
+    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...dressed.flatMap((id) => [...person(id), ...clothes(id), `src/chars/cast/models/${id}/paint.png`])],
+    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
   },
   galaxy: { // with the System designer, which its key Inside opens
     name: 'Galaxy Designer', page: 'games/galaxy-designer.html', pages: ['games/system-designer.html'], release: 'galaxy-designer', apk: 'pointella-galaxy-designer.apk', tool: true,
