@@ -7,9 +7,10 @@
 //   drawHallSite(ctx, g, site, v)  v: { S(x, y) -> [sx, sy], z, t }: the model up close, a gold dot far out, its tag
 //   nearHall(g, x, y)            true when a point (your mothership) is at the hall's heart: where treasures are analysed
 
-import { hallModel } from './hall-art.js';
+import { hallModel, stale } from './hall-art.js';
+import { drawHall } from './hall-models.js';
 import { unpackRecipe, hallSpot, nearHall } from './hall.js';
-import { drawStruct } from './struct-art.js';
+import { longTag } from './wings.js';
 import { TEAMS } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { hex as rgbOf } from '../../src/core/paint2d.js';
@@ -21,7 +22,7 @@ let last = null;
 export function hallSite(hall) {
   if (!hall?.recipe) return null;
   const key = `${hall.recipe}|${hall.tier}|${hall.n}`;
-  if (last?.key !== key) last = { key, hall, model: hallModel(unpackRecipe(hall.recipe), { tier: Math.max(1, hall.tier | 0), members: hall.n, on: hall.n }) };
+  if (last?.key !== key || stale(last.model)) last = { key, hall, model: hallModel(unpackRecipe(hall.recipe), { tier: Math.max(1, hall.tier | 0), members: hall.n, on: hall.n }) };
   return { hall, model: last.model };
 }
 
@@ -32,10 +33,10 @@ export function drawHallSite(ctx, g, site, { S, z, t }) {
   if (r > 18) {
     const w = r * 2.4;
     ctx.save(); ctx.translate(sx - w / 2, sy - w / 2);
-    drawStruct(ctx, site.model, w, w, t, { pitch: 0.42, zoom: 0.95, step: r > 120 ? 1 : r > 60 ? 2 : 3, team, dot: Math.max(0.8, w / 320) });
+    drawHall(ctx, site.model, w, w, t, { pitch: 0.42, zoom: 0.95, step: r > 120 ? 1 : r > 60 ? 2 : 3, team, dot: Math.max(0.8, w / 320) });
     ctx.restore();
   } else { ctx.fillStyle = BRAND.color['mood-amber']; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(sx, sy, Math.max(2, r * 0.4), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
   // its tag under it, in the face's blue (a label of the UI over the art)
   ctx.save(); ctx.font = `400 ${Math.round(Math.max(11, Math.min(16, r * 0.12)))}px ${BRAND.font.display}`; ctx.textAlign = 'center';
-  ctx.fillStyle = BRAND.color['dot-soft']; ctx.globalAlpha = 0.9; ctx.fillText(`[${site.hall.tag}]`, sx, sy + Math.max(r * 1.15, 14) + 12); ctx.restore();
+  ctx.fillStyle = BRAND.color['dot-soft']; ctx.globalAlpha = 0.9; ctx.fillText(`[${longTag(site.hall.team, site.hall.tag)}]`, sx, sy + Math.max(r * 1.15, 14) + 12); ctx.restore();
 }

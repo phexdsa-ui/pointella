@@ -4,6 +4,42 @@ The games, characters, ships and designers round a face drawn as dots (WebGL2, p
 their Android apps (android/), which show the same pages in WebViews. The floating head (overlay.html), the singer, their
 mini-games and the Pointella app live in phexdsa-ui/pointella-floater; copies shared with it: [docs/gaps.md](docs/gaps.md).
 
+## Skills and tools: look here first
+
+Before a job, load its skill (`.claude/skills/<name>/SKILL.md`: the Skill tool, or read the file) and use the tool that is there instead of
+writing one. How to call a tool stands at its top. Here in full, because after a compaction this file is all that is read again.
+`node tests/check-lists.mjs` fails for a skill or script that is missing here: a new one gets its line, a one-off script stays out of the repo.
+
+| Skill | For |
+| --- | --- |
+| `new-character` | a new character, or a wrong eye, lid, mouth or mood |
+| `sogni-model` | a ship, building or gear piece from a picture |
+| `scene-directing` | a scene, intro or trailer |
+| `pointella-release` | main to live, notes, GitHub, Discord |
+| `youtube-upload` | a video on Phex's channel |
+
+The repo's text of a skill is the one that counts; it changes by pull request. The one in Phex's account only points here.
+
+- **Every clone, once**: `node tools/names.mjs setup` ([docs/names.md](docs/names.md)).
+- **Checks**: `tests/check-lists.mjs`, `run-all.mjs` (test pages), `affected.mjs` (which pages a change touches), `shares.mjs`, `texts.mjs` (the game's languages),
+  `names-test.mjs`, `tools-test.mjs`, `studio-start.mjs`, `pool-compare.mjs` (battle maths).
+- **Look by eye**: `tests/face-shots.mjs` (faces), `hud-shots.mjs` (the game's HUD), `tools/model-kit/look.mjs` (models), `tools/film/film.mjs stills`.
+- **3D models** (`tools/model-kit/`, [docs/model-kit.md](docs/model-kit.md)): `sogni.mjs` (picture, model), `sogni-clips.mjs` (video, music), `finish.mjs` (into
+  the repo's form; its maths `geometry.mjs`), `game.mjs` (light for the map), `hall.mjs` (a Wing hall's pieces), `match.mjs`, `roll.mjs`, `tip.mjs`, `skin.mjs`, `relic.mjs`, `spheres.mjs` (fixes and
+  looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people), `eyes.mjs` (clean eyes),
+  `dress.mjs`, `outfit.mjs` (coat, hair, layers that swing), `tripo-body.mjs`, `tripo-gold.mjs`, `tripo-hair.mjs`, `tone.mjs`, `slim.mjs` (a Tripo body made ready). By script in Blender: `tools/blender/` ([docs/blender.md](docs/blender.md)).
+- **Characters**: `tools/face-put.mjs`, `tools/character-fits.mjs` (what the Face tool and the Character designer saved), `src/chars/cast/bake.mjs`, `bake-small.mjs`,
+  `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/kimodo/to-moves.py` (moves made from words), `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
+- **Voices** (`src/chars/voices/`, [docs/voices.md](docs/voices.md)): `render.mjs` (runs `qwen.py`), `visemes.mjs` (runs `visemes.py`), `fix-mouth.mjs`.
+- **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
+  (promo), `tools/battle-film/film.mjs`, `shots.mjs`, `cut.py` (fights), `media/sounds/make.py` (effects), `tools/music/loop.py`, `seam.py`, `media/music/cut.py` (music).
+- **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`.
+- **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `check-system.mjs`, `check-scene.mjs`, `check-battle.mjs`, `check-character.mjs`, `check-face.mjs`, `put-sky.mjs` (a system's sky, to players), `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
+  often). The studio on the PC: `tools/studio/start.mjs` (runs `terminal.py`).
+- **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`,
+  icons `dice-icon.py`, `game-icons.py`, `lms-icon.py`, `sim-icon.py`.
+- **Site and server**, run by GitHub: `tests/stamp-site.mjs`, `res-list.mjs`, `off-site.mjs`, `server/live-site.sh`, `vps-deploy.sh`, `vps-setup.sh`, `discord-deploy.sh`, `translate-check.mjs`.
+
 ## Tests are a must for new features
 
 Every new feature, and every change to how a feature behaves, comes with
@@ -50,7 +86,7 @@ tests in the same pull request. No tests, no merge.
   WebKit-only checks. Timing checks on heavy pages (dice ring, catch flick)
   can flake under load: rerun them alone before calling them broken.
 - Last Man Standing's HUD ([docs/lms/hud.md](docs/lms/hud.md)): a change to
-  anything over the map runs `tests/test-lms-hud.html` (eleven sizes, five
+  anything over the map runs `tests/test-lms-hud.html` (twelve sizes, five
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
@@ -73,8 +109,11 @@ tests in the same pull request. No tests, no merge.
   `games/face.html` and never typed in blind, looked at with `tests/face-shots.mjs`) plus an entry there. The
   Resources group checks every entry with no page change: `tests/test-res-chars.html`
   (files and engine core only, checks in `tests/res-check.js`) and
-  `tests/test-rigged.html` (the page, with touches). A change to a character or
-  to `src/chars/sample.js`, `skin.js` or `render.js` runs both.
+  `tests/test-cast.html` (the Characters page and the talking frame, with touches; `?who=<id>` for one). A change to a character or
+  to `src/chars/sample.js`, `skin.js` or `render.js` runs both. A check that goes through every character goes in there, so each is
+  loaded once (Phex; [docs/testing.md](docs/testing.md#by-character)).
+- Every new or changed text of Last Man Standing goes through `txt` / `txn` and comes in all its languages in the same pull request
+  ([docs/lms/languages.md](docs/lms/languages.md)): `node tests/texts.mjs` says what is missing, `tests/check-lists.mjs` fails until it is there.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 
@@ -92,7 +131,8 @@ brand.md says where they are. A new project's pieces get a row there.
 A tool's options never stand in rows of buttons (Phex: "that button stufd is
 horrible"): tools go on a ring round the thing in hand, what can be added on a
 shelf of pictures, what is there on a plan. That is a workshop, `ui/workshop.js`
-(docs/ui-patterns.md, "A workshop"); a new tool page starts from it.
+(docs/ui-patterns.md, "A workshop"); a new tool page starts from it. The studio (`games/studio.html`, [docs/studio.md](docs/studio.md)) is the exception:
+Phex wants "clear working tools presented as toolbars" there, the same nine for every piece. A tool joins it through `window.studioTool`.
 How the controls are built and how to add one (the layers, the shapes:
 disc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
 which side a button belongs to): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
@@ -104,7 +144,7 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 
 - Only "Phex" may appear as a name in files, commits, branch names and pull
   requests: never another name or nickname, never a local home path,
-  never a real person's details.
+  never a real person's details. A hook and GitHub check it ([docs/names.md](docs/names.md)).
 - Samples, mock-ups and screenshots never name other companies' games, apps
   or brands ("this game", "the helper app").
 - Pull requests: Phex's standing word is "just merge them when they are
@@ -120,7 +160,7 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - Big files (models, music) are not in the APKs: `android/tools/res-bundles.mjs`
   names them, the app downloads each once by its hash, the site loads them with
   `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
-  the release `res`.
+  the release `res` or the ones after it (`res-2` ...: GitHub allows 1000 files in each).
 - The mini-games' and tools' apps (`android/games`, [docs/game-apps.md](docs/game-apps.md)): a page that loads a new kind of file by a name built at run
   time gets it in `android/tools/game-apps.mjs`; imports, style sheets and fonts are found by themselves.
 - All our apps share their big files through Pointella Assets when it is installed (`android/store`, [docs/assets-app.md](docs/assets-app.md)): a big file

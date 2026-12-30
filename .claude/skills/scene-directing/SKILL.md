@@ -1,0 +1,53 @@
+---
+name: "scene-directing"
+description: "Direct a scene, intro or trailer for Pointella, rendered live in our engine: story, shots, cuts on the beat, sound, checks. Use when Phex wants a scene, trailer or intro."
+---
+
+# Direct a scene
+
+Read `docs/opening-film.md` and `docs/intro.md` in the pointella repo first. They say how our films are built; this says how to direct one. Where they differ, the docs win.
+
+## 1. The idea, before any code
+
+- Say the story in one sentence: who wants what, what goes wrong, how it is different at the end. If that does not work, the film will not either.
+- Pick one person or one ship the viewer stays with. A picture with everything in it has nobody to follow.
+- When Phex sends an example, learn how it tells: how long shots hold, when it gets quiet, what it leaves out. Never copy its look, its cards or its ending (Phex: "you copied the style a bit too much"). Never name it in the repo.
+- Whales are a key feature of Last Man Standing: they belong at the start and the end of its films.
+
+## 2. The arc
+
+- Quiet, something is wrong, it breaks loose, the worst moment, the quiet after it.
+- Calm scenes stay calm (Phex: "not so busy in calm scenes"): one thing in the picture, a slow camera, ten beats and more.
+- The world tells the story: a display on the station, an alarm, numbers that fall. No text cards over blurred pictures, no black pauses.
+- After a fight comes an after-raid, not a horror film: lamps flicker and fail, sparks, smoke, people get up.
+- An open end is fine when it is the start of a story.
+
+## 3. The shot list
+
+- Write it in `src/story/shots.js`, in beats of 90 a minute, so that cuts and blows land on the music.
+- For each shot: what the viewer learns, who is in it, the camera's one move, how many beats. Take out a shot that teaches nothing new.
+- Long shots at the start and end, down to one beat at the peak. Change the size of the picture from cut to cut: wide, close, wide.
+- When two places fight at once, cut between them, and keep left and right the same for each side.
+
+## 4. Build it
+
+- Use the scenes, people and moves that are there before making new ones.
+- Every picture follows from the film's time alone. Nothing is kept from the picture before, so it can be jumped about in, recorded and tested.
+- Nothing is loaded before the person taps, and there is always a Skip.
+- No paid generation without showing Phex the price first.
+
+## 5. The sound
+
+- One file a film, made for exactly this cut: voices, blows, alarms, music. The film follows the sound's clock.
+- Loudness follows the arc: calm scenes about 10 dB below the battle. Measure it every few seconds.
+- A changed shot list needs its sound made again: `tools/film/score.py`.
+- Claude cannot hear it. Say so and ask Phex to listen.
+
+## 6. Look at it before Phex does
+
+1. Stills of every shot, two or three for long ones, on one sheet (`tools/film/film.mjs`). Check: who is in the picture, is it too dark or too bright, does anything stand in the way, do letters fit.
+2. Fix, and draw only the changed shots again.
+3. Run `tests/test-film.html`. Who must be seen is in its `SEEN` list.
+4. Send Phex the film with the story in a few sentences, what was not heard or not tried on a phone, and one question.
+
+Then docs and tests in the same pull request.

@@ -34,8 +34,8 @@ import org.json.JSONObject;
  * The app's big files (3D models, music, the voice filter), kept out of the
  * APK and downloaded once, when first needed (docs/resources.md). The APK's
  * res-list.json (android/tools/split-res.mjs) says which path has which
- * SHA-256; the file comes from this repo's release "res", where its name is
- * that hash, and is kept as files/res/<hash>. An update brings a new list:
+ * SHA-256; the file comes from this repo's release "res" (or the next one of
+ * TAGS, GitHub allows 1000 files in each), where its name is that hash, and is kept as files/res/<hash>. An update brings a new list:
  * what did not change is there already, what changed downloads, what no list
  * entry names any more is deleted.
  *
@@ -53,6 +53,7 @@ import org.json.JSONObject;
  */
 final class ResFiles {
     static final String TAG = "res", LIST = "web/res-list.json", ROOT = "web/";
+    static final String[] TAGS = { TAG, "res-2", "res-3", "res-4" }; // the same as in android/tools/upload-res.sh
     static final int TRIES = 2;
 
     static final class Entry {
@@ -396,12 +397,21 @@ final class ResFiles {
         }, "pointella-res-tidy").start();
     }
 
-    static InputStream web(String sha) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(ReleaseCheck.downloadUrl(TAG, sha)).openConnection();
+    static InputStream web(String sha) throws IOException { return among(TAGS, (tag) -> web(tag, sha)); }
+
+    /** From the first release that has it. Only "not there" goes on to the next: with no network there is nothing to look for. */
+    static InputStream among(String[] tags, Source in) throws IOException {
+        FileNotFoundException none = null;
+        for (String tag : tags) try { return in.open(tag); } catch (FileNotFoundException e) { none = e; }
+        throw none == null ? new FileNotFoundException("no release") : none;
+    }
+
+    private static InputStream web(String tag, String sha) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(ReleaseCheck.downloadUrl(tag, sha)).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "Pointella-res");
-        if (c.getResponseCode() / 100 != 2) { int code = c.getResponseCode(); c.disconnect(); throw new IOException("HTTP " + code); }
+        if (c.getResponseCode() / 100 != 2) { int code = c.getResponseCode(); c.disconnect(); if (code == 404) throw new FileNotFoundException("HTTP 404"); throw new IOException("HTTP " + code); }
         return c.getInputStream();
     }
 }

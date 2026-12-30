@@ -8,6 +8,7 @@
 //     door.always / door.setAlways(on)   the switch "Play at every start"
 //     door.close() / .isOpen / .frame
 import { createDoor } from './brawl-door.js';
+import { t as txt } from '../../ui/text.js';
 
 export const storyKey = (film) => `lms.film.${film}`; // localStorage: '1' once offered, watched or not
 export const ALWAYS_KEY = 'lms.film.always'; // localStorage: '0' switched off (games/film.html writes it too)
@@ -16,7 +17,7 @@ export const filmUrl = (film, how = null) => `${new URL('../film.html', import.m
 
 export function createStoryDoor({ store = (() => { try { return globalThis.localStorage; } catch { return null; } })(), visit = (() => { try { return globalThis.sessionStorage; } catch { return null; } })(), now = Date.now, ...more } = {}) {
   let film = 'opening', how = null, then = null;
-  const door = createDoor({ id: 'story', title: 'Film', url: () => filmUrl(film, how), said: 'film', ...more, onClose: () => { const f = then; then = null; more.onClose?.(); f?.(); } });
+  const door = createDoor({ id: 'story', title: txt('Film'), url: () => filmUrl(film, how), said: 'film', ...more, onClose: () => { const f = then; then = null; more.onClose?.(); f?.(); } });
   const seen = (id) => { try { return store?.getItem(storyKey(id)) === '1'; } catch { return true; } }; // no storage: never ask, or it would ask every time
   return {
     open(id, after = null, as = null) { if (door.isOpen) return; film = id; how = as; then = after; try { store?.setItem(storyKey(id), '1'); } catch { /* fine */ } door.open(); },

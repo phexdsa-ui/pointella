@@ -1,9 +1,11 @@
 // The fleet sidebar and a fleet's ring: tap a disc to look at a fleet, hold or swipe for a group, the ring gives its orders.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { fleetsNow } from './repair.js';
 import { TYPES, TYPE_IDS, RULES, FLAGS } from './rules.js';
 import { dotIcon } from '../../ui/icons.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO } from './ring.js';
 import { fleetState, fleetAct, fleetPips, ACT_GUARD_MS } from './fleet-state.js';
+import { t as txt, inLang, tn as txn } from '../../ui/text.js';
 
 export function createFleetBar(ui) {
   const { $ } = ui;
@@ -38,11 +40,11 @@ export function createFleetBar(ui) {
         if (swiped) return;
         const now = performance.now();
         closeRing();
-        if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; if (toAll) { selectAll(); ui.hint(`All ${ui.view.selected.size} selected: tap the map`, 1600); } else selectOnly(f); return; }
+        if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; if (toAll) { selectAll(); ui.hint(txt('All {n} selected: tap the map', { n: ui.view.selected.size }), 1600); } else selectOnly(f); return; }
         lastUp = now;
         toAll = ui.view.selected.has(f.id) && !allSelected();
         toggle(f);
-        if (!ui.view.selected.has(f.id)) ui.hint(ui.view.selected.size ? `Fleet ${f.idx + 1} left the group · ${ui.view.selected.size} selected` : 'None selected', 1400);
+        if (!ui.view.selected.has(f.id)) ui.hint(ui.view.selected.size ? txt('Fleet {n} left the group · {n2} selected', { n: f.idx + 1, n2: ui.view.selected.size }) : txt('None selected'), 1400);
       };
       disc.addEventListener('pointermove', (e) => {
         // a swipe along the sidebar selects a group: every disc the finger crosses
@@ -61,7 +63,7 @@ export function createFleetBar(ui) {
           swipe.seen.add(x.id);
           if (swipe.on) ui.view.selected.add(x.id); else ui.view.selected.delete(x.id);
         }
-        ui.hint(ui.view.selected.size ? `${ui.view.selected.size} selected: tap the map` : 'None selected', 1600);
+        ui.hint(ui.view.selected.size ? txt('{n} selected: tap the map', { n: ui.view.selected.size }) : txt('None selected'), 1600);
         updateSide();
       });
       disc.addEventListener('pointerup', up);
@@ -75,32 +77,45 @@ export function createFleetBar(ui) {
   function selectOnly(f) {
     ui.view.selected.clear(); ui.view.selected.add(f.id);
     closeRing(); updateSide();
-    ui.hint(`Only fleet ${f.idx + 1}`, 1400);
+    ui.hint(txt('Only fleet {n}', { n: f.idx + 1 }), 1400);
   }
   // a long tap on a disc while a ring is open: that fleet home, or out of its fight
   function homeOrRetreat(f) {
-    if (f.battle) { const r = ui.g.retreat(ui.ME, f.id); ui.hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); }
-    else if (f.state === 'home') ui.hint(`Fleet ${f.idx + 1} is home`, 1400);
-    else { const r = ui.g.send(ui.ME, [f.id], { kind: 'home' }); ui.hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); }
+    if (f.battle) { const r = ui.g.retreat(ui.ME, f.id); ui.hint(r.ok ? txt('Fleet {n} retreats: home in {retreatS} s', { n: f.idx + 1, retreatS: RULES.retreatS }) : txt('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) })); }
+    else if (f.state === 'home') ui.hint(txt('Fleet {n} is home', { n: f.idx + 1 }), 1400);
+    else { const r = ui.g.send(ui.ME, [f.id], { kind: 'home' }); ui.hint(r.ok ? txt('Fleet {n}: coming home', { n: f.idx + 1 }) : txt('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) })); }
     updateSide();
   }
   // speed up these fleets, the ones that fly
   function boostFleets(list) {
     const flying = list.filter((f) => f.state === 'move' || f.state === 'hold');
-    if (!flying.length) { ui.hint('Speed up: no fleet is flying'); return 0; }
+    if (!flying.length) { ui.hint(txt('Speed up: no fleet is flying')); return 0; }
     const ok = flying.filter((f) => ui.g.boost(ui.ME, f.id).ok);
-    if (ok.length) ui.hint(ok.length === 1 ? `Fleet ${ok[0].idx + 1}: speed up` : `${ok.length} fleets speed up`);
-    else { const f = flying[0]; ui.hint(`Speed up ready in ${Math.ceil(f.boostReady - ui.g.T)} s`); }
+    if (ok.length) ui.hint(ok.length === 1 ? txt('Fleet {n}: speed up', { n: ok[0].idx + 1 }) : txt('{n} fleets speed up', { n: ok.length }));
+    else { const f = flying[0]; ui.hint(txt('Speed up ready in {boostReady} s', { boostReady: Math.ceil(f.boostReady - ui.g.T) })); }
     updateSide();
     return ok.length;
   }
   // ⌂ under All: the selected fleets (or every one out) fly home (Phex: "fleets need also return to base buttons")
   $('homeAll').addEventListener('click', () => {
     const mine = ui.g.P(ui.ME).fleets, list = (ui.view.selected.size ? mine.filter((f) => ui.view.selected.has(f.id)) : mine).filter((f) => f.state !== 'home');
-    if (!list.length) { ui.hint('Every fleet is home'); return; }
+    if (!list.length) { ui.hint(txt('Every fleet is home')); return; }
     const r = ui.g.send(ui.ME, list.map((f) => f.id), { kind: 'home' });
-    ui.hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} coming home` : r.why);
+    ui.hint(r.ok ? txn(r.sent, '{n} fleet coming home', '{n} fleets coming home') : r.why);
     updateSide();
+  });
+  // Together: your own formation flight, for every order (formation.js); this phone remembers it
+  const FORM_KEY = 'lms.together';
+  let formGame = null;   // the game this phone's choice was given to
+  function formShow() {
+    const p = ui.g.P(ui.ME), b = $('formAll');
+    if (formGame !== ui.g && ui.g.phase === 'play' && p && !p.away) { formGame = ui.g; let on = false; try { on = localStorage.getItem(FORM_KEY) === '1'; } catch { /* private mode */ } if (on && !p.together) ui.g.together(ui.ME, true); }
+    const on = !!p?.together; if (b.classList.contains('lit') !== on) { b.classList.toggle('lit', on); b.setAttribute('aria-pressed', String(on)); }
+  }
+  $('formAll').addEventListener('click', () => {
+    const on = !ui.g.P(ui.ME).together, r = ui.g.together(ui.ME, on); if (!r.ok) { ui.hint(r.why); return; }
+    try { localStorage.setItem(FORM_KEY, on ? '1' : '0'); } catch { /* private mode */ }
+    ui.hint(on ? txt('Together: your fleets fly in formation') : txt('Each fleet flies at its own speed')); formShow();
   });
   $('boostAll').addEventListener('click', () => {
     const mine = ui.g.P(ui.ME).fleets;
@@ -109,10 +124,11 @@ export function createFleetBar(ui) {
 
   function toggle(f) {
     if (ui.view.selected.has(f.id)) ui.view.selected.delete(f.id); else ui.view.selected.add(f.id);
-    if (ui.view.selected.size) ui.hint(`${ui.view.selected.size} selected: tap the map`, 1600);
+    if (ui.view.selected.size) ui.hint(txt('{n} selected: tap the map', { n: ui.view.selected.size }), 1600);
     updateSide();
   }
   function updateSide() {
+    formShow();
     for (const f of ui.g.P(ui.ME).fleets) {
       const row = document.querySelector(`#side .row[data-fid="${f.id}"]`);
       if (!row) continue;
@@ -124,10 +140,10 @@ export function createFleetBar(ui) {
       dotIcon(ic, f.type);
       disc.querySelector('.n').textContent = f.ships;
       disc.classList.toggle('fast', ui.g.T < f.boostUntil);
-      const now = fleetState(ui.g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.state === 'monster' ? 'fighting a monster' : now.word.toLowerCase();
+      const now = fleetState(ui.g, f), st = disc.querySelector('.st'), word = f.retreat > 0 ? txt('retreat {retreat} s', { retreat: f.retreat.toFixed(1) }) : f.state === 'monster' ? txt('fighting a monster') : now.word.toLowerCase();
       if (st.dataset.k !== now.key) { st.dataset.k = now.key; dotIcon(st, now.icon); }
       const flag = FLAGS[f.flag], fg = disc.querySelector('.fg'); fg.hidden = !flag; if (flag) dotIcon(fg, f.flag);
-      disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${flag ? `${flag.name} flagship, ` : ''}${word}`;
+      disc.title = (flag ? txt('Fleet {n}: {ships} {name}, {name2} flagship, {word}', { n: f.idx + 1, ships: f.ships, name: TYPES[f.type].name, name2: flag.name, word }) : txt('Fleet {n}: {ships} {name}, {word}', { n: f.idx + 1, ships: f.ships, name: TYPES[f.type].name, word }));
       showAct(row.querySelector('.fa'), f);
     }
     $('all').classList.toggle('on', allSelected());
@@ -135,7 +151,7 @@ export function createFleetBar(ui) {
   // the slot beside each fleet: Speed while it flies, Retreat while it fights, empty else (fleet-state.js)
   function showAct(b, f) {
     const a = fleetAct(ui.g, f), id = a?.id ?? '';
-    if ((b.dataset.act ?? '') !== id) { b.dataset.act = id; b.dataset.since = performance.now(); b.hidden = !a; if (a) { dotIcon(b, a.icon); b.title = `${a.word}: fleet ${f.idx + 1}`; b.setAttribute('aria-label', b.title); } }
+    if ((b.dataset.act ?? '') !== id) { b.dataset.act = id; b.dataset.since = performance.now(); b.hidden = !a; if (a) { dotIcon(b, a.icon); b.title = txt('{word}: fleet {n}', { word: a.word, n: f.idx + 1 }); b.setAttribute('aria-label', b.title); } }
     if (!a) return;
     b.classList.toggle('lit', a.on); b.classList.toggle('wait', a.wait > 0);
     const n = b.querySelector('small'), s = a.wait > 0 ? String(a.wait) : ''; if (n.textContent !== s) n.textContent = s;
@@ -143,25 +159,25 @@ export function createFleetBar(ui) {
   function fleetDo(id, b) {
     const f = ui.g.F(id), a = f && fleetAct(ui.g, f); if (!a || a.id !== b.dataset.act || performance.now() - Number(b.dataset.since) < ACT_GUARD_MS) return;
     if (a.id === 'boost') { boostFleets([f]); return; }
-    const r = ui.g.retreat(ui.ME, id); ui.hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide();
+    const r = ui.g.retreat(ui.ME, id); ui.hint(r.ok ? txt('Fleet {n} retreats: home in {retreatS} s', { n: f.idx + 1, retreatS: RULES.retreatS }) : txt('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) })); updateSide();
   }
   // every fleet with ships is in the group
   function allSelected() {
-    const mine = ui.g.P(ui.ME).fleets;
+    const mine = fleetsNow(ui.g.P(ui.ME));
     return mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => ui.view.selected.has(f.id));
   }
   // Phex: "all fleets should be preselected": a new game starts with every fleet in the group
   function selectAll() {
     ui.view.selected.clear();
-    for (const f of ui.g.P(ui.ME).fleets) if (f.ships > 0) ui.view.selected.add(f.id);
+    for (const f of fleetsNow(ui.g.P(ui.ME))) if (f.ships > 0) ui.view.selected.add(f.id);
     updateSide();
   }
   $('all').addEventListener('click', () => {
-    const can = ui.g.P(ui.ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
+    const can = fleetsNow(ui.g.P(ui.ME)).filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
     const allOn = can.length && can.every((f) => ui.view.selected.has(f.id));
     ui.view.selected.clear();
     if (!allOn) for (const f of can) ui.view.selected.add(f.id);
-    ui.hint(allOn ? 'None selected' : `${ui.view.selected.size} selected: tap the map`, 1600);
+    ui.hint(allOn ? txt('None selected') : txt('{n} selected: tap the map', { n: ui.view.selected.size }), 1600);
     updateSide();
   });
 
@@ -193,7 +209,7 @@ export function createFleetBar(ui) {
         const fl = ui.g.F(ringFid);
         if (fl && fl.type !== id) {
           const r = ui.g.setType(ui.ME, fl.id, id);
-          ui.hint(r.ok ? `Fleet ${fl.idx + 1}: ${TYPES[id].name} · ${TYPES[id].about}` : `Fleet ${fl.idx + 1}: ${r.why}`, 3200);
+          ui.hint(r.ok ? txt('Fleet {n}: {name} · {about}', { n: fl.idx + 1, name: TYPES[id].name, about: TYPES[id].about }) : txt('Fleet {n}: {why}', { n: fl.idx + 1, why: inLang(r.why) }), 3200);
           updateSide();
         }
         toggleTypes(fl);
@@ -210,21 +226,21 @@ export function createFleetBar(ui) {
   function ringItems(f) {
     const flying = f.state === 'move' || f.state === 'hold';
     return [
-      { id: 'sel', icon: ui.view.selected.has(f.id) ? 'group' : 'ungroup', label: ui.view.selected.has(f.id) ? 'In group' : 'Group', on: ui.view.selected.has(f.id),
+      { id: 'sel', icon: ui.view.selected.has(f.id) ? 'group' : 'ungroup', label: ui.view.selected.has(f.id) ? txt('In group') : txt('Group'), on: ui.view.selected.has(f.id),
         run: () => { toggle(f); } },
-      { id: 'send', icon: 'send', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
-        run: () => { ui.view.selected.clear(); ui.view.selected.add(f.id); updateSide(); ui.hint(`Fleet ${f.idx + 1}: tap the map`, 1600); closeRing(); } },
-      { id: 'home', icon: 'home', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
-        run: () => { const r = ui.g.send(ui.ME, [f.id], { kind: 'home' }); ui.hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-      { id: 'ret', icon: 'retreat', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
-        run: () => { const r = ui.g.retreat(ui.ME, f.id); ui.hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-      { id: 'boost', icon: 'boost', label: ui.g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - ui.g.T)} s` : 'Speed', off: !flying || ui.g.T < f.boostReady,
+      { id: 'send', icon: 'send', label: txt('Send'), off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
+        run: () => { ui.view.selected.clear(); ui.view.selected.add(f.id); updateSide(); ui.hint(txt('Fleet {n}: tap the map', { n: f.idx + 1 }), 1600); closeRing(); } },
+      { id: 'home', icon: 'home', label: txt('Home'), off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
+        run: () => { const r = ui.g.send(ui.ME, [f.id], { kind: 'home' }); ui.hint(r.ok ? txt('Fleet {n}: coming home', { n: f.idx + 1 }) : txt('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) })); updateSide(); } },
+      { id: 'ret', icon: 'retreat', label: txt('Retreat'), off: f.state === 'home' || f.retreat > 0,
+        run: () => { const r = ui.g.retreat(ui.ME, f.id); ui.hint(r.ok ? txt('Fleet {n} retreats: home in {retreatS} s', { n: f.idx + 1, retreatS: RULES.retreatS }) : txt('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) })); updateSide(); } },
+      { id: 'boost', icon: 'boost', label: ui.g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - ui.g.T)} s` : txt('Speed'), off: !flying || ui.g.T < f.boostReady,
         run: () => boostFleets([f]) },
       // Phex: "the fleet type toggle is confusing - show the actual selection there and
       // when clicking do a pointella style outer ring"
       { id: 'type', icon: f.type, label: TYPES[f.type].name, off: f.state !== 'home' || !!f.battle, on: typesOpen,
         run: () => toggleTypes(f) },
-      { id: 'close', icon: 'close', label: 'Close', run: () => closeRing() },
+      { id: 'close', icon: 'close', label: txt('Close'), run: () => closeRing() },
     ];
   }
   function openRing(f) {

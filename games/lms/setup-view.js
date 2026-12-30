@@ -7,6 +7,7 @@ import { dotIcons, ti } from '../../ui/icons.js';
 import { FLEETS, FLEET_ABOUT, TEAM_FLEETS, fleetPicture, savePicks } from './fleets.js';
 import { fleetThere, shipArt } from './ship-art.js';
 import { RIFT } from './rift.js';
+import { t as txt } from '../../ui/text.js';
 
 export function createSetup(ui) {
   const { $ } = ui;
@@ -26,7 +27,7 @@ export function createSetup(ui) {
       const row = document.createElement('div');
       row.className = 'srow';
       row.dataset.fid = f.id;
-      row.innerHTML = `<canvas class="tile"></canvas><span class="no">${f.idx + 1}</span><button class="ty" title="Its ships: tap for the next type"></button><button class="fg" title="Its flagship: tap to pick one"></button>`;
+      row.innerHTML = `<canvas class="tile"></canvas><span class="no">${f.idx + 1}</span><button class="ty" title="${txt('Its ships: tap for the next type')}"></button><button class="fg" title="${txt('Its flagship: tap to pick one')}"></button>`;
       tile(row.querySelector('canvas'), () => f.type, () => f.flag);
       row.querySelector('canvas').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); });
       row.querySelector('.ty').addEventListener('click', () => {
@@ -110,7 +111,7 @@ export function createSetup(ui) {
   }
   function openPick(f) {
     pickFor = f;
-    $('pickTitle').textContent = `FLEET ${f.idx + 1} · FLAGSHIP`;
+    $('pickTitle').textContent = txt('FLEET {n} · FLAGSHIP', { n: f.idx + 1 });
     for (const b of document.querySelectorAll('#pickGrid .pick')) b.classList.toggle('on', b.dataset.flag === f.flag);
     $('pick').hidden = false;
   }
@@ -127,7 +128,7 @@ export function createSetup(ui) {
       row.classList.toggle('on', f.idx === setupFocus);
     }
     const f = ui.g.P(ui.ME).fleets[setupFocus];
-    $('setupAbout').innerHTML = `<b>Fleet ${f.idx + 1}:</b> ${TYPES[f.type].about} <b>${ti(f.flag)} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`; dotIcons($('setupAbout'));
+    $('setupAbout').innerHTML = `<b>${txt('Fleet {n}', { n: f.idx + 1 })}:</b> ${TYPES[f.type].about} <b>${ti(f.flag)} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`; dotIcons($('setupAbout'));
     showShips(); ui.updateSide();
   }
   // the tiles, drawn while the setup shows (every other frame: they are many dots)
@@ -143,7 +144,7 @@ export function createSetup(ui) {
       const x = c.getContext('2d');
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.fillStyle = '#05070f'; x.fillRect(0, 0, w, h);
-      if (tl.stage) drawStage(x, w, h, t); else drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, 7, ui.myFleet());
+      if (tl.stage) drawStage(x, w, h, t); else drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, undefined, ui.myFleet());
     }
   }
 
@@ -156,10 +157,10 @@ export function createSetup(ui) {
     if (ui.g.mode === 'chill') { $('teamAbout').textContent = ''; return; }
     if (ui.g.rift) {   // Rift Breach: two teams, this match's drawn map (↻ draws another)
       const rm = ui.g.rift.map;
-      $('teamAbout').textContent = `${ui.teamSize * 2} motherships · ${rm.lanes} lanes · ${rm.anchors.length} anchors · ${Math.round(ui.g.gameS / 60)} min`;
+      $('teamAbout').textContent = txt('{n} motherships · {lanes} lanes · {n2} anchors · {gameS} min', { n: ui.teamSize * 2, lanes: rm.lanes, n2: rm.anchors.length, gameS: Math.round(ui.g.gameS / 60) });
       return;
     }
-    $('teamAbout').textContent = `${ui.teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
+    $('teamAbout').textContent = txt('{n} motherships · map {R}k across{more} · {gameS} min', { n: ui.teamSize * 4, R: (m.R * 2 / 1000).toFixed(1), more: m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : '', gameS: Math.round(m.gameS / 60) });
   }
   // the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
   const TEAM_PRESETS = [4, 10, 25, 50, 100], NET_SIZES = TEAM_PRESETS.filter((n) => n < 100);   // online not 100: more motherships than the server takes
@@ -170,7 +171,7 @@ export function createSetup(ui) {
     box.dataset.list = list.join(); box.replaceChildren();
     list.forEach((n, i) => {
       const b = document.createElement('button');
-      b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * teams} motherships`;
+      b.className = 'pt-chip'; b.dataset.n = String(n); b.title = txt('{n} a team, {n2} motherships', { n, n2: n * teams });
       b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
       b.setAttribute('role', 'radio');
       b.addEventListener('click', () => setTeamSize(n));

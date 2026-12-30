@@ -21,7 +21,7 @@ export function takePicture({ three, scene, cam, body: B, pose: [name, part], wi
   A.apply(pose, { fist: openHand(name) ? 0.3 : 1 });
   P.position.set(-B.spot('Hip')[0], 0.5 - A.floor * B.size - Math.min(0.6, B.spot('L_Foot')[1], B.spot('R_Foot')[1]), 0); P.updateMatrixWorld(true);
   const O = B.c.outfit, px = height / 2 / Math.tan(cam.fov * Math.PI / 360); B.c.highlights.material.uniforms.uScale.value = px;
-  if (O) { if (O.grips) A.grip('R'); O.scale(px); O.tick(0); } if (B.c.highlights.visible) B.c.update();
+  if (O) { if (O.grips) A.grip('R'); O.scale(px); O.tick(0); } B.c.worn?.rest(); if (B.c.worn || B.c.highlights.visible) B.c.update({ dt: 0 }); B.c.worn?.rest(); // the cloth hangs anew, for the picture and after it
   three.render(scene, cam); const url = three.domElement.toDataURL('image/webp', quality);
   for (const [o, k] of lamps) o.intensity = k; back(); cam.fov = fov; cam.updateProjectionMatrix(); B.reset();
   return url;

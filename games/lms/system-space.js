@@ -1,6 +1,6 @@
 // The picture of a star system from all sides (games/system-designer.html, docs/system-designer.md): planets, moons and the star
 // as the real things built out of dots (src/engine/worlds.js), the rocks of the belts and the comet's core as solid lumps, everything
-// else as one cloud of dots. Six draw calls, however much is in it: where each of them is, the graphics card works out from the clock, as the game does (system.js).
+// else as one cloud of dots. Seven draw calls, however much is in it: where each of them is, the graphics card works out from the clock, as the game does (system.js).
 //
 //   const space = createSpace(group, { unit })   unit: the picture's size of one world unit
 //   space.build(design, { wrong })               anew after every change; wrong: ids whose way round is drawn in coral
@@ -9,13 +9,15 @@
 //   space.scale(px)                              the canvas' height in its own pixels
 //   space.beltLook(kind), space.cometLook(kind)  { a, b, haze, n }: their colours, for a picture on the shelf
 //   space.portrait(three, what, px)              a canvas with a world, moon or star alone, for the shelf: 'world mint', 'world peri+', 'moon ink', 'star red'
+//   space.sky.paint(three)                       every frame before it is drawn: the clouds behind it all are painted bit by bit; space.sky.done: all of them
 //   space.balls                                  the star, planets and moons as they are drawn, the farthest first: { far, kind }
 //   space.grow(r, per)                           how many times larger a planet and its moons are drawn from far away (per: px a world unit)
 import * as THREE from 'three';
 import { KINDS, reachOf, worldLight } from '../../src/engine/worlds.js';
 import { BRAND } from '../../ui/brand.js';
 import { BELT, TAU } from './system.js';
-import { BELT_LOOK, COMET_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, starKind } from './system-looks.js';
+import { BELT_LOOK, COMET_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, skyLook, starKind } from './system-looks.js';
+import { createDome } from './sky-dome.js';
 import { R, beltOf, cometAt, cometOf, sunOf } from './system-design.js';
 import { LOOK } from './stars.js';
 import { H } from '../../src/core/paint2d.js';
@@ -102,7 +104,7 @@ export function createSpace(group, { unit }) {
           at = uComet + uAway * len * s + (side * o.x + vec3(0.0, o.y, 0.0)) * wide; if (gas < 0.5) at += uBack * len * 0.55 * s * s; else at += side * sin(s * 14.0 - uClock * 2.0) * len * 0.012 * s;
           vC = vec4(mix(gas > 0.5 ? uGas : uDust, vec3(1.0), 0.45 * (1.0 - s) * (1.0 - s)), min(1.0, strong) * (gas > 0.5 ? 0.62 : 0.5) * pow(1.0 - s, 1.4)); size = (0.035 + 0.05 * s) * (1.0 + step(0.9, fract(aBit.x * 31.0))) + uCore * 0.25 * (1.0 - s); }
         vec4 mv = modelViewMatrix * vec4(at, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(size * uScale * 1.74 / -mv.z, 1.6, 160.0); }`, fragmentShader: DOTS.fragmentShader })); tail.frustumCulled = false; tail.renderOrder = 2;
-  group.add(balls, ...rocks, dots, tail); let comet = { at: 0, turn: 0 };
+  const sky = createDome(); group.add(sky.mesh, balls, ...rocks, dots, tail); let comet = { at: 0, turn: 0 };
 
   function build(d, { wrong = new Set() } = {}) {
     const B = [], own = [], more = [], tint = [], id = []; ids = new Map(); list = []; order = ''; const per = (lap) => 1 / (lap * 60), U = unit, K = R / 7590, none = [0, 0, 0];
@@ -145,7 +147,7 @@ export function createSpace(group, { unit }) {
     for (let i = 0; i < 260; i++) put(none, R * U, i / 260, { size: 0.03, col: SOFT, a: 0.28 });
     if (d.nebula) for (let i = 0; i < 150; i++) put(none, Math.sqrt(H(i * 2.3)) * R * U * 0.95, H(i * 6.1), { spin: 0.0008, y: (H(i * 9) - 0.5) * 1.4, size: 0.9 + H(i * 4) * 1.5, col: rgb(i % 2 ? LOOK.lilac : LOOK.rose), a: 0.055 });
     for (let i = 0; i < 700; i++) { const y = H(i * 1.7) * 2 - 1, r = Math.sqrt(1 - y * y); put(none, r * 90, H(i * 3.9), { y: y * 90, size: 0.1 + H(i * 8) * 0.22, col: i % 7 ? [0.7, 0.8, 1] : [1, 0.85, 0.65], a: 0.35 + H(i * 5) * 0.5 }); }
-    ball.instanceCount = list.length;
+    sky.set(skyLook(d.sky, d.star.kind)); ball.instanceCount = list.length;
     const g = new THREE.BufferGeometry(), F = (l, n) => new THREE.Float32BufferAttribute(l, n); g.setAttribute('position', F(new Float32Array(id.length * 3), 3)); for (const [k, l, n] of [['aBody', B, 3], ['aOwn', own, 3], ['aMore', more, 4], ['aTint', tint, 4], ['aId', id, 1]]) g.setAttribute(k, F(l, n)); dots.geometry.dispose(); dots.geometry = g;
   }
   // one world or star alone, lit from the upper left, as a canvas
@@ -164,7 +166,7 @@ export function createSpace(group, { unit }) {
     pen.putImageData(im, 0, 0); if (seen) shots.set(key, c); return c;
   }
   return {
-    build, portrait, grow, get balls() { return list.map((b) => ({ far: b.far, kind: b.look[1] })); }, beltLook: (kind) => BELT_LOOK[kind], cometLook: (kind) => COMET_LOOK[kind], hold(id) { uniforms.uHeld.value = id && ids.has(id) ? ids.get(id) : -1; }, scale(px) { uniforms.uScale.value = px; },
+    build, portrait, grow, sky, get balls() { return list.map((b) => ({ far: b.far, kind: b.look[1] })); }, beltLook: (kind) => BELT_LOOK[kind], cometLook: (kind) => COMET_LOOK[kind], hold(id) { uniforms.uHeld.value = id && ids.has(id) ? ids.get(id) : -1; }, scale(px) { uniforms.uScale.value = px; },
     move({ T, clock, cam, per }) { uniforms.uT.value = T; uniforms.uClock.value = clock; uniforms.uPer.value = per; sorted(T, clock, cam, per);
       const p = cometAt(comet, T), n = cometAt(comet, T + 4), q = cometOf(comet), l = Math.hypot(p.x, p.y) || 1, v = Math.hypot(n.x - p.x, n.y - p.y) || 1; uniforms.uComet.value.set(p.x * unit, 0, p.y * unit); uniforms.uAway.value.set(p.x / l, 0, p.y / l); uniforms.uBack.value.set((p.x - n.x) / v, 0, (p.y - n.y) / v);
       uniforms.uLong.value = Math.max(500, Math.min(3000, 7e6 / l)) * unit * q.tail; uniforms.uRockGrow.value = grow(95 * R / 7590 * q.size * unit, per); },   // nearer to the star its tail is longer, as in the game

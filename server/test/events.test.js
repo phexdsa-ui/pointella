@@ -16,7 +16,7 @@ async function world(calendar = []) {
   const people = createPeople({ disk, now }), social = createSocial({ disk, people, now }), mail = createMail({ disk, people, social, now });
   const [ann, bob, cat, dan] = ['Ann', 'Bob', 'Cat', 'Dan'].map((n, i) => { people.touch(T(i + 1), n, 0); return T(i + 1); });
   let wing = [ann, bob];
-  const wings = { of: (t) => (wing.includes(t) ? 1 : null), roleOf: (t) => (t === ann ? 'founder' : wing.includes(t) ? 'member' : null), members: () => wing, tagOf: () => 'SKYT' };
+  const wings = { of: (t) => (wing.includes(t) ? 1 : null), roleOf: (t) => (t === ann ? 'founder' : wing.includes(t) ? 'member' : null), members: () => wing, longTagOf: () => 'M·SKYT' };
   const make = () => createEvents({ disk, people, social, mail, wings: () => wings, placeOf: (s) => (/^C25/.test(s) ? 'Solcae C25 · 512:488' : null), now, calendar });
   const id = (t) => people.of(t).id;
   social.act(ann, { do: 'ask', who: id(cat) }); social.act(cat, { do: 'accept', who: id(ann) });

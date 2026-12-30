@@ -8,8 +8,10 @@
 //                                    each blends in from the one before and goes on from where that one left the hips
 //   SHOWS, showPose(name, t)         a few moves put together to look at, round and round (games/rigged.html)
 //   createActor(c)                   c: { mesh, rest, h } of buildTextured or buildRigged, still at rest and unmoved
+//     .space        [left, right]: how many degrees further off the body the arms hang in every move (gear/fits.js, Character designer)
 //     .apply(pose, { turns, feet, reach, fist })   poses the skeleton, standing on the ground it was built on
 //        turns  extra turns, as poseBones (skin.js): { Head: [[ax, ay, az, angle]] }
+//        lift   the whole body this much higher (flow.js eases her height with it)
 //        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
 //        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows
 //        fist   0..1, the fingers closed
@@ -18,21 +20,38 @@
 //     .spot(bone)                    where a bone is now, in the character's own space (as built)
 //     .long(limb)                    how long the arm or the leg to 'L_Hand', 'R_Foot' is
 //     .front(x, y, { arms, r })      how far forward (z) the body reaches at that height, posed as it is now
-//     .leg, .floor
+//     .leg, .floor, .toe             how long a leg is, where the ground is, how high each toe joint stands over it
 // All in the character's own space: put its group in another one to stand and turn it somewhere.
 import * as THREE from 'three';
 import { CLIPS, FPS } from './clips.js';
 import { BONES } from './bones.js';
+import { FITS } from '../gear/fits.js';
 
 const NB = BONES.length, at = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, ready = new Map();
 function data(name) {
-  if (!ready.has(name)) { const c = CLIPS[name]; if (!c) throw new Error(`no move called ${name}`); ready.set(name, { ...c, q: new Int16Array(bytes(c.q)), hip: new Float32Array(bytes(c.hip)) }); }
+  if (!ready.has(name)) { const c = CLIPS[name]; if (!c) throw new Error(`no move called ${name}`); ready.set(name, closed({ ...c, q: new Int16Array(bytes(c.q)), hip: new Float32Array(bytes(c.hip)) })); }
   return ready.get(name);
+}
+// A move that goes round ends as it began, but some recordings only jump there in their last pose (the hips of Walk by 5 cm):
+// what is missing is spread over the poses before it
+const SEAM = 8;
+function closed(c) {
+  if (!c.loop || c.back || c.n < 3 * SEAM) return c;
+  const end = (c.n - 1) * 4, side = Math.abs(c.hip[end] - c.hip[0]) < 0.12 ? 0 : c.hip[end] - c.hip[0], on = c.stride && Math.abs(c.hip[2] + c.stride - c.hip[end + 2]) < 0.12 ? c.stride : c.hip[end + 2] - c.hip[2]; // (a walk to the side does go there)
+  const goal = { 0: c.hip[0] + side, 1: c.hip[1], 2: c.hip[2] + on };
+  const spread = (list, wide, i, turn) => {
+    const at = (f, a) => list[f * wide + i + a], last = c.n - 1, size = turn ? 4 : 1, sign = (f) => { if (!turn) return 1; let d = 0; for (let a = 0; a < 4; a++) d += at(f, a) * at(0, a); return d < 0 ? -1 : 1; };
+    const g0 = sign(last), off = Array.from({ length: size }, (_, a) => (turn ? at(0, a) - g0 * at(last, a) : goal[i] - at(last, a)));
+    for (let j = 0; j < SEAM; j++) { const k = 1 - j / SEAM, w = k * k * (3 - 2 * k), g = sign(last - j); for (let a = 0; a < size; a++) list[(last - j) * wide + i + a] += g * off[a] * w; }
+  };
+  for (const a of [0, 1, 2]) spread(c.hip, 4, a, false);
+  for (let b = 0; b < NB * 4; b += 4) spread(c.q, NB * 4, b, true);
+  return c;
 }
 export const MOVE_NAMES = Object.keys(CLIPS);
 /** Another move beside those of clips.js: { n, secs, loop, back, stride, q: Int16Array, hip: Float32Array } (load-more.js) */
-export function addClip(name, c) { if (name in CLIPS) throw new Error(`there is a move called ${name} already`); ready.set(name, c); }
+export function addClip(name, c) { if (name in CLIPS) throw new Error(`there is a move called ${name} already`); ready.set(name, closed(c)); }
 export function clip(name) { const c = data(name); return { ...c, secs: c.back ? c.secs * 2 : c.secs }; }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
@@ -47,12 +66,21 @@ export function poseAt(name, t, { amp = 1 } = {}) {
   if (c.back) { const w = c.loop ? ((t % (2 * c.secs)) + 2 * c.secs) % (2 * c.secs) : Math.max(0, Math.min(2 * c.secs, t)); t = w > c.secs ? 2 * c.secs - w : w; }
   else if (c.loop) { round = Math.floor(t / c.secs); t -= round * c.secs; }
   const f = Math.max(0, Math.min(c.n - 1, c.n > 1 ? t / c.secs * (c.n - 1) : 0)), i = Math.min(c.n - 1, Math.floor(f)), j = Math.min(c.n - 1, i + 1), k = f - i;
-  const q = new Float32Array(NB * 4), o = i * NB * 4, p = j * NB * 4;
+  // a curve through four recorded poses, not a straight line between two: at 60 and 120 frames a second the corners of 30 poses a
+  // second show. A move that goes round takes the outer ones from its other end (its last pose is its first, a stride further)
+  const near = [i - 1, i, j, j + 1], w = [((2 - k) * k - 1) * k / 2, ((3 * k - 5) * k * k + 2) / 2, ((4 - 3 * k) * k + 1) * k / 2, (k - 1) * k * k / 2], shift = [0, 0, 0, 0];
+  if (c.loop && !c.back) { if (near[0] < 0) { near[0] = c.n - 2; shift[0] = -1; } if (near[3] >= c.n) { near[3] = 1; shift[3] = 1; } }
+  for (const e of [0, 3]) near[e] = Math.max(0, Math.min(c.n - 1, near[e]));
+  const q = new Float32Array(NB * 4), hip = [0, 0, 0, 0], at0 = near[1] * NB * 4;
+  for (let e = 0; e < 4; e++) for (let a = 0; a < 4; a++) hip[a] += w[e] * (c.hip[near[e] * 4 + a] + (a === 2 || a === 0 ? shift[e] * (c.hip[(c.n - 1) * 4 + a] - c.hip[a]) : 0));
   for (let b = 0; b < NB * 4; b += 4) {
-    qa.set(c.q[o + b], c.q[o + b + 1], c.q[o + b + 2], c.q[o + b + 3]).normalize(); qb.set(c.q[p + b], c.q[p + b + 1], c.q[p + b + 2], c.q[p + b + 3]).normalize();
-    qa.slerp(qb, k).toArray(q, b);
+    let len = 0;
+    for (let e = 0; e < 4; e++) {
+      const o = near[e] * NB * 4 + b, d = c.q[o] * c.q[at0 + b] + c.q[o + 1] * c.q[at0 + b + 1] + c.q[o + 2] * c.q[at0 + b + 2] + c.q[o + 3] * c.q[at0 + b + 3], g = d < 0 ? -w[e] : w[e];
+      for (let a = 0; a < 4; a++) q[b + a] += g * c.q[o + a];
+    }
+    for (let a = 0; a < 4; a++) len += q[b + a] ** 2; len = Math.sqrt(len) || 1; for (let a = 0; a < 4; a++) q[b + a] /= len;
   }
-  const hip = [0, 1, 2, 3].map((a) => c.hip[i * 4 + a] * (1 - k) + c.hip[j * 4 + a] * k);
   hip[2] += round * (c.stride ?? 0);
   const pose = { q, hip };
   return amp === 1 ? pose : louder(pose, c, amp);
@@ -102,7 +130,7 @@ const shows = new Map();
 export function showPose(name, t) {
   if (!shows.has(name)) { const k = createTrack(); for (const [at, move, o] of SHOWS[name].moves) k.play(at, move, o); shows.set(name, k); }
   const { secs } = SHOWS[name], k = shows.get(name), at = secs ? t % secs : t, p = k.pose(at);
-  if (!secs) p.hip[2] = p.hip[0] = 0; // walks on the spot
+  if (!secs) { p.gone = [p.hip[0], p.hip[2]]; p.hip[2] = p.hip[0] = 0; } // walks on the spot; gone: how far it would be (flow.js)
   return { pose: p, fist: isGuard(k.move(at)) ? 1 : 0.25 };
 }
 export const isGuard = (move) => /guard|jab|cross|hook|kick|block/.test(move); // the fists are closed
@@ -156,8 +184,15 @@ export function createActor(c) {
   const home = order.map((b) => b.position.clone()); let moved = false;
   const goal = new THREE.Vector3(), v = new THREE.Vector3();
   const chain = (limb) => { const S = limb[0]; return (/Hand/.test(limb) ? [`${S}_Upperarm`, `${S}_Forearm`, limb] : [`${S}_Thigh`, `${S}_Calf`, `${S}_Foot`]).map((x) => named[x]); };
+  // the arms' space: a character's own setting (gear/fits.js, set in the Character designer), on top of every move. An arm that hangs is
+  // turned out from the shoulder by that much, a level one half as much, a raised one not at all, so no hand goes over the head
+  const arms = ['L', 'R'].map((S, k) => ({ i: named[`${S}_Upperarm`], long: pos(`${S}_Forearm`).clone().sub(pos(`${S}_Upperarm`)).normalize(), sign: k ? -1 : 1, k })), chest = named.Spine02 ?? named.Hip, qc = new THREE.Quaternion(), up3 = new THREE.Vector3();
+  const spaced = (i) => { const a = arms[0].i === i ? arms[0] : arms[1].i === i ? arms[1] : null, by = a && A.space[a.k]; if (!by) return;
+    qc.copy(W[chest]).multiply(inv0[chest]); up3.set(0, -1, 0).applyQuaternion(qc); const down = v.copy(a.long).applyQuaternion(qa.copy(W[i]).multiply(inv0[i])).dot(up3), x = Math.max(0, Math.min(1, (down + 0.5))), k = x * x * (3 - 2 * x);
+    qa.setFromAxisAngle(v.set(0, 0, 1).applyQuaternion(qc), by * k * a.sign * Math.PI / 180); T[i].premultiply(qa); W[i].premultiply(qa); };
   const A = {
-    leg, floor,
+    leg, floor, toe, sole,
+    space: [...(FITS[c.who]?.arms ?? [0, 0])], // [left, right] in degrees
     spot: (name) => P[named[name]].clone(),
     // how long an arm or a leg is, by its end ('L_Hand', 'R_Foot')
     long(limb) { const [a, b, e] = chain(limb); return P0[a].distanceTo(P0[b]) + P0[b].distanceTo(P0[e]); },
@@ -168,13 +203,14 @@ export function createActor(c) {
       for (const f of fingers) if (order[f.i].name[0] === S) { order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * k)); order[f.i].updateMatrixWorld(true); }
     },
     front: (x, y, o) => body.front(x, y, o, P, W, P0, inv0),
-    apply(pose, { turns = {}, feet = null, reach = null, fist = 0 } = {}) {
+    apply(pose, { turns = {}, feet = null, reach = null, fist = 0, lift = 0 } = {}) {
       moved = true;
       for (let i = 0; i < n; i++) {
         const p = par[i]; if (p < 0) T[i].identity(); else T[i].copy(T[p]);
         for (const [x, y, z, a] of turns[order[i].name] ?? []) T[i].premultiply(qa.setFromAxisAngle(v.set(x, y, z).normalize(), a));
         if (bone[i] >= 0) W[i].fromArray(pose.q, bone[i] * 4).multiply(toWorld[i]).premultiply(T[i]);
         else if (p < 0) W[i].copy(W0[i]);
+        if (bone[i] >= 0) spaced(i);
       }
       // the hips where the move has them, in its own leg lengths; then the lower foot as high as the move has it
       const hip = named.Hip, moveHip = (dx, dy, dz) => { for (let i = 0; i < n; i++) if (i === hip || under[i]) { P[i].x += dx; P[i].y += dy; P[i].z += dz; } };
@@ -182,7 +218,7 @@ export function createActor(c) {
       v.copy(P[named.L_Thigh]).add(P[named.R_Thigh]).multiplyScalar(0.5);
       moveHip(mid.x + pose.hip[0] * leg - v.x, 0, mid.z + pose.hip[2] * leg - v.z);
       const low = Math.min(...['L', 'R'].map((S) => Math.min(P[named[`${S}_Foot`]].y - sole[S], P[named[`${S}_ToeBase`]].y - toe[S]))) - floor;
-      moveHip(0, pose.hip[3] * leg - low, 0);
+      moveHip(0, pose.hip[3] * leg - low + lift, 0);
       if (feet) for (const S of ['L', 'R']) if (feet[S]) { const [a, b, e] = chain(`${S}_Foot`); goal.copy(P[e]).add(v.fromArray(feet[S])); bend(a, b, e, goal); }
       if (reach && reach.k > 0) { const [a, b, e] = chain(reach.limb); goal.copy(P[e]).lerp(v.fromArray(reach.to), reach.k); bend(a, b, e, goal); }
       // lying down: a thick body rests on the ground, not in it

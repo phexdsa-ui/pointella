@@ -25,7 +25,7 @@ part with its own files and its own test.
 | The Overview | `games/lms/overview.js`, the tab `#ovTab` and its panel `#overview` ([below](#the-overview)); test `tests/test-lms-overview.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
-| What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
+| What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, flying to the rally, at the rally, no ships), the same at the side of the 3D fight |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
 | Test | `tests/test-lms-hud.html`, where the buttons stand: `tests/test-lms-hud-sides.html` |
 | Pictures | `tests/hud-shots.mjs` |
@@ -40,14 +40,16 @@ for by its job, the names themselves are choices for Phex to confirm.
 | Name | What stands in it | In the code |
 | --- | --- | --- |
 | **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
 | **Counters** | what you have: command, resources | `#gauges` |
-| **Minimap** | the small map, Map (in Chill) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
-| **Orders** | Speed, Home, All: for your fleets | `#orders` |
+| **Minimap** | the small map, Map and 3D (in Chill, [system-3d.md](system-3d.md)) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
+| **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
+| **Rally bar** | a rally you are in, the count before its attack, its flight ([flags.md](flags.md)); under the Orders | `#rbar` |
 | **Fleets** | your five fleets, each with its **fleet slot**: a small button for Speed or Retreat | `#side`, `#side .fa` |
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
 | **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
-| **Actions** | what you do: Build, Teleport, Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Actions** | what you do: Build, Teleport, Flag ([flags.md](flags.md)), Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
 | **Overview tab** | opens everything of yours that is running | `#ovTab` |
 | **Chat line** | opens the chat | `#chatBar` |
 
@@ -65,11 +67,23 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 | your ship's rooms | Galaxy | Outside: back to the map |
 | another system, Watch | Galaxy | Station: back to your own system, at your mothership |
 | a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
+| your system in 3D ([system-3d.md](system-3d.md)) | Galaxy | Station: flies to your mothership, still in 3D (choice) |
 | a battle's map | Map | Station |
 
 - It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
 - It steps aside while you furnish a room (a shelf, the plan or a thing in hand is open), with the fight's controls hidden and under its camera menu (choice).
 - Pages with a title and a ✕ of their own (Built, Mail, Wing, Hangar ...) are menus, not places: no Compass there (choice).
+
+## The time of day
+
+Phex, 2026-12-29: "the game needs a UTC+local time clock too" ([mock-up](../mocks/lms/flags-clock.jpg), "Build it all"). Right under your frame, in
+every view and at every size: your own time large, UTC small under it (events and the Wing ranking go by UTC). `games/lms/day-clock.js`, test
+`tests/test-lms-clock.html`.
+
+- Both are 24 hours, whatever the phone is set to (**choice**).
+- **A number that races down is time left, one that stands is a time of day.** Phex took the time left on a rally flag for a time of day: "do as timer
+  showing milliseconds and moving rapid down would do the trick too". So a battle's time left at the top runs in hundredths, the last two digits small
+  and amber (`race` in `ui/text.js`). A new timer that runs out on the map does the same.
 
 ## Every side has its job
 
@@ -108,6 +122,8 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
   it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
   screen the row folds by itself while you build, the ring needs the room (choice). In a small window (under 560 px wide, not upright) it starts folded and a tap opens it for the moment (choice).
 - A single place needs no row and no strip: in a battle online Mail stands alone (choice).
+- On a very low window (a phone on its side with the browser's bar) the Orders stand two by two left of the fleets, clear of the Compass
+  (Phex's picture of 2026-12-30 had Together on Inside).
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
 
@@ -117,9 +133,24 @@ A tab as thin as the strip, on the left edge right over what you do, opens a pan
 (Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
 Its rose number counts what runs.
 
-- **Groups**: Help asks (the ones on screen), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
-  what it does; the ones at home in one row), Mercs. A group with nothing in it is not there.
-- **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
+- **Tabs** (Phex: "overview needs tabs inside"): Fleets (each one out, with what it does; the ones at home in one row), Flags (by who
+  set them; in Chill with Wing and Team as tabs inside, the team folded Wing by Wing, [flags.md](flags.md#by-wing)), Building (your team's sites and next levels, with the convoy's way) and Mercs. Each
+  has the number of what runs in it, and the panel opens on the tab you had last. In Chill all are always there; in the other modes Building
+  and Mercs only with something in them (**choice**).
+- **War** (Phex: "we also need war tabs there. ongoing battles for wing and team seperated"), `games/lms/war-tab.js`: every battle going on that your
+  team is in, with three tabs of its own. **Wing**: someone of your Wing (you too) fights other teams there. **Team**: the rest of those, so no
+  battle is in both (**choice**). **PvE** (Phex: "i would put PvE fights in a seperate tab"): every fight with a monster, yours first, then
+  your Wing's, then the team's (**choice**). It opens on the first with a fight until you pick one. A row says who against whom, the ships of both sides and a line in their colours; for a monster its health. In Chill they come from every system that is awake: the server's `fights`
+  message, asked every 2 s while the tab is open, else every 10 s, 20 rows a tab at most. Go looks there; in another system it opens the
+  galaxy map on it, with Jump. They do not count in the tab's rose number outside, which is for what is yours (**choice**). A match outside
+  the galaxy has only Team and PvE.
+- **Help asks**, the ones on screen, stand over the tabs, so they show on every one (**choice**).
+- **A row is icons, numbers and names, no sentence** (Phex: "iconize the texts"; "the tabs are fine", so those keep their words). A fleet: its
+  kind, its number, what it does. A flag: its kind, who set it, then an event's time, a place's number, a rally's people and fleets, or the
+  station it stands on. A battle: both names in their teams' colours round the blades. The sentence is still there for a held finger and a
+  screen reader (`title`). What each icon stands for is a **choice**.
+- **Each row** has a line of dots that fills, the time left and one key, an icon: **Go** is a pin with the coordinates under it (Phex: "location
+  instead of go", read as both), in another system the galaxy with that system's number; it looks there and closes the panel, **Speed** speeds that fleet up and
   the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
 - The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
 - A tap beside the panel, on the tab or Escape closes it. On the galaxy map, in Watch and over a 3D fight there is no tab (choice).
@@ -136,8 +167,14 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 | Ship | the level and how near the next one is; Go inside (Chill) |
 | Outfit | your commander and the ship looks, both in the Hangar |
 | Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
-| Settings | full screen, music, the tester code, the menu |
+| Settings | full screen, music, the language, how the galaxy map looks (Neon or Realistic, [galaxy.md](galaxy.md#neon-and-realistic)), the tester code, the menu |
 
+- **Your picture** (Phex: "picture / photo selection need a way to adjust the shown place"): after Photo or Picture the whole picture lies behind
+  the frame, dimmed beside it, your name on its foot as in the game. One finger moves it, two fingers, the wheel or the discs zoom (up to 6 times);
+  it never leaves the frame empty. **Keep it** puts that part in your frame; Cancel, a tab, ✕ or Escape change nothing. Later a tap on your
+  picture in the window (the small sign on its corner) opens it again as you left it. `games/lms/picture-fit.js`. Choices: the picture is kept
+  on this phone at up to 1024 px (`lms.pictureWhole`), the frame's part at 320 px (`lms.picture`); without a picture the tap opens the phone's
+  pictures; your commander's picture can't be moved.
 - The big pages (Hangar, People, Wing) stay full screen pages of their own: a card opens them and the window closes (choice).
 - The game goes on behind it. Enter in the name, the ✕, a tap beside it or Escape closes it and keeps the name typed.
 - Upright only the open tab has its word, the others their icon (as in the mock-up).
@@ -160,7 +197,7 @@ test `tests/test-lms-chat-panel.html`.
 
 ## The rules the test holds
 
-For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
+For twelve sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390, 752×302,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
 chill, chill with the chat open, chill with your own window open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard

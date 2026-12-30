@@ -18,12 +18,14 @@ export const BUNDLES = {
     { id: 'commander', title: '', each: true, files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png', ...['delinda', 'polar-bear', 'green-man', 'doge'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
     // our films (docs/opening-film.md): who and what only they show, when one is watched; and the crew of your mothership's rooms, once those are opened
     { id: 'films', title: '', each: true, files: ['media/films/*.mp3', 'src/builds/models/station/*.glb', 'src/chars/cast/models/*/*-small.glb', ...['grimm', 'echo', 'viktor', 'rivet'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
+    { id: 'capes', title: '', each: true, files: ['src/chars/cast/models/*/coat/*.glb'] }, // Ivan's skirt and cape, only when he fights in the Aerie's Brawl
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
     // the fleets a player can pick besides each team's usual one (games/lms/fleets.js): only the ships that are drawn
     { id: 'map-fleets', title: '', each: true, files: ['orb', 'reef', 'aexes', 'thorn', 'regal', 'relic', 'dusk'].map((id) => `src/ships/game/${id}-*`) },
     { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the battle simulator's the Details slider, only the factions in the fight
     { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
+    { id: 'halls', title: '', each: true, files: ['src/builds/hall/*'] }, // the Wing halls' pieces, only those looked at
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
   // the battle simulator: all its ships come with the first one, so it plays offline from then on (its page says how far)

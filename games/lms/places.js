@@ -10,11 +10,11 @@
 //                             codes: sectorCodes() in the galaxy, null elsewhere (then only the numbers count);
 //                             sys is null when only the numbers were given: the system you are in; x and y are null
 //                             when only a system was given
-//   createKept(key)           the places this phone keeps: { list, has, add, drop, name }
+//   createKept(key)           the places this phone keeps: { list, full, has, add, drop, name }
 
 export const MID = 500, STEP = 100;
 export const KEEP_MAX = 30, KEEP_NAME = 20;
-const LETTER = 'MRAL';   // the teams: Mint, Rose, Amber, Lilac
+export const LETTER = 'MRAL';   // the teams: Mint, Rose, Amber, Lilac
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -81,7 +81,8 @@ export function createKept(key, store = globalThis.localStorage) {
   return {
     get list() { return list; },
     has: (p) => list.some((q) => same(p, q)),
-    add(p) { if (list.some((q) => same(p, q))) return false; list = [{ sys: p.sys, x: p.x, y: p.y, name: '' }, ...list].slice(0, KEEP_MAX); save(); return true; },
+    add(p) { if (list.length >= KEEP_MAX || list.some((q) => same(p, q))) return false; list = [{ sys: p.sys, x: p.x, y: p.y, name: '' }, ...list]; save(); return true; },
+    get full() { return list.length >= KEEP_MAX; },
     drop(p) { list = list.filter((q) => !same(p, q)); save(); },
     name(p, name) { const q = list.find((o) => same(p, o)); if (q) { q.name = String(name).trim().slice(0, KEEP_NAME); save(); } },
   };

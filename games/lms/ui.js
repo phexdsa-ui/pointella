@@ -21,10 +21,14 @@
 // it was seen before (docs/lms/opening.md).
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
+import { PRACTICE, practiceUrl } from './practice.js';   // first: it says what localStorage is
+import { longTag } from './wings.js';
 import { createGame, defaultPlayers, TYPE_IDS, TEAMS, RULES, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
-import { dotIcon, dotIcons, ti, iconText, iconTime } from '../../ui/icons.js';
+import { dotIcon, dotIcons, ti, iconTime } from '../../ui/icons.js';
+import { fullKey, iconText } from './words.js';
+import { createLanguageKeys } from './language.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
@@ -32,8 +36,9 @@ import { createChat } from './chat.js';
 import { createTranslate } from './translate.js';
 import { createHud, hudAudit, insets, discLabel } from './hud.js';
 import { createOwnWindow } from './own-window.js';
+import { createPictureFit, shrink } from './picture-fit.js';
 import { STRUCT } from './build.js';
-import { buildGalaxy } from './galaxy.js';
+import { buildGalaxy, ZONES } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView, LAYERS } from './galaxy-view.js';
 import { createFps, gpuName } from '../../ui/fps.js';
@@ -63,8 +68,13 @@ import { createInsideDoor } from './inside-door.js';
 import { createShipLevel } from './ship-level.js';
 import { createWatchView } from './watch-view.js';
 import { createFightPage } from './fight-page.js';
-import { enterFull, fullKey } from '../../ui/fullscreen.js';
+import { createSystemPage } from './system-page.js';
+import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
+import { createDayClock } from './day-clock.js';
+import { createFlags } from './marks-view.js';
+import { createPartner } from './partner.js';
+import { createRally } from './rally-view.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
 import { openSignIn } from './sign-in.js';
@@ -76,9 +86,11 @@ import { stillLogo, playLogo, readyLogo, logoPlaying } from './logo.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
+import { createRepairView, roomOf } from './repair-view.js';
+import { broken } from './repair.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
-import { clock } from '../../ui/text.js';
+import { clock, inLang, language, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
 import { createFleetBar } from './fleet-bar.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
@@ -95,7 +107,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; },
+  get overview() { return overview; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -107,9 +119,12 @@ const ui = {
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
 if (q.has('chill')) { q.delete('chill'); q.set('galaxy', ''); }
+if (PRACTICE) for (const k of ['galaxy', 'match', 'rift', 'room', 'mode', 'news', 'server', 'online', 'opening', 'logo', 'notice', 'story']) q.delete(k);   // the start again (practice.js): only that
 const TEST = q.has('test');
 const SETUP = !TEST || ['setup', 'match', 'rift'].some((k) => q.has(k)) && !q.has('galaxy');   // the test pages start at once, unless they ask for the start screen or for a shared match
 const $ = (id) => document.getElementById(id);
+const wordsIn = (el) => { for (const n of el.childNodes) if (n.nodeType === 3) { const s = n.data.trim(); if (s) n.data = n.data.replace(s, () => inLang(s)); } else wordsIn(n); };   // finished English texts of the shared parts
+translatePage(document.body);   // the page's fixed words, before any name goes in (docs/lms/languages.md)
 let ME = 0;   // your seat (online the server picks it)
 const MAX_Z = 2.2;   // close enough to see the hi-res ships
 
@@ -187,18 +202,19 @@ function showGame() {
   document.body.dataset.mode = g.mode;   // chill hides the score, the clock and the fight skills (lms.html)
   tabsNow(); howFor(g.mode); if ($('cam-galaxy')) $('cam-galaxy').hidden = g.mode !== 'chill';
   // the map's dots on the GPU (gl-dots.js, docs/lms/performance.md); ?gl=0 draws them all on 2D as before
-  const vo = { me: ME, gl: q.get('gl') === '0' ? null : $('mapgl') };
+  const vo = { me: ME, gl: q.get('gl') === '0' ? null : $('mapgl'), sky: q.get('sky') };
   if (view) { const cam = view.cam; view = createView($('map'), g, vo); Object.assign(view.cam, cam); } else view = createView($('map'), g, vo);
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
   view.fleetOf = fleetOf;   // the ships each player picked (fleets.js)
+  view.flags = (ctx, t) => { rally.draw(ctx, t); flags.draw(ctx, t); }; if (flags?.isOpen) flags.close();   // flags on the map
   view.faceOf = faceOf;   // the commanders others show (docs/gear.md)
   view.hall = hallSite(net?.hall);
   setTimeout(aerieShow, 0);   // (after the page's set-up: showGame runs during it too)   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
-  closeBrk(); fightPage?.reset(); placeCard?.close();
+  closeBrk(); fightPage?.reset(); systemPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close();
   focusHome();
   buildSide();
   selectAll();
@@ -220,12 +236,15 @@ function focusHome() {
 
 // ---------- hint pill ----------
 // the pill sits under the counters, never on them (Phex's phone: "Build: touch where it goes" lay over them)
-function dropHint() {
-  const h = $('hint'), gg = $('gauges'); h.style.marginTop = '';
-  if (!gg?.offsetParent && getComputedStyle(gg ?? h).position !== 'fixed') return;
-  const a = h.getBoundingClientRect(), b = gg.getBoundingClientRect();
-  if (b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) h.style.marginTop = `${Math.ceil(b.bottom - a.top + 6)}px`;
+function dropHint() {   // clear of the counters, the time of day and the orders: under what it would lie on
+  const h = $('hint'); h.style.marginTop = h.style.marginBottom = ''; let down = 0;
+  for (const el of [$('gauges'), $('dayClock'), $('orders'), $('rbar')]) {
+    if (!el || (!el.offsetParent && getComputedStyle(el).position !== 'fixed')) continue;
+    const a = h.getBoundingClientRect(), b = el.getBoundingClientRect(), foot = b.bottom + (el.id === 'orders' ? 14 : 0);   // the words under its discs
+    if (b.height && a.left < b.right && a.right > b.left && a.top < foot && a.bottom > b.top) { down += Math.ceil(foot - a.top + 6); h.style.marginTop = `${down}px`; h.style.marginBottom = `${-down}px`; }   // both: its row stays as low as it was, or it would push the chat line off a low screen
+  }
 }
+addEventListener('resize', () => { $('hint').style.marginTop = $('hint').style.marginBottom = ''; setTimeout(() => { if ($('hint').classList.contains('on')) dropHint(); }, 350); });   // the phone was turned: where it lay counts no more
 function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons (icons.js iconText)
   $('hintText').innerHTML = iconText(text); dotIcons($('hintText'));
   $('hint').classList.add('on');
@@ -236,27 +255,27 @@ function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons
 const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
-const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-out': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
+const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-flag': 'flag', formAll: 'form', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-inside': 'inside', 'cam-out': 'station', 'cam-target': 'target', 'cam-3d': 'planet', 'cam-built': 'built', 'cam-aerie': 'aerie', 'cam-mail': 'mail', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'menu', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 // a small word under each (Phex: "need a small font description beneath game icons"): one short word, the title says it whole
-const HUD_WORDS = { 'sk-build': 'Build', 'sk-teleport': 'Teleport', 'sk-shield': 'Shield', 'sk-breaker': 'Breaker', 'sk-fortify': 'Fortify', 'sk-double': 'Double', 'sk-help': 'Ask help', 'sk-view': 'Map',
-  'cam-home': 'Station', 'cam-inside': 'Inside', 'cam-out': 'Outside', 'cam-target': 'Last ask', 'cam-built': 'Built', 'cam-aerie': 'Aerie', 'cam-mail': 'Mail', 'cam-full': 'Full', 'cam-help': 'Menu', homeAll: 'Home', boostAll: 'Speed', all: 'All',
-  mePhoto: 'Photo', mePick: 'Picture', meNoPic: 'Remove', meShare: 'Share', meWing: 'Wing', meMerc: 'Mercs' };
+const HUD_WORDS = { 'sk-build': txt('Build'), 'sk-teleport': txt('Teleport'), 'sk-flag': txt('Flag'), formAll: txt('Together'), 'sk-shield': txt('Shield'), 'sk-breaker': txt('Breaker'), 'sk-fortify': txt('Fortify'), 'sk-double': txt('Double'), 'sk-help': txt('Ask help'), 'sk-view': txt('Map'),
+  'cam-home': txt('Station'), 'cam-inside': txt('Inside'), 'cam-out': txt('Outside'), 'cam-target': txt('Last ask'), 'cam-3d': '3D', 'cam-built': txt('Built'), 'cam-aerie': txt('Aerie'), 'cam-mail': txt('Mail'), 'cam-full': txt('Full'), 'cam-help': txt('Menu'), homeAll: txt('Home'), boostAll: txt('Speed'), all: txt('All'),
+  mePhoto: txt('Photo'), mePick: txt('Picture'), meNoPic: txt('Remove'), meShare: txt('Share'), meWing: txt('Wing'), meMerc: txt('Mercs') };
 for (const [id, word] of Object.entries(HUD_WORDS)) discLabel($(id), word);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
 
 // ---------- the chat (chat.js): your team's lines and the game's events ----------
 // Translate, at the bottom of the chat's side (docs/lms/translate.md)
-const translate = createTranslate({ ask: (m) => (conn?.translate ? conn.translate(m) : false), onChange: () => translateShow(), onNone: () => hint('No translation right now: the lines stay as written', 3000) });
-function translateShow() { const b = $('chatTranslate'); b.hidden = !net || !translate.can; b.classList.toggle('lit', translate.on); b.setAttribute('aria-pressed', String(translate.on)); b.querySelector('em').textContent = translate.on ? 'On' : 'Off'; b.title = translate.on ? 'What others write shows in your language. Tap: as they wrote it' : 'What others write, in your language'; }
+const translate = createTranslate({ ask: (m) => (conn?.translate ? conn.translate(m) : false), onChange: () => translateShow(), onNone: () => hint(txt('No translation right now: the lines stay as written'), 3000) });
+function translateShow() { const b = $('chatTranslate'); b.hidden = !net || !translate.can; b.classList.toggle('lit', translate.on); b.setAttribute('aria-pressed', String(translate.on)); b.querySelector('em').textContent = translate.on ? txt('On') : txt('Off'); b.title = translate.on ? txt('What others write shows in your language. Tap: as they wrote it') : txt('What others write, in your language'); }
 $('chatTranslate').addEventListener('click', () => translate.toggle());
 const chat = createChat({ box: $('chat'), bar: $('chatBar'),
   onSend(text, to) {
     // offline (Phex missed the text line): it goes in your own tab; the bots don't read
     if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to, tester: isTester() }); return true; }
-    const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
+    const ok = !!net.chat(text, to); if (!ok) hint(txt('Not connected: not sent')); return ok;
   },
   onWho: (who, name) => peopleView.person(who, name), dress: translate.dress,
   onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); },
@@ -273,10 +292,16 @@ const skills = createSkills(ui), { setMode, foldBuild, openBuild, updateBuild, o
 // ---------- top bar ----------
 let avReady = false;   // the avatar frame (below) is set up
 const hud = createHud(), gauges = hud.gauges;
+const dayClock = createDayClock($('dayClock'));
+// a battle's time left races down in hundredths, so it is never taken for the time of day under your frame (docs/lms/hud.md)
+const clockEl = $('clock'), [clockM, clockH] = [document.createTextNode(''), document.createElement('small')]; clockEl.replaceChildren(clockM, clockH);
+function updateClock() {
+  if (g.mode === 'chill') return;
+  const [m, h] = race(g.gameS - g.T - (running ? acc : 0), { hours: false }); if (clockM.data !== m) clockM.data = m; if (clockH.textContent !== h) clockH.textContent = h;
+}
 function updateTop() {
   if (avReady) showAvatar();
-  const left = Math.max(0, g.gameS - g.T);
-  $('clock').textContent = clock(left, { hours: false });
+  dayClock.tick(); updateClock();
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
     const out = g.players.filter((p) => p.team === t.id).every((p) => p.defeated);
@@ -292,7 +317,7 @@ function updateTop() {
 }
 
 // ---------- help asks from your team (asks-view.js) ----------
-const asks = createAsks(ui), { askShown, updateAsks, overview } = asks;
+const asks = createAsks(ui), { askShown, updateAsks, overview, war: warTab } = asks;
 
 // ---------- what a tap on the map means (aim.js) ----------
 const aim = createAim(ui), { tpClose, tpStart, tpOpen, targetAt, WORD, FIGHT_TAP, closeAim, updateAim, tapMap, clampCam } = aim;
@@ -305,11 +330,11 @@ const setup = createSetup(ui), { buildSetup, pickFaction, showShips, drawShipTil
 const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), gl: () => q.get('gl') !== '0', isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
   onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
-    if (act === 'arm') { hint(':takedown: Tap again to take it down', 3000); return null; }
+    if (act === 'arm') { hint(txt(':takedown: Tap again to take it down'), 3000); return null; }
     const r = g[act](ME, s.id);
-    if (!r?.ok) { hint(r?.why ?? 'not now', 2400); return r; }
-    const sum = (o) => Object.entries(o ?? {}).map(([k, n]) => `${n} ${k}`).join(', ');
-    hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : act === 'upgrade' ? `:upgrade: Level ${r.lv}: a convoy brings ${sum(r.cost)}` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
+    if (!r?.ok) { hint(r?.why ?? txt('not now'), 2400); return r; }
+    const sum = (o) => Object.entries(o ?? {}).map(([k, n]) => `${n} ${txt(k)}`).join(', ');
+    hint(act === 'repair' ? txt(':repair: Mending: {sum}', { sum: sum(r.cost) }) : act === 'defend' ? txt(':defend: {sent} on their way', { sent: r.sent ?? '' }) : act === 'upgrade' ? txt(':upgrade: Level {lv}: a convoy brings {sum}', { lv: r.lv, sum: sum(r.cost) }) : txt(':takedown: Taken down: +{sum}', { sum: sum(r.back) }), 2400);
     return r;
   },
   // online in the galaxy (step 3): the bar opens the sheet of your team's systems, from the server
@@ -324,19 +349,19 @@ planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, o
   if (act === 'up') {   // a planet upgrade (planets.md): build it, or raise it a level; the team bank pays (Phex)
     const s = g.structs.find((q) => q.kind === kind && q.on === k), q = g.sys.at(k), name = STRUCT[kind].name;
     const r = s ? g.upgrade(ME, s.id) : g.build(ME, kind, q.x, q.y);
-    hint(r.ok ? `:build: ${name}${s ? `: level ${r.lv}` : ''}: a convoy is on its way` : `${name}: ${r.why}`, 2600);
+    hint(r.ok ? txt(':build: {name}{more}: a convoy is on its way', { name, more: s ? txt(': level {lv}', { lv: r.lv }) : '' }) : `${name}: ${r.why}`, 2600);
     return r;
   }
   if (act === 'network') {   // the team bank pays (Phex); a convoy brings it, it must land before the guard wakes
     const q = g.sys.at(k), r = g.build(ME, 'network', q.x, q.y);
-    hint(r.ok ? ':build: Suppression network: a convoy is on its way, it must land before the guard wakes' : `Suppression network: ${r.why}`, 3000);
+    hint(r.ok ? txt(':build: Suppression network: a convoy is on its way, it must land before the guard wakes') : txt('Suppression network: {why}', { why: inLang(r.why) }), 3000);
     return r;
   }
   const ids = g.fleets.filter((f) => f.owner === ME && f.state === 'home' && f.ships > 0).map((f) => f.id);
   const m = g.monsters.find((q) => q.on === k && q.alive), dep = (g.deposits ?? []).filter((d) => d.on === k && d.amt > 0).sort((a, b) => b.amt - a.amt)[0];
   const t = act === 'fight' ? (m && { kind: 'monster', id: m.id }) : (dep && { kind: 'deposit', id: dep.id });
-  const r = !ids.length ? { ok: false, why: 'no fleet at home' } : !t ? { ok: false, why: act === 'fight' ? 'no guard to fight' : 'nothing to mine' } : g.send(ME, ids, t);
-  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why, 2400);
+  const r = !ids.length ? { ok: false, why: txt('no fleet at home') } : !t ? { ok: false, why: act === 'fight' ? txt('no guard to fight') : txt('nothing to mine') } : g.send(ME, ids, t);
+  hint(r.ok ? txn(r.sent, '{n} fleet {what}', '{n} fleets {what}', { what: WORD[t.kind] }) : inLang(r.why), 2400);
   if (r.ok) updateSide();
   return r;
 } });
@@ -354,12 +379,17 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
 function watchPlace() {   // the bar under the avatar and the minimap
   if (!watchView.isOn) return;
   const av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
+  watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, $('dayClock').getBoundingClientRect().bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
-const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? 'You' : g.P(pid).name), hint, sent: () => updateSide(), items: fightItems });
+const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? txt('You') : g.P(pid).name), hint, sent: () => updateSide(), items: fightItems });
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
+// the star system in 3D, to look at (system-page.js, docs/lms/system-3d.md): yours, or the one you Watch
+const seenNow = () => (watchView.isOn ? watchView.view : view);
+const systemPage = createSystemPage({ before: $('hud'), hint, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null),
+  name: (pid) => (watchView.isOn ? net.watched.g.P(pid).name : pid === ME ? txt('You') : g.P(pid).name), title: () => (watchView.isOn ? watchView.name : sysInfo(hereSys()).name) || txt('Star system'), from: () => { const v = seenNow(); return { x: v.cam.x, y: v.cam.y, span: Math.min(v.size.W, v.size.H) / v.cam.z }; } });
+$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); systemPage.open(); });
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
   closeRing(); closeBrk(); closeAim(); if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
@@ -372,17 +402,17 @@ const numbered = (s) => `${s.name} ${galView.codes[s.id]}`;   // a system in a s
 const placeOf = (p) => ({ ...(p.sys === null ? {} : sysInfo(p.sys)), x: p.x ?? undefined, y: p.y ?? undefined });
 let goNext = null;   // a place in another system: shown when you get there
 function sharePlace(p) {   // into the text you are writing; the name comes back where it is read, for who knows the system
-  if (!chat.put(shortText(placeOf(p)))) hint('Your text is full', 2000);
+  if (!chat.put(shortText(placeOf(p)))) hint(txt('Your text is full'), 2000);
 }
 const copyPlace = (p) => copyText(longText(placeOf(p)));
 async function copyText(text) {
-  let say = 'Copied', ms = 1400;
+  let say = txt('Copied'), ms = 1400;
   try { await navigator.clipboard.writeText(text); } catch { say = text; ms = 5000; }
   if (peopleView.isOpen) peopleView.say(say); else hint(say, ms);   // the page lies over the hint
 }
 function showSpot(p) {
   if (galView?.isOpen) galCloseFn();
-  if (watchView.isOn) watchStop();
+  systemPage.leave(); if (watchView.isOn) watchStop();
   if (p.x === null) return;
   planetOpen(-1); closeRing(); closeBrk(); fightPage.close();
   view.cam.x = p.x; view.cam.y = p.y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam();
@@ -390,15 +420,17 @@ function showSpot(p) {
 }
 function goPlace(p) {
   const here = hereSys();
-  if (p.sys !== null && here === null) { hint('That is in the galaxy: play Chill to go there', 2600); return; }
-  if (p.sys === null || p.sys === here) { if (p.x === null) hint('You are in this system', 1800); showSpot(p); return; }
+  if (p.sys !== null && here === null) { hint(txt('That is in the galaxy: play Chill to go there'), 2600); return; }
+  if (p.sys === null || p.sys === here) { if (p.x === null) hint(txt('You are in this system'), 1800); showSpot(p); return; }
   goNext = p.x === null ? null : p;   // another system: the galaxy map on it, Jump goes there
   placeCard.close(); if (!galView.isOpen) galShowFn();
   galView.look(p.sys, Math.max(galView.cam.z, 6)); galView.pick(p.sys);
-  hint(`:teleport: Jump takes you to ${longText(sysInfo(p.sys))}`, 3000);
+  hint(txt(':teleport: Jump takes you to {place}', { place: longText(sysInfo(p.sys)) }), 3000);
 }
 function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
-const placeCard = createPlaceCard({ before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: createKept('lms.places', KEEPS ? localStorage : null), onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
+const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), partner = createPartner(KEEPS ? localStorage : null, { wings: () => net?.wingState?.list }), flags = createFlags(ui, { kept: keptPlaces, here: hereSys, partner });
+const rally = createRally(ui, { isTester });
+const placeCard = createPlaceCard({ onFlag: (p) => flags.open(p), onFull: () => hint(flags.full(), 2600), before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: keptPlaces, onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
@@ -411,22 +443,22 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say('That player is not on this phone any more'); }, onForget: (id) => conn?.forget(id),
+const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say(txt('That player is not on this phone any more')); }, onForget: (id) => conn?.forget(id),
   here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
-const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
-  onGive: (n) => { if (net?.sys == null) { hint('Wings live in the galaxy online', 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(r.why, 3000); } });   // the Wing bank (step 3b): a logged command, online only
+const wingView = createWingView({ before: $('hud'), partner, send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
+  onGive: (n) => { if (net?.sys == null) { hint(txt('Wings live in the galaxy online'), 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(inLang(r.why), 3000); } });   // the Wing bank (step 3b): a logged command, online only
 // the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
 const HALL_KEY = 'lms.hall';
 const hallKept = () => { try { const v = localStorage.getItem(HALL_KEY); return v ? unpackRecipe(v) : null; } catch { return null; } };
 const hallView = createHallView({ before: $('hud'), onHangar: () => { hallView.close(); hangarView.open(looks); },
-  wing: () => { const m = wingView.state?.mine; return m ? { name: m.name, tag: m.tag, crest: m.crest, level: m.level, members: m.n, on: m.n } : null; },
+  wing: () => { const m = wingView.state?.mine; return m ? { name: m.name, tag: m.tag, team: m.team, crest: m.crest, level: m.level, members: m.n, on: m.n } : null; },
   // online the Wing's hall is kept by the server (step 3): it stands on its place, or in your own-hall system
   onBuild(r) { const m = wingView.state?.mine;
     if (net?.sys != null && m) { const c = costOf(m.hall ? unpackRecipe(m.hall) : null, r);
-      if (m.building) return { ok: false, why: 'The hall is being built: wait for it' };
-      if (c.ore > (m.bank ?? 0)) return { ok: false, why: `The Wing bank has ${m.bank ?? 0} ore: this needs ${c.ore}` };   // step 3b: the Wing bank pays
+      if (m.building) return { ok: false, why: txt('The hall is being built: wait for it') };
+      if (c.ore > (m.bank ?? 0)) return { ok: false, why: txt('The Wing bank has {bank} ore: this needs {ore}', { bank: m.bank ?? 0, ore: c.ore }) };   // step 3b: the Wing bank pays
       conn?.wing?.({ do: 'hall', recipe: packRecipe(r), owned: wingLooks(looks) }); return { ok: true }; }
     try { localStorage.setItem(HALL_KEY, packRecipe(r)); } catch {} return { ok: true }; } });
 // online: treasures are analysed only at your own Wing's hall, your mothership at its heart (Phex: "motherships have to
@@ -434,10 +466,10 @@ const hallView = createHallView({ before: $('hud'), onHangar: () => { hallView.c
 function analyseWhy() {
   if (net?.sys == null) return null;
   const mine = wingView.state?.mine, p = g?.P(ME);
-  if (!mine) return 'Join a Wing: treasures open at its hall';
-  if (!mine.hall) return 'Your Wing has no hall yet';
-  if (net.hall?.id !== mine.id) return 'Go to your Wing\'s hall to analyse';
-  if (!p || !nearHall(g, p.x, p.y)) return 'Fly your mothership to the hall\'s heart';
+  if (!mine) return txt('Join a Wing: treasures open at its hall');
+  if (!mine.hall) return txt('Your Wing has no hall yet');
+  if (net.hall?.id !== mine.id) return txt('Go to your Wing\'s hall to analyse');
+  if (!p || !nearHall(g, p.x, p.y)) return txt('Fly your mothership to the hall\'s heart');
   return null;
 }
 // the looks out of treasures (treasure.js, docs/lms/wings.md step 4): kept on the phone until the server keeps them (4b)
@@ -467,7 +499,7 @@ function faceOf(pid) {
   return img.complete && img.naturalWidth ? { img, color: SCHEMES[cmd.scheme]?.glow ?? teamColor(g.P(pid).team) } : null;
 }
 function commanderPicture(cv) {
-  try { if (cv) localStorage.setItem(COMMANDER_PIC, cv.toDataURL('image/jpeg', 0.86)); else localStorage.removeItem(COMMANDER_PIC); } catch { hint('This phone would not keep the picture', 2400); }
+  try { if (cv) localStorage.setItem(COMMANDER_PIC, cv.toDataURL('image/jpeg', 0.86)); else localStorage.removeItem(COMMANDER_PIC); } catch { hint(txt('This phone would not keep the picture'), 2400); }
   showAvatar();
 }
 const commanderOff = () => { commanderSet({ ...commander, picture: false }); try { localStorage.removeItem(COMMANDER_PIC); } catch { /* private mode */ } };
@@ -479,9 +511,9 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
-const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; } });   // your mothership's rooms, from the left side, in Chill
+const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; }, onMend: () => repair.mend() });   // your mothership's rooms, from the left side, in Chill
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
-const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? `Ship level ${level}: the ${opens} opens. Tap Station, then Inside` : `Ship level ${level}`, 5000) });
+const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? txt('Ship level {level}: the {opens} opens. Tap Station, then Inside', { level, opens }) : txt('Ship level {level}', { level }), 5000) });
 let shipAt = 0;
 function shipShow() {
   const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
@@ -493,22 +525,22 @@ let galHomeFn = () => {}, insideAt = 0;   // when it turned into Inside: a doubl
 function insideShow() {
   if (galView?.isOpen) { galHomeFn(); return; }
   const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
-  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
+  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !systemPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
   if (on === was) return;
   const held = document.activeElement === (was ? b : h);
   b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
   if (held) (on ? b : h).focus({ preventScroll: true });
 }
-function goInside() { insideDoor.tell(shipShow()); insideDoor.open(); document.body.dataset.inside = ''; }
+function goInside(room = roomOf(repair.scene)) { insideDoor.tell(shipShow()); insideDoor.open(typeof room === 'string' ? room : null); document.body.dataset.inside = ''; }
 $('cam-out').addEventListener('click', () => insideDoor.close());
-function toMap() { if (fightPage.isOpen) fightPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
+function toMap() { if (fightPage.isOpen) fightPage.leave(); systemPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
-const storyAsks = !TEST || q.has('story');
+const storyAsks = (!TEST || q.has('story')) && !PRACTICE;
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
 function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
 const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
-  hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
-  onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
+  hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? txt('[{tag}] · place {hall}', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag), hall: galaxy.systems[s].hall }) : txt('[{tag}] · your hall', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag) }); },
+  onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(inLang(r.why)); return; } aerieView.close(); hint(txt('Teleporting to your Wing\'s hall…'), 3000); } });
 function placesShow() {   // the places at the bottom that not every game has
   $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
   $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
@@ -527,7 +559,7 @@ function looksGot(m) {
     if (!commander.who && c) { commander = cleanCommander({ who: c.who, picture: c.show, outfits: { [c.who]: c }, crest: commander.crest }); saveCommander(localStorage, commander); showAvatar(); if (hangarView.isOpen) hangarView.commander.refresh(); }
     else commanderTell(true);
   }
-  if (m.won) hint(`${GEAR[OWN[m.won].piece].name} is yours: a piece only for ${nameOf(OWN[m.won].who)}`, 5000);
+  if (m.won) hint(txt('{name} is yours: a piece only for {name2}', { name: GEAR[OWN[m.won].piece].name, name2: nameOf(OWN[m.won].who) }), 5000);
   // the first start online: a server with no looks of yours takes the ones this phone kept (step 4a) once
   if (m.start && (!m.looks || (!Object.keys(m.looks.owned ?? {}).length && !m.looks.dust)) && (Object.keys(looks.owned).length || looks.dust)) { conn?.treasure?.({ do: 'adopt', looks }); return; }
   if (!m.looks) return;
@@ -553,7 +585,7 @@ function hallOpen(mine = null) {
 function wingGot(st) {
   const crest = st.mine?.crest ?? null;   // the banner carries it, also when you play offline later
   if (JSON.stringify(crest) !== JSON.stringify(commander.crest)) { commander = { ...commander, crest }; saveCommander(localStorage, commander); if (hangarView.isOpen) hangarView.commander.refresh(); }
-  wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
+  wingView.take(st); chat.wing(net?.sys != null); }
 function wingPlace() {
   if (!wingView.isOpen) return;
   wingView.place(FULL());
@@ -563,22 +595,22 @@ addEventListener('resize', wingPlace);
 // what a mission goes for, from where you are (choice: no picking on the map yet: the nearest or your own)
 function mercTarget(mission) {
   const G = g, p = G?.P(ME);
-  if (!G?.merc || !p) return { why: 'only in a chill world' };
-  if (G.war?.zone) return { why: 'mercs stay out of battle zones and the core' };
+  if (!G?.merc || !p) return { why: txt('only in a chill world') };
+  if (G.war?.zone) return { why: txt('mercs stay out of battle zones and the core') };
   const mine = G.fleets.find((f) => f.owner === ME && f.state === 'monster' && G.M(f.mon)?.alive);
   if (mission === 'hunt') {
     if (mine) return { target: { kind: 'monster', id: mine.mon } };
     const mo = G.monsters.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-    return mo ? { target: { kind: 'monster', id: mo.id } } : { why: 'no monster here now' };
+    return mo ? { target: { kind: 'monster', id: mo.id } } : { why: txt('no monster here now') };
   }
   if (mission === 'guard') {
     const st = (G.structs ?? []).find((s) => s.kind === 'station' && s.team === p.team && s.built);
     return { target: st ? { kind: 'struct', id: st.id } : { kind: 'point', x: p.x, y: p.y } };
   }
   if (mission === 'escort') return { target: { kind: 'me' } };
-  if (mission === 'raid') return G.pirates?.length ? { target: null } : { why: 'no raid here now' };
-  if (mission === 'aid') return mine || G.battles.some((b) => b.ms === ME) ? { target: null } : { why: 'you are in no fight' };
-  return { why: 'no such mission' };
+  if (mission === 'raid') return G.pirates?.length ? { target: null } : { why: txt('no raid here now') };
+  if (mission === 'aid') return mine || G.battles.some((b) => b.ms === ME) ? { target: null } : { why: txt('you are in no fight') };
+  return { why: txt('no such mission') };
 }
 // the Merc dock's six captains of the day, the same for the whole team (choice: the galaxy's seed and the team pick them)
 const mercRoster = () => rosterOf((galaxy?.seed ?? 1) * 4 + (g?.P(ME)?.team ?? 0), Math.floor(Date.now() / 86400000));
@@ -596,7 +628,7 @@ function dockHere() {
 function goDock() {
   if (dockHere()) return;
   const team = g?.P(ME)?.team, s = galaxy?.systems.find((x) => x.aerie === team);
-  if (!s) { hint('Your Aerie is in the galaxy: the Merc dock is one lane south of your home', 3000); return; }
+  if (!s) { hint(txt('Your Aerie is in the galaxy: the Merc dock is one lane south of your home'), 3000); return; }
   mercView.close(); dockNext = true; galVisit(s);
   setTimeout(() => { if (dockNext && !dockHere()) setTimeout(() => { if (dockNext) dockHere(); }, 1500); }, 300);   // online the server moves you a moment later (galaxyIn)
 }
@@ -612,11 +644,11 @@ function wingToggle(on = !wingView.isOpen) {
   if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
 }
 // ✉: the mail, the friends and you (people-view.js); a dot while there is something unread
-function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks + peopleView.events; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? `Mail, events and friends: ${n} new` : 'Mail, events and friends'; placeCard.mail(!!net);
+function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleView.asks + peopleView.events; b.hidden = !net; b.classList.toggle('new', n > 0); b.title = n ? txt('Mail, events and friends: {n} new', { n }) : txt('Mail, events and friends'); placeCard.mail(!!net);
   const c = peopleView.groupsNew; $('chatGroups').hidden = !net; $('chatGroups').querySelector('b').textContent = c ? Math.min(99, c) : ''; translateShow(); }
 $('chatGroups').addEventListener('click', () => { chat.toggle(false); peopleView.openGroups(); });
 $('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
-$('cam-home').addEventListener('click', () => { toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
+$('cam-home').addEventListener('click', () => { if (systemPage.isOpen && !watchView.isOn) { systemPage.home(); return; } toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -631,11 +663,12 @@ $('cam-target').addEventListener('click', () => {
     camAsk = { list, i: 0, t: now, newest };
   } else camAsk = { ...camAsk, i: (camAsk.i + 1) % camAsk.list.length, t: now };
   const h = camAsk.list[camAsk.i];
-  if (!h) { hint('No attack or defense ask in the last minute'); return; }
+  if (!h) { hint(txt('No attack or defense ask in the last minute')); return; }
   view.cam.x = h.x; view.cam.y = h.y;
   view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1400);
   const who = g.P(h.from);
-  hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask${camAsk.list.length > 1 ? ` · ${camAsk.i + 1}/${camAsk.list.length}, tap again for the next` : ''}`, 2000);
+  const def = h.kind === 'defend';
+  hint(`${h.from === ME ? (def ? txt('Your defense ask') : txt('Your attack ask')) : def ? txt('{name}\'s defense ask', { name: who.name }) : txt('{name}\'s attack ask', { name: who.name })}${camAsk.list.length > 1 ? txt(' · {i}/{n}, tap again for the next', { i: camAsk.i + 1, n: camAsk.list.length }) : ''}`, 2000);
 });
 
 // ---------- round the map (minimap.js) ----------
@@ -646,26 +679,28 @@ function showEnd() {
   const o = g.over;
   const mine = g.P(ME).team;
   $('againSay').textContent = '';
-  $('endTitle').textContent = o.winner === mine ? 'YOU WIN' : 'GAME OVER';
+  $('endTitle').textContent = o.winner === mine ? txt('YOU WIN') : txt('GAME OVER');
   // Rift Breach: how it ended and the anchors each team held (choice)
-  const RIFT_WHY = { hq: 'took the HQ', time: 'more anchors at the end', held: 'held anchors longer' };
-  const line = (r) => (g.rift ? `${r.anchors} anchors${r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : ''}` : `${Math.floor(r.points)} points${r.alive ? '' : ' · down'}`);
-  $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${line(r)}</span></div></div>`).join('');
+  const RIFT_WHY = { hq: txt('took the HQ'), time: txt('more anchors at the end'), held: txt('held anchors longer') };
+  const line = (r) => (g.rift ? txt('{anchors} anchors{more}', { anchors: r.anchors, more: r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : '' }) : txt('{points} points{more}', { points: Math.floor(r.points), more: r.alive ? '' : txt(' · down') }));
+  $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? txt(' (you)') : ''}</b><span>${line(r)}</span></div></div>`).join('');
   $('end').hidden = false;
 }
 let lastT = 0, sideT = 0, ended = false;
 // ?fps: a frame counter top left (ui/fps.js), for a phone with no other way to see it; a tap opens its details
-const fps = q.has('fps') ? createFps({ info: () => { const gd = $('mapgl').__glDots, gl = view?.gl; return `gpu ${gl ? 'on' : 'off'}${gl ? ` · ${gd.count.toLocaleString('en')} dots · ${gpuName($('mapgl').getContext('webgl2'))}` : ''}`; } }) : null;
+const fps = q.has('fps') ? createFps({ info: () => { const gd = $('mapgl').__glDots, gl = view?.gl; return `gpu ${gl ? 'on' : 'off'}${gl ? txt(' · {count} dots · {gpuName}', { count: gd.count.toLocaleString('en'), gpuName: gpuName($('mapgl').getContext('webgl2')) }) : ''}`; } }) : null;
 // The rules run at a fixed 20 Hz (the step the tests use), not once per drawn
 // frame: at 100 a team, ticking at 60 Hz cost a phone most of its frame.
 // Between ticks the fleets are drawn where they would be (interpolated).
 export const TICK = 0.05;
 let acc = 0, prevX = new Float32Array(0), prevY = new Float32Array(0);
 const JUMP = 400;   // a teleport or a retreat home: drawn where it lands, not slid
+let prevG = [];   // where the Aerie Guard's patrols were
 function snapFleets() {
   const fl = g.fleets;
   if (prevX.length !== fl.length) { prevX = new Float32Array(fl.length); prevY = new Float32Array(fl.length); }
   for (let i = 0; i < fl.length; i++) { prevX[i] = fl[i].x; prevY[i] = fl[i].y; }
+  prevG = g.guard?.list.map((q) => [q.x, q.y]) ?? [];
 }
 // moves every fleet to its drawn spot, runs draw(), puts them back
 function drawBetween(draw) {
@@ -676,7 +711,9 @@ function drawBetween(draw) {
     const f = fl[i]; tx[i] = f.x; ty[i] = f.y;
     if (Math.abs(f.x - prevX[i]) + Math.abs(f.y - prevY[i]) < JUMP) { f.x = prevX[i] + (f.x - prevX[i]) * a; f.y = prevY[i] + (f.y - prevY[i]) * a; }
   }
-  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
+  const gl = g.guard?.list ?? [], was = gl.map((q) => [q.x, q.y]);
+  if (prevG.length === gl.length) gl.forEach((q, i) => { const [px, py] = prevG[i]; if (Math.abs(q.x - px) + Math.abs(q.y - py) < JUMP) { q.x = px + (q.x - px) * a; q.y = py + (q.y - py) * a; } });
+  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } gl.forEach((q, i) => { [q.x, q.y] = was[i]; }); }
 }
 let boot = null;   // the loading screen (below)
 function loop(now) {
@@ -696,12 +733,14 @@ function loop(now) {
     if (fps) { const t1 = performance.now(); fps.add('rules', t1 - t0); t0 = t1; }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
+    updateClock();
     fps?.add('hud', performance.now() - t0); fps?.add('icons', iconTime());
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
+  repair.frame(now);   // the start, repairing your ship (repair-view.js)
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
@@ -710,6 +749,7 @@ function loop(now) {
   if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
+  else if (systemPage.isOpen) { if (watchView.isOn) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); } else { const ev = g.events.splice(0); drawBetween(() => systemPage.frame(dt, ev)); } }   // the system in 3D covers the map
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
@@ -721,7 +761,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000); updateAim(now / 1000); overview.tick(now);
+      updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); rally.frame(now / 1000); warTab.tick(now, overview.isOpen && overview.tab === 'war'); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();
@@ -748,6 +788,12 @@ function trackNow(s) {
   if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
   return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
 }
+// how the galaxy map looks (Phex: "neon and realistic. make a setup switch"; docs/lms/galaxy.md): Settings in the own window
+const LOOK_KEY = 'lms.gallook', lookKeys = $('meGalaxy').querySelectorAll('[data-look]');
+let mapLook = kept(LOOK_KEY) === 'real' ? 'real' : 'neon'; const showLook = () => { for (const b of lookKeys) { b.classList.toggle('on', b.dataset.look === mapLook); b.setAttribute('aria-checked', String(b.dataset.look === mapLook)); } };
+for (const b of lookKeys) b.addEventListener('click', () => { mapLook = b.dataset.look; keep(LOOK_KEY, mapLook); showLook(); galView?.setStyle(mapLook); });
+showLook();
+const langKeys = createLanguageKeys({ box: $('langs'), key: $('langKey'), card: $('meLang') });
 for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
 addEventListener('pointerdown', () => music.unlock(), true);
 addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
@@ -820,6 +866,7 @@ const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 // code; the released game and the app on the live server, which runs the same code as they do (choice)
 const galaxyServer = (host = location.host, path = location.pathname) => (/github\.io$/.test(host) && !/\/lms\/games\//.test(path) ? DEV_URL : SERVER_URL);
 const SERVER = (() => {
+  if (PRACTICE) return '';
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
   // ?galaxy (and ?chill, now the galaxy): galaxyServer above
@@ -847,13 +894,13 @@ function openNet() {
   conn = createNet({ url: SERVER, onSay: netSay, quiet: () => !net || !!net.gal, myShips: (team) => shipPicks[team], onStatus: (st) => { galStatus(st); if (st.state !== 'online') lobby = null; showLobby(); },
     // testers (docs/lms/testers.md): the code goes with every hello; a server that doesn't know it takes the badge off
     tester: testerCode,
-    onTester(ok) { if (!ok && isTester()) { forget(); hint('This server does not know that tester code: badge off', 3000); } showTester(); },
+    onTester(ok) { if (!ok && isTester()) { forget(); hint(txt('This server does not know that tester code: badge off'), 3000); } showTester(); },
     onLobby(matches, chill, people, teams) {
       // Play in Chill, or the shared link (?chill): into the galaxy (step 2), where you were last or your arm's home
-      if (autoGalaxy && !net) { const team = galSide; autoGalaxy = false; galSide = null; conn.galaxy(netName(), team); hint('Into the galaxy…', 3000); return; }
+      if (autoGalaxy && !net) { const team = galSide; autoGalaxy = false; galSide = null; conn.galaxy(netName(), team); hint(txt('Into the galaxy…'), 3000); return; }
       // Quick match, or the shared match link (?match=25): one of that size
       if (autoMatch && !net) { conn.quick(netName(), autoMatch, autoMode); autoMatch = 0; return; }
-      if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
+      if (net) { leaveMatch(); if (!left) netSay(txt('That match is gone')); }
       left = false;
       lobby = { matches, people: people ?? 0, teams };
       if (picked('chill') === null && isTeam(conn?.arm)) { firstSide = conn.arm; if (!running && g.mode !== 'rift' && g.P(ME).team !== sideOf(g.mode)) newGame(seedNow, true, teamSize, g.mode); }   // you played before factions: yours is the one you had
@@ -866,11 +913,11 @@ function openNet() {
     onPrize(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
       const mine = m.team === g.P(ME)?.team;
-      chat.news(`${TEAMS[m.team].name} took the prize ${numbered(s)}${mine ? ': +10% mining for your team' : ''}`, m.team);
-      if (mine) hint(`Prize taken: ${s.name}`, 3000);
+      chat.news(txt('{name} took the prize {place}{more}', { name: TEAMS[m.team].name, place: numbered(s), more: mine ? txt(': +10% mining for your team') : '' }), m.team);
+      if (mine) hint(txt('Prize taken: {name}', { name: s.name }), 3000);
     },
     // the walls: your team opened one (walls.js), told in the Team chat
-    onOpened(m) { if (!net) return; const w = { veil: 'the ion veil', warden: 'the Warden line', rift: 'the gravity rift' }[m.wall]; chat.news(m.by ? `${m.by} opened ${w} for your team` : `Your team opened ${w}`, m.team); hint(`${w[0].toUpperCase()}${w.slice(1)} is open for your team`, 3000); },
+    onOpened(m) { if (!net) return; const w = { veil: txt('the ion veil'), warden: txt('the Warden line'), rift: txt('the gravity rift') }[m.wall]; chat.news(m.by ? txt('{by} opened {w} for your team', { by: m.by, w }) : txt('Your team opened {w}', { w }), m.team); hint(txt('{w} is open for your team', { w: w[0].toUpperCase() + w.slice(1) }), 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
@@ -878,25 +925,25 @@ function openNet() {
     onWho(who, google) { showWho(who, google); peopleView.arrived(); },
     onPeople(m) {
       const was = peopleView.asks; peopleView.take(m); mailShow();
-      if (peopleView.asks > was) hint(`${m.asks.at(-1).name} wants to be your friend`, 4000);
+      if (peopleView.asks > was) hint(txt('{name} wants to be your friend', { name: m.asks.at(-1).name }), 4000);
     },
     onPerson: (m) => peopleView.took(m),
-    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(m.got.starts ? `:date: ${m.got.starts} starts now` : `:mail: Mail from ${m.got.name}`, m.got.starts ? 6000 : 3000); },
+    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(m.got.starts ? txt(':date: {starts} starts now', { starts: m.got.starts }) : txt(':mail: Mail from {name}', { name: m.got.name }), m.got.starts ? 6000 : 3000); },
     onGroups(m) { peopleView.groups(m); mailShow(); },
     onTranslator(yes) { translate.server(yes); }, onTranslated(m) { translate.answer(m); },
     onGroup: (m) => peopleView.group(m),
-    onGroupLine(m) { const g = peopleView.groupLine(m); mailShow(); if (g) hint(`:people: ${m.line.name} in ${g}`, 3000); },
+    onGroupLine(m) { const g = peopleView.groupLine(m); mailShow(); if (g) hint(txt(':people: {name} in {g}', { name: m.line.name, g }), 3000); },
     onCalendar(m) { peopleView.calendar(m); mailShow(); },
     onMailed: (to) => peopleView.mailed(to),
-    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); peopleView.noGroups(); mailShow(); openNet(); showLobby(); hint('Your data is deleted: you are new here', 4000); },
-    onReported(n) { if (peopleView.isOpen) peopleView.say('Thank you: the report is sent'); },
+    onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); peopleView.noGroups(); mailShow(); openNet(); showLobby(); hint(txt('Your data is deleted: you are new here'), 4000); },
+    onReported(n) { if (peopleView.isOpen) peopleView.say(txt('Thank you: the report is sent')); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name
     onGoogle: (m) => peopleView.google(m),
     onRecovered(name, others) {
       conn = null; lobby = null; if (net) leaveMatch();
       const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
-      peopleView.close(); peopleView.noGroups(); openNet(); showLobby(); hint(others ? 'Your other phones are signed out' : `Welcome back${n ? `, ${n}` : ''}`, 3000);
+      peopleView.close(); peopleView.noGroups(); openNet(); showLobby(); hint(others ? txt('Your other phones are signed out') : txt('Welcome back{more}', { more: n ? `, ${n}` : '' }), 3000);
     },
     onLooks: (m) => looksGot(m),
     onEvents: (m) => aerieView.take(m),
@@ -906,10 +953,10 @@ function openNet() {
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
       const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
-      chat.news(mine ? `You found ${numbered(s)}` : `${m.by} found ${numbered(s)}`, m.team);
-      if (mine) hint(`New system found: ${s.name}`, 3000);
+      chat.news(mine ? txt('You found {place}', { place: numbered(s) }) : txt('{by} found {place}', { by: m.by, place: numbered(s) }), m.team);
+      if (mine) hint(txt('New system found: {name}', { name: s.name }), 3000);
     },
-    onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
+    onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? txt('{name} is gone, a bot plays on', { name: was.name }) : txt('{name} is in', { name: p.name }), p.team); },
     onStart(n) {
       closeMenu(); testerTab?.show();   // online the server keeps time
       if (!net) { ownSize = teamSize; ownMode = gameMode; }
@@ -925,7 +972,7 @@ function openNet() {
       if (n.sys !== null || g.phase === 'setup') wearFleets();
       updateSetup();
       if (n.sys !== null) { galaxyIn(n); if (!n.wingState) n.wing(); }   // your Wing: its chat tab, the Wing page
-      chat.wing(!!(n.sys !== null && n.wingState?.mine));
+      chat.wing(n.sys !== null);   // without a Wing: the Fledglings'
     },
     onLost(why) { const was = net; conn = null; lobby = null; if (was) leaveMatch(); showLobby(); netSay(why); } });
 }
@@ -952,8 +999,8 @@ let said = '';   // the line showLobby wrote: anything else in it (a wrong code,
 // your player on the start screen: safe (Google or a code) shows its name, else it asks you to sign in
 function showWho(who, google) {
   const b = $('netPlayer'), safe = !!(who?.google || who?.code);
-  b.querySelector('span').textContent = safe ? who.name : google ? 'Sign in' : 'Player'; b.classList.toggle('safe', safe);
-  b.title = safe ? `You are ${who.name} #${who.no}: your player is safe` : 'You: sign in, keep your player';
+  b.querySelector('span').textContent = safe ? who.name : google ? txt('Sign in') : txt('Player'); b.classList.toggle('safe', safe);
+  b.title = safe ? txt('You are {name} #{no}: your player is safe', { name: who.name, no: who.no }) : txt('You: sign in, keep your player');
 }
 // back from the browser's sign-in page into the app (SignInLink.java): the number comes along
 window.lmsSignIn = () => { const code = window.__lmsSignIn; delete window.__lmsSignIn; if (code) peopleView.signed(code); };
@@ -964,13 +1011,13 @@ function showLobby(fresh = false) {
   $('offline').setAttribute('aria-checked', String(isOffline())); $('offline').firstElementChild.classList.toggle('on', isOffline()); $('offline').disabled = !SERVER;
   if (net || running) return;
   const chillOn = g.mode === 'chill', on = !!lobby, team = g.P(ME).team, arm = conn?.arm, move = chillOn && on && isTeam(arm) && arm !== team;
-  $('go').textContent = isOffline() ? 'Start' : !chillOn ? 'Quick match' : move ? `Move to ${TEAMS[team].name}` : 'Play';
+  $('go').textContent = isOffline() ? txt('Start') : !chillOn ? txt('Quick match') : move ? txt('Move to {name}', { name: TEAMS[team].name }) : txt('Play');
   $('facMove').hidden = !move;
-  if (move) $('facMove').textContent = `You play for ${TEAMS[arm].name}. Your mothership moves to ${TEAMS[team].name}'s island: your bank, treasures and mercs come along, your buildings stay with ${TEAMS[arm].name}, and you leave your Wing.`;
-  for (const isle of $('factions').children) { const n = chillOn ? lobby?.teams?.[+isle.dataset.team] : 0; isle.querySelector('i').textContent = n ? `${n} online` : ''; }
-  const line = isOffline() ? (chillOn ? 'Offline: a galaxy of your own' : 'Offline: bots fill every other seat')
-    : !on ? (conn?.status.state !== 'waiting' ? 'Connecting…' : chillOn ? 'The server is waking up: play on, you join it by itself' : 'The server is waking up: your match starts then')
-      : chillOn ? (lobby.people ? `${lobby.people} ${lobby.people === 1 ? 'person' : 'people'} in the galaxy now` : 'The galaxy is quiet: be the first') : autoMatch ? 'Finding a match…' : '';
+  if (move) $('facMove').textContent = txt('You play for {name}. Your mothership moves to {name2}\'s island: your bank, treasures and mercs come along, your buildings stay with {name}, and you leave your Wing.', { name: TEAMS[arm].name, name2: TEAMS[team].name });
+  for (const isle of $('factions').children) { const n = chillOn ? lobby?.teams?.[+isle.dataset.team] : 0; isle.querySelector('i').textContent = n ? txt('{n} online', { n }) : ''; }
+  const line = isOffline() ? (chillOn ? txt('Offline: a galaxy of your own') : txt('Offline: bots fill every other seat'))
+    : !on ? (conn?.status.state !== 'waiting' ? txt('Connecting…') : chillOn ? txt('The server is waking up: play on, you join it by itself') : txt('The server is waking up: your match starts then'))
+      : chillOn ? (lobby.people ? txn(lobby.people, '{n} person in the galaxy now', '{n} people in the galaxy now') : txt('The galaxy is quiet: be the first')) : autoMatch ? txt('Finding a match…') : '';
   if (fresh || $('netSay').textContent === said || !$('netSay').textContent) $('netSay').textContent = line;
   said = line;
   if (!chillOn && !isOffline()) showMatches((lobby?.matches ?? []).filter((m) => (m.mode === 'rift') === (g.mode === 'rift')));
@@ -986,18 +1033,18 @@ function showMatches(list) {
   $('netList').replaceChildren(...list.map((m) => {
     const b = document.createElement('button');
     b.className = 'pt-row'; b.dataset.id = m.id;
-    const txt = document.createElement('div'); txt.className = 'txt';
-    const name = document.createElement('b'); name.textContent = m.mode === 'rift' ? `Breach · ${m.size} a team` : `${m.size} a team`;
+    const lines = document.createElement('div'); lines.className = 'txt';
+    const name = document.createElement('b'); name.textContent = m.mode === 'rift' ? txt('Breach · {n} a team', { n: m.size }) : txt('{n} a team', { n: m.size });
     const about = document.createElement('span');
-    about.textContent = `${m.people} ${m.people === 1 ? 'person' : 'people'} in · ${m.min === null ? 'starts soon' : `running for ${m.min} min`}`;
-    txt.append(name, about); b.append(txt);
+    about.textContent = txn(m.people, '{n} person in · {more}', '{n} people in · {more}', { more: m.min === null ? txt('starts soon') : txt('running for {min} min', { min: m.min }) });
+    lines.append(name, about); b.append(lines);
     b.addEventListener('click', () => conn?.join(netName(), { id: m.id }));
     return b;
   }));
   $('netNone').hidden = list.length > 0;
 }
 $('netMake').addEventListener('click', () => conn?.make(netName(), teamSize, g.mode));
-const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
+const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay(txt('A room code has 4 letters')); };
 $('netJoin').addEventListener('click', joinCode);
 $('netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinCode(); });
 $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
@@ -1030,6 +1077,7 @@ const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/
 // a tap on your frame opens your own window (own-window.js); Enter in the name or closing it keeps the name typed
 const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value);
 const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
+  inner: () => pictureFit.close(),
   onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
   tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
 const meOpen = () => ownWin.isOpen;
@@ -1038,7 +1086,7 @@ function openProfile() {
   $('meName').value = myName();
   const sh = $('meShare');
   sh.dataset.link = shareLink();
-  sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
+  sh.title = g.mode === 'chill' ? txt('Share the link: friends come straight into the chill world') : g.mode === 'rift' ? txt('Share the link: friends come straight into a Rift Breach match of {n} a team', { n: g.teamSize }) : txt('Share the link: friends come straight into an online match of {n} a team', { n: matchSize(teamSize) });
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
   ownWin.open();
 }
@@ -1055,7 +1103,9 @@ function closeProfile(keep = true) { ownWin.close(keep); }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
 // ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
 // The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
-const PIC_KEY = 'lms.picture';
+// The whole picture stays too, with the place shown, so it can be moved later (picture-fit.js); no room for it: the frame's part alone.
+const PIC_KEY = 'lms.picture', PIC_WHOLE = 'lms.pictureWhole';
+let picShown = null;
 function avDots() {   // no picture yet: your outline in dots, to tap
   const cv = $('avDots'), S = 192; cv.width = cv.height = S; const x = cv.getContext('2d');
   const gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#1b2a5a'); gr.addColorStop(1, '#2a1640'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
@@ -1066,37 +1116,48 @@ function avDots() {   // no picture yet: your outline in dots, to tap
 function showAvatar() {
   let pic = ''; try { pic = (commander.picture && (localStorage.getItem(COMMANDER_PIC) || portraitOf(commander.who))) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
-  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
-  const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
+  if (picShown !== pic) {   // this runs all the time: only what changed is set
+    picShown = pic; $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; document.querySelector('.mw-pic').style.backgroundImage = `url(${pic || $('avDots').toDataURL()})`;
+  }
+  const own = !!pic && !commander.picture, b = $('meFit'), say = own ? txt('Move or zoom your picture') : pic ? txt('Your commander') : txt('A picture from the phone');
+  if (b.title !== say) { b.title = say; b.setAttribute('aria-label', say); b.disabled = !!pic && !own; b.querySelector('.ti').hidden = !own; }
+  const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || txt('Player'));
   if ($('avName').textContent !== n) $('avName').textContent = n;
   hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
 }
-// a picture: cut to a square and made small, so it fits in localStorage
+// a picture or photo: first which part of it shows (Phex: "a way to adjust the shown place"), then a small square of that
+const notOne = () => hint(txt('That file is not a picture'), 2200);
+const pictureFit = createPictureFit({ box: $('meWin'), name: () => $('avName').textContent, keep(square, whole) {
+  try { localStorage.removeItem(PIC_WHOLE); localStorage.setItem(PIC_KEY, square.toDataURL('image/jpeg', 0.84)); commanderOff(); hint(txt('Your picture is in your frame'), 2000); } catch { hint(txt('This phone would not keep the picture'), 2400); }
+  try { localStorage.setItem(PIC_WHOLE, JSON.stringify(whole)); } catch { /* no room: it can be moved within the square */ }
+  showAvatar(); } });
+async function fitPicture(o) { if (!meOpen()) openProfile(); else if (ownWin.tab !== 'you') ownWin.show('you'); if (!(await pictureFit.open(o))) notOne(); }
 function takePicture(file) {
   if (!file) return;
   const url = URL.createObjectURL(file), im = new Image();
-  im.onload = () => { const S = 192, cv = document.createElement('canvas'); cv.width = cv.height = S; const s = Math.min(im.width, im.height);
-    cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, S, S); URL.revokeObjectURL(url);
-    try { localStorage.setItem(PIC_KEY, cv.toDataURL('image/jpeg', 0.82)); commanderOff(); hint('Your picture is in your frame', 2000); } catch { hint('This phone would not keep the picture', 2400); }
-    showAvatar(); };
-  im.onerror = () => { URL.revokeObjectURL(url); hint('That file is not a picture', 2200); };
+  im.onload = () => { const small = shrink(im); URL.revokeObjectURL(url); fitPicture({ url: small }); };
+  im.onerror = () => { URL.revokeObjectURL(url); notOne(); };
   im.src = url;
 }
+$('meFit').addEventListener('click', () => {
+  let pic = '', whole = null; try { pic = localStorage.getItem(PIC_KEY) || ''; whole = JSON.parse(localStorage.getItem(PIC_WHOLE)); } catch { /* private mode, or not ours */ }
+  if (!pic) $('mePick').click(); else fitPicture(/^data:image\//.test(whole?.url) ? whole : { url: pic });
+});
 // in the app a file field with a camera opens only the picker, so the photo goes through Android.takePhoto: the
 // camera app's picture comes back here as a data URL (Phex: the frame's discs did nothing in the app)
 $('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) window.Android.takePhoto(); else $('meFileCam').click(); });
-window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
+window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(notOne); };
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
-for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: goInside, meFriends: () => peopleView.open('friends'),
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
   meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
 $('meMerc').addEventListener('click', () => { mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
-$('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
+$('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorage.removeItem(PIC_KEY); localStorage.removeItem(PIC_WHOLE); } catch { /* private mode */ } showAvatar(); });
 // ?: the guide, in the menu over the running game
 $('cam-help').addEventListener('click', () => { if (!running) return; closeProfile(); openMenu(); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
 avDots(); avReady = true; showAvatar();
@@ -1104,20 +1165,20 @@ document.fonts?.ready.then(fitName);   // measured again in the frame's own font
 addEventListener('resize', () => setTimeout(showAvatar, 50));
 function saveName() {
   const n = cleanName($('meName').value);
-  if (!n) { hint('A name needs 2 letters or more', 2200); return false; }
+  if (!n) { hint(txt('A name needs 2 letters or more'), 2200); return false; }
   $('netName').value = n; netName();   // kept for next time
   if (net) net.rename(n); else g.P(ME).name = n;
-  hint(`You are ${n} now`, 2000); showAvatar(); return true;
+  hint(txt('You are {n} now', { n }), 2000); showAvatar(); return true;
 }
 $('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
-    const title = g.mode === 'chill' ? 'Last Man Standing: the chill world' : g.mode === 'rift' ? `Last Man Standing: Rift Breach, ${g.teamSize} a team` : `Last Man Standing: ${matchSize(teamSize)} a team`;
+    const title = g.mode === 'chill' ? txt('Last Man Standing: the chill world') : g.mode === 'rift' ? txt('Last Man Standing: Rift Breach, {n} a team', { n: g.teamSize }) : txt('Last Man Standing: {n} a team', { n: matchSize(teamSize) });
     if (window.Android?.share) { window.Android.share(title, url); return; }   // the app: Android's share sheet (a WebView has no navigator.share)
     if (navigator.share) { await navigator.share({ title, url }); return; }
-    await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
-  } catch { hint(`The link: ${url}`, 5000); }
+    await navigator.clipboard.writeText(url); hint(txt('Link copied: send it to your friends'), 2200);
+  } catch { hint(txt('The link: {url}', { url }), 5000); }
 });
 // who is in, by team; a tap on a team moves you there
 function showRoom() {
@@ -1126,17 +1187,17 @@ function showRoom() {
   if (key === roomKey) return;
   roomKey = key;
   $('roomLeave').hidden = menuOpen;   // Leave game is under the menu then
-  $('roomName').textContent = chillOn ? galaxy?.systems[net.sys]?.name ?? 'Chill world' : code ?? 'Quick match';
-  $('roomAbout').innerHTML = iconText(chillOn ? `${people.length === 1 ? 'Only you' : `${people.length} people`} in this system now. :galaxy: shows where the others are.`
-    : `${code ? 'The room code: friends type it in to join. ' : ''}${teamSize} a team, bots take the empty seats.${g.phase === 'setup' ? ` Tap a team to play in it; your fleets are under ${g.mode === 'rift' ? 'Breach' : 'Battle'}.` : ''}`); dotIcons($('roomAbout'));
+  $('roomName').textContent = chillOn ? galaxy?.systems[net.sys]?.name ?? txt('Chill world') : code ?? txt('Quick match');
+  $('roomAbout').innerHTML = iconText(chillOn ? (people.length === 1 ? txt('Only you in this system now. :galaxy: shows where the others are.') : txn(people.length, '{n} person in this system now. :galaxy: shows where the others are.', '{n} people in this system now. :galaxy: shows where the others are.'))
+    : [code && txt('The room code: friends type it in to join.'), txt('{n} a team, bots take the empty seats.', { n: teamSize }), g.phase === 'setup' && (g.mode === 'rift' ? txt('Tap a team to play in it; your fleets are under Breach.') : txt('Tap a team to play in it; your fleets are under Battle.'))].filter(Boolean).join(' ')); dotIcons($('roomAbout'));
   $('roomTeams').replaceChildren(...TEAMS.map((t) => {
     const b = document.createElement('button'), mine = people.filter((p) => p.team === t.id);
     b.className = 'team'; b.dataset.team = String(t.id); b.classList.toggle('on', g.P(ME).team === t.id);
     b.style.setProperty('--team', t.color);
     const head = document.createElement('b'); head.textContent = t.name;
     const free = teamSize - mine.length, rest = document.createElement('i');
-    rest.textContent = chillOn ? (mine.length ? '' : 'nobody here') : `${free} bot${free === 1 ? '' : 's'}`;
-    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.name}${p.id === ME ? ' (you)' : ''}`; if (p.id === host) { s.insertAdjacentHTML('afterbegin', ti('host')); dotIcons(s); }
+    rest.textContent = chillOn ? (mine.length ? '' : txt('nobody here')) : txn(free, '{n} bot', '{n} bots');
+    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.name}${p.id === ME ? txt(' (you)') : ''}`; if (p.id === host) { s.insertAdjacentHTML('afterbegin', ti('host')); dotIcons(s); }
       if (net.testers?.has(p.id)) { s.insertAdjacentHTML('afterbegin', ti('tester').replace('class="ti"', 'class="ti tester"')); dotIcons(s); }   // testers wear their badge
       return s; }), rest);
     b.disabled = g.phase !== 'setup';
@@ -1151,12 +1212,12 @@ function followNet() {
   if (g.phase === 'setup') {
     const s = net.left(), host = net.room.host, secs = s === null ? '' : ` · ${Math.ceil(s)} s`;
     $('go').disabled = host !== ME;
-    const text = host === ME ? `Start now${secs}` : s === null ? `Waiting for ${g.P(host)?.name ?? 'the host'} to start` : `Starting${secs}`;
+    const text = host === ME ? txt('Start now{secs}', { secs }) : s === null ? txt('Waiting for {name} to start', { name: g.P(host)?.name ?? txt('the host') }) : txt('Starting{secs}', { secs });
     if ($('go').textContent !== text) $('go').textContent = text;
   } else if (!running && !ended) { $('start').hidden = true; closePick(); running = true; if (!net.gal) startTip(); }
 }
 // the first words of a game: what to do first in it
-const TIPS = { battle: 'Tip: teleport once now, then send your fleets', rift: 'Tip: send your fleets at the nearest rift anchor', chill: 'Tip: double tap a dotted planet to gather, then :build: build. ? tells the rest' };
+const TIPS = { battle: txt('Tip: teleport once now, then send your fleets'), rift: txt('Tip: send your fleets at the nearest rift anchor'), chill: txt('Tip: double tap a dotted planet to gather, then :build: build. ? tells the rest') };
 const startTip = () => hint(TIPS[g.mode], 5000);
 
 $('go').addEventListener('click', () => {
@@ -1169,7 +1230,7 @@ $('go').addEventListener('click', () => {
 });
 $('again').addEventListener('click', () => {
   enterFull();
-  if (net) { $('againSay').textContent = net.again() ? 'Finding the next match…' : 'Not connected to the server, trying again…'; return; }
+  if (net) { $('againSay').textContent = net.again() ? txt('Finding the next match…') : txt('Not connected to the server, trying again…'); return; }
   $('end').hidden = true; ended = false;
   newGame((Math.random() * 1e9) | 0);
   if (SETUP) { showTab('setup'); $('start').hidden = false; running = false; } else running = true;
@@ -1179,7 +1240,10 @@ $('again').addEventListener('click', () => {
 // opening scene") ----------
 // The first time you pick Chill on this device; the guide's Replay plays it again. With the galaxy (?galaxy, the
 // chill link) it starts on the galaxy map, without it (offline Chill) only the beats in your system play.
-let opening = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
+let opening = null, repairVoice = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
+const repair = createRepairView({ game: () => g, me: () => ME, view: () => view, running: () => running && $('start').hidden, gal: () => galView, here: () => (net?.gal ? net.sys : galHere), door: insideDoor,
+  building: () => ({ on: mode === 'build', open: !$('bring').hidden, kind: skills.buildKind }), openRoom: (room) => goInside(room), openGal: () => galShowFn?.(), closeGal: () => { if (galView?.isOpen) galCloseFn?.(); }, focusHome: () => focusHome(),
+  voice: () => (repairVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })), onChange: () => { hud.place(); updateSide(); updateSkills(); }, leave: PRACTICE ? () => location.replace(practiceUrl(false)) : null });
 function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
@@ -1197,7 +1261,10 @@ function openingOf() {
 // fromTap: it starts from a tap (Start, Replay), which went full screen already; else (the chill link) it waits
 // behind a "Tap to begin" card, whose tap goes full screen and wakes the sound
 function maybeOpening(fromTap = false) {
-  if (g?.mode !== 'chill' || (TEST && !q.has('opening'))) return;
+  if (PRACTICE) { repair.start(); return; }
+  if (g?.mode !== 'chill' || (TEST && !q.has('opening') && !q.has('repair'))) return;
+  // a new player starts with the repair instead (docs/lms/repair-start.md); the scene stays under Replay. ?repair: on a test page too
+  if (!q.has('opening')) { if (repair.wanted()) repair.start(); return; }
   const op = openingOf();
   if (q.get('opening') === 'again' || op.shouldPlay()) op.start({ wait: !fromTap });
 }
@@ -1213,17 +1280,17 @@ if (!SERVER) autoMatch = 0;
 // the Pages workflow, fetched fresh each time (a cached copy would show an old build).
 const RELEASED = /\/lms\/games\//.test(location.pathname);
 function versionLine(v, released = RELEASED) {
-  const at = v && new Date(v.at), when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
-  if (!v) return `v${GAME_VERSION} · local copy`;
-  return released ? `v${GAME_VERSION} · build ${v.build}` : `Preview · v${GAME_VERSION} · build ${v.build} · ${v.sha}${when}`;
+  const at = v && new Date(v.at), when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleDateString(language() === 'en' ? [] : language(), { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  if (!v) return txt('v{v} · local copy', { v: GAME_VERSION });
+  return released ? txt('v{v} · build {build}', { v: GAME_VERSION, build: v.build }) : `${txt('Preview · v{v} · build {build}', { v: GAME_VERSION, build: v.build })} · ${v.sha}${when}`;
 }
 let galaxy = null, galView = null, galHere = -1, verText = '', galaxyIn = () => {}, galStatus = () => {};   // the galaxy (?galaxy, below) shows the version too
-const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
+const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', !!v && !RELEASED); verText = t; galView?.version(t); };
 showVersion(null);
 import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
 // Old files (docs/fresh-files.md): a page from an old cached copy says so beside the version, tap reloads it.
 // In the game's top bar too: ?galaxy (and ?chill, ?match) start without the start screen (Phex: "we got a direct start into galaxy ... maybe add it there too?").
-checkFresh().then((f) => { freshButton(f, $('verMark'), { where: 'after' }); freshButton(f, $('top')); }).catch(() => {});
+checkFresh().then((f) => { for (const b of [freshButton(f, $('verMark'), { where: 'after' }), freshButton(f, $('top'))]) if (b) { wordsIn(b); b.title = inLang(b.title); } }).catch(() => {});
 // ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
 // Chill is the galaxy (docs/lms/galaxy.md): Play goes into it from the start screen, the shared link (?chill, ?galaxy)
 // straight. The galaxy view over the game; offline its Jump starts that system here.
@@ -1234,31 +1301,34 @@ function makeGalaxy() {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
-  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
-  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
-  $('compass').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, 'Galaxy');
-  const GK = [['gk-home', 'home', 'Your home system', 'Home'], ['gk-whole', 'whole', 'The whole galaxy', 'Galaxy'],
-    ['gk-route', 'target', 'Route: the lanes from home to the picked system', 'Route'], ['gk-visit', 'teleport', 'Jump there: play the picked system', 'Jump'], ['gk-grid', 'grid', '', 'Grid']];
+  let gridWord = () => {};
+  galView = createGalaxyView(document.body, galaxy, { team: 0, gl: q.get('gl') !== '0', before: $('hud'), onPick: () => galButtons(), onLayer: (l) => gridWord(l), onFail: () => hint(txt('The 3D view did not load. Try again'), 3200), onShare: (sys) => sharePlace({ sys, x: null, y: null }) });
+  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = txt('The galaxy: 440 systems, four islands');
+  $('compass').prepend(b); dotIcon(b, 'galaxy'); discLabel(b, txt('Galaxy'));
+  const GK = [['gk-home', 'home', txt('Your home system'), txt('Home')], ['gk-whole', 'whole', txt('The whole galaxy'), txt('Galaxy')],
+    ['gk-route', 'target', txt('Route: the lanes from home to the picked system'), txt('Route')], ['gk-visit', 'teleport', txt('Jump there: play the picked system'), txt('Jump')], ['gk-grid', 'grid', '', txt('Grid')]];
   for (const [id, icon, title, word] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $(id === 'gk-home' ? 'compass' : 'skills').appendChild(k); dotIcon(k, icon); discLabel(k, word); }
   const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); galHomeFn(); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
   // the star system in amber, ringed amber
-  const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? 'System' : 'Galaxy');
-    b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
+  const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? txt('System') : txt('Galaxy'));
+    b.title = on ? txt('Back to your system') : txt('The galaxy: 440 systems, four islands'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
   const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); insideAt = 0; hud.place(); hud.gauges.fit(); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.place(); hud.gauges.fit(); };   // the map's discs and the thumb come and go: place them, the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   // Home is Inside while your home is the system in focus: picked, near and on the screen (Phex: "when home and focus are equal, it could show instead the inside icon")
   let homeIn = false; galHomeFn = () => { const me = g.P(ME), on = g.mode === 'chill' && !!me && !me.away && galView.atHome; if (on === homeIn) return; homeIn = on; if (on) insideAt = performance.now();
-    const k = $('gk-home'); dotIcon(k, on ? 'inside' : 'home'); discLabel(k, on ? 'Inside' : 'Home'); k.title = on ? 'Inside your mothership: its rooms' : 'Your home system'; k.setAttribute('aria-label', k.title); };
+    const k = $('gk-home'); dotIcon(k, on ? 'inside' : 'home'); discLabel(k, on ? txt('Inside') : txt('Home')); k.title = on ? txt('Inside your mothership: its rooms') : txt('Your home system'); k.setAttribute('aria-label', k.title); };
   $('gk-home').addEventListener('click', () => { if (!homeIn) { galView.goHome(); galHomeFn(); } else if (performance.now() - insideAt > 350) { closeGal(); goInside(); } });
   $('gk-whole').addEventListener('click', () => galView.whole());
   // the tactical map's layers (Phex: "in game this is the default galaxy map but the grid also can be switched off"): each tap one less, then all again
-  const GRID = { grid: ['Grid', 'The map: sectors and every system\'s border. Tap: sectors only'], sectors: ['Sectors', 'The map: sectors only. Tap: the stars alone'], stars: ['Stars', 'The map: the stars alone. Tap: sectors and every system\'s border'] };
-  const gridTo = (l) => { galView.setLayer(l); const k = $('gk-grid'), [word, title] = GRID[galView.layer]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', galView.layer !== 'stars'); };
-  gridTo(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { gridTo(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.layer); });
+  const GRID = { grid: [txt('Grid'), txt('The map: sectors and every system\'s border. Tap: sectors only')], sectors: [txt('Sectors'), txt('The map: sectors only. Tap: the stars alone')], stars: [txt('Stars'), txt('The map: the stars alone. Tap: the galaxy in 3D')], '3d': ['3D', txt('The galaxy in 3D, to look at. Tap: sectors and every system\'s border')] };
+  // 3D is the fourth step (Phex: "just add it to the existing view toggle button"); it is not kept: the map opens flat again, for playing (choice)
+  gridWord = (l) => { const k = $('gk-grid'), [word, title] = GRID[l]; discLabel(k, word); k.title = title; k.setAttribute('aria-label', title); k.classList.toggle('on', l !== 'stars'); };
+  galView.setLayer(kept('lms.galgrid')); $('gk-grid').addEventListener('click', () => { galView.setLayer(LAYERS[(LAYERS.indexOf(galView.layer) + 1) % LAYERS.length]); keep('lms.galgrid', galView.flat); });
+  galView.setStyle(mapLook);
   $('gk-route').addEventListener('click', () => galView.showRoute());
   $('gk-visit').addEventListener('click', () => galVisit(galaxy.systems[galView.picked]));
   galVisit = (s) => { if (!s) return;
@@ -1266,16 +1336,17 @@ function makeGalaxy() {
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
     if (net?.gal) { const shut = net.explore ? [] : [...border(galaxy, g.P(ME).team, s.id), ...crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w))];
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
-      const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${numbered(s)}…`, 3000); return; }
-    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
-    hint(`${numbered(s)}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie]?.name ?? 'a team'}'s Aerie, the Merc dock` : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); arrived(); };
+      const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } closeGal(); hint(txt('Jumping to {place}…', { place: numbered(s) }), 3000); return; }
+    const me = g.P(ME); let bring = null; if (broken(me)) { const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } bring = r.carry; }   // the start's jump: what is yours comes along, offline too
+    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); if (bring) g.seat(ME, me.name, bring); running = true; updateTop(); updateSkills();
+    hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.aerie != null ? txt('{name}\'s Aerie, the Merc dock', { name: TEAMS[s.aerie]?.name ?? txt('a team') }) : s.zone === 'core' ? txt('in the core') : s.zone === 'inner' ? txt('a battle zone') : s.zone === 'wild' ? txt('{name}\'s wilds', { name: TEAMS[s.arm]?.name ?? txt('a team') }) : txt('{name} island', { name: TEAMS[s.arm]?.name ?? '?' })}`); arrived(); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
-    if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
+    if (n.gal.seed !== galaxy.seed) hint(txt('The server plays galaxy {seed}, this page shows {seed2}', { seed: n.gal.seed, seed2: galaxy.seed }), 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
     if (galView.isOpen && !opening?.isOn) closeGal();   // the opening scene closes it itself
     if (dockNext) setTimeout(dockHere, 200);   // the Mercs page's hot link: arrived in your Aerie
-    const s = galaxy.systems[n.sys]; if (s) hint(`${numbered(s)}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
+    const s = galaxy.systems[n.sys]; if (s) hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.aerie != null ? txt('the Aerie, the Merc dock') : s.zone === 'core' ? txt('in the core') : ZONES.find((z) => z.id === s.zone)?.name ?? s.zone}`, 3000);
     arrived();
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
@@ -1285,8 +1356,8 @@ function makeGalaxy() {
     const wait = st.state !== 'online';
     if (wait) b.dataset.net = 'wait'; else delete b.dataset.net;
     galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = clock(s);
-      return s < 120 ? `Offline · waking the galaxy server · ${t}` : `Offline · the galaxy server does not answer, still trying · ${t}`; } : null);
-    b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 440 systems, four islands';
+      return s < 120 ? txt('Offline · waking the galaxy server · {t}', { t }) : txt('Offline · the galaxy server does not answer, still trying · {t}', { t }); } : null);
+    b.title = wait ? txt('Offline: the galaxy server is waking up. Tap for the galaxy') : galView.isOpen ? txt('Back to your system') : txt('The galaxy: 440 systems, four islands');
   };
   galOpenFn = () => { openGal(); galView.pick(-1); }; galCloseFn = closeGal; galShowFn = openGal;
   galView.version(verText);
@@ -1299,13 +1370,18 @@ function enterGalaxy({ tap = false, side = null } = {}) {
   newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: galHere, explore: true } }); $('start').hidden = true; g.begin(); running = true;
   galShowFn();
   if (!isOffline()) {
-    if (lobby) { conn.galaxy(netName(), side); hint('Into the galaxy…', 3000); }
+    if (lobby) { conn.galaxy(netName(), side); hint(txt('Into the galaxy…'), 3000); }
     else { autoGalaxy = true; galSide = side; galStatus(conn?.status ?? { state: 'connecting', since: performance.now() }); if (tap) openNet(); else setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in
   }
   maybeOpening(tap);
   updateTop(); updateSkills();
 }
 if (q.has('galaxy')) enterGalaxy();
+// the start again (practice.js): the key under How to play, and its page, which begins from a tap (sound and full screen need one)
+$('repairAgain').hidden = PRACTICE; $('repairAgain').addEventListener('click', () => location.assign(practiceUrl(true)));
+$('practiceBack').addEventListener('click', () => location.replace(practiceUrl(false)));
+$('practiceGo').addEventListener('click', () => { $('practice').hidden = true; enterFull(); enterGalaxy({ tap: true }); });
+if (PRACTICE) { $('start').hidden = true; $('practice').hidden = false; }
 // ---------- testers (docs/lms/testers.md; Phex: "Before we release I need a testers badge. That shall be connected
 // to people with a code. We keep it simple for now 1234") ----------
 // The tester disc round your frame: without the badge the name field takes the code, with it the Tester tab opens.
@@ -1316,15 +1392,15 @@ const testerTab = createTesterTab({ $, hint,
 function showTester() {
   const on = isTester();
   $('avBadge').hidden = !on; 
-  $('meTester').title = on ? 'Tester: report a bug, game speed' : 'Testers: type the tester code';
+  $('meTester').title = on ? txt('Tester: report a bug, game speed') : txt('Testers: type the tester code');
   testerTab.show();
   if (!on && document.querySelector('#tabs [data-tab="tester"].on')) showTab(menuOpen ? (net ? 'who' : 'how') : 'setup');
 }
 function tryCode() {
   const f = $('meCode'), code = f.value.trim(); f.value = '';
-  if (!unlock(code)) { hint('That is not the tester code', 2200); return false; }
+  if (!unlock(code)) { hint(txt('That is not the tester code'), 2200); return false; }
   conn?.tester?.(code);   // online the server checks it too, and tells the others
-  showTester(); hint('Tester badge on: the Tester tab is in the menu', 3000);
+  showTester(); hint(txt('Tester badge on: the Tester tab is in the menu'), 3000);
   return true;
 }
 function openTester() {
@@ -1359,7 +1435,7 @@ logoStill.then(() => boot?.done).then((how) => {
 // sees it the next time. Test pages only with ?notice, the promo's player never
 if (q.has('news')) showTab('news');   // ?news: a link straight to it
 const noticed = (async () => {
-  if ((TEST && !q.has('notice')) || window.__clock) return;
+  if ((TEST && !q.has('notice')) || window.__clock || PRACTICE) return;
   await logoStill.catch(() => {}); await boot?.done;
   do await new Promise((r) => setTimeout(r, 200)); while (logoPlaying());
   if (!$('start').hidden && !menuOpen && !running && tabNow !== 'news' && !autoGalaxy && !autoMatch) news.ask();
@@ -1376,8 +1452,8 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },
@@ -1399,7 +1475,7 @@ if (TEST) {
     get galView() { return galView; },
     get galHere() { return galHere; },
     enterGalaxy, pickFaction, sides, get offline() { return isOffline(); }, get lobby() { return lobby; },
-    versionLine, showVersion,
+    versionLine, showVersion, repair,
     get opening() { return opening; }, openingOf, maybeOpening,
   };
 }
@@ -1416,11 +1492,12 @@ function loadUpdate() {
   const place = () => { $('upd').style.top = `${Math.round($('top').getBoundingClientRect().bottom + 8)}px`; };
   updLoad ??= import('../dice-update.js').then(({ startDiceUpdate }) => {
     place(); window.addEventListener('resize', place);
-    window.__lmsUpd = startDiceUpdate({ el: $('upd') });
+    window.__lmsUpd = startDiceUpdate({ el: $('upd'), words: wordsIn });
   });
   return updLoad;
 }
 window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
+import('./last-stop.js').then((m) => m.askLastStop()).catch(() => {});   // the app: it froze or crashed the last time
 window.__started = true; // the app: these pages run (WebSet.java goes back to its own ones without this)

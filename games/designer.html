@@ -13,6 +13,7 @@
 #spot { position: absolute; left: 0; top: 0; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; background: var(--mood-coral); box-shadow: 0 0 14px var(--mood-coral); }
 #found p { margin: auto; font-size: 13px; color: var(--ink-muted); } #found:has(p) { min-height: 40px; } #found .deep em { color: var(--mood-coral); }
 #files a { text-decoration: none; }
+.studio :is(#head, #bar, #ring, #sheet, #tip, .cards) { display: none !important; } .studio #stage::after { content: none; } /* the studio's own bars do this */ .studio[data-way=paint] #view { cursor: crosshair; }
 </style>
 </head>
 <body>
@@ -31,6 +32,7 @@
     <div class="part" data-part="check">
       <div id="tries" class="discs"></div>
       <div id="found" class="tiles" role="group" aria-label="Where something goes through"></div>
+      <div class="vw-sliders" id="arms" role="group" aria-label="How far the arms hang off the body"><label><span>Left arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label><label><span>Right arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label></div>
       <div class="vw-sliders" style="grid-template-columns: minmax(0, 1fr)"><label><span>Moment</span><b id="when">0.0 s</b><input id="moment" type="range" min="0" max="1" step="0.01" value="0"></label></div>
     </div>
     <div class="part" data-part="menu"><div id="cast" class="tiles" role="group" aria-label="Characters"></div><div id="files" class="discs"></div></div>
@@ -40,8 +42,8 @@
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The Character designer (docs/designer.md). ?who=<id>&gear=blade,jet&tab=build|add|plan|check|menu&piece=<id> (its ring is open)
-// &pose=<one of POSES>; tests read window.__designer. What is set is kept on this device ; Save gives a character's file (tools/character-fits.mjs puts it in the repo).
+// The Character designer (docs/designer.md). ?who=<id>&gear=blade,jet&tab=build|add|plan|check|menu|buffers&piece=<id> (its ring is open)
+// &pose=<one of POSES>; tests read window.__designer. ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/character.js. What is set is kept on this device ; Save gives a character's file (tools/character-fits.mjs puts it in the repo).
 import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
@@ -52,16 +54,19 @@ import { GEAR, SLOTS, SLOT_TABS, slotsOf, canDress, gearFor, cleanOutfit, toggle
 import { FITS } from '../src/chars/gear/fits.js';
 import { characterFile, readCharacter, withCharacter } from '../src/chars/gear/character-file.js';
 import { write } from '../src/studio/file.js';
-import { LIMITS, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
+import { LIMITS, tidyArms, tidyFit, tidyFits, fitsText, turnOf, setTurn } from '../src/chars/gear/fit.js';
 import { spread, pick } from '../src/chars/gear/clear.js';
 import { createCheck, titleOf, secsOf, MOVE_LIST, THROUGH } from '../src/chars/gear/check.js';
 import { createStage } from '../src/engine/stage.js';
+import { createGreen } from '../src/chars/green.js';
 import { createOrbit } from '../src/engine/orbit.js';
 import { createLoader } from '../src/engine/loader.js';
 import { light } from '../src/engine/lights.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { CANT_COPY, copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
+import { createBuffers } from './designer/buffers.js';
+import { plug } from './studio/character.js';
 import { cardLine, createLift, createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dotIcon, drawIcon } from '../ui/icons.js';
 
@@ -69,8 +74,9 @@ const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.
 const CAST = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && canDress(id)); // Jade is drawn in dots: his gear is made anew with every change, too slow to drag
 const KEEP = 'pointella.designer', WEAR = 'pointella-outfits'; // what is set and not saved to the file yet; what each wears, shared with the Characters page
 const POSES = { stand: ['Stand', 'fall', 0], arms: ['Arms out', null, 0], guard: ['Guard', 'block', 0.3], strike: ['Strike', 'punch', 1.35], walk: ['Walk', 'walk', 0.25] };
-const TABS = ['build', 'add', 'plan', 'check', 'menu'], REACH = 34, CM = 18; // px round a piece that still take it; a person of 1.8 m is 10 tall here
-const state = window.__designer = { who: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', piece: q.get('piece'), ring: null, way: 0, slot: 'hand', pose: q.get('pose') in POSES ? q.get('pose') : 'stand', near: true,
+const STUDIO = q.get('in') === 'studio', LAST = 'pointella.designer-who'; let studio = null; // what the studio works with, only in it
+const TABS = ['build', 'add', 'plan', 'check', 'menu', 'buffers'], REACH = 34, CM = 18; // px round a piece that still take it; a person of 1.8 m is 10 tall here
+const state = window.__designer = { who: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', piece: q.get('piece'), ring: null, way: 0, slot: 'hand', pose: q.get('pose') in POSES ? q.get('pose') : 'stand', near: !STUDIO,
   fits: {}, move: 'block', at: 0, playing: false, raw: false, checking: 0, found: null, saved: null, frames: 0 };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
 
@@ -84,12 +90,12 @@ light(world, 'people');
 // the finger: a tap on a piece takes it in hand; a drag on the piece in hand moves, turns or resizes it, anywhere else it turns the
 // picture. This listener stands before the orbit's
 let drag = null, tapped = null; // tapped: a finger that has not moved yet
-const canvas = $('view'), here = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, hands = () => ['build', 'add', 'plan'].includes(state.tab);
+const canvas = $('view'), here = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, hands = () => (studio ? !state.playing && !state.checking && !studio.looking && !studio.busy : ['build', 'add', 'plan'].includes(state.tab)), way0 = () => (studio ? studio.way : state.ring); // way0: what a drag does with the piece in hand
 $('stage').addEventListener('pointerdown', (e) => {
   if (drag) return e.stopPropagation(); // a second finger while a piece is held does nothing
   if (e.target !== canvas || !state.ready || !hands()) return; if (tapped || orbit.held) { tapped = null; return; } // a second finger: both zoom
   const [x, y] = here(e); tapped = { id: e.pointerId, x, y }; if (state.tab === 'plan') return e.stopPropagation(); // the plan is not turned
-  const hit = state.ring && nearest(x, y, [state.piece]); if (!hit) return;
+  const hit = state.ring && (!studio || ['move', 'turn', 'size'].includes(studio.way)) && nearest(x, y, [state.piece]); if (!hit) return;
   e.stopPropagation(); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up touch */ }
   const o = c.outfit.partsOf(state.piece)[hit.part], mirrored = o.scale.x < 0, q0 = o.getWorldQuaternion(new THREE.Quaternion());
   drag = { id: e.pointerId, x, y, was: snap(), from: copyOf(fitNow()), mirrored, q0, perPx: 2 * Math.tan(cam.fov * Math.PI / 360) * o.getWorldPosition(new THREE.Vector3()).applyMatrix4(cam.matrixWorldInverse).z * -1 / engine.height, moved: false };
@@ -101,16 +107,18 @@ $('stage').addEventListener('pointermove', (e) => {
   const dx = x - drag.x, dy = y - drag.y; if (!drag.moved) { if (tapped) return; drag.moved = true; remember(drag.was); }
   const n = copyOf(drag.from), s = drag.mirrored ? -1 : 1, right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
   const own = drag.q0.clone().multiply(turnOf(n, drag.mirrored).invert()); // its own axes as they stand in the world now, before its turn
-  if (state.ring === 'turn') { const R = new THREE.Quaternion().setFromAxisAngle(up, dx * 0.01).multiply(new THREE.Quaternion().setFromAxisAngle(right, dy * 0.01)); setTurn(n, own.clone().invert().multiply(R).multiply(drag.q0), drag.mirrored); }
-  else if (state.ring === 'size') n.size = (n.size ?? 1) * Math.exp(-dy / 160);
+  if (way0() === 'turn') { const R = new THREE.Quaternion().setFromAxisAngle(up, dx * 0.01).multiply(new THREE.Quaternion().setFromAxisAngle(right, dy * 0.01)); setTurn(n, own.clone().invert().multiply(R).multiply(drag.q0), drag.mirrored); }
+  else if (way0() === 'size') n.size = (n.size ?? 1) * Math.exp(-dy / 160);
   else { const v = right.multiplyScalar(dx).addScaledVector(up, -dy).multiplyScalar(drag.perPx).applyQuaternion(own.invert()); n.move = (n.move ?? [0, 0, 0]).map((m, i) => m + [s * v.x, v.y, v.z][i]); }
   put(n);
 }, true);
 for (const end of ['pointerup', 'pointercancel']) $('stage').addEventListener(end, (e) => {
   const t = tapped?.id === e.pointerId ? tapped : null; if (t) tapped = null; if (drag) { e.stopPropagation(); if (drag.id !== e.pointerId) return; const d = drag; drag = null; c.outfit.clear.off = state.raw; if (d.moved) return changed(); }
-  if (!t || end === 'pointercancel' || !state.ready) return; const hit = nearest(t.x, t.y); if (hit) hold(hit.id); else if (state.ring) setRing(null);
+  if (!t || end === 'pointercancel' || !state.ready) return; if (studio?.way === 'paint') return studio.paint(); const hit = nearest(t.x, t.y); if (hit) { if (studio) studio.go(`gear ${hit.id}`); else hold(hit.id); } else if (state.ring) setRing(null);
 }, true);
 const orbit = state.orbit = createOrbit(canvas, { yaw: 0.5, pitch: 0.12, nearest: 0.35, farthest: 2 });
+
+const buffers = createBuffers({ state, engine, cam, stage: $('stage'), canvas, bar: $('bar'), now: () => c, here, snap: () => snap(), remember: (w) => remember(w), changed: () => changed(), refresh: () => { showKeys(); showRing(); }, tip: (...a) => tip(...a), again: () => tools.again() }); // the view of a cape's or a coat's buffers
 
 // where the piece is on the screen: some of its points, those of the nearer hand or shoulder counted for that one
 const PTS = new Map(), v = new THREE.Vector3();
@@ -125,28 +133,29 @@ const MID = new Map(), midOf = (id) => c.outfit.partsOf(id).map((o) => { if (!MI
 
 // ---- what is set
 const fitNow = () => state.fits[state.who]?.[state.piece] ?? {}, undos = createUndos();
-const snap = () => ({ fits: copyOf(state.fits), who: state.who, outfit: copyOf(c.outfit.outfit) });
+const snap = () => ({ fits: copyOf(state.fits), who: state.who, outfit: copyOf(c.outfit.outfit), file: filesKept()[state.who] });
 const remember = (was = snap()) => { undos.push(was); };
 function put(n) { // the piece in hand gets n; shown at once
   const t = tidyFit(n); if (t) (state.fits[state.who] ??= {})[state.piece] = t; else delete state.fits[state.who]?.[state.piece];
-  c.outfit.refit(state.piece, t); showRing();
+  c.outfit.refit(state.piece, t); showRing(); studio?.tell();
 }
 function changed() {
   state.found = null; fillFound(); showKeys(); showRing(); settled();
-  { const t = tidyFits(state.fits); store(KEEP, fitsText(t) === fitsText(FITS) ? null : t); }
+  if (!studio?.looking) { const t = tidyFits(state.fits); store(KEEP, fitsText(t) === fitsText(FITS) ? null : t); }
 }
 const settled = () => { if (check) { check.rest(); state.settle = true; } }; // what already touches when nothing moves, after every change
-function setFits(all) { state.fits = copyOf(all); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); changed(); }
+function setFits(all) { state.fits = copyOf(all); showArms(); if (c) for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[state.who]?.[id]); if (state.look2) buffers.apply(true); changed(); }
 const fileFit = () => FITS[state.who]?.[state.piece] ?? null, same = (a, b) => JSON.stringify(tidyFit(a)) === JSON.stringify(tidyFit(b));
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, touched = (id) => !!tidyFit(state.fits[state.who]?.[id]);
 function showKeys() {
   const worn = c ? c.outfit.outfit.gear : [], home = state.tab === 'build', own = worn.filter(touched).length; $('undo').disabled = !undos.length; showBar(); showTries();
-  $('name').textContent = state.who ? RIGGED[state.who].title : ''; $('sum').textContent = c ? `${plural(worn.length, 'piece')} on${own ? `, ${own} set by hand` : ''}` : '';
+  $('name').textContent = state.who ? RIGGED[state.who].title : ''; $('sum').textContent = c ? `${plural(worn.length, 'piece')} on${own ? `, ${own} set by hand` : ''}` : ''; if (buffers.on) $('sum').textContent = buffers.sum();
   $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
   for (const b of $('gear').children) { const G = GEAR[b.dataset.gear], on = worn.includes(b.dataset.gear); lit(b, on); b.lastChild.textContent = on ? 'on, tap to take off' : G.only ? `only ${RIGGED[state.who].title}` : ''; }
 }
 function tip(text = null, bad = false) {
-  const n = state.piece && GEAR[state.piece].name; $('tip').textContent = text ?? (!state.ready ? '' : state.tab === 'add' ? 'Tap a piece, or drag it onto the body' : state.tab === 'plan' ? 'Tap a card for its tools' : state.tab === 'menu' ? 'What you change stays on this device until it is saved'
+  if (studio) return studio.say(text, bad);
+  const n = state.piece && GEAR[state.piece].name; $('tip').textContent = text ?? (!state.ready ? '' : buffers.on ? buffers.tip() : state.tab === 'add' ? 'Tap a piece, or drag it onto the body' : state.tab === 'plan' ? 'Tap a card for its tools' : state.tab === 'menu' ? 'What you change stays on this device until it is saved'
     : state.tab === 'check' ? worst() ?? `Plays all ${MOVE_LIST.length} moves and lists where something goes through the body` : state.ring === 'tools' ? `${n}: drag it to where it belongs` : state.ring ? `Slide along the dots, or drag the ${n[0].toLowerCase()}${n.slice(1)}` : c.outfit.outfit.gear.length ? 'Tap a piece on the body for its tools' : 'Nothing is on: add some gear');
   $('tip').classList.toggle('bad', bad);
 }
@@ -156,32 +165,33 @@ function tip(text = null, bad = false) {
 const outfits = () => recall(WEAR, {});
 let asked = 0, linked = q.has('gear') ? { gear: q.get('gear').split(',') } : null;
 async function show(who) {
-  const mine = ++asked; state.stop = true; c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
-  Object.assign(state, { who, ready: false, error: null, found: null, playing: false }); $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
+  const mine = ++asked, look2 = state.look2 = state.tab === 'buffers' && buffers.can(who) ? 'coat' : null; buffers.close(); state.stop = true; // the cloth hangs on a look of its own, which wears no gear c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
+  if (STUDIO) store(LAST, who); Object.assign(state, { who, ready: false, error: null, found: null, playing: state.playing && buffers.on }); $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
   for (const b of $('cast').children) lit(b, b.dataset.who === who); state.slot = slotsOf(who).includes(state.slot) ? state.slot : slotsOf(who)[0]; fillGear(); fillFound(); showKeys();
   $('toFace').href = `face.html?who=${who}`; $('toLips').href = `lips.html?who=${who}`; $('toMoves').href = `rigged.html?who=${who}`;
   let made = null;
   try {
-    [made] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); } }), loadMore()]);
+    [made] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, look: look2, bars: state.fits[who]?.bars ?? {} }), loadMore()]);
     if (mine !== asked) return made.dispose();
     made.outfit = createOutfit(made, who); const [lo, hi] = made.outfit.body.range(() => true, 1); made.low = lo; made.high = hi;
-    const o = cleanOutfit(who, linked ?? outfits()[who]); if (!o.gear.length) o.gear = ['blade']; linked = null;
+    const o = cleanOutfit(who, look2 ? { gear: [] } : linked ?? outfits()[who]); if (!look2) { if (!o.gear.length) o.gear = ['blade']; linked = null; }
     await made.outfit.set(o); if (mine !== asked) { made.outfit.dispose(); return made.dispose(); }
   } catch (e) {
     if (mine !== asked) return; made?.outfit?.dispose(); made?.dispose(); state.error = String(e?.message ?? e);
-    $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap the menu and pick one to try again.`; $('msg').classList.add('bad'); return;
+    $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. ${STUDIO ? 'Pick' : 'Tap the menu and pick'} one to try again.`; $('msg').classList.add('bad'); studio?.tell(); return;
   }
   c = made; c.actor = createActor(c); check = state.check = createCheck({ actor: c.actor, outfit: c.outfit }); state.outfit = c.outfit;
   c.outfit.clear.off = state.raw; settled(); state.ready = true; $('load').hidden = true;
-  for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
-  const link = c.outfit.worn[q.get('piece')] && state.tab === 'build' && !state.opened; state.opened = true; choose(state.piece); fillGear(); if (link) hold(state.piece);
+  showArms(); for (const id of Object.keys(c.outfit.worn)) c.outfit.refit(id, state.fits[who]?.[id]);
+  const link = c.outfit.worn[q.get('piece')] && state.tab === 'build' && !state.opened; state.opened = true; if (look2) buffers.open(); choose(state.piece ?? state.held); fillGear(); if (link) hold(state.piece);
   if (state.kept) { state.kept = false; tip('Your changes from last time are here. Reset, in a piece\'s ring, takes it back.'); }
+  studio?.tell();
 }
 function choose(id) { const worn = c ? c.outfit.outfit.gear : []; state.piece = worn.includes(id) ? id : worn[0] ?? null; showKeys(); tip(); } // the piece in hand
 const SIDE = { back: Math.PI - 0.6, hand: -0.4 }, face = (slot) => { orbit.yaw = SIDE[slot] ?? 0.5; orbit.pitch = 0.12; }; // seen from where it is worn
-function hold(id, turn = false) { const p = c.outfit.worn[id] && id; if (!p) return; const same = state.ring && state.piece === p && state.tab === 'build'; if (state.tab !== 'build') { turn = state.tab === 'plan'; setTab('build'); } state.piece = p; state.slot = GEAR[p].slot; if (turn) face(state.slot); if (!same) { focus = null; setRing('tools'); } } // in hand: its ring opens
+function hold(id, turn = false) { const p = c.outfit.worn[id] && id; if (!p) return; const same = state.ring && state.piece === p && (studio || state.tab === 'build'); if (!studio && state.tab !== 'build') { turn = state.tab === 'plan'; setTab('build'); } state.piece = p; state.slot = GEAR[p].slot; if (turn) face(state.slot); if (!same) { focus = null; setRing('tools'); } } // in hand: its ring opens
 async function dress(next, what) { // what they wear from now on; false: it could not be loaded
-  const o = c; stopCheck(); store(WEAR, { ...outfits(), [state.who]: next });
+  const o = c; stopCheck(); if (!studio?.looking) store(WEAR, { ...outfits(), [state.who]: next });
   try { await o.outfit.set(next); } catch (e) { if (o === c) tip(`Could not load ${what}. Tap it to try again.`, true); return false; }
   if (o !== c) return false; for (const id of Object.keys(o.outfit.worn)) o.outfit.refit(id, state.fits[state.who]?.[id]); settled(); state.found = null; fillFound(); focus = null; cardsAre = ''; return true;
 }
@@ -221,13 +231,13 @@ const toDial = (key, x) => { if (key === 'size') { const [lo, hi] = LIMITS.size,
 function ofDial(key, f) { if (Math.abs(f - 0.5) < 0.012) return key === 'size' ? 1 : 0; const u = f * 2 - 1; if (key === 'size') { const [lo, hi] = LIMITS.size; return Math.exp(u * (u > 0 ? Math.log(hi) : -Math.log(lo))); } return key === 'turn' ? Math.round(u * 180) : u * HALF.move; }
 let before = null; // as it was when the finger came to the dial
 const tools = createTools({ box: $('ring'), page: $('page'), ready: () => state.ready,
-  list: () => (state.ring === 'tools' ? Object.entries(TOOLS).map(([id, [word, icon, go]]) => ({ word, icon, go, data: { tool: id } })) : [...waysNow().map(([word, key, i, icon], k) => ({ word, icon, go: () => { state.way = k; showRing(); }, data: { way: key + (i === null ? '' : 'xyz'[i]) }, on: k === state.way })), { word: 'Back', icon: 'back', go: () => setRing('tools'), data: { tool: 'back' } }]),
-  title: () => { const w = way(); return w ? [w[0], say(w[1], wayNow())] : [GEAR[state.piece].name, touched(state.piece) ? 'set by hand' : '']; },
-  dial: { now: () => { const w = way(); return w && { word: w[0], f: toDial(w[1], wayNow()), zero: 0.5, say: say(w[1], wayNow()) }; }, grab: () => { before = snap(); c.outfit.clear.off = true; },
-    set: (f) => { const [, key, i] = way(), n = copyOf(fitNow()), x = ofDial(key, f); if (i === null) n.size = x; else { n[key] ??= [0, 0, 0]; n[key][i] = x; } put(n); },
-    drop: () => { c.outfit.clear.off = state.raw; if (JSON.stringify(tidyFits(before.fits)) !== JSON.stringify(tidyFits(state.fits))) { remember(before); changed(); } } } });
-function setRing(to) { if (!to !== !state.ring) focus = null; state.ring = to; state.way = 0; tools.again(); showRing(); tip(); }
-const showRing = () => tools.show(!!state.ring && !!state.piece && state.tab === 'build' && !!c);
+  list: () => buffers.on ? buffers.list() : (state.ring === 'tools' ? Object.entries(TOOLS).map(([id, [word, icon, go]]) => ({ word, icon, go, data: { tool: id } })) : [...waysNow().map(([word, key, i, icon], k) => ({ word, icon, go: () => { state.way = k; showRing(); }, data: { way: key + (i === null ? '' : 'xyz'[i]) }, on: k === state.way })), { word: 'Back', icon: 'back', go: () => setRing('tools'), data: { tool: 'back' } }]),
+  title: () => { if (buffers.on) return buffers.title(); const w = way(); return w ? [w[0], say(w[1], wayNow())] : [GEAR[state.piece].name, touched(state.piece) ? 'set by hand' : '']; },
+  dial: { now: () => { if (buffers.on) return buffers.dial.now(); const w = way(); return w && { word: w[0], f: toDial(w[1], wayNow()), zero: 0.5, say: say(w[1], wayNow()) }; }, grab: () => { if (buffers.on) return buffers.dial.grab(); before = snap(); c.outfit.clear.off = true; },
+    set: (f) => { if (buffers.on) return buffers.dial.set(f); const [, key, i] = way(), n = copyOf(fitNow()), x = ofDial(key, f); if (i === null) n.size = x; else { n[key] ??= [0, 0, 0]; n[key][i] = x; } put(n); },
+    drop: () => { if (buffers.on) return buffers.dial.drop(); c.outfit.clear.off = state.raw; if (JSON.stringify(tidyFits(before.fits)) !== JSON.stringify(tidyFits(state.fits))) { remember(before); changed(); } } } });
+function setRing(to) { if (!to !== !state.ring) focus = null; state.ring = to; state.way = 0; tools.again(); showRing(); if (studio) return studio.tell(); tip(); }
+const showRing = () => tools.show(buffers.on ? !!state.buffer && !!c?.worn : !STUDIO && !!state.ring && !!state.piece && state.tab === 'build' && !!c);
 
 // ---- the plan: the body from the front, a card for every place, a line of dots to what is worn there
 let cardsAre = '', cards = [], turned = null;
@@ -258,13 +268,27 @@ function look(f) { // the worst moment of a move, standing still
 }
 function setMove(m, at = 0) { state.move = m; state.at = at; state.settle = true; $('moment').max = secsOf(m).toFixed(2); moment(); }
 function moment() { $('moment').value = state.at; $('when').textContent = `${state.at.toFixed(1)} s`; }
+// The arms' space (Phex: "a general model shoulder (arm) modifier technique designers use"): how far each arm hangs off the body, in every move
+const ARMS = [...$('arms').querySelectorAll('input')]; let armsWere = null;
+const armsNow = () => tidyArms(state.fits[state.who]?.arms) ?? [0, 0];
+function showArms() { const a = armsNow(); ARMS.forEach((i, k) => { i.value = a[k]; i.previousElementSibling.textContent = `${a[k]}°`; }); if (c?.actor) { c.actor.space = a; state.settle = true; } }
+ARMS.forEach((i, k) => {
+  i.oninput = () => { if (!state.ready) return showArms(); stopCheck(); armsWere ??= snap(); const a = armsNow(); a[k] = +i.value; const P = state.fits[state.who] ??= {}; if (tidyArms(a)) P.arms = tidyArms(a); else delete P.arms; showArms(); };
+  i.onchange = () => { if (!armsWere) return; const was = armsWere; armsWere = null; if (JSON.stringify(was.fits[state.who]?.arms) === JSON.stringify(state.fits[state.who]?.arms)) return; remember(was); changed(); tip(`${k ? 'Right' : 'Left'} arm ${armsNow()[k]}° off the body, in every move`); };
+});
 $('moment').oninput = () => { state.playing = false; showTries(); state.at = +$('moment').value; state.settle = true; moment(); };
 const TRY = {
   play: () => { if (!state.ready) return; stopCheck(); state.playing = !state.playing; showTries(); },
   raw: () => { state.raw = !state.raw; if (c) c.outfit.clear.off = state.raw; state.settle = true; stopCheck(); state.found = null; fillFound(); showTries(); tip(state.raw ? 'The moves as recorded, nothing is turned out of the way' : null); },
 };
-function showTries() { lit($('run'), !!state.checking); $('run').querySelector('span').textContent = state.checking ? 'Stop' : 'Check all'; lit($('play'), state.playing); lit($('raw'), state.raw); }
+// The green test (Phex: "worth adding that test to the character tool"): the body flat green, what is worn flat violet, and every move one after the other
+const nextMove = () => { setMove(MOVE_LIST[(MOVE_LIST.indexOf(state.move) + 1) % MOVE_LIST.length]); tip(titleOf(state.move)); };
+const green = createGreen(world); let greenOf = '';
+const showGreen = () => { const on = state.green && state.tab === 'check' && !!c && state.ready; if (!on) { if (green.on) green.off(); greenOf = ''; return; } const ids = Object.keys(c.outfit.worn), now = `${state.who} ${asked} ${ids}`; if (now === greenOf) return; greenOf = now; green.show([c.model], ids.flatMap((id) => c.outfit.partsOf(id))); };
+TRY.green = () => { if (!state.ready) return; stopCheck(); state.green = !state.green; state.playing = state.green; showTries(); tip(state.green ? 'Green inside the violet is the body coming through. Tap Play to stop at a move' : null); };
+function showTries() { lit($('green'), !!state.green); lit($('run'), !!state.checking); $('run').querySelector('span').textContent = state.checking ? 'Stop' : 'Check all'; lit($('play'), state.playing); lit($('raw'), state.raw); studio?.tell(); }
 function stopCheck() { state.stop = true; }
+TRY.buffers = () => { if (state.ready) setTab('buffers'); }; // what pushes a cape or a coat aside, to see and to change (designer/buffers.js)
 TRY.run = async () => {
   if (state.checking) return stopCheck(); if (!state.ready) return;
   const mine = check; state.stop = false; state.checking = 1; state.playing = false; state.found = null; fillFound(); showTries();
@@ -272,20 +296,20 @@ TRY.run = async () => {
   state.checking = 0; state.checkMs = performance.now() - t0; showTries(); if (mine !== check) return;
   state.settle = true; state.found = found; fillFound(); if (found?.length) look(found[0]); tip(found ? worst() : null);
 };
-for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
+for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film'], ['green', 'Green test', 'greentest'], ['buffers', 'Buffers', 'guard']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
 
 // ---- the dock
 const nextPose = () => { const all = Object.keys(POSES); state.pose = all[(all.indexOf(state.pose) + 1) % all.length]; focus = null; showBar(); };
 { const d = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; $('bar').append(disc(b, word, icon, () => { if (state.ready) go(); })); };
   d('plan', 'Worn', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')); d('pose', 'Stand', 'idle', nextPose); d('add', 'Add gear', 'outfit', () => setTab('add'), true); d('near', 'Close', 'closeup', () => { state.near = !state.near; focus = null; orbit.zoom = 1; showBar(); if (!state.ring) tip(state.near ? 'A piece in hand is looked at from close' : 'The whole body stays in the picture'); }); d('check', 'Check', 'search', () => setTab('check')); }
-function showBar() { $('bar').hidden = state.tab !== 'build' && state.tab !== 'plan'; lit($('plan'), state.tab === 'plan'); lit($('near'), state.near); const w = POSES[state.pose][0]; $('pose').querySelector('span').textContent = w; $('pose').setAttribute('aria-label', `Pose: ${w}`); }
+function showBar() { $('buffers').hidden = !buffers.can(state.who) || STUDIO; $('bar').hidden = !['build', 'plan', 'buffers'].includes(state.tab); for (const b of $('bar').children) b.hidden = (b.dataset.view === 'buffers') !== buffers.on; lit($('plan'), state.tab === 'plan'); lit($('near'), state.near); const w = POSES[state.pose][0]; $('pose').querySelector('span').textContent = w; $('pose').setAttribute('aria-label', `Pose: ${w}`); }
 function setTab(tab) {
-  if (turned && tab !== 'plan') { Object.assign(orbit, turned); turned = null; } state.tab = tab; state.ring = null; if (tab !== 'check') { stopCheck(); state.playing = false; }
+  if (turned && tab !== 'plan') { Object.assign(orbit, turned); turned = null; } if (tab === 'buffers' && (STUDIO || (state.who && !buffers.can(state.who)))) tab = 'build'; state.tab = tab; state.ring = null; buffers.close(); if (tab !== 'check') stopCheck(); if (tab !== 'check' && tab !== 'buffers') state.playing = false;
   const sheet = ['add', 'check', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
-  engine.fit(); focus = null; orbit.zoom = 1; cardsAre = ''; if (tab === 'plan') { turned = { yaw: orbit.yaw, pitch: orbit.pitch }; orbit.yaw = 0.001; orbit.pitch = 0.04; } if (tab === 'add') { face(state.slot); fillGear(); }
-  showKeys(); showRing(); tip();
+  engine.fit(); focus = null; if (!studio) orbit.zoom = 1; cardsAre = ''; if (tab === 'plan') { turned = { yaw: orbit.yaw, pitch: orbit.pitch }; orbit.yaw = 0.001; orbit.pitch = 0.04; } if (tab === 'add') { face(state.slot); fillGear(); }
+  showKeys(); showRing(); tip(); if (state.who && (tab === 'buffers') !== !!state.look2) { if (tab === 'buffers') { state.held = state.piece; state.playing = true; if (state.move === 'block') setMove('walk'); } show(state.who); }
 }
-$('menu').onclick = () => { if (state.tab === 'build') return setTab('menu'); const ring = state.tab === 'add' && state.piece && state.ready; setTab('build'); if (ring) hold(state.piece); };
+$('menu').onclick = () => { if (buffers.on) return setTab('check'); if (state.tab === 'build') return setTab('menu'); const ring = state.tab === 'add' && state.piece && state.ready; setTab('build'); if (ring) hold(state.piece); };
 $('undo').onclick = async () => { if (!state.ready) return; const u = undos.pop(); if (!u) return; const o = c.outfit; state.fits = u.fits; if (JSON.stringify(cleanOutfit(state.who, u.outfit)) !== JSON.stringify(cleanOutfit(state.who, o.outfit))) { state.ring = null; if (!await dress(u.outfit, 'what was on')) return; choose(state.piece); fillGear(); } setFits(state.fits); tip(); };
 for (const [id, word, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon)); }
 for (const [id, word, icon] of [['toFace', 'Face tool', 'face'], ['toLips', 'Lip tool', 'mouth'], ['toMoves', 'Moves', 'moves']]) { const a = document.createElement('a'); a.className = 'pt-disc'; a.id = id; $('files').append(disc(a, word, icon)); }
@@ -309,45 +333,64 @@ for (const id of CAST) { const b = tile('tile', RIGGED[id].title, { who: id }, (
 
 // ---- drawing
 function lookAt() {
-  const { width: w, height: h } = engine, plan = state.tab === 'plan', top = 64, low = $('bar').hidden ? 34 : Math.min(130, h * 0.3), free = Math.max(0.3, (h - top - low) / h), all = c.high - c.low + c.outfit.over, tall = all * 1.04 / free; // the body stands between what lies over the picture
-  const mid = { p: new THREE.Vector3(0, (c.low + c.high + c.outfit.over) / 2 - tall * (low - top) / 2 / h, 0), tall, wide: (c.high - c.low) * (plan ? 0.55 * w / Math.max(120, w - 190) : 0.5) }; if (state.tab !== 'build' || !state.ring || !state.near || !state.piece) return mid;
+  const { width: w, height: h } = engine, plan = state.tab === 'plan', top = STUDIO ? 46 : 64, low = STUDIO ? 64 : $('bar').hidden ? 34 : Math.min(130, h * 0.3), free = Math.max(0.3, (h - top - low) / h), all = c.high - c.low + c.outfit.over, tall = all * 1.04 / free; // the body stands between what lies over the picture
+  const mid = { p: new THREE.Vector3(0, (c.low + c.high + c.outfit.over) / 2 - tall * (low - top) / 2 / h, 0), tall, wide: (c.high - c.low) * (plan ? 0.55 * w / Math.max(120, w - 190) : 0.5) }; if ((!studio && state.tab !== 'build') || !state.ring || !state.near || !state.piece) return mid;
   const box = new THREE.Box3(); for (const o of c.outfit.partsOf(state.piece)) for (const p of pointsOf(o)) box.expandByPoint(v.copy(p).applyMatrix4(o.matrixWorld)); if (box.isEmpty()) return mid;
   const p = box.getCenter(new THREE.Vector3()), s = box.getSize(v); return { p, tall: Math.max(3.4, s.y * 1.5), wide: Math.max(3, Math.hypot(s.x, s.z) * 1.5) };
 }
 const css = getComputedStyle(document.documentElement), BLUE = css.getPropertyValue('--dot').trim() || '#6ea8ff', SOFT = css.getPropertyValue('--dot-soft').trim() || '#8fbaff';
 function drawMarks() { // a glowing dot on every piece that can be tapped; on the plan the lines to the cards
-  marks.clearRect(0, 0, engine.width, engine.height); if (!hands() || state.ring) return; const dot = (x, y, r, a) => { marks.globalAlpha = a; marks.beginPath(); marks.arc(x, y, r, 0, 7); marks.fill(); };
+  marks.clearRect(0, 0, engine.width, engine.height); if (!hands() || (state.ring && !studio)) return; const dot = (x, y, r, a) => { marks.globalAlpha = a; marks.beginPath(); marks.arc(x, y, r, 0, 7); marks.fill(); };
+  if (studio && state.ring) return drawHold(dot);
   if (state.tab === 'plan') { marks.fillStyle = SOFT; for (const { id, slot, b, side } of cards) cardLine(dot, $('stage'), b, side, id ? midOf(id) : spotOf(slot), !!id && id === state.piece); }
   marks.fillStyle = marks.shadowColor = BLUE; marks.shadowBlur = 10; for (const id of Object.keys(c.outfit.worn)) for (const p of midOf(id)) dot(p.x, p.y, 5, 1); marks.shadowBlur = 0; marks.globalAlpha = 1;
+}
+// what the studio's tool does with the piece in hand: four ways to go, a ring to turn on, four corners to pull
+function drawHold(dot) {
+  const p = midOf(state.piece).reduce((a, b) => (b.far < a.far ? b : a)), way = studio.way, r = 34; marks.fillStyle = SOFT; if (!['move', 'turn', 'size'].includes(way)) { marks.fillStyle = marks.shadowColor = BLUE; marks.shadowBlur = 14; dot(p.x, p.y, 7, 1); marks.shadowBlur = 0; }
+  else if (way === 'turn') for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; dot(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, i % 12 ? 1.6 : 4.5, 0.9); }
+  else for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + (way === 'size' ? Math.PI / 4 : 0), go = (d, q) => dot(p.x + Math.cos(a) * (r + d), p.y + Math.sin(a) * (r + d), q, 1); if (way === 'size') go(0, 5.5); else { go(-4, 4.5); go(4, 3); go(10, 1.8); } }
+  marks.globalAlpha = 1;
 }
 function dotAt(el, p) { el.hidden = !p; if (p) { const [x, y] = toScreen(v.copy(p)); el.style.transform = `translate(${x}px, ${y}px)`; } }
 function draw(now) {
   const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now;
   if (!c || !state.ready) { engine.three.clear(); $('spot').hidden = true; marks.clearRect(0, 0, engine.width, engine.height); return; }
   if (pics.waiting && !state.checking && !state.playing && !drag) pics.next();
-  if (!state.checking) {
-    if (state.tab === 'check') { if (state.playing) { state.at += dt; if (state.at >= secsOf(state.move)) state.at = 0; moment(); } check.pose(state.move, state.at, { settle: state.settle }); state.settle = false; }
+  if (!state.checking && !buffers.on) {
+    if (state.tab === 'check') { if (state.playing) { state.at += dt; if (state.at >= secsOf(state.move)) { state.at = 0; if (state.green) nextMove(); } moment(); } check.pose(state.move, state.at, { settle: state.settle }); state.settle = false; }
     else { const [, m, t] = POSES[state.pose]; if (m) check.pose(m, t); else { c.actor.home(); if (c.outfit.grips) c.actor.grip('R'); c.outfit.tick(t); } }
   }
-  c.update();
+  if (buffers.on && c.worn) buffers.step(dt); else c.update();
   if (!focus) focus = lookAt();
   eye ??= { ...focus, p: focus.p.clone() }; // by the clock, so a slow phone is there as soon; under a finger the picture stands still, or the piece would slip away from it
-  const k = drag || tools.held ? 0 : 1 - Math.exp(-gap * 9); eye.p.lerp(focus.p, k); for (const d of ['tall', 'wide']) eye[d] += (focus[d] - eye[d]) * k;
+  const k = drag || buffers.held || tools.held ? 0 : 1 - Math.exp(-gap * 9); eye.p.lerp(focus.p, k); for (const d of ['tall', 'wide']) eye[d] += (focus[d] - eye[d]) * k;
   orbit.place(cam, Math.max(eye.tall * Math.min(1, cam.aspect), eye.wide / Math.max(1, cam.aspect)), { room: 1.1 }); cam.position.add(eye.p); cam.updateMatrixWorld();
   const scale = engine.height * engine.pixels / (2 * Math.tan(cam.fov * Math.PI / 360)); c.outfit.scale(scale); c.highlights.material.uniforms.uScale.value = scale; // the dots' size in world units
-  engine.draw(); state.frames++;
-  if (state.tab === 'plan') layCards(); drawMarks(); if (tools.shown) { const p = midOf(state.piece).reduce((a, b) => (b.far < a.far ? b : a)); tools.draw(now, p, { w: engine.width, h: engine.height, away: !!drag?.moved || (orbit.held && !tapped) }); }
+  showGreen(); engine.draw(); state.frames++;
+  if (state.tab === 'plan') layCards(); drawMarks(); if (buffers.on) { buffers.draw(marks); if (tools.shown) tools.draw(now, buffers.at(), { w: engine.width, h: engine.height, away: buffers.held || (orbit.held && !tapped) }); } else if (tools.shown) { const p = midOf(state.piece).reduce((a, b) => (b.far < a.far ? b : a)); tools.draw(now, p, { w: engine.width, h: engine.height, away: !!drag?.moved || (orbit.held && !tapped) }); }
   let through = null; if (state.tab === 'check' && !state.checking && !state.playing) through = check.depths().filter((d) => d.deep > THROUGH).sort((a, b) => b.deep - a.deep)[0] ?? null; dotAt($('spot'), through?.spot); state.through = through;
 }
 // tests: where the piece is on the page
 state.where = () => { const o = c.outfit.partsOf(state.piece)[0], r = canvas.getBoundingClientRect(), [x, y] = toScreen(v.copy(pointsOf(o)[0]).applyMatrix4(o.matrixWorld)); return { x: r.left + x, y: r.top + y }; };
 state.fileText = text;
 
-state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
+state.setMove = setMove; state.midOf = midOf; Object.defineProperty(state, 'actor', { get: () => c?.actor }); state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
 
-dressKeys(document); setMove('block'); setTab(state.tab);
+state.buffers = buffers; state.openBuffer = buffers.show;
+dressKeys(document); setMove(q.get('tab') === 'buffers' ? 'walk' : 'block'); if (q.get('tab') === 'buffers') state.playing = true; setTab(state.tab);
 engine.start();
-show(CAST.includes(q.get('who')) ? q.get('who') : 'punk-man');
+if (STUDIO) {
+  $('page').classList.add('studio');
+  studio = window.studioTool = plug({ state, undos, CAST, POSES, MOVES: MOVE_LIST, titleOf, secsOf, CM, tell, outfits, remember, keepFile, wear, picture, changed, fileFit, setMove, look(f) { if (state.tab !== 'check') this.mode('check'); look(f); }, put, eye(yaw, pitch) { orbit.yaw = yaw; orbit.pitch = pitch; },
+    worn: () => c?.outfit.outfit ?? null, filed: (who) => filesKept()[who], text: (outfit, fits, was) => write(characterFile(state.who, outfit, fits, { title: RIGGED[state.who].title }, was)), hold, let: () => setRing(null), again: () => { focus = null; }, whole() { state.near = false; focus = null; orbit.zoom = 1; orbit.yaw = 0.5; orbit.pitch = 0.12; },
+    async apply({ outfit, fits }) { if (!c) return; state.fits = { ...state.fits, [state.who]: copyOf(fits) }; if (JSON.stringify(cleanOutfit(state.who, outfit)) !== JSON.stringify(cleanOutfit(state.who, c.outfit.outfit)) && !await dress(outfit, 'what is worn')) return; if (!c) return; if (!c.outfit.outfit.gear.includes(state.piece)) { state.ring = null; state.piece = null; } setFits(state.fits); },
+    putArms([l, r]) { const a = tidyArms([l, r]), P = state.fits[state.who] ??= {}; if (a) P.arms = a; else delete P.arms; showArms(); },
+    async show(who, one = null) { if (one) { store(WEAR, { ...outfits(), [who]: one.outfit }); state.fits = withCharacter(state.fits, one); keepFile(who, one.file); } await show(who); if (one && state.ready && state.who === who) setFits(state.fits); },
+    mode(tab) { if (state.tab === tab) return; const ring = state.ring; setTab(tab); state.ring = ring; }, pose(id) { state.pose = id; focus = null; }, testing: () => state.tab === 'check', test: (id) => TRY[id](),
+    onBody(x, y) { return x > 0 && y > 0 && x < engine.width && y < engine.height; } });
+}
+const first = q.get('who') ?? (STUDIO ? recall(LAST) : null); show(CAST.includes(first) ? first : 'punk-man');
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>

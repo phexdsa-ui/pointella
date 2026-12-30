@@ -102,6 +102,8 @@ games, apps or brands: write "this game" or "the helper app" instead.
   tap. It is round like the dots. It replaces `system-ui`.
 - **Bungee** (`--font-display`) for game titles, scores, counters and small
   uppercase tags (`LEADERBOARD`, `SETUP`). Never for sentences.
+- Last Man Standing in Polish, Vietnamese, Russian and Korean puts other round fonts under these two names, for letters they do not
+  have ([lms/languages.md](lms/languages.md), "Letters"; my choice). Styles keep naming only these two.
 - Both are OFL, in `media/fonts/`. On Android, copy them to `res/font/`.
 
 | Style | Font | Size / line | Weight | Use |
@@ -183,6 +185,7 @@ below and reuse it; how the controls are put together is in
 | Speech and update bubbles | The paper bubble with a tail, "new build" bubble | `ui/speech-bubble.js`, `ui/update-bubble.css`, `games/dice-update.js` |
 | Viewer pages (ships, characters, talking frame) | Top, stage and dock that never overlap, keys and tabs with icons | `ui/viewer.css`, `ui/viewer.js`, [ui-patterns.md](ui-patterns.md) |
 | Ship designer, Character designer, Galaxy designer, Interior designer, System designer, scene editor, Face tool | A workshop: tools on a ring round a part with a dial of dots, a shelf of pictures, a plan with cards; no rows of keys | `ui/workshop.css`, `ui/workshop.js`, `ui/ring.js`, `.pt-ring`, [ui-patterns.md](ui-patterns.md), [ship-designer.md](ship-designer.md), [designer.md](designer.md), [galaxy-designer.md](galaxy-designer.md), [interior-designer.md](interior-designer.md), [system-designer.md](system-designer.md) |
+| The studio | Toolbars of dot icons in groups with a row of dots between, a tree, values, a console, all on night ground; the tool in hand is the only blue | `games/studio/studio.css`, `games/studio/studio.js`, [studio.md](studio.md) |
 | Start page | Tabs with icons, tiles, news grid, test tabs, Run states | `index.html`, `home.js`, [start-page.md](start-page.md) |
 | Mini-games | The shared game bar, stats that pop, the full-screen card, the leaderboard, the games gradient | `games/kit.js`, [mini-games.md](https://github.com/phexdsa-ui/pointella-floater/blob/main/docs/mini-games.md) (Pool keeps its own) |
 | Dot ground | A field of dots that reacts to what happens on it | `games/playfield.js`, [playfield.md](playfield.md) |

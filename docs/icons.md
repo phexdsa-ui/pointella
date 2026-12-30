@@ -56,10 +56,26 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-201 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+203 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
+
+### Flags
+
+On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (Phex).
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `flag` | Flag | steel, soft, ink | the ring with all kinds |  |
+| `fl-own` | Mine | steel, mint, ink | only you see it |  |
+| `fl-event` | Event | steel, amber, ink | starts at a time |  |
+| `fl-tp` | Teleport here | sky, steel, ink | a numbered place |  |
+| `fl-prime` | Primary target | bad, amber, ink | all on this one |  |
+| `fl-rally` | Rally | steel, lilac, ink | fleets gather here and attack in one formation |  |
+| `partner` | Partner Wing | amber, ink | the Wing you keep pinned |  |
+| `leader` | Rally leader | lilac, amber | the badge of who may order a rally's attack |  |
+| `fl-defend` | Defend | dot, ink | hold this |  |
 
 ### Move round
 
@@ -74,6 +90,7 @@ nothing in the game uses the new drawings yet.
 | `aerie` | The Aerie | steel, lilac, amber, rose, mint | your team's harbour: the Aerie disc | the station icon |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
 | `inside` | Inside | peri, sky, amber, ink | your mothership's rooms ([lms/inside.md](lms/inside.md)) |  |
+| `pin` | Go there | sky, ink | the camera to a spot of the map (the Overview's keys) |  |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |
@@ -99,6 +116,8 @@ nothing in the game uses the new drawings yet.
 | `boost` | Speed up | amber, coral |  |  |
 | `retreat` | Retreat | lilac, ink |  |  |
 | `send` | Send | dot, ink |  |  |
+| `form` | Together | mint, dot, soft | fleets flying in formation ([lms/flags.md](lms/flags.md)) |  |
+| `away` | Break away | coral, dot | out of the formation |  |
 | `group` | In the group | dot, mint |  |  |
 | `ungroup` | Not in the group | peri, coral |  | grey |
 | `shield` | Shield | sky, ink |  |  |
@@ -260,6 +279,7 @@ nothing in the game uses the new drawings yet.
 | `blocked` | Blocked | steel, bad | the blacklist, block someone |  |
 | `photo` | Take a photo | sky, ink, dot | 📷 | 📷 emoji |
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
+| `fit` | Move your picture | soft, sky, ink | which part of it shows ([lms/hud.md](lms/hud.md)) |  |
 | `nopic` | No picture | peri, coral |  | grey |
 | `tester` | Tester | amber, sky, ink | the tester badge, the Tester tab |  |
 | `merc` | Mercs | team, steel, amber | your rented crews: the merc disc, the Mercs page |  |
@@ -349,6 +369,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `pause` | Pause | amber, sky | the battle stands still (camera samples) |  |
 | `from` | Start | mint, sky | a shot starts here (camera samples) |  |
 | `till` | End | coral, sky | a shot ends here (camera samples) |  |
+| `minus` | Less | coral, ink | smaller (your picture) |  |
 | `plus` | New | mint, ink | an empty one (camera samples) |  |
 | `takeout` | Remove | coral, steel | a block goes (the Lip tool) |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
@@ -359,6 +380,8 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `credit` | Credits | amber, rose | money: the sign before a sum |  |
 | `raise` | Raise | coral, amber | a price up |  |
 | `lower` | Lower | peri, sky | a price down |  |
+| `greentest` | Green test | peri, mint | the body in flat green under what is worn: the Characters page, the Character designer |  |
+| `gunslinger` | Gunslinger | sky, amber, peri | draws, shoots, spins and holsters a revolver: the Characters page |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 

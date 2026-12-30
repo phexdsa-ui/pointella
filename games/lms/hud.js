@@ -13,12 +13,14 @@
 //   hudParts(doc)                every HUD part on screen now: [{ name, el, r }] (r: its box)
 //   hudAudit(doc)                what is wrong with them now: { overlap: ['a / b'], off: [...], small: [...] }
 import { createGauges } from './gauges.js';
+import { t as txt } from '../../ui/text.js';
 
 // the parts, by selector; each element found is one part. A part may only overlap the ones named in LAP.
 export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
   ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
+  ['time of day', '#dayClock'],   // yours and UTC, under your frame (day-clock.js)
   ['avatar disc', '#cam-full, #cam-help'],
   ['own window', '#meWin'],   // a tap on your frame (own-window.js), over the rest; badge: testers (docs/lms/testers.md)
   ['minimap', '#minimap'], ['map disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
@@ -32,6 +34,9 @@ export const HUD_PARTS = [
   ['watch bar', '#watch .wv-bar'],
   ['system card', '.gal-board'],   // the picked system on the galaxy map (galaxy-view.js)
   ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
+  ['flag time', '#flWhen'],   // an event flag's time (marks-view.js), beside the flag
+  ['rally', '#rbar'],   // a rally you are in, its attack's count, its flight (rally-view.js)
+  ['repair card', '#repairCard'],   // the start: the crew's line and task (repair-view.js)
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
 ];
@@ -84,14 +89,17 @@ export function createHud(doc = document) {
   // your fleets' orders. Upright right beneath the minimap (Phex: "should stick at the top beneath the minimap"); else
   // over the fleets, and only where the window is too low for that a column left of them
   const fleets = () => { const l = [...doc.querySelectorAll('#side .fl')].map(box).filter(Boolean); return l.length ? { top: Math.min(...l.map((r) => r.top)), bottom: Math.max(...l.map((r) => r.bottom)), left: Math.min(...l.map((r) => r.left)), right: Math.max(...l.map((r) => r.right)) } : null; };
-  const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - 150 ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
+  const ROW = 200;   // how far the four orders in a row reach to the left, words and all
+  const underMap = (right) => Math.max(...['minimap', ...shown('#sideTop .pt-disc').map((b) => b.id)].map((id) => { const r = box($(id)); return r && r.right > right - ROW ? r.bottom + (id === 'minimap' ? 0 : LABEL) : 0; }));
   const SLOT = 38;   // what the slot beside each fleet needs, there or not: nothing jumps when a fleet sets off
   const ORDERS = 40 + LABEL, GAP = 8;   // the row with its words; the least room over and under the fleets (their number and sign reach out)
   let packed = false;   // on its side: the fleets made room for the row (packFleets)
   function placeOrders() {
     const at = $('orders'), f = fleets(); if (!f) return;
     const W = window.innerWidth, over = underMap(f.right), row = packed || f.top - over >= 64;
-    cls(at, { col: !row }); css(at, { '--s': low() ? 34 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: packed ? over + 6 : row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    cls(at, { col: !row }); cls(at, { two: false }); css(at, { '--s': low() ? 34 : 40, right: row ? W - f.right + 4 : W - f.left + 10 + SLOT, top: packed ? over + 6 : row ? (upright() ? over + 10 : f.top - 62) : f.top + 2 });
+    // a very low window (a phone on its side with the browser's bar): the column would lie on the Compass, so two by two
+    const c = !row && box($('compass')), r = c && box(at); if (r && r.bottom + LABEL > c.top - 4 && r.left < c.right + 4) cls(at, { two: true });
   }
   // on its side the row belongs beneath the minimap too: where it does not fit, the fleets move down and get a little smaller
   // (Phex: "doesnt it fit beneath the minimap with some minor adjustments?", "fleet can also move a bit down"; docs/lms/hud.md)
@@ -100,7 +108,11 @@ export function createHud(doc = document) {
     const f = !upright() && fleets(); if (!f) return;
     const over = underMap(f.right), n = side.querySelectorAll('.fl').length; if (f.top - over >= 64) return;
     const head = over + 6 + (low() ? 34 : 40) + LABEL + 6, end = window.innerHeight - insets(doc).bottom - 6, size = side.querySelector('.fl').offsetHeight;
-    const pitch = Math.min(size + 6, (end - head + 4) / n), fl = Math.floor(Math.min(size, pitch - 4)); if (fl < 31) return;   // too low for that: they stay as they are
+    const pitch = Math.min(size + 6, (end - head + 4) / n), fl = Math.floor(Math.min(size, pitch - 4));
+    if (fl < 31) {   // too low for that: the orders stand left of them, and all five fleets fit under the minimap (Phex's picture had the fifth cut off)
+      if (f.bottom > end) { const t = over + 6, p = (end - t + 4) / n, small = Math.floor(Math.min(size, p - 4)); css(side, { '--fl': small, '--fg': `${p - small}px`, '--down': 0 }); cls(side, { tight: small < 44 }); css(side, { '--down': t - fleets().top }); }
+      return;
+    }
     packed = true; css(side, { '--fl': fl, '--fg': `${pitch - fl}px`, '--down': 0 }); cls(side, { tight: fl < 44 });
     const g = fleets(); css(side, { '--down': head + Math.max(0, end - head - (g.bottom - g.top)) / 2 - g.top });
   }
@@ -144,7 +156,7 @@ export function createHud(doc = document) {
     if (stripAt) {
       css(strip, { left: stripAt[0], top: stripAt[1] }); cls(strip, { lone: away && !up, new: away && !!cams.querySelector('.new:not([hidden])') });
       (away ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((on, i) => strip.firstChild.children[i].classList.toggle('o', !!on));
-      const t = away ? 'Show the places' : 'Fold the places away'; strip.title = t; strip.setAttribute('aria-label', t); strip.setAttribute('aria-expanded', String(!away));
+      const t = away ? txt('Show the places') : txt('Fold the places away'); strip.title = t; strip.setAttribute('aria-label', t); strip.setAttribute('aria-expanded', String(!away));
     }
     $('hud').style.setProperty('--chat-w', up ? '100vw' : `${Math.max(120, Math.round(left - 10 - e.left))}px`);
     return { laneTop, left };
@@ -152,7 +164,7 @@ export function createHud(doc = document) {
   // what you do: a column right over the chat line, as tall as fits under your frame, then more columns; on a low screen in rows
   function placeActions({ laneTop }) {
     const at = $('skills'), H = window.innerHeight, up = upright(), n = shown('#skills > .pt-disc').length, narrow = !up && window.innerWidth < 700, s = up ? 42 : narrow ? 40 : 44, pitch = s + 16;
-    const under = box($('cam-me')).bottom + 16, foot = chatTop() - 10 - LABEL, room = Math.floor((foot - under - 50 - s) / pitch) + 1;
+    const under = (box($('dayClock')) ?? box($('cam-me'))).bottom + 12, foot = chatTop() - 10 - LABEL, room = Math.floor((foot - under - 50 - s) / pitch) + 1;
     const rows = !up && low() && n < 4 ? 1 : Math.max(1, Math.min(n || 1, low() ? 2 : 9, room));
     css(at, { '--s': s, '--b': H - foot, '--rows': String(rows), '--gx': narrow ? 12 : 18 });
     // the Overview's tab: on the edge right over what you do, as tall as the gap to your frame lets it (overview.js)

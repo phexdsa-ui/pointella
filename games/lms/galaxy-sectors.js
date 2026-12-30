@@ -13,8 +13,9 @@
 // A map is cut like a dartboard: rings round its middle and spokes. Borders run along those, so they are arcs and rays with steps in them,
 // and a system always counts to the piece it lies in. Everything follows from where the systems are: a galaxy shaped by hand has its map too.
 import { REGIONS, regionMid, regionName, regionOf } from './galaxy-shape.js';
+import { LETTER } from './places.js';   // the teams' letters, as in a system's number
 
-const TAU = Math.PI * 2, LETTER = 'MRAL';   // the teams' letters, as in a system's number (places.js)
+const TAU = Math.PI * 2;
 const PARTS = { island: [3, 4], core: [2, 3], front: [2, 3], wild: [0, 3] };   // how many sectors lie inside, how many round them
 export const codeOf = (r) => (r.kind === 'core' ? 'C' : r.kind === 'front' ? LETTER[r.k] + LETTER[(r.k + 1) % 4] : LETTER[r.k] + (r.kind === 'wild' ? 'W' : ''));
 

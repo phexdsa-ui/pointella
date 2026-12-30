@@ -43,7 +43,7 @@ no minus and always three digits. Every team sees the same numbers. A battle and
 ## Where they show
 
 - **A spot on the map**: hold a finger on it (550 ms, **choice**), or tap empty map with no fleet picked. A card comes up by
-  the spot, with a ring of dots on it: Chat, Mail (online), Copy, Keep, Kept, Close. A tap elsewhere shuts it and does its own job.
+  the spot, with a ring of dots on it: Flag ([flags.md](flags.md)), Chat, Mail (online), Copy, Keep, Kept, Close. A tap elsewhere shuts it and does its own job.
   With fleets picked a tap still aims, with the numbers under the aiming ring.
 - "Select fleets in the sidebar first" now only comes the first two times (**choice**).
 - **A planet's card**, where it is right now (planets go round the sun), and **a fight's ring**.
@@ -61,7 +61,7 @@ The Chat key adds the short form to what you are writing. Anyone can type one, t
 
 ## Places you keep
 
-Keep puts a spot on this phone (`lms.places`, 30 at most, the oldest goes). Kept opens the list: a name of your own, a tap goes
+Keep puts a spot on this phone, a flag of your own on the map (`lms.places`, 30 at most: then it says so and keeps the ones you have). Kept opens the list: a name of your own, a tap goes
 there, ✕ forgets it.
 
 ## Not built

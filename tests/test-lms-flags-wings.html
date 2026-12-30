@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing flags by Wing test</title>
+<!--
+  The Overview's flags by Wing (docs/lms/flags.md, "By Wing"; Phex: "flags should also be split upon wing and team. the team is huge and
+  needs to be collapsed inside per wing. also a personal favorite partner wing should be selectable and be pinned at the top"). The game
+  is online with the real server in this page; four teammates are phones of their own.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 360px; height: 640px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createPartner } from '../games/lms/partner.js';
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.token.game.test', 'lms.galaxy.game.test', 'lms.partner', 'lms.places']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null;
+try {
+  section('into the galaxy online');
+  frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000);
+  const w = frame.contentWindow, d = frame.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
+  w.WebSocket = FakeSocket;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+  const L = w.__lms;
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.game.test'), team = gx.person(token).team;
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  await until(() => !L.galView.isOpen, 6000);
+  // four teammates in the same system
+  const phone = (name) => {
+    const p = { name, token: null, last: {} }, c = lobby.connect((text) => { const m = JSON.parse(text); p.last[m.t] = m; if (m.t === 'welcome') p.token = m.token; });
+    p.say = (m) => c.message(JSON.stringify(m)); p.say({ t: 'hello', v: VERSION }); gx.people.set(p.token, { team, sys: gx.gal.homes[team], carry: null }); p.say({ t: 'galaxy', name });
+    p.seat = () => { const m = lobby.matches.find((x) => x.seats.has(p.token)); return m ? { m, p: m.g.P(m.seats.get(p.token).pid) } : null; };
+    p.plant = (kind, dx, dy, o) => p.say({ t: 'cmd', name: 'plant', args: [kind, p.seat().p.x + dx, p.seat().p.y + dy, ...(o ? [o] : [])] });
+    return p;
+  };
+  const [bob, cat, dan, eve] = ['Bob', 'Cat', 'Dan', 'Eve'].map(phone);
+  check('four teammates are in your system', await until(() => [bob, cat, dan, eve].every((p) => p.seat()?.m.sys === L.net.sys && L.g.P(p.seat().p.id)?.name === p.name), 6000));
+
+  section('without a Wing');
+  const tab = (id) => q(`#overview [data-tab=${id}]`), sub = (id) => q(`#overview [data-sub=${id}]`), heads = () => qa('#overview .body h4').map((h) => h.dataset.group), rows = () => qa('#overview .body .r').map((r) => r.title), num = (id) => sub(id).querySelector('b').textContent;
+  const fold = (tag) => qa('#overview .body h4.fold').find((h) => h.dataset.group.includes(tag)), look = async () => { await wait(350); };
+  await tap($('ovTab')); await tap(tab('flags')); await look();
+  check('Wing and Team are tabs inside Flags too', vis(sub('wing')) && vis(sub('team')) && !sub('pve') && sub('wing').offsetHeight >= 36);
+  check('no Wing: you are a Fledgling, and none of you has a flag here', /Nothing here right now/.test(q('#overview .body').textContent), q('#overview .body').textContent);
+  await tap(sub('team')); await look(); check('the team has none: it says so', /Nothing here right now/.test(q('#overview .body').textContent));
+  eve.plant('defend', 0, 0); await tap(sub('wing')); check('a flag of another Fledgling: with your Wing\'s', await until(() => rows().some((r) => /Eve: Defend/.test(r)), 4000), rows().join('; ')); await tap(sub('team')); await look(); check('…not with the team\'s', !rows().length && !fold('FLDG'), heads().join());
+
+  section('by Wing');
+  const act = (p, m) => p.say({ t: 'wing', ...m });
+  L.net.wing({ do: 'found', name: 'Sky Talons', tag: 'SKYT' }); act(cat, { do: 'found', name: 'Ember Wolves', tag: 'EMBR' }); act(dan, { do: 'found', name: 'Night Owls', tag: 'NOVA' });
+  await until(() => L.net.wingState?.mine?.tag === 'SKYT', 3000); act(bob, { do: 'apply', id: L.net.wingState.mine.id }); await until(() => L.net.wingState.mine.apps?.length, 3000); L.net.wing({ do: 'accept', who: L.net.wingState.mine.apps[0].who });
+  check('your Wing with Bob, and two others', await until(() => ['SKYT', 'SKYT', 'EMBR', 'NOVA'].every((k, i) => L.net.tags.get([L.ME, ...[bob, cat, dan].map((p) => p.seat().p.id)][i]) === k), 4000), [...L.net.tags].join('; '));
+  L.net.wing(); await wait(200);
+  L.g.plant(L.ME, 'tp', L.g.P(L.ME).x + 300, L.g.P(L.ME).y); bob.plant('tp', 300, 300); bob.plant('defend', 0, 0); for (let i = 0; i < 2; i++) dan.plant('tp', 300 + i * 200, -300); cat.plant('rally', -400, 300);
+  await until(() => L.g.marks.length === 7, 4000); await look(); await tap(sub('wing')); await look();
+  check('Wing: yours, then your Wing\'s, by name', heads()[0] === 'Your flags' && heads()[1] === 'Your Wing\'s flags' && /·SKYT\]/.test(q('#overview [data-group="Your Wing\'s flags"]').textContent) && rows().length === 3 && rows().filter((r) => r.startsWith('Bob: ')).length === 2, `${heads().join(', ')} | ${rows().join('; ')}`);
+  check('nobody else\'s', !rows().some((r) => /Cat|Dan|Eve/.test(r))); check('its number and the team\'s', num('wing') === '3' && num('team') === '4', `${num('wing')} ${num('team')}`);
+  await tap(sub('team')); await look();
+  check('Team: a fold for each Wing, the Fledglings last, all shut', heads().map((h) => h.replace(/^\[[MRAL]·/, '[')).join() === '[NOVA] Night Owls,[EMBR] Ember Wolves,[FLDG] Fledglings' && !vis(fold('FLDG').querySelector('.st')) && /^\[[MRAL]·NOVA/.test(heads()[0]) && !rows().length, `${heads().join()} | ${rows().join('; ')}`);
+  check('a shut one says how many and of which kinds, with its crest', fold('NOVA').querySelector('small').textContent === '2' && fold('EMBR').querySelector('.kd [data-ic=fl-rally]') && fold('EMBR').querySelector('canvas.crest'));
+  check('big enough for a finger, nothing wider than the panel', qa('#overview .fold button').filter(vis).every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.getBoundingClientRect().right <= $('overview').getBoundingClientRect().right), qa('#overview .fold button').map((b) => `${b.offsetWidth}x${b.offsetHeight}`).join());
+  await tap(fold('NOVA').querySelector('.fd')); await look(); check('a tap opens it: Dan\'s two places in one row', rows().join() === '2 teleport places, 2 free' && fold('NOVA').querySelector('.fd').getAttribute('aria-expanded') === 'true', rows().join());
+  await tap(fold('NOVA').querySelector('.fd')); await look(); check('another shuts it', !rows().length);
+
+  section('the partner Wing');
+  await tap(fold('EMBR').querySelector('.st')); await look();
+  check('its star: pinned at the top and open', heads()[0].includes('·EMBR]') && fold('EMBR').classList.contains('open') && rows().some((r) => r.startsWith('Cat: Rally')), `${heads().join()} | ${rows().join()}`);
+  { const m = L.g.marks.find((x) => x.by === cat.seat().p.id); cat.say({ t: 'cmd', name: 'unplant', args: [m.id] }); await until(() => !L.g.marks.includes(m), 3000); await look(); check('it stays on top without a flag', heads()[0].includes('·EMBR]') && fold('EMBR').querySelector('small').textContent === '0', heads().join()); }
+  await tap(fold('NOVA').querySelector('.st')); await look(); check('one partner at a time: another star moves it', heads()[0].includes('·NOVA]') && !fold('EMBR'), heads().join());
+  await tap(fold('NOVA').querySelector('.st')); await look(); check('the same star again: none', !qa('#overview .st.on').length);
+  await tap($('ovTab')); await wait(100);
+  await tap($('meWing')); await until(() => L.wingView.isOpen, 2000); await tap(q('#wings [data-tab="team"]')); await wait(200); const star = () => qa('#wings .wg-list .wg-row').find((r) => /EMBR/.test(r.textContent))?.querySelector('.wg-star');
+  check('the Wing page has the star too, not on your own', vis(star()) && !qa('#wings .wg-list .wg-row').find((r) => /SKYT/.test(r.textContent)).querySelector('.wg-star'));
+  { const b = star().getBoundingClientRect(); check('…on the screen', b.right <= w.innerWidth && b.width >= 40, `${b.right | 0} ${b.width | 0}`); }
+  check('…and the Wing\'s name is still whole', qa('#wings .wg-list .nm').every((e) => e.scrollWidth <= e.clientWidth), qa('#wings .wg-list .nm').map((e) => `${e.scrollWidth}/${e.clientWidth}`).join());
+  await tap(star()); await wait(150); check('…it pins', star().classList.contains('on')); await tap(q('#wings .wg-close')); await wait(100);
+  await tap($('ovTab')); await look(); check('and Flags has it on top', heads()[0]?.includes('·EMBR]'), heads().join());
+
+  section('its name changes, it is gone');
+  { const kept = { 'lms.partner': '{"id":4,"tag":"OLD","name":"Old"}' }, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } }; let list = [];
+    const p = createPartner(store, { wings: () => list }); { const s2 = { ...store, setItem: (k, v) => { kept.two = v; } }; createPartner(s2).toggle('EMBR'); check('the phone keeps the pick', JSON.parse(kept.two).tag === 'EMBR'); }
+    check('before the list is here: as kept', p.get().tag === 'OLD'); list = [{ id: 4, tag: 'NEW', name: 'New name' }]; check('renamed: the new tag, kept', p.get().tag === 'NEW' && p.is('NEW') && /NEW/.test(kept['lms.partner']));
+    list = [{ id: 4, tag: '????', name: 'Wing 4' }]; check('its name hidden: not shown', p.get() === null && !p.can('????')); list = [{ id: 5, tag: 'ABC', name: 'Abc' }]; check('gone: none', p.get() === null); kept['lms.partner'] = '{'; check('nonsense kept: none', createPartner(store).get() === null); }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock);
+frame?.remove();
+restore();
+t.done();
+</script>

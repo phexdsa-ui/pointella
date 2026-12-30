@@ -19,6 +19,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | `orbit.js` | one thing looked at from all sides: a finger turns it, two zoom (and move the picture, where the page says how: `onSlide`), the wheel, turning by itself, the camera so far off that it is whole | the ships page |
 | `lights.js` | the light our models are looked at in: `things` (ships, buildings, monsters), `people` and `faces` | the ships page, the characters page, the Lip tool |
 | `meter.js` | what a page costs the graphics card, counted ("What a page costs") | new |
+| `point-out.js` | a camera that points at a place: flies there, stays while a ring marks it, flies back; only the timing and the ring, for a flat map and a 3D scene | the start of Last Man Standing, the story scene |
 | `film.js` | the film look: soft behind the focus, glow, developed like film ("The film look") | new |
 | `program.js` | starts a program for the graphics card from its two shaders, for code that draws with WebGL2 itself; quiet while the graphics memory is gone | the map, the galaxy, the face's dots |
 | `squeeze.js` | pictures that stay compressed on the graphics card ("Compressed pictures") | new |
@@ -70,7 +71,8 @@ has no zoom function") keeps what is between them in its place, so a pinch on th
 
 `const view = createMapView(canvas, { reach })` (`src/engine/map-view.js`), then every frame `view.place(cam, size, { dt })` and the world at minus `view.seen`: a flat world moved
 like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
-`view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. The System designer uses it; the fights still have their own, which also follow fleets.
+`view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. `tap: (x, y) => ...` gets a tap, `round: () => true` makes one finger turn and tilt (while something is
+followed). The System designer and the game's system in 3D ([lms/system-3d.md](lms/system-3d.md)) use it; the fights still have their own, which also follow fleets.
 
 What the fingers mean is `mapFingers(canvas, to)` in `src/engine/map-fingers.js`: it only tells (pan, zoom, twist, tilt, orbit, glide, tap,
 double tap), the camera is the page's own. The 3D fights use it with `games/lms/fight-camera.js`, which also makes the shots, follows a
@@ -119,6 +121,11 @@ To look for flicker, turn the view by a hair a frame and compare the light in sm
 `worldLight({ dots })` in `src/engine/worlds.js` is the shader for suns, planets, moons and black holes: each is one square that faces the eye, and the ball in it is worked out for every
 dot of the screen, so it is round at any size and all of them are one draw call. Plain it is the real thing (with `uNeon` at 1 black glass), with `dots` the real thing built out of dots.
 What the vertex shader hands it is at the top of the file. The squares have no depth: sort them, the farthest first. The Galaxy designer, the System designer and the game's map (`games/lms/world-gl.js`, WebGL2 without three.js) use it.
+
+## Space behind it all
+
+`SPACE` in `src/engine/space.js` is the shader for clouds, dust and far stars behind a scene: `space(p, kind, a, b, form)` gives the light in a direction `p`, `SPACES` names the ten kinds. It needs `NOISE` of `worlds.js`.
+It is heavy: paint it once into a picture and show that, as `games/lms/sky-gl.js` (flat, WebGL2 without three.js) and `games/lms/sky-dome.js` (a dome, three.js) do.
 
 ## Loading
 

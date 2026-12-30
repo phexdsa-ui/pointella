@@ -13,7 +13,7 @@
 //   drawShipHD(g, x, y, s, colour, dir, kind, t, i, part, fleet)    a hi-res ship: a lit hull of 100-200 dots, an engine glow
 //   drawFlagship(g, x, y, s, colour, dir, flag, t)     a flagship's own hull and its modifier, alive
 //   drawFleetPreview(g, w, h, t, type, flag, colour)   a whole fleet with its flagship (the setup's tiles)
-//   formation(type, i, n), FLAG_AT, FLAG_COLOUR, hull(kind)
+//   formation(type, i, n), FEW, FLAG_COLOUR, hull(kind)
 //   drawPopcorn(g, x, y, s, u, colour, n)              a kill's puff, u 0..1 through it
 //   drawBolt(g, ax, ay, bx, by, s, t, colour)          the Lances' volley: a forked bolt of dots
 //   drawSpikes(g, x, y, r, s, t, k)                    the Wards' magnet fluid round a ring
@@ -22,12 +22,13 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from '../../ui/icons.js';
-import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, riftArt, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 import { dotP, fib, glow, H, hex, mix, rgba, TAU } from '../../src/core/paint2d.js';
+import { t as txt } from '../../ui/text.js';
 
 const C = BRAND.color;
 export const TEAM_LOOKS = Object.freeze(['bloom', 'mimic', 'clockwork', 'poison']);
-export const LOOK_NAMES = Object.freeze({ bloom: 'Bloom', mimic: 'Mimic', clockwork: 'Clockwork', poison: 'Poison cloud', frost: 'Frost', ember: 'Ember' });
+export const LOOK_NAMES = Object.freeze({ bloom: txt('Bloom'), mimic: txt('Mimic'), clockwork: txt('Clockwork'), poison: txt('Poison cloud'), frost: txt('Frost'), ember: txt('Ember') });
 
 const NIGHT = hex(C['night-900']), WHITE = [255, 255, 255];
 const L = (() => { const v = [-0.55, -0.6, 0.58], l = Math.hypot(...v); return v.map((x) => x / l); })();
@@ -441,22 +442,30 @@ export function drawItem(g, x, y, R, t, icon, colour) {
 }
 
 // ---------- hi-res ships and flagships (Phex: "give fleets and flagships a highres version") ----------
-// Where ship i of n sits in its fleet's constellation (forward is +x), in world units.
+// Where ship i of n sits in its fleet's constellation (forward is +x), in world units; [0, 0] is its flagship's place. Phex, 2026-12-30: "the
+// flagship in the center like with the wards". So all three leave room in the middle, and fill from the inside out: a fleet that loses
+// ships stays closed round its flagship, and nobody changes places (but the Wards, who close their ring).
+const DARTS = [], LANCES = [];
+// Darts, an arrowhead: triangles round each other, 18 ships, then 26, then 36, ... each from its tip along both edges, then its back row from
+// the middle and the corners in. The flagship is a row ahead of the exact middle, where its wings and its engines are clear
+function dartShell(s) {
+  const rows = 3 * s + 4, at = (row, col) => DARTS.push([(2 * s + 1 - row) * 8, col * 8]), end = (rows - 1) / 2;
+  at(0, 0);
+  for (let r = 1; r < rows - 1; r++) { at(r, r / 2); at(r, -r / 2); }
+  at(rows - 1, 0);
+  for (let c = end; c >= 1; c--) { at(rows - 1, c); at(rows - 1, -c); }
+}
+// Lances, a block four wide: the eight round the flagship, the corners beside them, then row by row ahead and behind
+function lanceRow(k) { for (const y of [3.5, 10.5]) for (const x of [k * 8 + 4, -k * 8 - 4]) LANCES.push([x, y], [x, -y]); }
 export function formation(type, i, n) {
-  if (type === 'dart') {           // an arrowhead: rows of 1, 2, 3, ...
-    let row = 0, first = 0;
-    while (first + row + 1 <= i) { first += row + 1; row++; }
-    return [14 - row * 8, (i - first - row / 2) * 8];
-  }
-  if (type === 'lance') {          // a block four wide
-    const row = Math.floor(i / 4), col = i % 4;
-    return [16 - row * 8, (col - 1.5) * 7];
-  }
+  if (type === 'dart') { for (let s = 1; DARTS.length <= i; s++) if (s > DARTS.shells) { dartShell(s); DARTS.shells = s; } return DARTS[i]; }
+  if (type === 'lance') { while (LANCES.length <= i) lanceRow(++LANCES.rows); return LANCES[i]; }
   const a = (i / Math.max(1, n)) * Math.PI * 2, r = 10 + n * 0.7;   // a ring
   return [Math.cos(a) * r, Math.sin(a) * r];
 }
-// where the flagship rides: behind Darts and Lances, in the middle of the Wards' ring
-export const FLAG_AT = Object.freeze({ dart: [-27, 0], lance: [-16, 0], ward: [0, 0] });
+DARTS.shells = 0; LANCES.rows = 1; LANCES.push([12, 3.5], [12, -3.5], [4, 10.5], [4, -10.5], [-4, 10.5], [-4, -10.5], [-12, 3.5], [-12, -3.5], [12, 10.5], [12, -10.5], [-12, 10.5], [-12, -10.5]);
+// how many ships a small picture of a fleet shows: closed round the middle
+export const FEW = Object.freeze({ dart: 18, lance: 8, ward: 7 });
 // the colour of each modifier's effect
 export const FLAG_COLOUR = Object.freeze({ shift: C['mood-lilac'], pierce: C.paper ?? '#f4f8ff', guard: C['mood-mint'], jam: C['mood-sky'], burst: C['mood-amber'] });
 
@@ -529,6 +538,16 @@ export function drawBuildModel(g, kind, x, y, r, colour, dir, ring = true) {
   return true;
 }
 
+// what stands in the galaxy and no team builds (ship-art.js PLACES: the Aerie; RIFT_PLACES) in 3D, half its length `half`, in its own light;
+// false while its model is not there
+export function drawPlace(g, id, x, y, half, colour, dir) {
+  const k = Math.max(buildModel(id), riftArt(id));
+  if (k < 0) return false;
+  glow(g, x, y, half * 1.3, hex(colour), 0.22);
+  putShip(g, { k, heading: dir, rgb: hex(colour) }, x, y, half);
+  return true;
+}
+
 // a flagship and its modifier, alive. s: its size in px. s < 4: a bright dot
 export function drawFlagship(g, x, y, s, colour, dir, flag, t, o = {}) {
   const base = typeof colour === 'string' ? hex(colour) : colour, acc = hex(FLAG_COLOUR[flag] ?? C.ink), c = Math.cos(dir), sn = Math.sin(dir), W = [255, 255, 255];
@@ -580,10 +599,10 @@ export function drawFlagship(g, x, y, s, colour, dir, flag, t, o = {}) {
 
 // A whole fleet as it will fly, its flagship in it: the setup's tiles and preview.
 // The effect loops on its own clock (on: the effect's visible part).
-export function drawFleetPreview(g, w, h, t, type, flag, colour, n = 10, fleet = null) {
+export function drawFleetPreview(g, w, h, t, type, flag, colour, n = FEW[type], fleet = null) {
   const on = type === 'dart' ? (t % 4) > 2.6 : type === 'lance' ? (t % 3.5) > 2.7 : (t % 3) < 1;
-  const sc = Math.min(w, h) / (type === 'ward' ? 50 : 44), dir = Math.sin(t * 0.5) * 0.12;
-  const x = w / 2 + (type === 'ward' ? 0 : type === 'dart' ? sc * 11 : sc * 2), y = h / 2, c = Math.cos(dir), s = Math.sin(dir);
+  const sc = Math.min(w, h) / (type === 'ward' ? 50 : type === 'dart' ? 62 : 44), dir = Math.sin(t * 0.5) * 0.12;
+  const x = w / 2 + (type === 'dart' ? sc * 2 : 0), y = h / 2, c = Math.cos(dir), s = Math.sin(dir);
   const amber = hex(C['mood-amber']);
   for (let i = 0; i < n; i++) {
     let [lx, ly] = formation(type, i, n);
@@ -595,6 +614,5 @@ export function drawFleetPreview(g, w, h, t, type, flag, colour, n = 10, fleet =
     if (type === 'dart' && on) for (let k = 1; k < 6; k++) { g.fillStyle = rgba(amber, 0.35 - k * 0.06); g.beginPath(); dotP(g, X - Math.cos(hd) * k * sc * 2, Y - Math.sin(hd) * k * sc * 2, sc * 0.5 * (1 - k / 7)); g.fill(); }
     drawShipHD(g, X, Y, sc * (type === 'ward' ? 2.4 : 2.6), colour, hd, type, t, i, null, fleet);
   }
-  const [fx, fy] = FLAG_AT[type];
-  drawFlagship(g, x + (fx * c - fy * s) * sc, y + (fx * s + fy * c) * sc, sc * (type === 'ward' ? 5 : 4.5), colour, dir, flag, t, { fleet });
+  drawFlagship(g, x, y, sc * (type === 'ward' ? 5 : 4.5), colour, dir, flag, t, { fleet });
 }

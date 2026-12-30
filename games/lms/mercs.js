@@ -18,7 +18,7 @@
 //
 // The crew's brain is part of the rules (it sends fleets like a person, with the rules' own send), so every
 // copy of the game agrees on what it does without extra messages.
-import { left as leftText } from '../../ui/text.js';
+import { left as leftText, t as txt } from '../../ui/text.js';
 
 export const MERC = Object.freeze({
   crews: 3,             // a person (Phex: "up to 3")
@@ -26,9 +26,9 @@ export const MERC = Object.freeze({
   hours: Object.freeze({ 1: 1, 3: 2.5, 8: 6 }),   // rent for so many hours costs so many hours' price (choice)
   refund: 0.5,          // dismissing: this much of the unused rent comes back (choice)
   ranks: Object.freeze({   // my numbers (choice), from the first draft (Phex: "i was fine with the hourly rental model")
-    rookie: Object.freeze({ name: 'Rookie', fill: 0.6, hull: 0.6, rent: Object.freeze({ ore: 120, energy: 80 }), wing: 0, chev: 1 }),
-    veteran: Object.freeze({ name: 'Veteran', fill: 1, hull: 1, rent: Object.freeze({ ore: 240, energy: 160, gas: 40 }), wing: 0, chev: 2 }),
-    ace: Object.freeze({ name: 'Ace', fill: 1, hull: 1.5, rent: Object.freeze({ ore: 360, energy: 240, gas: 60, crystal: 10 }), wing: 3, chev: 3 }),
+    rookie: Object.freeze({ name: txt('Rookie'), fill: 0.6, hull: 0.6, rent: Object.freeze({ ore: 120, energy: 80 }), wing: 0, chev: 1 }),
+    veteran: Object.freeze({ name: txt('Veteran'), fill: 1, hull: 1, rent: Object.freeze({ ore: 240, energy: 160, gas: 40 }), wing: 0, chev: 2 }),
+    ace: Object.freeze({ name: txt('Ace'), fill: 1, hull: 1.5, rent: Object.freeze({ ore: 360, energy: 240, gas: 60, crystal: 10 }), wing: 3, chev: 3 }),
   }),
   guardR: 900,          // a guard fights what comes this close to its spot
   escortR: 900,         // an escort fights what comes this close to what it escorts
@@ -38,7 +38,8 @@ export const MERC = Object.freeze({
   spawnR: 420,          // a crew warps in this far from where it is needed
 });
 export const MISSIONS = Object.freeze(['hunt', 'guard', 'escort', 'raid', 'aid']);
-export const MISSION_NAMES = Object.freeze({ hunt: 'Hunt', guard: 'Guard', escort: 'Escort', raid: 'Break the raid', aid: 'Aid' });
+export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
+export const MISSION_NAMES = Object.freeze({ hunt: txt('Hunt'), guard: txt('Guard'), escort: txt('Escort'), raid: txt('Break the raid'), aid: txt('Aid') });
 export const RANK_IDS = Object.freeze(Object.keys(MERC.ranks));
 // captains' names (the roster of the day draws from them)
 export const MERC_NAMES = Object.freeze(['Old Brass', 'Vesper', 'Kettle', 'Saltglass', 'Nine Moons', 'Hollow Jack', 'Tinder', 'Grey Halyard',
@@ -79,16 +80,16 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   // ---------- renting, at the Merc dock ----------
   g.rentMerc = (pid, o = {}) => {
     const p = P(pid);
-    if (!p || p.away || busySeat(p)) return no('no seat');
+    if (!p || p.away || busySeat(p)) return no(txt('no seat'));
     const rank = o.rank ?? 'veteran', hours = o.hours ?? 1, cost = rentCost(rank, hours);
-    if (!cost) return no('no such rent');
-    if (mine(pid).length >= MERC.crews) return no(`${MERC.crews} crews at most`);
-    if (!o.test && g.dock !== p.team) return no('rent at the Merc dock in your Aerie');
+    if (!cost) return no(txt('no such rent'));
+    if (mine(pid).length >= MERC.crews) return no(txt('{crews} crews at most', { crews: MERC.crews }));
+    if (!o.test && g.dock !== p.team) return no(txt('rent at the Merc dock in your Aerie'));
     const lv = MERC.ranks[rank].wing;
-    if (!o.test && lv && (o.wingLevel ?? 0) < lv) return no(`an Ace needs your Wing at level ${lv}`);
+    if (!o.test && lv && (o.wingLevel ?? 0) < lv) return no(txt('an Ace needs your Wing at level {lv}', { lv }));
     if (!o.test) {
       const short = Object.entries(cost).find(([k, n]) => (p[k] ?? 0) < n);
-      if (short) return no(`needs ${short[1]} ${short[0]} (you have ${Math.floor(p[short[0]] ?? 0)})`);
+      if (short) return no(txt('needs {short} {short2} (you have {p})', { short: short[1], short2: txt(short[0]), p: Math.floor(p[short[0]] ?? 0) }));
       for (const [k, n] of Object.entries(cost)) p[k] -= n;
     }
     const name = String(o.name ?? MERC_NAMES[(m.nextCrew - 1) % MERC_NAMES.length]).slice(0, 24);
@@ -98,7 +99,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
     return yes({ crew: c.id, cost: o.test ? {} : cost });
   };
   g.dismissMerc = (pid, cid) => {
-    const c = crewOf(pid, cid); if (!c) return no('no such crew');
+    const c = crewOf(pid, cid); if (!c) return no(txt('no such crew'));
     if (c.mission) release(pid, c, 'dismissed', false);
     const back = {};
     if (c.paid) for (const [k, n] of Object.entries(MERC.ranks[c.rank].rent)) { back[k] = Math.floor(n * c.left / 3600 * MERC.refund); P(pid)[k] = (P(pid)[k] ?? 0) + back[k]; }
@@ -126,7 +127,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
     if (mission === 'aid') return fightOf(pid) ? { x: me.x, y: me.y } : null;
     return null;
   }
-  const NOPE = { hunt: 'pick a monster', guard: 'pick a spot or a structure of your team', escort: 'pick yourself or a convoy of yours', raid: 'no raid here now', aid: 'you are in no fight' };
+  const NOPE = { hunt: txt('pick a monster'), guard: txt('pick a spot or a structure of your team'), escort: txt('pick yourself or a convoy of yours'), raid: txt('no raid here now'), aid: txt('you are in no fight') };
   // your fight now: a monster your fleets fight, or a battle at your mothership
   function fightOf(pid) {
     const f = g.fleets.find((q) => q.owner === pid && q.state === 'monster' && q.mon != null && g.M(q.mon)?.alive);
@@ -152,22 +153,22 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   }
   g.callMerc = (pid, cid, mission, target = null, types = null) => {
     const me = P(pid), c = crewOf(pid, cid);
-    if (!me || me.away || busySeat(me)) return no('no seat');
-    if (!c) return no('no such crew');
-    if (c.mission) return no(`${c.name} is on a mission`);
-    if (g.T < c.breakUntil) return no(`${c.name} is back in ${leftText(c.breakUntil - g.T)}`);
-    if (c.left <= 0) return no('the rent is over');
-    if (!MISSIONS.includes(mission)) return no('no such mission');
-    if (g.war?.zone) return no('mercs stay out of battle zones and the core');
+    if (!me || me.away || busySeat(me)) return no(txt('no seat'));
+    if (!c) return no(txt('no such crew'));
+    if (c.mission) return no(txt('{name} is on a mission', { name: c.name }));
+    if (g.T < c.breakUntil) return no(txt('{name} is back in {time}', { name: c.name, time: leftText(c.breakUntil - g.T) }));
+    if (c.left <= 0) return no(txt('the rent is over'));
+    if (!MISSIONS.includes(mission)) return no(txt('no such mission'));
+    if (g.war?.zone) return no(txt('mercs stay out of battle zones and the core'));
     const at = anchorOf(pid, mission, target);
     if (!at) return no(NOPE[mission]);
     // it warps in: by a hunt's monster on your side of it, by a guard's spot, else by you
     let ax = at.x, ay = at.y;
     if (mission === 'hunt') { const dd = Math.hypot(me.x - at.x, me.y - at.y) || 1, k = Math.min(1, 520 / dd); ax = at.x + (me.x - at.x) * k; ay = at.y + (me.y - at.y) * k; }
     const spot = spotNear(ax, ay, mission === 'hunt' ? 200 : MERC.spawnR);
-    if (!spot) return no('no room for it there');
+    if (!spot) return no(txt('no room for it there'));
     const s = seatFor(me.team);
-    if (!s) return no('no seat for it');
+    if (!s) return no(txt('no seat for it'));
     const rk = MERC.ranks[c.rank];
     s.away = false; s.merc = { owner: pid, crew: c.id }; s.name = c.name; s.x = spot.x; s.y = spot.y;
     s.reserve = 0; s.nextShips = Infinity; s.hull = RULES.hull * rk.hull; s.defeated = false; s.lastStand = 'none';
@@ -187,8 +188,8 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   const MIX = { hunt: ['lance', 'lance', 'lance', 'ward', 'lance'], guard: ['ward', 'ward', 'lance', 'ward', 'dart'], escort: ['dart', 'ward', 'dart', 'ward', 'lance'], raid: ['dart', 'dart', 'dart', 'dart', 'lance'], aid: ['lance', 'ward', 'dart', 'lance', 'ward'] };
   m.MIX = MIX;
   g.mercHome = (pid, cid) => {
-    const c = crewOf(pid, cid); if (!c) return no('no such crew');
-    if (!c.mission) return no(`${c.name} is not on a mission`);
+    const c = crewOf(pid, cid); if (!c) return no(txt('no such crew'));
+    if (!c.mission) return no(txt('{name} is not on a mission', { name: c.name }));
     release(pid, c, 'home', true);
     return yes({ back: c.breakUntil });
   };

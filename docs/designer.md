@@ -21,12 +21,13 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 | Add gear | The **shelf**: a picture of every piece, by where it is worn. Tap it on or off, or drag it onto the body (the same outfit as on the Characters page) |
 | Stand | Goes through the poses: stand, arms out, guard, strike, walk |
 | Close | A piece in hand is looked at from close, or the whole body stays |
-| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` |
+| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` **Green test** draws the body flat green and the gear flat violet (loose hair orange) and plays every move after the other ([characters.md](characters.md#the-green-test)). **Left arm** and **Right arm** hang the arms further off the body in every move ([characters.md](characters.md#the-arms-space)) |
 | Menu | The characters with their pictures, Save, Open, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
 
 - A pair of pads is set together: the right one is the mirror of the left.
 - While a thing in the hand is dragged it is shown as it is held; let go, wrist and arm turn it clear of the body again.
 - Undo takes back a setting, and putting on or taking off. What is set stays on the device until it is in the file.
+- It also works in the studio, with the studio's tools: [studio.md](studio.md#a-character-in-it).
 - **Save** or **Copy** gives a file for this character, the studio's ([studio.md](studio.md)): `pointella-character`, with `who` in `base`, and what
   they wear, the colours and how each piece sits under `character`. **Open** brings one back, for whichever character it is; Undo takes it
   off again. When others were changed too, the line at the bottom names them: each has a file of their own.
@@ -34,7 +35,26 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
   and Last Man Standing use it from then on, since `makePiece` puts every piece there. Then make the
   portraits again ([gear.md](gear.md)) when a commander's look changed.
 
+## Buffers
+
+**Phex** (2026-12-30): "is there a view in the character designer where those buffers can be seen and edited?" The buffers are round
+bars along the bones that push a cape or a coat aside ([characters.md](characters.md#what-swings)). **Check**, then **Buffers**; the key is there for who has such
+clothes (Ivan's cape and skirt, Vesper's coat). The character comes in that look, without gear, and walks; every buffer is drawn over the body.
+
+| Where | What you do |
+| --- | --- |
+| A buffer | Tap it: its ring opens, and it gets a dot at the edge of each end. Drag the buffer to another place, drag a dot for how thick that end is. The move stands still under the finger, the cloth goes on |
+| The ring | **Thickness** (each end) and **Place** on the dial of dots, **Both sides** (lit: the other arm or leg changes with it, as in a mirror), **Turn off**, **Reset** (as the file has it) |
+| Below | Whose buffers (Cape, Skirt, Hair), **Slow**, **Play**, and the next move |
+
+Undo, Save, Open and Copy work as for gear: the changes stand in the character's file under `fits.bars`, only what differs from how it was made, and
+`tools/character-fits.mjs` puts them into `fits.js`. Every page uses them from then on. Choices: both sides together at first; a new buffer
+can't be added, only the ones there can be changed; the studio doesn't have this view yet.
+
 ## How it works
+
+- `src/chars/bars.js`: a buffer's name, its changes and their limits; `worn.bars.set()` (`worn.js`) puts them on at once; when the finger lets go the stop at
+  every point of the cloth (`backstop.js`) is made anew too. The view itself: `games/designer/buffers.js`.
 
 - `src/chars/gear/fit.js`: what a setting is (`move`, `turn`, `size` on top of the place `pieces.js` gives), its limits; `fits-file.js`: the same
   without the 3D library, and the text of `fits.js`; `character-file.js`: a character's own file.
@@ -54,4 +74,4 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 - Jade (drawn in dots, his gear is made anew with every change), and the four raiders, who have no gear.
 - Pieces against each other (a blade through a banner), hands and fingers.
 
-Test: `tests/test-designer.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.
+Test: `tests/test-designer.html`, the buffers `tests/test-buffers.html`; the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

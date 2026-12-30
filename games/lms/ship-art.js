@@ -19,7 +19,8 @@
 //   flagshipOf(colour, flag, fleet)   its flagship's number; -1 for another colour and until that model is loaded
 //   fleetShipOf(colour, type, fleet)  its Dart's, Lance's or Ward's number, likewise
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
-//   buildModel(kind)       a building's (BUILD_IDS), likewise
+//   buildModel(kind)       a building's (BUILD_IDS) or a place's (PLACES: the Aerie), likewise
+//   riftArt(id)            a Rift Breach place's (RIFT_PLACES), loaded the first time it is asked for; -1 until then
 //   beastModel(id)         a monster's or a whale's (BEASTS), likewise
 //   FACTIONS               the usual fleet of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
@@ -43,20 +44,26 @@ export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   //
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
-const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS, ...Object.keys(BEASTS)];
-const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length, MOVES = Object.values(BEASTS), OWN = new Set(['portal', 'anchor', 'gateway', 'network'].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
+export const PLACES = Object.freeze(['aerie']);   // what stands in the galaxy and no team builds; each with a relief and lights of its own, like a beast
+export const LIT_BUILDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'network', 'dock', 'grid']);   // built by code (tools/blender/builds.py): a relief and lights of their own too
+const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS, ...PLACES, ...Object.keys(BEASTS)];
+const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length + PLACES.length, MOVES = Object.values(BEASTS), OWN = new Set(['portal', 'anchor', 'gateway', 'network', ...PLACES].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
 
 // the fleets a player can pick besides those four: nine each (mothership, flagships, Dart, Lance, Ward), each ship loaded the first time it is to be drawn
 const EXTRA = Object.keys(FLEETS).filter((id) => !FACTIONS.some((f) => f.id === id)), EXTRA0 = LIST.length, NINE = 1 + FLAG_IDS.length + TYPES3.length;
 for (const id of EXTRA) { const f = FLEETS[id]; LIST.push(f.ms, ...FLAG_IDS.map((x) => `${f.flags}-${x}`), ...f.fleet); }
+// Rift Breach's anchor by level and its headquarters: likewise only when they are to be drawn; the anchor's four share their pictures
+export const RIFT_PLACES = Object.freeze(['rift-anchor-0', 'rift-anchor-1', 'rift-anchor-2', 'rift-anchor-3', 'hq']);
+const RIFT0 = LIST.length; LIST.push(...RIFT_PLACES);
+const pictureName = (id) => (RIFT_PLACES.includes(id) ? id.replace(/-\d$/, '') : id);
 export const shipId = (k) => LIST[k] ?? null;   // its model's name (tests)
-const roleOf = (k) => (k < FLAGS0 ? 'ms' : k < FLEET0 ? 'flag' : k < RIM0 ? 'small' : k < BUILD0 ? 'rim' : k < EXTRA0 ? '' : (k - EXTRA0) % NINE === 0 ? 'ms' : (k - EXTRA0) % NINE <= FLAG_IDS.length ? 'flag' : 'small');
+const roleOf = (k) => (k < FLAGS0 ? 'ms' : k < FLEET0 ? 'flag' : k < RIM0 ? 'small' : k < BUILD0 ? 'rim' : k < EXTRA0 || k >= RIFT0 ? '' : (k - EXTRA0) % NINE === 0 ? 'ms' : (k - EXTRA0) % NINE <= FLAG_IDS.length ? 'flag' : 'small');
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 const teamOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
 // the number in the picked fleet when the team may fly it and its model is there; until then `usual`, the team's own
 function picked(team, fleet, role, usual) {
-  const e = fleet && fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;
+  const e = fleet === 'guard' ? EXTRA.indexOf('regal') : fleet && fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;   // the Aerie Guard flies Regal in every team (guard-view.js)
   if (e < 0) return usual;
   const n = EXTRA0 + e * NINE + role;
   if (shipArt.ships[n]) return n;
@@ -74,6 +81,7 @@ export function fleetShipOf(colour, type, fleet = null) {
   return k >= 0 && i >= 0 && shipArt.ships[n] ? picked(k, fleet, 1 + FLAG_IDS.length + i, n) : -1;
 }
 export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return shipArt.ships[n] ? n : -1; }
+export function riftArt(id) { const n = LIST.indexOf(id, RIFT0); if (n >= 0 && !shipArt.ships[n]) fetchShip(n); return shipArt.ships[n] ? n : -1; }
 export function beastModel(id) { const n = LIST.indexOf(id, BEAST0); return shipArt.ships[n] ? n : -1; }
 export function rimShip(id) { const n = LIST.indexOf(id, RIM0); return shipArt.ships[n] ? n : -1; }
 
@@ -82,7 +90,7 @@ const asked = () => { try { return new URLSearchParams(location.search).get('shi
 const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
 const pictureOf = (url) => steady(async () => { const p = new Image(); p.src = url; await p.decode(); return p; });
 async function load(id) {
-  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${id}.webp`)), Object.hasOwn(BEASTS, id) ? pictureOf(file(`${id}-relief.webp`)) : null]);
+  const [r, picture, relief] = await Promise.all([steadyFetch(file(`${id}.bin`)), pictureOf(file(`${pictureName(id)}.webp`)), Object.hasOwn(BEASTS, id) || PLACES.includes(id) || RIFT_PLACES.includes(id) || LIT_BUILDS.includes(id) ? pictureOf(file(`${pictureName(id)}-relief.webp`)) : null]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
   return { ...readShip(await r.arrayBuffer()), picture, relief };
 }
@@ -172,6 +180,7 @@ void main() {
     vec3 T = (a * v.y - b * u.y) * s, B = (b * u.x - a * v.x) * s; float big = max(dot(T, T), dot(B, B));
     if (big > 0.0) { vec2 q = (m.rg * 2.0 - 1.0) * inversesqrt(big); n = normalize(n * 0.8 + T * q.x - B * q.y); }
   }
+  if (fine > 0.5) c = mix(c, team.rgb * max(c.g, 0.75), (1.0 - gain.z) * smoothstep(0.05, 0.14, min(c.g, c.b) - c.r));   // a teal or blue line of light on a building is its team's (violet and amber ones stay)
   float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0 + shine * 30.0) * (0.22 + shine * 0.6), side = 1.0 - max(0.0, n.z);
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
   vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, mix(team.rgb * 1.25, c * 1.5, gain.z), glow);
@@ -211,7 +220,7 @@ export function shipPainter(gl) {
       gl.bindVertexArray(o.vao); if (o.relief) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.relief); gl.activeTexture(gl.TEXTURE0); } gl.bindTexture(gl.TEXTURE_2D, o.tex);
       gl.uniform1f(U.fine, o.relief ? 1 : 0);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
-      const role = roleOf(s.k); gl.uniform3f(U.gain, role === 'ms' ? 1 : role ? 1.35 : 1.05, role === 'small' ? 0.55 : role === 'rim' ? 0.3 : role === 'flag' && s.k >= EXTRA0 ? 0.22 : 0, OWN.has(s.k) || (s.k >= BEAST0 && s.k < EXTRA0) ? 1 : 0);
+      const role = roleOf(s.k); gl.uniform3f(U.gain, role === 'ms' ? 1 : role || s.k >= RIFT0 ? 1.35 : 1.05, role === 'small' ? 0.55 : role === 'rim' ? 0.3 : role === 'flag' && s.k >= EXTRA0 ? 0.22 : 0, OWN.has(s.k) || s.k >= RIFT0 || (s.k >= BEAST0 && s.k < EXTRA0) ? 1 : 0);
       const m = MOVES[s.k - BEAST0]; gl.uniform4f(U.bend, m?.bend ?? 0, s.phase ?? 0, m?.by ?? 0, s.calm ?? 1);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);

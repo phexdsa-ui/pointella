@@ -5,8 +5,9 @@ import { teamColor } from './view.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons } from '../../ui/icons.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { FLAG_COLOUR } from './marks-view.js';
 import { drawSystemMini } from './stars.js';
-import { countdown, t as words } from '../../ui/text.js';
+import { countdown, t as words, inLang } from '../../ui/text.js';
 
 export function createMinimap(ui) {
   const { $ } = ui;
@@ -195,11 +196,15 @@ export function createMinimap(ui) {
       if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
       else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
     }
+    // the Aerie Guard's patrols: gold (guard.js)
+    for (const q of G.guard?.list ?? []) { ring(X(q.x), Y(q.y), 2.6, 6, BRAND.color['mood-amber'], 0.95, 0.7); dot(X(q.x), Y(q.y), 1.1, MC.ink, 1); }
     // your fleets out on the map
     for (const f of G.fleets) if (f.owner === me && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
     // the team's last ask
     const team = G.P(me).team, h = [...G.helps].reverse().find((x) => x.team === team);
     if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
+    // the team's flags: a small ring in their colour (marks.js)
+    if (!watching) for (const m of G.marksFor(team)) ring(X(m.x), Y(m.y), 3.2, 6, FLAG_COLOUR[m.kind], 0.95, 0.8);
     // you
     if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
     // the camera's view, a box of dots
@@ -232,7 +237,7 @@ export function createMinimap(ui) {
         b.addEventListener('pointerdown', (e) => e.stopPropagation());
         b.addEventListener('click', () => {
           const r = ui.g.boost(ui.ME, f.id);
-          ui.hint(r.ok ? `Fleet ${f.idx + 1}: speed up` : `Fleet ${f.idx + 1}: ${r.why}`);
+          ui.hint(r.ok ? words('Fleet {n}: speed up', { n: f.idx + 1 }) : words('Fleet {n}: {why}', { n: f.idx + 1, why: inLang(r.why) }));
         });
         box.append(b);
       }

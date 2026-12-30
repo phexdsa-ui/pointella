@@ -12,6 +12,7 @@ you see that centre, get in and look at it. It changes no rule and sends only or
 | The marker | `drawFightMarks` in `games/lms/view.js` |
 | Its ring, and the 3D page's controls | `games/lms/fight-page.js`, `fullscreen.js`, `#bfring` and `#fight` in `hud.css` |
 | The fight in 3D | `games/lms/fight-3d.js`, on the engine ([../engine.md](../engine.md)); loaded the first time someone looks |
+| Drawing many ships of each model at once | `games/lms/ship-models.js` (the system in 3D uses it too, [system-3d.md](system-3d.md)) |
 | A light ship model as three.js geometry | `src/ships/light-mesh.js` (Brawl's ships use it too) |
 | What a fleet does, in a word and an icon | `games/lms/fleet-state.js` |
 | The battle simulator | `games/battle-sim.html`, `games/sim/` ([below](#the-battle-simulator)); from the Aerie: `games/lms/sim-door.js` |
@@ -243,6 +244,19 @@ it until it is over, before the nearest got them anew each frame. And the engine
 ([engine.md](../engine.md), "Speed control"). A new effect in a list asks `next()` for its place and is left out at -1.
 The match goes on while you look.
 
+## The freeze on View
+
+**Phex** (2026-12-30, in the app, Rift Breach): View froze the app until Android offered to close it. Android's record ([app-updates.md](../app-updates.md#when-an-app-stops)):
+the thread that puts the app's picture on the screen waited inside the phone's web view (159.0.8154.107), while the web view's graphics
+threads had nothing to do. So it looks like the web view's own hand-over of pictures, not the rules and not too much work. It did not happen
+in about 180 fights here. What we changed is a guess at what sets it off: the map's two pictures under the fight are put away, and the
+fight's comes on the screen after its third frame. If it freezes again, the report says at which step.
+
+## The battle film
+
+Fights filmed at Max, frame by frame, with their own sound: `tools/battle-film/film.mjs` records a shot of `shots.mjs` (its fleets, when it begins, its camera), `cut.py`
+puts the shots, our rift loop and the logo together. A shot looks the same each time. The film of 2026-12-26 on Phex's channel was made with them.
+
 ## The battle simulator
 
 **Phex** (2026-12-25): "and i need a battle simulator in the aerie. duel to massbattle".
@@ -269,6 +283,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
   setup on the device (Keep, up to 20; a tap takes one, x forgets it), and saves, opens and copies it as a studio file
   ([../studio.md](../studio.md), kind `pointella-battle`, `games/sim/sim-file.js`): sides, hit points, maths, ships in a fleet, who joins late. Finer ships and
   effects are the device's and not in it. The apps have no Save and Open (no downloads there), only Keep and Copy.
+  In the [studio](../studio.md#a-battle-in-it) a setup has a name and a story too, and every change can be taken back.
 - **Many fights** (same): the key **Many** fights the setup 20, 100 or up to 1,000 times without pictures (`games/sim/many.js`), each with another seed, and
   shows for each side how often it won, how far that can be off (19 times out of 20), and how many of its ships are left. It says "even" only from
   50 fights on, and "not even" when a side's share lies outside what luck allows. A hundred skirmishes take a few seconds; a tap elsewhere or Stop
@@ -301,7 +316,7 @@ costs nothing. It is a page of its own too: `games/battle-sim.html`.
 - **Ships in a fleet** (**Phex**, 2026-12-26: "can we have an option to use more models? (like all of an faction)", "all factions means i.e. Orb +
   Reef + Gravity"): a switch in each side's slot ("add a whole faction switch to the first side in each selection", read as: on the first page, one
   for each side), and for all sides at once behind the fight's key Details. Off, **One kind**, as in the game: a fleet's ships are all of its
-  type, behind its flagship. On, **All factions**: the side flies the three factions of its colour together, and its slot names them. The fleets
+  type, round its flagship. On, **All factions**: the side flies the three factions of its colour together, and its slot names them. The fleets
   take turns whose twelve ships and whose flagship they fly, the picked faction first; the other two send eight escorts of other kinds, among them
   four small flagships, so even one fleet shows all three. The first fleet of each side flies the picked faction's mothership in place of its
   flagship. In the result such a side goes by its colour. Such fleets fly a little wider. Looks only: the rules still count only ships of the

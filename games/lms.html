@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/update-bubble.css">
 <link rel="stylesheet" href="lms/hud.css">
+<script src="lms/lang/pick.js"></script><!-- after the style sheets: a language's own letters go over the brand's fonts -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
     font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -65,13 +66,13 @@
   #start .foot { flex: none; padding-top: 8px; }
   #start .foot[hidden] { display: none; }
   /* the Music switch (docs/music.md) stands beside Start and beside Back to the game */
-  #setupFoot { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  #setupFoot { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); gap: 8px; align-items: center; }
   #netSay { grid-column: 1 / -1; margin: 0 !important; text-align: center !important; }
   #netSay:empty { display: none; }
   #offline { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 60px; height: 48px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: 500 11px/1 var(--font-text); cursor: pointer; }
   #offline[aria-checked="true"] { color: var(--ink); }
   @media (orientation: landscape) and (min-width: 600px) {   /* on its side: the line beside Play, one row */
-    #setupFoot { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.2fr); }
+    #setupFoot { grid-template-columns: auto auto auto minmax(0, 1fr) minmax(0, 1.2fr); }
     #netSay { grid-column: auto; order: 1; text-align: left !important; } #netSay:empty { display: block; } #go { order: 2; }
   }
   #offline[disabled] { opacity: .55; cursor: default; }
@@ -80,6 +81,12 @@
   @media (max-width: 480px) { #menuBack { padding: 0 6px; font-size: clamp(11px, 3.5vw, 16px); } #menuLeave { padding: 0 12px; font-size: 14px; } }
   .foot .musicBtn { width: 48px; height: 48px; }
   .foot .musicBtn canvas { width: 26px; height: 26px; }
+  .foot .langBtn { width: 48px; height: 48px; font: 700 15px/1 var(--font-text); letter-spacing: .04em; }
+  #langs { z-index: 8; }
+  #langs .pt-panel { width: min(92vw, 420px); }
+  #langs .lg-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+  #langs .pt-key { justify-content: center; min-height: 48px; font-size: 16px; }
+  #langs .pt-key.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
   .foot .musicBtn:not(.on) canvas { opacity: .45; }
   #go { width: 100%; }
   /* how to play: the chapters as keys; an open one with its picture, name and steps; ‹ › or a swipe for the next page */
@@ -96,7 +103,7 @@
   #guideSteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; text-align: left; font-size: 14px; line-height: 1.35; }
   #guideSteps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
   #guideSteps li > .ti { width: 26px; height: 26px; margin: 0; }
-  #opReplay[hidden] { display: none; }
+  #opReplay[hidden], #repairAgain[hidden] { display: none; }
   #opReplayRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
   #storyAlways { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 14px/1.2 var(--font-text); cursor: pointer; }
   @media (orientation: portrait), (max-width: 599px) { #how[data-open] #guideChips, #how:not([data-open]) #guideBox { display: none; } }
@@ -116,6 +123,7 @@
   }
   .screen h1 { margin: 4px 0 8px; font: 400 30px/1.05 var(--font-display); }
   .screen p { text-align: left; font-size: 14px !important; margin: 6px 0 !important; }
+  .pr-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
   .screen .rank { display: grid; gap: 6px; margin: 12px 0; }
   /* your faction: its mothership with the five fleets round it, its name on the picture, then all twelve by colour */
   #stage { position: relative; }
@@ -240,15 +248,16 @@
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
   <!-- what looks round, beside the map (docs/lms/hud.md, "Every side has its job") -->
-  <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
+  <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-3d" title="This star system in 3D, to look at"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
   <!-- the orders to your fleets, at their head -->
-  <div id="orders"><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
+  <div id="orders"><button id="formAll" class="pt-disc" aria-pressed="false" title="Together: your fleets fly in formation, all as fast as the slowest"></button><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
 <!-- what you do: a column at the lower left, over the chat line. On the galaxy map its own keys stand there -->
 <div id="skills">
   <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs"><small></small></button>
   <button class="pt-disc" id="sk-teleport" title="Teleport: a see-through station shows the place. Drag it where you want it, then press Teleport. It charges 3 s (tap it to stop); your group comes along"><small></small></button>
+  <button class="pt-disc" id="sk-flag" title="Flags: mark a place for yourself or your team"></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)"><small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership"><small></small></button>
   <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="well" aria-hidden="true"><i class="gold"></i></i><small>1x</small></button>
@@ -261,6 +270,7 @@
   <span id="avName" class="name">Player</span>
   <i id="avBadge" class="ti" data-ic="tester" title="Tester" hidden></i>
   <i id="avLevel" title="Your ship's level" hidden></i>
+  <span id="dayClock" title="Your time, and under it UTC, the time of the events"><b></b><small></small></span>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
   <button class="pt-disc av" id="cam-full" title="Fullscreen"></button>
@@ -283,7 +293,7 @@
 <section id="meWin" class="pt-panel" role="dialog" aria-label="You" hidden>
   <div class="mw-top"><span class="pt-tabs" role="tablist"><button class="pt-tab" role="tab" data-me="you" data-ic="me" title="You"><span>You</span></button><button class="pt-tab" role="tab" data-me="ship" data-ic="inside" title="Ship"><span>Ship</span></button><button class="pt-tab" role="tab" data-me="outfit" data-ic="outfit" title="Outfit"><span>Outfit</span></button><button class="pt-tab" role="tab" data-me="friends" data-ic="friend" title="Friends"><span>Friends</span><b></b></button><button class="pt-tab" role="tab" data-me="settings" data-ic="setup" title="Settings"><span>Settings</span></button></span><button class="pt-key" id="meClose" data-ic="close" title="Close" aria-label="Close"></button></div>
   <div class="mw-pane" data-me="you" role="tabpanel">
-    <div class="mw-card mw-id"><span class="mw-pic"></span>
+    <div class="mw-card mw-id"><button type="button" id="meFit"><span class="mw-pic"></span><i class="ti" data-ic="fit" hidden></i></button>
       <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">
       <div id="meRing"><button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button><button class="pt-disc me" id="mePick" title="A picture from the phone"></button><button class="pt-disc me" id="meNoPic" title="No picture" hidden></button><button class="pt-disc me" id="meShare" title="Share the link"></button></div></div>
     <button class="mw-card" id="meShip"><i class="ti" data-ic="inside"></i><span><b></b><small></small></span></button>
@@ -293,7 +303,7 @@
   <div class="mw-pane" data-me="ship" role="tabpanel"><div class="mw-card mw-ship"><i class="ti" data-ic="inside"></i><span><b></b><span class="mw-bar"><i></i></span><small></small></span></div><button class="mw-card" id="meInside"><i class="ti" data-ic="inside"></i><span><b>Go inside</b><small>Your mothership's rooms, to walk through and furnish</small></span></button></div>
   <div class="mw-pane" data-me="outfit" role="tabpanel"><button class="mw-card" id="meCommander" title="Your commander: pick one, dress them"><i class="ti" data-ic="outfit"></i><span><b>Your commander</b><small>Pick one, dress them, put them in your frame</small></span></button><button class="mw-card" id="meLooks"><i class="ti" data-ic="treasure"></i><span><b>Ship looks</b><small>The Hangar: what your treasures gave you</small></span></button></div>
   <div class="mw-pane" data-me="friends" role="tabpanel"><button class="mw-card" id="meFriends"><i class="ti" data-ic="friend"></i><span><b>Friends</b><small></small></span></button><button class="mw-card" id="meMail"><i class="ti" data-ic="mail"></i><span><b>Mail</b><small></small></span></button><button class="mw-card" id="mePlayer" title="You: your number for friends, a recovery code for a new phone"><i class="ti" data-ic="me"></i><span><b>Your number and code</b><small>For friends, and to play on another phone</small></span></button><button class="mw-card" id="meBlocked"><i class="ti" data-ic="blocked"></i><span><b>Blocked</b><small>Who may not write to you</small></span></button><p class="mw-off">Friends and mail are there when you play online.</p></div>
-  <div class="mw-pane" data-me="settings" role="tabpanel"><button class="mw-card" id="meFull"><i class="ti" data-ic="full"></i><span><b>Full screen</b><small>On and off</small></span></button><div class="mw-card"><button class="pt-disc" id="musicMe" type="button" data-ic="music"></button><span><b>Music</b><small>On and off</small></span></div><button class="mw-card" id="meTester" title="Testers: type the tester code"><i class="ti" data-ic="tester"></i><span><b>Tester</b><small></small></span></button><form class="mw-code" hidden><input id="meCode" maxlength="12" autocomplete="off" inputmode="numeric" enterkeyhint="done" placeholder="Tester code" aria-label="Tester code"><button class="pt-key main" data-ic="ok" title="Use the code" aria-label="Use the code"></button></form><button class="mw-card" id="meMenu"><i class="ti" data-ic="menu"></i><span><b>Menu</b><small>How to play, news, leave the game</small></span></button></div>
+  <div class="mw-pane" data-me="settings" role="tabpanel"><button class="mw-card" id="meFull"><i class="ti" data-ic="full"></i><span><b>Full screen</b><small>On and off</small></span></button><div class="mw-card"><button class="pt-disc" id="musicMe" type="button" data-ic="music"></button><span><b>Music</b><small>On and off</small></span></div><button class="mw-card" id="meLang"><i class="ti" data-ic="translate"></i><span><b>Language</b><small></small></span></button><div class="mw-card" id="meGalaxy"><i class="ti" data-ic="galaxy"></i><span><b>Galaxy map</b><small>How its suns and planets look</small><span class="mw-two" role="radiogroup" aria-label="Galaxy map"><button class="pt-chip" type="button" role="radio" data-look="neon">Neon</button><button class="pt-chip" type="button" role="radio" data-look="real">Realistic</button></span></span></div><button class="mw-card" id="meTester" title="Testers: type the tester code"><i class="ti" data-ic="tester"></i><span><b>Tester</b><small></small></span></button><form class="mw-code" hidden><input id="meCode" maxlength="12" autocomplete="off" inputmode="numeric" enterkeyhint="done" placeholder="Tester code" aria-label="Tester code"><button class="pt-key main" data-ic="ok" title="Use the code" aria-label="Use the code"></button></form><button class="mw-card" id="meMenu"><i class="ti" data-ic="menu"></i><span><b>Menu</b><small>How to play, news, leave the game</small></span></button></div>
 </section>
 <div id="ovVeil" class="lms-veil" hidden></div>
 <section id="overview" aria-label="Overview" hidden></section>
@@ -310,6 +320,7 @@
 <div id="tracks"></div>
 <div id="fring" class="lms-ring" hidden></div>
 <div id="aring" class="lms-ring" hidden></div>
+<div id="flring" class="lms-ring" hidden></div>
 <div id="bfring" class="lms-ring" hidden></div>
 <button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>
@@ -377,7 +388,7 @@
           </div>
         </div>
       </div>
-      <p id="opReplayRow"><button id="storyReplay" class="pt-btn" type="button">Watch the opening film</button> <button id="storyAlways" type="button" role="switch" aria-checked="true"><i class="pt-switch on" aria-hidden="true"></i><span>Play at every start</span></button> <button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button></p>
+      <p id="opReplayRow"><button id="storyReplay" class="pt-btn" type="button">Watch the opening film</button> <button id="storyAlways" type="button" role="switch" aria-checked="true"><i class="pt-switch on" aria-hidden="true"></i><span>Play at every start</span></button> <button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button> <button id="repairAgain" class="pt-btn" type="button">Play the start again</button></p>
     </section>
     <!-- news and where the game stands (lms/news-tab.js, docs/lms/news.md) -->
     <section class="tab" data-tab="news" role="tabpanel" hidden></section>
@@ -403,18 +414,28 @@
       </div>
     </section>
     <!-- offline: an extra for every game (Phex: "some nice to have bonus switch to be turned on for all modes") -->
-    <div class="foot" id="setupFoot"><p class="small" id="netSay" role="status"></p><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button id="offline" type="button" role="switch" aria-checked="false" title="Play without the server: on your own, or with bots"><i class="pt-switch" aria-hidden="true"></i><span>Offline</span></button><button class="pt-btn game" id="go">Start</button></div>
+    <div class="foot" id="setupFoot"><p class="small" id="netSay" role="status"></p><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button class="pt-disc langBtn" id="langKey" type="button" title="Language"></button><button id="offline" type="button" role="switch" aria-checked="false" title="Play without the server: on your own, or with bots"><i class="pt-switch" aria-hidden="true"></i><span>Offline</span></button><button class="pt-btn game" id="go">Start</button></div>
     <div class="foot two" id="menuFoot" hidden><button class="pt-disc musicBtn" id="musicMenu" type="button" data-ic="music"></button><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
   </div>
 </div>
 <!-- the Pre-Alpha notice, once, over the start screen (lms/news-tab.js) -->
 <div class="screen" id="notice" hidden></div>
+<!-- the start again, as a new player (lms/practice.js, docs/lms/repair-start.md) -->
+<div class="screen" id="practice" hidden>
+  <div class="pt-panel">
+    <h1>Repair your mothership</h1>
+    <p>Your ship is a wreck again, only for this run. Your own game stays as it is.</p>
+    <div class="pr-keys"><button id="practiceBack" class="pt-btn" type="button">Back</button> <button id="practiceGo" class="pt-btn primary" type="button">Start</button></div>
+  </div>
+</div>
 <div class="screen" id="pick" hidden>
   <div class="pt-panel">
     <h1 id="pickTitle" style="font-size: 22px">FLAGSHIP</h1>
     <div id="pickGrid"></div>
   </div>
 </div>
+<!-- the language of the game (lms/language.js, docs/lms/languages.md) -->
+<div class="screen" id="langs" hidden></div>
 <div class="screen" id="end" hidden>
   <div class="pt-panel">
     <h1 class="pt-grad" id="endTitle">GAME OVER</h1>

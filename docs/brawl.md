@@ -174,6 +174,22 @@ ships and one for each fighter. Looks only, as there: no piece changes a rule.
 - An outfit's own glow is on the highlights; without one they have the ships' color.
 - Choices made while building, for Phex to confirm: everything is open to wear here; in the Aerie only what your commander owns.
 
+## Ivan's skirt and cape
+
+Phex, asked whether the new Ivan runs well enough on the phone for the fights: "smooth". So he fights in skirt, cape and long hair ([characters.md](characters.md#what-swings)),
+here and in the staged fight (`games/fight.html`).
+
+- Gear and colors only fit his first model. Wearing any, he comes in that one (`firstLook` in `rigged.js`). In the dressing room he changes over as
+  soon as the first piece goes on, and back when the last one comes off; the one before stays until the other is loaded.
+- `worn.fight(size)` fits the cloth to a fighter's size and the arena's floor. The guard leans far forward: a stiff cape stood off his back like a
+  board there, so it hangs loose (`HANGS` in `worn.js`, everywhere since his [own walk](characters.md#moves-made-from-words)).
+- The cloth stands still while the picture holds for a hit, and is slow in slow motion.
+- He costs about 18 MB more to load, and the cloth just under 2 ms a frame on a computer. On Phex's phone Brawl runs with him at 50 to 80 frames a second,
+  "with some rare cases" at 40 after a round. There his cloth was settled from scratch within one frame, 63 ms on a computer; now it goes on from how
+  it hung (`settle` in `swing.js`), 8 ms.
+- Choices made while building, for Phex to confirm: how loose the cape hangs; a color alone also brings back the first model.
+- Tests: `tests/test-brawl-ivan.html`.
+
 ## In the Aerie
 
 Phex: "in the end seperate mode page and put it in the game in the aerie".
@@ -197,7 +213,7 @@ Phex on the first menu, two lists under each other: "thats not how an arcade gam
   who is about that." It has the middle of the bottom row: "if its even it needs some spacing left + right to be worth 2. if its odd its anyway central".
   `rosterPlaces(n)` in `roster.js` does that for any number of fighters: five columns up to nine, six for ten (today), where the place is two wide.
 - **VS** stays for at least 1.8 s and until both fighters and all ships are loaded; then round 1.
-- They are pictures (`art/`, 11 to 37 KB each), since a model is 5 MB: 3D is loaded only for the two who fight. After a change to a character:
+- They are pictures (`art/`, 11 to 39 KB each), since a model is 5 MB: 3D is loaded only for the two who fight. After a change to a character:
   `node tools/brawl-art.mjs <id>`. A fighter in gear or a suit gets
   pictures of their own, taken on the phone when the dressing room closes and kept there (`brawl.pics`).
 - The last choice is kept (`brawl.fight`). Nobody fights themselves: taking the rival's fighter gives the rival another one.

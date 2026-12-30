@@ -94,8 +94,8 @@ test('through the lobby: a letter, the Wing\'s mail, a lost building while away'
   gx.builder(m.sys, 77, bob.token); m.g.events.push({ T: m.g.T + 0.01, type: 'structLost', id: 77, kind: 'drill', team: 0, pid: 0, x: 100, y: 100 }); lobby.step(0.1);
   const back = phone(lobby, { token: bob.token }), list = back.last('mail').list;
   const lines = list.find((x) => x.kind === 'report').lines.map((l) => l[1]);
-  assert.match(lines[0], /You are in the Wing \[SKYT\]/); assert.match(lines[1], /Pirates destroyed your .* M01 · \d{3}:\d{3}/); assert.equal(lines.length, 2, 'once');
-  assert.deepEqual([list.find((x) => x.kind === 'wing').tag, list.find((x) => x.kind === 'wing').text], ['SKYT', 'Meet at the Heart']);
+  assert.match(lines[0], /You are in the Wing \[M·SKYT\]/); assert.match(lines[1], /Pirates destroyed your .* M01 · \d{3}:\d{3}/); assert.equal(lines.length, 2, 'once');
+  assert.deepEqual([list.find((x) => x.kind === 'wing').tag, list.find((x) => x.kind === 'wing').text], ['M·SKYT', 'Meet at the Heart']);
 });
 
 test('delete my data: nothing of the person is left, in lists, mails, the Wing, or a phone\'s copy', async () => {

@@ -19,15 +19,16 @@
 import * as THREE from 'three';
 import { cardList, createFightFx, NOISE } from './fight-fx.js';
 import { createFightSound } from './fight-sound.js';
+import { t as txt } from '../../ui/text.js';
 
 export const EFFECTS = Object.freeze([
-  { id: 'powers', icon: 'burst', word: 'Powers', about: 'What each flagship can do is there to be seen' },
-  { id: 'dying', icon: 'damage', word: 'Wrecks', about: 'The flagship of a beaten fleet burns, breaks and blows up' },
-  { id: 'shields', icon: 'shield', word: 'Shields', about: 'Shots ripple on shields' },
-  { id: 'jump', icon: 'jump', word: 'Jump in', about: 'The sides drop in out of streaks of light' },
-  { id: 'traces', icon: 'ruin', word: 'Debris', about: 'Wreckage and glowing dust stay where ships were lost' },
-  { id: 'sky', icon: 'planet', word: 'Space', about: 'A planet, a bright sun or a belt of rocks, each fight another' },
-  { id: 'sound', icon: 'sound', word: 'Sound', about: 'Lasers, charge-ups, explosions and engines, louder up close' },
+  { id: 'powers', icon: 'burst', word: txt('Powers'), about: txt('What each flagship can do is there to be seen') },
+  { id: 'dying', icon: 'damage', word: txt('Wrecks'), about: txt('The flagship of a beaten fleet burns, breaks and blows up') },
+  { id: 'shields', icon: 'shield', word: txt('Shields'), about: txt('Shots ripple on shields') },
+  { id: 'jump', icon: 'jump', word: txt('Jump in'), about: txt('The sides drop in out of streaks of light') },
+  { id: 'traces', icon: 'ruin', word: txt('Debris'), about: txt('Wreckage and glowing dust stay where ships were lost') },
+  { id: 'sky', icon: 'planet', word: txt('Space'), about: txt('A planet, a bright sun or a belt of rocks, each fight another') },
+  { id: 'sound', icon: 'sound', word: txt('Sound'), about: txt('Lasers, charge-ups, explosions and engines, louder up close') },
 ].map(Object.freeze));
 
 // choices: how many at most at Max (Medium about half), how long things take, in seconds

@@ -16,11 +16,12 @@ import { FLEETS, TEAM_FLEETS } from './fleets.js';
 import { drawMothership, drawFlagship } from './looks.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow, DECO_RGB } from './deco.js';
 import { pieceModel } from './hall-art.js';
-import { drawStruct } from './struct-art.js';
+import { drawHall, hallArt } from './hall-models.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, ti } from '../../ui/icons.js';
 import { createCommanderView } from './commander-view.js';
 import { createWindow } from '../../ui/window.js';
+import { t as txt } from '../../ui/text.js';
 
 const C = BRAND.color;
 const LOOK_TABS = ['mothership', 'flagship', 'fleet', 'wing'];
@@ -33,7 +34,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     <div class="hg-top"><i class="ti" data-ic="treasure"></i><b class="hg-dust"></b></div>
     <div class="hg-keys"><button class="pt-key hg-close" data-ic="back" title="Back" aria-label="Back"></button></div></div>
   <div class="hg-side pt-panel">
-    <nav class="pt-tabs hg-tabs" role="tablist">${TABS.map((t) => `<button class="pt-tab" role="tab" data-tab="${t}" data-ic="${TAB_ICON[t]}" title="${t}"><b></b></button>`).join('')}</nav>
+    <nav class="pt-tabs hg-tabs" role="tablist">${TABS.map((t) => `<button class="pt-tab" role="tab" data-tab="${t}" data-ic="${TAB_ICON[t]}" title="${txt(t)}"><b></b></button>`).join('')}</nav>
     <div class="hg-ships" role="radiogroup" aria-label="Your ships"></div>
     <div class="hg-grid"></div>
     <p class="hg-why" aria-live="polite"></p>
@@ -48,12 +49,12 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   function tap(id) {
     const L = LOOT[id];
     if (!col.owned[id]) {
-      if (col.dust < DUST_PRICE) { say(`${DUST_PRICE} dust buys a look you pick`); armed = null; return; }
-      if (armed !== id) { armed = id; say('Tap again to buy it with dust'); fill(); return; }
+      if (col.dust < DUST_PRICE) { say(txt('{n} dust buys a look you pick', { n: DUST_PRICE })); armed = null; return; }
+      if (armed !== id) { armed = id; say(txt('Tap again to buy it with dust')); fill(); return; }
       armed = null; const r = buyLoot(col, id); say(r.ok ? '' : r.why); if (r.ok) onBuy(id); onChange(col); fill(); return;
     }
     armed = null;
-    if (L.slot === 'wing') { say('In your hall\'s editor'); return; }
+    if (L.slot === 'wing') { say(txt('In your hall\'s editor')); return; }
     wear(col, L.slot, id); say(''); onWear(L.slot, id); onChange(col); fill();
   }
   function worn(id) { const w = col.worn[LOOT[id].slot]; return Array.isArray(w) ? w.includes(id) : w === id; }
@@ -64,7 +65,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     const three = TEAM_FLEETS[ships.team()], now = ships.get();
     if (box.children.length !== three.length) box.replaceChildren(...three.map((_, i) => { const b = doc.createElement('button'); b.className = 'shipPick'; b.setAttribute('role', 'radio'); b.innerHTML = '<canvas></canvas><b></b>';
       b.addEventListener('click', () => { ships.set(TEAM_FLEETS[ships.team()][i]); fill(); }); return b; }));
-    three.forEach((id, i) => { const b = box.children[i], on = id === now; b.dataset.fleet = id; b.title = `${FLEETS[id].name} ships`; b.querySelector('b').textContent = FLEETS[id].name; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    three.forEach((id, i) => { const b = box.children[i], on = id === now; b.dataset.fleet = id; b.title = txt('{name} ships', { name: FLEETS[id].name }); b.querySelector('b').textContent = FLEETS[id].name; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   }
   function drawShips(t) {
     const box = $('.hg-ships'); if (box.hidden) return;
@@ -81,7 +82,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     for (const id of LOOT_IDS.filter((x) => LOOT[x].slot === tab)) {
       const L = LOOT[id], have = col.owned[id] ?? 0, b = doc.createElement('button');
       b.className = `hg-look r-${L.rarity}${have ? '' : ' no'}${have && worn(id) ? ' on' : ''}${armed === id ? ' armed' : ''}`; b.dataset.key = id;
-      b.title = `${L.name} (${L.rarity})${have ? '' : `: ${DUST_PRICE} dust`}`; b.setAttribute('aria-label', b.title);
+      b.title = `${L.name} (${txt(L.rarity)})${have ? '' : txt(': {n} dust', { n: DUST_PRICE })}`; b.setAttribute('aria-label', b.title);
       b.style.setProperty('--r', C[RARITY[L.rarity].col] ?? C['ink-muted']); b.style.setProperty('--c', css(L.col));
       b.innerHTML = `<canvas></canvas><span class="dotc"></span>${have > 1 ? `<span class="cnt">×${have}</span>` : ''}${have ? '' : `<span class="cnt">${ti('treasure')}${DUST_PRICE}</span>`}`;
       b.addEventListener('click', () => tap(id)); grid.append(b);
@@ -96,11 +97,13 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     if (L.slot === 'mothership') { drawMothership(g, x, y, 14, t, tc, { fleet: ships?.get() }); drawMsDeco(g, x, y, 14, t, { [L.part]: L.col }); }
     else if (L.slot === 'flagship') { drawFlagship(g, x, y + 6, 6, tc, -Math.PI / 2, 'guard', t, { fleet: ships?.get() }); drawCrown(g, x, y + 6, 6, -Math.PI / 2, t, L.col); }
     else if (L.slot === 'fleet') { for (let i = 0; i < 3; i++) { const sx = x - 18 + i * 18, sy = y + (i % 2) * 8; if (L.part === 'glow') drawGlow(g, sx, sy, 6, 0, L.col); else drawTrail(g, sx, sy, 6, 0, t, L.col, i); g.fillStyle = tc; g.beginPath(); g.arc(sx, sy, 2.6, 0, Math.PI * 2); g.fill(); } }
-    else { const m = pieceModel(L.part === 'heart' ? 'heart' : 'dust', L.id.replace(/^(heart|dust)-/, ''), { a: L.col, b: 'ink' }); drawStruct(g, m, w, h, t, { yaw: 0.6, pitch: 0.4, zoom: 1.2, dot: 0.8 }); }
+    else { const m = pieceModel(L.part === 'heart' ? 'heart' : 'dust', L.id.replace(/^(heart|dust)-/, ''), { a: L.col, b: 'ink' }); drawHall(g, m, w, h, t, { yaw: 0.6, pitch: 0.4, zoom: 1.2, dot: 0.8 }); }
   }
   // what you wear, large
+  let seen = hallArt.version;
   function tick(t) {
     if (!open || tab === 'commander') return;
+    if (seen !== hallArt.version) { seen = hallArt.version; fill(); }   // a heart's model has arrived: its tile again
     const art = $('.hg-art'), r = art.getBoundingClientRect(), W = Math.round(r.width), Hh = Math.round(r.height); if (!W || !Hh) return;
     if (art.width !== W * 2) { art.width = W * 2; art.height = Hh * 2; }
     const g = art.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, Hh);

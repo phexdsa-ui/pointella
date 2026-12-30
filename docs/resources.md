@@ -14,7 +14,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | --- | --- | --- |
 | Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; the commander's characters and gear, one at a time, when looked at |
 | Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
-| Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 93, 79 and 58 MB |
+| Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 110, 79 and 58 MB |
 | The eight tools ([game-apps.md](game-apps.md#the-tools)) | their page and scripts, small pictures, the voices they play | what they show, most of it one character or ship at a time |
 | Dice, Tower | everything (1.4 MB) | nothing |
 
@@ -32,7 +32,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
   in `android/tools/res-bundles.mjs` out of the app's web folder and writes
   `res-list.json` into the APK: for each path its SHA-256, size and bundle.
 - **The store.** The workflow puts each file into the GitHub release `res`,
-  named by its hash (`android/tools/upload-res.sh`), before the APK goes out,
+  named by its hash (`android/tools/upload-res.sh`; `res` is full since 2026-12-29, new files go into `res-2`, below), before the APK goes out,
   and stops if one is missing. The same content has the same name in every
   build, so nothing is uploaded or downloaded twice.
 - **The app.** `WebAssets.open` looks in the APK, then in the list
@@ -110,9 +110,13 @@ workflow prints the site's size and warns from 900 MB. *Choices made while build
   fits a pattern in `res-bundles.mjs` it is downloaded once; otherwise add one.
   `tests/check-lists.mjs` fails when a Last Man Standing model or track stays
   in the APK.
-- Never delete files from the release `res` by hand: an app that was not
-  updated yet still asks for its own. GitHub allows 1000 files in a release;
-  the upload warns from 900.
+- Never delete files from the release `res` or the ones after it by hand: an app that was not
+  updated yet still asks for its own.
+- GitHub allows 1000 files in a release, and `res` reached that on 2026-12-29. From 980 the upload goes on in `res-2`, then `res-3` and
+  `res-4`, each made when it is needed; the app asks them in the same order and goes on only when one says "not there"
+  (`TAGS` in `ResFiles.java`, `tags` in `upload-res.sh`: `tests/tools-test.mjs` checks that they match). An app from before this change
+  knows only `res`; new pages do not reach it, because they fit only their own Android part ("Pages and scripts"). An older
+  Pointella Assets cannot get a file from `res-2` either: the game then downloads it itself.
 
 ## Pages and scripts
 

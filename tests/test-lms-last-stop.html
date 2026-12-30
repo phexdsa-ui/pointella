@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the app stopped test</title>
+<!--
+  The app froze or crashed the last time (docs/app-updates.md, "When an app stops"), in the real game with a fake window.Android:
+    - a panel offers the record; Share hands it to the share sheet, Not now puts it away; both once for each stop
+    - no record, an app from before it, a browser: no panel
+    - View tells the app each step of its start, and the map after it
+    - the full screen key is not there in the app
+  What only a phone has: Android's record itself, the page's process ending.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 780px; height: 380px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
+import { fightsOf } from '../games/lms/fights.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+let frame, win, doc, L, calls;
+const $ = (s) => doc.querySelector(s), shown = (el) => !!el && el.getClientRects().length > 0;
+async function open(app) {
+  frame?.remove(); frame = document.createElement('iframe'); calls = { share: [], doing: [], seen: 0 };
+  const src = `../games/lms.html?test&team=2`; frame.src = '../version.js'; const there = new Promise((r) => frame.addEventListener('load', r, { once: true })); document.body.append(frame); await there;   // any page of ours: about:blank can't take the address
+  // the bridge is there before the page's scripts, as in the app
+  const html = await (await fetch(src)).text(), base = new URL('../games/', location.href).href; window.__app = app;
+  frame.contentDocument.open(); frame.contentDocument.write(html.replace(/<head>|<meta charset[^>]*>/i, (m) => `${m}<base href="${base}"><script>history.replaceState(null, '', '${new URL(src, location.href).href}'); if (parent.__app) window.Android = parent.__app;<\/script>`)); frame.contentDocument.close();
+  await until(() => frame.contentWindow?.__lms?.g?.T > 0.2, 30000); win = frame.contentWindow; doc = frame.contentDocument; L = win.__lms; safeCapture(win); await wait(300);
+}
+const fake = (report) => ({ lastStop: () => (calls.seen ? '' : report), lastStopSeen() { calls.seen++; }, share: (...a) => calls.share.push(a), doing: (s) => calls.doing.push(s) });
+try {
+  section('the panel');
+  await open(fake('The app froze (6, 0)\n"main" glLinkProgram'));
+  await until(() => $('#lastStop'), 5000); const box = $('#lastStop')?.getBoundingClientRect();
+  check('after a freeze a panel offers the record', shown($('#lastStop')), $('#lastStop')?.textContent);
+  check('it is on the screen, with keys for a finger', box && box.left >= 0 && box.top >= 0 && box.right <= win.innerWidth && box.bottom <= win.innerHeight && [...doc.querySelectorAll('#lastStop button')].every((b) => b.getBoundingClientRect().height >= 40));
+  await tap($('#lastStop .primary'), { win });
+  check('Share hands it to the share sheet', calls.share.length === 1 && calls.share[0][1].includes('glLinkProgram'));
+  check('then it is gone and seen', !$('#lastStop') && calls.seen === 1);
+  check('no full screen key in the app', !shown($('#cam-full')));
+
+  section('View tells what it is at');
+  const g = L.game, me = g.P(L.ME), foe = g.players.find((p) => p.team !== me.team), x = me.x + (foe.x - me.x) * 0.45, y = me.y + (foe.y - me.y) * 0.45; L.bots.step = () => {};
+  const put = (f, x, y) => Object.assign(f, { state: 'move', order: { kind: 'point', x: x + 1200, y }, path: null, x, y, hx: 1, hy: 0, ships: g.capOf(f.type), battle: null, mon: null, retreat: 0, dmg: 0 });
+  put(me.fleets[0], x - 30, y); put(foe.fleets[0], x + 30, y); for (let i = 0; i < 4; i++) g.step(0.05);
+  const f = fightsOf(g).find((q) => q.units.includes(me.fleets[0])); const before = []; { const own = win.Android.doing; win.Android.doing = (s) => { if (/frame 1/.test(s)) before.push(win.getComputedStyle($('#fight .fp-3d')).visibility === 'hidden'); own(s); }; }
+  calls.doing.length = 0; L.fightPage.open(f.key); await wait(500); await tap($('#bfring [data-id="view"]'), { win });
+  await until(() => calls.doing.some((s) => /running/.test(s)), 20000); const steps = calls.doing.map((s) => s.replace(/^View \w+: /, '').replace(/,.*/, ''));
+  check('loading, the sky, three frames, running', steps.join() === 'loading,setting up the sky and the ships,frame 1,frame 2,frame 3,running', steps.join());
+  const hid = (q) => win.getComputedStyle($(q)).visibility === 'hidden';
+  check('the fight comes on the screen only once it was drawn', before.length === 1 && before[0] === true && !hid('#fight .fp-3d'), before.join());
+  check('the map under it is put away', hid('#map') && hid('#mapgl'));
+  await tap($('#fight .fp-close'), { win }); check('and there again after it', !hid('#map') && !hid('#mapgl')); check('back on the map', calls.doing.at(-1) === 'the map', calls.doing.at(-1));
+
+  section('nothing to tell');
+  await open(fake('The app crashed')); await until(() => $('#lastStop'), 5000); await tap($('#lastStop .no'), { win });
+  check('Not now: gone, nothing shared', !$('#lastStop') && calls.seen === 1 && !calls.share.length);
+  await open(fake('')); check('no record, no panel', !$('#lastStop'));
+  await open({ share() {} }); check('an app from before it: no panel, no error', !$('#lastStop'));
+  await open(null); check('a browser: no panel, and it has its full screen key', !$('#lastStop') && (shown($('#cam-full')) || !win.document.documentElement.requestFullscreen));
+} catch (e) { check('the page ran through', false, e.stack); }
+frame?.remove(); delete window.__app; t.done();
+</script>

@@ -59,8 +59,16 @@ the trophy ring, which tells its own story.
   can change them. (**choice**, the rules:)
   - **Name**: 3 to 24 characters, letters, digits, spaces, `-` and `'`;
     one space between words; unique in the galaxy (case ignored).
-  - **Tag**: 2 to 4 characters, capital letters and digits only, shown in
-    brackets: `[EMBR]`. Unique in the galaxy. It stands before members' names
+  - **Tag**: 3 to 4 characters (**Phex**: "i would suggest 3-4"), capital
+    letters and digits only, shown in brackets with the faction's letter in
+    front: `[M·EMBR]` (**Phex**: "wings need their faction embedded when
+    named short to stay unique"; M, R, A, L as in a system's number,
+    **choice**). So it is unique in its faction, not in the galaxy; names
+    are one of a kind in the galaxy. `longTag(team, tag)` in
+    `games/lms/wings.js` writes it; messages and `net.tags` carry the bare
+    tag. A Wing from before with two letters keeps them until its next new
+    name. `TAG` (The Aerie Guard) and `FLDG` (Fledglings) are kept for the
+    game's own Wings. It stands before members' names
     in chat, the 👤 card and over their motherships, and on the hall's
     teleporter arch in the Aerie.
   - **Filter**: a word list of slurs and insults (with look-alike letters
@@ -87,6 +95,18 @@ the trophy ring, which tells its own story.
   beaten +2, core guard +25, vault beaten +100, Rift Breach win +20,
   system found +1, structure built +1. Points make the Wing level (lv 2 at
   50, then ×1.8 a level, lv 10 at about 5,500).
+
+
+### The game's own two Wings
+
+Phex (2026-12-30) wants two by default, one of each in every faction. They stand last in the list of Wings, say in a line what they are, and
+nobody asks to join, reports or pins them. They are not kept as Wings: the server works both out when it is asked (`own` in `server/lms/wings.js`).
+
+- **The Aerie Guard** `[M·TAG]`: the faction's army, flown by the game ([guard.md](guard.md)). Its number is its patrols.
+- **Fledglings** `[M·FLDG]` (Phex: "I like the Newcomers home", "FLDG is fine"): everyone in the faction without a Wing, by itself
+  (**choice**); joining or founding one takes them out, leaving it brings them back. They have the tag, a Wing chat with all other
+  Fledglings of their faction, each other's flags in the Overview's Wing tab and each other's fights in War (**choice**). No bank, hall,
+  level, mail or roles; for those the server still says "You are in no Wing".
 
 ## The hall: an artificial system
 
@@ -277,6 +297,20 @@ it came from (`p.found[kind]`); they are carried on a jump.
    - works fill the frame's slots in order (dragging them to a slot is not
      built), a tap on a placed one takes it away.
    Tests: `tests/test-lms-hall.html`.
+   **The pieces in 3D** (**built**, 2026-12-29; Phex: "serious high quality
+   models and textures"): the nine hearts, ten works and four trophies are
+   solid models, built by code in Blender (`tools/blender/hall.py`), made
+   light by `tools/model-kit/hall.mjs` into `src/builds/hall/` (100 KB to
+   1.4 MB each, two pictures for all) and drawn by
+   `games/lms/hall-models.js` in the hall, the editor, its keys, the
+   Hangar's hearts and How to play. They wear the Wing's colours A and B
+   and its metal, their parts turn. Only the pieces a hall has are fetched;
+   until one is here, and without WebGL2 or with `?ships=0`, it is its dots.
+   Choices while building, for Phex to confirm: orbits, member lights,
+   team plate, dust and nebula stay dots; a solid hall is seen from above
+   (its dots could be read either way); pieces stand 1.1 to 1.45 times as
+   large as their dots; hearts, swarm, arch and ring world have a halo in
+   colour A; the eye's, maw's and tentacles' skin keeps its own colour.
 3. **Halls in the galaxy**: 3a **built**, 3b next.
    - **3a** (built): `LAYOUT` 6 in `galaxy.js` adds `HALLS` (15 places
      and an own-hall system a team, 508 systems, ids 0 to 443 kept):

@@ -95,7 +95,7 @@ Checked by `tests/test-lms-fleets.html` and `server/test/lms.test.js`.
 Flagships:
 
 - About 30 px long at normal zoom, twice what the fleet's place gave the dot
-  hull, and further behind their Darts and Lances to keep clear of them.
+  hull, in the middle of its ships ([rules.md](rules.md), "Where it flies"); far out it covers some of their dots.
 - The bow follows the fleet's heading smoothly. A glow in the team colour lies
   under it; a little brighter than the big ships, to be read when small.
 - Its modifier's dots (ring, beam, hex plates, waves, shards) play over it once
@@ -126,6 +126,27 @@ while building:
 - The station, the largest, gets a mothership's mesh and 1024 px (1.2 MB); the
   others about 15,000 triangles close up and 512 px (0.35 to 0.7 MB each, all
   about 8 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
+
+## Buildings and ships built by code
+
+`LIT_BUILDS` in `ship-art.js`: the ten buildings from `tools/blender/builds.py` have a relief and lights of their own, like the Aerie; their teal lines take the team's colour in the shader, violet and amber stay.
+The Dice, Regal, Terran (but the heavy cruiser) and Gravity (but frigate, destroyer, cruiser) ships' meshes come from their light copies (`map` in `src/ships/ships.js`); `game.mjs` finds their engines by what burns orange, teal or ice blue and looks astern.
+
+## The Aerie
+
+Its station ([mercs.md](mercs.md)) is one model too, built in Blender ([blender.md](../blender.md)); 13,000 triangles and 1024 px,
+0.9 MB. It is no building of a team, so it stands in `PLACES` (`ship-art.js`), with a relief and lights of its own like
+a beast. Choices made while building: it stands still, its pier to the lower right, where the map writes MERC DOCK; the team
+shows in the glow behind it and its ring of dots; 3D from 9 px of radius up. Until its model is there it is the dot station.
+
+## Rift Breach
+
+The rift anchor and the headquarters ([rift-breach.md](rift-breach.md)) are models from Blender too (`RIFT_PLACES` in
+`ship-art.js`), 1,000 to 3,900 triangles. They are fetched the first time one is to be drawn (0.5 MB for all four anchors, which share one
+picture, 0.6 MB for the headquarters); until then, and with `?ships=0`, they are the dot models of `rift-art.js`. An anchor shows its level:
+shield masts and a dome of dots (1), a gun (2), the mending ring and a crane (3). The headquarters' shield stays dots over the model
+(`dome` in `rift-view.js`): whole, or in pieces with rose dots when it is breached. Choices made while building: they stand still, the
+team shows in the light round them and in their ring, and an anchor that is cut off shows it by its broken ring.
 
 ## Monsters and whales
 

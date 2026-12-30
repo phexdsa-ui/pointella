@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing rally test</title>
+<!--
+  A rally (docs/lms/flags.md; Phex: "players joining a rally flag will form fleets moving in formation. a player with a rally badge can issue
+  an attack. all will see it. fleets will start moving in 5s or when all have clicked"). The rules: server/test/rally.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, fire, keepStorage } from './test-touch.js';
+import { flagBox } from '../games/lms/marks-view.js';
+const back = keepStorage(), t = createChecks(document.getElementById('out')), { check, section } = t;
+localStorage.removeItem('lms.together'); localStorage.setItem('lms.tester', '1234');
+const f = document.createElement('iframe'); f.src = '../games/lms.html?test'; document.body.append(f);
+let L, D, $;
+const disc = (box, id) => D.querySelector(`#${box} [data-id="${id}"]`), hint = () => $('hintText').textContent, at = (o) => L.view.toScreen(o.x, o.y);
+const touch = async (x, y) => { fire(f.contentWindow, $('map'), 'pointerdown', x, y); fire(f.contentWindow, $('map'), 'pointerup', x, y); await wait(90); };
+const audit = (what) => { const a = L.hudAudit(D); check(`${what}: nothing on anything`, !a.overlap.length && !a.off.length, a.overlap.concat(a.off).join('; ')); };
+const SIZES = [[412, 780], [360, 640], [780, 360], [640, 360], [752, 302]];
+const sizes = async (what) => { for (const [w, h] of SIZES) { f.style.width = `${w}px`; f.style.height = `${h}px`; await wait(260); await until(() => { const a = L.hudAudit(D); return !a.overlap.length && !a.off.length; }, 900); audit(`${what}, ${w} x ${h}`); } f.style.width = '412px'; f.style.height = '780px'; await wait(200); };
+try {
+  await until(() => f.contentWindow?.__lms?.g, 15000); L = f.contentWindow.__lms; D = f.contentDocument; $ = (id) => D.getElementById(id);
+  f.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  const g = L.g, me = g.P(0), team = g.players.filter((p) => p.team === me.team), foe = g.players.find((p) => p.team !== me.team), mate = team[1];
+  for (const p of g.players) p.bot = false;   // nobody moves by themselves
+  g.rocks.length = 0; g.monsters.length = 0; g.bonuses.length = 0;
+  const put = (p, x, y) => { p.x = x; p.y = y; for (const q of p.fleets) { q.x = x; q.y = y; } };
+  put(me, 0, 700); if (mate) put(mate, 500, 700); g.players.filter((p) => p.team !== me.team).forEach((p, i) => put(p, i * 900, -2600));
+  const look = (x, y, z) => { L.view.cam.x = x; L.view.cam.y = y; L.view.cam.z = z; return wait(80); };
+  await wait(100); check('a tester has the leader\'s badge', me.leader === true);
+
+  section('sending fleets to its flag joins it');
+  { const st = (i) => D.querySelectorAll('#side .fl .st')[i].dataset.k, r = g.plant(0, 'rally', 0, 100), m0 = g.marks[0], pickTwo = () => { L.view.selected.clear(); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[1].id); };
+    await look(0, 300, 0.3); await wait(60); check('nobody yet: the flag says 0 and 0', L.flags.list()[0].counts.map((q) => q[1]).join() === '0,0', JSON.stringify(L.flags.list()[0].counts));
+    pickTwo(); const s = at({ x: m0.x + 130, y: m0.y }); await touch(s.x, s.y); check('beside the flag the ring says Join the rally', /Join the rally/.test(disc('aring', 'main')?.textContent ?? ''));
+    await wait(400); await touch(s.x, s.y); check('…and a double tap joins, with the two picked', me.fleets.filter((q) => q.rally === m0.id).length === 2 && /2 fleets flying to the rally/.test(hint()), hint());
+    await wait(150); check('on their way their discs say so', st(0) === 'rallying' && st(2) !== 'rallying', st(0)); for (let i = 0; i < 600; i++) g.step(0.05); await wait(150);
+    check('in their place: at the rally, not idle', st(0) === 'rally' && st(1) === 'rally', st(0)); check('the flag counts one player, two fleets', L.flags.list()[0].counts.map((q) => q[1]).join() === '1,2', JSON.stringify(L.flags.list()[0].counts));
+    await tap($('ovTab')); await wait(300); const said = () => [...$('overview').querySelectorAll('.r')].map((r) => r.title).join('; '), fleetsTab = said(); await tap($('overview').querySelector('[data-tab=flags]')); await wait(80); check('the Overview says so too', /Fleet 1: at the rally/.test(fleetsTab) && !/idle/i.test(fleetsTab) && /Rally, 1 player, 2 fleets/.test(said()) && !/idle/i.test(said()), said()); await tap($('ovTab'));
+    g.quitRally(0); L.view.selected.clear(); await wait(80); const c = at(m0); await touch(c.x, c.y); await wait(80); const open = !!disc('flring', 'join'); await wait(300); await touch(c.x, c.y);
+    check('a double tap on the flag itself: all of them join', open && me.fleets.every((q) => q.rally === m0.id) && $('flring').hidden, `${open} ${me.fleets.filter((q) => q.rally === m0.id).length}`);
+    g.unplant(0, m0.id); for (const q of me.fleets) { Object.assign(q, { x: me.x, y: me.y }); } g.send(0, me.fleets.map((q) => q.id), { kind: 'home' }); for (let i = 0; i < 200; i++) g.step(0.05); L.view.selected.clear(); }
+
+  section('many fleets, from afar');
+  { const team = g.players.filter((q) => q.team === me.team), r = g.plant(0, 'rally', 0, 100), m0 = g.marks[0], was = L.bots?.step; let made = 0;
+    for (const q of team) g.join(q.id, m0.id); for (let i = 0; i < 900; i++) g.step(0.05); const n = m0.in.reduce((k, i) => k + g.P(i.pid).fleets.filter((q) => q.rally === m0.id).length, 0);
+    await look(0, 300, 0.35); check('near: each fleet has its ring', !L.rally.rings.large && L.rally.rings.one === n, `${L.rally.rings.one} of ${n}`);
+    await look(0, 300, 0.12); const R = L.rally.rings; if (n > 10) check('far: only yours, and one large ring round all', R.one === 5 && R.large?.r > 30, `${R.one}, ${R.large?.r}`); else check('ten fleets or fewer keep their rings', R.one === n && !R.large, `${R.one} of ${n}`);
+    for (let i = 0; i < 12; i++) { const c = { ...me.fleets[0], id: `x${i}`, owner: mate?.id ?? 0, x: 100 * i, y: 300, state: 'hold', rally: m0.id }; g.P(mate?.id ?? 0).fleets.push(c); made++; } await wait(80);
+    { const Q = L.rally.rings, mine = me.fleets.filter((q) => q.rally === m0.id && q.owner === 0).length; check('with twelve more: only yours keep theirs, one large ring round all', Q.one === mine && Q.large?.r > 30, `${Q.one}/${mine}, ${Q.large?.r}`); }
+    g.P(mate?.id ?? 0).fleets.splice(-made); for (const q of team) g.quitRally(q.id); g.unplant(0, m0.id); for (const q of me.fleets) Object.assign(q, { x: me.x, y: me.y }); g.send(0, me.fleets.map((q) => q.id), { kind: 'home' }); for (let i = 0; i < 200; i++) g.step(0.05); L.view.selected.clear(); }
+
+  section('join');
+  await look(0, 300, 0.3); await tap($('sk-flag')); await wait(80); await tap(disc('flring', 'rally')); await wait(80);
+  { const s = at({ x: 0, y: 250 }); await touch(s.x, s.y); } await tap(disc('flring', 'go')); await wait(80);
+  const m = g.marks[0]; check('Flag, Rally, Plant it: it stands', m?.kind === 'rally' && /Tap it to join/.test(hint()), hint());
+  { const s = at(m), b = flagBox(s.x, s.y, { on: 0 }); await touch((b.left + b.right) / 2, b.top + 24); }
+  check('a tap on it: Join', !!disc('flring', 'join') && !disc('flring', 'fly')); await tap(disc('flring', 'join')); await wait(120);
+  check('your fleets fly there', me.fleets.every((q) => q.rally === m.id) && /5 fleets fly/.test(hint()), hint());
+  if (mate) g.join(mate.id, m.id); await wait(120);
+  const n = mate ? 2 : 1; check('the bar says who gathers, and its time races down', /^Rally 9:5\d \.\d\d$/.test($('rbar').querySelector('b').textContent.replace(/\s+/g, ' ')) && $('rbar').querySelector('small').textContent === `${n} player${n > 1 ? 's' : ''}, ${n * 5} fleets`, $('rbar').textContent);
+  await sizes('the bar');
+  await tap($('rbar').querySelector('.rb-head')); await wait(80);
+  const rows = [...D.querySelectorAll('#rbar .rb-who div')]; check('a tap on it: who is in, the leader named, who is still on the way', rows.length === n && /You, rally leader/.test(rows[0].textContent) && /s away/.test(rows[0].textContent), rows.map((r) => r.textContent).join('; '));
+  await tap($('rbar').querySelector('.rb-head')); check('and shut again', $('rbar').querySelector('.rb-who').hidden);
+
+  section('the order');
+  me.leader = false; L.view.selected.clear(); const aimFoe = async () => { await look(foe.x, foe.y, 0.3); const s = at(foe); await touch(s.x, s.y); };
+  check('no badge: no Rally attack', !L.rally.aims({ kind: 'ms', id: foe.id })); await wait(80);
+  check('(the page gives a tester\'s back)', me.leader); await aimFoe();
+  check('the leader taps an enemy: Rally attack on top, and Only me', /Rally attack/.test(disc('aring', 'rally')?.textContent ?? '') && disc('aring', 'main').disabled);
+  await tap(disc('aring', 'rally')); await wait(80);
+  check('the count is there, with Stop for who ordered it', m.attack?.by === 0 && /^[45]$/.test($('rbar').querySelector('.big').textContent) && /Stop/.test($('rbar').textContent) && $('rbar').querySelectorAll('.pips i.on').length === 1, $('rbar').textContent);
+  await tap($('rbar').querySelector('.pt-key')); await wait(120); check('Stop: it is off, the rally stands on', !m.attack && /stands on/.test(hint()), hint());
+  if (mate) { g.leader(mate.id, true); g.rallyAttack(mate.id, { kind: 'ms', id: foe.id }); await wait(100);
+    check('someone else orders it: Go for you', /Go/.test($('rbar').querySelector('.pt-key').textContent)); await sizes('the count'); if (!m.attack) g.rallyAttack(mate.id, { kind: 'ms', id: foe.id });
+    if (g.marks.length) { await wait(80); await tap($('rbar').querySelector('.pt-key')); }
+  } else g.rallyAttack(0, { kind: 'ms', id: foe.id });
+  await until(() => g.forms.length, 7000);
+  check('off they go, all in one formation', g.forms[0]?.rally === m.id && g.forms[0].at.length === n * 5 && !g.marks.length);
+
+  section('the flight');
+  await wait(150); check('the bar has the time and Break away', /\d:\d\d/.test($('rbar').querySelector('b').textContent) && $('rbar').querySelector('.ic').offsetWidth && !$('rbar').querySelector('.pips').offsetWidth && /Break away/.test($('rbar').textContent), $('rbar').textContent); await sizes('the flight');
+  await tap($('rbar').querySelector('.pt-key')); await wait(150);
+  check('Break away: yours at full speed, the bar is gone', me.fleets.every((q) => q.form == null) && $('rbar').hidden && /broke away/.test(hint()), hint());
+  if (mate) check('…the others fly on', mate.fleets.every((q) => q.form != null));
+} catch (e) { check(`the page ran through (${e.message})`, false); }
+f.remove(); back(); t.done();
+</script>

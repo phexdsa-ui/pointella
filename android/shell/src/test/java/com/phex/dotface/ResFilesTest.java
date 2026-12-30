@@ -11,11 +11,13 @@ import static org.junit.Assert.fail;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -59,7 +61,7 @@ public class ResFilesTest {
     }
 
     /** Pointella Assets, made up: here = is it on the phone. */
-    private final class Assets implements ResFiles.Shared {
+    private class Assets implements ResFiles.Shared {
         volatile boolean here = true, room = true;
         final File at = new File(dir.getParentFile(), "assets");
         final List<String> gave = Collections.synchronizedList(new ArrayList<>()), took = new ArrayList<>(), kept = new ArrayList<>();
@@ -256,6 +258,29 @@ public class ResFilesTest {
         assertNull(r.find("web/d"));
         assertNull(r.find("a"));
         assertNull(r.find(null));
+    }
+
+    @Test public void looksInTheNextReleaseToo() throws Exception {
+        List<String> at = new ArrayList<>();
+        ResFiles.Source second = (tag) -> { at.add(tag); if (!tag.equals("res-2")) throw new FileNotFoundException("HTTP 404"); return new ByteArrayInputStream(b("x")); };
+        assertEquals('x', ResFiles.among(ResFiles.TAGS, second).read());
+        assertEquals(Arrays.asList("res", "res-2"), at);
+        at.clear();
+        try { ResFiles.among(ResFiles.TAGS, (tag) -> { at.add(tag); throw new FileNotFoundException("HTTP 404"); }); fail(); } catch (FileNotFoundException e) { /* in none */ }
+        assertEquals(Arrays.asList(ResFiles.TAGS), at);
+        at.clear();
+        try { ResFiles.among(ResFiles.TAGS, (tag) -> { at.add(tag); throw new IOException("no network"); }); fail(); } catch (IOException e) { assertEquals("no network", e.getMessage()); }
+        assertEquals("no network: the others are not asked", 1, at.size());
+    }
+
+    /** An older Pointella Assets knows only the first release: the app then gets the file itself. */
+    @Test public void anOldSharedStoreCannotGetIt() throws Exception {
+        shared = new Assets() {
+            @Override public FileInputStream open(String sha, long size) throws IOException { throw new IOException("HTTP 404"); }
+        };
+        ResFiles r = build("hall.bin", "a new piece", "songs");
+        assertArrayEquals(b("a new piece"), all(r.open(r.find("web/hall.bin"))));
+        assertEquals(1, asked.size());
     }
 
     @Test public void words() {

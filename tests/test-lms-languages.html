@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing languages test</title>
+<!--
+  The game in its languages (docs/lms/languages.md; Phex: "we need languages. Korean, Polish, French, German, Russian and
+  Vietnamese as first"):
+    1. which language a player gets: the test's own English, one asked for with ?lang, the choice kept on this device
+    2. the key on the start screen and the card in Settings: seven languages, the one in use lit, a pick is kept and loads again
+    3. every language: the start screen, a battle, Settings and the galaxy speak it, with its own letters, and every word fits
+  Texts a language misses: tests/check-lists.mjs. The table itself: tests/test-text.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { textFit } from './text-fit.js';
+const LANG_FILES = '../games/lms/lang/';   // a change to a language runs this page (tests/affected.mjs)
+
+const c = createChecks(document.getElementById('out')), { check, section } = c, restore = keepStorage();
+localStorage.removeItem('lms.language'); localStorage.setItem('lms.news', JSON.stringify({ alpha: 'pre-alpha-1', news: 'mail' }));
+const IDS = { de: 'Deutsch', fr: 'Français', pl: 'Polski', ru: 'Русский', ko: '한국어', vi: 'Tiếng Việt' };
+let fr, w, d;
+const $ = (id) => d.getElementById(id), shown = (e) => !!e && e.getClientRects().length > 0;
+async function open(query, [W, H] = [412, 860]) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.style.cssText = `width:${W}px;height:${H}px`; fr.src = `../games/lms.html?test&gl=0${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms, 15000); w = fr.contentWindow; d = fr.contentDocument; safeCapture(w); await wait(300);
+}
+const fits = async (name) => { await wait(350); let bad = textFit(d); if (bad.length) { await wait(900); bad = textFit(d); } check(`${name}: every word fits`, !bad.length, bad.join(' | ')); };
+const table = async (id) => { const src = await (await fetch(`${LANG_FILES}${id}.js`)).text(), box = {}; new Function('globalThis', 'window', 'self', src)(box, box, box); return box.POINTELLA_WORDS.words; };
+
+try {
+  section('which language');
+  await open('&setup');
+  check('a test page is in English, whatever the phone speaks', w.POINTELLA_LANGUAGE.id === 'en' && d.documentElement.lang === 'en' && ['Start', 'Quick match', 'Play'].includes($('go').textContent.trim()), $('go').textContent);
+
+  section('choosing one');
+  const key = $('langKey'), box = $('langs');
+  check('the key on the start screen shows the one in use', shown(key) && key.textContent.trim() === 'EN', key.textContent);
+  const k = key.getBoundingClientRect(); check('... and is big enough to tap', k.width >= 36 && k.height >= 36, `${k.width}x${k.height}`);
+  await tap(key, { win: w }); await until(() => shown(box));
+  const names = [...box.querySelectorAll('[data-lang]')];
+  check('a tap opens the seven languages, each by its own name', names.map((b) => b.textContent).join() === ['English', ...Object.values(IDS)].join(), names.map((b) => b.textContent).join());
+  check('... the one in use is lit', names.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.lang).join() === 'en');
+  const r = box.firstElementChild.getBoundingClientRect(); check('... and the card is on the screen', r.left >= 0 && r.top >= 0 && r.right <= 412 && r.bottom <= 860);
+  await tap(names[0], { win: w }); check('the one in use only closes the card', !shown(box));
+  await tap(key, { win: w }); await until(() => shown(box));
+  const first = w; await tap(box.querySelector('[data-lang="de"]'), { win: w });
+  check('another one is kept on this device', localStorage.getItem('lms.language') === 'de');
+  check('... and the page loads again', await until(() => fr.contentWindow.__lms && fr.contentWindow.__lms !== first.__lms || fr.contentDocument.readyState === 'loading', 15000));
+
+  for (const [id, name] of Object.entries(IDS)) {
+    section(name);
+    const words = await table(id);
+    await open(`&setup&lang=${id}`);
+    check('the page says which language it is in', d.documentElement.lang === id && $('langKey').textContent.trim() === id.toUpperCase());
+    const play = $('go').textContent.trim(); check('the start key is in the language', Object.values(words).includes(play) && (play === words.Start || play === words['Quick match'] || play === words.Play), play);
+    const texts = new Set(Object.keys(words).filter((x) => typeof words[x] === 'string' && words[x] !== x && /[a-z]{3}/i.test(x)));
+    const left = () => { const out = []; for (const e of d.querySelectorAll('button, h1, h2, small, .lms-lbl, [role="tab"]')) if (shown(e) && !e.children.length && !e.closest('[lang]:not(html)') && texts.has(e.textContent.trim())) out.push(e.textContent.trim()); return [...new Set(out)]; };
+    check('nothing on the start screen is left in English', !left().length, left().join(' | '));
+    if (['pl', 'vi', 'ru', 'ko'].includes(id)) {
+      const abc = { pl: 'łąż', vi: 'ữệ', ru: 'Жд', ko: '한국' }[id]; await d.fonts.load('20px Fredoka', abc); await d.fonts.load('20px Bungee', abc);
+      const own = [...d.fonts].filter((f) => f.status === 'loaded' && /Fredoka|Bungee/.test(f.family) && f.unicodeRange !== 'U+0-10FFFF');
+      check('its letters come from its own rounded font, under the names of the two fonts', own.length > 0, [...d.fonts].map((f) => `${f.family} ${f.status} ${f.unicodeRange.slice(0, 20)}`).join('; '));
+    }
+    await fits('start screen, phone upright'); fr.style.cssText = 'width:844px;height:390px'; await fits('start screen, on its side');
+    await open(`&lang=${id}`, [844, 390]); await fits('a battle, on its side'); check('nothing in the battle is left in English', !left().length, left().join(' | '));
+    fr.style.cssText = 'width:360px;height:640px'; await fits('a battle, on a small phone');
+    $('cam-me').click(); await until(() => shown($('meWin'))); d.querySelector('[data-me="settings"][role="tab"]').click(); await until(() => shown($('meLang')));
+    check('Settings names the language', $('meLang').textContent.includes(name), $('meLang').textContent); await fits('Settings');
+    // the first thing a new player reads: the crew's card at the start (docs/lms/repair-start.md)
+    await open(`&chill&repair&seed=5&lang=${id}`, [360, 640]);
+    const said = await until(() => shown($('repairCard')) && d.querySelector('#repairCard span').textContent, 15000);
+    check('the crew at the start speaks it', said === words["She's still here. Barely."] && d.querySelector('#repairCard em').textContent === words['Tap the core to wake it'], d.querySelector('#repairCard')?.textContent); await fits('the start');
+  }
+} catch (e) { check('no error on the way', false, e.stack ?? e); }
+fr?.remove(); restore();
+c.done();
+</script>

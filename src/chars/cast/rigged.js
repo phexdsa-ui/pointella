@@ -18,6 +18,10 @@
 //           talking frame (games/talk.html) until they are measured on it
 //   undead  grey, cold skin (the resource checks expect warm skin at the nose otherwise)
 //   guest   not one of the fighters in Brawl and on the fight page (Brawl's roster is ten and Random)
+//   twist   soft sleeves or gloves: the turn of the hand runs up the forearm (src/chars/twist.js). Not for hard arm guards,
+//           which would wind like cloth
+//   bars    (a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
+//   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); so do the fights (`firstLook`, "smooth"); the game and the scenes keep the other
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
 //           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
@@ -26,6 +30,7 @@ import raider from './models/raider/face.js';
 import punkMan from './models/punk-man/face.js';
 import punkWoman from './models/punk-woman/face.js';
 import femmeFatale from './models/femme-fatale/face.js';
+import femmeFataleCoat from './models/femme-fatale/coat/face.js';
 import polarBear from './models/polar-bear/face.js';
 import delinda from './models/delinda/face.js';
 import doge from './models/doge/face.js';
@@ -34,6 +39,12 @@ import echo from './models/echo/face.js';
 import viktor from './models/viktor/face.js';
 import rivet from './models/rivet/face.js';
 import warrior from './models/warrior/face.js';
+import warriorCoat from './models/warrior/coat/face.js';
+
+// what Ivan's clothes and hair can't go through (worn.js BODY is Vesper's): measured on his skeleton, armour and all
+const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.52, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.56, r2: 0.44, for: 'coat' }]),
+  { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.58, r2: 0.48, for: 'cape', way: [0, 0, -1] }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.5, r2: 0.36, for: 'cape', way: [0, 0, -1] }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
+  { from: 'Spine02', to: 'NeckTwist01', r: 0.6, r2: 0.36, for: 'hair' }, { from: 'NeckTwist01', to: 'Head', r: 0.34, r2: 0.4, for: 'hair' }];
 
 export const RIGGED = {
   'green-man': { title: 'Jade', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
@@ -42,7 +53,8 @@ export const RIGGED = {
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
   'punk-woman': { title: 'Nyx', texture: 'punk-woman-tex.glb', tune: punkWoman, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'] },
-  'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, tint: ['190,40,60', '200,150,60'] },
+  'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'],
+    looks: { coat: { title: 'Long coat', made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
@@ -51,17 +63,24 @@ export const RIGGED = {
   viktor: { title: 'Viktor', made: 'Rodin', guest: true, undead: true, texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
   rivet: { title: 'Rivet', made: 'Rodin', guest: true, undead: true, texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
   grimm: { title: 'Grimm', made: 'Rodin', guest: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
-  warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
+  warrior: { title: 'Ivan', walk: 'proud', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'],
+    looks: { coat: { title: 'Cape', first: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], bars: ivanBars, tune: warriorCoat } } },
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
 // (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
 // SMALL_TOO: a small model as well, but not of the crew: the pirates, seen from some way off in the live shot (src/story/pirates.js) and the intro (src/story/intro/).
 export const SMALL = ['captain', 'mechanic', 'raider', 'femme-fatale', 'warrior', 'delinda', 'punk-man', 'punk-woman', 'polar-bear', 'doge'];
 export const SMALL_TOO = ['echo', 'viktor', 'grimm', 'rivet'];
-for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
+for (const R of Object.values(RIGGED)) for (const X of [R, ...Object.values(R.looks ?? {})]) if (X.tune) X.texFace = X.tune.marks;
+// Another look of a character (docs/characters.md, "What swings"): its own models in models/<id>/<look>/, `worn` the pieces put on
+// over them (src/chars/worn.js), `arms` how far off the coat they hang, left and right (arm-room.js; Phex: "right arm a bit more off"). Everything it does not name is the character's own.
+// the look someone comes in by themselves, for buildTextured({ look }); plain: false when they wear gear or colours, which only fit the other one
+export const firstLook = (id, plain = true) => (plain && RIGGED[id].looks?.coat?.first ? 'coat' : null);
+export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?.[look]; return L ? { ...R, ...L, title: R.title, looks: R.looks, look } : R; };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
-export const filesOf = (id, base = '../') => {
+export const filesOf = (id, base = '../', look = null) => {
+  if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), at = `${base}src/chars/cast/models/${id}/${look}`; return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, worn: L.worn.map((x) => `${at}/${x}`), arms: L.arms, bars: L.bars, face: `${at}/views/face.json` }; }
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
   return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };

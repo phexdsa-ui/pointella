@@ -45,6 +45,10 @@ The moves behind the Moves key of the rigged characters page (`src/chars/moves/m
 turned into the same form. They are part of our characters, not a pack of their own, and the MIT
 licence of this repository does not cover them: whoever wants to reuse them asks Hyper3D.
 
+The moves in `src/chars/moves/made.bin` and `made.js` were made from words with Kimodo-SOMA-RP-v1.1 by NVIDIA
+(https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.1, NVIDIA Open Model License), run with kimodo.cpp
+(https://github.com/localai-org/kimodo.cpp). Neither the model nor that program is part of this repository.
+
 ## In the Android app (APK)
 
 For the dice table (`games/dice.html`), in the dice app,
@@ -56,6 +60,7 @@ in the APK:
 | --- | --- | --- | --- |
 | three.js (`three`: build, examples/jsm geometries, math, environments) | 0.170.0 | npm | MIT |
 | cannon-es (`cannon-es`) | 0.20.0 | npm | MIT |
+| xterm.js (`@xterm/xterm`, `@xterm/addon-fit`), kept in `tools/studio/xterm/` with its license: the studio's console, on the PC only | 6.0.0, 0.11.0 | npm | MIT |
 
 ## Fonts
 
@@ -67,6 +72,16 @@ with its license file next to it. Both are under the SIL Open Font License 1.1
 | --- | --- | --- |
 | Bungee | `Bungee-Regular.ttf` | 2023 The Bungee Project Authors |
 | Fredoka | `Fredoka.ttf` (variable) | 2016 The Fredoka Project Authors |
+
+Last Man Standing's languages (`docs/lms/languages.md`) add letters those two do not have, under the same license, cut down to
+the letters they are for (from the `@fontsource` packages on npm):
+
+| Font | Files | For | Copyright |
+| --- | --- | --- | --- |
+| Baloo 2 | `Baloo2-*.woff2` | Polish, Vietnamese | 2019 The Baloo 2 Project Authors |
+| Nunito | `Nunito-cyrillic.woff2` | Russian | 2014 The Nunito Project Authors |
+| Rubik Mono One | `RubikMonoOne-cyrillic.woff2` | Russian titles and numbers | 2015 The Rubik Project Authors |
+| Jua | `Jua-korean.woff2` | Korean | 2018 The Jua Project Authors |
 
 ## Data taken into the repository
 

@@ -5,12 +5,10 @@
 <title>Pointella: rigged characters page test</title>
 <!--
   The rigged characters page (games/rigged.html: src/chars/skin.js, the renderer's update for moving
-  dots) played with simulated touches in a phone-sized frame, for every character in
-  src/chars/cast/rigged.js: a tap on its pill loads it and draws it frame after frame; Idle sways it a
-  little, Look around turns its head and leaves its feet, Swing lifts an arm; a drag turns the camera. Characters with a texture (Phex textured them on the Tripo website) then
-  load textured, with only the highlight dots on top; Swing moves them; Textured switches to dots.
-  It needs the network: three.js comes from jsdelivr. How smooth it runs is for a phone. Loading shows a row of
-  progress dots with its steps.
+  dots) played with simulated touches in a phone-sized frame: its pills, Play all (one after the other, saying a line), a tapped
+  character talking, Sound, a tour opened by a link, all of a character in the picture. Each character's own checks (loading, moves,
+  textured and in dots) are in test-cast.html, which loads each one once.
+  It needs the network: three.js comes from jsdelivr. How smooth it runs is for a phone.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -21,7 +19,7 @@
 <pre id="out">running…</pre>
 <iframe id="stage" title="rigged characters page"></iframe>
 <script type="module">
-import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -37,75 +35,6 @@ try {
 
   check('and the shared moves under them: Walk, Punch, Kick, Block, Get hit, Fall', [...d().querySelectorAll('#fights [data-move]')].map((b) => b.textContent).join('|') === 'Walk|Punch|Kick|Block|Get hit|Fall');
 
-  for (const id of ids) {
-    const R = RIGGED[id];
-    section(R.title);
-    await tap(d().querySelector(`#bar [data-move="idle"]`));
-    const started = performance.now();
-    if (s().who !== id) await tap(d().querySelector(`#cast [data-who="${id}"]`));
-    let lit = 0; // the progress row lights up while it loads
-    check(`tap ${R.title}: loads with many dots`, await until(() => { lit = Math.max(lit, d().querySelectorAll('#steps i.on').length); return s().who === id && s().count > 5000; }, 90000), s().count);
-    const secs = (performance.now() - started) / 1000;
-    check('the credit names what built the model', d().getElementById('credit').textContent.includes(`with ${R.made ?? 'Tripo'} `), d().getElementById('credit').textContent);
-    check('it loads in under 10 s here (the face lines alone once took 13 s)', secs < 10, secs.toFixed(1));
-    check('the progress showed its steps, from the download to the skeleton', ['Downloading', 'Placing the dots', 'highlight lines', 'face', 'skeleton', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))), s().steps.join(' / '));
-    check('the progress row filled and went away', s().progress === 1 && d().getElementById('load').hidden && (id === ids[0] || lit > 3), `${s().progress} ${lit}`);
-    check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('on'));
-    { const lk = d().getElementById('look'); check(R.texture ? 'the Textured pill is there (it has a texture)' : 'no Textured pill: it has no texture (hidden for real, not only marked)', R.texture ? getComputedStyle(lk).display !== 'none' : getComputedStyle(lk).display === 'none'); }
-    const f0 = s().frames;
-    check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
-    const rest = snap(), n = rest.length / 3, Y = []; for (let i = 0; i < n; i++) Y.push(rest[i * 3 + 1]);
-    const lo = Math.min(...Y), hi = Math.max(...Y), h = hi - lo;
-    // how far the dots went: the most (something moves) or the middle one (most stay; a held gun
-    // or a cape's hem may reach down to the feet and swing along)
-    const moves = (a, b, keep) => { const m = []; for (let i = 0; i < n; i++) if (keep(a[i * 3 + 1])) m.push(Math.hypot(b[i * 3] - a[i * 3], b[i * 3 + 1] - a[i * 3 + 1], b[i * 3 + 2] - a[i * 3 + 2])); return m.sort((x, y) => x - y); };
-    const most = (a, b, keep) => moves(a, b, keep).at(-1), middle = (a, b, keep) => { const m = moves(a, b, keep); return m[m.length >> 1]; };
-    const head = (y) => y > hi - h * 0.08, feet = (y) => y < lo + h * 0.08, all = () => true;
-    let a = snap(); await wait(600); let b = snap();
-    check('Idle: it only sways a little', middle(a, b, all) < 0.05, middle(a, b, all).toFixed(3));
-    await tap(d().querySelector('#bar [data-move="look"]'));
-    check('tap Look around: it is lit', d().querySelector('#bar [data-move="look"]').classList.contains('on') && s().move === 'look');
-    a = snap(); await wait(900); b = snap();
-    check('its head turns', most(a, b, head) > 0.15, most(a, b, head).toFixed(3));
-    check('its feet stay', middle(a, b, feet) < 0.02, middle(a, b, feet).toFixed(4));
-    await tap(d().querySelector('#bar [data-move="swing"]'));
-    a = snap(); await wait(900); b = snap();
-    check('tap Swing: an arm comes up, the feet stay', most(a, b, all) > 0.5 && middle(a, b, feet) < 0.02, `${most(a, b, all).toFixed(2)} ${middle(a, b, feet).toFixed(4)}`);
-    const punch = d().querySelector('#fights [data-move="punch"]');
-    if (R.stiff) check('the shared moves are off: its hands are full (stiff in rigged.js)', [...d().querySelectorAll('#fights button')].every((b) => b.disabled));
-    else {
-      await tap(punch);
-      check('tap Punch: it is lit, Swing is not', punch.classList.contains('on') && !d().querySelector('#bar [data-move="swing"]').classList.contains('on'));
-      let far = 0; a = snap(); const end = performance.now() + 2800; while (performance.now() < end && far < 1.5) { await wait(60); far = Math.max(far, most(a, snap(), all)); }
-      check('Punch: a fist goes out', far > 1.5, far.toFixed(2));
-      await tap(d().querySelector('#fights [data-move="fall"]'));
-      let top = Infinity; await until(() => { const p = snap(); top = -Infinity; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); return top < lo + h * 0.5; }, 6000);
-      check('Fall: it lies on the ground', top < lo + h * 0.5, top.toFixed(2));
-      await tap(d().querySelector('#bar [data-move="idle"]')); await wait(200);
-      check('back to Idle: it stands where it stood', middle(rest, snap(), all) < 0.15, middle(rest, snap(), all).toFixed(3));
-    }
-    const yaw0 = s().view.yaw;
-    await drag(d().getElementById('gl'), { x: 120, y: 320 }, { x: 260, y: 320 });
-    check('a drag turns the camera round it', Math.abs(s().view.yaw - yaw0) > 0.5, (s().view.yaw - yaw0).toFixed(2));
-  }
-  for (const id of ids.filter((x) => RIGGED[x].texture)) {
-    const R = RIGGED[id];
-    section(`${R.title}, textured`);
-    frame.src = `../games/rigged.html?who=${id}&move=idle`;
-    check(`${R.title} loads textured`, await until(() => s()?.who === id, 90000) && s().textured, s()?.error);
-    check('drawn as it is: the textured canvas shows, the dot one hides', !d().getElementById('tex').hidden && d().getElementById('gl').hidden);
-    check('with highlight dots on top, and no dot surface', s().count > 500 && s().count === s().dots.pos.length / 3, s().count);
-    const look = d().getElementById('look');
-    check('the Textured pill shows and is lit', !look.hidden && look.classList.contains('on'));
-    const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
-    const snap = () => Float32Array.from(s().dots.pos);
-    await tap(d().querySelector('#bar [data-move="swing"]'));
-    let a = snap(); await wait(900); let b = snap(), m = 0;
-    for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.hypot(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2]));
-    check('tap Swing: the highlights move with the skeleton', m > 0.5, m.toFixed(2));
-    await tap(look);
-    check('tap Textured: back to dots', await until(() => s().who === id && !s().textured, 90000) && !d().getElementById('gl').hidden && !look.classList.contains('on'));
-  }
   section('Play all: one after the other, looking around');
   frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots&tourSecs=2&voice=0`;
   check('loads', await until(() => s()?.who === ids[0] && s().frames > 3, 90000), s()?.error);

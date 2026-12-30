@@ -68,7 +68,7 @@ export const SHOTS = [
     captions: [[0.3, 'Ship against ship, in bursts']],
   },
   {
-    id: 'hero', len: 6, url: 'rigged.html?who=warrior&move=swing',
+    id: 'hero', len: 6, url: 'rigged.html?who=warrior&coat=0&move=swing',
     ready: (w) => !!w.__rigged?.who && w.__rigged.frames > 0, failed: (w) => w.__rigged?.error,
     hide: '.vw-top, .vw-dock, #cast, #bar',
     captions: [[0.3, 'Heroes on a real skeleton']],
@@ -175,7 +175,7 @@ export function paradeShots(ships = SHIPS, cast = RIGGED) {
   }; });
   for (const id of ids) {
     out.push({
-      id: `hero-${id}`, len: 2.5, url: `rigged.html?who=${id}&move=look`,
+      id: `hero-${id}`, len: 2.5, url: `rigged.html?who=${id}&coat=0&move=look`,
       ready: (w) => w.__rigged?.who === id && w.__rigged.frames > 0, failed: (w) => w.__rigged?.error,
       hide: '.vw-top, .vw-dock, #cast, #bar',
       captions: [[0.2, cast[id].title]],

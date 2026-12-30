@@ -150,6 +150,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   frame, works, paint, sky), one hall over four tiers, the hall editor on a
   landscape phone, trophies and crests, treasures opened and what falls out
   ([../lms/wings.md](../lms/wings.md)). Not built yet.
+- [aerie-guard.jpg](lms/aerie-guard.jpg): The Aerie Guard's white and gold patrols on the map and in the list of Wings, numbers made up
+  ([../lms/guard.md](../lms/guard.md)). Built.
   [wings-map.jpg](lms/wings-map.jpg): Phex's sketch on the real galaxy:
   the top 3 places by the way in, 12 behind the island, the Aerie and its
   teleporter, your own hall below it.
@@ -177,10 +179,14 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [fleet-number.jpg](lms/fleet-number.jpg): three ways to show a fleet's number with its icons on the right; Phex picked A, dots on the rim ([../lms/hud.md](../lms/hud.md)). Built.
 - [fleet-holo.jpg](lms/fleet-holo.jpg): the arrival time as a hologram on a fleet's state icon; Phex picked E, standing on top ([../lms/battles.md](../lms/battles.md)). Built.
 - [orders-side.jpg](lms/orders-side.jpg): All, Home and Speed with the phone on its side, two places ([../lms/hud.md](../lms/hud.md)).
+- [flags.jpg](lms/flags.jpg), [flags-rally.jpg](lms/flags-rally.jpg), [flags-together.jpg](lms/flags-together.jpg): flags on the map, a rally, your own formation; "Build it all" ([../lms/flags.md](../lms/flags.md)).
+- [flags-clock.jpg](lms/flags-clock.jpg): the time of day under your frame, yours and UTC, in battle and Chill ([../lms/hud.md](../lms/hud.md#the-time-of-day)). Built.
 - [hud-compass.jpg](lms/hud-compass.jpg): the Compass on the map, the galaxy map, in your ship and in a 3D fight ([../lms/hud.md](../lms/hud.md#the-compass)). Built.
 - [hud-overview.jpg](lms/hud-overview.jpg): the Overview from that tab ([../lms/hud.md](../lms/hud.md#the-overview)). Built.
 - [hud-chat.jpg](lms/hud-chat.jpg): the chat panel from the left ([../lms/hud.md](../lms/hud.md#the-chat)) and the group chats in the mail ([../lms/mail.md](../lms/mail.md#groups)). Built, without the translation.
 - [hud-own-window.jpg](lms/hud-own-window.jpg): one window for all about you, from your frame ([../lms/hud.md](../lms/hud.md#your-own-window)). Built.
+- [repair-start.jpg](lms/repair-start.jpg): the start, repairing your ship in eight steps
+  ([../lms/repair-start.md](../lms/repair-start.md)). Phex: "yes". Built.
 - [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
   ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
@@ -199,7 +205,23 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [grimm-blender.jpg](story/grimm-blender.jpg): a picture of the storyboard "Nothing personal", made in Blender: Grimm close up, Echo and Viktor behind him.
   The goal of the live shot ([../story-scene.md](../story-scene.md), "A shot like the film's"), which lays it over its own picture to compare.
 
+## Studio
+
+- [pc-mock.jpg](studio/pc-mock.jpg): the studio as a PC program ([../studio.md](../studio.md)). Phex: "go"
+- [built-1.jpg](studio/built-1.jpg): its first step as built, with the station's rooms
+- [built-2.jpg](studio/built-2.jpg): the galaxy in it
+- [built-3.jpg](studio/built-3.jpg): a star system in it
+- [built-4.jpg](studio/built-4.jpg): a ship in it
+- [built-5.jpg](studio/built-5.jpg): a scene in it
+- [built-6.jpg](studio/built-6.jpg): a battle in it
+- [built-7.jpg](studio/built-7.jpg): a character in it
+- [built-8.jpg](studio/built-8.jpg): a face in it
+
 ## Systems
 
+- [skies.jpg](systems/skies.jpg): the ten kinds of space behind a star system, on the game's map (2026-12-30; Phex: "All 5 and more to be designed")
+- [system-3d.jpg](systems/system-3d.jpg): your star system in 3D from the game, as built (2026-12-30; Phex: "the map stays 2D from usability. 3D is for viewing it")
+- [galaxy-3d.jpg](galaxy/galaxy-3d.jpg): the galaxy map in 3D, all of it, a region and your system, as built (2026-12-30; Phex: "just add it to the existing view toggle button")
+- [neon-realistic.jpg](galaxy/neon-realistic.jpg): the galaxy map in Neon (left) and Realistic, all of it and close by, as built (2026-12-30; Phex: "neon and realistic. make a setup switch")
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
   C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.
