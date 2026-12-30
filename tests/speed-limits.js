@@ -24,7 +24,7 @@ export const PAGES = [
   { id: 'galaxy-neon', calls: 16, triangles: 3, points: 43, sent: 24, memory: 15, code: 0.8 }, // the same in Neon: the floor, and the stars, suns and planets once more in it
   { id: 'galaxy-tact', calls: 11, triangles: 1, points: 17, sent: 1, memory: 13, code: 1 }, // the tactical map in an island: two boards of slabs over the baked sky
   { id: 'interior', calls: 212, triangles: 384, points: 62.9, sent: 57.1, memory: 79, code: 4.7 }, // with its crew of ten (test-station-crew.html)
-  { id: 'systems', calls: 6, triangles: 82, points: 6.2, sent: 0, memory: 2, code: 1 },
+  { id: 'systems', calls: 6, triangles: 82, points: 6.2, sent: 0, memory: 18, code: 1 }, // 16 MB of it the space behind the system, painted once into a picture of 2048 x 2048 (docs/engine.md)
   { id: 'talk', calls: 3, triangles: 340, points: 7.4, sent: 4.1, memory: 70, code: 0.9 },
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
   { id: 'scene', calls: 16, triangles: 688, points: 59.4, sent: 0, memory: 218, code: 1.8 }, // the Vault is a real model: its plates' pictures (43 MB), their lights and the beams
