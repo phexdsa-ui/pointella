@@ -46,6 +46,7 @@ import { createWar, prizeBoost } from './war.js';
 import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 import { createMercs } from './mercs.js';
+import { createGuard } from './guard.js';
 import { seeded } from '../../src/core/rng.js';
 import { installMarks } from './marks.js';
 import { installRally } from './rally.js';
@@ -96,7 +97,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 43;   // 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 44;   // 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -1309,7 +1310,7 @@ export function createGame(opts = {}) {
       // a lair's monster guards its planet (Phex picked "attacks miners at its planet"): a fleet mining
       // there is pulled into a fight; passing fleets are left alone. Beat it to mine in peace.
       const dep = g.eco.dep?.(f.dep), m = dep && dep.on != null ? g.monsters.find((q) => q.alive && q.on === dep.on) : null;
-      if (m) { f.state = 'monster'; f.mon = m.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: m.id, x: f.x, y: f.y, guard: true }); return; }
+      if (m) { f.state = 'monster'; f.mon = m.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; f.lair = true; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: m.id, x: f.x, y: f.y, guard: true }); return; }
       g.eco.mine(f, dt); return;
     }
     if (f.state !== 'move') return;
@@ -1392,7 +1393,7 @@ export function createGame(opts = {}) {
   // ---------- space monsters ----------
   // a fleet done with its monster flies home, where its lost ships come back
   function leaveMonster(f) {
-    f.mon = null; f.dmg = 0; f.fx = 0;
+    f.mon = null; f.dmg = 0; f.fx = 0; if (f.lair) f.lair = false;
     f.order = { kind: 'home' }; f.state = 'move'; f.path = null; f.repath = 0;
   }
   function calmDown(m) { m.phase = 0; m.rage = false; m.kin = []; }
@@ -1429,6 +1430,7 @@ export function createGame(opts = {}) {
         hit += toKin;
       }
       if (g.bld) hit += g.bld.turretHit(m, units, dt);   // turrets near the fight help
+      if (g.guard) hit += g.guard.hit(m, monHp(m.kind, m), dt);   // the Aerie Guard, for a miner a lair's monster went for
       m.hp -= hit;
       if (chill && m.hp > 0) {
         // a boss fight: at 2/3 and 1/3 it calls its family, near the end it rages
@@ -1506,6 +1508,7 @@ export function createGame(opts = {}) {
     g.pir?.tick(dt);
     g.fix?.tick();
     g.merc?.tick(dt);
+    g.guard?.tick(dt);
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {
       if (f.retreat <= 0) continue;
@@ -1570,7 +1573,7 @@ export function createGame(opts = {}) {
     wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
     ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
     ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
-    ...(g.merc && { mercs: g.merc.save() }),
+    ...(g.merc && { mercs: g.merc.save() }), ...(g.guard && { guard: g.guard.save() }),
     marks: marks.save(), forms: forms.save(),
   });
   g.load = (s) => {
@@ -1593,6 +1596,7 @@ export function createGame(opts = {}) {
     s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
     if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
     if (g.merc) g.merc.load(s.mercs);
+    g.guard?.load(s.guard);
     marks.load(s.marks); forms.load(s.forms);
     fleetById.clear(); for (const f of g.fleets) fleetById.set(f.id, f);   // a world that grew, ids from the save
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
@@ -1600,6 +1604,7 @@ export function createGame(opts = {}) {
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
+  g.guard = chill && galSys ? createGuard(g, { system: galSys, R, ev }) : null;   // where a safe system has patrols
   // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)
   g.merc?.use({ send: g.send, addSeat: g.addSeat, unseat: g.unseat });
 

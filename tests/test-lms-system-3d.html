@@ -1,0 +1,122 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing system in 3D test</title>
+<!--
+  Your star system in 3D, opened from the map (docs/lms/system-3d.md), in the real game with touches:
+    - its key: beside the minimap in Chill, not in a Match
+    - it opens the safe way: the map's pictures away first, its own after the third frame, each step told to the app
+    - it shows the running game: every mothership, fleet out, building, monster and world where the rules have it, fights and losses
+    - looking only: no order comes out of it, the map is as it was afterwards
+    - fingers: drag moves, a tap follows, one finger then turns; Station, System, Galaxy, close
+    - nothing overlaps, upright and on its side; no WebGL: it says so and the map is back
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, fire, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+
+const { check, section, done } = createChecks(document.getElementById('out')), putBack = keepStorage();
+let at, frame, win, doc, L, g, me, $, told;
+
+async function openGame(query, w = 412, h = 780, before = () => {}) {
+  frame?.remove(); frame = document.createElement('iframe'); frame.style.width = `${w}px`; frame.style.height = `${h}px`;
+  frame.src = `../games/lms.html?test&${query}`; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.T > 0.2 && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 30000);
+  win = frame.contentWindow; doc = frame.contentDocument; L = win.__lms; g = L.game; me = g.P(L.ME); $ = (s) => doc.querySelector(s);
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win); L.speed = 0; L.bots.step = () => {}; g.events.length = 0; told = []; win.Android = { doing: (s) => told.push(s) }; before();
+  if (doc.body.dataset.galaxy !== undefined) { await tap($('#cam-galaxy'), { win }); await until(() => doc.body.dataset.galaxy === undefined, 5000); await wait(700); }
+}
+const shown = (el) => !!el && el.getClientRects().length > 0 && win.getComputedStyle(el).visibility !== 'hidden';
+const page = () => L.systemPage, s3 = () => page().s3, U = () => 10 / g.R, near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
+const frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise((r) => win.requestAnimationFrame(r)); };
+const still = async (ms = 9000) => { let a = ''; await until(() => { const v = s3().view, b = [v.seen.x, v.seen.z, v.zoom, v.yaw, v.pitch].map((x) => x.toFixed(4)).join(); const same = a === b; a = b; return same; }, ms); };
+const put = (f, x, y, more = {}) => Object.assign(f, { state: 'move', order: { kind: 'point', x: x + 1200, y }, path: null, x, y, hx: 1, hy: 0, ships: g.capOf(f.type), battle: null, mon: null, retreat: 0, boostUntil: 0, boostReady: 0, dmg: 0 }, more);
+const canvas = () => $('#sys3d .fp-3d');
+async function open() { await tap($('#cam-3d'), { win }); return until(() => page().isOpen && s3()?.items.length && !page().el.classList.contains('coming'), 40000); }
+function overlaps() {   // keys on the screen, and those over one another
+  const all = [...doc.querySelectorAll('#sys3d button, #compass button, #cam-galaxy, #cam-home')].filter(shown).map((b) => [b.id || b.className, b.getBoundingClientRect()]), bad = [];
+  const uniq = [...new Map(all.map((q) => [q[0], q])).values()];
+  uniq.forEach(([n, a], i) => { if (a.left < 0 || a.top < 0 || a.right > win.innerWidth || a.bottom > win.innerHeight) bad.push(`${n} off`); if (a.width < 40) bad.push(`${n} small`); uniq.slice(i + 1).forEach(([m, b]) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${n} over ${m}`); }); });
+  return { n: uniq.length, bad: bad.join(', ') };
+}
+
+try {
+  section('Its key');
+  await openGame('seed=4'); check('a Match has no star system: no key', !shown($('#cam-3d')));
+  await openGame('chill&seed=4');
+  const key = $('#cam-3d'), kb = key.getBoundingClientRect(); check('Chill has the key, as big as Map over it, with its word', shown(key) && kb.width === $('#sk-view').getBoundingClientRect().width && key.textContent.includes('3D'), `${kb.width}`);
+  check('it lies over no other key', [...doc.querySelectorAll('#hud button')].every((b) => { if (b === key || !shown(b) || b.contains(key)) return true; const r = b.getBoundingClientRect(); return !(r.left < kb.right - 1 && kb.left < r.right - 1 && r.top < kb.bottom - 1 && kb.top < r.bottom - 1); }));
+
+  section('Opening');
+  let [mine, second, docked] = me.fleets, X = me.x + 700, Y = me.y + 500;
+  put(mine, X, Y); docked.state = 'home'; await wait(300);
+  const cam = { ...L.view.cam }, saved = JSON.stringify(g.save());
+  await tap(key, { win }); check('the map\'s pictures go away at once, under it', page().isOpen && ['#map', '#mapgl'].every((q) => win.getComputedStyle($(q)).visibility === 'hidden'));
+  check('its own picture is not on the screen yet', win.getComputedStyle(canvas()).visibility === 'hidden');
+  check('it comes', await until(() => win.getComputedStyle(canvas()).visibility === 'visible', 40000));
+  check('the app was told each step', ['loading', 'setting up', 'frame 1', 'frame 3', 'running'].every((q) => told.some((s) => s === `3D system: ${q}`)), told.join(' | '));
+  check('the title is the system\'s name', $('#sys3d .fp-name').textContent.length > 1);
+  await still(); check('it flies out to the whole system', near(s3().view.seen.x, 0) && near(s3().view.seen.z, 0) && s3().view.zoom > 0.7 && !s3().state.following);
+
+  section('What it shows is the game');
+  at = (id, o) => { const it = s3().find(id); return !!it && near(it.at.x, o.x * U()) && near(it.at.z, o.y * U()); };
+  check('every mothership', g.players.filter((p) => !p.away).every((p) => at(`ms${p.id}`, p)));
+  check('your fleet that is out; not one at home', at(`f${mine.id}`, mine) && !s3().find(`f${docked.id}`));
+  check('every monster alive', g.monsters.filter((m) => m.alive).every((m) => at(`m${m.id}`, m)));
+  check('every building', (g.structs ?? []).every((s) => at(`s${s.id}`, s)));
+  check('star and worlds', !!s3().find('sun') && g.sys.bodies.every((b, i) => at(`b${i}`, g.sys.at(i))));
+  mine.x += 900; await frames(4); check('a fleet that flies on is there the next moment', at(`f${mine.id}`, mine)); mine.x -= 900;
+  const b0 = g.sys.at(0), big = g.sys.bodies[0].r; mine.x = b0.x; mine.y = b0.y; for (let i = 0; i < 40; i++) await frames(1); await until(() => s3().find(`f${mine.id}`).at.y > big * U(), 4000);
+  check('over a world it flies above it, not through', s3().find(`f${mine.id}`).at.y > big * U()); mine.x = X; mine.y = Y;
+
+  section('Fingers');
+  s3().whole(); await still(); const c = () => ({ x: s3().stage.width / 2, y: s3().stage.height / 2 });
+  await drag(canvas(), c(), { x: c().x + 90, y: c().y + 30 }, { win }); await frames(4); check('one finger moves it', Math.hypot(s3().view.seen.x, s3().view.seen.z) > 0.2 && !s3().state.following);
+  s3().whole(); await still(); await frames(2);
+  const it = () => s3().find(`f${mine.id}`), id = s3().pick(it().sx, it().sy); { const { sx, sy } = it(); for (const e of ['pointerdown', 'pointerup']) fire(win, canvas(), e, sx, sy); }   // in one go: with a slow frame between them it is no short tap any more
+  await until(() => s3().state.following, 2000); check('a tap follows what is there', !!id && s3().state.following === id, `${id} ${s3().state.following}`);
+  s3().follow(`f${mine.id}`); await still(); check('it comes close to the fleet, which is in the middle', s3().view.zoom < 0.4 && Math.hypot(it().sx - c().x, it().sy - c().y) < 40, `${s3().view.zoom}`);
+  check('near, all its ships are there', s3().state.ships > mine.ships, `${s3().state.ships}`);
+  check('its name is marked', $('#sys3d .fp-names .on')?.textContent.length > 0);
+  const yaw = s3().view.yaw; await drag(canvas(), c(), { x: c().x + 80, y: c().y }, { win }); await frames(3); check('one finger now turns round it', Math.abs(s3().view.yaw - yaw) > 0.1 && s3().state.following === `f${mine.id}`);
+  mine.x += 300; check('it goes along with it', await until(() => near(s3().view.seen.x, mine.x * U(), 0.05), 15000)); mine.x -= 300;
+  await tap($('#cam-home'), { win }); await still(); check('Station flies to your mothership, still in 3D', page().isOpen && s3().state.following === `ms${me.id}` && near(s3().view.seen.x, me.x * U(), 0.05));
+  await tap($('#sys3d .sy-whole'), { win }); await still(); check('System shows all of it again', !s3().state.following && near(s3().view.seen.x, 0) && s3().view.zoom > 0.7);
+
+  section('Looking only');
+  await tap($('#sys3d .fp-close'), { win }); check('close: the map is back', !page().isOpen && win.getComputedStyle($('#map')).visibility === 'visible' && told.at(-1) === 'the map');
+  check('no order came out of it, nothing in the game changed', JSON.stringify(g.save()) === saved);
+  check('the map looks where it looked', near(L.view.cam.x, cam.x, 2) && near(L.view.cam.y, cam.y, 2) && near(L.view.cam.z, cam.z, 0.01));
+
+  section('Fights and losses');
+  await openGame('chill&seed=4'); [mine, second] = me.fleets; const others = g.players.filter((p) => p !== me && p.team !== me.team).slice(0, 4), foe = others[0]; others.forEach((p, i) => g.seat(p.id, `Guest ${i}`)); for (const p of g.players) p.shieldOn = false; (g.war ??= {}).zone = 'test'; /* a battle zone: there people fight */ g.step(0.05);
+  Object.assign(me, { ore: 5000, ice: 2000, gas: 2000, energy: 1500 }); Object.assign(g.banks[me.team], { ore: 2000, ice: 1000, gas: 500 });
+  let site = null; for (let r = 500; r < 3000 && !site; r += 90) for (let k = 0; k < 24 && !site; k++) { const x = me.x + Math.cos(k / 24 * Math.PI * 2) * r, y = me.y + Math.sin(k / 24 * Math.PI * 2) * r; if (!g.bld.spot(me.id, 'solar', x, y).why && g.build(me.id, 'solar', x, y).ok) site = { x, y }; } g.step(0.05); X = me.x + 700; Y = me.y + 500;
+  put(mine, X, Y); put(second, X, Y + 25); foe.fleets.slice(0, 2).forEach((f, i) => put(f, X + 50, Y + i * 25)); g.monsters.forEach((m) => { if (Math.hypot(m.x - X, m.y - Y) < 700) m.alive = false; }); for (let i = 0; i < 6; i++) g.step(0.05);
+  check('it opens with others in the system: all of them', await open() && g.players.filter((p) => !p.away).length === 5 && g.players.filter((p) => !p.away).every((p) => at(`ms${p.id}`, p)));
+  check('a building where it was placed', !!site && g.structs.length > 0 && g.structs.every((q) => at(`s${q.id}`, q))); check('a fight has its mark, yours', s3().items.some((o) => o.kind === 'fight' && o.own));
+  const beast = g.monsters.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; put(me.fleets[2], beast.x - 100, beast.y, { order: { kind: 'monster', id: beast.id } }); for (let i = 0; i < 20; i++) g.step(0.05); await frames(3); check('a fight with a monster too', s3().items.some((o) => o.id === `xm${beast.id}`));
+  for (let i = 0; i < 6; i++) g.events.push({ type: 'kill', x: X, y: Y, team: foe.team }); await until(() => s3().state.flashes >= 6, 3000); check('losses flash', s3().state.flashes >= 6, `${s3().state.flashes}`); check('…and go out', await until(() => s3().state.flashes === 0, 15000));
+  const gone = s3().find(`f${mine.id}`); s3().follow(gone.id); mine.ships = 0; await frames(4); check('what is gone is no longer followed', !s3().state.following && !s3().find(gone.id));
+  await openGame('chill&seed=4'); await open(); await tap($('#cam-galaxy'), { win }); check('Galaxy leaves it for the galaxy', !page().isOpen && await until(() => doc.body.dataset.galaxy !== undefined, 4000));
+
+  section('Room');
+  for (const [w, h] of [[360, 640], [412, 880], [640, 360], [915, 412], [1280, 800]]) {
+    if (w === 360) { await tap($('#cam-galaxy'), { win }); await until(() => doc.body.dataset.galaxy === undefined, 4000); await wait(500); frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(300); await open(); }
+    frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(400); await frames(3); const o = overlaps(); check(`${w} x ${h}: ${o.n} keys, none over another, all on the screen`, o.n >= 5 && !o.bad, `${o.n} ${o.bad}`);
+  }
+  check('no errors on the page', !frameErrors(frame)?.length, String(frameErrors(frame)));
+
+  section('A phone that can not');
+  await openGame('chill&seed=4', 412, 780, () => { const was = win.HTMLCanvasElement.prototype.getContext; win.HTMLCanvasElement.prototype.getContext = function (k, ...a) { return this.classList.contains('fp-3d') ? null : was.call(this, k, ...a); }; });
+  await tap($('#cam-3d'), { win }); check('no 3D there: it says so and the map is back', await until(() => !page().isOpen && /3D/.test($('#hint').textContent), 30000) && win.getComputedStyle($('#map')).visibility === 'visible');
+} catch (e) { check(`the page ran through: ${e?.stack ?? e}`, false); }
+frame?.remove(); putBack(); done();
+</script>

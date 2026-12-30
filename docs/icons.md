@@ -73,6 +73,7 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `fl-tp` | Teleport here | sky, steel, ink | a numbered place |  |
 | `fl-prime` | Primary target | bad, amber, ink | all on this one |  |
 | `fl-rally` | Rally | steel, lilac, ink | fleets gather here and attack in one formation |  |
+| `partner` | Partner Wing | amber, ink | the Wing you keep pinned |  |
 | `leader` | Rally leader | lilac, amber | the badge of who may order a rally's attack |  |
 | `fl-defend` | Defend | dot, ink | hold this |  |
 
@@ -89,6 +90,7 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `aerie` | The Aerie | steel, lilac, amber, rose, mint | your team's harbour: the Aerie disc | the station icon |
 | `station` | My station | dot, steel, mint | 🛰 | 🛰 emoji |
 | `inside` | Inside | peri, sky, amber, ink | your mothership's rooms ([lms/inside.md](lms/inside.md)) |  |
+| `pin` | Go there | sky, ink | the camera to a spot of the map (the Overview's keys) |  |
 | `place` | Keep a place | steel, rose, amber | the coordinates' card ([lms/coordinates.md](lms/coordinates.md)) |  |
 | `target` | Go there | rose, amber, ink | 🎯 a place in chat or a list | 🎯 emoji |
 | `full` | Fullscreen | sky, soft, ink | ⛶ | one pale colour |

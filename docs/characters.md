@@ -398,6 +398,15 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
 - **`over`** in `swing.js`: a part worn over another one names it, and each of its points stays on the outer side of the other's nearest point, `gap` off it.
   The cape stays outside the skirt that way, waistband too. It gets a stop as well (hip and thighs, thicker than the skirt).
 - **`bars`** of a look in `rigged.js`: the round bars of that body. Ivan's hair stood on end with Vesper's, whose head is another size.
+- **His arms push the cape** (Phex: "his arm goes through the cape. cant we add one of those buffers that makes it move?"). The cape was made with armholes, and
+  bars that push to the nearest side sent the cloth the wrong way once an elbow was through. Now a bar can say on which side of it the cloth belongs (`way` in `rigged.js`: behind the arm), also
+  where the arm has already gone through.
+  `tests/test-outfit.html` looks from the arms to the back while he walks.
+- **The cape in one piece** (Phex: "there is something seriously wrong with his cape"). Cut from a sleeveless coat, it was open behind each arm, with its two upper corners standing up
+  round the arms. `lay()` in `worn.js` puts them right when it is put on, model and net alike, without a new file: the edges lie flat behind the arms, and the back is drawn out over the holes.
+  The stop for every point of the cape (`backstop.js`) now has the upper arms; `share` there keeps the lining under the leather. `open` in `swing.js` keeps two lines apart that have one
+  between them, so no strip turns over and shows its gold inside. How wide it hangs at the shoulders is a choice. Look at such a piece alone and from behind before anything is measured on it.
+- The buffers are seen and changed in the Character designer ([designer.md](designer.md#buffers)).
 - `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
 - Checks: `tests/test-outfit.html`.
 
@@ -507,6 +516,14 @@ goes faster than the words say. In a run it throws the head back (29 degrees up)
 about where she looks"): `ahead()` in `to-moves.py` turns head and neck level and along the way, in a curve with the body.
 It also runs with the hips 20 to 28 degrees beside its way: `straight()` turns the whole body into it over the footprints it had, a standing foot keeps one spot and
 one direction, and she sits up to 3.5 cm lower where a leg would be too short.
+
+**A walk of his own: Ivan** (`walk: 'proud'` in `rigged.js`). The shared Walk stoops and looks at the ground, his cape stood off his back like a board in it
+and the skirt puffed up over the knee (Phex: "get the walk developed there"). His is made from "A tall strong king walks forward slowly and majestically, back
+straight, shoulders wide, arms swinging relaxed at the sides.", seed 5, 165 poses, the best of three: longest steps, arms that swing, the calmest skirt (a choice).
+`=round` behind the folder's name in `to-moves.py` cuts the two steps out of it that fit together best and lets them go round for ever.
+The Walk key of the Characters page plays it on him, in both his looks, as soon as the moves are loaded (the shared one until then, or without a network); everyone else finds it
+as "Proud walk" in the Walk tab of Moves. The staged fight, Brawl and the scenes keep the shared walk. Another character gets one the same way: a move
+that goes round, and its key as `walk`. The cape hangs looser everywhere (`HANGS` in `worn.js`).
 
 ### A staged fight
 

@@ -11,7 +11,7 @@
 //     goDock(): the hot link to the Merc dock (Phex: "mercs menu should get a hot link to the place"): your Aerie,
 //       its station in view and this page on its Dock tab; null hides the link
 //   mv.open(tab) ('mine' | 'dock') / mv.close() / mv.isOpen / mv.tab / mv.place(box) / mv.refresh()
-import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost } from './mercs.js';
+import { MERC, MISSIONS, MISSION_NAMES, MISSION_ICON, RANK_IDS, rentCost } from './mercs.js';
 import { dotIcons } from '../../ui/icons.js';
 import { res } from './words.js';
 import { drawMothership } from './looks.js';
@@ -19,7 +19,6 @@ import { shipArt } from './ship-art.js';
 import { left as leftText, t as txt, inLang } from '../../ui/text.js';
 import { createWindow } from '../../ui/window.js';
 
-export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
 
 export function createMercView({ before, game, me, targetFor, hint = () => {}, roster = () => [], wingLevel = () => 0, colour = () => '#5b8cff', goDock = null, doc = document }) {
   const win = createWindow({ id: 'mercs', before, doc, say: '.mc-why', tabs: '.mc-tabs', html: `<div class="mc-in pt-panel">
