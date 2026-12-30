@@ -1,12 +1,12 @@
 // Our films (games/film.html, docs/opening-film.md) as files, drawn picture by picture without a graphics card:
-//   PW_MODULES=<folder>/node_modules node tools/film/film.mjs video  <opening|battle|pirates|newyear> <out folder> [--workers 4] [--width 3840] [--shots 0,3]
+//   PW_MODULES=<folder>/node_modules node tools/film/film.mjs video  <opening|battle|pirates|newyear> <out folder> [--workers 4] [--width 3840] [--shots 0,3] [--fps 24]
 //        one small video a shot (one that is there already is kept, so it goes on where it stopped), then all with the film's sound: <out>/<film>.mp4
 //   ... film.mjs stills <film> <out folder> [--width 1280] [--shots 0,3]     one picture of each shot, two of long ones, for a look by eye
 //   ... film.mjs info   <film> <out.json>                                     its shots, blows and voices in seconds, for score.py
 // A worker takes about 2.7 GB of memory at 3840: four at most on Phex's PC. Needs ffmpeg (video).
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; };
-const workers = opt('workers', '4'), wide = opt('width'), some = opt('shots'), [mode, film, out] = args, mods = process.env.PW_MODULES, FPS = 24, W = +(wide ?? (mode === 'video' ? 3840 : 1280)), H = W / 2;
+const workers = opt('workers', '4'), wide = opt('width'), some = opt('shots'), rate = opt('fps', '24'), [mode, film, out] = args, mods = process.env.PW_MODULES, FPS = +rate, W = +(wide ?? (mode === 'video' ? 3840 : 1280)), H = W / 2;
 if (!['video', 'stills', 'info'].includes(mode) || !['opening', 'battle', 'pirates', 'newyear'].includes(film) || !out || !mods) { console.error('See the top of this file.'); process.exit(1); }
 const { chromium } = createRequire(path.resolve(mods, 'x.js'))('playwright');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -28,7 +28,7 @@ if (mode === 'info') {
     const V = await import('/src/chars/voice.js'), voices = {};
     for (const s of __cut.cut.shots) for (const [, id, text, far] of s.lines ?? []) { const b = await (await fetch(V.voiceUrl(id, text, '/'))).arrayBuffer(); voices[text] = [(await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(b)).duration, V.voiceUrl(id, text, ''), far]; }
     const blow = (h) => ({ t: h.t, n: h.n, kind: h.kind, power: h.power });
-    return { secs: __cut.cut.secs, shots: __cut.cut.shots.map(({ cam, ...s }) => s), deck: __cut.intro.armada?.sets.battle.chapters.deck?.hits.map(blow) ?? [], hits: __cut.cut.hits.map(blow), voices };
+    return { secs: __cut.cut.secs, booms: __cut.intro.party?.BOOMS, shots: __cut.cut.shots.map(({ cam, ...s }) => s), deck: __cut.intro.armada?.sets.battle.chapters.deck?.hits.map(blow) ?? [], hits: __cut.cut.hits.map(blow), voices };
   }))); console.log(`${film}: ${info.secs.toFixed(2)} s, ${info.from.length} shots`); process.exit(0);
 }
 const only = some ? some.split(',').map(Number) : null;
@@ -45,7 +45,7 @@ let done = 0; const all = todo.reduce((n, i) => n + at[i + 1] - at[i], 0), began
 async function work({ b, p }) {
   for (let i; (i = todo.shift()) !== undefined;) {
     await p.evaluate((t) => { for (let k = 0; k < 8; k++) __cut.paint(t, 0.12); }, at[i] / FPS); // the faces settle before the cut
-    const tmp = file(i).replace('.mp4', '.part.mp4'), ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-threads', '2', '-g', '24', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', tmp], { stdio: ['pipe', 'inherit', 'inherit'] }), end = new Promise((o) => ff.on('close', o));
+    const tmp = file(i).replace('.mp4', '.part.mp4'), ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-threads', '2', '-g', String(FPS), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', tmp], { stdio: ['pipe', 'inherit', 'inherit'] }), end = new Promise((o) => ff.on('close', o));
     for (let f = at[i]; f < at[i + 1]; f++) { // a display canvas with nothing on it kept showing the last labels in turns: one unseen dot and two frames of waiting bring it up to date
       await p.evaluate(async ([t, dt]) => { __cut.paint(t, dt); const g = document.getElementById('sign').getContext('2d'); g.fillStyle = 'rgba(0,0,0,0.01)'; g.fillRect(0, 0, 1, 1); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); }, [f / FPS, 1 / FPS]); const pic = await p.screenshot({ type: 'jpeg', quality: 96, timeout: 600000 }); if (!ff.stdin.write(pic)) await new Promise((o) => ff.stdin.once('drain', o)); done++; }
     ff.stdin.end(); if (await end) throw new Error(`ffmpeg failed on shot ${i}`); fs.renameSync(tmp, file(i));

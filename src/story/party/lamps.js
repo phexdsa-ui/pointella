@@ -3,7 +3,7 @@
 //   createLamps(list)                 list: [{ p, c, s, ph, way }]: place, colour, size, ph: when it is its turn (in beats), way: 0 steady, 1 runs, 2 twinkles
 //                                     -> THREE.Points with .beat (uniform), .gain (uniform)
 //   textDots(text, { h, step })       a word as places [[x, y], ...] round its middle, h high (Bungee)
-//   createBeams(n)                    .show([{ p, way, long, from, to, c }])   shafts of light, `from` and `to` wide at their ends
+//   createBeams(n)                    .show([{ p, way, long, from, to, c }], t)   shafts of light in drifting haze, `from` and `to` wide at their ends
 //   createConfetti(n, box)            .show(t, k)      paper that falls through the box [x, y, z, w, h, d], for ever
 import * as THREE from 'three';
 import { SCALE, seeded } from '../intro/kit.js';
@@ -27,12 +27,13 @@ export function textDots(text, { h = 10, step = 6, rows = 14 } = {}) {
 }
 
 export function createBeams(n) {
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+  const uT = { value: 0 }, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
   const at = Object.fromEntries([['aP', 3], ['aW', 3], ['aC', 3], ['aS', 2]].map(([k, z]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * z), z); g.setAttribute(k, b); return [k, b]; })); g.instanceCount = 0;
   const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'attribute vec3 aP, aW, aC; attribute vec2 aS; varying vec3 vC; varying vec2 vU; void main() { vU = position.xy; vC = aC; vec3 p = aP + aW * position.y, e = cameraPosition - p, s = normalize(cross(aW, e)); p += s * position.x * mix(aS.x, aS.y, position.y); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }',
-    fragmentShader: 'varying vec3 vC; varying vec2 vU; void main() { float a = abs(vU.x), k = pow(max(0.0, 1.0 - a), 1.8) * pow(max(0.0, 1.0 - vU.y), 1.3) * smoothstep(0.0, 0.015, vU.y); gl_FragColor = vec4(vC * k, 1.0); }' })); o.frustumCulled = false; o.renderOrder = 3;
-  o.show = (list) => { list.slice(0, n).forEach((b, i) => { const l = Math.hypot(...b.way) || 1; at.aP.set(b.p, i * 3); at.aW.set(b.way.map((x) => x / l * b.long), i * 3); at.aC.set(b.c, i * 3); at.aS.set([b.from ?? 1, b.to ?? 10], i * 2); }); g.instanceCount = Math.min(n, list.length); for (const b of Object.values(at)) b.needsUpdate = true; }; return o;
+    vertexShader: 'attribute vec3 aP, aW, aC; attribute vec2 aS; varying vec3 vC, vW; varying vec2 vU; void main() { vU = position.xy; vC = aC; vec3 p = aP + aW * position.y, e = cameraPosition - p, s = normalize(cross(aW, e)); p += s * position.x * mix(aS.x, aS.y, position.y); vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }',
+    fragmentShader: `uniform float uT; varying vec3 vC, vW; varying vec2 vU; float hh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); } float nn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y), mix(mix(hh(i + vec3(0,0,1)), hh(i + vec3(1,0,1)), f.x), mix(hh(i + vec3(0,1,1)), hh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      void main() { float a = abs(vU.x), k = (pow(max(0.0, 1.0 - a), 1.8) + 0.5 * exp(-a * a * 30.0)) * pow(max(0.0, 1.0 - vU.y), 1.3) * smoothstep(0.0, 0.015, vU.y); float smoke = 0.35 + 1.2 * smoothstep(0.25, 0.8, nn(vW * 0.06 + vec3(uT * 0.3, -uT * 0.15, uT * 0.2))); gl_FragColor = vec4(vC * k * smoke, 1.0); }`, uniforms: { uT } })); o.frustumCulled = false; o.renderOrder = 3;
+  o.show = (list, t = 0) => { uT.value = t; list.slice(0, n).forEach((b, i) => { const l = Math.hypot(...b.way) || 1; at.aP.set(b.p, i * 3); at.aW.set(b.way.map((x) => x / l * b.long), i * 3); at.aC.set(b.c, i * 3); at.aS.set([b.from ?? 1, b.to ?? 10], i * 2); }); g.instanceCount = Math.min(n, list.length); for (const b of Object.values(at)) b.needsUpdate = true; }; return o;
 }
 
 export function createConfetti(n, [x, y, z, w, h, d]) {
