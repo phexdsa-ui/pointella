@@ -3,7 +3,7 @@
 // `mark` names a moment the scenes and the fireworks need to know: drop (the music sets in), count (ten to go), midnight, solo (Ivan), all (everybody the same steps), wink, away, play (a player takes over).
 export const NY_BEAT = 0.5;
 const S = (id, at = 0, rate = 1) => ({ set: 'party', id, at, rate }), mix = (a, b, k) => a + (b - a) * k;
-const at = (P, id, dx, dy, dz, fov, { up = 0, bone = 'Head', side = 0 } = {}) => { const h = P.spot(id, bone); return { eye: [h[0] + dx, h[1] + dy, h[2] + dz], look: [h[0] + side, h[1] + up, h[2]], fov, focus: Math.hypot(dx, dy, dz) + 3 }; };
+const at = (P, id, dx, dy, dz, fov, { up = 0, bone = 'Head', side = 0 } = {}) => { const h = P.spot(id, bone), far = P.light && id !== 'warrior' ? 2.4 : 1; /* their small models have no face for a close-up */ return { eye: [h[0] + dx * far, h[1] + dy * far, h[2] + dz * far], look: [h[0] + side, h[1] + up - (far - 1) * 1.1, h[2]], fov, focus: Math.hypot(dx, dy, dz) * far + 3 }; };
 
 export const NEWYEAR = [
   // quiet: a small ship, a planet that shines

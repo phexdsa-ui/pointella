@@ -1,6 +1,6 @@
 // The dancing crowd of the New Year party (docs/new-year-film.md): the characters' small models, many of each in one drawing. Their dances are worked out once
 // and kept in a picture (a row a moment, four dots a bone); the graphics chip bends everybody by it, each at a place of their own in the dance.
-//   const C = await createCrowd(scene, spots, { disco, step })     disco: whose light falls on them (disco.js)     spots: [{ p: [x, y, z], yaw, who, dance, late, size, hue, hat, stick }]
+//   const C = await createCrowd(scene, spots, { disco, light, step })     disco: whose light falls on them (disco.js), light: for a phone, simpler bodies and every other one in the floor's mirror     spots: [{ p: [x, y, z], yaw, who, dance, late, size, hue, hat, stick }]
 //        who: one of KINDS, dance: one of DANCES, late: beats behind the others, hue: the clothes' colour turned (radians), hat, stick: a colour or null
 //     .sort(cam, mirrored)     before each drawing: who is in the picture, and who so near that all of the model is needed
 //     .show(beat, { rise, open, light })     beat: where in the dance; rise 0 to 1: from their dance to a cheer with both arms up; light: colours that fall on them { key, side, back } as [r, g, b]
@@ -43,9 +43,9 @@ function thin(geo, parts = 34) {
   g.setIndex(idx); return g;
 }
 
-export async function createCrowd(scene, spots, { disco, step = async () => {} } = {}) {
+export async function createCrowd(scene, spots, { disco, light = false, step = async () => {} } = {}) {
   await loadMore(); const mesh = new THREE.Group(), uni = { uBeat: { value: 0 }, uRise: { value: 0 }, uOpen: { value: new THREE.Vector3(0, 9, 0) }, uKey: { value: new THREE.Vector3(1, 1, 1) }, uSide: { value: new THREE.Vector3() }, uBack: { value: new THREE.Vector3() }, uAir: { value: new THREE.Vector3(0.1, 0.1, 0.16) }, ...disco.uniforms }; scene.add(mesh);
-  const groups = [], v = new THREE.Vector3();
+  const groups = [], v = new THREE.Vector3(), near = light ? 26 : NEAR;
   const kinds = [...new Set(spots.map((s) => s.who))]; let done = 0;
   for (const who of kinds) {
     const mine = spots.filter((s) => s.who === who), dances = [...new Set(mine.map((s) => s.dance)), CHEER], home = new THREE.Group(), c = await buildTextured(home, who, { small: true }), actor = createActor(c), sk = c.model.skeleton, B = sk.bones.length, rows = dances.length * ROWS, data = new Float32Array(rows * B * 16), m = new THREE.Matrix4();
@@ -56,7 +56,7 @@ export async function createCrowd(scene, spots, { disco, step = async () => {} }
     const put = (geo, list, fragmentShader, part = 'worn') => { const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, geo.getAttribute(k)); g.setIndex(geo.index); g.instanceCount = 0;
       const all = [], A = (k, n, f) => { const data = new Float32Array(list.flatMap(f)), b = new THREE.InstancedBufferAttribute(data.slice(), n); g.setAttribute(k, b); all.push({ data, b, n }); }; A('aAt', 4, (s) => [...s.p, s.yaw]); A('aHow', 4, (s) => [dances.indexOf(s.dance), s.late ?? 0, (s.size ?? 1) * (SIZES[who] ?? 0.96), s.hue ?? 0]); A('aTint', 3, (s) => s.tint ?? [0, 0, 0]);
       const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, side: fragmentShader === FS ? THREE.FrontSide : THREE.DoubleSide })); o.frustumCulled = false; mesh.add(o); groups.push({ g, o, all, list, part }); return o; };
-    put(src, mine, FS, 'whole'); put(thin(src), mine, FS, 'light');
+    put(src, mine, FS, 'whole'); put(thin(src, light ? 22 : 34), mine, FS, 'light');
     // what they wear for the night: party hats on the head, sticks that glow in the hands. Tied to one bone each, in the place they have at rest
     const inv = c.model.bindMatrix.clone().invert(), number = (n) => sk.bones.findIndex((b) => b.name === n), tied = (geo, bone, at, turn = null, glow = false) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); if (turn) g.applyMatrix4(turn); g.translate(...at); g.applyMatrix4(inv); const n = g.attributes.position.count; g.setAttribute('skinIndex', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : number(bone))), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); if (glow) for (let i = 0; i < n; i++) g.attributes.uv.setXY(i, 2, 0); return g; };
     actor.home(); c.model.updateMatrixWorld(true); sk.bones[0].updateMatrixWorld(true); const at = (n) => sk.bones[number(n)].getWorldPosition(new THREE.Vector3()), head = at('Head'), box = new THREE.Box3().setFromBufferAttribute(src.attributes.position).applyMatrix4(c.model.bindMatrix), top = box.max.y, hats = mine.filter((s) => s.hat).map((s) => ({ ...s, tint: s.hat })), sticks = mine.filter((s) => s.stick).map((s) => ({ ...s, tint: s.stick }));
@@ -66,6 +66,6 @@ export async function createCrowd(scene, spots, { disco, step = async () => {} }
   }
   // who is drawn at all, and how finely: only who can be in the picture. In the floor's mirror everybody is the light one
   const sort = (cam, mirrored) => { const e = cam.position; cam.getWorldDirection(v); const flat = Math.hypot(v.x, v.z), wide = Math.tan(cam.fov * Math.PI / 360) * Math.max(1, cam.aspect) * 1.25, all = flat < 0.75, wx = v.x / flat, wz = v.z / flat;
-    for (const G of groups) { let k = 0; G.list.forEach((s, i) => { const x = s.p[0] - e.x, z = s.p[2] - e.z, d = Math.hypot(x, z, e.y), on = x * wx + z * wz, off = Math.abs(x * wz - z * wx); if (!all && (on < -10 || off > on * wide / flat + 14)) return; if (G.part === 'whole' ? mirrored || d > NEAR : G.part === 'light' ? !mirrored && d <= NEAR : false) return; for (const { data, b, n } of G.all) for (let c = 0; c < n; c++) b.array[k * n + c] = data[i * n + c]; k++; }); G.g.instanceCount = k; G.o.visible = k > 0; for (const a of G.all) a.b.needsUpdate = true; } };
+    for (const G of groups) { let k = 0; G.list.forEach((s, i) => { if (light && mirrored && i % 2) return; const x = s.p[0] - e.x, z = s.p[2] - e.z, d = Math.hypot(x, z, e.y), on = x * wx + z * wz, off = Math.abs(x * wz - z * wx); if (!all && (on < -10 || off > on * wide / flat + 14)) return; if (G.part === 'whole' ? mirrored || d > near : G.part === 'light' ? !mirrored && d <= near : false) return; for (const { data, b, n } of G.all) for (let c = 0; c < n; c++) b.array[k * n + c] = data[i * n + c]; k++; }); G.g.instanceCount = k; G.o.visible = k > 0; for (const a of G.all) a.b.needsUpdate = true; } };
   return { mesh, sort, places: spots, uni, show(beat, { rise = 0, light = {}, open = [0, 9, 0] } = {}) { uni.uBeat.value = beat; uni.uOpen.value.set(...open); uni.uRise.value = rise; for (const [k, u] of [['key', 'uKey'], ['side', 'uSide'], ['back', 'uBack'], ['air', 'uAir']]) if (light[k]) uni[u].value.set(...light[k]); } };
 }

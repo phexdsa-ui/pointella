@@ -29,10 +29,11 @@ Who is where, what they dance, and that Ivan is the grumpy one are choices made 
 | `crowd.js` | 230 guests: the characters' small models, their dances worked out once into a texture, drawn by the graphics chip |
 | `player.js` | the end: the dancer a player steers, and the hand that plays him in the film |
 
-- **Everything follows from the film's time**; only cloth is worked out step by step, and gets a moment to settle after a jump.
+- **Everything follows from the film's time**; only cloth is worked out step by step, and gets a moment to settle after a jump. Ivan's hair is far firmer here than on the Characters page (`party.js`; Phex: "hairs need fixing"): softer, it slid round his neck, jumped to the other side and frayed where he turned his head.
 - **Guests**: only who can be in the picture is drawn, whole when nearer than 40 units, else with a sixth of the triangles; in the floor's mirror always so. `gap: [x, z, r]` in a scene or shot keeps a circle free of them.
 - **No strobe**: light swells on the beat, twice a second at most, so that nobody's eyes or health suffer.
-- **A phone** gets the small models of everybody the camera stays away from (`light`, `?light=1`): 90 MB in place of 135.
+- **A phone** (`light`, `?light=1`) has only Ivan whole; everybody else is their small model (without the New Year look), so the two close-ups of Vesper and Nova stand further back there (`at` in `shots.js`). The guests are simpler, every other one is in the floor's mirror, Ivan is not, and only his cape and skirt throw a shadow. With five whole characters Phex's phone hung when they came out of the ship (2026-12-30: "gets stuck ... after the ship is landing"): 900 MB on the graphics card and two million triangles of them in one picture. `test-new-year-play.html` keeps it under 450 MB.
+- **"Lights, camera…"** draws every scene once; clothes are not let swing for that (`party.quick`), nobody sees it.
 - A dance keeps its beat by `DANCES` in `crowd.js`: how many beats one round of the move takes.
 
 ## Your turn

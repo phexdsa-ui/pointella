@@ -5,7 +5,7 @@
 <title>Pointella: New Year film, your turn</title>
 <!--
   The end of the New Year film (games/film.html?film=newyear, docs/new-year-film.md), played with touches: nothing is loaded before a tap, the film's own hand plays until somebody touches,
-  the stick walks Ivan, a tap on a dance dances it, the music goes round for as long as one dances, Skip ends it. Needs three.js from jsdelivr.
+  the stick walks Ivan, a tap on a dance dances it, the music goes round for as long as one dances, Skip ends it. And what the phone's lighter version (?light=1) asks of the graphics card. Needs three.js from jsdelivr.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -21,6 +21,8 @@ const W = () => frame.contentWindow, S = () => W().__cut, el = (id) => frame.con
 try {
   frame.src = '../games/film.html?px=0.2&film=newyear&mute=1&warm=0&light=1'; await until(() => S() && el('play')?.onclick, 20000); safeCapture(W()); W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('not in a test')); check('nothing is loaded before a tap', !S().loading);
   await tap(el('play'), { win: W() }); check('it plays, with the lighter people of a phone', await until(() => S().playing || S().error, 280000) && !S().error, S().error); const own = S().cut.shots.find((s) => s.play); S().t = own.from + 2; await until(() => !el('hud').hidden && S().frames > 2, 20000); check('until it is touched the film\'s hand plays', !S().game && el('turn').textContent === 'Your turn');
+  { const P = S().intro.party.people.who; check('on a phone only Ivan is whole', Object.keys(P).filter((id) => P[id].c.worn).join() === 'warrior'); // five of them were 900 MB, and a phone hung when they came out of the ship
+    let most = 0; const paint = (id) => { const s = S().cut.shots.find((x) => x.id === id); S().paint(s.from + s.secs / 2, 0.016); most = Math.max(most, S().stage.three.info.render.triangles); }; for (const id of ['ramp', 'awe', 'whales', 'away']) { S().stage.three.info.reset(); paint(id); } S().paint(own.from + 2, 0.016); check('no scene asks a phone for more than two million triangles', most > 1e5 && most < 2e6, Math.round(most)); const now = S().stage.cost.memory, all = (now.textures + now.models) / 1e6; check('and its graphics memory stays under 450 MB', all > 100 && all < 450, `${Math.round(all)} MB`); }
   { const st = el('stick'), r = st.getBoundingClientRect(), e = (type, x, y) => st.dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })); e('pointerdown', r.x + r.width / 2, r.y + r.height / 2); e('pointermove', r.x + r.width * 0.9, r.y + r.height / 2); check('a touch takes over', !!S().game && el('turn').textContent === 'You dance!'); const x = S().game.state.x; check('the stick walks him', await until(() => S().game.state.x > x + 2, 20000), `${x.toFixed(1)}, ${S().game.state.x.toFixed(1)}`); e('pointerup', r.x + r.width * 0.9, r.y + r.height / 2); }
   el('moves').children[1].dispatchEvent(new (W().PointerEvent)('pointerdown', { bubbles: true, pointerId: 2 })); check('a tap on a dance dances it', await until(() => S().game.state.move === 1, 10000)); S().t = own.from + own.secs - 0.15; check('at the end of the music it goes round', await until(() => S().t < own.from + own.secs - 2 && S().t >= own.from, 60000) && S().playing && !S().ended, S().t);
   await tap(el('wide'), { win: W() }); await tap(el('skip'), { win: W() }); check('Skip ends it', S().ended && !el('card').hidden);
