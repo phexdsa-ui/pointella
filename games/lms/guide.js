@@ -19,7 +19,7 @@
 
 import { TYPES, TYPE_IDS, FLAGS, FLAG_IDS, BONUS_KINDS, RULES, MONSTERS, MONSTER_IDS } from './rules.js';
 import { drawMonster, drawTreasure } from './monsters.js';
-import { drawMothership, drawShipHD, drawFlagship, drawRock, drawBonus, drawItem, drawPopcorn, formation, TEAM_LOOKS, LOOK_NAMES, FLAG_COLOUR } from './looks.js';
+import { drawMothership, drawShipHD, drawFlagship, drawRock, drawBonus, drawItem, drawPopcorn, formation, FEW, TEAM_LOOKS, LOOK_NAMES, FLAG_COLOUR } from './looks.js';
 import { FLEETS, TEAM_FLEETS } from './fleets.js';
 import { FACTIONS, loadShipArt, shipArt } from './ship-art.js';
 import { BRAND } from '../../ui/brand.js';
@@ -41,10 +41,10 @@ function ring(g, x, y, r, col, n, size, spin = 0, a = 1) {
   g.globalAlpha = 1;
 }
 function fleet(g, w, h, t, type, colour) {
-  const sc = Math.min(w, h) / 46, n = 10;
+  const sc = Math.min(w, h) / (type === 'dart' ? 58 : 46), n = FEW[type];
   for (let i = 0; i < n; i++) {
     const [lx, ly] = formation(type, i, n);
-    drawShipHD(g, w / 2 + lx * sc * (type === 'lance' ? 1.25 : 1) + (type === 'dart' ? sc * 8 : 0), h / 2 + ly * sc, sc * 2.6, colour, Math.sin(t * 0.5) * 0.1, type, t, i);
+    drawShipHD(g, w / 2 + lx * sc * (type === 'lance' ? 1.25 : 1) + (type === 'dart' ? sc * 2 : 0), h / 2 + ly * sc, sc * 2.6, colour, Math.sin(t * 0.5) * 0.1, type, t, i);
   }
 }
 

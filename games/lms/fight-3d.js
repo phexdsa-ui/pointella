@@ -14,7 +14,7 @@
 //   f3.end(kind, team)         it is over: 'monster', it goes down; else that team won and the camera goes with it
 //   f3.within(box)             the part of the screen that is free, { x, y, w, h } in CSS px: the picture moves over there; null: all of it
 //   f3.look(fid)               the camera follows that fleet; null: no more
-//   f3.spots()                 [{ fid, x, y, z, a, out, bx, bz }] where each fleet flies and faces, if it is on a pass, its place in the line, lead: with a mothership (tests)
+//   f3.spots()                 [{ fid, x, y, z, a, out, bx, bz }] where each fleet flies and faces, if it is on a pass, its place in the line, off: how far its flagship is from its middle, lead: with a mothership (tests)
 //   f3.labels()                [{ fid, pid, ships, team, x, y, near }] each fleet's spot on the screen (CSS px), behind you left out
 //   f3.camera                  fight-camera.js: who moves it and how; f3.view: where it is; f3.orbit(dx, dy)  f3.zoom(k)  px dragged and a factor
 //   f3.stage, f3.state         state for tests: { ships: in the fight, drawn: those in the picture, models, boxes, shots, booms, beams, kinds: different ships drawn, high: finer ships, highFlags: flagships of them, k: 0..1 the flight in }; f3.fx: the engines,
@@ -25,7 +25,7 @@ import { lightGeometry } from '../../src/ships/light-mesh.js';
 import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
 import { TEAM_FLEETS } from './fleets.js';
 import { FLAG_IDS, RULES, TEAMS, TYPES, effectNow, effectAt, hasFlag } from './rules.js';
-import { FLAG_AT, formation } from './looks.js';
+import { formation } from './looks.js';
 import { beastModel, flagshipOf, fleetShipOf, highShip, shipArt, shipOf } from './ship-art.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { headed, shotAt, sidesOf } from './fights.js';
@@ -289,8 +289,6 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   const teamOf = (f) => g.P(f.owner).team;
   // Few ships of a type are bigger ones, many are smaller (g.size, the simulator's "By size"): between as much hull and as much length (choice)
   const big = (type) => g.size[type] ** -0.6;
-  // a longer arrowhead of Darts: its flagship is that much further back
-  const rows = (n) => (Math.sqrt(8 * n + 1) - 1) / 2, behind = (type) => (type === 'dart' ? (rows(g.capOf(type)) - rows(RULES.cap)) * 8 : 0);
   const crews = new Map(), leads = new Set(), turnOf = new Map(), LEN = { dart: SPACE.ship, lance: SPACE.ship * 1.4, ward: SPACE.ship * 1.25 }, ESCORT = 3, WIDE = 1.35, ORDER = [0, 0, 1, 0, 3, 0, 2, 0, 4, 0, 0, 0, 2, 0, 5, 0, 1, 0, 6, 0], OWN = [0];
   const threeOf = (team, first) => [first ?? TEAM_FLEETS[team][0], ...TEAM_FLEETS[team].filter((q) => q !== (first ?? TEAM_FLEETS[team][0]))];
   // whose ships a fleet flies: what its player picked, or its turn among the three
@@ -487,9 +485,9 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
         if (i === n - 1 && hurt > 0.25) { fx.smoke(p, zero, small * (0.25 + 0.3 * hurt), 0.9 + hurt, hurt); if (hurt > 0.6) dot(p, V(rnd(3), rnd(3), rnd(3)), GOLD, 0.35, 0.16, 1, 1.4); }
       }
     }
-    // the flagship, bigger, behind or in the middle of them
-    const lead = f.flag && leads.has(f.id) && whole(teamOf(f)), fl = lead ? SPACE.lead : SPACE.flag, [flx] = FLAG_AT[f.type], fo = lead ? (flx ? -6 : 0) : (flx ? flx - 6 - behind(f.type) : 0) * SPACE.form * crew.wide; dirV.set(cos, 0, sin);
-    s.flag.set(s.pos.x + cos * fo, s.pos.y + (lead ? 3.2 : 0.9) + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z + sin * fo);
+    // the flagship, bigger, in the middle of them
+    const lead = f.flag && leads.has(f.id) && whole(teamOf(f)), fl = lead ? SPACE.lead : SPACE.flag; dirV.set(cos, 0, sin);
+    s.flag.set(s.pos.x, s.pos.y + (lead ? 3.2 : 0.9) + Math.sin(T * 0.5 + f.id) * 0.25, s.pos.z);
     const boss = lead ? shipOf(col, fleetOf(f.owner)) : f.flag ? flagshipOf(col, f.flag, pick) : -1, bpx = fl * scale.value / Math.max(1, cam.position.distanceTo(s.flag)), bl = state.crowded || lead ? (bpx < 60 ? 2 : bpx < 150 ? 1 : 0) : 0;   // over 1,200 ships also the far flagships are light
     if (f.flag && hidden) state.ships++;   // it is there, under its arrow or beside the picture
     if (f.flag && !hidden) put(boss, finer(boss, bl, s.flag, fl, s.hiFlag, (q) => { s.hiFlag = q; }, true), s.flag, dirV, Math.sin(T * 0.5 + f.id) * 0.05 + s.bank * 0.7, fl, c, lead ? 0 : 0.15);
@@ -670,7 +668,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     flown: () => [...new Set([...models].filter(([key, q]) => key >= 0 && q.n).map(([key]) => Math.floor(key / 8)))],   // the numbers of the ships drawn just now (tests)
     shells: () => [...seen].filter(([, s]) => s.shell).map(([fid]) => fid),   // the Wards whose shell is drawn (tests)
     crowdAt: (fid) => crowdAt(seen.get(fid).pos),
-    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null, prey: s.prey?.fid ?? null, lead: leads.has(fid) && whole(teamOf(s.f)) })),
+    spots: () => [...seen].map(([fid, s]) => ({ fid, x: s.pos.x, y: s.pos.y, z: s.pos.z, a: s.a, out: !!s.pass, off: s.f.flag ? Math.hypot(s.flag.x - s.pos.x, s.flag.z - s.pos.z) : 0, bx: s.base.x, bz: s.base.z, group: bandOf.get(fid)?.[0].id ?? null, prey: s.prey?.fid ?? null, lead: leads.has(fid) && whole(teamOf(s.f)) })),
     groups: () => bands.map((b) => ({ id: b.id, team: b.team, type: b.type, n: b.who.size, laid: b.laid, r: b.r, out: !!b.pass, x: b.pos.x, y: b.pos.y, z: b.pos.z, bx: b.base.x, by: b.base.y, bz: b.base.z })),
     labels() {
       const out = []; if (!stage.width) return out;
