@@ -25,10 +25,10 @@ export const NEWYEAR = [
   { beats: 4, ...S('party', 10), cam: (k, v, P) => ({ eye: [mix(52, 45, k), 5.5, mix(54, 56, k)], look: [47, 5.6, 30], fov: 36, focus: 27, gap: [50, 38, 16] }) },
   { beats: 6, ...S('grump', 0) },
   // ten to go
-  { beats: 6, mark: 'count', ...S('count', 0), cam: (k) => ({ eye: [mix(6, -4, k), mix(19, 23, k), mix(92, 98, k)], look: [0, mix(48, 56, k), -140], fov: 54, focus: 400 }) },
+  { beats: 6, mark: 'count', ...S('count', 0), cam: (k) => ({ eye: [mix(6, -4, k), mix(19, 23, k), mix(92, 98, k)], look: [0, mix(53, 60, k), -140], fov: 58, focus: 400 }) },
   { beats: 4, ...S('count', 3), cam: (k, v, P) => ({ eye: [mix(-3, -1, k), 8, 6], look: [-3, 9, 30], fov: 40, focus: 30 }) },
   { beats: 4, ...S('count', 5), cam: (k, v, P) => at(P, 'warrior', mix(2.6, 1.8, k), -0.6, mix(-13, -11, k), 34, { up: -1.4 }) },
-  { beats: 6, ...S('count', 7), cam: (k) => ({ eye: [mix(-12, -10, k), 5, mix(66, 60, k)], look: [0, mix(38, 50, k), -120], fov: 58, focus: 400 }) },
+  { beats: 6, ...S('count', 7), cam: (k) => ({ eye: [mix(-12, -10, k), 5, mix(66, 60, k)], look: [0, mix(46, 57, k), -120], fov: 61, focus: 400 }) },
   // midnight
   { beats: 10, mark: 'midnight', ...S('sky', 0) },
   { beats: 4, ...S('cheer', 0), cam: (k, v, P) => ({ eye: [mix(-6, 3, k), 6.5, mix(4, 7, k)], look: [-1, 9.4, 30], fov: 42, focus: 30 }) },
@@ -41,7 +41,7 @@ export const NEWYEAR = [
   { beats: 4, ...S('all', 4), cam: (k) => ({ eye: [mix(-58, -40, k), 26, mix(62, 70, k)], look: [4, 12, -30], fov: 48, focus: 110 }) },
   { beats: 8, mark: 'wink', ...S('face', 0) },
   { beats: 10, mark: 'away', ...S('away', 0) },
-  { beats: 14, ...S('planet', 0), title: ['Happy New Year', '2027'], close: 0.4 },
+  { beats: 14, ...S('planet', 0), title: ['Happy New Year', '2027'], gold: true, close: 0.4 },
   // and now you
   { beats: 24, mark: 'play', ...S('play', 0), open: 0.4, play: true },
   { beats: 8, black: true, logo: true },
