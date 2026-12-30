@@ -17,7 +17,7 @@ import { createAimRing } from './aim-ring.js';
 import { insets } from './hud.js';
 import { MARK_EVENTS, MARK_EACH, EVENT_AHEAD } from './marks.js';
 import { KEEP_MAX, xyText } from './places.js';
-import { longTag } from './wings.js';
+import { longTag, FLEDGE_TAG } from './wings.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, BG = 'Bungee, Fredoka, system-ui', FR = 'Fredoka, system-ui';
 export const FLAG_COLOUR = Object.freeze({ own: C['mood-mint'], event: C['mood-amber'], tp: C['mood-sky'], rally: C['mood-lilac'], prime: C.bad, defend: C.dot });
@@ -315,7 +315,7 @@ export function createFlags(ui, { kept, here, partner = null, now = Date.now, do
     for (const m of rest) { const k = tagOf(m.by); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
     const long = (tag) => longTag(team(), tag), mates = home ? by.get(home) ?? [] : []; if (home) by.delete(home);
     if (star && star.tag !== home && !by.has(star.tag)) by.set(star.tag, []);
-    const pinned = (k) => !!star && k === star.tag, order = [...by].sort(([a, x], [b, y]) => pinned(b) - pinned(a) || !a - !b || y.length - x.length || a.localeCompare(b));
+    const none = (k) => !k || k === FLEDGE_TAG, pinned = (k) => !!star && k === star.tag, order = [...by].sort(([a, x], [b, y]) => pinned(b) - pinned(a) || none(a) - none(b) || y.length - x.length || a.localeCompare(b));
     return [{ ...you, sub: 'wing' }, { title: txt('Your Wing\'s flags'), word: home ? `[${long(home)}]` : '', icon: 'wing', rows: few(mates.map(line), 'wing'), sub: 'wing' }, { ...quiet, sub: 'wing' },
       { ghost: true, sub: 'wing', rows: [], none: home ? txt('Nothing here right now') : txt('Join a Wing to see its flags here') }, { ghost: true, sub: 'team', rows: [], none: txt('Nothing here right now') },
       ...order.map(([k, ms]) => { const w = wings.find((q) => q.tag === k); return { title: k ? `[${long(k)}]${w?.name ? ` ${w.npc ? txt(w.name) : w.name}` : ''}` : txt('No Wing'), fold: `w${k}`, open: pinned(k) || order.length === 1, keep: pinned(k), icon: k ? 'wing' : 'people', crest: w?.crest ?? null, kinds: [...new Set(ms.map((m) => `fl-${m.kind}`))], rows: few(ms.map(line), `w${k}`), sub: 'team',
