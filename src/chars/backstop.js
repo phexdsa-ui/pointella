@@ -18,6 +18,7 @@ export const STOP = {
   over: 0.9,         // most a bar pushes
   keep: 0.5,         // a bar lets cloth in half as deep as it lay at rest (0: her hips bulge, 1: a crouched thigh shows)
   grow: 1.12,        // the bars here against those of the swinging lines: a knee is thicker than its bar
+  share: 1,          // how much of the way out a bar pushes: less than all keeps cloth with an inside of its own in its order, the lining under the leather
   smooth: 8,         // rounds of evening out which way is out of the body
 };
 
@@ -62,7 +63,7 @@ export function createStop(mesh, cloth, opts = {}) {
       float ml = length(more); if (ml > 0.0) transformed += more * min(1.0, ${f(S.over)} / ml) * loose; }` : ''}`;
   const stop = { count, into(material) {
     const pars = bars.length ? `attribute vec4 stopStill; attribute float stopTrunk;
-    vec3 outOfBar(vec3 p, vec3 a, vec3 b, float r, float r2, float still) { vec3 d = b - a; float u = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); vec3 o = p - a - d * u; float l = length(o); return l < 1e-6 ? vec3(0.0) : o / l * max(0.0, mix(r, r2, u) - still - l); }\n` : '', was = material.onBeforeCompile, own = material.customProgramCacheKey; material.onBeforeCompile = function (s, r) { was?.call(this, s, r); s.vertexShader = head + pars + s.vertexShader.replace('#include <skinning_vertex>', body); }; material.customProgramCacheKey = function () { return `${own?.call(this) ?? ''}|stop${body}`; }; material.needsUpdate = true; return material;
+    vec3 outOfBar(vec3 p, vec3 a, vec3 b, float r, float r2, float still) { vec3 d = b - a; float u = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); vec3 o = p - a - d * u; float l = length(o); return l < 1e-6 ? vec3(0.0) : o / l * ${S.share.toFixed(2)} * max(0.0, mix(r, r2, u) - still - l); }\n` : '', was = material.onBeforeCompile, own = material.customProgramCacheKey; material.onBeforeCompile = function (s, r) { was?.call(this, s, r); s.vertexShader = head + pars + s.vertexShader.replace('#include <skinning_vertex>', body); }; material.customProgramCacheKey = function () { return `${own?.call(this) ?? ''}|stop${body}`; }; material.needsUpdate = true; return material;
   }, shadow(material) { stop.into(material); return stop.into(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: material.side })); } };
   cloth.userData.stop = stop; return stop;
 }

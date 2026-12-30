@@ -9,8 +9,6 @@
 //       stiff   0 a silk scarf ... 1 a board: how much it goes back to its own shape
 //       drag    how much air it catches; thick: how far it stays off the body
 //       over    the name of a part this one hangs outside of (a cape over a skirt), and gap: how far off it
-//       loose   { at: [[x, y, z], ...], hold }: the first lines from both edges, whose first point is not fast either but only drawn to these places
-//               (her left side at rest, mirrored for the right): a cape with armholes hangs behind the arms, not round them
 //       behind  [{ on: 'Head', z }, { on: 'Spine02', z }]: never in front of her. Two walls, each turning with its bone, z behind (-) or before it
 //               at rest: the upper points stay behind the first, the lower ones behind the second, those between behind a mean of both
 //   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for, move, way }]: what it (or only the part `for`) can't go through;
@@ -57,13 +55,11 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   const by = Object.fromEntries(mesh.skeleton.bones.map((b) => [b.name, b])), P = [], links = [], all = [];
   for (const p of parts) {
     for (const L of p.lines) { L.on.updateWorldMatrix(true, false); L.at0 = L.on.matrixWorld.clone(); }
-    const at = p.lines.map((L, r) => L.bones.map((b, i) => { P.push({ p, L, i, deep: p.deep?.[i] ?? i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), give: new THREE.Vector3(), need: new THREE.Vector3(), still: null, by: new THREE.Vector3(), pull: 0, soft: 0.1, top: 0, w: i || p.loose?.at[Math.min(r, p.lines.length - 1 - r)] ? 1 : 0 }); return P.at(-1); }));
+    const at = p.lines.map((L, r) => L.bones.map((b, i) => { P.push({ p, L, i, deep: p.deep?.[i] ?? i, b, home: L.home[i], now: new THREE.Vector3(), was: new THREE.Vector3(), aim: new THREE.Vector3(), aim0: new THREE.Vector3(), aim1: new THREE.Vector3(), give: new THREE.Vector3(), need: new THREE.Vector3(), still: null, by: new THREE.Vector3(), pull: 0, soft: 0.1, top: 0, w: i ? 1 : 0 }); return P.at(-1); }));
     all.push({ p, at });
   }
-  const spots = () => { for (const x of P) { x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); if (x.lay) x.lay1.copy(x.lay).applyMatrix4(x.L.on.matrixWorld); if (x.away) x.out.copy(x.away).transformDirection(x.L.on.matrixWorld); } };
+  const spots = () => { for (const x of P) { x.aim1.copy(x.home).applyMatrix4(x.L.on.matrixWorld); if (x.away) x.out.copy(x.away).transformDirection(x.L.on.matrixWorld); } };
   spots();
-  for (const { p, at } of all) if (p.loose) at.forEach((row, r) => { const to = p.loose.at[Math.min(r, at.length - 1 - r)]; if (!to) return; const inv = row[0].L.on.matrixWorld.clone().invert(); vb.set(Math.sign(row[0].aim1.x) * to[0], to[1], to[2]).sub(row[0].aim1);
-    row.forEach((x, i) => { const k = 1 - i / 3; if (k > 0) { x.lay = x.aim1.clone().addScaledVector(vb, k).applyMatrix4(inv); x.lay1 = new THREE.Vector3(); } }); });
   // for a coat that is thrown back: each point's place at rest, round the hip
   const turnAt = new THREE.Vector3().setFromMatrixPosition((by.Hip ?? mesh.skeleton.bones[0]).matrixWorld), swept = new Map();
   function sweep(name, side, k, turn = 1.1, soft = 0.1) { swept.set(name, { side, k, turn, soft }); } // soft: how hard it is pulled there
@@ -190,7 +186,6 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
       va.copy(x.now).sub(x.was); x.was.copy(x.now); // how far it went in the last step
       const air = 1 - Math.exp(-x.p.drag * 3 * TICK); const w = x.p.behind ? calm : wind; va.x += (w[0] * TICK - va.x) * air; va.y += (w[1] * TICK - va.y) * air; va.z += (w[2] * TICK - va.z) * air;
       x.now.add(va); x.now.y -= G * TICK * TICK;
-      if (x.lay) { x.now.lerp(x.lay1, x.p.loose.hold); continue; }
       x.now.lerp(x.aim, x.p.stiff * x.p.stiff * 0.5 / (1 + x.deep * 0.6) + (x.p.slip ?? 0) * 0.04 + (pulled ? x.soft * x.pull : 0)); // back to its own shape, less so further down
     }
     grabs(s);
