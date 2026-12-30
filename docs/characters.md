@@ -508,6 +508,14 @@ about where she looks"): `ahead()` in `to-moves.py` turns head and neck level an
 It also runs with the hips 20 to 28 degrees beside its way: `straight()` turns the whole body into it over the footprints it had, a standing foot keeps one spot and
 one direction, and she sits up to 3.5 cm lower where a leg would be too short.
 
+**A walk of his own: Ivan** (`walk: 'proud'` in `rigged.js`). The shared Walk stoops and looks at the ground, his cape stood off his back like a board in it
+and the skirt puffed up over the knee (Phex: "get the walk developed there"). His is made from "A tall strong king walks forward slowly and majestically, back
+straight, shoulders wide, arms swinging relaxed at the sides.", seed 5, 165 poses, the best of three: longest steps, arms that swing, the calmest skirt (a choice).
+`=round` behind the folder's name in `to-moves.py` cuts the two steps out of it that fit together best and lets them go round for ever.
+The Walk key of the Characters page plays it on him, in both his looks, as soon as the moves are loaded (the shared one until then, or without a network); everyone else finds it
+as "Proud walk" in the Walk tab of Moves. The staged fight, Brawl and the scenes keep the shared walk. Another character gets one the same way: a move
+that goes round, and its key as `walk`. The cape hangs looser everywhere (`HANGS` in `worn.js`).
+
 ### A staged fight
 
 `games/fight.html` (a card on the start page): two characters walk up, say a line each and fight

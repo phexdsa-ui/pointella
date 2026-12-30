@@ -25,7 +25,7 @@ import { loadGlb } from '../src/chars/sample.js';
 import { restOf, tidySkin } from '../src/chars/skin.js';
 import { createActor, poseAt, clip, MOVE_NAMES, SHOWS } from '../src/chars/moves/play.js';
 import { BONES } from '../src/chars/moves/bones.js';
-import { MORE, MORE_GROUPS, loadMore, morePose } from '../src/chars/moves/load-more.js';
+import { MORE, MADE, MORE_GROUPS, loadMore, morePose } from '../src/chars/moves/load-more.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__rigged, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
 const angle = (a, b) => { let m = 0; for (let i = 0; i < a.q.length; i += 4) m = Math.max(m, 2 * Math.acos(Math.min(1, Math.abs(a.q[i] * b.q[i] + a.q[i + 1] * b.q[i + 1] + a.q[i + 2] * b.q[i + 2] + a.q[i + 3] * b.q[i + 3])))); return m; };
@@ -39,7 +39,7 @@ try {
   section('the moves');
   const keys = Object.keys(MORE), size = (await (await fetch('../src/chars/moves/more.bin')).arrayBuffer()).byteLength;
   await Promise.all([loadMore(), loadMore()]);
-  check(`${keys.length} moves, the file as long as they say`, keys.length > 80 && size === Math.max(...Object.values(MORE).filter((m) => !m.path).map((m) => m.at + m.n * (16 + 22 * 8))), size);
+  check(`${keys.length} moves, the file as long as they say`, keys.length > 80 && size === Math.max(...Object.entries(MORE).filter(([k]) => !(k in MADE)).map(([, m]) => m.at + m.n * (16 + 22 * 8))), size);
   check('no move called like a shared one or a key of the page', !keys.some((k) => MOVE_NAMES.includes(k) || k in SHOWS || ['idle', 'look', 'swing'].includes(k)));
   check('each belongs to a tab, no tab is empty, no two in it have one name', keys.every((k) => MORE_GROUPS[MORE[k].group]) && Object.keys(MORE_GROUPS).every((g) => { const n = Object.values(MORE).filter((m) => m.group === g).map((m) => m.title); return n.length && new Set(n).size === n.length; }));
   const round = (k) => clip(k).secs + (MORE[k].loop ? 0 : 1.5);
@@ -64,6 +64,13 @@ try {
     check('it turns, and the next round goes on from there without a jump', Math.abs(c.turn) > 0.5 && seam < 0.1 && gap < 0.7 && step < 0.25, `turn ${c.turn}, ${seam.toFixed(2)} radians in a picture there, ${gap.toFixed(2)} in the run, ${step.toFixed(2)} legs in a picture`);
     const h = at(4).hip; check('on the spot all the while', h[0] === 0 && h[2] === 0);
   }
+  { // Ivan's own walk: upright, his eyes ahead; the shared one stoops and looks at the ground. It goes round without a jump and without going aside
+    const way = (p, bone, v) => { const i = BONES.indexOf(bone) * 4; return new THREE.Vector3(...v).applyQuaternion(new THREE.Quaternion(...p.q.slice(i, i + 4))); }, deg = (x) => x * 180 / Math.PI;
+    const look = (k) => { let lean = 0, down = 0; for (let i = 0; i < 24; i++) { const p = poseAt(k, clip(k).secs * i / 24), up = way(p, 'Spine02', [0, 1, 0]); lean += deg(Math.atan2(up.z, up.y)) / 24; down -= deg(Math.asin(way(p, 'Head', [0, 0, 1]).y)) / 24; } return { lean, down }; };
+    const own = look('proud'), all = look('walk'); check('Ivan walks upright and looks ahead', own.lean < 6 && Math.abs(own.down) < 8 && all.lean > own.lean + 6 && all.down > 12, `leans ${own.lean.toFixed(0)} degrees, looks ${own.down.toFixed(0)} down; the shared walk ${all.lean.toFixed(0)} and ${all.down.toFixed(0)}`);
+    const c = clip('proud'), e = 1 / 60, v = (t) => angle(poseAt('proud', t), poseAt('proud', t + e)); let most = 0; for (let t = 0.2; t < c.secs - 0.4; t += e) most = Math.max(most, v(t)); const seam = Math.max(...[-3, -2, -1, 0, 1, 2].map((k) => v(c.secs + k * e)));
+    check('his walk goes round: no jump where it begins again, straight on', seam <= most * 1.1 && Math.abs(poseAt('proud', c.secs * 5).hip[0] - poseAt('proud', 0).hip[0]) < 0.02 && c.stride > 0.8, `${seam.toFixed(3)} there, ${most.toFixed(3)} elsewhere, stride ${c.stride}`);
+    check('who has a walk of their own has one there is', Object.values(RIGGED).filter((r) => r.walk).every((r) => MORE[r.walk]?.loop) && RIGGED.warrior.walk === 'proud'); }
   { const a = poseAt('stroll', 0), b = poseAt('stroll', clip('stroll').secs); check('as a clip a walk goes on: a round later it is a stride further', b.hip[2] - a.hip[2] > 1, (b.hip[2] - a.hip[2]).toFixed(2)); }
 
   for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].stiff)) {

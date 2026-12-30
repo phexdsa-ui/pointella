@@ -92,7 +92,7 @@ import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import * as THREE from 'three';
 import { createActor, showPose, poseAt, SHOWS } from '../src/chars/moves/play.js';
-import { MORE, MORE_GROUPS, loadMore, morePose, walkUp, WALK_UP } from '../src/chars/moves/load-more.js';
+import { MORE, MADE, MORE_GROUPS, loadMore, morePose, walkUp, WALK_UP } from '../src/chars/moves/load-more.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
@@ -196,6 +196,7 @@ async function show(who) {
   for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
   cur = state.cur = c; Object.assign(orbit, { yaw: 0.35, pitch: 0.08, zoom: 1 }); off.fill(0); aim(); Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { get pos() { return c.dotsNow(); } }, textured: !!c.model });
+  if (c.R.walk && !state.moreHere) loadMore().then(() => { state.moreHere = true; credit(); }, () => { /* no network: the shared walk */ });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('green').hidden = !c.model;
@@ -220,7 +221,8 @@ function greet(who) {
   if (state.who === who && !state.loading) sayLine(who); else show(who);
 }
 function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
-function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${MORE[state.move]?.path ? 'move made with Kimodo' : state.move in MORE ? 'move from Rodin' : 'drag or pinch'}`; }
+const playing = () => (state.move === 'walk' && cur?.R.walk && state.moreHere ? cur.R.walk : state.move); // someone's own walk, as soon as it is loaded
+function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${playing() in MADE ? 'move made with Kimodo' : state.move in MORE ? 'move from Rodin' : 'drag or pinch'}`; }
 let wanted = 0; // the newest move asked for: one that loads must not come after another was tapped
 // The green test (docs/characters.md): the body flat green, what is worn flat violet, through every move; a tap on a move stays with that one
 const GREEN_SECS = 2.5, allMoves = () => ['idle', ...Object.keys(SHOWS), ...Object.keys(MORE)].filter((m) => !cur?.R.stiff || m in MOVES);
@@ -360,19 +362,20 @@ function frame(_, gap) {
   if (state.up && !state.loading && t > WALK_UP + 0.2) { const gone = walkUp(t).pose.gone; setMove('idle'); state.stood = gone; return frame(_, gap); } // she is there
   const armed = state.gun && cur.gun, showing = state.gunHeld != null || (state.move === 'idle' && gunT >= 0) ? gunT : null;
   const hips = armed ? cur.gun.body(showing) : null; // they throw the coat back
-  let gone = null; const shared = state.move in SHOWS, more = state.move in MORE, turns = {};
+  const move = playing();
+  let gone = null; const shared = move in SHOWS, more = move in MORE, turns = {};
   if (params) talkTurns(turns, t, params, !!state.line);
   if (cur.R.stiff) { ground.step(null); cur.actor.home(); poseBones(cur.rest, talkTurns(MOVES[state.move](t), t, params, !!state.line)); } else {
     // Idle, Look around and Swing are turns on top of the calm standing move; every move goes over into the next (flow.js)
-    const at = shared ? (s) => showPose(state.move, s).pose : more ? (s) => (state.up ? walkUp(s) : morePose(state.move, s)).pose : (s) => turned(poseAt('idle', s), MOVES[state.move](s));
+    const at = shared ? (s) => showPose(move, s).pose : more ? (s) => (state.up ? walkUp(s) : morePose(move, s)).pose : (s) => turned(poseAt('idle', s), MOVES[move](s));
     const moved = hips ? (s) => { const p = at(s); return { ...p, hip: [p.hip[0] + hips.x, ...p.hip.slice(1)] }; } : at; if (hips) for (const [b, l] of Object.entries(hips.turns)) turns[b] = [...(turns[b] ?? []), ...l];
-    const path = MORE[state.move]?.path; if (cur.worn || path) gone = at(t).gone; ground.step(path ? gone : state.stood, cur.actor.leg, cur.actor.floor);
-    state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(moved, t, dt, state.up ? 'walkup' : state.move, { turns, fist: (shared ? showPose(state.move, t) : more ? morePose(state.move, t) : { fist: 0.25 }).fist });
+    const path = MORE[move]?.path; if (cur.worn || path) gone = at(t).gone; ground.step(path ? gone : state.stood, cur.actor.leg, cur.actor.floor);
+    state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(moved, t, dt, state.up ? 'walkup' : move, { turns, fist: (shared ? showPose(move, t) : more ? morePose(move, t) : { fist: 0.25 }).fist });
   }
   if (armed) cur.gun.step(showing, { dt, arms: cur.worn?.arms, swing: cur.worn?.swing });
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU
-    cur.update({ dt, gone, leg: cur.actor?.leg, move: state.move }); if (params) cur.face.set(params);
+    cur.update({ dt, gone, leg: cur.actor?.leg, move }); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);
     const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);
     cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view
