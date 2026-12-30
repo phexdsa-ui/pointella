@@ -34,6 +34,9 @@ export const BUILDS = {
     levels: [['Ward', 'Turret', 'Mend', 'Yard'], ['Turret', 'Mend', 'Yard'], ['Mend', 'Yard'], []] },
   hq: { title: 'Headquarters', icon: 'defend', about: 'Take the other team\'s to win Rift Breach', model: 'hq.glb', lines: 'hq-low.glb', map: 'hq-light.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
   vault: { title: 'The Vault', icon: 'monster', about: 'The core\'s boss: its twenty plates open and fire', model: 'vault.glb', lines: 'vault-low.glb', map: 'vault-light.glb', same: true, angle: 1.3, minLen: 3.5, turn: 0, paint: false },
+  colossus: { title: 'Dice colossus', icon: 'monster', about: 'A boss to come: a giant of dice round a burning core', model: 'colossus.glb', lines: 'colossus-low.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
+  walker: { title: 'Walker', icon: 'monster', about: 'A boss to come: it stalks the core on four legs', model: 'walker.glb', lines: 'walker-low.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
+  nest: { title: 'Pirate nest', icon: 'monster', about: 'For the pirate hunt: halls, cranes and guns in a rock', model: 'nest.glb', lines: 'nest-low.glb', same: true, angle: 0.9, minLen: 3.5, turn: 0, paint: false },
   wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 

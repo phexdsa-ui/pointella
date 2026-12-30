@@ -18,6 +18,7 @@ smaller (12.6 MB against 84 and 93), because one part is used many times. For cr
 | `smoothkit.py`, `textures_regal.py`, `regal.py`, `gravity.py` | smooth hulls (`Body`, `blade`, `fang`, `bulb`, `claw_`) with polished edges; the nine Regal and seven Gravity ships |
 | `builds.py`, `textures_builds.py` | the ten plain buildings ([builds.md](builds.md)): dark steel (`TINT`, `WEAR`), `TEAL` lines of light, solar cells, rock, the portal's swirl |
 | `hall.py`, `textures_hall.py` | a Wing hall's 23 pieces ([lms/wings.md](lms/wings.md), "The pieces in 3D"): gears, truss, books, trees, tentacles; what a Wing paints is a material of its own; made light by `tools/model-kit/hall.mjs`, not `low.py` |
+| `titans.py`, `textures_titans.py` | the Dice colossus, the Walker and the pirate nest ([builds.md](builds.md)): armour from any set of corners (`armour`), joints, pistons, bellows, curved shields (`blade`); one side built, the other mirrored (`flipped`) |
 | `low.py` | a light copy: plain shapes, one picture baked from the full parts (colour, light, relief, shine); every part stays a node |
 | `station_low.py`, `vault_low.py`, `anchor_low.py`, `hq_low.py` | those plain shapes |
 | `pack.mjs` | packs a model for the repo; `--lines`: only its shape |
@@ -29,7 +30,7 @@ The steps with their commands: [the Aerie's README](../src/builds/models/aerie/R
 - One texture tile is about 0.75 units of a part (`K`), the same on all parts, so plates are equally fine everywhere.
 - Parts repeat: two ring sections make the ring. Faces cost where they are drawn, not in the file.
 - A face twice with the same points is thrown out by Blender: `finish()` stops with "broken faces".
-- What moves is a part of its own: the Vault's plates (`Plate-0` to `Plate-19`, in the order of three.js's icosahedron), the crystal, guns, aerial.
+- What moves is a part of its own: the Vault's plates (`Plate-0` to `Plate-19`, in the order of three.js's icosahedron), the crystal, guns, aerial. The joint of a titan's limb is its part's own middle; `src/builds/alive.js` turns it.
 - A part used many times is one shape in many places; `tools/model-kit/game.mjs` puts each there for the map.
 - `low.py` with `hull:<voxels across>,<triangles>,<smallest piece whose edges glow>,<rim>` needs no shapes by hand: a voxel shell round the whole model, its inside cut away, thinned, its picture
   baked from the full one; the highlights come from the large pieces, their soft rims pulled to one edge. About 15 seconds a building; three minutes for the Dice mothership. Thin aerials can get lost. A bowl (a jammer's dish) must be one closed, turned shell, else its hollow is filled up.
