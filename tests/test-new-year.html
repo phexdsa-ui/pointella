@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: New Year film test</title>
+<!--
+  The New Year film (games/film.html?film=newyear, docs/new-year-film.md): its cuts lie on the music's bars, the sound is as long as the picture; who must be seen is seen; nobody lies on the
+  floor who should stand; the guests are drawn lightly; and its end, where the viewer takes over: a stick that walks, a dance on the beat that counts and one beside it that doesn't,
+  the music goes round for as long as one dances, Skip ends it. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 440px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 420px; height: 210px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="film"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, frameErrors, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { FILMS } from '../src/story/shots.js';
+import { MARKS, NEWYEAR, NY_BEAT } from '../src/story/party/shots.js';
+import { createPlayer, handAt, MOVES, playTo } from '../src/story/party/player.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage();
+const W = () => frame.contentWindow, S = () => W().__cut, el = (id) => frame.contentDocument.getElementById(id);
+try {
+  section('the shot list');
+  check('what the music turns on lies on a bar', ['drop', 'count', 'midnight', 'solo', 'all', 'play', 'end'].every((k) => MARKS[k] % 2 === 0), JSON.stringify(MARKS));
+  check('ten seconds to count down', MARKS.midnight - MARKS.count === 10); check('it ends in the viewer\'s hands, then the name', NEWYEAR.at(-2).play && NEWYEAR.at(-1).logo); check('its beat is its own', FILMS.newyear.beat === NY_BEAT);
+  { const a = new Audio('../media/films/newyear.mp3'); a.preload = 'metadata'; await until(() => a.duration > 0 || a.error, 15000); check('its sound is as long as the picture', Math.abs(a.duration - MARKS.end) < 0.5, `${a.duration} s, ${MARKS.end} s`); }
+
+  section('the player\'s dancer');
+  { const G = createPlayer({ at: [0, 0], room: [0, 0, 20] }), run = (secs, hand, from = 0) => { for (let i = 0; i < secs * 60; i++) G.step(1 / 60, from + i / 60, hand); return G.state; };
+    run(1, { x: 0, y: 1 }); check('up walks away from the camera, to the stage', G.state.z < -8 && Math.abs(G.state.x) < 2, `${G.state.x.toFixed(1)}, ${G.state.z.toFixed(1)}`); const x = G.state.x; run(1, { x: 1, y: 0 }, 1); check('right walks to the right', G.state.x > x + 8, G.state.x.toFixed(1)); run(6, { x: 1, y: 0 }, 2); check('one stays in the circle', Math.hypot(G.state.x, G.state.z) < 20.01);
+    G.step(0, 10, { move: 0 }); check('a dance on the beat counts', G.state.combo === 1 && G.state.last === 'hit' && G.state.move === 0); G.step(0, 10.5, { move: 1 }); check('the next beat too', G.state.combo === 2); G.step(0, 11.25, { move: 2 }); check('between two beats it starts again', G.state.combo === 0 && G.state.last === 'miss' && G.state.count === 2);
+    G.step(0, 12, { move: 0 }); run(0.6, { x: 0, y: 1 }, 12.1); check('the stick ends a dance', G.state.move === null); const m = MOVES.findIndex(([id]) => id === 'moonwalk'), z = [G.state.x, G.state.z, G.state.yaw]; G.step(0, 14, { move: m }); run(0.5, {}, 14); check('the moonwalk goes backwards', (G.state.x - z[0]) * Math.sin(z[2]) + (G.state.z - z[1]) * Math.cos(z[2]) < -1); }
+  { const s = playTo(createPlayer(), 12, MARKS.play); check('the film\'s own player gets every dance on the beat', s.count === 4 && s.best === 4, `${s.count}, ${s.best}`); check('and uses the stick first', handAt(2).y > 0.5 && handAt(2).stick && !handAt(8).stick); }
+
+  section('the film');
+  frame.src = '../games/film.html?px=0.35&film=newyear&mute=1&still=1'; await until(() => S(), 20000); check('it loads', await until(() => S().ready || S().error, 200000) && !S().error, S().error); safeCapture(W());
+  const film = S(), P = film.intro.people, cam = film.stage.cam, on = (who, bone = 'Head') => { const v = cam.position.clone().set(...P.spot(who, bone)).project(cam); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 && P.who[who].home.visible; }, go = (n, k) => { const s = film.cut.shots[n]; film.paint(s.from + s.secs * k, 0.05); return s; }, by = (id, n = 0) => film.cut.shots.findIndex((s, i) => s.id === id && film.cut.shots.slice(0, i).filter((x) => x.id === id).length === n);
+  go(by('ramp', 1), 0.6); check('the crew comes down the ramp', on('warrior') && on('mechanic')); go(by('awe', 0), 0.5); check('Vesper sees it', on('femme-fatale')); await wait(0);
+  go(by('ride'), 0.5); check('Nyx and Rook ride the coaster', on('punk-woman') && on('raider')); go(by('grump'), 0.5); check('Ivan stands there, everybody else dances', on('warrior') && on('femme-fatale')); await wait(0);
+  check('who rode the coaster stands on the floor again', ['punk-woman', 'raider'].every((w) => P.spot(w, 'Head')[1] - P.spot(w, 'L_Foot')[1] > 5)); go(by('solo', 1), 0.5); check('then he dances', on('warrior')); await wait(0); go(by('all', 0), 0.5); check('and everybody with him', ['warrior', 'femme-fatale', 'mechanic', 'grimm', 'doge'].every((w) => on(w)));
+  { let n = 0; film.intro.party.crowd.mesh.traverse((o) => { if (o.isMesh && o.visible) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * o.geometry.instanceCount; }); check('the guests cost less than a million triangles', n > 50000 && n < 1e6, Math.round(n)); }
+
+  section('your turn');
+  const own = film.cut.shots.find((s) => s.play); film.paint(own.from + 3, 0.05); check('stick and dances are there', !el('hud').hidden && el('moves').children.length === MOVES.length && +el('hud').style.opacity > 0.9); check('nothing of it lies over another', (() => { const r = [...el('moves').querySelectorAll('button'), el('stick'), el('turn')].map((x) => { const b = x.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, Math.min(b.width, b.height) / 2]; }); return r.every((a, i) => r.every((b, j) => j <= i || Math.hypot(a[0] - b[0], a[1] - b[1]) > a[2] + b[2] - 1.5)); })());
+  frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = '../games/film.html?px=0.2&film=newyear&mute=1'; await until(() => S() && el('play')?.onclick, 20000); safeCapture(W()); W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('not in a test')); check('nothing is loaded before a tap', !S().loading);
+  await tap(el('play'), { win: W() }); check('it plays', await until(() => S().playing || S().error, 280000) && !S().error, S().error); S().t = own.from + 2; await until(() => !el('hud').hidden && S().frames > 2, 20000); check('until it is touched the film\'s hand plays', !S().game && el('turn').textContent === 'Your turn');
+  { const st = el('stick'), r = st.getBoundingClientRect(), e = (type, x, y) => st.dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })); e('pointerdown', r.x + r.width / 2, r.y + r.height / 2); e('pointermove', r.x + r.width * 0.9, r.y + r.height / 2); check('a touch takes over', !!S().game && el('turn').textContent === 'You dance!'); const x = S().game.state.x; check('the stick walks him', await until(() => S().game.state.x > x + 2, 20000), `${x.toFixed(1)}, ${S().game.state.x.toFixed(1)}`); e('pointerup', r.x + r.width * 0.9, r.y + r.height / 2); }
+  el('moves').children[1].dispatchEvent(new (W().PointerEvent)('pointerdown', { bubbles: true, pointerId: 2 })); check('a tap on a dance dances it', await until(() => S().game.state.move === 1, 10000)); S().t = own.from + own.secs - 0.15; check('at the end of the music it goes round', await until(() => S().t < own.from + own.secs - 2 && S().t >= own.from, 20000) && S().playing && !S().ended, S().t);
+  await tap(el('wide'), { win: W() }); await tap(el('skip'), { win: W() }); check('Skip ends it', S().ended && !el('card').hidden);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
+back(); frame.src = 'about:blank'; t.done();
+</script>

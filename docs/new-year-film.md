@@ -1,0 +1,46 @@
+# The New Year film
+
+`games/film.html?film=newyear`: 1:56, played live by our engine like the other [films](opening-film.md), and then the viewer's own to play. Also a video.
+
+Phex, 2026-12-30: "We take the idea of the new fun planet, which is parked aside, create a ship landing, our characters getting out of the ship and seeing a glorious fun planet and
+party, New Year's party, fireworks, all that stuff". "The party must feel alive. We need dancing ... Be creative, make it real fun." "It's clear I want to have it all implemented in the engine."
+"I think we can end it with a player taking control of a dancer" (asked which one: "ivan"). And special effects "like in the discotheques where the light is moving through".
+
+## The story
+
+A small ship and two whales on the way to a planet that shines. The crew lands, comes down the ramp, looks up: a big wheel, a coaster, a stage, everybody dances, the pirates too. Only
+Ivan won't. Ten to go; his foot has started to tap. Midnight: 2027 in fireworks, the whales fly through them, Ivan looks left, looks right, and dances. Then everybody does the same steps, our dot
+face winks from the sky, the planet from space with fireworks all over it. And back to the floor: "Your turn".
+
+Who is where, what they dance, and that Ivan is the grumpy one are choices made while building.
+
+## The parts (`src/story/party/`)
+
+| File | What |
+| --- | --- |
+| `shots.js` | the shot list, in beats of 120 a minute (half a second), and `MARKS`: when the music drops, the count starts, midnight, Ivan's solo, the viewer's turn |
+| `party.js` | the scenes, who stands where and dances what, the camera, the ship and its ramp, the planet from space |
+| `fest.js` | the fairground: floor of dots with a mirror, stage with its screen of dots, wheel, coaster, flying ships, gates of the four attractions, dice, town, terrace |
+| `disco.js` | the moving light: twelve heads that turn, their light in drifting smoke and where it lands (floor, guests, stars), sheets and lines of laser |
+| `lamps.js` | lamps that run with the beat, words of dots, beams, paper |
+| `fireworks.js` | every spark's way is known from its start, so any second can be drawn; `shape` stands as dots: 2027, our face (the dots of `games/dice-head.js`) |
+| `crowd.js` | 230 guests: the characters' small models, their dances worked out once into a texture, drawn by the graphics chip |
+| `player.js` | the end: the dancer a player steers, and the hand that plays him in the film |
+
+- **Everything follows from the film's time**; only cloth is worked out step by step, and gets a moment to settle after a jump.
+- **Guests**: only who can be in the picture is drawn, whole when nearer than 40 units, else with a sixth of the triangles; in the floor's mirror always so. `gap: [x, z, r]` in a scene or shot keeps a circle free of them.
+- **No strobe**: light swells on the beat, twice a second at most, so that nobody's eyes or health suffer.
+- A dance keeps its beat by `DANCES` in `crowd.js`: how many beats one round of the move takes.
+
+## Your turn
+
+The camera goes behind Ivan; a stick and four dances (Bounce, Spin, Salsa, Moonwalk) appear. In the film a written hand plays (`handAt`). The first touch takes over, and if nobody touches it, the end of the shot
+does. A dance tapped on the beat (a quarter of a beat to both sides) makes the combo grow, a rocket goes up and the guests jump; beside it the combo starts again. The music goes round until Skip.
+
+## The sound
+
+`media/films/newyear.mp3`: `tools/film/newyear-score.py` lays the music over the film's marks (quiet and far away before the reveal, its first drop there, its break for the count, its second drop at midnight) and adds
+the landing, whales, fireworks where they open, and a crowd made of voices. The music was made with Sogni (`ace_step_1.5_xl_turbo`, 120 beats a minute, F major: "Joyful nu-disco funk party anthem. Funky rhythm
+guitar, bouncing disco octave bass, four on the floor kick, handclaps, cheeky brass section, sparkling strings and a catchy whistle-like synth hook"). A changed shot list needs its sound made again.
+
+Tests: `tests/test-new-year.html`. Pictures and video: `tools/film/film.mjs stills|video newyear`.

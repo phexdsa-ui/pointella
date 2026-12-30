@@ -98,7 +98,7 @@ async function load() {
   try {
     await step(0.02, 'Loading…');
     const [{ createStory }, { createSigns }, { createTalker }, { RIGGED }, { makeLogo }] = await Promise.all([import('../src/story/film.js'), import('../src/story/signs.js'), import('../src/chars/talk.js'), import('../src/chars/cast/rigged.js'), import('./lms/logo.js')]);
-    stage.fit(); story = S.intro = await createStory(stage, { film: name, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut;
+    stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut;
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.intro) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
     [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);

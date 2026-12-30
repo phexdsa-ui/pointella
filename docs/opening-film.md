@@ -8,6 +8,7 @@ people and their way of telling.
 | `opening` | 3:08 | by itself at every start of Last Man Standing, after the Pre-Alpha notice, until it is switched off; again from How to play, "Watch the opening film" | 55 MB |
 | `battle` | 0:51 | before the first match against other players (Battle or Rift Breach, online) | 4 MB |
 | `pirates` | 1:18 | nowhere yet: kept to be called when somebody first meets pirates | 34 MB |
+| `newyear` | 1:56 | nowhere by itself: a page and a video, [new-year-film.md](new-year-film.md) | 60 MB |
 
 Phex, 2026-12-28: "you can make it one nice long intro sequence. just in a serious quality style. not so busy in calm scenes. the whales at start and
 end are key features of the game. the scenes arent bad but maybe need to be extended to tell some story. the ground battle should be crew vs pirates".

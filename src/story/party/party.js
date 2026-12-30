@@ -1,6 +1,6 @@
 // The New Year film's scenes (docs/new-year-film.md): the fun planet from space, the landing, the party. fest.js builds the fairground, crowd.js the guests,
 // fireworks.js the sky. The shot list is shots.js.
-//   const party = await createParty(stage, { film, step })
+//   const party = await createParty(stage, { film, dots, step })     dots: our face's (games/dice-head.js), for the one in the sky
 //     .view({ id }, at, faces, change)    one scene at its second `at`; .clock (the film's second) is set before, the lights and fireworks go by it      .hide()
 //     .people     the stars (../intro/people.js)      .CAST      who they are
 // Everything follows from the time. Only cloth and hair have to be worked out step by step: after a jump they are let swing for a moment before the picture.
@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import { createSurroundings } from '../../engine/surroundings.js';
 import { loadShip, dotsMaterial } from '../../ships/load-ship.js';
 import { loadPiece, pieceMesh } from '../../ships/pieces.js';
-import { HEAD_AT, HEAD_DOTS } from '../../../games/dice-head.js';
 import { mixPose } from '../../chars/moves/play.js';
 import { bake, clamp, createFlashes, createLights, createSparks, ease, hold, mix, SCALE, seeded, span } from '../intro/kit.js';
 import { createPeople } from '../intro/people.js';
@@ -24,7 +23,7 @@ const PI = Math.PI, H = PI / 2, SHIP = 'regal-cruiser', ZS = PLACES.deckEdge + 1
 // where the stars dance: [x, z, turned to, dance, beats behind]
 const PLACE = { mechanic: [-6, 13, 0.9, 'hipHop', 0], 'punk-man': [6, 11, -0.9, 'hipHop', 0], doge: [33, 8, -0.3, 'soulSpin', 0], grimm: [-39, 0, 0.1, 'salsa2', 0], echo: [-50, -6, 0.3, 'salsa2', 0], viktor: [-28, -7, -0.2, 'salsa2', 0], captain: [47, 30, 0, 'maraschino', 0], delinda: [57, 23, -0.4, 'salsa', 0], raider: [-22, 40, 0.5, 'joy', 0], 'punk-woman': [22, 42, -0.6, 'hipHop2', 0], 'femme-fatale': [-9, 60, 0.4, 'salsa', 0], 'polar-bear': [0, SZ + 1, 0, 'joy', 0], warrior: [4, 72, PI, 'grumpy', 0] };
 
-export async function createParty(stage, { film, step = async () => {} }) {
+export async function createParty(stage, { film, dots: HEAD_DOTS = [], step = async () => {} }) {
   const { scene, cam, three } = stage, root = new THREE.Group(), rnd = seeded(1231), around = createSurroundings(stage); scene.add(root); three.shadowMap.enabled = true; three.shadowMap.type = THREE.PCFSoftShadowMap;
   const lights = createLights(scene), sparks = createSparks(root, 2400), flashes = createFlashes(root, 24), look = new THREE.Vector3(), size = new THREE.Vector2(); Object.assign(lights.key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 140 });
   const room = () => { const s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); }; s.background = new THREE.Color(0.03, 0.022, 0.06); box(MOODS.rose, 7, -8, 3, -4, 0.1, 5, 4); box(MOODS.sky, 7, 8, 4, -3, 0.1, 5, 5); box(MOODS.amber, 6, 0, 8, -5, 9, 0.1, 3); box(MOODS.lilac, 5, 2, 3, -9, 8, 4, 0.1); box([0.9, 0.95, 1], 2.4, -3, 6, 8, 5, 3, 0.1); s.dispose = () => s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); return s; };
