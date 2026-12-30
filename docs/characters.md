@@ -410,6 +410,15 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
 - `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
 - Checks: `tests/test-outfit.html`.
 
+**New Year looks: Nova and Delinda** (2026-12-30, for the New Year film; Phex: "a few more AAA characters, give them full details"; bodies by Tripo,
+clothes and hair by Rodin, Phex's split). Nova: blue satin coat and big curls (`?who=mechanic&coat=1`). Delinda: midnight blue ball gown and long hair
+(`?who=delinda&coat=1`). The look is a choice made while building. Each has a README in `models/<id>/coat/`. New for them:
+
+- `dress.mjs`: `locks` (loose hair on a net of its own; `matt` takes off the shine), `armhole` and `patch`. `outfit.mjs`: `facing: 'z'` for Rodin's models,
+  `single` (cloth drawn from one side), `bodice` (a tight top that stays when a bare arm goes up). Each is explained at the top of its tool.
+- **`soft` of a look in `rigged.js`**: the fine body takes a blend of the light body's weights near each point (`bindToSkin` in `skin.js`). With the nearest
+  one only, bare arms had cracks when raised. For bare skin on a fine model. Check: `tests/test-outfit.html`.
+
 What went wrong, and what mends it:
 
 | Seen | Cause | Mended by |

@@ -21,7 +21,7 @@
 import { createChecks, tap, until, wait, keepStorage, frameErrors } from './test-touch.js';
 import { createBleed } from './bleed.js';
 import { addSwing, createSwing } from '../src/chars/swing.js';
-import { RIGGED } from '../src/chars/cast/rigged.js';
+import { RIGGED } from '../src/chars/cast/rigged.js'; import { bindToSkin } from '../src/chars/skin.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
@@ -29,6 +29,15 @@ const t = createChecks(document.getElementById('out')), { check, section } = t, 
 const frame = document.getElementById('stage'), $ = (id) => frame.contentDocument.getElementById(id), one = (q) => frame.contentDocument.querySelector(q), R = () => frame.contentWindow.__rigged;
 
 try {
+  section('bare skin of a fine body on a light skeleton body');
+  { // a strip of two coarse points, one on each bone, and 41 fine points between them; the second bone turns: no step between neighbours
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0], 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0, 1, 0, 0, 0], 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0], 4));
+    const a = new THREE.Bone(), b = new THREE.Bone(), mesh = new THREE.SkinnedMesh(G, new THREE.MeshBasicMaterial()); a.add(b); mesh.add(a); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton([a, b]));
+    const pos = Float32Array.from({ length: 123 }, (_, i) => i % 3 ? 0 : i / 120), dir = Float32Array.from({ length: 123 }, (_, i) => i % 3 === 1 ? 1 : 0);
+    const step = (soft) => { const { index, weight } = bindToSkin(mesh, pos, dir, soft), pull = (d) => [0, 1, 2, 3].reduce((s, k) => s + (index[d * 4 + k] === 1 ? weight[d * 4 + k] : 0), 0); let most = 0; for (let d = 1; d < 41; d++) most = Math.max(most, Math.abs(pull(d) - pull(d - 1))); return [most, pull(0), pull(40)]; };
+    const hard = step(0), soft = step(0.9); check('blended weights have no step between neighbours', hard[0] === 1 && soft[0] < 0.15, `largest step ${soft[0].toFixed(2)}, with the nearest only ${hard[0].toFixed(2)}`);
+    check('and each end still goes with its own bone', soft[1] < 0.05 && soft[2] > 0.95, soft.map((x) => x.toFixed(2)).join(' '));
+  }
   section('a part over another one');
   { // two rows of threads behind a hip, the outer one 0.3 further back; wind from behind blows the light outer one into the inner one
     const blown = (over) => {
