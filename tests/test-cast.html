@@ -38,7 +38,7 @@ async function onPage(id) {
   const R = RIGGED[id], s = () => w().__rigged, snap = () => Float32Array.from(s().dots.pos);
   if (R.texture) {
     section(`${R.title}, textured`); size(640);
-    frame.src = `../games/rigged.html?who=${id}&move=idle`;
+    frame.src = `../games/rigged.html?who=${id}&move=idle&px=0.4`; // few pixels: nothing here looks at the picture, and a machine with no graphics card draws it far quicker
     check(`${R.title} loads textured`, await until(() => s()?.who === id, 90000) && s().textured, s()?.error);
     check('drawn as it is: the textured canvas shows, the dot one hides', !d().getElementById('tex').hidden && d().getElementById('gl').hidden);
     check('with highlight dots on top, and no dot surface', s().count > 500 && s().count === s().dots.pos.length / 3, s().count);
@@ -48,7 +48,7 @@ async function onPage(id) {
     await tap(d().querySelector('#bar [data-move="swing"]'));
     // over a few seconds: the move flows in from the one before (flow.js), which takes a slow machine a while
     let a = snap(), b = a, m = 0; const off = () => { b = snap(); let far = 0; for (let i = 0; i < a.length; i += 3) far = Math.max(far, Math.hypot(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2])); m = Math.max(m, far); return m > 0.5; };
-    await until(off, 8000);
+    await until(off, 30000); // (8 s: 0.19 of 0.5 on GitHub, a big model with a frame now and then)
     check('tap Swing: the highlights move with the skeleton', m > 0.5, m.toFixed(2));
   }
   {
