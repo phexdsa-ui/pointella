@@ -12,6 +12,7 @@ you see that centre, get in and look at it. It changes no rule and sends only or
 | The marker | `drawFightMarks` in `games/lms/view.js` |
 | Its ring, and the 3D page's controls | `games/lms/fight-page.js`, `fullscreen.js`, `#bfring` and `#fight` in `hud.css` |
 | The fight in 3D | `games/lms/fight-3d.js`, on the engine ([../engine.md](../engine.md)); loaded the first time someone looks |
+| Drawing many ships of each model at once | `games/lms/ship-models.js` (the system in 3D uses it too, [system-3d.md](system-3d.md)) |
 | A light ship model as three.js geometry | `src/ships/light-mesh.js` (Brawl's ships use it too) |
 | What a fleet does, in a word and an icon | `games/lms/fleet-state.js` |
 | The battle simulator | `games/battle-sim.html`, `games/sim/` ([below](#the-battle-simulator)); from the Aerie: `games/lms/sim-door.js` |

@@ -21,8 +21,8 @@
 //                              thrusters, streaks, smoke and wrecks (fight-fx.js)
 import * as THREE from 'three';
 import { createStage } from '../../src/engine/stage.js';
-import { lightGeometry } from '../../src/ships/light-mesh.js';
-import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
+import { createShipModels } from './ship-models.js';
+import { BEASTS } from '../../src/beasts/beasts.js';
 import { TEAM_FLEETS } from './fleets.js';
 import { FLAG_IDS, RULES, TEAMS, TYPES, effectNow, effectAt, hasFlag } from './rules.js';
 import { FLAG_AT, formation } from './looks.js';
@@ -103,41 +103,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
   points(500, () => V(rnd(130), rnd(50), rnd(130)), 0.22, 0.5);   // dust
 
   // ---------- ships: each model drawn once for all its ships ----------
-  const models = new Map();
-  const bendOf = new Map(Object.keys(BEASTS).map((id) => [id, { value: new THREE.Vector4(BEASTS[id].bend, 0, BEASTS[id].by, 0) }]));
-  function material(map, beast, half = 0) {   // half: 1 the bow, -1 the stern of a ship that breaks in two
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide });
-    m.onBeforeCompile = (s) => {   // engines and lights in the team's colour, as the map draws them (ship-art.js)
-      if (beast) s.uniforms.uBend = bendOf.get(beast);
-      s.vertexShader = `attribute float aGlow; attribute vec4 aTint; varying float vGlow; varying vec4 vTint;\n${beast ? `uniform vec4 uBend;\n${movedGLSL}` : ''}\n${s.vertexShader
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\n vGlow = aGlow; vTint = aTint;${beast ? ' { vec3 q = moved(vec3(position.z, position.y, -position.x) * 2.0, uBend) * 0.5; transformed = vec3(-q.z, q.y, q.x); }' : ''}`)}`;
-      s.fragmentShader = `varying float vGlow; varying vec4 vTint; float lit = 0.0;\n${s.fragmentShader
-        .replace('#include <map_fragment>', `#include <map_fragment>\n { vec3 c = pow(diffuseColor.rgb, vec3(0.4545)); float lum = dot(c, vec3(0.3, 0.59, 0.11)); lit = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r)) * step(0.0, vTint.a);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb * (dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * 1.5 + 0.04), max(0.0, vTint.a)); diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb * 0.5, lit); }`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vTint.rgb * lit * 1.7;')}`;
-      if (half) { s.vertexShader = `varying vec3 vCut;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCut = position;')}`; s.fragmentShader = `varying vec3 vCut;\n${s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float jag = (vCut.z + 0.03 * sin(vCut.x * 47.0) + 0.022 * sin(vCut.y * 61.0 + vCut.x * 23.0)) * ${half.toFixed(1)}; if (jag < 0.0) discard;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.42, 0.1) * pow(1.0 - smoothstep(0.0, 0.055, jag), 2.0) * 1.6;')}`; }
-    };
-    m.customProgramCacheKey = () => (beast ? 'fight-beast' : half ? `fight-half${half}` : 'fight-ship');
-    return m;
-  }
-  const crystal = new THREE.OctahedronGeometry(0.5, 0).scale(0.45, 0.3, 1);   // a ship whose model is not there (yet)
-  crystal.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(crystal.attributes.position.count), 1));
-  const skins = new Map();   // the finer ones: one texture for both meshes
-  const skin = (picture) => { const map = new THREE.Texture(picture); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; return map; };
-  // lod 0, 1, 2: the light model; 'bow', 'stern': half of it; 'tiny': a few triangles in the side's colour; 'h0', 'h1': the finer one
-  function modelOf(k, lod, beast) {
-    const key = k < 0 ? -1 : lod === 'tiny' ? -2 : k * 8 + (lod === 'h0' ? 3 : lod === 'h1' ? 4 : lod === 'bow' ? 5 : lod === 'stern' ? 6 : lod); let q = models.get(key);
-    if (!q) {
-      let map = null, geo = crystal;
-      if (lod === 'tiny') geo = crystal;   // one for all: at a few px nobody can tell the ships apart
-      else if (k >= 0 && (lod === 'bow' || lod === 'stern')) { const s = shipArt.ships[k]; geo = lightGeometry(THREE, s, 0); map = [0, 1, 2].map((l) => models.get(k * 8 + l)?.mat.map).find(Boolean) ?? skin(s.picture); }
-      else if (k >= 0 && typeof lod === 'string') { const s = highShip(k); geo = lightGeometry(THREE, s, Number(lod[1])); map = skins.get(k) ?? skin(s.picture); skins.set(k, map); }
-      else if (k >= 0) { const s = shipArt.ships[k]; geo = lightGeometry(THREE, s, lod); map = skin(s.picture); }
-      const mat = material(map, beast, lod === 'bow' ? 1 : lod === 'stern' ? -1 : 0); if (lod === 'tiny') mat.color.set('#777777');   // as dark as the models look from there
-      models.set(key, q = { geo, mat, mesh: null, n: 0, room: 0 });
-    }
-    return q;
-  }
+  const fleet3 = createShipModels(scene), { models, bendOf, modelOf, roomFor } = fleet3;
   // Which ships are the finer ones: details() says how many of those that are big enough to show it. First come, by their size on the screen, twice that for flagships, less the further they are from the middle of
   // the picture. Ranked over all ships of a frame, for the next one; one that is finer stays it until another is clearly before it.
   let isFine = null, ranked = [];
@@ -154,21 +120,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     ranked = [];
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = V();
-  function roomFor(q, more) {
-    if (q.n + more > q.room) {   // more of them than there is room for
-      const was = q.mesh, room = Math.max(8, q.room * 2, q.n + more), geo = q.geo.clone(); geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4));
-      q.mesh = new THREE.InstancedMesh(geo, q.mat, room); q.mesh.frustumCulled = false;
-      if (was) { q.mesh.instanceMatrix.array.set(was.instanceMatrix.array); geo.attributes.aTint.array.set(was.geometry.attributes.aTint.array); scene.remove(was); was.geometry.dispose(); was.dispose(); }
-      scene.add(q.mesh); q.room = room;
-    }
-  }
-  function put(k, lod, at, dir, roll, len, tint, wash, beast = null) {
-    const q = modelOf(k, lod, beast); roomFor(q, 1);
-    M.lookAt(dir, S.set(0, 0, 0), UP); Q.setFromRotationMatrix(M); if (roll) Q.multiply(R.setFromAxisAngle(AHEAD, roll));
-    q.mesh.setMatrixAt(q.n, M.compose(at, Q, S.setScalar(len)));
-    const a = q.mesh.geometry.attributes.aTint.array, o = q.n * 4; a[o] = tint.r; a[o + 1] = tint.g; a[o + 2] = tint.b; a[o + 3] = wash; q.n++; state.ships++; state.drawn++;
-    if (k < 0) state.boxes++;
-  }
+  function put(k, ...at) { fleet3.put(k, ...at); state.ships++; state.drawn++; if (k < 0) state.boxes++; }   // at: lod, where, way, roll, length, tint, wash, beast
 
   // ---------- light that flies: dots the graphics card moves by itself, bolts, beams, shields ----------
   const A = { aP: 3, aV: 3, aC: 3, aT: 4 }, dotGeo = new THREE.BufferGeometry(); let head = 0, fresh = 0;
@@ -604,7 +556,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     sun.intensity = 4.2; hemi.intensity = 2.5; rim.intensity = 2.6 + 2.4 * k; rim.color.copy(party.colour); extra.sound.hum(0.5); return true;
   }
   function finish() {   // all that was drawn this frame goes to the card
-    for (const q of models.values()) if (q.mesh) { q.mesh.count = q.n; q.mesh.instanceMatrix.needsUpdate = true; q.mesh.geometry.attributes.aTint.needsUpdate = true; }
+    fleet3.flush();
     for (const m of [boltMesh, beamMesh, shellMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     send(); fx.send(); extra.send();
   }
@@ -626,7 +578,7 @@ export function createFight3d({ canvas, host, fleetOf = () => null, details = ()
     frame(dt, fight, gap = 0, eye = null) {   // eye: the battle stands still and only the camera goes on, for so many seconds
       if (!g || stage.lost) return;
       if (fight) { if (over) { over = dead = 0; won = null; } monster.m = fight.m; f3.siege = fight.ms; const k = 1 - Math.exp(-dt * 2.5); centre.x += (fight.x - centre.x) * k; centre.y += (fight.y - centre.y) * k; }   // (online the game can be loaded afresh)
-      T += dt; time.value = T; for (const q of models.values()) q.n = 0; fx.begin(); isFine = details(); if (!isFine?.flags && !isFine?.ships) isFine = null; frustum.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); Object.assign(state, { ships: 0, drawn: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
+      T += dt; time.value = T; fleet3.begin(); fx.begin(); isFine = details(); if (!isFine?.flags && !isFine?.ships) isFine = null; frustum.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); Object.assign(state, { ships: 0, drawn: 0, boxes: 0, beams: 0, high: 0, highFlags: 0 });
       spin += ((fight?.units.length ? ORBIT / Math.max(1, reach / 90) : 0) - spin) * (1 - Math.exp(-dt * 0.8)); turned += spin * dt; lineUp(fight, dt);
       if (fight) calm(); boltMesh.count = beamMesh.count = shellMesh.count = 0; if (fly(dt)) { finish(); stars.position.copy(cam.position); stars.scale.setScalar(cam.far / 2000); arrows.visible = false; stage.draw(); if (gap) stage.judge(gap); return; }
       if (!fight && !over) over = T;
