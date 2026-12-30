@@ -136,6 +136,8 @@ try {
   const wPlan = JSON.stringify(L.net.watched.g.sys?.bodies?.map((b) => b.orb) ?? []), hPlan = JSON.stringify(L.g.sys?.bodies?.map((b) => b.orb) ?? []);
   await wait(300);
   check('the minimap shows the watched system (its planets), not yours', wPlan !== hPlan && L.miniGame === L.net.watched.g);
+  await tap($('cam-3d')); check('3D there: the watched system, not yours (docs/lms/system-3d.md)', await until(() => { const s3 = L.systemPage.s3; return s3?.items.length && L.net.watched.g.sys.bodies.every((b, j) => { const o = s3.find(`b${j}`), p = L.net.watched.g.sys.at(j); return o && Math.abs(o.at.x * L.net.watched.g.R / 10 - p.x) < 60; }); }, 30000));
+  L.systemPage.leave(); check('…and back to watching', L.watchView.isOn && vis($('watch')) && !vis($('sys3d')));
   const gT = L.g.T; await wait(600);
   check('your own system goes on meanwhile', L.g.T > gT);
   await tap(q('#watch .wv-close')); await wait(300);

@@ -48,6 +48,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/news.md](lms/news.md) | Last Man Standing: the Pre-Alpha notice, the News tab, whose words they are and how to add news. |
 | [lms/logo.md](lms/logo.md) | Last Man Standing: the logo in the four team colours, its film, how it plays on the start screen and how to record it. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
+| [lms/system-3d.md](lms/system-3d.md) | Last Man Standing: your star system live in 3D, only for looking: the 3D key beside the minimap, what it shows, how you move, how it opens. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
 | [lms/levels.md](lms/levels.md) | Last Man Standing: structure levels 1 to 3, the ⬆ Upgrade key, what each level costs and adds. Built. |
 | [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), the planet card (built: tap a planet), the suppression network and the planet upgrades (built). |

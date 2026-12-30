@@ -71,7 +71,8 @@ has no zoom function") keeps what is between them in its place, so a pinch on th
 
 `const view = createMapView(canvas, { reach })` (`src/engine/map-view.js`), then every frame `view.place(cam, size, { dt })` and the world at minus `view.seen`: a flat world moved
 like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
-`view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. The System designer uses it; the fights still have their own, which also follow fleets.
+`view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. `tap: (x, y) => ...` gets a tap, `round: () => true` makes one finger turn and tilt (while something is
+followed). The System designer and the game's system in 3D ([lms/system-3d.md](lms/system-3d.md)) use it; the fights still have their own, which also follow fleets.
 
 What the fingers mean is `mapFingers(canvas, to)` in `src/engine/map-fingers.js`: it only tells (pan, zoom, twist, tilt, orbit, glide, tap,
 double tap), the camera is the page's own. The 3D fights use it with `games/lms/fight-camera.js`, which also makes the shots, follows a

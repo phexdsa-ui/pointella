@@ -98,20 +98,28 @@ export function tidySystem(x) {
 
 // the world as the game makes it now, read from the game itself: the star system from the same rand it uses, lairs, finds
 // and deposits from the running world. What roams the open (monsters, loose items) is drawn by chance and stays so.
-export function systemFrom(gal, id) {
-  const s = gal.systems[id], plan = planOf(s), sys = buildSystem(R, rng(s.seed), plan, s.name), g = createGame({ seed: s.seed, teamSize: SEATS, mode: 'chill', galaxy: { gal, here: id } });
-  let comet = null; const ids = [], planets = [], things = [], share = (a) => a / TAU;
+// a system of the game as it stands (buildSystem) as a design: its star, worlds, belts and comet, nothing that lies there. more: its things, and
+// sky and nebula where they are not in its plan. body(i): the id of its body i. The 3D view on the game's map (system-3d.js) uses it too
+export function designOf(sys, more = {}) {
+  const ids = [], planets = [], share = (a) => a / TAU, k = sys.R / 7590; let comet = null;
   sys.bodies.forEach((b, i) => {
-    if (b.kind === 'planet') { ids[i] = `p${planets.length + 1}`; planets.push({ id: ids[i], name: b.name, look: b.look, r: b.r / K, orb: b.orb / R, at: share(b.a0), lap: b.lapS / 60, ringed: b.ringed, moons: [] }); }
-    else if (b.kind === 'moon') { const p = planets.find((q) => q.id === ids[b.parent]); ids[i] = `${p.id}m${p.moons.length + 1}`; p.moons.push({ id: ids[i], look: b.look, r: b.r / K, d: b.orb / K, at: share(b.a0), lap: b.lapS / 60 }); }
+    if (b.kind === 'planet') { ids[i] = `p${planets.length + 1}`; planets.push({ id: ids[i], name: b.name, look: b.look, r: b.r / k, orb: b.orb / sys.R, at: share(b.a0), lap: b.lapS / 60, ringed: b.ringed, moons: [] }); }
+    else if (b.kind === 'moon') { const p = planets.find((q) => q.id === ids[b.parent]); ids[i] = `${p.id}m${p.moons.length + 1}`; p.moons.push({ id: ids[i], look: b.look, r: b.r / k, d: b.orb / k, at: share(b.a0), lap: b.lapS / 60 }); }
     else { ids[i] = 'comet'; comet = { at: share(b.a0), turn: share(b.rot) }; }
   });
-  const put = (what, o) => { if (o.belt) things.push({ what, on: 'belt', at: share(o.belt.a + sys.bandTurn(o.belt.b, 0)) }); else if (o.on != null) things.push({ what, on: ids[o.on] }); else things.push({ what, on: 'open', orb: Math.hypot(o.x, o.y) / R, at: share(Math.atan2(o.y, o.x)) }); };
-  g.monsters.forEach((m) => { if (m.on != null || m.belt) put(m.kind, m); });
-  g.bonuses.forEach((b) => { if (b.on != null) put(b.kind, b); });
-  g.deposits.forEach((d) => put(d.kind, d));
-  if (s.special) things.push(s.special === 'comets' ? { what: 'comets', on: 'comet' } : { what: s.special, on: 'open', orb: 0.42, at: (s.seed % 360) / 360 });
-  return tidySystem({ star: { kind: s.star, size: 1 }, nebula: plan.cloud.length > 0, sky: plan.sky, comet, planets, belts: plan.belts.map((b, i) => ({ orb: b * 0.92, ...(i ? {} : { turn: sys.bands.map((q) => share(q.a0)) }) })), things, stories: {} });
+  const belts = (sys.plan?.belts ?? [BELT.mid / 0.92]).map((b, i) => ({ orb: b * 0.92, ...(i ? {} : { turn: sys.bands.map((q) => share(q.a0)) }) }));
+  return tidySystem({ star: { kind: sys.sun.kind, size: 1 }, nebula: !!sys.plan?.cloud.length, sky: sys.plan?.sky, comet, planets, belts, stories: {}, ...more, things: more.things?.((i) => ids[i]) ?? [] });
+}
+export function systemFrom(gal, id) {
+  const s = gal.systems[id], sys = buildSystem(R, rng(s.seed), planOf(s), s.name), g = createGame({ seed: s.seed, teamSize: SEATS, mode: 'chill', galaxy: { gal, here: id } }), share = (a) => a / TAU;
+  return designOf(sys, { things(body) {
+    const things = [], put = (what, o) => { if (o.belt) things.push({ what, on: 'belt', at: share(o.belt.a + sys.bandTurn(o.belt.b, 0)) }); else if (o.on != null) things.push({ what, on: body(o.on) }); else things.push({ what, on: 'open', orb: Math.hypot(o.x, o.y) / R, at: share(Math.atan2(o.y, o.x)) }); };
+    g.monsters.forEach((m) => { if (m.on != null || m.belt) put(m.kind, m); });
+    g.bonuses.forEach((b) => { if (b.on != null) put(b.kind, b); });
+    g.deposits.forEach((d) => put(d.kind, d));
+    if (s.special) things.push(s.special === 'comets' ? { what: 'comets', on: 'comet' } : { what: s.special, on: 'open', orb: 0.42, at: (s.seed % 360) / 360 });
+    return things;
+  } });
 }
 
 // ---- where everything is

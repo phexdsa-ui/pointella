@@ -4,10 +4,11 @@
 //
 //   const view = createMapView(canvas, { yaw, pitch, nearest, farthest, low, high, reach })   nearest, farthest: how far the zoom goes, 1 is the
 //                                     whole thing; low, high: how far it tilts (rad), above 0; reach: how far from the middle you can go
+//                                     tap(x, y): a tap there, px of the canvas; round(): true while it follows something: one finger then turns and tilts
 //     view.place(cam, size, { room, dt })   every frame: the camera round the spot looked at. That spot stays at 0,0,0: the page puts its
 //                                     world at minus view.seen. `size` long at most is whole in the picture at zoom 1; dt: seconds
 //     view.go(x, z, zoom)             flies there; without a zoom it stays as near as it is
-//     view.whole({ yaw, pitch })      flies to all of it
+//     view.whole({ yaw, pitch, zoom }) flies to all of it
 //     view.ground(x, y)               the spot of the world's floor under x, y of the canvas, or null: the sky
 //     view.seen                       the spot looked at now
 //     view.yaw, .pitch, .zoom         read or set (rad, rad, times the distance)
@@ -19,7 +20,7 @@ import { mapFingers } from './map-fingers.js';
 const GLIDE = 130;   // ms a throw goes on
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-export function createMapView(canvas, { yaw = 0.35, pitch = 0.8, nearest = 0.05, farthest = 1.6, low = 0.12, high = 1.52, reach = 10 } = {}) {
+export function createMapView(canvas, { yaw = 0.35, pitch = 0.8, nearest = 0.05, farthest = 1.6, low = 0.12, high = 1.52, reach = 10, tap = null, round = () => false } = {}) {
   const seen = new THREE.Vector3(), ray = new THREE.Raycaster(), FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at = new THREE.Vector2();
   let held = 0, cam = null, box = { size: 1, room: 1 }, zoom = 1, fly = null, glide = null;
   const keep = () => { const l = Math.hypot(seen.x, seen.z); if (l > reach) seen.multiplyScalar(reach / l); seen.y = 0; };
@@ -38,14 +39,14 @@ export function createMapView(canvas, { yaw = 0.35, pitch = 0.8, nearest = 0.05,
   function tilt(dy) { view.pitch = clamp(view.pitch + dy * 0.005, low, high); stand(); }
   const fingers = mapFingers(canvas, {
     ready: () => !!cam, hold: (n) => { if (n > held) stop(); held = n; }, wheel: stop, zoom: nearer, twist, tilt, pan: (from, by) => pan(from, { x: from.x + by.x, y: from.y + by.y }),
-    orbit: (dx, dy) => { view.yaw -= dx * 0.006; tilt(dy); }, glide: (v) => { glide = v; },
+    orbit: (dx, dy) => { view.yaw -= dx * 0.006; tilt(dy); }, glide: (v) => { glide = v; }, turns: round, steady: round, ...(tap && { tap }),
     twice: (x, y) => { const p = ground(x, y); if (p && Math.hypot(p.x, p.z) < reach * 1.2) view.go(p.x, p.z, zoom * 0.42); },
   });
 
   const view = {
     yaw, pitch, seen, ground, get zoom() { return zoom; }, set zoom(k) { zoom = clamp(k, nearest, farthest); }, get held() { return fingers.held > 0; },
     go(x, z, to = zoom) { glide = null; const l = Math.hypot(x, z), k = l > reach ? reach / l : 1; fly = { x: x * k, z: z * k, zoom: clamp(to, nearest, farthest) }; },
-    whole({ yaw: y = null, pitch: p = null } = {}) { view.go(0, 0, 1); fly.yaw = y; fly.pitch = p; },
+    whole({ yaw: y = null, pitch: p = null, zoom: z = 1 } = {}) { view.go(0, 0, z); fly.yaw = y; fly.pitch = p; },
     place(c, size, { room = 1.3, dt = 0 } = {}) {
       cam = c; box = { size, room };
       if (fly) {
