@@ -36,6 +36,7 @@ goes in there, not in a page with a loop of its own. `?who=mechanic,captain` doe
 the model alone, with no page: `test-moves`, `test-moves-more`, `test-gear-clear`, `test-res-chars`.
 
 The same for the tools: `test-viewers-tools` loads each tool once and opens its views by their keys (`views` in `tests/viewer-layout.js`).
+Its pictures are drawn with few pixels (`px=0.3`): without a graphics card drawing them took longer than loading the page.
 
 ### Longest first
 

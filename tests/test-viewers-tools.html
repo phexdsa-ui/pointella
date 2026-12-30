@@ -7,6 +7,7 @@
   The tools' half of test-viewers.html (what is measured is written there): every view and every ring of the
   designers, the studio, the scene editor, the Face tool and the Lip tool at six sizes, no control on another, all on screen, words whole.
   Each tool is loaded once and its views are opened by their keys (`views` in viewer-layout.js); only a view no key leads to is loaded by a link.
+  The pictures are drawn with few pixels (px=0.3): each size waits for three of them, and only the controls are measured.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -27,22 +28,22 @@ const apart = (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' 
 try {
   if (mine(1)) {
   section('Character designer');
-  await views('Character designer', 'games/designer.html?who=punk-man&gear=blade,jet&tab=', '__designer', ['build', 'add', 'plan', 'check', 'menu'], { also: apart });
+  await views('Character designer', 'games/designer.html?px=0.3&who=punk-man&gear=blade,jet&tab=', '__designer', ['build', 'add', 'plan', 'check', 'menu'], { also: apart });
   for (const ring of ['tools', 'move', 'turn', 'size']) { W().__designer.openRing('jet', ring); await wait(600); await sizes(`Character designer, the ring: ${ring}`, wordsApart); }
 
   section('Galaxy designer');
-  await views('Galaxy designer', 'games/galaxy-designer.html?px=1&tab=', '__galaxy', ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu'], { keys: { story: '#tale', ideas: '#think' }, also: apart });
+  await views('Galaxy designer', 'games/galaxy-designer.html?px=0.3&tab=', '__galaxy', ['map', 'plan', 'add', 'story', 'check', 'ideas', 'menu'], { keys: { story: '#tale', ideas: '#think' }, also: apart });
   { W().__galaxy.hold(100); await wait(600); await sizes('Galaxy designer, the ring of a system', wordsApart); W().__galaxy.holdRegion('island2'); await wait(900); await sizes('Galaxy designer, the ring of a region', wordsApart); W().document.querySelector('[data-tool=turn]').click(); await wait(600); await sizes('Galaxy designer, the dial', wordsApart); W().__galaxy.holdThing(4); await wait(900); await sizes('Galaxy designer, the ring of a thing in the void', wordsApart); W().document.querySelector('[data-tool=size]').click(); await wait(600); await sizes('Galaxy designer, its dial', wordsApart); W().__galaxy.setStyle('tact'); W().__galaxy.goArea(null); await wait(900); await sizes('Galaxy designer, tactical', (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · ')); W().__galaxy.goArea('island0'); await wait(900); await sizes('Galaxy designer, tactical, an island', (w, h) => [boxesApart(w, h), wordsApart()].filter(Boolean).join(' · ')); W().__galaxy.hold(100); await wait(700); await sizes('Galaxy designer, tactical, the ring of a system', wordsApart); W().__galaxy.setStyle('dots'); }
   }
 
   if (mine(2)) {
   section('Ship designer');
-  await views('Ship designer', 'games/ship-designer.html?ship=warden&tab=', '__shipyard', ['build', 'add', 'plan', 'paint', 'test', 'menu'], { also: apart });
+  await views('Ship designer', 'games/ship-designer.html?px=0.3&ship=warden&tab=', '__shipyard', ['build', 'add', 'plan', 'paint', 'test', 'menu'], { also: apart });
   for (const ring of ['tools', 'size', 'turn']) { W().__shipyard.openRing(3, ring); await wait(600); await sizes(`Ship designer, the ring: ${ring}`, wordsApart); }
 
   section('Interior designer');
   for (const [room, tabs] of [['bridge', ['build', 'add', 'plan', 'paint', 'level', 'menu']], ['ship', ['build', 'paint', 'level', 'check']]]) {
-    await views(`Interior designer, ${room}`, `games/interior-designer.html?from=lived&crew=0&room=${room}&tab=`, '__interior', tabs, { keys: { level: '#levels-key' }, also: apart });
+    await views(`Interior designer, ${room}`, `games/interior-designer.html?px=0.3&from=lived&crew=0&room=${room}&tab=`, '__interior', tabs, { keys: { level: '#levels-key' }, also: apart });
     if (room === 'bridge') for (const ring of ['tools', 'turn', 'level']) { W().__interior.openRing(3, ring); await wait(600); await sizes(`Interior designer, the ring: ${ring}`, wordsApart); }
   }
   }
@@ -50,13 +51,13 @@ try {
   if (mine(3)) {
   section('The studio');
   for (const [room, sheets] of [['bridge', [null, 'tree', 'props', 'con', 'shelf']], ['ship', [null]]]) {
-    check(`it loads with the station, ${room}`, await open(`games/studio.html?piece=interior&px=0.5&room=${room}`, () => W().__studio?.tool && W().__studio.piece.id === 'interior'));
+    check(`it loads with the station, ${room}`, await open(`games/studio.html?piece=interior&px=0.3&room=${room}`, () => W().__studio?.tool && W().__studio.piece.id === 'interior'));
     if (room === 'bridge') W().__studio.tool.go('thing bridge 2');
     for (const s of sheets) { W().document.getElementById('app').classList.toggle('talk', s === 'con'); if (s === 'shelf') d().querySelector('#tools [data-key=add]').click(); else if (s) d().querySelector(`#dock [data-key=${s}]`).click(); await wait(400); await sizes(`The studio, ${room}${s ? `, ${s}` : ''}`, () => (s && !d().getElementById(s).getClientRects().length ? `${s} is not open` : null)); if (s && s !== 'shelf' && d().getElementById('app').dataset.sheet) d().querySelector(`#dock [data-key=${s}]`).click(); }
   }
 
   for (const [at, sheets, piece = 'galaxy'] of [['system=60', [null, 'tree', 'props', 'shelf']], ['region=island0&style=tact', [null]], ['galaxy=1&system=60', [null, 'props', 'shelf'], 'system'], ['ship=warden', [null, 'tree', 'props', 'shelf'], 'ship'], ['mode=boss&seed=3&full=0&voice=0', [null, 'props', 'shelf'], 'scene'], ['seed=3', [null, 'tree', 'props', 'shelf'], 'battle'], ['who=mechanic&gear=blade,jet', [null, 'tree', 'props', 'shelf'], 'character'], ['who=mechanic&voice=0&tab=moods', [null, 'tree', 'props', 'shelf'], 'face']]) {
-    check(`the studio loads with the ${piece}, ${at}`, await open(`games/studio.html?piece=${piece}&px=0.5&${at}`, () => W().__studio?.tool && W().__studio.piece.id === piece));
+    check(`the studio loads with the ${piece}, ${at}`, await open(`games/studio.html?piece=${piece}&px=0.3&${at}`, () => W().__studio?.tool && W().__studio.piece.id === piece));
     for (const s of sheets) { if (s === 'shelf') d().querySelector('#tools [data-key=add]').click(); else if (s) d().querySelector(`#dock [data-key=${s}]`).click(); await wait(400); await sizes(`The studio, ${piece}, ${at}${s ? `, ${s}` : ''}`, () => (s && !d().getElementById(s).getClientRects().length ? `${s} is not open` : null)); if (s && s !== 'shelf' && d().getElementById('app').dataset.sheet) d().querySelector(`#dock [data-key=${s}]`).click(); }
   }
 
@@ -64,17 +65,17 @@ try {
 
   if (mine(4)) {
   section('System designer');
-  await views('System designer', 'games/system-designer.html?system=21&tab=', '__systems', ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu'], { keys: { story: null }, also: apart }); // the system's own story: only by a link
+  await views('System designer', 'games/system-designer.html?px=0.3&system=21&tab=', '__systems', ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu'], { keys: { story: null }, also: apart }); // the system's own story: only by a link
   for (const ring of ['tools', 'size', 'way']) { W().__systems.openRing('p2', ring); await wait(600); await sizes(`System designer, the ring: ${ring}`, wordsApart); }
 
   section('Scene editor');
-  await views('Scene editor', 'games/scene-editor.html?mode=boss&seed=3&px=0.5&full=0&voice=0&tab=', '__editor', ['script', 'kind', 'people', 'ships', 'mood', 'menu'],
+  await views('Scene editor', 'games/scene-editor.html?mode=boss&seed=3&px=0.3&full=0&voice=0&tab=', '__editor', ['script', 'kind', 'people', 'ships', 'mood', 'menu'],
     { keys: { kind: '#toKind', people: '#toPeople', ships: '#toShips', mood: '.mood' }, also: apart, ms: 120000 });
   }
 
   if (mine(1)) {
   section('Face tool');
-  await views('Face tool', 'games/face.html?voice=0&who=mechanic&tab=', '__face', ['eyes', 'mouth', 'face', 'moods'], { keys: { mouth: '#to-mouth', face: '#to-face', moods: '#to-moods' }, home: false, also: boxesApart, each: async (tab) => {
+  await views('Face tool', 'games/face.html?px=0.3&voice=0&who=mechanic&tab=', '__face', ['eyes', 'mouth', 'face', 'moods'], { keys: { mouth: '#to-mouth', face: '#to-face', moods: '#to-moods' }, home: false, also: boxesApart, each: async (tab) => {
     if (tab === 'eyes') { await tap(d().querySelector('#to-try')); await sizes('Face tool, shapes to try', boxesApart); await tap(d().querySelector('#menu')); await tap(d().querySelector('#menu')); await sizes('Face tool, the menu', boxesApart); }
     if (tab === 'mouth') { W().__face.openRing('fine'); await wait(200); await sizes('Face tool, a ring', boxesApart); }
   } });

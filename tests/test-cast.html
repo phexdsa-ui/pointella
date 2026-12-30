@@ -193,11 +193,11 @@ async function talking(id) {
     check('tap Talk: lit, the frame glows, a line is typed under it, the jaw opens and shuts', s().talking && d().getElementById('frame').classList.contains('talking') && await until(() => { most = Math.max(most, s().jaw); shape = Math.max(shape, s().params.mouthWide, s().params.mouthRound, s().params.lipPress); return most > 0.25 && shape > 0.2 && d().getElementById('line').textContent.length > 10; }, 6000), `jaw ${most.toFixed(2)}, shapes ${shape.toFixed(2)}`);
     check('the mouth takes the sounds\' shapes: wide, round or pressed', shape > 0.2, shape.toFixed(2));
     await tap(button('#moods [data-mood="joy"]'));
-    let smile = 0;
-    check('tap Joy: lit, the face smiles while it talks', s().mood === 'joy' && button('#moods [data-mood="joy"]').classList.contains('on') && await until(() => (smile = Math.max(smile, s().params.smile)) > 0.4, 3000), smile.toFixed(2));
+    let smile = 0; // a while: the smile steps back under every sound and is whole in a pause, which a slow machine's few frames can miss (0.39 of 0.4 on GitHub)
+    check('tap Joy: lit, the face smiles while it talks', s().mood === 'joy' && button('#moods [data-mood="joy"]').classList.contains('on') && await until(() => (smile = Math.max(smile, s().params.smile)) > 0.4, 10000), smile.toFixed(2));
     await tap(button('#moods [data-mood="anger"]'));
     let furrow = 0;
-    check('tap Anger: the brows come down and together', s().mood === 'anger' && await until(() => (furrow = Math.max(furrow, s().params.browFurrow)) > 0.4 && s().params.smile < 0.2, 3000), `${furrow.toFixed(2)} ${s().params.smile.toFixed(2)}`);
+    check('tap Anger: the brows come down and together', s().mood === 'anger' && await until(() => (furrow = Math.max(furrow, s().params.browFurrow)) > 0.4 && s().params.smile < 0.2, 10000), `${furrow.toFixed(2)} ${s().params.smile.toFixed(2)}`);
     await tap(button('#moods [data-mood="anger"]'));
     check('tap Anger again: each line\'s own mood', s().mood === null && !d().querySelector('#moods .on'));
     await tap(button('#talk'));
