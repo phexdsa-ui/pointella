@@ -7,4 +7,6 @@ export const MADE = {
   rampWow: {"title": "Down the ramp, amazed", "group": "walk", "n": 250, "secs": 8.3, "loop": false, "at": 136896},
   disco: {"title": "Disco", "group": "dance", "n": 244, "secs": 8.1, "loop": true, "at": 184896},
   cheer: {"title": "Cheer", "group": "stand", "n": 130, "secs": 4.3, "loop": false, "at": 231744},
+  grumpy: {"title": "Grumpy", "group": "stand", "n": 310, "secs": 10.3, "loop": false, "at": 256704},
+  fireworks: {"title": "Look, fireworks", "group": "stand", "n": 100, "secs": 3.3, "loop": false, "at": 316224},
 };
