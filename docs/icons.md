@@ -56,7 +56,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-201 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+203 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -277,6 +277,7 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `blocked` | Blocked | steel, bad | the blacklist, block someone |  |
 | `photo` | Take a photo | sky, ink, dot | 📷 | 📷 emoji |
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
+| `fit` | Move your picture | soft, sky, ink | which part of it shows ([lms/hud.md](lms/hud.md)) |  |
 | `nopic` | No picture | peri, coral |  | grey |
 | `tester` | Tester | amber, sky, ink | the tester badge, the Tester tab |  |
 | `merc` | Mercs | team, steel, amber | your rented crews: the merc disc, the Mercs page |  |
@@ -366,6 +367,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `pause` | Pause | amber, sky | the battle stands still (camera samples) |  |
 | `from` | Start | mint, sky | a shot starts here (camera samples) |  |
 | `till` | End | coral, sky | a shot ends here (camera samples) |  |
+| `minus` | Less | coral, ink | smaller (your picture) |  |
 | `plus` | New | mint, ink | an empty one (camera samples) |  |
 | `takeout` | Remove | coral, steel | a block goes (the Lip tool) |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |

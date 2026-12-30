@@ -33,7 +33,7 @@ async function open(query) {
 async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
 
 try {
-  const kept = ['lms.name', 'lms.ship'].map((k) => [k, localStorage.getItem(k)]);
+  const kept = ['lms.name', 'lms.ship', 'lms.picture', 'lms.pictureWhole', 'lms.commander'].map((k) => [k, localStorage.getItem(k)]); for (const k of ['lms.picture', 'lms.pictureWhole', 'lms.commander']) localStorage.removeItem(k);
   const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), g = L.g, me = g.P(L.ME), W = L.ownWin;
   await until(() => g.mode === 'chill' && g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(200); }
   await size(fr, 412, 915); const tab = (k) => d.querySelector(`#meWin .pt-tab[data-me="${k}"]`), shown = (el) => !!el && el.getClientRects().length > 0, open1 = async (k) => { if (!W.isOpen) await tap($('cam-me')); if (k) await tap(tab(k)); await wait(80); };
@@ -59,6 +59,38 @@ try {
   await open1('you'); $('meName').value = 'Vega'; await tap($('meClose')); await wait(60); check('the ✕ keeps it too', !W.isOpen && $('avName').textContent === 'Vega', $('avName').textContent);
   await open1('you'); $('meName').value = '?'; await tap($('meVeil')); await wait(60); check('a tap beside it closes; a name too short changes nothing', !W.isOpen && $('avName').textContent === 'Vega', $('avName').textContent);
   await open1(); w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' })); await wait(30); check('Escape closes it', !W.isOpen);
+
+  section('your picture: which part of it shows');
+  // 400 x 200: red at the left, green in the middle, blue at the right
+  const F = L.pictureFit, fit = (q) => d.querySelector(`#meWin .mw-fit ${q}`), store = (k) => localStorage.getItem(k) || '';
+  const three = async () => { const c = d.createElement('canvas'); c.width = 400; c.height = 200; const x = c.getContext('2d'); ['#f00', '#0f0', '#00f'].forEach((f, i) => { x.fillStyle = f; x.fillRect([0, 100, 300][i], 0, [100, 200, 100][i], 200); }); return new Promise((r) => c.toBlob(r, 'image/png')); };
+  const pick = async (blob) => { const dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'me.png', { type: 'image/png' })); $('meFile').files = dt.files; $('meFile').dispatchEvent(new w.Event('change')); await until(() => F.isOpen, 4000); await wait(60); };
+  const seen = async (k = 0.5) => { const im = new Image(); im.src = $('avPic').src; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = im.width; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const p = x.getImageData(im.width * k | 0, im.height / 2 | 0, 1, 1).data; return 'rgb'[[p[0], p[1], p[2]].indexOf(Math.max(p[0], p[1], p[2]))]; };
+  const mid = () => { const r = fit('.pf-frame').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+  const swipe = async (dx) => { const [x, y] = mid(); await drag(fit('.pf-stage'), { x, y }, { x: x + dx, y }, { win: w }); };
+  const dots = () => shown($('avDots')), pic = await three();
+  await open1('you'); check('no picture: your outline in dots, nothing to move', dots() && !shown(d.querySelector('#meFit .ti')));
+  await pick(pic); check('a picture opens with the frame over it; nothing is kept yet', F.isOpen && shown(fit('.pf-stage')) && !shown($('meName')) && !store('lms.picture') && dots(), JSON.stringify(F.at));
+  await tap(fit('[data-do=cancel]')); check('Cancel: back to You, all as it was', !F.isOpen && W.isOpen && shown($('meName')) && !store('lms.picture'));
+  await pick(pic); await tap(fit('[data-do=keep]')); await until(() => $('avPic').getAttribute('src'), 2000); await wait(60);
+  check('Keep it: the middle is in your frame in the game, and the outline no longer lies over it', await seen() === 'g' && shown($('avPic')) && !dots(), `${await seen()} dots ${dots()}`);
+  check('…also in the window', d.querySelector('.mw-pic').style.backgroundImage.includes('data:image/jpeg'));
+  await tap($('meFit')); await until(() => F.isOpen, 2000); check('a tap on your picture opens it again', F.isOpen && Math.abs(F.at.x - 0.5) < 0.01);
+  await swipe(mid()[2] * 0.45); { const x = F.at.x; await swipe(600); check('a finger moves it, up to its edge and no further', x < 0.35 && Math.abs(F.at.x - 0.25) < 0.001, `${x} ${F.at.x}`); }
+  await tap(fit('[data-do=keep]')); await until(async () => await seen(0.2) === 'r', 2000); check('…and that part is in your frame', await seen(0.2) === 'r', await seen(0.2));
+  await tap($('meFit')); await until(() => F.isOpen, 2000); check('it comes back as you left it', Math.abs(F.at.x - 0.25) < 0.001, F.at.x);
+  { const st = fit('.pf-stage'), [x, y] = mid(), ev = (type, id, dx) => st.dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x + dx, clientY: y, bubbles: true, cancelable: true }));
+    ev('pointerdown', 11, -30); ev('pointerdown', 12, 30); ev('pointermove', 11, -60); ev('pointermove', 12, 60); ev('pointerup', 11, -60); ev('pointerup', 12, 60);
+    check('two fingers twice as far apart: twice as big, the middle stays', Math.abs(F.at.z - 2) < 0.02 && Math.abs(F.at.x - 0.25) < 0.01, JSON.stringify(F.at)); }
+  { const z = F.at.z; await tap(fit('[data-z=in]')); const z2 = F.at.z; for (let i = 0; i < 9; i++) await tap(fit('[data-z=out]')); check('the discs zoom, never smaller than the frame', z2 > z && F.at.z === 1 && fit('[data-z=out]').disabled, `${z} ${z2} ${F.at.z}`); }
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' })); await wait(30); check('Escape leaves the picture, the window stays', !F.isOpen && W.isOpen);
+  await tap($('meFit')); await until(() => F.isOpen, 2000); await tap(tab('ship')); check('another tab leaves it too', !F.isOpen && W.tab === 'ship' && shown($('meInside')));
+  for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [844, 390], [1280, 720]]) { await size(fr, X, Y); await open1('you'); const p = d.querySelector('#meWin .mw-pane[data-me="you"]'), wide = p.scrollWidth > p.clientWidth + 1;
+    await tap($('meFit')); await until(() => F.isOpen, 2000); await wait(60); const R = (e) => e.getBoundingClientRect(), box = R($('meWin')), st = R(fit('.pf-stage')), fm = R(fit('.pf-frame')), im = R(fit('img')), all = [fit('.pf-stage'), fit('p'), ...d.querySelectorAll('#meWin .mw-fit button')].map(R), bad = [];
+    all.forEach((a, i) => { if (a.left < box.left || a.right > box.right || a.bottom > box.bottom) bad.push(`${i} off`); if (i > 1 && (a.width < 44 || a.height < 44)) bad.push(`${i} small`); all.slice(i + 1).forEach((b, j) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`${i} on ${i + 1 + j}`); }); });
+    if (fm.left < st.left || fm.top < st.top || fm.width < 150) bad.push(`frame ${fm.width | 0}`); if (im.left > fm.left + 1 || im.right < fm.right - 1 || im.top > fm.top + 1 || im.bottom < fm.bottom - 1) bad.push('the frame is not full'); if (wide) bad.push('You too wide');
+    check(`${X}×${Y}: picture, words and keys apart and in the window`, !bad.length, bad.join('; ')); W.close(); }
+  await size(fr, 412, 915); await open1('you'); await tap($('meNoPic')); check('Remove: the outline is back, nothing is left on the phone', dots() && !shown($('avPic')) && !store('lms.picture') && !store('lms.pictureWhole')); W.close();
 
   section('every size');
   for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [844, 390], [768, 1024], [1280, 720]]) { await size(fr, X, Y); await open1(); const bad = [];

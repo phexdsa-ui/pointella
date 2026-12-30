@@ -1,18 +1,19 @@
 // Last Man Standing: one window for all about you, from a tap on your frame (docs/lms/hud.md, "Your own window"; Phex picked it from
 // mocks: "thats what my players are used to", "do it all"). Its markup is #meWin in games/lms.html; what its keys do is in ui.js.
 //
-//   const w = createOwnWindow({ box, veil, onClose, tell })
+//   const w = createOwnWindow({ box, veil, onClose, tell, inner })
 //     onClose(keep)   it shuts; keep: keep the name typed
 //     tell()          what it says now: { ship: { level, xp, next, k }, treasures (null: no such thing here), wing, online, asks, unread, tester, inside }
+//     inner()         shuts what lies over the tabs (picture-fit.js); true: something did. A tab, Escape and closing ask it first
 //   w.open(tab) / w.close(keep) / w.isOpen / w.tab / w.show(tab) / w.refresh()
 import { t as txt } from '../../ui/text.js';
 export const OWN_TABS = Object.freeze(['you', 'ship', 'outfit', 'friends', 'settings']);
-export function createOwnWindow({ box, veil, onClose = () => {}, tell }) {
+export function createOwnWindow({ box, veil, onClose = () => {}, tell, inner = () => false }) {
   const $ = (q) => box.querySelector(q), tabs = [...box.querySelectorAll('.pt-tab')], panes = [...box.querySelectorAll('.mw-pane')];
   let tab = 'you';
   const put = (q, t) => { const el = $(q); if (el.textContent !== t) el.textContent = t; };
   function show(k) {
-    tab = OWN_TABS.includes(k) ? k : 'you';
+    inner(); tab = OWN_TABS.includes(k) ? k : 'you';
     for (const b of tabs) { const on = b.dataset.me === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const p of panes) p.hidden = p.dataset.me !== tab;
     $('.mw-code').hidden = true; refresh();
@@ -30,10 +31,10 @@ export function createOwnWindow({ box, veil, onClose = () => {}, tell }) {
   const api = {
     get isOpen() { return !box.hidden; }, get tab() { return tab; }, show, refresh,
     open(k = 'you') { box.hidden = veil.hidden = false; show(k); for (const p of panes) p.scrollTop = 0; },
-    close(keep = true) { if (box.hidden) return; box.hidden = veil.hidden = true; onClose(keep); },
+    close(keep = true) { if (box.hidden) return; inner(); box.hidden = veil.hidden = true; onClose(keep); },
   };
   for (const b of tabs) b.addEventListener('click', () => show(b.dataset.me));
   $('#meShip').addEventListener('click', () => show('ship')); $('#meClose').addEventListener('click', () => api.close()); veil.addEventListener('click', () => api.close());
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden && !inner()) api.close(); });
   return api;
 }
