@@ -13,6 +13,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
 - Last Man Standing's Translate ([lms/translate.md](lms/translate.md)): Microsoft takes our key (2026-12-29); the game's server has it since the release of 2026-12-29 (PR 648) and says it is on.
   Not tried on a phone: the app's own translation (the first language over Wi-Fi) and Chrome's. Confirm the choices marked there.
+- Last Man Standing's Aerie Guard ([lms/guard.md](lms/guard.md)) and Fledglings ([lms/wings.md](lms/wings.md#the-games-own-two-wings)): Phex has not said yes to the white and gold
+  look and the choices marked there. Not tried on a phone: the frame rate at home with two more patrols; Chill now loads the Regal ships too (about 2.5 MB, once).
 - Last Man Standing's group chats ([lms/mail.md](lms/mail.md#groups)): not tried on a phone or the real server. Confirm the choices marked there.
 - Last Man Standing's flags ([lms/flags.md](lms/flags.md)): not tried on a phone: taking hold of the see-through flag, hitting a flag's cloth. Bots do not follow them yet. Together: is the wedge readable zoomed out. Rally: never flown with several people online; the leader's badge cannot be earned yet.
 - The freeze on View in the app ([lms/battles.md](lms/battles.md#the-freeze-on-view)): once on Phex's phone (2026-12-30), cause in the web view, what we changed is a guess: does it stay away. The panel after a stop: did its Share key work.
@@ -188,6 +190,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
+  whether the card's picture runs smoothly. To confirm: that it starts with Neon.
+- The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
 - Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, and how long the first opening takes.
 - Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
   gives the app only a small picture (`DiceActivity`, made for a 192 px frame); a full one needs an app change.
@@ -276,7 +281,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`, `tools/names.mjs` (in all four repos),
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
-- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.
+- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. How to play keeps the older dots.
 - The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.

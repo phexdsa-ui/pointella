@@ -11,13 +11,12 @@
 //   sp.reset()             another game: shut
 //   sp.s3                  the 3D view, for tests
 import { TEAMS } from './rules.js';
+import { layNames } from './names-3d.js';
 import { dotIcon } from '../../ui/icons.js';
 import { discLabel } from './hud.js';
 import { fullKey } from './words.js';
 import { createWindow } from '../../ui/window.js';
 import { t as txt } from '../../ui/text.js';
-
-const LABELS = 14, W = 92, H = 19;   // so many names at most, and the room each needs
 
 export function createSystemPage({ before, game, me, from = () => null, fleetOf, name, title, hall = () => null, hint = () => {}, doc = document }) {
   const { el, $ } = createWindow({ id: 'sys3d', before, doc, html: `<canvas class="fp-3d" title="Drag to move, two fingers zoom, turn and tilt, tap something to follow it"></canvas><div class="fp-names" aria-hidden="true"></div><p class="fp-wait" role="status"></p>
@@ -47,13 +46,11 @@ export function createSystemPage({ before, game, me, from = () => null, fleetOf,
     if (o.kind === 'fight') return txt('Battle'); if (o.kind === 'place' && o.what === 'aerie') return txt('Aerie'); if (o.kind === 'monster' && o.id !== on && o.px < 36) return ''; if (o.kind === 'world') return o.id === 'sun' || ((o.moon || o.body === 'comet') && o.id !== on && o.px < 14) ? '' : o.name; return o.name;
   }
   function label() {
-    const g = game(), team = g.P(me())?.team, on = s3.state.following, w = s3.stage.width, h = s3.stage.height, list = [], top = 60;
-    for (const o of s3.items.filter((q) => q.seen).map((q) => ({ o: q, r: rank(q, on, team) })).filter((q) => q.r < 9).sort((a, b) => a.r - b.r || b.o.px - a.o.px)) {
-      if (list.length >= LABELS) break; const q = o.o, text = textOf(q, on); if (!text) continue; const x = q.sx, y = q.sy - Math.min(q.px / 2, h * 0.3) - 7;
-      if (x < W / 2 || x > w - W / 2 || y < top || y > h - 30 || list.some((l) => Math.abs(l.x - x) < W && Math.abs(l.y - y) < H)) continue; list.push({ q, text, x, y });
+    const g = game(), team = g.P(me())?.team, on = s3.state.following, list = [];
+    for (const { o } of s3.items.filter((q) => q.seen).map((q) => ({ o: q, r: rank(q, on, team) })).filter((q) => q.r < 9).sort((x, y) => x.r - y.r || y.o.px - x.o.px)) {
+      const text = textOf(o, on); if (text) list.push({ text, x: o.sx, y: o.sy - Math.min(o.px / 2, s3.stage.height * 0.3) - 7, color: o.own ? 'var(--dot-soft)' : TEAMS[o.team]?.color ?? 'var(--ink)', on: o.id === on, small: o.kind === 'world' });
     }
-    const spans = names.children; while (spans.length < list.length) names.append(doc.createElement('span')); while (spans.length > list.length) names.lastChild.remove();
-    list.forEach((l, i) => { const s = spans[i]; if (s.textContent !== l.text) s.textContent = l.text; s.style.color = l.q.own ? 'var(--dot-soft)' : TEAMS[l.q.team]?.color ?? 'var(--ink)'; s.classList.toggle('on', l.q.id === on); s.classList.toggle('small', l.q.kind === 'world'); s.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`; });
+    layNames(names, list, { w: s3.stage.width, h: s3.stage.height });
   }
   function frame(dt, events = []) {
     if (!open || !ready) return; const g = game(); if (!g?.sys) { leave(); return; }

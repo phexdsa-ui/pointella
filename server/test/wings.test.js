@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { wingName, wingTag, longTag, badWord, crestOk, crestGrid, crestFrom, wingLevel, hallTier, WING } from '../../games/lms/wings.js';
 import { createWings } from '../lms/wings.js';
 import { createLobby } from '../lms/match.js';
+import { guardCount } from '../../games/lms/guard.js';
 import { createGalaxy } from '../lms/galaxy.js';
 import { VERSION } from '../../games/lms/sync.js';
 
@@ -178,8 +179,20 @@ test('through the lobby: the Wing page, tags on seats and chat, Wing chat across
   assert.ok(start.tags.some(([, t]) => t === 'SKYT'), 'a start tells the tags of the people there');
   bob.say({ t: 'say', text: 'x', to: 'wing' });
   bob.say({ t: 'wing', do: 'leave' });
+  // out of it he is one of the team's Fledglings, everyone without a Wing: their tag, their chat, never the Wing's
+  assert.equal(bob.last('seat')?.tag, 'FLDG', 'the seat news says so');
+  const cat = phone(lobby, 'Cat'), dan = phone(lobby, 'Dan'); run(0.5);
+  for (const [p, t] of [[cat, ta], [dan, (ta + 1) % 4]]) { Object.assign(gx.people.get(p.token), { team: t, sys: gx.gal.homes[t] }); p.say({ t: 'leave' }); p.say({ t: 'galaxy', name: 'New' }); } run(0.5);
+  const heard = (p) => p.got.some((m) => m.t === 'chat' && m.to === 'wing' && m.text === 'still?');
   bob.say({ t: 'say', text: 'still?', to: 'wing' });
-  assert.equal(bob.last('no').why, 'You are in no Wing');
+  assert.deepEqual([bob, cat, ann, dan].map(heard), [true, true, false, false], 'the Fledglings of his team hear it: not Ann\'s Wing, not another team');
+  assert.equal(gx.wings.longTagOf(bob.token), `${'MRAL'[ta]}·FLDG`);
+  // the game's own two stand last in the list of Wings, with their numbers; nobody gets into them by asking
+  cat.say({ t: 'wing' }); const { mine, list } = cat.last('wing');
+  assert.equal(mine, null);
+  assert.deepEqual(list.slice(-2).map((w) => [w.npc, w.tag, w.team, w.n]), [['guard', 'TAG', ta, guardCount(gx.gal, ta)], ['fledglings', 'FLDG', ta, 2]]);
+  for (const w of list.slice(-2)) for (const what of ['apply', 'report']) assert.equal(gx.wings.act(cat.token, ta, 'Cat', { do: what, id: w.id }).ok, false, `${what} ${w.tag}`);
+  assert.ok(!JSON.stringify(gx.wings.copy()).includes('FLDG'), 'and they are not kept as Wings');
 });
 
 // step 3 (docs/lms/wings.md): halls built by the founder or a steward, the places ranked by points, the own-hall system
@@ -475,7 +488,7 @@ test('fights: the team\'s battles in all systems, the Wing\'s marked, never anot
   const ann = phone(lobby, 'Ann'); run(0.5);
   const m = lobby.matches.find((x) => x.seats.has(ann.token)), pid = m.seats.get(ann.token).pid, g = m.g, team = g.P(pid).team;
   ann.say({ t: 'fights' });
-  assert.deepEqual([ann.last('fights').winged, ann.last('fights').list], [false, []], 'no Wing, no battle');
+  assert.deepEqual([ann.last('fights').winged, ann.last('fights').list], [true, []], 'a Fledgling, no battle');
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
   const mate = g.players.find((p) => p.team === team && p.id !== pid) ?? null, [foe, third] = [1, 2].map((k) => g.players.find((p) => p.team === (team + k) % 4));
   const fight = (id, list) => { g.battles.push({ id, x: id, y: 0, ms: null, t: 0, lastStand: new Set() }); for (const [p, k, n] of list) Object.assign(p.fleets[k], { ships: n, battle: id, state: 'fight', x: id, y: 0 }); };

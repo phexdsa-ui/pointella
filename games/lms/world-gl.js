@@ -1,16 +1,19 @@
 // Last Man Standing: suns, planets, moons, the belts' rocks and the comet's core on the map's GPU canvas (gl-dots.js), as the real
 // things built out of dots (src/engine/worlds.js; docs/lms/star-system.md, "How it looks"). stars.js and view.js say what is where.
 //
-//   const p = worldPainter(gl)    its shaders are made in the background: p.ready() says when they are there (till then: the plain dots)
-//   p.load(worlds, rocks, W, H, now)      this frame's: { x, y, r (device px), kind, seed, ring, col, lx, ly } and { x, y, r, seed, a, b, ice, lx, ly };
+//   const p = worldPainter(gl, { dots })    dots: false: the Galaxy designer's two looks instead (the galaxy map, docs/lms/galaxy.md "Neon and Realistic"): p.neon = 1
+//                                 black glass with lines of light, 0 the real thing; it has ways and no rocks. Its shaders are made in the background: p.ready() says when they are there (till then: the plain dots)
+//   p.load(worlds, rocks, W, H, now, ways, aside)      this frame's: { x, y, r (device px), kind, seed, ring, col, lx, ly } and { x, y, r, seed, a, b, ice, lx, ly };
 //                                 lx, ly: the way to their light on the screen; now: ms, to see how fast the frames come
-//   p.drawWorlds(from, to), p.drawRocks(from, to)
+//                                 ways: { x, y, r, ky, kind, k, seed, col }: what lies round a star, flattened by ky: 0 a planet's way, 1 a belt's haze, 2 the star's
+//                                 light on the dust; k: how strong. aside: a small picture of its own, it doesn't count for the budget
+//   p.drawWorlds(from, to), p.drawRocks(from, to), p.drawWays(from, to)
 //   p.budget, p.scale, p.pixels   how many pixels the worlds may cost, how finely they are drawn now (1: all of them), what they asked for
 //
 // A world is worked out for every pixel it covers, which costs a phone's graphics chip the more, the closer you are. So all of them
 // together get a budget: over it they are drawn once on a smaller sheet and that is laid over the map. Slow frames lower the budget, and
 // if that doesn't help, the worlds were not the reason and it goes up again.
-import { DOTS, NOISE, reachOf, worldLight } from '../../src/engine/worlds.js';
+import { DOTS, LIGHTS, NOISE, reachOf, worldLight } from '../../src/engine/worlds.js';
 
 export const BUDGET = Object.freeze({ most: 900000, least: 120000, slow: 1000 / 40 });
 const HEAD = `#version 300 es
@@ -23,10 +26,10 @@ out vec4 colourOut;
 const LEAN = 0.4, EYE = `const vec3 RIGHT = vec3(1.0, 0.0, 0.0), UP = vec3(0.0, ${Math.cos(LEAN).toFixed(5)}, ${(-Math.sin(LEAN)).toFixed(5)}), EYE = vec3(0.0, ${Math.sin(LEAN).toFixed(5)}, ${Math.cos(LEAN).toFixed(5)});
 vec3 light(vec2 l) { return normalize(RIGHT * l.x * 0.85 - UP * l.y * 0.85 + EYE * 0.45); }`;
 const WORLD_VS = `${HEAD}${EYE}
-in vec2 corner; in vec4 place, body, tint; uniform vec2 size;   // place: x, y, radius, how far its square reaches; body: kind, seed, ring, -; tint: colour, -
+in vec2 corner; in vec4 place, body, tint; uniform vec2 size;   // place: x, y, radius, how far its square reaches; body: kind, seed, ring, -; tint: colour, how lit
 in vec2 to; out vec2 vQ; out vec3 vR, vU, vF, vL, vC; out vec4 vB, vA;
 void main() { vQ = corner * place.w; vec2 p = place.xy + vec2(vQ.x, -vQ.y) * place.z; gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 0.0, 1.0);
-  vR = RIGHT; vU = UP; vF = EYE; vL = light(to); vC = tint.rgb; vB = vec4(place.z, body.xyz); vA = vec4(1.0, place.w, 0.35, 0.0); }`;
+  vR = RIGHT; vU = UP; vF = EYE; vL = light(to); vC = tint.rgb; vB = vec4(place.z, body.xyz); vA = vec4(tint.a, place.w, 0.35, 0.0); }`;
 // A rock: a ball with a lumpy edge, broken faces and dots all over it. A belt shows hundreds, many over each other, so what is costly in them,
 // the broken faces, is worked out once for LOOKS rocks into the cells of one picture (`faces`): their slopes and how light they are
 export const LOOKS = 24; const COLS = 6, ROWS = LOOKS / COLS, CELL = 256;
@@ -49,6 +52,18 @@ void main() { float s = vK.x * 2.39996, a = atan(vQ.y, vQ.x), l = length(vQ), e 
   float day = smoothstep(-0.1, 0.95, dot(n, vL)), edge = pow(1.0 - z, 2.5), shine = pow(max(0.0, dot(n, normalize(vL + vec3(0.0, 0.0, 1.0)))), 24.0); vec3 c = mix(vC, vS, smoothstep(0.45, 0.7, noise(N * 2.0 + s + 3.0))) * made.a * 1.2;
   float d = grid(N, 26.0, 0.34, w, z).x; vec3 k = c * (0.55 + 0.75 * d) * (0.16 + 1.05 * day) + c * edge * 0.18; if (vK.y > 0.5) k = k * 0.8 + vC * edge * 0.5 + shine * 0.35;
   float cover = 1.0 - smoothstep(e - w, e + w, l); colourOut = vec4(min(k, 1.0) * cover, cover); }`;
+// what lies round a star: bands round it, not squares, so that a wide way costs only its line
+const BAND = 72, WAY_VS = `${HEAD}
+in vec2 corner; in vec4 place, how; in vec3 tint; uniform vec2 size;   // corner: how far round, inside or outside; place: x, y, radius, how flat; how: kind, strength, seed, -
+out vec2 vQ; flat out vec3 vF, vC;
+void main() { float wide = how.x > 0.5 ? 0.24 : max(0.10, 3.0 / (place.z * place.w)), d = how.x > 1.5 ? corner.y * 0.5 + 0.5 : max(0.0, 1.0 + corner.y * wide), a = corner.x * 6.2831853; if (corner.y > 0.0) d *= 1.002;
+  vQ = vec2(cos(a), sin(a)) * d; vec2 p = place.xy + vQ * vec2(place.z, place.z * place.w); gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 0.0, 1.0); vF = how.xyz; vC = tint; }`;
+const WAY_FS = `${FRAG}${NOISE}${LIGHTS} uniform float uTime, uNeon; in vec2 vQ; flat in vec3 vF, vC;
+void main() { float d = length(vQ), w = max(fwidth(d), 1e-5), v; vec3 c = vC; float a = atan(vQ.y, vQ.x) / 6.2832, run = fract(a - uTime * 0.05 + vF.z);
+  if (vF.x < 0.5) { v = 1.0 - smoothstep(0.4, 1.4, abs(d - 1.0) / w); if (uNeon > 0.5) { v = v * (1.9 + 5.0 * pow(run, 14.0)) + exp(-abs(d - 1.0) * 46.0) * (0.45 + 1.6 * pow(run, 10.0)) * smoothstep(0.10, 0.06, abs(d - 1.0)); c = lamp(vC); } }
+  else if (vF.x < 1.5) { v = exp(-pow((d - 1.0) * 14.0, 2.0)) * (0.4 + noise(vec3(vQ * 5.0, vF.z))); if (uNeon > 0.5) { v = v * 0.5 + (1.0 - smoothstep(0.6, 1.7, abs(abs(d - 1.0) - 0.105) / w)) * 1.6; c = lamp(vC); } }
+  else v = exp(-d * 4.5) * (1.0 - smoothstep(0.75, 1.0, d));
+  colourOut = vec4(min(c * v * vF.y, 1.0), 0.0); }`;
 const LAY_VS = `${HEAD}in vec2 corner; out vec2 uv; void main() { uv = corner * 0.5 + 0.5; gl_Position = vec4(corner, 0.0, 1.0); }`;
 const LAY_FS = `${HEAD}in vec2 uv; uniform sampler2D sheet; out vec4 o; void main() { o = texture(sheet, uv); }`;
 
@@ -73,29 +88,30 @@ export function createBudget() {
   return b;
 }
 
-export function worldPainter(gl) {
+export function worldPainter(gl, { dots = true } = {}) {
   const later = gl.getExtension('KHR_parallel_shader_compile'), made = [];
   const program = (vs, fs) => { const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; }); gl.linkProgram(p); made.push({ p, parts }); return p; };
-  const W1 = program(WORLD_VS, FRAG + worldLight({ dots: true })), R1 = program(ROCK_VS, ROCK_FS), L1 = program(LAY_VS, LAY_FS), F1 = program(FACE_VS, FACE_FS);
+  const W1 = program(WORLD_VS, FRAG + worldLight({ dots })), L1 = program(LAY_VS, LAY_FS), R1 = dots && program(ROCK_VS, ROCK_FS), F1 = dots && program(FACE_VS, FACE_FS), Y1 = !dots && program(WAY_VS, WAY_FS);
   let state = 0, sets = null, faces = null, sheet = null, size = [0, 0], clock = 0, last = 0;   // state: 0 being made, 1 there, -1 this phone can't
-  const quad = gl.createBuffer(), budget = createBudget();
-  function set(p, parts) {
+  const quad = gl.createBuffer(), band = gl.createBuffer(), budget = createBudget();
+  function set(p, parts, form = quad) {
     const vao = gl.createVertexArray(), inst = gl.createBuffer(), floats = parts.reduce((s, [, n]) => s + n, 0); gl.bindVertexArray(vao);
-    const c = gl.getAttribLocation(p, 'corner'); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(c); gl.vertexAttribPointer(c, 2, gl.FLOAT, false, 0, 0);
+    const c = gl.getAttribLocation(p, 'corner'); gl.bindBuffer(gl.ARRAY_BUFFER, form); gl.enableVertexAttribArray(c); gl.vertexAttribPointer(c, 2, gl.FLOAT, false, 0, 0);
     let off = 0; const per = parts.map(([name, n]) => { const a = gl.getAttribLocation(p, name), o = off; off += n * 4; gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); return [a, n, o]; }); gl.bindVertexArray(null);
-    return { p, vao, inst, per, floats, size: gl.getUniformLocation(p, 'size'), clock: gl.getUniformLocation(p, 'uTime'), sheet: gl.getUniformLocation(p, 'sheet'), faces: gl.getUniformLocation(p, 'faces') };
+    return { p, vao, inst, per, floats, size: gl.getUniformLocation(p, 'size'), clock: gl.getUniformLocation(p, 'uTime'), neon: gl.getUniformLocation(p, 'uNeon'), sheet: gl.getUniformLocation(p, 'sheet'), faces: gl.getUniformLocation(p, 'faces') };
   }
   function ready() {
     if (state || gl.isContextLost()) return state > 0;
     if (later && made.some(({ p }) => !gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR))) return false;
     for (const { p, parts } of made) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('worlds:', gl.getProgramInfoLog(p), ...parts.map((s) => gl.getShaderInfoLog(s))); state = -1; return false; }
     gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    sets = { world: set(W1, [['place', 4], ['body', 4], ['tint', 4], ['to', 2]]), rock: set(R1, [['place', 4], ['tint', 4], ['spot', 4], ['to', 2]]), lay: set(L1, []), face: set(F1, []) }; state = 1; return true;
+    if (Y1) { gl.bindBuffer(gl.ARRAY_BUFFER, band); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({ length: (BAND + 1) * 4 }, (_, i) => (i % 2 ? (i % 4 > 2 ? 1 : -1) : (i >> 2) / BAND)), gl.STATIC_DRAW); }
+    sets = { world: set(W1, [['place', 4], ['body', 4], ['tint', 4], ['to', 2]]), lay: set(L1, []), rock: R1 && set(R1, [['place', 4], ['tint', 4], ['spot', 4], ['to', 2]]), face: F1 && set(F1, []), way: Y1 && set(Y1, [['place', 4], ['how', 4], ['tint', 3]], band) }; state = 1; return true;
   }
   const fill = (s, list, row) => { if (!list.length) return; const d = new Float32Array(list.length * s.floats); list.forEach((o, i) => d.set(row(o), i * s.floats)); gl.bindBuffer(gl.ARRAY_BUFFER, s.inst); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); };
-  const draw = (s, from, to) => {
-    gl.useProgram(s.p); gl.uniform2f(s.size, ...size); gl.uniform1f(s.clock, clock); gl.bindVertexArray(s.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.inst);
-    for (const [a, n, off] of s.per) gl.vertexAttribPointer(a, n, gl.FLOAT, false, s.floats * 4, from * s.floats * 4 + off); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+  const draw = (s, from, to, corners = 4) => {
+    gl.useProgram(s.p); gl.uniform2f(s.size, ...size); gl.uniform1f(s.clock, clock); if (s.neon) gl.uniform1f(s.neon, painter.neon); gl.bindVertexArray(s.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.inst);
+    for (const [a, n, off] of s.per) gl.vertexAttribPointer(a, n, gl.FLOAT, false, s.floats * 4, from * s.floats * 4 + off); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, to - from);
   };
   function smaller(w, h) {   // the sheet the worlds are drawn on when they are too many pixels
     gl.activeTexture(gl.TEXTURE1);   // the ships' sheet stays on the first one (gl-dots.js)
@@ -112,11 +128,13 @@ export function worldPainter(gl) {
     gl.enable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.generateMipmap(gl.TEXTURE_2D); gl.viewport(...view); gl.activeTexture(gl.TEXTURE0);
   }
   const painter = {
-    ready, scale: 1, pixels: 0, get budget() { return budget.now; }, set budget(v) { budget.now = v; },
-    load(worlds, rocks, W, H, now) {
-      size = [W, H]; clock = now / 1000 % 3600; painter.pixels = worlds.reduce((s, o) => s + costOf(o, W, H), 0); if (last) budget.step(now - last, painter.pixels); last = now;
+    ready, neon: 0, scale: 1, pixels: 0, get budget() { return budget.now; }, set budget(v) { budget.now = v; },
+    load(worlds, rocks, W, H, now, ways = [], aside = false) {
+      size = [W, H]; clock = now / 1000 % 3600; if (aside) painter.scale = 1; else { painter.pixels = worlds.reduce((s, o) => s + costOf(o, W, H), 0); if (last) budget.step(now - last, painter.pixels); last = now;
       const k = Math.sqrt(budget.now / Math.max(1, painter.pixels)); painter.scale = k >= 1 ? 1 : Math.max(0.3, Math.round(k * 20) / 20);   // in steps, so that the sheet keeps its size for a while
-      fill(sets.world, worlds, (o) => [o.x, o.y, o.r, reachOf(o.kind, o.ring), o.kind, o.seed * 3.7, o.ring ? 1 : 0, 0, ...o.col, 1, o.lx, o.ly]); fill(sets.rock, rocks, (o) => [o.x, o.y, o.r, Math.floor(o.seed * LOOKS) % LOOKS, ...o.a, o.ice ? 1 : 0, ...o.b, o.seed * 13.7 % 1, o.lx, o.ly]); if (rocks.length && !faces) bake();
+      }
+      fill(sets.world, worlds, (o) => [o.x, o.y, o.r, reachOf(o.kind, o.ring), o.kind, o.seed * 3.7, o.ring ? 1 : 0, 0, ...o.col, o.lit ?? 1, o.lx, o.ly]);
+      if (sets.way) fill(sets.way, ways, (o) => [o.x, o.y, o.r, o.ky, o.kind, o.k, o.seed ?? 0, 0, ...o.col]); if (sets.rock) fill(sets.rock, rocks, (o) => [o.x, o.y, o.r, Math.floor(o.seed * LOOKS) % LOOKS, ...o.a, o.ice ? 1 : 0, ...o.b, o.seed * 13.7 % 1, o.lx, o.ly]); if (rocks.length && !faces) bake();
     },
     drawWorlds(from, to) {
       if (to <= from) return; if (painter.scale >= 1) return draw(sets.world, from, to);
@@ -124,7 +142,8 @@ export function worldPainter(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.viewport(0, 0, s.w, s.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); draw(sets.world, from, to);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.useProgram(sets.lay.p); gl.uniform1i(sets.lay.sheet, 1); gl.bindVertexArray(sets.lay.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.activeTexture(gl.TEXTURE0);
     },
-    drawRocks(from, to) { if (to <= from) return; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, faces); gl.activeTexture(gl.TEXTURE0); gl.useProgram(sets.rock.p); gl.uniform1i(sets.rock.faces, 2); draw(sets.rock, from, to); },
+    drawWays(from, to) { if (to > from && sets.way) draw(sets.way, from, to, (BAND + 1) * 2); },
+    drawRocks(from, to) { if (to <= from || !sets.rock) return; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, faces); gl.activeTexture(gl.TEXTURE0); gl.useProgram(sets.rock.p); gl.uniform1i(sets.rock.faces, 2); draw(sets.rock, from, to); },
   };
   return painter;
 }

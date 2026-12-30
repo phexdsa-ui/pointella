@@ -8,7 +8,7 @@
 //   s3.frame(dt, g, events)    every frame; dt: seconds; events: what happened (g.events)
 //   s3.follow(id)              the camera goes along with that one; null: no more. s3.home() your mothership, s3.whole() all of it
 //   s3.pick(x, y)              the id of what is there on the screen (CSS px), or null
-//   s3.items                   [{ id, kind, at, len, team, name, own, px, sx, sy, seen }] all that can be followed: kind 'ms', 'fleet', 'struct', 'convoy',
+//   s3.items                   [{ id, kind, at, len, team, name, own, px, sx, sy, seen }] all that can be followed: kind 'ms', 'fleet', 'guard', 'struct', 'convoy',
 //                              'pirate', 'monster', 'whale', 'fight', 'place', 'world'; seen: on the screen and no world before it
 //   s3.stage, s3.view (map-view.js), s3.state { ships, models, boxes, dots, flashes, following }
 import * as THREE from 'three';
@@ -31,6 +31,8 @@ import { RES_COLOUR } from './eco-view.js';
 import { whaleAt, whalesOf } from './whales.js';
 import { fightsOf, shotAt, sidesOf } from './fights.js';
 import { hallSpot } from './hall.js';
+import { ESCORT, guardName } from './guard.js';
+import { GUARD_FLEET } from './guard-view.js';
 import { H } from '../../src/core/paint2d.js';
 
 const SIZE = 10, TAU = Math.PI * 2, DOTS = 14000;   // SIZE: the system's radius in the picture
@@ -125,6 +127,20 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
       if (hot) shots.push({ f, at });
     }
   }
+  function guards(dt) {   // the Aerie Guard's patrols (guard.js): white and gold in every team, a gold ring
+    for (const p of g.guard?.list ?? []) {
+      const c = COL[p.team], id = `g${p.n}`, q = helm(id, p.a, HIGH + lift(p.x, p.y), dt, 3), at = V(p.x * U, q.h * U, p.y * U), it = item(id, 'guard', at, ...LONG.ms, { team: p.team, name: guardName(p) }), dir = ahead(q.a), side = V(-dir.z, 0, dir.x); if (!it) continue;
+      ship(shipOf(TEAMS[p.team].color, GUARD_FLEET), it, dir, c, { roll: q.v * 0.3 }); const per = perAt(at), near = 90 * U * per > NEAR, m = p.at ? g.M(p.help) : null, b = m?.alive ? spot(m.x, m.y, 40) : null;
+      if (it.seen) ring(at, it.len * 0.72, it.px < 40 ? 18 : 40, GOLD, 1, { spin: T * 0.12, least: 2 });
+      if (near) for (const e of ESCORT) {   // from far away the patrol is its mothership
+        const o = at.clone().addScaledVector(dir, e.x * U).addScaledVector(side, e.y * U), size = RULES.size[e.type] ** -0.6, len = LONG.ship[0] * U * size, k = Math.min(1, size) * 1.4 * U, col = TEAMS[p.team].color, small = { roll: q.v * 0.25, len, px: len * per };
+        ship(flagshipOf(col, e.flag, GUARD_FLEET), it, dir, c, { ...small, at: o, len: LONG.flag[0] * U, px: LONG.flag[0] * U * per });
+        for (const [x, y] of placesOf(e.type, Math.round(RULES.cap * RULES.size[e.type]))) ship(fleetShipOf(col, e.type, GUARD_FLEET), it, dir, c, { ...small, at: o.clone().addScaledVector(dir, x * k).addScaledVector(side, y * k) });
+        if (b) line(o, b, 6, e.type === 'lance' ? colour('#4fd1ff') : c, 1.1, (T * 2.2 + H(e.y)) % 1, 0.006);
+      }
+      if (b && !near) line(at, b, 8, GOLD, 1.1, (T * 2.2) % 1, 0.006);
+    }
+  }
   let shots = [];   // the fleets that fight, for fights()
   function fights() {
     const all = shots.length || g.battles.length ? fightsOf(g) : [], where = new Map(shots.map((s) => [s.f.id, s.at]));
@@ -184,7 +200,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
   const all = () => (cam.aspect < 0.8 ? { pitch: 0.85, zoom: 1 } : { pitch: 0.62, zoom: 0.78 });   // upright there is height to fill: seen steeper; on its side a tilted system is flat: nearer
   const find = (id) => items.find((o) => o.id === id) ?? null;
   function follow(id) { const it = id == null ? null : find(id); following = it ? id : null; close = null; if (it) { const to = sizeOf(it) * (cam.aspect < 1 ? 3.4 : 2.5) / Math.tan(cam.fov * Math.PI / 360) / 2 / farAt1(); if (view.zoom > to || view.zoom < to * 0.4) close = to; } return following; }
-  const sizeOf = (it) => ({ ms: 190, pirate: 92, convoy: 190, fight: 320, fleet: 130 }[it.kind] ?? 0) * U || it.world || it.len;
+  const sizeOf = (it) => ({ ms: 190, pirate: 92, convoy: 190, fight: 320, fleet: 130, guard: 620 }[it.kind] ?? 0) * U || it.world || it.len;
   function pick(x, y) { let best = null, least = 1e9; for (const it of items) { if (!it.seen) continue; const d = Math.hypot(it.sx - x, it.sy - y), r = Math.max(24, it.px / 2 + 6), k = d + (it.kind === 'world' ? 14 : it.kind === 'fight' ? 8 : 0); if (d < r && k < least) { least = k; best = it.id; } } return best; }
   function worlds() {
     const s = sys.sun; item('sun', 'world', V(), s.r * 2, 0, { world: s.r * 2 * U });
@@ -217,7 +233,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
       world.position.set(-view.seen.x, -rise, -view.seen.z); world.updateMatrixWorld(); eyeAt.copy(cam.position).sub(world.position); eye.position.copy(cam.position); viewCam.copy(cam, false); viewCam.position.copy(eyeAt); viewCam.updateMatrixWorld(); frustum.setFromProjectionMatrix(M4.multiplyMatrices(viewCam.projectionMatrix, viewCam.matrixWorldInverse));
       const per = stage.height / (2 * Math.tan(cam.fov * Math.PI / 360) * far) * U; space.move({ T: g.T, clock: T, cam, per }); space.sky.paint(stage.three);
       balls = [{ x: 0, y: 0, r: sys.sun.r }]; sys.bodies.forEach((b, i) => { if (b.kind !== 'comet') { const p = sys.at(i); balls.push({ x: p.x, y: p.y, r: b.r * (b.kind === 'planet' ? space.grow(b.r, per) : 1) }); } });
-      items = []; n = 0; state.ships = state.boxes = 0; ships.begin(); worlds(); motherships(dt); fleets(dt); fights(); structures(); living(dt); small(); ships.flush();
+      items = []; n = 0; state.ships = state.boxes = 0; ships.begin(); worlds(); motherships(dt); fleets(dt); guards(dt); fights(); structures(); living(dt); small(); ships.flush();
       geo.setDrawRange(0, n); for (const [k, size] of Object.entries(D)) { const a = geo.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, n * size); a.needsUpdate = true; }
       state.dots = n; state.models = [...ships.models.values()].filter((q) => q.n).length; for (const [k, q] of helms) if (T - q.seen > 5) helms.delete(k);
       stage.judge(dt * 1000); stage.draw();

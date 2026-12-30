@@ -1,5 +1,7 @@
 // What a tap on the map means: where a teleport goes, the target under the finger, the ring with what you can do there, sending fleets.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { guardName } from './guard.js';
+import { guardUnder } from './guard-view.js';
 import { teamColor } from './view.js';
 import { BRAND } from '../../ui/brand.js';
 import { FORM } from './formation.js';
@@ -199,6 +201,8 @@ export function createAim(ui) {
       if (onMine) { $('all').click(); return; }
       // the Aerie's station (aerie-art.js): its Merc dock, the Mercs page on its Dock tab
       if (ui.g.station && Math.hypot(w.x - ui.g.station.x, w.y - ui.g.station.y) < ui.g.station.r * 1.2) { ui.mercToggle(true, 'dock'); return; }
+      const patrol = guardUnder(ui.g, w.x, w.y, Math.max(110, 24 / ui.view.cam.z));   // the Aerie Guard: who that is
+      if (patrol) { ui.hint(txt('{name} keeps your home side safe. If a planet\'s monster goes for your miners, it comes to help.', { name: guardName(patrol) }), 4200); return; }
       // a planet or moon: select it, its card (planet-card.js; Phex: "i wish to be able to select the planet")
       const k = ui.g.sys ? bodyAt(ui.g, w.x, w.y, Math.max(30, 20 / ui.view.cam.z)) : -1;
       if (k >= 0) { ui.planetOpen(k === ui.view.planet ? -1 : k); return; }   // a tap on the selected one again shuts it
