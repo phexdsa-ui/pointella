@@ -61,7 +61,7 @@ The Chat key adds the short form to what you are writing. Anyone can type one, t
 
 ## Places you keep
 
-Keep puts a spot on this phone, a flag of your own on the map (`lms.places`, 30 at most, the oldest goes). Kept opens the list: a name of your own, a tap goes
+Keep puts a spot on this phone, a flag of your own on the map (`lms.places`, 30 at most: then it says so and keeps the ones you have). Kept opens the list: a name of your own, a tap goes
 there, ✕ forgets it.
 
 ## Not built

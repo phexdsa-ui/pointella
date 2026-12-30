@@ -2,7 +2,8 @@
 //
 //   const rv = createRally(ui, { isTester })
 //     rv.frame(t)        the bar: who gathers and how long, the count before an attack with Go, the flight with Break away
-//     rv.draw(ctx, t)    the way to the target, its ring, the leader's badge over their fleets
+//     rv.draw(ctx, t)    a lilac ring round each fleet of a rally (closed and with a tick: in its place), the way to the target, its ring, the leader's badge
+//     rv.near(w, r)      the rally of your team whose flag stands near a spot, still gathering
 //     rv.aims(t)         true: you lead a rally and this is a target for it (aim.js: "Rally attack" comes first on the ring)
 //     rv.attack(target)  the order
 import { BRAND } from '../../ui/brand.js';
@@ -11,6 +12,7 @@ import { race, clock, inLang, t as txt, tn as txn } from '../../ui/text.js';
 import { RALLY_TARGETS } from './rally.js';
 import { MONSTERS } from './rules.js';
 import { insets } from './hud.js';
+import { fleetMarkR } from './fleet-mark.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 export function createRally(ui, { isTester = () => false, doc = document } = {}) {
@@ -107,10 +109,20 @@ export function createRally(ui, { isTester = () => false, doc = document } = {})
     x.fill();
     x.beginPath(); for (let k = 0; k < 30; k++) { const q = k / 30 * TAU - t * 0.5, px = b.x + Math.cos(q) * r, py = b.y + Math.sin(q) * r, s = k % 3 ? 1.6 : 2.6; x.moveTo(px + s, py); x.arc(px, py, s, 0, 7); } x.fill(); x.globalAlpha = 1;
   }
+  // a fleet of the rally: on its way half a ring runs round it, in its place the ring is closed and carries a tick
+  function member(x, s, f, t) {
+    if (s.x < -60 || s.y < -60 || s.x > innerWidth + 60 || s.y > innerHeight + 60) return;
+    const there = f.state === 'hold', r = fleetMarkR(Math.max(ui.view.cam.z, 0.06), false) + 7, n = 28;   // outside your own blue ring
+    x.fillStyle = C['mood-lilac']; x.globalAlpha = there ? 1 : 0.8; x.beginPath();
+    for (let k = 0; k < (there ? n : n / 2); k++) { const q = k / n * TAU + (there ? 0 : t * 1.6), px = s.x + Math.cos(q) * r, py = s.y + Math.sin(q) * r, z = there && k % 2 === 0 ? 2.1 : 1.5; x.moveTo(px + z, py); x.arc(px, py, z, 0, 7); }
+    x.fill(); x.globalAlpha = 1;
+    if (there) drawIcon(x, 'ok', s.x + r * 0.71, s.y + r * 0.71, Math.max(11, Math.min(18, r * 0.6)), t);
+  }
   function draw(x, t) {
     const S = (o) => ui.view.toScreen(o.x, o.y), r = Math.max(34, Math.min(90, 100 * ui.view.cam.z));
     for (const m of g().marksFor(team())) {
       if (m.kind !== 'rally') continue;
+      for (const i of m.in) for (const f of fleetsOf(i.pid, m.id)) member(x, S(f), f, t);
       const o = m.attack && spotOf(m.attack.to); if (o) road(x, S(m), S(o), C.bad, t, r);
       for (const i of m.in) if (P(i.pid)?.leader) { const fs = fleetsOf(i.pid, m.id); if (!fs.length) continue; const top = fs.reduce((a, b) => (b.y < a.y ? b : a)), s = S(top); drawIcon(x, 'leader', s.x, s.y - 34, 22, t); }
     }
@@ -119,6 +131,7 @@ export function createRally(ui, { isTester = () => false, doc = document } = {})
   const foe = (o) => RALLY_TARGETS.includes(o.kind) && (o.kind === 'ms' ? g().hostile(ui.ME, o.id) : o.kind === 'fleet' ? g().hostile(ui.ME, g().F(o.id).owner) : true);
   return {
     frame, draw, bar,
+    near: (w, r) => (g().marks ?? []).find((m) => m.kind === 'rally' && m.team === team() && !m.attack && Math.hypot(m.x - w.x, m.y - w.y) < r) ?? null,
     aims: (o) => { const m = mine(); return !!(m && !m.attack && P(ui.ME).leader && foe(o)); },
     attack(o) { const r = g().rallyAttack(ui.ME, { kind: o.kind, id: o.id }); if (!r.ok) ui.hint(inLang(r.why)); return r; },
   };

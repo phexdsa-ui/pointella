@@ -25,7 +25,7 @@ part with its own files and its own test.
 | The Overview | `games/lms/overview.js`, the tab `#ovTab` and its panel `#overview` ([below](#the-overview)); test `tests/test-lms-overview.html` |
 | A fight's ring and its 3D page | `games/lms/fight-page.js` ([battles.md](battles.md)); test `tests/test-lms-battles.html` |
 | A spot's coordinates | `games/lms/place-card.js` ([coordinates.md](coordinates.md)): the card by the spot, over the rest like the planet card; test `tests/test-lms-places.html` |
-| What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, no ships), the same at the side of the 3D fight |
+| What a fleet does | `games/lms/fleet-state.js`: the word and icon on each fleet disc (docked, idle, flying, joining, flying home, fighting, retreating, mining, flying to the rally, at the rally, no ships), the same at the side of the 3D fight |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
 | Test | `tests/test-lms-hud.html`, where the buttons stand: `tests/test-lms-hud-sides.html` |
 | Pictures | `tests/hud-shots.mjs` |
@@ -121,6 +121,8 @@ The names of the bars are [above](#hud-elements). The plan came out of three rou
   it takes the tap too. Folded it keeps a rose dot while something is new. It is kept on the phone (`lms.placesFolded`). On a low
   screen the row folds by itself while you build, the ring needs the room (choice). In a small window (under 560 px wide, not upright) it starts folded and a tap opens it for the moment (choice).
 - A single place needs no row and no strip: in a battle online Mail stands alone (choice).
+- On a very low window (a phone on its side with the browser's bar) the Orders stand two by two left of the fleets, clear of the Compass
+  (Phex's picture of 2026-12-30 had Together on Inside).
 - Your team's asks for help stand beside the column under your frame, on a low screen in a line over the rows (choice).
 - `hud.js` places all of it (`placeActions`, `placeOrders`, `placePlaces`), again whenever a button comes or goes.
 
@@ -130,7 +132,7 @@ A tab as thin as the strip, on the left edge right over what you do, opens a pan
 (Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
 Its rose number counts what runs.
 
-- **Groups**: Help asks (the ones on screen), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
+- **Groups**: Help asks (the ones on screen), the flags by who set them ([flags.md](flags.md#who-set-them-and-how-many)), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
   what it does; the ones at home in one row), Mercs. A group with nothing in it is not there.
 - **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
   the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
@@ -179,7 +181,7 @@ test `tests/test-lms-chat-panel.html`.
 
 ## The rules the test holds
 
-For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
+For twelve sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390, 752×302,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
 chill, chill with the chat open, chill with your own window open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard

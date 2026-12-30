@@ -10,6 +10,7 @@
 //
 //   g.marks                          [{ id, kind, by, team, x, y, T, until, on, n, who, at, what }]
 //   g.plant(pid, kind, x, y, o)      o: { on: { kind, id } } for prime and defend; { at (ms, the clock), left (s until then), what } for event
+//   g.mayPlant(pid, kind)            null, or why not: the team's and the player's own limit
 //   g.unplant(pid, id)               your own; one whose planter is gone: anyone in the team
 //   g.claim(pid, id)                 take a numbered place, or give yours back
 //   g.marksFor(team, now)            what a team sees
@@ -17,8 +18,10 @@
 import { t as txt } from '../../ui/text.js';
 
 export const MARK = Object.freeze({
-  event: { max: 3 }, tp: { s: 600, max: 9 }, prime: { s: 180, max: 1 }, defend: { s: 300, max: 3 }, rally: { s: 600, max: 2 },
+  // s: how long; max: at once in a team; each: at once from one player
+  event: { max: 3, each: 1 }, tp: { s: 600, max: 9, each: 5 }, prime: { s: 180, max: 1, each: 1 }, defend: { s: 300, max: 3, each: 2 }, rally: { s: 600, max: 2, each: 1 },
 });
+export const MARK_EACH = 5;   // and all kinds together from one player: Phex, "there must be a limit"
 export const MARK_IDS = Object.keys(MARK);
 export const EVENT_AFTER = 1800, EVENT_AHEAD = 7 * 86400, EVENT_SOON = 60, LANDED_R = 260;
 // what an event flag is for; the roadmap's own events (feature 6) join this list
@@ -41,6 +44,14 @@ export function installMarks(g, { ev, yes, no, newId, chill, clamp }) {
   const ours = (p, o) => (o.kind === 'ms' ? g.P(o.id).team === p.team : o.kind === 'struct' && alive(o)?.team === p.team);
   const drop = (m, why) => { const i = g.marks.indexOf(m); if (i < 0) return; g.marks.splice(i, 1); ev({ type: 'markGone', id: m.id, kind: m.kind, team: m.team, by: m.by, why, x: m.x, y: m.y }); };
 
+  // instead: the flag that would go for the new one
+  g.mayPlant = (pid, kind, instead = null) => {
+    const K = MARK[kind], team = g.marks.filter((m) => m !== instead && m.team === g.P(pid).team), mine = team.filter((m) => m.by === pid);
+    if (kind !== 'prime' && team.filter((m) => m.kind === kind).length >= K.max) return txt('your team has {n} of these already', { n: K.max });   // a new target takes the old one's place
+    if (kind !== 'prime' && mine.filter((m) => m.kind === kind).length >= K.each) return txt('you have {n} of these already', { n: K.each });
+    if (mine.filter((m) => kind !== 'prime' || m.kind !== 'prime').length >= MARK_EACH) return txt('you have {n} flags already: take one down', { n: MARK_EACH });
+    return null;
+  };
   g.plant = (pid, kind, x, y, o = {}) => {
     const p = g.P(pid), K = MARK[kind];
     if (!p || p.away || g.over || g.phase !== 'play') return no(txt('not now'));
@@ -59,12 +70,10 @@ export function installMarks(g, { ev, yes, no, newId, chill, clamp }) {
     }
     if (on) { const t = alive(on); at = { x: t.x, y: t.y }; }
     const same = g.marks.filter((m) => m.team === p.team && m.kind === kind);
+    const again = kind !== 'prime' && on && same.find((m) => m.on?.kind === on.kind && m.on.id === on.id) || null, why = g.mayPlant(pid, kind, again);
+    if (why) return no(why);
     if (kind === 'prime') for (const m of same) drop(m, 'down');   // one a team: the newest counts
-    else {
-      const again = on && same.find((m) => m.on?.kind === on.kind && m.on.id === on.id);
-      if (again) drop(again, 'down');   // the same thing again: its time starts anew
-      else if (same.length >= K.max) return no(txt('your team has {n} of these already', { n: K.max }));
-    }
+    else if (again) drop(again, 'down');   // the same thing again: its time starts anew
     if (kind === 'tp') { let n = 1; while (same.some((m) => m.n === n)) n++; more = { n, who: null }; }
     if (kind === 'rally') more = { in: [], attack: null };
     const m = { id: newId(), kind, by: pid, team: p.team, x: at.x, y: at.y, T: g.T, until: g.T + (kind === 'event' ? o.left + EVENT_AFTER : K.s), on, ...more };
