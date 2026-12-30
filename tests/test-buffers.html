@@ -25,7 +25,7 @@ const t = createChecks(document.getElementById('out')), { check, section } = t, 
 const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(q);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = (a, b, e) => Math.abs(a - b) <= e;
 const load = async (text) => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); try { return (await import(u)).FITS; } finally { URL.revokeObjectURL(u); } };
-const ARM = 'L_Upperarm>L_Forearm:cape', OTHER = 'R_Upperarm>R_Forearm:cape', LEG = 'L_Thigh>L_Calf:cape';
+const ARM = 'L_Upperarm>L_Forearm:cape', OTHER = 'R_Upperarm>R_Forearm:cape', LEG = 'L_Thigh>L_Calf:cape', BODY = 'Hip>Spine02:cape';
 const page = (p) => { const r = $('view').getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; }, spot = (id = s().buffer) => s().buffers.place(id);
 const mid = (p) => page({ x: (p.e[0].x + p.e[1].x) / 2, y: (p.e[0].y + p.e[1].y) / 2 }), touch = async (p) => { fire(W(), $('view'), 'pointerdown', p.x, p.y); await wait(40); fire(W(), $('view'), 'pointerup', p.x, p.y); await wait(150); };
 const bars = () => s().fits.warrior?.bars, solid = (id) => s().worn().swing.solid.find((c) => c.id === id);
@@ -63,9 +63,12 @@ try {
   { const f = s().buffers.dial.now().f; await dial((f - 0.5) * 300, 0); check('Both sides off, Thickness on the dial: only this one', near(solid(ARM).r, 1.25, 0.05) && !bars()[OTHER] && one('#ring .mid').textContent === 'Top45 cm', one('#ring .mid').textContent); }
 
   section('the cloth');
-  { const cape = () => s().worn().swing.at.filter((x) => x.p.name === 'cape').map((x) => x.now.clone()), deep = () => { const c = solid(ARM), l = c.b1.clone().sub(c.a1), L = l.lengthSq(); return Math.max(0, ...cape().map((p) => { const k = Math.max(0, Math.min(1, p.clone().sub(c.a1).dot(l) / L)); return c.r + (c.r2 - c.r) * k - p.distanceTo(c.a1.clone().addScaledVector(l, k)); })); }, mean = (a) => a.reduce((x, p) => x + p.z, 0) / a.length;
-    await wait(1500); const z = mean(cape()); s().buffers.dial.grab(); s().buffers.dial.set(0); s().buffers.dial.drop(); await wait(2500); const z0 = mean(cape()); check('the thick arm holds the cape off his back, a thin one lets it hang nearer', z < z0 - 0.03, `${z.toFixed(2)} then ${z0.toFixed(2)}`); check('at the end no thread is deep in it', deep() < 0.15, deep().toFixed(2)); }
-  await tap($('undo')); await tap($('undo')); await tap(one('[data-tool="back"]')); await wait(200);
+  await tap($('undo')); s().openBuffer(BODY, 'thick'); await wait(300);
+  { // by its own clock, so a slow machine sees the same: how near what hangs of the cape comes to the middle of his body, two seconds after a change
+    const gap = () => { for (let i = 0; i < 120; i++) s().buffers.step(1 / 60); const c = solid(BODY), l = c.b1.clone().sub(c.a1), L = l.lengthSq(); return Math.min(...s().worn().swing.at.filter((x) => x.p.name === 'cape' && x.i > 2).map(({ now: p }) => p.distanceTo(c.a1.clone().addScaledVector(l, Math.max(0, Math.min(1, p.clone().sub(c.a1).dot(l) / L)))))); };
+    const made = gap(); s().buffers.dial.grab(); s().buffers.dial.set(0.95); s().buffers.dial.drop(); const thick = gap(); check('the buffer round his body has its bottom first on the dial', one('#ring .mid').textContent.startsWith('Bottom')); await tap($('undo')); const back = gap(); await wait(100);
+    check('made thicker it pushes the cape off his back, taken back the cape hangs as before', thick > made + 0.2 && Math.abs(back - made) < 0.1, [made, thick, back].map((x) => x.toFixed(2)).join(', ')); }
+  s().openBuffer(ARM); await wait(300);
   await tap(one('[data-tool="off"]')); await wait(200); check('Turn off: it pushes nothing', solid(ARM).r === 0 && solid(ARM).r2 === 0 && one('#ring .mid').textContent.endsWith('off')); await tap(one('[data-tool="off"]')); await wait(200); check('Turn on: as made', !bars() && solid(ARM).r > 0.5);
   await touch(page({ x: 8, y: s().stage.height - 200 })); check('a tap beside everything closes the ring', s().buffer === null && $('ring').hidden);
   { const m = s().move; await tap($('nextMove')); check('Move: the next one', s().move !== m); await tap($('cloth')); check('the first key goes on to the hair, with its own buffers', s().cloth !== 'cape' && s().buffers.place(ARM) === undefined || s().cloth !== 'cape'); }
