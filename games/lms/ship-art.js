@@ -63,7 +63,7 @@ const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 const teamOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
 // the number in the picked fleet when the team may fly it and its model is there; until then `usual`, the team's own
 function picked(team, fleet, role, usual) {
-  const e = fleet && fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;
+  const e = fleet === 'guard' ? EXTRA.indexOf('regal') : fleet && fleetOk(team, fleet) ? EXTRA.indexOf(fleet) : -1;   // the Aerie Guard flies Regal in every team (guard-view.js)
   if (e < 0) return usual;
   const n = EXTRA0 + e * NINE + role;
   if (shipArt.ships[n]) return n;
