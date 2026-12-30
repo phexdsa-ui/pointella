@@ -132,8 +132,8 @@ A tab as thin as the strip, on the left edge right over what you do, opens a pan
 (Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
 Its rose number counts what runs.
 
-- **Tabs** (Phex: "overview needs tabs inside"): Fleets (each one out, with what it does; the ones at home in one row), Flags (in groups by who
-  set them, [flags.md](flags.md#who-set-them-and-how-many)), Building (your team's sites and next levels, with the convoy's way) and Mercs. Each
+- **Tabs** (Phex: "overview needs tabs inside"): Fleets (each one out, with what it does; the ones at home in one row), Flags (by who
+  set them; in Chill with Wing and Team as tabs inside, the team folded Wing by Wing, [flags.md](flags.md#by-wing)), Building (your team's sites and next levels, with the convoy's way) and Mercs. Each
   has the number of what runs in it, and the panel opens on the tab you had last. In Chill all are always there; in the other modes Building
   and Mercs only with something in them (**choice**).
 - **War** (Phex: "we also need war tabs there. ongoing battles for wing and team seperated"), `games/lms/war-tab.js`: every battle going on that your

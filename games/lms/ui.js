@@ -71,6 +71,7 @@ import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createDayClock } from './day-clock.js';
 import { createFlags } from './marks-view.js';
+import { createPartner } from './partner.js';
 import { createRally } from './rally-view.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
@@ -420,7 +421,7 @@ function goPlace(p) {
   hint(txt(':teleport: Jump takes you to {place}', { place: longText(sysInfo(p.sys)) }), 3000);
 }
 function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
-const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), flags = createFlags(ui, { kept: keptPlaces, here: hereSys });
+const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), partner = createPartner(KEEPS ? localStorage : null, { wings: () => net?.wingState?.list }), flags = createFlags(ui, { kept: keptPlaces, here: hereSys, partner });
 const rally = createRally(ui, { isTester });
 const placeCard = createPlaceCard({ onFlag: (p) => flags.open(p), onFull: () => hint(flags.full(), 2600), before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: keptPlaces, onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
 function builtToggle(on = !builtView.isOpen) {
@@ -439,7 +440,7 @@ const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, 
   here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
-const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
+const wingView = createWingView({ before: $('hud'), partner, send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
   onGive: (n) => { if (net?.sys == null) { hint(txt('Wings live in the galaxy online'), 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(inLang(r.why), 3000); } });   // the Wing bank (step 3b): a logged command, online only
 // the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
 const HALL_KEY = 'lms.hall';

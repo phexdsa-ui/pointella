@@ -22,7 +22,7 @@ const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
 const ROLE_WORD = { founder: txt('Founder'), steward: txt('Steward'), member: txt('Member') };
 const days = (ms) => Math.ceil(ms / 86400000);
 
-export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, doc = document }) {
+export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, partner = null, doc = document }) {
   const win = createWindow({ id: 'wings', before, doc, say: '.wg-why', tabs: '.wg-tabs', row: 'wg-row', html: `<div class="wg-in pt-panel">
   <div class="wg-top"><span class="wg-crest"></span><b class="wg-name"></b><span class="wg-lv"></span><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs wg-tabs" role="tablist">
@@ -160,11 +160,13 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     $('.wg-none').hidden = state.list.length > 0;
     $('.wg-list').replaceChildren(...state.list.map((w) => {
       const r = row(`wing${m?.id === w.id ? ' me' : ''}`);
-      r.append(crestCanvas(w.crest, 30), text('tg', `[${w.tag}]`), text('nm', w.name), icon('people'), text('n', `${w.n}`), text('k', 'LV'), text('n', `${w.level}`));
+      const both = text('both', ''); both.append(text('tg', `[${w.tag}]`), text('nm', w.name)); both.title = w.name;   // the name under the tag where it is narrow
+      r.append(crestCanvas(w.crest, 30), both, icon('people'), text('n', `${w.n}`), text('k', 'LV'), text('n', `${w.level}`));
       if (!m) {
         const waits = state.applied.includes(w.id);
         r.append(waits ? key('wait', txt('Waiting: tap to take it back'), () => send({ do: 'unapply', id: w.id })) : key('send', txt('Ask to join [{tag}]', { tag: w.tag }), () => send({ do: 'apply', id: w.id }), 'main'));
       }
+      if (m?.id !== w.id && partner?.can(w.tag)) { const is = partner.is(w.tag), b = key('partner', is ? txt('[{tag}] is your partner Wing. Tap to unpin it', { tag: w.tag }) : txt('Pin [{tag}] as your partner Wing', { tag: w.tag }), () => { partner.toggle(w.tag); fill(); }, `wg-star${is ? ' on' : ''}`); b.setAttribute('aria-pressed', String(is)); r.append(b); }
       if (m?.id !== w.id) r.append(key('alert', txt('Report the name of [{tag}]. Tap twice', { tag: w.tag }), twice(`rep:${w.id}`, () => send({ do: 'report', id: w.id }), txt('Tap again to report [{tag}]\'s name', { tag: w.tag })), armed === `rep:${w.id}` ? 'danger on' : ''));
       return r;
     }));

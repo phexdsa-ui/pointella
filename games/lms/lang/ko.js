@@ -2301,5 +2301,11 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Leaders": "대장",
 "Only you": "나만",
 "PvE": "PvE",
-"No monster fights right now": "지금은 괴물과의 전투가 없어요"
+"No monster fights right now": "지금은 괴물과의 전투가 없어요",
+"Your Wing's flags": "우리 윙의 깃발",
+"Join a Wing to see its flags here": "윙에 들어가면 그 깃발이 여기에 보여요",
+"No Wing": "윙 없음",
+"[{tag}] is your partner Wing. Tap to unpin it": "[{tag}]은(는) 파트너 윙이에요. 누르면 고정이 풀려요",
+"Pin [{tag}] as your partner Wing": "[{tag}]을(를) 파트너 윙으로 고정",
+"Partner Wing": "파트너 윙"
 } };

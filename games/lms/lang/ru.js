@@ -2301,5 +2301,11 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Leaders": "Ведущие",
 "Only you": "Только ты",
 "PvE": "PvE",
-"No monster fights right now": "Сейчас нет боёв с монстрами"
+"No monster fights right now": "Сейчас нет боёв с монстрами",
+"Your Wing's flags": "Флаги твоего крыла",
+"Join a Wing to see its flags here": "Вступи в крыло, и его флаги будут здесь",
+"No Wing": "Без крыла",
+"[{tag}] is your partner Wing. Tap to unpin it": "[{tag}]: твоё крыло-партнёр. Нажми, чтобы открепить",
+"Pin [{tag}] as your partner Wing": "Закрепить [{tag}] как крыло-партнёра",
+"Partner Wing": "Крыло-партнёр"
 } };
