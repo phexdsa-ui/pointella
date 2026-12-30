@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the Depot and the junk</title>
+<!--
+  Everything you own on one page (docs/lms/depot.md; games/lms/depot.js), with touches: junk out of treasures (treasure.js) and its
+  pictures (junk-art.js), the five tabs, the picked thing, the keys to where a thing is used, empty tabs, a game without a bank,
+  a new kind of thing from one entry, every size in two languages.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage, seeded } from './test-touch.js';
+import { JUNK, JUNK_IDS, JUNK_SHARE, RARITY, RARITIES, LOOT, lootOf, rollLoot, newCollection, takeLoot, buyLoot, cleanCollection } from '../games/lms/treasure.js';
+import { junkSheet, drawJunk, JUNK_COLS, JUNK_TILE } from '../games/lms/junk-art.js';
+import { GOODS } from '../games/relic/words.js';
+import { createDepot, KINDS } from '../games/lms/depot.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+let fr = null;
+async function open(query) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.src = `../games/lms.html?test${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.g, 20000); const w = fr.contentWindow;
+  w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); safeCapture(w);
+  return { w, d: fr.contentDocument, L: w.__lms };
+}
+const shown = (el) => !!el && el.getClientRects().length > 0;
+try {
+  section('junk in treasures');
+  const rand = seeded(11), N = 20000, by = {}, seen = new Set();
+  for (let i = 0; i < N; i++) { const L = lootOf(rollLoot(rand, 'kraken')); by[L.rarity] = (by[L.rarity] ?? 0) + 1; if (L.rarity === 'junk') seen.add(L.id); }
+  check('about 35 in 100 treasures hold junk', Math.abs(by.junk / N - JUNK_SHARE) < 0.012, JSON.stringify(by));
+  check('every piece of junk turns up', seen.size === JUNK_IDS.length, seen.size);
+  check('rare, epic and legend stay as likely as before; all chances make one', RARITY.rare.p === 0.28 && RARITY.epic.p === 0.1 && RARITY.legend.p === 0.02 && Math.abs(Object.values(RARITY).reduce((a, r) => a + r.p, 0) - 1) < 1e-9 && !RARITIES.includes('junk'));
+  check('it takes as long as a common look: the bar doesn\'t tell', RARITY.junk.s === RARITY.common.s);
+  check('the same things as in Relic dealer, by the same names', Object.keys(GOODS).sort().join() === Object.values(JUNK).map((j) => j.key).sort().join() && Object.values(JUNK).every((j) => GOODS[j.key].name === j.name));
+  const c = newCollection(); takeLoot(c, 'junk-duck'); takeLoot(c, 'junk-duck');
+  check('it piles up, no look and no dust from it', c.junk.duck === 2 && c.dust === 0 && !Object.keys(c.owned).length);
+  c.dust = 50; check('dust buys no junk', !buyLoot(c, 'junk-duck').ok && c.dust === 50);
+  const kept = cleanCollection({ junk: { duck: 3, nope: 2, mug: -1, clock: 1.5 } });
+  check('stored junk is cleaned, an old collection without any is fine', JSON.stringify(kept.junk) === '{"duck":3}' && JSON.stringify(cleanCollection({ owned: { 'halo-soft': 1 } }).junk) === '{}');
+  const sheet = await junkSheet();
+  check('the sheet has a place for every piece', sheet.width === JUNK_COLS * JUNK_TILE && sheet.height === Math.ceil(JUNK_IDS.length / JUNK_COLS) * JUNK_TILE, `${sheet.width}x${sheet.height}`);
+  const blank = Object.values(JUNK).filter((j) => { const cv = document.createElement('canvas'); cv.width = cv.height = 40; const g = cv.getContext('2d'); drawJunk(g, j.key, 0, 0, 40); return g.getImageData(0, 0, 40, 40).data.filter((v, i) => i % 4 === 3 && v > 128).length < 60; });
+  check('…with a picture in it', !blank.length, blank.map((j) => j.key).join());
+
+  section('junk opened at the hall (?hall)');
+  localStorage.removeItem('lms.looks');
+  { const { w, d, L } = await open('&hall'); await until(() => L.hallView.isOpen, 10000);
+    const was = w.Math.random; w.Math.random = () => 0.999; await tap(d.querySelector('#hall .hl-tr[data-key="kraken"]')); w.Math.random = was;
+    check('the draw is junk', L.hallView.job?.id === JUNK_IDS.at(-1), L.hallView.job?.id); L.hallView.job.ms = 300;
+    await until(() => !L.hallView.job, 20000); check('the bar full: it says what it is, and it is yours', /Parking meter · junk/.test(d.querySelector('#hall .hl-why').textContent) && L.looks.junk.meter === 1, d.querySelector('#hall .hl-why').textContent);
+    check('kept on the phone', JSON.parse(localStorage.getItem('lms.looks')).junk.meter === 1); }
+
+  section('the Depot, from your own window');
+  localStorage.setItem('lms.looks', JSON.stringify({ owned: { 'halo-gold': 1, 'crown-rose': 2, 'heart-eye': 1, 'gear-visor': 1 }, dust: 7, junk: { duck: 3, flamingo: 1 }, worn: { mothership: ['halo-gold'] } }));
+  const { w, d, L } = await open('&chill&seed=4'), $ = (q) => d.querySelector(`#depot ${q}`), $$ = (q) => [...d.querySelectorAll(`#depot ${q}`)], P = L.depot, me = L.g.P(L.ME), tab = (k) => $(`[data-tab="${k}"]`);
+  await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 10000); if (L.galView?.isOpen) { d.getElementById('cam-galaxy').click(); await wait(200); }
+  Object.assign(me, { ore: 1240.6, ice: 32, gas: 0, energy: 5, crystal: 0, antimatter: 0, treasures: 3, found: { kraken: 2, wyrm: 1 } });
+  await tap(d.getElementById('cam-me')); check('its card counts your treasures', /Treasures: 3/.test(d.getElementById('meLoot').textContent)); await tap(d.getElementById('meLoot'));
+  check('it opens on Resources, the window is shut', P.isOpen && P.tab === 'resources' && !L.ownWin.isOpen && shown($('.dp-in')));
+  check('five tabs, all there', $$('.pt-tab').filter(shown).map((b) => b.dataset.tab).join() === 'resources,treasures,looks,gear,junk');
+  const ids = () => $$('.dp-it').map((b) => b.dataset.id).join(), side = () => $('.dp-side').textContent;
+  check('your bank: only what you have, whole numbers', ids() === 'ore,ice,energy' && /Ore/.test(side()) && /1,240/.test(side()), `${ids()} ${side()}`);
+  await tap($('.dp-it[data-id="ice"]')); check('a tap picks another', P.picked === 'ice' && /Ice/.test(side()) && $('.dp-it.on').dataset.id === 'ice');
+  await tap(tab('treasures')); check('treasures by the monster they came from', ids().split(',').sort().join() === 'kraken,wyrm' && tab('treasures').getAttribute('aria-selected') === 'true');
+  check('offline there is no hall to go to: no key', !$('.dp-go'));
+  await tap(tab('junk')); await wait(100); check('the junk, with how many', ids() === 'duck,flamingo' && /×3/.test($('.dp-it[data-id="duck"]').textContent) && !/×/.test($('.dp-it[data-id="flamingo"]').textContent));
+  await tap($('.dp-it[data-id="flamingo"]')); { const cv = $('.dp-side canvas'); check('its picture is drawn large', cv.width > 100 && cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data.some((v) => v > 200)); }
+  check('no key: nobody buys it yet', !$('.dp-go') && /Worth nothing/.test(side()));
+  await tap(tab('looks')); check('looks with the dust first', ids().split(',').sort().join() === 'crown-rose,dust,halo-gold,heart-eye' && P.picked === 'dust');
+  await tap($('.dp-it[data-id="halo-gold"]')); check('what it is for, how rare, and that you wear it', /legend/.test(side()) && /You wear it/.test(side()) && /mothership/.test(side()), side());
+  await tap($('.dp-go')); check('its key: the Hangar, the Depot shut', L.hangarView.isOpen && !P.isOpen); L.hangarView.close();
+  P.open('gear'); await wait(50); check('gear: yours and what everyone has', ids().split(',').includes('visor') && ids().split(',').includes('santa') && !ids().split(',').includes('kraken'));
+  await tap($('.dp-go')); check('its key: your commander', L.hangarView.isOpen && L.hangarView.tab === 'commander'); L.hangarView.close();
+  P.open('junk'); L.looks.junk.mug = 1; P.refresh(); check('something new shows while it is open', ids() === 'mug,duck,flamingo');
+  await tap($('.dp-close')); check('✕ closes it', !P.isOpen && d.getElementById('depot').hidden);
+  P.open(); w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' })); check('Escape too', !P.isOpen);
+  me.found = {}; me.treasures = 0; P.open('treasures'); check('an empty tab says how to get some', shown($('.dp-none')) && /Beat a monster/.test($('.dp-none').textContent) && !shown($('.dp-side'))); P.close(); me.found = { kraken: 2, wyrm: 1 };
+
+  section('extendible: a new kind is one entry');
+  const host = document.createElement('div'), end = document.createElement('i'); host.append(end); document.body.append(host); let ran = 0;
+  const D = createDepot({ before: end, state: () => ({ bank: null, treasures: null, looks: newCollection() }), go: (k) => (k === 'keys' ? () => { ran++; } : null), kinds: [...KINDS, { id: 'keys', icon: 'lock', name: 'Keys', about: 'Opens a door.', none: 'None', key: { icon: 'hall', word: 'Use it' }, items: () => [{ id: 'k', name: 'A key', n: 2, icon: 'lock' }] }] });
+  D.open('keys'); check('its tab, its thing and its key are there', D.tab === 'keys' && D.el.querySelectorAll('.dp-it').length === 1 && /Opens a door/.test(D.el.querySelector('.dp-side').textContent)); D.el.querySelector('.dp-go').click(); check('the key does its thing', ran === 1);
+  D.open('resources'); check('a game without a bank or treasures: those tabs are not there', D.tab === 'looks' && D.el.querySelector('[data-tab="resources"]').hidden && D.el.querySelector('[data-tab="treasures"]').hidden); D.close(); host.remove();
+
+  section('every size');
+  const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  async function sizes(L, d, w, lang) {
+    for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [844, 390], [768, 1024], [1280, 720]]) {
+      fr.style.width = `${X}px`; fr.style.height = `${Y}px`; await until(() => w.innerWidth === X && w.innerHeight === Y, 3000); const bad = [];
+      for (const { id } of KINDS) { L.depot.open(id); await wait(60); const R = (q) => [...d.querySelectorAll(`#depot ${q}`)].filter(shown).map((e) => e.getBoundingClientRect()), box = R('.dp-in')[0], side = R('.dp-side')[0], grid = R('.dp-grid')[0], go = R('.dp-go')[0];
+        if (box.left < 0 || box.top < 0 || box.right > X || box.bottom > Y) bad.push(`${id} off the screen`);
+        const tabs = [...R('.pt-tab'), ...R('.dp-close')]; tabs.forEach((a, i) => { if (a.width < 28 || a.height < 36 || a.right > box.right) bad.push(`${id} tab ${i}`); tabs.slice(i + 1).forEach((b) => { if (over(a, b)) bad.push(`${id} tabs overlap`); }); });
+        if (side && grid && over(side, grid)) bad.push(`${id} card on the grid`); if (grid && grid.height < 100) bad.push(`${id} grid ${grid.height | 0}`); if (side && side.bottom > box.bottom) bad.push(`${id} card out`);
+        if (go && (go.bottom > side.bottom || go.height < 44)) bad.push(`${id} key ${go.bottom | 0} ${side.bottom | 0}`);
+        const it = R('.dp-it'); if (it[0]?.width < 80) bad.push(`${id} thing ${it[0].width | 0}`); it.forEach((a, i) => it.slice(i + 1).forEach((b) => { if (over(a, b)) bad.push(`${id} things overlap`); }));
+        for (const b of d.querySelectorAll('#depot .dp-it, #depot .pt-tab')) if (shown(b) && b.scrollWidth > b.clientWidth + 1) bad.push(`${id} text cut: ${b.textContent}`); }
+      check(`${lang} ${X}×${Y}: on the screen, nothing on another, the key in sight`, !bad.length, bad.slice(0, 5).join('; ')); }
+    L.depot.close();
+  }
+  await sizes(L, d, w, 'English');
+  { const x = await open('&chill&seed=4&lang=ru'); await until(() => x.L.g.mode === 'chill', 10000); Object.assign(x.L.g.P(x.L.ME), { ore: 1240, found: { kraken: 2, wyrm: 1 }, treasures: 3 }); await sizes(x.L, x.d, x.w, 'Russian'); }
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); }
+fr?.remove(); restore(); t.done();
+</script>

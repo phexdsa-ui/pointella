@@ -19,7 +19,8 @@ import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, METALS, LIGHTS, DUSTS, NEBULAS,
   worksMax, trophyMax, locked, cleanRecipe, rollRecipe, costOf, packRecipe, ownsPiece } from './hall.js';
 import { hallModel, pieceModel, stale } from './hall-art.js';
 import { drawHall } from './hall-models.js';
-import { LOOT, RARITY } from './treasure.js';
+import { lootOf, RARITY } from './treasure.js';
+import { drawJunk } from './junk-art.js';
 import { longTag } from './wings.js';
 import { MONSTERS } from './rules.js';
 import { drawMonster, drawTreasure } from './monsters.js';
@@ -188,12 +189,12 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     start(kind, got);
   }
   function start(kind, got) {
-    const id = typeof got === 'string' ? got : null; if (!id || !LOOT[id]) { say(got?.why ? inLang(got.why) : txt('Not here')); return; }
-    job = { kind, id, t0: performance.now(), ms: RARITY[LOOT[id].rarity].s * 1000 * speed }; reveal = null; say(''); fill();
+    const id = typeof got === 'string' ? got : null; if (!id || !lootOf(id)) { say(got?.why ? inLang(got.why) : txt('Not here')); return; }
+    job = { kind, id, t0: performance.now(), ms: RARITY[lootOf(id).rarity].s * 1000 * speed }; reveal = null; say(''); fill();
   }
   function finish() {
     const j = job; job = null; treasures[j.kind]--; onTake(j.kind, j.id);
-    reveal = { id: j.id, t0: performance.now() }; say(`${LOOT[j.id].name} · ${txt(LOOT[j.id].rarity)}`); fill();
+    reveal = { id: j.id, t0: performance.now() }; say(`${lootOf(j.id).name} · ${txt(lootOf(j.id).rarity)}`); fill();
   }
   function drawJob(g, W, Hh, t) {
     const cx = W / 2, cy = Hh * 0.52;
@@ -207,9 +208,10 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
       if (u >= 1) finish();
     } else if (reveal) {
       const u = (performance.now() - reveal.t0) / 2500; if (u > 1) { reveal = null; return; }
-      const L = LOOT[reveal.id], col = BRAND.color[RARITY[L.rarity].col] ?? '#fff';
+      const L = lootOf(reveal.id), col = BRAND.color[RARITY[L.rarity].col] ?? '#fff';
       for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2 + i, d = 10 + u * 120 * (0.4 + 0.6 * ((i * 37) % 10) / 10); g.fillStyle = col; g.globalAlpha = 1 - u; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2.2, 0, Math.PI * 2); g.fill(); }
       g.globalAlpha = 1;
+      if (L.key) { const s = Math.min(W, Hh) * 0.3 * Math.min(1, 0.4 + u * 3); drawJunk(g, L.key, cx - s / 2, cy - s / 2, s); }   // junk shows itself; a look shows in the Hangar
     }
   }
 

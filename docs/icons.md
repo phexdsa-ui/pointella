@@ -344,6 +344,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `krakenarms` | Kraken arms | lilac, steel | gear for the back |  |
 | `wingbanner` | Wing banner | steel, dot, amber | gear for the back |  |
 | `lightblade` | Light blade | rose, steel | gear for the hand |  |
+| `junk` | Junk | amber, coral, ink | what is worth nothing out of a treasure (docs/lms/depot.md) |  |
 | `lantern` | Lantern | steel, amber | gear for the hand |  |
 | `watchereye` | Watcher's eye | steel, coral, ink | gear that flies beside you |  |
 | `hivedrone` | Hive drone | soft, steel, amber | gear that flies beside you |  |

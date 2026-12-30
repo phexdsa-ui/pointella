@@ -368,6 +368,7 @@ it came from (`p.found[kind]`); they are carried on a jump.
      fifth disc there crowds the arc); `?hall` without a Wing gives three
      treasures to try; until 4b the looks are kept on the phone
      (`lms.looks`) and the loot is drawn on the phone.
+   - Since 2026-12-30 about a third of the treasures hold **junk** instead of a common look, and all you own shows in the Depot: [depot.md](depot.md).
    - **4b (built)**: online, the `treasure` message: `analyse` only at
      your own Wing's hall with your mothership at its heart (the server
      checks both, `hall.js` `nearHall`), the server draws the loot and keeps
