@@ -187,6 +187,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
+  whether the card's picture runs smoothly. To confirm: that it starts with Neon.
 - The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
 - Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, and how long the first opening takes.
 - Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
@@ -275,7 +277,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Copies shared with [pointella-floater](https://github.com/phexdsa-ui/pointella-floater), a change goes in both: `ui/brand.css`, `ui/brand.js`, `ui/fullscreen.js`, `ui/icons.js`, `games/playfield.js`, `tools/names.mjs` (in all four repos),
   `games/kit.js`, `src/core/`, the parts of `src/face/` and `src/plugins/` that are here, and `android/shell` (there `REPO` differs).
 - `android/shell` still has the pack store (`Packs.java`), which only the Pointella app uses.
-- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. The galaxy map's small system pictures and How to play keep the older dots.
+- The real worlds on the game's map ([lms/star-system.md](lms/star-system.md), "Look") are not tried on a phone: speed close to a sun or planet (`?fps`), and whether the budget steps in unseen. How to play keeps the older dots.
 - The game's tactical galaxy map ([lms/galaxy.md](lms/galaxy.md)) is not tried on a phone: its speed, whether the letters are easy to hit, and the map moving over when a system's card opens (`galaxy-room.js`). It shows what your team has found, not who holds what outside the prizes.
 - The Galaxy designer makes a file only. The game can't play or show a shaped galaxy yet, and its map would draw the old outlines round moved regions. Putting one in front of players is Phex's word, and
   a server that already has records needs care then (their systems keep their numbers). Open too: AI by copy and paste until it is settled how it runs on a Claude subscription.

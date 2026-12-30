@@ -2315,5 +2315,9 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "No Wing": "Không phi đoàn",
 "[{tag}] is your partner Wing. Tap to unpin it": "[{tag}] là phi đoàn đối tác của bạn. Chạm để bỏ ghim",
 "Pin [{tag}] as your partner Wing": "Ghim [{tag}] làm phi đoàn đối tác",
-"Partner Wing": "Phi đoàn đối tác"
+"Partner Wing": "Phi đoàn đối tác",
+"Galaxy map": "Bản đồ thiên hà",
+"How its suns and planets look": "Cách hiển thị mặt trời và hành tinh",
+"Neon": "Neon",
+"Realistic": "Chân thực"
 } };

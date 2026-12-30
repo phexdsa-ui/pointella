@@ -2315,5 +2315,9 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "No Wing": "윙 없음",
 "[{tag}] is your partner Wing. Tap to unpin it": "[{tag}]은(는) 파트너 윙이에요. 누르면 고정이 풀려요",
 "Pin [{tag}] as your partner Wing": "[{tag}]을(를) 파트너 윙으로 고정",
-"Partner Wing": "파트너 윙"
+"Partner Wing": "파트너 윙",
+"Galaxy map": "은하 지도",
+"How its suns and planets look": "항성과 행성의 모습",
+"Neon": "네온",
+"Realistic": "사실적"
 } };
