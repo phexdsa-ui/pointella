@@ -77,7 +77,7 @@ export function createAsks(ui) {
   const war = createWarTab(ui, { here: () => ui.hereSys(), place: (sys) => shortText(ui.sysInfo(sys)) });
   const overview = createOverview({
     tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'), all: () => ui.g.mode === 'chill',
-    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.groups(), war: war.groups(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
+    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.groups(), war: war.groups(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, name: ui.g.P(Number(el.dataset.pid))?.name, left: Number(el.dataset.until) - ui.g.T })) }),
     act(a) {
       if (a.go) lookThere(a.go.x, a.go.y, a.go.wide);
       else if (a.place) ui.goPlace(a.place);

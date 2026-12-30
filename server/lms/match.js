@@ -91,7 +91,7 @@ export const ASK_S = 10;        // a phone waits this long for its match to come
 export const HOLD_S = 8;        // a match taken over waits this long for everybody
 export const COPY_MAX_S = 300;  // older copies are refused
 
-const FIGHTS = 20;   // the War tab's rows for the Wing and for the team, at most (choice)
+const FIGHTS = 20;   // the War tab's rows for the Wing, the team and PvE, at most each (choice)
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
@@ -698,7 +698,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             return warOf(q.g, p.team, { me: q === match ? p.id : -1, wing }).map((f) => ({ sys: q.sys, ...f }));
           });
           list.sort((a, b) => (a.ft < 0) - (b.ft < 0) || (b.sys === match.sys) - (a.sys === match.sys) || b.own + b.their - a.own - a.their);
-          say({ t: 'fights', winged: id != null, list: [...list.filter((f) => f.wing).slice(0, FIGHTS), ...list.filter((f) => !f.wing).slice(0, FIGHTS)] });
+          say({ t: 'fights', winged: id != null, list: [list.filter((f) => f.wing && !f.mon), list.filter((f) => !f.wing && !f.mon), list.filter((f) => f.mon).sort((a, b) => b.me - a.me || b.wing - a.wing)].flatMap((q) => q.slice(0, FIGHTS)) });
         },
         // 👁 Watch (step 4): look into another system of the galaxy without moving; it wakes if it sleeps.
         // Only a system where your team has built something (choice).

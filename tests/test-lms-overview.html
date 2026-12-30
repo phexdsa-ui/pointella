@@ -37,7 +37,7 @@ try {
   const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), g = L.g, me = g.P(L.ME), ov = L.overview;
   await until(() => g.mode === 'chill' && g.T > 0.5, 8000); if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(200); }
   L.bots.step = () => {}; await size(fr, 412, 915);
-  const row = (t) => [...d.querySelectorAll('#overview .r')].find((r) => r.textContent.includes(t)), keyOf = (t) => row(t)?.querySelector('.pt-key'), n = () => ($('ovTab').querySelector('.cnt').hidden ? 0 : Number($('ovTab').querySelector('.cnt').textContent));
+  const row = (t) => [...d.querySelectorAll('#overview .r')].find((r) => r.title.includes(t)), keyOf = (t) => row(t)?.querySelector('.pt-key'), n = () => ($('ovTab').querySelector('.cnt').hidden ? 0 : Number($('ovTab').querySelector('.cnt').textContent));
   const settle = () => wait(400), openIt = async () => { const r = $('ovTab').getBoundingClientRect(), hit = d.elementFromPoint(r.right + 14, r.top + r.height / 2); await tap(hit === $('ovTab') ? hit : $('nothing') ?? d.body); await settle(); };
 
   section('what the rows say');
@@ -63,10 +63,14 @@ try {
   check('a row for each fleet out and one for those at home', !!row('Fleet 2: flying') && !!row('Fleet 4: flying') && !!row('Fleets 1, 3, 5 at home'), $('overview').textContent);
   check('the flight times on the map step aside', getComputedStyle($('tracks')).visibility === 'hidden');
   { const k = keyOf('Fleet 2'), t0 = row('Fleet 2').querySelector('small').textContent; await wait(1300); check('its time runs, its key stays the same one under the finger', keyOf('Fleet 2') === k && row('Fleet 2').querySelector('small').textContent !== t0, t0); check('its dots fill', parseFloat(row('Fleet 2').querySelector('.bar i').style.width) > 0); }
-  check('keys big enough for a finger', [...d.querySelectorAll('#overview .pt-key')].filter((b) => !b.hidden).every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 60));
+  check('keys big enough for a finger', [...d.querySelectorAll('#overview .pt-key')].filter((b) => !b.hidden).every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 56 && !!b.querySelector('.ti') && !!b.title));
+
+  { const r = row('Fleet 2'), ic = (q) => [...q.querySelectorAll('.nm .ti')].map((i) => i.dataset.ic).join(); check('a fleet in icons: its kind, its number, what it does; the sentence stays for a held finger', r.querySelector(':scope > .ti').dataset.ic === me.fleets[1].type && r.querySelector('.no').textContent === '2' && ic(r) === 'send' && !/flying|Fleet/i.test(r.textContent), `${r.textContent} ${ic(r)}`);
+    { const b = keyOf('Fleet 2'); check('Speed is an icon, no word', b.querySelector('.ti').dataset.ic === 'boost' && !b.textContent); }
+    const h = row('at home'); check('those at home: their numbers', [...h.querySelectorAll('.no')].map((q) => q.textContent).join() === '1,3,5' && !h.textContent.includes('home'), h.textContent); }
 
   section('its keys');
-  await tap(keyOf('Fleet 2')); await settle(); check('Speed: that fleet is faster, the panel stays, the key says Go now', me.fleets[1].boostUntil > g.T && !(me.fleets[3].boostUntil > g.T) && ov.isOpen && keyOf('Fleet 2').textContent === 'Go', keyOf('Fleet 2')?.textContent);
+  await tap(keyOf('Fleet 2')); await settle(); check('Speed: that fleet is faster, the panel stays, the key says Go now', me.fleets[1].boostUntil > g.T && !(me.fleets[3].boostUntil > g.T) && ov.isOpen && keyOf('Fleet 2').title === 'Go', keyOf('Fleet 2')?.title);
   await tap(keyOf('Fleet 2')); const away = Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y); await wait(60);   // at the tap: the fleet flies on
   check('Go: looks at it and closes', !ov.isOpen && $('overview').hidden && away < 60, `${away | 0} away`);
   await openIt(); await tap(keyOf('at home')); await wait(100); check('Send: the fleets at home are picked, the panel closes', !ov.isOpen && L.view.selected.size === 3 && L.view.selected.has(me.fleets[0].id) && !L.view.selected.has(me.fleets[1].id)); L.view.selected.clear();
@@ -83,14 +87,18 @@ try {
     await tap($('ovTab')); await wait(60); await openIt(); check('it opens again where you were', ov.tab === 'mercs'); await tap(tb('fleets')); await tap($('ovTab')); await wait(60); g.marks.length = 0; }
 
   section('War: the battles going on');
-  { if (!ov.isOpen) await openIt(); const tb = (id) => d.querySelector(`#overview [data-tab=${id}]`), sb = (id) => d.querySelector(`#overview [data-sub=${id}]`), rows = () => [...d.querySelectorAll('#overview .body .r')], body = () => d.querySelector('#overview .body').textContent;
-    await tap(tb('war')); await wait(60); check('Wing and Team are tabs inside it, big enough for a finger', ['wing', 'team'].every((k) => sb(k)?.offsetWidth > 60 && sb(k).offsetHeight >= 36)); check('nothing on: it says so', /No battles right now/.test(body()), body());
+  { if (!ov.isOpen) await openIt(); const tb = (id) => d.querySelector(`#overview [data-tab=${id}]`), sb = (id) => d.querySelector(`#overview [data-sub=${id}]`), rows = () => [...d.querySelectorAll('#overview .body .r')], body = () => d.querySelector('#overview .body').textContent + rows().map((r) => r.title).join('; ');
+    await tap(tb('war')); await wait(60); check('Wing, Team and PvE are tabs inside it, big enough for a finger', ['wing', 'team', 'pve'].every((k) => sb(k)?.offsetWidth > 60 && sb(k).offsetHeight >= 36)); check('nothing on: it says so', /No battles right now/.test(body()), body());
+    { const long = { wing: 'Skrzydło', team: 'Drużyna', pve: 'PvE' }, keep = Object.keys(long).map((id) => [sb(id), sb(id).querySelector('span').textContent, sb(id).lastChild.textContent]); for (const [b] of keep) { b.querySelector('span').textContent = long[b.dataset.sub]; b.lastChild.textContent = '20'; }
+      check('long words and two-digit numbers fit into the three', keep.every(([b]) => b.scrollWidth <= b.clientWidth), keep.map(([b]) => `${b.scrollWidth}/${b.clientWidth}`).join(' ')); for (const [b, t, n] of keep) { b.querySelector('span').textContent = t; b.lastChild.textContent = n; } }
     await tap(sb('wing')); await wait(60); check('no Wing: it says how to get one', /Join a Wing/.test(body()), body()); await tap(sb('team')); await wait(60);
     const mon = g.monsters.find((q) => q.alive), q = me.fleets[0], was = { state: q.state, mon: q.mon, x: q.x, y: q.y, order: q.order }, out = n(); Object.assign(q, { state: 'monster', mon: mon.id, x: mon.x, y: mon.y, order: null }); await wait(300);
+    check('a monster fight is not among the battles with people', rows().length === 0 && sb('pve').querySelector('b').textContent === '1' && !sb('team').querySelector('b').textContent, body()); await tap(sb('pve')); await wait(60);
     check('a fight of yours: who, against whom, your ships and its health', rows().length === 1 && /You against/.test(body()) && /\d+ : \d+%/.test(body()), body()); check('War has its number', tb('war').querySelector('b').textContent === '1');
     check('a line in the colours of both', rows()[0]?.querySelector('.bar').offsetWidth > 60 && rows()[0].querySelector('.bar').style.getPropertyValue('--ov-a') !== '');
+    { const b = rows()[0].querySelector('.pt-key'); check('its key: a pin and the coordinates', b.querySelector('.ti').dataset.ic === 'pin' && /^\d+:\d+$/.test(b.textContent), b.textContent); }
     await tap(rows()[0].querySelector('.pt-key')); await wait(60); check('Go looks there', !ov.isOpen && Math.hypot(L.view.cam.x - mon.x, L.view.cam.y - mon.y) < 80);
-    Object.assign(q, was); await openIt(); await tap(tb('fleets')); await tap($('ovTab')); await wait(60); }
+    Object.assign(q, was); await openIt(); await wait(300); check('PvE with nothing on says so', /No monster fights/.test(body()), body()); await tap(tb('fleets')); await tap($('ovTab')); await wait(60); }
 
   section('closing it, and every size');
   await openIt(); await tap($('ovVeil'), { at: { x: 400, y: 500 } }); await wait(60); check('a tap beside it closes', !ov.isOpen);
@@ -100,7 +108,7 @@ try {
   await size(fr, 412, 915); $('cam-galaxy').click(); await wait(500); check('no tab on the galaxy map', !$('ovTab').getBoundingClientRect().width); fr.remove();
 
   { const f2 = await open(''), D = f2.contentDocument, M = f2.contentWindow.__lms; await until(() => M.g.T > 0.5, 8000); await size(f2, 412, 915); const pal = M.g.P(1); M.g.help(1, 'defend', pal.x, pal.y); await until(() => D.querySelector('#asks .ask'), 3000);
-    M.overview.open(); await wait(100); const r = [...D.querySelectorAll('#overview .r')].find((x) => /help/.test(x.textContent)); check('…with only Fleets, War and Flags as tabs', [...D.querySelectorAll('#overview .pt-tab')].filter((b) => b.offsetWidth).map((b) => b.dataset.tab).join() === 'fleets,war,flags'); check('a battle: a call for help stands on top', D.querySelector('#overview h4').textContent === 'Help asks' && !!r); if (r) { await tap(r.querySelector('.pt-key')); await wait(80); check('…Go looks there and marks them', M.view.target?.pid === 1 && Math.hypot(M.view.cam.x - pal.x, M.view.cam.y - pal.y) < 80 && !M.overview.isOpen); } f2.remove(); }
+    M.overview.open(); await wait(100); const r = [...D.querySelectorAll('#overview .r')].find((x) => /help/.test(x.title)); check('…with only Fleets, War and Flags as tabs', [...D.querySelectorAll('#overview .pt-tab')].filter((b) => b.offsetWidth).map((b) => b.dataset.tab).join() === 'fleets,war,flags'); check('a battle: a call for help stands on top', D.querySelector('#overview h4').textContent === 'Help asks' && !!r); if (r) { await tap(r.querySelector('.pt-key')); await wait(80); check('…Go looks there and marks them', M.view.target?.pid === 1 && Math.hypot(M.view.cam.x - pal.x, M.view.cam.y - pal.y) < 80 && !M.overview.isOpen); } f2.remove(); }
 } catch (e) {
   check(`no error: ${e.message}`, false, e.stack);
 }

@@ -62,6 +62,7 @@ export const SHAPES = {
   me: I('Move round', 'You', 'camera to your mothership', [['dot', (d) => d.c(50, 50, 26)], ['ink', (d) => d.c(42, 42, 8)], ['team', (d) => d.o(50, 50, 40, 6)]]),
   station: I('Move round', 'My station', '🛰', [['dot', (d) => d.c(50, 50, 20)], ['steel', (d, t) => d.e(50, 50, 40, 14, -0.3 + Math.sin(t) * .05, 6)], ['mint', (d, t) => d.c(50 + Math.cos(t * 1.3) * 40, 50 + Math.sin(t * 1.3) * 14, 7)]], { moves: true, loop: TAU * 10, was: '🛰 emoji' }),
   inside: I('Move round', 'Inside', 'your mothership\'s rooms', [['peri', (d) => d.o(50, 50, 43, 6)], ['sky', (d) => { for (const k of [1, 2, 3, 4]) { const a = -TAU / 4 + k * TAU / 5; d.c(50 + Math.cos(a) * 25, 50 + Math.sin(a) * 25, 8); } }], ['amber', (d) => d.c(50, 25, 9)], ['ink', (d) => d.c(50, 50, 6)]]),
+  pin: I('Move round', 'Go there', 'the camera to a spot of the map (the Overview\'s keys)', [['sky', (d) => { d.c(50, 36, 30); d.p([[23, 50], [77, 50], [50, 96]]); }], ['ink', (d) => d.c(50, 36, 12)]]),
   place: I('Move round', 'Keep a place', 'the coordinates\' card', [['steel', (d) => d.l([[28, 94], [28, 8]], 8)], ['rose', (d) => d.p([[34, 12], [88, 30], [34, 52]])], ['amber', (d) => d.c(28, 94, 6)]]),
   // flags on the map (docs/lms/flags.md): one shape, each kind its colour
   flag: I('Flags', 'Flag', 'the ring with all kinds', [['steel', (d) => d.l([[24, 95], [24, 8]], 8)], ['soft', (d) => d.p([[32, 10], [90, 22], [78, 38], [90, 56], [32, 56]])], ['ink', (d) => d.c(54, 33, 7)]]),

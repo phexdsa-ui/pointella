@@ -137,14 +137,19 @@ Its rose number counts what runs.
   has the number of what runs in it, and the panel opens on the tab you had last. In Chill all are always there; in the other modes Building
   and Mercs only with something in them (**choice**).
 - **War** (Phex: "we also need war tabs there. ongoing battles for wing and team seperated"), `games/lms/war-tab.js`: every battle going on that your
-  team is in, with two tabs of its own. **Wing**: someone of your Wing (you too) fights there. **Team**: all the others, so no battle is in both
-  (**choice**). A row says who against whom, the ships of both sides and a line in their colours; for a monster its health. Battles against
-  other teams come before those with monsters (**choice**). In Chill they come from every system that is awake: the server's `fights`
+  team is in, with three tabs of its own. **Wing**: someone of your Wing (you too) fights other teams there. **Team**: the rest of those, so no
+  battle is in both (**choice**). **PvE** (Phex: "i would put PvE fights in a seperate tab"): every fight with a monster, yours first, then
+  your Wing's, then the team's (**choice**). It opens on the first with a fight until you pick one. A row says who against whom, the ships of both sides and a line in their colours; for a monster its health. In Chill they come from every system that is awake: the server's `fights`
   message, asked every 2 s while the tab is open, else every 10 s, 20 rows a tab at most. Go looks there; in another system it opens the
   galaxy map on it, with Jump. They do not count in the tab's rose number outside, which is for what is yours (**choice**). A match outside
-  the galaxy has only the team's.
+  the galaxy has only Team and PvE.
 - **Help asks**, the ones on screen, stand over the tabs, so they show on every one (**choice**).
-- **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
+- **A row is icons, numbers and names, no sentence** (Phex: "iconize the texts"; "the tabs are fine", so those keep their words). A fleet: its
+  kind, its number, what it does. A flag: its kind, who set it, then an event's time, a place's number, a rally's people and fleets, or the
+  station it stands on. A battle: both names in their teams' colours round the blades. The sentence is still there for a held finger and a
+  screen reader (`title`). What each icon stands for is a **choice**.
+- **Each row** has a line of dots that fills, the time left and one key, an icon: **Go** is a pin with the coordinates under it (Phex: "location
+  instead of go", read as both), in another system the galaxy with that system's number; it looks there and closes the panel, **Speed** speeds that fleet up and
   the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
 - The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
 - A tap beside the panel, on the tab or Escape closes it. On the galaxy map, in Watch and over a 3D fight there is no tab (choice).
