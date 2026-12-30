@@ -20,7 +20,7 @@ import { createSpace } from './system-space.js';
 import { R as WIDE, designOf } from './system-design.js';
 import { SUNS, skyFor } from './system-looks.js';
 import { beastModel, buildModel, flagshipOf, fleetShipOf, rimShip, shipOf } from './ship-art.js';
-import { FLAG_AT, formation } from './looks.js';
+import { formation } from './looks.js';
 import { MONSTERS, RULES, TEAMS, effectNow } from './rules.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { FX_SIZE } from './monster-fx.js';
@@ -109,17 +109,17 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
       if (f.ships <= 0) continue; const p = g.P(f.owner); if (p.away || (f.state === 'home' && !f.battle)) continue;   // at home it is in its mothership (choice)
       const col = TEAMS[p.team].color, c = COL[p.team], own = f.owner === me, id = `f${f.id}`, look = fleetOf(f.owner), q = helm(id, Math.atan2(f.hy, f.hx), HIGH + (f.idx - 2) * 14 + (p.id % 3) * 9 + lift(f.x, f.y), dt), at = V(f.x * U, q.h * U, f.y * U);
       const it = item(id, 'fleet', at, ...LONG.flag, { team: p.team, pid: p.id, idx: f.idx, ships: f.ships, own }), dir = ahead(q.a), side = V(-dir.z, 0, dir.x), wide = 90 * U * perAt(at), roll = q.v * 0.25; if (!it) continue;
-      const near = wide > NEAR, lead = f.flag ? flagshipOf(col, f.flag, look) : fleetShipOf(col, f.type, look), back = near ? FLAG_AT[f.type][0] * 1.7 * U : 0, first = at.clone().addScaledVector(dir, back), hot = f.battle || f.state === 'monster';
-      ship(lead, it, dir, c, { wash: 0.15, roll, at: first });
+      const near = wide > NEAR, lead = f.flag ? flagshipOf(col, f.flag, look) : fleetShipOf(col, f.type, look), hot = f.battle || f.state === 'monster';
+      ship(lead, it, dir, c, { wash: 0.15, roll });   // in the middle of its ships (looks.js, formation)
       if (near) {
         const many = Math.min(f.ships, g.capOf(f.type)), k = fleetShipOf(col, f.type, look), size = g.size[f.type] ** -0.6, len = LONG.ship[0] * U * size, px = len * perAt(at), close3 = Math.min(1, size) * 1.4 * U, turn = f.type === 'ward' ? T * 0.05 : 0, cs = Math.cos(turn), sn = Math.sin(turn);
         placesOf(f.type, many).forEach(([lx, ly], i) => { const a = (lx * cs - ly * sn) * close3, b = (lx * sn + ly * cs) * close3, spotOf = t2.copy(at).addScaledVector(dir, a).addScaledVector(side, b); spotOf.y += (((i * 7) % 5 - 2) * 4 + Math.sin(T * 0.9 + i * 1.9) * 2) * U; ship(k, it, dir, c, { wash: 0.38, roll, at: spotOf, len, px }); if (px > 3 && it.seen) dot(spotOf.x - dir.x * len * 0.6, spotOf.y, spotOf.z - dir.z * len * 0.6, c, 0.7, len * 0.3, 1); });
       }
       if (!it.seen) continue;
-      dot(first.x - dir.x * it.len * 0.5, first.y, first.z - dir.z * it.len * 0.5, c, 0.8, it.len * (near ? 0.28 : 0.5), 2);
+      dot(at.x - dir.x * it.len * 0.5, at.y, at.z - dir.z * it.len * 0.5, c, 0.8, it.len * (near ? 0.28 : 0.5), 2);
       if (own) ring(at, Math.max(it.len * 0.75, near ? 62 * U : 0), 26, BLUE, 0.9, { spin: T * 0.4 });
       // its trail, and where yours go
-      if (f.state === 'move') for (let i = 1; i < 9; i++) { const d = it.len * (0.5 + i * 0.32) - back; dot(at.x - dir.x * d, at.y, at.z - dir.z * d, c, 0.5 * (1 - i / 9), it.len * 0.12, 1.2); }
+      if (f.state === 'move') for (let i = 1; i < 9; i++) { const d = it.len * (0.5 + i * 0.32); dot(at.x - dir.x * d, at.y, at.z - dir.z * d, c, 0.5 * (1 - i / 9), it.len * 0.12, 1.2); }
       if (own && f.state === 'move' && f.path?.length) { let a = at; for (const w of f.path) { const b = spot(w.x, w.y, HIGH); line(a, b, Math.max(3, Math.min(60, Math.round(a.distanceTo(b) * perAt(at) / 9))), BLUE, 0.6, (T * 1.5) % 1); a = b; } }
       if (f.state === 'mine') { const d = g.eco?.dep(f.dep); if (d) line(spot(d.x, d.y), at, 12, colour(RES_COLOUR[d.kind]), 0.9, (T * 0.9) % 1, 0.006); }
       if (hot) shots.push({ f, at });
