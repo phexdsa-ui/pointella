@@ -2291,5 +2291,7 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Join the rally": "Вступить",
 "No fleet picked": "Флот не выбран",
 "{n} free": "свободно: {n}",
-"{n} teleport place, {free} free": {"one": "{n} место телепорта, свободно: {free}", "few": "{n} места телепорта, свободно: {free}", "many": "{n} мест телепорта, свободно: {free}", "other": "{n} места телепорта, свободно: {free}"}
+"{n} teleport place, {free} free": {"one": "{n} место телепорта, свободно: {free}", "few": "{n} места телепорта, свободно: {free}", "many": "{n} мест телепорта, свободно: {free}", "other": "{n} места телепорта, свободно: {free}"},
+"Flags": "Флаги",
+"Nothing here right now": "Сейчас здесь пусто"
 } };

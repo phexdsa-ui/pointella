@@ -82,7 +82,7 @@ try {
   g.plant(other.id, 'defend', P.x - 400, P.y); await plant('own'); await tap(disc('go')); await wait(80); await plant('tp'); await tap(disc('go')); await wait(80);
   const groups = () => { const out = {}; let k = null; for (const el of $('overview').querySelectorAll('.body > *')) { if (el.tagName === 'H4') { k = el.dataset.group; out[k] = { n: el.querySelector('small').textContent, rows: [] }; } else out[k].rows.push(el); } return out; };
   const tabN = () => Number($('ovTab').querySelector('.cnt').textContent || 0);
-  L.flags.close(); await until(() => tabN() === 3, 1500); const before = tabN(); await tap($('ovTab')); await wait(300); let G = groups(); const F = ['Your flags', 'Rally leaders\' flags', 'Your team\'s flags', 'Only you see these'];
+  L.flags.close(); await until(() => tabN() === 3, 1500); const before = tabN(); await tap($('ovTab')); await wait(80); await tap($('overview').querySelector('[data-tab=flags]')); await wait(300); let G = groups(); const F = ['Your flags', 'Rally leaders\' flags', 'Your team\'s flags', 'Only you see these'];
   check('four groups: yours, the rally leaders\', the team\'s, and those only you see', F.every((k) => G[k]?.rows.length === 1), Object.entries(G).map(([k, q]) => `${k}: ${q.rows.length}`).join(', '));
   check('who set it stands before it', G[F[2]].rows[0].textContent.includes(`${mate.name}: Teleport place 1`) && G[F[1]].rows[0].textContent.includes(`${other.name}: Defend`) && /^Teleport place 2/.test(G[F[0]].rows[0].querySelector('.nm').textContent), G[F[2]].rows[0].textContent);
   check('how many of how many', G[F[0]].n === '1 / 5' && G[F[3]].n === '1 / 30' && !G[F[2]].n, `${G[F[0]].n}, ${G[F[3]].n}`);

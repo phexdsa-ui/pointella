@@ -2291,5 +2291,7 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Join the rally": "집결 합류",
 "No fleet picked": "선택한 함대 없음",
 "{n} free": "{n}개 비어 있음",
-"{n} teleport place, {free} free": {"other": "순간이동 자리 {n}개, {free}개 비어 있음"}
+"{n} teleport place, {free} free": {"other": "순간이동 자리 {n}개, {free}개 비어 있음"},
+"Flags": "깃발",
+"Nothing here right now": "지금은 아무것도 없습니다"
 } };

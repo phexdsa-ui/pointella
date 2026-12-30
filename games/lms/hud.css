@@ -281,6 +281,8 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview { position: fixed; left: 0; top: 0; bottom: 0; width: var(--ov-w); z-index: 18; box-sizing: border-box; display: flex; flex-direction: column; padding: max(12px, var(--in-t)) 14px max(10px, var(--in-b)) max(14px, var(--in-l)); background: var(--night-900); border-right: 1.5px solid var(--rim-strong); border-radius: 0 24px 24px 0; color: var(--ink); animation: ov-in .18s ease-out; }
 @keyframes ov-in { from { transform: translateX(-30%); opacity: 0; } }
 #overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
+#overview .top:not(:empty) { margin-bottom: 8px; } #overview .pt-tabs { flex: none; margin-bottom: 8px; } #overview .pt-tab { position: relative; flex: 1 1 auto; } #overview h4[hidden] { display: none; } #overview .pt-tab b { position: absolute; left: calc(50% + 8px); top: 5px; min-width: 16px; box-sizing: border-box; padding: 2px 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; text-align: center; }
+#overview .none { margin: 18px 0; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); } @media (max-height: 420px) { #overview h3 { display: none; } }
 #overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #overview h4 { margin: 12px 0 2px; display: flex; gap: 7px; align-items: center; font: 400 13px/1 var(--font-display); color: var(--dot-soft); } #overview h4:first-child { margin-top: 2px; } #overview h4 small { margin-left: auto; }
 #overview .ti { width: 24px; height: 24px; flex: none; }
