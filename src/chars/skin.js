@@ -80,8 +80,10 @@ export function* tidying(mesh) { // the same in pieces (src/engine/slice.js)
 // Tie dots (flat world positions pos and directions dir, 3 numbers each) to the
 // skinned mesh: rest position and direction in the mesh's own space, and the
 // 4 bones and weights of the nearest vertex. Call with the skeleton at rest.
-export const bindToSkin = (mesh, pos, dir) => inOne(binding(mesh, pos, dir));
-export function* binding(mesh, pos, dir) { // the same in pieces (src/engine/slice.js)
+// soft: a mesh much finer than the skinned one takes a blend of all vertices about as near as the nearest (up to `soft` further, in
+// the skinned mesh's units), or bare skin gets cracks where it bends far: one step in the weights for every coarse vertex.
+export const bindToSkin = (mesh, pos, dir, soft) => inOne(binding(mesh, pos, dir, soft));
+export function* binding(mesh, pos, dir, soft = 0) { // the same in pieces (src/engine/slice.js)
   mesh.updateMatrixWorld(true);
   const P = mesh.geometry.attributes.position, SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight;
   const toLocal = mesh.matrixWorld.clone().invert(), nm = new THREE.Matrix3().setFromMatrix4(toLocal);
@@ -101,7 +103,15 @@ export function* binding(mesh, pos, dir) { // the same in pieces (src/engine/sli
         for (let l = 0; l < L.length; l++) { const n = L[l], e = (spot[n * 3] - v.x) ** 2 + (spot[n * 3 + 1] - v.y) ** 2 + (spot[n * 3 + 2] - v.z) ** 2; if (e < bd) { bd = e; best = n; } }
       }
     }
-    for (let k = 0; k < 4; k++) { index[d * 4 + k] = SI.getComponent(best, k); weight[d * 4 + k] = SW.getComponent(best, k); }
+    if (soft) { // the blend: full at the nearest, nothing at `soft` further
+      const most = Math.sqrt(bd) + soft, r = Math.ceil(most / cell), sum = new Map(); let all = 0;
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) for (const n of grid.get(at(cx + i, cy + j, cz + k)) ?? []) {
+        const e = Math.hypot(spot[n * 3] - v.x, spot[n * 3 + 1] - v.y, spot[n * 3 + 2] - v.z); if (e >= most) continue; const s = ((most - e) / soft) ** 2;
+        for (let q = 0; q < 4; q++) { const w = SW.getComponent(n, q) * s; if (w > 0) { const b = SI.getComponent(n, q); sum.set(b, (sum.get(b) ?? 0) + w); } }
+      }
+      const four = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4); for (const [, w] of four) all += w;
+      four.forEach(([b, w], k) => { index[d * 4 + k] = b; weight[d * 4 + k] = w / all; });
+    } else for (let k = 0; k < 4; k++) { index[d * 4 + k] = SI.getComponent(best, k); weight[d * 4 + k] = SW.getComponent(best, k); }
     v.set(dir[d * 3], dir[d * 3 + 1], dir[d * 3 + 2]).applyMatrix3(nm).normalize(); restDir.set([v.x, v.y, v.z], d * 3);
   }
   return { count, rest, restDir, index, weight };

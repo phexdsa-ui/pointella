@@ -1,0 +1,45 @@
+{
+ "rigged": "delinda-body-rigged.glb",
+ "body": "delinda-body-tex.glb",
+ "out": "out-h",
+ "arm": 24,
+ "locks": {
+  "file": "hair-l.glb",
+  "at": [
+   0,
+   3.0,
+   -0.25
+  ],
+  "size": [
+   1.95,
+   2.4,
+   1.9
+  ],
+  "faces": 0,
+  "fine": 9,
+  "top": 4.2,
+  "mid": 0.1,
+  "side": 55,
+  "columns": 11,
+  "rows": 7,
+  "hang": {
+   "stiff": 0.4,
+   "drag": 0.5,
+   "thick": 0.08,
+   "behind": [
+    {
+     "on": "Head",
+     "z": -0.02
+    },
+    {
+     "on": "Spine02",
+     "z": -0.2
+    }
+   ]
+  },
+  "matt": [
+   0.7,
+   0.16
+  ]
+ }
+}
