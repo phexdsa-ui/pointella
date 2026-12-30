@@ -9,7 +9,7 @@ import { NEWS, EVENTS } from '../calendar.js';
 
 export const EXTRA = [...new Set([
   'ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter', 'commander',
-  ...DUSTS, ...FRAMES, ...HEARTS, ...LIGHTS, ...METALS, ...NEBULAS, ...PAINT, ...PRESET_IDS, ...TROPHIES, ...WORKS, ...RARITIES, ...SLOTS, ...CREST_COLOURS, ...CREST_SHAPES,
+  ...DUSTS, ...FRAMES, ...HEARTS, ...LIGHTS, ...METALS, ...NEBULAS, ...PAINT, ...PRESET_IDS, ...TROPHIES, ...WORKS, ...RARITIES, 'junk', ...SLOTS, ...CREST_COLOURS, ...CREST_SHAPES,
   ...Object.values(SHAPES).map((s) => s.name), ...openingLines().map(([, text]) => text), ...[...NEWS, ...EVENTS].flatMap((x) => [x.title, x.text]),
   'It is cancelled. {place}', 'It starts now. {place}', 'Come to "{a}" · {b}', 'It is cancelled.', 'It starts now.',
   // the update bubble (src/app/update-notice.js), old files (ui/fresh.js), the full screen key (ui/fullscreen.js)

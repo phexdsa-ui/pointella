@@ -15,8 +15,8 @@ import { LOOT, LOOT_IDS, RARITY, DUST_PRICE, wear, buyLoot, decoOf, ownsGear } f
 import { FLEETS, TEAM_FLEETS } from './fleets.js';
 import { drawMothership, drawFlagship } from './looks.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow, DECO_RGB } from './deco.js';
-import { pieceModel } from './hall-art.js';
-import { drawHall, hallArt } from './hall-models.js';
+import { hallArt } from './hall-models.js';
+import { drawLook } from './look-tile.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, ti } from '../../ui/icons.js';
 import { createCommanderView } from './commander-view.js';
@@ -87,17 +87,9 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
       b.innerHTML = `<canvas></canvas><span class="dotc"></span>${have > 1 ? `<span class="cnt">×${have}</span>` : ''}${have ? '' : `<span class="cnt">${ti('treasure')}${DUST_PRICE}</span>`}`;
       b.addEventListener('click', () => tap(id)); grid.append(b);
       const cv = b.querySelector('canvas'); cv.width = 160; cv.height = 112; const g = cv.getContext('2d'); g.scale(2, 2);
-      drawLook(g, 80, 56, L, 2.4);
+      drawLook(g, 80, 56, L, 2.4, { color: team(), fleet: ships?.get() });
     }
     dotIcons(el);
-  }
-  // one look alone on a tile
-  function drawLook(g, w, h, L, t) {
-    const tc = team(), x = w / 2, y = h / 2;
-    if (L.slot === 'mothership') { drawMothership(g, x, y, 14, t, tc, { fleet: ships?.get() }); drawMsDeco(g, x, y, 14, t, { [L.part]: L.col }); }
-    else if (L.slot === 'flagship') { drawFlagship(g, x, y + 6, 6, tc, -Math.PI / 2, 'guard', t, { fleet: ships?.get() }); drawCrown(g, x, y + 6, 6, -Math.PI / 2, t, L.col); }
-    else if (L.slot === 'fleet') { for (let i = 0; i < 3; i++) { const sx = x - 18 + i * 18, sy = y + (i % 2) * 8; if (L.part === 'glow') drawGlow(g, sx, sy, 6, 0, L.col); else drawTrail(g, sx, sy, 6, 0, t, L.col, i); g.fillStyle = tc; g.beginPath(); g.arc(sx, sy, 2.6, 0, Math.PI * 2); g.fill(); } }
-    else { const m = pieceModel(L.part === 'heart' ? 'heart' : 'dust', L.id.replace(/^(heart|dust)-/, ''), { a: L.col, b: 'ink' }); drawHall(g, m, w, h, t, { yaw: 0.6, pitch: 0.4, zoom: 1.2, dot: 0.8 }); }
   }
   // what you wear, large
   let seen = hallArt.version;

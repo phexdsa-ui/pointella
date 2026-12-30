@@ -33,7 +33,7 @@ The repo's text of a skill is the one that counts; it changes by pull request. T
 - **Voices** (`src/chars/voices/`, [docs/voices.md](docs/voices.md)): `render.mjs` (runs `qwen.py`), `visemes.mjs` (runs `visemes.py`), `fix-mouth.mjs`.
 - **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
   (promo), `tools/battle-film/film.mjs`, `shots.mjs`, `cut.py` (fights), `media/sounds/make.py` (effects), `tools/music/loop.py`, `seam.py`, `media/music/cut.py` (music).
-- **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`.
+- **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`, `tools/junk-sheet.mjs` (the junk of Last Man Standing).
 - **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `check-system.mjs`, `check-scene.mjs`, `check-battle.mjs`, `check-character.mjs`, `check-face.mjs`, `put-sky.mjs` (a system's sky, to players), `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
   often). The studio on the PC: `tools/studio/start.mjs` (runs `terminal.py`).
 - **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`,
