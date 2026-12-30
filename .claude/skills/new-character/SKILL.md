@@ -60,7 +60,7 @@ Phex can do the same by hand in the Face tool (`games/face.html`). Settings they
 
 ## 6. Tests, docs, pull request
 
-- Run with `tests/run-all.mjs`: test-res-chars, test-face-tool, test-lips, test-talk, test-rigged, test-voice; two or three at once on 4 cores. Then `node tests/check-lists.mjs`.
+- Run with `tests/run-all.mjs`: test-res-chars, test-cast (`tests/test-cast.html?who=<id>` in a browser: just the new one), test-face-tool, test-lips, test-talk, test-rigged, test-voice; two or three at once on 4 cores. Then `node tests/check-lists.mjs`.
 - A character the chill opening shows also needs its files in `android/lms/build.gradle.kts`.
 - Docs: the character's row in docs/characters.md, its README, what is left in docs/gaps.md, a news line in `home.js`.
 - Show Phex a before and after picture. Say what was not tried on a phone.

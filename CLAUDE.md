@@ -109,8 +109,9 @@ tests in the same pull request. No tests, no merge.
   `games/face.html` and never typed in blind, looked at with `tests/face-shots.mjs`) plus an entry there. The
   Resources group checks every entry with no page change: `tests/test-res-chars.html`
   (files and engine core only, checks in `tests/res-check.js`) and
-  `tests/test-rigged.html` (the page, with touches). A change to a character or
-  to `src/chars/sample.js`, `skin.js` or `render.js` runs both.
+  `tests/test-cast.html` (the Characters page and the talking frame, with touches; `?who=<id>` for one). A change to a character or
+  to `src/chars/sample.js`, `skin.js` or `render.js` runs both. A check that goes through every character goes in there, so each is
+  loaded once (Phex; [docs/testing.md](docs/testing.md#by-character)).
 - Every new or changed text of Last Man Standing goes through `txt` / `txn` and comes in all its languages in the same pull request
   ([docs/lms/languages.md](docs/lms/languages.md)): `node tests/texts.mjs` says what is missing, `tests/check-lists.mjs` fails until it is there.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,

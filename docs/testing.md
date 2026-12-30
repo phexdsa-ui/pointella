@@ -27,6 +27,22 @@ A page of more than about five minutes makes everybody wait for it. It runs ther
 in the page `if (mine(1)) { ... }` round each block of checks that needs nothing from the other blocks, or `share(list)` for a list to go
 through (`tests/parts.js`). Opened without `?part=1/3`, on the phone or a computer, it runs whole.
 
+### By character
+
+Checks that go through every character are in one page, `tests/test-cast.html`, and its parts share out the characters (Phex: "character tests
+shouldnt be split by test but by character to only load it once"). It opens each page once for a character and does everything there: the
+Characters page textured, then in dots; the talking frame in dots, as the plain model, textured and close up. A new check for every character
+goes in there, not in a page with a loop of its own. `?who=mechanic,captain` does only those. Still with loops of their own, because they load
+the model alone, with no page: `test-moves`, `test-moves-more`, `test-gear-clear`, `test-res-chars`.
+
+The same for the tools: `test-viewers-tools` loads each tool once and opens its views by their keys (`views` in `tests/viewer-layout.js`).
+
+### Longest first
+
+A machine runs its longest page first, and the longest pages are given out first (`shareOf`; Phex: "order is also relevant. longest first").
+That is only as good as `tests/times.json`: on 2026-12-29 the green test counted 100 s and took over ten minutes, so its machine worked
+nearly half an hour while others were done in ten minutes.
+
 The times: a new page counts a third of its limit until it has one. Now and then, and after splitting a page, put them in from the job logs of
 a run of every page: `node tests/shares.mjs --times <log> ...`.
 
