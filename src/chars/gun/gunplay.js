@@ -154,18 +154,21 @@ export async function createGunplay(c) {
   }
 
   // her hand takes the coat's front edge, pulls it round her hip and tucks it in behind the holster; there it stays till the second hip swing
-  let hold = null; const handAt = (t, out) => { const s = keyAt(t); return out.copy(home).add(s.at).applyMatrix4(M); };
+  let hold = null; const edgeHold = () => hold, handAt = (t, out) => { const s = keyAt(t); return out.copy(home).add(s.at).applyMatrix4(M); };
   function takes(t, swing) {
     if (!swing) return; hold ??= (() => { const all = swing.at.filter((x) => x.p.name === 'coat'), last = all[0].p.lines.length - 1, at = (x) => x.home.clone().applyMatrix4(x.L.at0); all.forEach((x) => { x.line = x.p.lines.indexOf(x.L); });
       const y = EDGE.y, pts = all.filter((x) => x.line >= last - EDGE.wide && x.i && at(x).y < y + EDGE.up && at(x).y > y - EDGE.down), g = swing.grip(pts); for (const o of g.points) o.off.set(0, (at(o.x).y - y) * EDGE.pinch, (last - o.x.line) * EDGE.lie); return g; })();
     hold.k = t < GRAB ? 0 : t < GRAB + 0.1 ? (t - GRAB) / 0.1 : t < OPENED ? 1 : Math.max(0, 1 - (t - OPENED) / 0.06); hold.k = hold.k < 1 ? hold.k * hold.k * 0.5 : 1; handAt(Math.min(t, LETS), hold.at); hold.at.addScaledVector(V(...EDGE.tuck).applyQuaternion(hipQ), ease((t - 0.8) / 0.3)); swing.sweep('coat', -1, t < OPENED ? ease((t - GRAB - 0.1) / 0.4) : 1 - ease((t - OPENED) / 0.2), SWING.turn, SWING.soft);
   }
 
+  let left = 0, lastT = 0; // she walks off in the middle of the show: what is left of it (1 to 0) and where it was
   const G = {
     gun, holster, straps, shot, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, palm: 0, k: 0 }, KEYS,
-    body(t) { const h = hipsAt(((t % G.secs) + G.secs) % G.secs), leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
-    step(t, { arms = null, swing = null } = {}) {
-      t = ((t % G.secs) + G.secs) % G.secs; const s = keyAt(t), k = s.k, h = hipsAt(t); moveBy(); if (arms) arms.sides[1].led = k; { takes(t, swing); if (stopper) { // the coat's front edge says where the coat is: in front, it hangs over the holster, behind, it stays there, and in between the holster is not in its way (on a slow phone the coat comes later than the moment says)
+    body(t) { const w = t === null ? ease(left) : 1, h = { ...hipsAt((((t ?? lastT) % G.secs) + G.secs) % G.secs) }; if (!w) return null; for (const x of ['x', 'tip', 'turn']) h[x] *= w; const leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
+    step(t, { arms = null, swing = null, dt = 1 / 60 } = {}) { // t null: she only wears it, the gun in the holster, while another move goes on
+      const wears = t === null; left = wears ? Math.max(0, left - dt / 0.3) : 1; moveBy();
+      if (wears && !left) { if (arms) arms.sides[1].led = 0; if (edgeHold()) edgeHold().k = 0; swing?.sweep('coat', -1, 0, SWING.turn, SWING.soft); if (stopper) { const over = front(swing) > 0.12; stopper.r = over ? STOPPER : 0; stopper.limb = over; } behindCoat.value = 0.06; /* a run blows the coat back behind the holster: it may fall closed again */ inHolster(); shot.step(-1); for (const o of ghosts) o.visible = false; last = 0; G.now = { hold: false, spin: 0, palm: 0, k: 0 }; return; }
+      t = lastT = (((t ?? lastT) % G.secs) + G.secs) % G.secs; const fade = wears ? ease(left) : 1, s = keyAt(t), k = s.k * fade, h = hipsAt(t); if (arms) arms.sides[1].led = k; { takes(wears ? G.secs : t, swing); if (stopper) { // the coat's front edge says where the coat is: in front, it hangs over the holster, behind, it stays there, and in between the holster is not in its way (on a slow phone the coat comes later than the moment says)
         const z = front(swing), before = z > 0.12 || t < OPENS || t > CLOSES, behind = !before && z < -0.12; stopper.r = STOPPER * (before ? 1 : 0); stopper.limb = !behind; behindCoat.value = t < OPENS || t > CLOSES + 0.3 ? 0.06 : 0; } }
       const by = 1 - ease(s.at.length() / 0.9), turn = hipQ.clone().multiply(aim(s.up, s.side - h.turn)).slerp(thighQ.clone().multiply(slant).multiply(aim(s.up, s.side)), by), rolled = turn.clone().multiply(q.setFromAxisAngle(V(0, 1, 0), s.roll * RAD)), palmQ = rolled.multiply(heldIn.clone().invert()), at = home.clone().add(s.at).applyMatrix4(M).lerp(home.clone().add(s.at).applyMatrix4(MT), by); // near the holster it goes with her thigh, else with her hips
       if (k > 0) lead(at.clone().sub(guardIn.clone().applyQuaternion(palmQ)), palmQ, k);
@@ -180,10 +183,11 @@ export async function createGunplay(c) {
         const slip = ease((t - LEAVE + 0.08) / 0.08); if (slip > 0) { const from = gun.position.clone(), was = gun.quaternion.clone(); inHolster(); gun.position.lerp(from, 1 - slip); gun.quaternion.slerp(was, 1 - slip); gun.updateMatrixWorld(true); }
       }
       const turned = Math.min(60, Math.abs(spin + flat - last)), way = Math.sign(spin + flat - last); last = spin + flat; ghosts.forEach((o, i) => { o.visible = turned > 5 && (spin > 0 || flat < 0); o.quaternion.setFromAxisAngle(V(1, 0, 0), -way * turned * (i + 1) / 5 * RAD); });
+      if (fade < 1) { const from = gun.position.clone(), was = gun.quaternion.clone(); inHolster(); gun.position.lerp(from, fade); gun.quaternion.slerp(was, fade); gun.updateMatrixWorld(true); }
       shot.step(t - SHOT, (from, way) => { gun.updateMatrix(); from.copy(muzzle).applyMatrix4(gun.matrix); way.set(0, 1, 0).applyQuaternion(gun.quaternion); });
       G.now = { hold, spin, palm: -flat, k };
     },
-    show(on, { arms = null, swing = null } = {}) { if (!on && hold) hold.k = 0; gun.visible = belt.visible = holster.visible = straps.visible = on; if (stopper) { stopper.r = on ? STOPPER : 0; stopper.limb = true; } last = 0; shot.step(-1); if (!on && arms) arms.sides[1].led = 0; G.now = { hold: false, spin: 0, palm: 0, k: 0 }; },
+    show(on, { arms = null, swing = null } = {}) { left = 0; if (!on && hold) hold.k = 0; gun.visible = belt.visible = holster.visible = straps.visible = on; if (stopper) { stopper.r = on ? STOPPER : 0; stopper.limb = true; } last = 0; shot.step(-1); if (!on && arms) arms.sides[1].led = 0; G.now = { hold: false, spin: 0, palm: 0, k: 0 }; },
     dispose() { shot.dispose(); if (stopper) stopper.r = 0; for (const o of [gun, belt, holster, straps]) { o.removeFromParent(); o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); } },
   };
   moveBy(); inHolster(); return G;

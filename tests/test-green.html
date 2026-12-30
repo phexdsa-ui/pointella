@@ -114,7 +114,16 @@ try {
     g.step(2.1); const before = g.shot.flash || g.shot.smoke > 0; g.step(2.18); const flash = g.shot.flash, end = g.shot.from.clone().applyMatrix4(g.gun.parent.matrixWorld).distanceTo(P(g.gun)); g.step(2.5); const smoke = g.shot.smoke, dark = !g.shot.flash; g.step(4); check('it goes off from the hip: a flash at the end of the barrel, then smoke that clears', !before && flash && end > 0.8 && end < 2.5 && dark && smoke > 8 && !g.shot.smoke, `${end.toFixed(2)} from the hand, ${smoke} puffs, then ${g.shot.smoke}`);
     await seen(5.8, () => !g.now.hold && up().y < -0.75); check('and goes back into the holster', !g.now.hold && up().y < -0.75, up().y.toFixed(2)); await seen(7.7, () => g.now.k < 0.01 && w.arms.sides[1].led < 0.01); check('then her arm is free again', g.now.k < 0.01 && w.arms.sides[1].led < 0.01);
     R().gunHeld = null; await pic(); const n0 = R().gunAt; check('and by itself it goes on', n0 > 0 && await until(() => g.now.hold, 20000));
-    await tap(one('[data-move="walk"]')); await wait(200); check('another move puts it away', !R().gun && !g.gun.visible && !g.holster.visible && !$('gun').classList.contains('on')); }
+    // she wears it while she walks: the gun goes back into the holster on the way, without a jump, and stays with her thigh
+    R().gunHeld = 2.6; await until(() => g.now.hold, 10000); R().gunHeld = null; { const d = w.arms, s = w.swing, was = new THREE.Vector3(), now = new THREE.Vector3(); let most = 0; g.step(2.6, { arms: d, swing: s }); was.copy(P(g.gun)); for (let i = 0; i < 24; i++) { g.step(null, { arms: d, swing: s, dt: 1 / 60 }); most = Math.max(most, now.copy(P(g.gun)).distanceTo(was)); was.copy(now); } check('walking off in the middle of the show: the gun goes into the holster, no jump', most < 0.6 && !g.now.hold && !g.now.k && d.sides[1].led < 0.01, most.toFixed(2)); }
+    await tap(one('[data-move="walk"]')); await wait(500); const near2 = []; for (let i = 0; i < 12; i++) { await wait(90); near2.push(P(g.gun).distanceTo(P(bone('R_Thigh')))); }
+    check('in Walk she wears it: belt, holster and gun stay, the gun with her thigh, her arm is free', R().gun && R().move === 'walk' && g.gun.visible && g.holster.visible && $('gun').classList.contains('on') && !g.now.hold && w.arms.sides[1].led < 0.01 && Math.max(...near2) - Math.min(...near2) < 0.08, near2.map((x) => x.toFixed(2)).join(' '));
+    await tap(one('[data-move="idle"]')); check('back in Idle the show begins again', await until(() => g.now.k > 0.5, 8000));
+    // one scene: she comes up to you, stops and draws
+    const facing = () => { const l = P(bone('L_Thigh')).sub(P(bone('R_Thigh'))); return Math.atan2(-l.z, l.x) * 57.3; };
+    await tap($('walkup')); check('Walk up, draw: she sets out from the side, the gun in its holster', await until(() => R().up, 20000) && (await wait(900), Math.abs(facing()) > 45) && !g.now.hold && g.gun.visible, `${facing().toFixed(0)} degrees from facing you`);
+    check('she comes to a stand before you', await until(() => !R().up && R().move === 'idle', 30000) && Math.abs(facing()) < 35, `${facing().toFixed(0)} degrees`); check('and draws', await until(() => g.now.hold, 20000));
+    await tap($('green')); await wait(200); check('the green test puts it away', !R().gun && !g.gun.visible && !g.holster.visible && !$('gun').classList.contains('on')); await tap($('green')); }
   }
 
   if (mine(3)) {
