@@ -75,12 +75,12 @@ def round_of(W,P,r):
     for T in range(*STEPS):
         for i in range(max(CALM,BLEND),n-T-CALM//2): e=np.sqrt(((F[i-2:i+3]-F[i+T-2:i+T+3])**2).sum(-1)).mean(); best=min(best,(e,i,T))
     e,i,T=best; print('round from',i,'for',T,'poses, ends',round(e*100,1),'cm from its beginning'); return i,T
-# A dance that goes round: the longest stretch (a number of whole bars) whose end is nearly like its beginning; best and how much worse a longer one may be
+# A dance that goes round: the stretch whose end is nearly like its beginning and in which most of the body moves; a longer one may fit a little worse
 def dance_of(P,r):
-    n=len(r); F=P-r[:,None]*[1,0,1]; V=np.gradient(F,axis=0)*4; found=[]
-    for T in range(120,n-BLEND-12):
-        for i in range(BLEND+2,n-T-2): found.append((np.sqrt(((F[i]-F[i+T])**2).sum(-1)).mean()+np.sqrt(((V[i]-V[i+T])**2).sum(-1)).mean()*0.5-T*0.0002,i,T))
-    e,i,T=min(found); print('dance from',i,'for',T,'poses, ends',round((e+T*0.0002)*100,1),'cm from its beginning'); return i,T
+    n=len(r); F=P-r[:,None]*[1,0,1]; V=np.gradient(F,axis=0)*4; live=np.concatenate([[0],np.cumsum(np.sqrt((np.gradient(P,axis=0)**2).sum(-1)).mean(1)*30)]); found=[]
+    for T in range(105,n-BLEND-6):
+        for i in range(BLEND+2,n-T-2): found.append((np.sqrt(((F[i]-F[i+T])**2).sum(-1)).mean()+np.sqrt(((V[i]-V[i+T])**2).sum(-1)).mean()*0.5-0.25*(live[i+T]-live[i])/T-T*0.0002,i,T,(live[i+T]-live[i])/T))
+    e,i,T,l=min(found); print('dance from',i,'for',T,'poses, moving at',round(l,2),'m/s, ends',round((e+0.25*l+T*0.0002)*100,1),'cm from its beginning'); return i,T
 def bake(src,rounds=False,plain=False,dance=False):
     r=np.fromfile(src+'/root_positions.f32','<f4').reshape(-1,3).astype(float); q=np.fromfile(src+'/local_rotations_xyzw.f32','<f4').reshape(len(r),J,4).astype(float)
     W=np.zeros_like(q); P=np.zeros((len(r),J,3))
