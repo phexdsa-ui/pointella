@@ -31,6 +31,7 @@ import punkMan from './models/punk-man/face.js';
 import punkWoman from './models/punk-woman/face.js';
 import femmeFatale from './models/femme-fatale/face.js';
 import femmeFataleCoat from './models/femme-fatale/coat/face.js';
+import delindaCoat from './models/delinda/coat/face.js';
 import mechanicCoat from './models/mechanic/coat/face.js';
 import polarBear from './models/polar-bear/face.js';
 import delinda from './models/delinda/face.js';
@@ -43,6 +44,8 @@ import warrior from './models/warrior/face.js';
 import warriorCoat from './models/warrior/coat/face.js';
 
 // what Ivan's clothes and hair can't go through (worn.js BODY is Vesper's): measured on his skeleton, armour and all
+const gownBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.64, r2: 0.46, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.46, r2: 0.36, for: 'coat' }, { from: `${S}_Clavicle`, to: `${S}_Upperarm`, r: 0.42, r2: 0.42, for: 'hair' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.36, r2: 0.3, for: 'hair' }]),
+  { from: 'Hip', to: 'Spine02', r: 0.62, r2: 0.6, for: 'coat' }, { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.78, for: 'hair' }, { from: 'Spine02', to: 'Head', r: 0.78, r2: 0.42, for: 'hair' }];
 const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.52, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.56, r2: 0.44, for: 'coat' }]),
   { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.58, r2: 0.48, for: 'cape', way: [0, 0, -1] }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.5, r2: 0.36, for: 'cape', way: [0, 0, -1] }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
   { from: 'Spine02', to: 'NeckTwist01', r: 0.6, r2: 0.36, for: 'hair' }, { from: 'NeckTwist01', to: 'Head', r: 0.34, r2: 0.4, for: 'hair' }];
@@ -58,7 +61,8 @@ export const RIGGED = {
   'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'],
     looks: { coat: { title: 'Long coat', made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
-  delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
+  delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'],
+    looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
   // the space raiders (docs/characters.md, "The space raiders")
   echo: { title: 'Echo', made: 'Rodin', guest: true, undead: true, texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },

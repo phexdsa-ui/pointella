@@ -7,7 +7,7 @@
 //   low: down to where the body is drawn in under the coat (hip and upper thigh too: in a crouch they are thicker than the coat is wide)
 //   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows (or lines, levels: where each is, 0 to 1, and rise: where it comes free higher up), slim: { hip, back, front, hem }: taken in, as shares of its width, margin, fine: the longest edge, holes: the longest rim that is closed, lining: { colour: [r, g, b], quilt: how wide a stitched diamond is }: its inside, plum without; true: the model's own second layer stays; sleeves: see longer(); armhole: [thick, fade] of its sleeves, for a wide coat; neck: up to where the body is drawn in under it; slim.sleeves: above this height the arms are left alone; soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
 //   hair: { file, at, size, line: [[y, z], ...] the ponytail's middle from the ring down, in the file's own numbers, thick, points } }
-//   locks: { file, at, size, faces, top: where it comes free of the head, hem, side: degrees from the front where it begins, columns, rows, hang: how it moves instead of HANGS.hair (worn.js) } loose hair, instead of hair }
+//   locks: { file, at, size, faces, top: where it comes free of the head, hem, side: degrees from the front where it begins, columns, rows, hang: how it moves instead of HANGS.hair (worn.js), matt: [roughness, how dark]: takes off the shine } loose hair, instead of hair }
 // Places are world units with the character ten tall, its middle at 0, facing +z.
 // What the files hold: places at rest, in the rigged mesh's own space; JOINTS_0 counts in the list `bones` of the scene's extras; the
 // part for addSwing (swing.js) is in extras.swing. A bone named <part>_<line>_<point> is one of that part's.
@@ -288,6 +288,7 @@ if (C.locks) {
   const sum = Array.from({ length: s.columns }, () => Array.from({ length: s.rows }, () => [0, 0])); for (let i = 0; i < m; i++) { if (P[i * 3 + 1] > s.top + 0.3) continue; const o = sum[Math.round(across(i))][Math.round(down(i))]; o[0] += Math.hypot(P[i * 3], P[i * 3 + 2] - s.mid); o[1]++; }
   const rows = sum.map((r, c) => { const a = from + span * c / (s.columns - 1); let q = 0.8; return r.map((o, k) => { if (o[1] > 20) q = o[0] / o[1]; return round([Math.sin(a) * q, s.top - (s.top - hem) * k / (s.rows - 1), Math.cos(a) * q + s.mid]); }); });
   const W = Array.from({ length: m }, (_, i) => { if (P[i * 3 + 1] >= s.top) return [[H, 1]]; const f = across(i), g = down(i), c = Math.floor(f), r = Math.floor(g), u = f - c, v = g - r, at = (x, z) => first + x * s.rows + z; return [[at(c, r), (1 - u) * (1 - v)], [at(c + 1, r), u * (1 - v)], [at(c, r + 1), (1 - u) * v], [at(c + 1, r + 1), u * v]]; });
+  if (s.matt) { const M = X.p.getMaterial(); M.setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(s.matt[0]).setBaseColorFactor([s.matt[1], s.matt[1], s.matt[1], 1]); } // black hair came as shiny as metal
   await write(X, W, { name: 'hair', on: 'Head', ring: 'open', rows, ...(s.hang ? { hang: s.hang } : {}) }, 'hair');
 }
 if (C.hair) {

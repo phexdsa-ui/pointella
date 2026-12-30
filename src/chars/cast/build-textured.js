@@ -125,7 +125,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     v.fromBufferAttribute(P, i).applyMatrix4(src.matrixWorld); wp.set([v.x, v.y, v.z], i * 3);
     if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); wn.set([v.x, v.y, v.z], i * 3);
   } })());
-  const tb = await work(binding(mesh, wp, wn));
+  const tb = await work(binding(mesh, wp, wn, (R.soft ?? 0) / mesh.matrixWorld.getMaxScaleOnAxis()));
   if (sg.attributes._tuck) (await import('../worn.js')).tuckIn(tb.rest, sg.attributes._tuck, mesh);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tb.rest, 3));
