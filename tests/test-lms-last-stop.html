@@ -48,10 +48,14 @@ try {
   const g = L.game, me = g.P(L.ME), foe = g.players.find((p) => p.team !== me.team), x = me.x + (foe.x - me.x) * 0.45, y = me.y + (foe.y - me.y) * 0.45; L.bots.step = () => {};
   const put = (f, x, y) => Object.assign(f, { state: 'move', order: { kind: 'point', x: x + 1200, y }, path: null, x, y, hx: 1, hy: 0, ships: g.capOf(f.type), battle: null, mon: null, retreat: 0, dmg: 0 });
   put(me.fleets[0], x - 30, y); put(foe.fleets[0], x + 30, y); for (let i = 0; i < 4; i++) g.step(0.05);
-  const f = fightsOf(g).find((q) => q.units.includes(me.fleets[0])); calls.doing.length = 0; L.fightPage.open(f.key); await wait(500); await tap($('#bfring [data-id="view"]'), { win });
+  const f = fightsOf(g).find((q) => q.units.includes(me.fleets[0])); const before = []; { const own = win.Android.doing; win.Android.doing = (s) => { if (/frame 1/.test(s)) before.push(win.getComputedStyle($('#fight .fp-3d')).visibility === 'hidden'); own(s); }; }
+  calls.doing.length = 0; L.fightPage.open(f.key); await wait(500); await tap($('#bfring [data-id="view"]'), { win });
   await until(() => calls.doing.some((s) => /running/.test(s)), 20000); const steps = calls.doing.map((s) => s.replace(/^View \w+: /, '').replace(/,.*/, ''));
   check('loading, the sky, three frames, running', steps.join() === 'loading,setting up the sky and the ships,frame 1,frame 2,frame 3,running', steps.join());
-  await tap($('#fight .fp-close'), { win }); check('back on the map', calls.doing.at(-1) === 'the map', calls.doing.at(-1));
+  const hid = (q) => win.getComputedStyle($(q)).visibility === 'hidden';
+  check('the fight comes on the screen only once it was drawn', before.length === 1 && before[0] === true && !hid('#fight .fp-3d'), before.join());
+  check('the map under it is put away', hid('#map') && hid('#mapgl'));
+  await tap($('#fight .fp-close'), { win }); check('and there again after it', !hid('#map') && !hid('#mapgl')); check('back on the map', calls.doing.at(-1) === 'the map', calls.doing.at(-1));
 
   section('nothing to tell');
   await open(fake('The app crashed')); await until(() => $('#lastStop'), 5000); await tap($('#lastStop .no'), { win });

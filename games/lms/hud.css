@@ -984,6 +984,9 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #fight .fp-prize { display: block; margin: 0 auto 6px; width: min(300px, 80vw); height: min(210px, 34vh); -webkit-mask: radial-gradient(closest-side, #000 70%, transparent); mask: radial-gradient(closest-side, #000 70%, transparent); }
 #fight.prized .fp-end { bottom: auto; top: 46%; transform: translate(-50%, -50%); max-width: calc(100% - 32px); font-size: 28px; } #fight.prized .fp-side, #fight.prized .fp-names { display: none; }
 @media (max-height: 480px) { #fight .fp-ring .d { width: 44px; height: 44px; } #fight .fp-ring { gap: 8px; } #fight .fp-rings { max-width: 380px; margin: 0 auto; } #fight .fp-ring .ty { gap: 2px; } #fight .fp-score { top: max(4px, var(--in-t)); width: 44%; } #fight .fp-name { flex: none; max-width: calc(27% - 52px); font-size: 14px; white-space: normal; } #fight .fp-full, #fight .fp-full[hidden] + .fp-close { margin-left: auto; } }
+/* Phex 2026-12-30: the app froze on View, Android's record says while the phone's web view put the page's pictures together. So the map's two pictures
+   under the fight are put away, and the fight's own only comes on the screen once it has been drawn (docs/lms/battles.md, "The freeze on View") */
+body[data-fight] #map, body[data-fight] #mapgl, #fight.coming .fp-3d { visibility: hidden; }
 body[data-fight] #hud { z-index: 21; }
 body[data-fight] #hud, body[data-fight] #avatar, body[data-fight] #cams, body[data-fight] #asks, body[data-fight] #chatBar, body[data-fight] #tracks, body[data-fight] #edge { visibility: hidden; }
 body[data-fight] #hud #hint, body[data-fight] #hud #hint * { visibility: visible; }

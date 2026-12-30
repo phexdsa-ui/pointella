@@ -243,6 +243,14 @@ it until it is over, before the nearest got them anew each frame. And the engine
 ([engine.md](../engine.md), "Speed control"). A new effect in a list asks `next()` for its place and is left out at -1.
 The match goes on while you look.
 
+## The freeze on View
+
+**Phex** (2026-12-30, in the app, Rift Breach): View froze the app until Android offered to close it. Android's record ([app-updates.md](../app-updates.md#when-an-app-stops)):
+the thread that puts the app's picture on the screen waited inside the phone's web view (159.0.8154.107), while the web view's graphics
+threads had nothing to do. So it looks like the web view's own hand-over of pictures, not the rules and not too much work. It did not happen
+in about 180 fights here. What we changed is a guess at what sets it off: the map's two pictures under the fight are put away, and the
+fight's comes on the screen after its third frame. If it freezes again, the report says at which step.
+
 ## The battle simulator
 
 **Phex** (2026-12-25): "and i need a battle simulator in the aerie. duel to massbattle".

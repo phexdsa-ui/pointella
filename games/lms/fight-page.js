@@ -169,7 +169,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     const fight = fightOf(game(), k); if (!fight) { hint('That fight is over'); return; }
     setBare(false); open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized', 'boarded', 'hero'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
     names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; rings.reset(); views(false); paint(fight); side();
-    doing(`View ${k}: loading, ${fight.units.length} fleets`); steps = 0;
+    doing(`View ${k}: loading, ${fight.units.length} fleets`); steps = 0; el.classList.add('coming');
     try {
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details, whole, effects }));
       const got = await making; if (open !== k) return;
@@ -292,7 +292,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     rush?.tick(); if (!open) return;
     const next = fightOf(game(), open) ?? (keys ? null : nextAt(game(), was)), fight = next ? goesOn(next) : over ? null : noFight(events);
     if ((sideT -= eye ?? dt) <= 0) { sideT = 0.2; side(); if (fight) paint(fight); paintView(); const top = $('.fp-score').getBoundingClientRect(); room = top.height ? top.bottom - el.getBoundingClientRect().top + 24 : 96; }
-    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); if (steps < 3) doing(`View ${open}: frame ${steps + 1}`); f3.frame(dt, fight, gap, eye); if (steps < 3 && ++steps === 3) doing(`View ${open}: running`); if (over) el.classList.toggle('hero', !!f3.victory?.arrived); if (!bare) label(); }
+    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); if (steps < 3) doing(`View ${open}: frame ${steps + 1}`); f3.frame(dt, fight, gap, eye); if (steps < 3 && ++steps === 3) { doing(`View ${open}: running`); el.classList.remove('coming'); } if (over) el.classList.toggle('hero', !!f3.victory?.arrived); if (!bare) label(); }
     if (prize) drawPrize(dt);
   }
   return { get key() { return key; }, get isOpen() { return !!open; }, get bare() { return bare; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, set onTap(run) { toEditor = run; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,

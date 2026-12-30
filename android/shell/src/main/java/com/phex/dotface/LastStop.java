@@ -24,7 +24,7 @@ import java.util.Locale;
  */
 final class LastStop {
     static final int MOST = 24000; // letters of a report: a share sheet and a chat still take it
-    private static final String TAG = "LastStop", PREFS = "last-stop", SEEN = "seen", PAGE = "page", PAGE_AT = "pageAt";
+    private static final String TAG = "LastStop", PREFS = "last-stop", SEEN = "seen", PAGE = "page", PAGE_AT = "pageAt", DOING = "doing";
 
     private LastStop() {}
 
@@ -48,17 +48,12 @@ final class LastStop {
                 .putString(PAGE, crashed ? "The page's process crashed" : "Android ended the page's process (memory)").apply();
     }
 
-    /** What the page is at now, kept by Android with the reason of a stop. */
+    /**
+     * What the page is at now, on the disk at once: a freeze gives no time later. (Android keeps such a note with its record too, but the
+     * WebView writes its own version there: the first real report, 2026-12-30.)
+     */
     static void doing(Context c, String what) {
-        if (Build.VERSION.SDK_INT < 30 || what == null) return;
-        try { c.getSystemService(ActivityManager.class).setProcessStateSummary(summary(what)); }
-        catch (RuntimeException e) { Log.w(TAG, "doing", e); }
-    }
-
-    /** Android takes 128 bytes at most. */
-    static byte[] summary(String what) {
-        byte[] all = what.getBytes(StandardCharsets.UTF_8);
-        return all.length <= 128 ? all : java.util.Arrays.copyOf(all, 128);
+        if (what != null) prefs(c).edit().putString(DOING, time(System.currentTimeMillis()) + " " + cut(what, 200)).commit();
     }
 
     @android.annotation.TargetApi(30)
@@ -68,10 +63,9 @@ final class LastStop {
                 if (i.getTimestamp() <= seen) break;
                 String why = why(i.getReason(), i.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
                 if (why == null) continue;
-                byte[] at = i.getProcessStateSummary();
                 String trace = "";
                 if (i.getReason() == ApplicationExitInfo.REASON_ANR) try (InputStream in = i.getTraceInputStream()) { trace = in == null ? "no trace" : threads(read(in)); }
-                return time(i.getTimestamp()) + "\n" + why + " (" + i.getReason() + ", " + i.getStatus() + ")\n" + (at == null ? "" : "at: " + new String(at, StandardCharsets.UTF_8) + "\n")
+                return time(i.getTimestamp()) + "\n" + why + " (" + i.getReason() + ", " + i.getStatus() + ")\n" + "last at: " + prefs(c).getString(DOING, "?") + "\n"
                         + "memory: " + i.getPss() / 1024 + " MB pss, " + i.getRss() / 1024 + " MB rss\n" + i.getDescription() + "\n\n" + trace;
             }
         } catch (IOException | RuntimeException e) { Log.w(TAG, "no reason", e); }
@@ -95,8 +89,8 @@ final class LastStop {
     static String threads(String trace) {
         StringBuilder main = new StringBuilder(), draw = new StringBuilder(), rest = new StringBuilder();
         for (String block : trace.split("\\n\\s*\\n")) {
-            String t = block.trim();
-            if (!t.startsWith("\"")) continue;
+            String t = lean(block);
+            if (t.isEmpty()) continue;
             String name = t.substring(1, Math.max(1, t.indexOf('"', 1)));
             StringBuilder to = name.equals("main") ? main : name.matches("(?i).*(gpu|render|chrome|viz|compositor|javabridge).*") ? draw
                     : t.contains("com.phex") || t.contains("waiting to lock") ? rest : null;
@@ -104,6 +98,13 @@ final class LastStop {
         }
         String all = main.toString() + draw + rest;
         return all.isEmpty() ? cut(trace, 6000) : all;
+    }
+
+    /** One thread's lines, shorter: from its name on (the main thread stands right under a heading), without the ids and paths of the libraries. */
+    static String lean(String block) {
+        int from = block.startsWith("\"") ? 0 : block.indexOf("\n\"") + 1;
+        if (from == 0 && !block.startsWith("\"")) return "";
+        return block.substring(from).trim().replaceAll(" \\(BuildId: \\w+\\)", "").replaceAll("/data/app/\\S*/", "").replaceAll("(?m)^  \\| (group|stack|held|schedstat).*\\n", "");
     }
 
     static String cut(String s, int most) { return s.length() <= most ? s : s.substring(0, most) + "\n(cut)"; }
