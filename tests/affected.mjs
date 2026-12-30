@@ -16,7 +16,7 @@ import { posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const TEXT = /\.(html|js|mjs|css|json)$/;
-const RUNNER = ['tests/run-all.mjs', 'tests/affected.mjs', 'tests/shares.mjs', '.github/workflows/browser-tests.yml']; // a change to the runner itself: every page
+const RUNNER = ['tests/run-all.mjs', 'tests/affected.mjs', 'tests/shares.mjs', 'tests/kept.mjs', '.github/workflows/browser-tests.yml']; // a change to the runner itself: every page
 
 // What one file names: { files, folders }. all: a Set of the repo's files; dirs: a Set of its folders.
 export function namesOf(file, src, all, dirs) {

@@ -56,10 +56,24 @@ A file loaded by a path put together at run time from parts it can't see is miss
 
 The machines have no graphics card, so every page gets three times its limit (`SLOW`), and they are no phone: speed, touch feel, sound and everything Android stay for a phone.
 
+### Kept passes
+
+A new commit on a pull request runs every page it reaches again. The plan (Phex: "ok", 2026-12-30) is that a page keeps its pass while every
+file it loaded is still the same, byte for byte. **So far this is only counted, and every page still runs.** `tests/kept.mjs` does it:
+
+- `tests/run-all.mjs` serves the files, so it knows what a page really loaded, also what it asked for and did not find. It writes that down for
+  each page that passed at its first try; a machine uploads its notes when it ends, also when a newer commit stops it. They stay 7 days.
+- The next run reads the notes of the branch's last ten runs and main's last three, and says on its summary page how many pieces and minutes
+  would have been kept. A changed runner, workflow (it names the browser's and libraries' versions) or limit in `tests.js` keeps nothing.
+- Such a page that fails is named: `KEPT flaky` (passed at its second try) or `KEPT WRONG` (failed twice) in the log, and on the summary page.
+
+About 30 runs with no `KEPT WRONG`, then kept pages are left out on pull requests. The night run and runs by hand will always run every page.
+*Choices made while building.*
+
 ## On a computer
 
 `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a name]`; the setup and the options
-(`SHOW_OUT`, `PAGES`, `SHARD`, `RERUN`, `SLOW`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
+(`SHOW_OUT`, `NOTES`, `PAGES`, `SHARD`, `RERUN`, `SLOW`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
 because audio worklets need a real server on a secure address.
 
 ## On the phone
