@@ -2289,5 +2289,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "At the rally": "Ở điểm tập hợp",
 "flying to the rally": "đang bay tới điểm tập hợp",
 "Join the rally": "Tham gia",
-"No fleet picked": "Chưa chọn hạm đội"
+"No fleet picked": "Chưa chọn hạm đội",
+"{n} free": "còn {n} chỗ trống",
+"{n} teleport place, {free} free": {"other": "{n} chỗ dịch chuyển, {free} còn trống"}
 } };

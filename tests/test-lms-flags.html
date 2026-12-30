@@ -93,6 +93,24 @@ try {
   await tap($('sk-flag')); await wait(80); await tap(disc('tp')); await wait(80); check('at five the ring says so before you drag anything', /5 of these already|5 flags already/.test(hint()) && L.flags.kind === null && $('flring').hidden, hint());
   await tap($('ovTab')); await wait(300); check('…and the Overview has 5 / 5', groups()[F[0]].n === '5 / 5', groups()[F[0]]?.n); await tap($('ovTab'));
 
+  section('many of them');
+  { L.flags.close(); g.marks.length = 0; for (const q of L.flags.list().filter((q) => q.kind === 'own')) { await wait(20); L.view.cam.x = q.x; L.view.cam.y = q.y; L.view.cam.z = 0.35; await wait(80); await cloth(q); await tap(disc('down')); }
+    const team = g.players.filter((q) => q.team === P.team), X = P.x, Y = P.y + 700; let k = 0;
+    for (let i = 0; i < 9; i++) { let r; for (let n = 0; n < 12 && !r?.ok; n++) r = g.plant(team[k++ % team.length].id, 'tp', X + (i % 3) * 300, Y + Math.floor(i / 3) * 300); }
+    const tps = g.marks.filter((q) => q.kind === 'tp'), far = async (z) => { L.view.cam.x = X + 300; L.view.cam.y = Y + 300; L.view.cam.z = z; await wait(80); }; g.claim(me, tps[0].id);
+    await far(0.12); let S = L.flags.shown(); check('far out nine places are one flag with a 9, and it says how many are free', tps.length === 9 && S.length === 1 && S[0].many?.length === 9 && S[0].sub === '8 free', `${tps.length} planted, ${S.map((q) => q.many?.length ?? 1).join()}, ${S[0]?.sub}`);
+    const before = S.map((q) => q.many?.length ?? 1).join(); L.view.cam.x += 333; L.view.cam.y -= 77; await wait(60); check('where you look changes nothing about it', L.flags.shown().map((q) => q.many?.length ?? 1).join() === before); await far(0.12);
+    await cloth(S[0]); await wait(80); S = L.flags.shown(); check('a tap on it goes near enough to see all nine', L.view.cam.z > 0.2 && S.length === 9 && !S.some((q) => q.many) && $('flring').hidden, `${L.view.cam.z.toFixed(2)}, ${S.length}`);
+    { const s = S.map((q) => ({ q, b: flagBox(q.sx, q.sy, q) })); check('…all of them on the screen', s.every(({ b }) => b.left > 0 && b.right < f.clientWidth && b.top > 0 && b.bottom < f.clientHeight)); }
+    // words: none on another flag's cloth
+    g.plant(me, 'defend', X + 150, Y); await far(0.3); S = L.flags.shown(); check('words only where there is room: Defend keeps its name, some place loses its time', S.find((q) => q.kind === 'defend')?.name === 'Defend' && S.some((q) => q.kind === 'tp' && !q.time) && S.every((q) => q.n || q.many || q.kind === 'defend'), S.map((q) => `${q.kind}${q.time ? '+' : '-'}`).join(' '));
+    // on one spot: no zoom parts them, a tap takes one
+    g.marks.length = 0; g.plant(me, 'tp', X, Y); g.plant(mate.id, 'tp', X + 4, Y); await far(1.2); L.view.cam.x = X; L.view.cam.y = Y; await wait(80); S = L.flags.shown(); await cloth(S[0]); check('two on one spot: the tap takes one of them', S.length === 1 && S[0].many.length === 2 && !!disc('claim')?.offsetParent && L.flags.shown().length === 2); L.flags.close();
+    // the Overview
+    g.marks.length = 0; other.leader = false; const rest = team.filter((q) => q.id !== me); for (let i = 0; i < 6; i++) g.plant(rest[i % rest.length].id, 'tp', X + i * 900, Y); const six = g.marks.length; await wait(300);
+    const n = tabN(); await tap($('ovTab')); await wait(300); const row = $('overview').querySelector('[data-row="tpteam"]'); check('the team\'s places are one row, the tab still counts each', six > 2 && new RegExp(`${six} teleport places, ${six} free`).test(row?.textContent) && $('overview').querySelectorAll('[data-group="Your team\'s flags"] ~ .r').length >= 1 && n >= six, `${row?.textContent}, ${n}`);
+    await tap(row.querySelector('.pt-key')); await wait(80); check('Go shows them all', L.flags.shown().every((q) => q.sx > 0 && q.sx < f.clientWidth), L.flags.shown().map((q) => q.sx | 0).join()); g.marks.length = 0; other.leader = true; }
+
   section('in Chill');
   await open('&chill&seed=4', 360, 640); g = L.g; await until(() => L.galView?.isOpen, 12000); $('cam-galaxy').click(); await until(() => !L.galView.isOpen, 6000); await wait(400);
   await plant('event'); check('an event asks for its time', !$('flWhen').hidden && /Starts at/.test($('flWhen').textContent));

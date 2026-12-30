@@ -2289,5 +2289,7 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "At the rally": "Au ralliement",
 "flying to the rally": "en route vers le ralliement",
 "Join the rally": "Rejoindre",
-"No fleet picked": "Aucune flotte choisie"
+"No fleet picked": "Aucune flotte choisie",
+"{n} free": "{n} libres",
+"{n} teleport place, {free} free": {"one": "{n} place de téléportation, {free} libre", "many": "{n} places de téléportation, {free} libres", "other": "{n} places de téléportation, {free} libres"}
 } };

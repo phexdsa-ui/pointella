@@ -6,6 +6,7 @@
 //   const fl = createFlags(ui, { kept, here })     the Flag key's ring, the see-through flag to drag, the event's time, a planted flag's ring
 //     fl.open(w)      the ring with the kinds round a spot of the map (the Flag key: the middle of what you see)
 //     fl.list(now)    the flags you see, as drawFlag wants them, with x, y on the map
+//     fl.shown()      the same as they are drawn: those of one kind that stand close are one, { many: [flags] }, and words only where there is room
 //     fl.tap(sx, sy)  true: that was a flag, its ring is open; the second tap on it does what the flag is for
 //     fl.grab / drag / drop(e)   the see-through flag under the finger
 //     fl.draw(ctx, S, z, t)  fl.frame(t)  fl.close()  fl.groups()  for the Overview, by who set them  fl.full()  the words when 30 are kept
@@ -37,6 +38,36 @@ function label(x, s, px, py, font, colour, align = 'center') {
 const footOf = (sy, f) => sy - (f.on ? f.on + 6 : 0);
 export function flagBox(sx, sy, f) { const y = footOf(sy, f); return { left: sx - 6, right: sx + 5 + COLS * STEP + 6, top: y - POLE - 6, bottom: y - POLE + ROWS * STEP + 10 }; }
 
+// ---------- many of them (docs/lms/flags.md, "Many players") ----------
+export const NEAR = 58;   // px between two feet: closer, and two flags of a kind are one (choice)
+// px: { sx, sy } on each flag. One near any of a bunch belongs to it, so a row or a block of places is one flag; it hangs on the zoom alone, never on where you look
+export function bundle(flags, keep = () => false) {
+  const out = [];
+  for (const f of flags) {
+    const near = keep(f) ? [] : out.filter((q) => q.kind === f.kind && !q.alone && q.of.some((o) => Math.hypot(o.sx - f.sx, o.sy - f.sy) < NEAR));
+    if (!near.length) { out.push({ kind: f.kind, of: [f], alone: keep(f) }); continue; }
+    near[0].of.push(f);
+    for (const q of near.slice(1)) { near[0].of.push(...q.of); out.splice(out.indexOf(q), 1); }   // it joins two bunches
+  }
+  const mid = (of, k) => of.reduce((n, q) => n + q[k], 0) / of.length;
+  return out.map(({ kind, of }) => (of.length === 1 ? of[0] : { kind, many: of, on: 0, name: SHORT[kind](), sub: kind === 'tp' ? txt('{n} free', { n: of.filter((q) => q.free).length }) : '', x: mid(of, 'x'), y: mid(of, 'y'), sx: mid(of, 'sx'), sy: mid(of, 'sy') }));
+}
+// which words have room: the more pressing flag speaks first, and says all of it, else its time (a rally: its counts), else nothing
+const FIRST = ['rally', 'prime', 'defend', 'event', 'tp', 'own'], hits = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+export function roomFor(flags, keep = () => false) {
+  const cloth = flags.map((f) => flagBox(f.sx, f.sy, f)), taken = [], wide = (s, px) => (s ? String(s).length * px : 0);
+  const free = (box, me) => !taken.some((q) => hits(q, box)) && !cloth.some((q, i) => i !== me && hits(q, box));
+  const order = flags.map((f, i) => i).sort((a, b) => keep(flags[b]) - keep(flags[a]) || FIRST.indexOf(flags[a].kind) - FIRST.indexOf(flags[b].kind) || a - b), out = [...flags];
+  for (const i of order) {
+    const f = flags[i], mid = f.sx + 5 + COLS * STEP / 2, top = cloth[i].top, box = (q) => { const w = Math.max(q.counts ? 96 : 0, wide(q.line, 6.2), q.time ? wide(q.time.join(''), 10) : 0, wide(q.name, 7.2)) / 2, h = (q.counts ? 18 : 0) + (q.line ? 15 : 0) + (q.time ? 16 : 0) + (q.name ? 16 : 0); return { left: mid - w, right: mid + w, top: top - h, bottom: top }; };
+    const less = { ...f, name: '', line: '', time: f.counts ? null : f.time }, say = keep(f) ? f : [f, less].find((q) => free(box(q), i)) ?? { ...less, time: null, counts: null };
+    if (say.name || say.time || say.counts || say.line) taken.push(box(say));
+    const w = wide(f.sub, 6.5) / 2, foot = { left: f.sx - w, right: f.sx + w, top: f.sy + 22, bottom: f.sy + 38 }, under = f.sub && (keep(f) || free(foot, i)); if (under) taken.push(foot);
+    out[i] = { ...say, sub: under ? f.sub : '' };
+  }
+  return out;
+}
+
 export function drawFlag(x, sx, sy, f, t) {
   const c = FLAG_COLOUR[f.kind], a = f.ghost ? 0.75 : 1, foot = footOf(sy, f);
   if (f.on) ring(x, sx, sy, f.on, c, 28, 2.2, t * (f.kind === 'prime' ? -0.4 : 0.25), a);
@@ -60,6 +91,9 @@ export function drawFlag(x, sx, sy, f, t) {
   const cx = sx + 5 + (f.kind === 'rally' ? 3 : 4.6) * STEP, cy = foot - POLE + 3 + 3 * STEP + Math.sin(t * 4 - 3) * 1.2;
   if (f.n != null) label(x, String(f.n), cx, cy + 1, `400 19px ${BG}`, '#fff');
   else { x.fillStyle = 'rgba(5,7,15,.72)'; x.beginPath(); x.arc(cx, cy, 10.5, 0, 7); x.fill(); drawIcon(x, f.icon ?? ICON[f.kind], cx, cy, 17, t); }
+  if (f.many) {   // how many they are, a disc at the cloth's corner
+    const px = sx + 5 + COLS * STEP, py = foot - POLE + 2; x.fillStyle = C['night-900']; x.beginPath(); x.arc(px, py, 11, 0, 7); x.fill(); x.lineWidth = 1.6; x.strokeStyle = c; x.stroke(); label(x, String(f.many.length), px, py + 1, `400 13px ${BG}`, '#fff');
+  }
   const mid = sx + COLS * STEP / 2; let y = foot - POLE - 10;
   if (f.counts) {   // a rally: how many players, how many fleets in their place of all that come
     x.font = `400 13px ${BG}`; const ws = f.counts.map(([, s]) => 20 + x.measureText(s).width), all = ws.reduce((p, q) => p + q, 0) + 10 * (ws.length - 1); let px = mid - all / 2;
@@ -96,11 +130,20 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
   function look(m) {
     const name = NAME[m.kind](), f = { id: m.id, kind: m.kind, x: m.x, y: m.y, on: m.on ? radius(m.on) : 0 };
     if (m.kind === 'event') return { ...f, icon: MARK_EVENTS[m.what].icon, name: MARK_EVENTS[m.what].name(), ...eventLines(m, now()) };
-    if (m.kind === 'tp') return { ...f, n: m.n, sub: m.who == null ? txt('free') : m.who === ui.ME ? txt('You') : ui.g.P(m.who).name, time: race(left(m)) };
+    if (m.kind === 'tp') return { ...f, n: m.n, free: m.who == null, sub: m.who == null ? txt('free') : m.who === ui.ME ? txt('You') : ui.g.P(m.who).name, time: race(left(m)) };
     if (m.kind === 'rally') { const n = ui.g.rallyCount(m); return { ...f, name, time: race(left(m)), counts: [['people', String(n.players)], ['ships', n.there < n.fleets ? `${n.there} / ${n.fleets}` : String(n.fleets)]] }; }   // Phex: "number of players + fleets"
     return { ...f, name, time: race(left(m)) };
   }
   const list = () => [...own().map((p) => ({ kind: 'own', x: p.x, y: p.y, name: p.name || '', own: p })), ...ui.g.marksFor(team(), now()).map(look)];
+  const isPicked = (f) => !!picked && (f.own ? f.own === picked.own : f.id != null && f.id === picked.id);   // the one in hand stays itself
+  const shown = () => roomFor(bundle(list().map((f) => { const s = ui.view.toScreen(f.x, f.y); return { ...f, sx: s.x, sy: s.y }; }), isPicked), isPicked);
+  const NEAREST = 1.2;   // as near as a tap on several goes
+  // a tap on several: near enough to see each. They stand on one spot: one after the other
+  function spread(f) {
+    const xs = f.many.map((q) => q.x), ys = f.many.map((q) => q.y), v = ui.view, wide = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1), z = Math.min(NEAREST, 0.5 * Math.min(v.size.W, v.size.H) / wide);
+    if (z < v.cam.z * 1.15) { pick(f.many[0]); return; }
+    close(); v.cam.x = (Math.min(...xs) + Math.max(...xs)) / 2; v.cam.y = (Math.min(...ys) + Math.max(...ys)) / 2; v.cam.z = z; ui.clampCam();
+  }
 
   // ---------- planting ----------
   // what the see-through flag stands on: the nearest enemy, monster or pirate for a target, a mothership or structure of the team for Defend
@@ -174,7 +217,8 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     ringOf.show('flag', items); first = items.find((it) => it.main && !it.off) ?? null;
   }
   function tap(sx, sy) {
-    const hit = list().reverse().find((f) => { const s = ui.view.toScreen(f.x, f.y), b = flagBox(s.x, s.y, f); return sx > b.left && sx < b.right && sy > b.top && sy < b.bottom || !f.on && Math.hypot(sx - s.x, sy - s.y) < FOOT; });
+    const all = shown().reverse(), on = (f) => { const b = flagBox(f.sx, f.sy, f); return sx > b.left && sx < b.right && sy > b.top && sy < b.bottom || !f.on && Math.hypot(sx - f.sx, sy - f.sy) < FOOT; }, hit = all.find((f) => isPicked(f) && on(f)) ?? all.find(on);
+    if (hit?.many) { spread(hit); return true; }
     // the second tap does what the flag is for (Phex: "if i tap a flag its default action should be clear matching the flag")
     if (hit && picked && (hit.own ? hit.own === picked.own : hit.id === picked.id)) { if (first) first.run(); return true; }
     if (hit) { pick(hit); return true; }
@@ -242,7 +286,13 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     for (const m of ui.g.marksFor(team(), now())) {
       const p = ui.g.P(m.by), who = m.by === ui.ME ? 'mine' : p?.leader ? 'lead' : 'team';
       const word = m.kind === 'event' ? `${MARK_EVENTS[m.what].name()} ${startsAt(m.at, now())}` : m.kind === 'tp' ? txt('Teleport place {n}', { n: m.n }) : m.kind === 'rally' ? rallyWord(m) : NAME[m.kind]();
-      by[who].push({ id: `k${m.id}`, icon: `fl-${m.kind}`, text: who === 'mine' || !p ? word : `${p.name}: ${word}`, left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } });
+      by[who].push({ id: `k${m.id}`, tp: m.kind === 'tp' ? m : null, icon: `fl-${m.kind}`, text: who === 'mine' || !p ? word : `${p.name}: ${word}`, left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } });
+    }
+    for (const k of ['lead', 'team']) {   // the team's teleport places are one line, however many they are
+      const tp = by[k].filter((r) => r.tp); if (tp.length < 2) continue;
+      const free = tp.filter((r) => r.tp.who == null).length, xs = tp.map((r) => r.tp.x), ys = tp.map((r) => r.tp.y), lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)];
+      by[k][by[k].indexOf(tp[0])] = { id: `tp${k}`, icon: 'fl-tp', n: tp.length, text: txn(tp.length, '{n} teleport place, {free} free', '{n} teleport places, {free} free', { free }), left: Math.min(...tp.map((r) => r.left)), key: txt('Go'), act: { go: { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, wide: Math.max(hi[0] - lo[0], hi[1] - lo[1]) } } };
+      by[k] = by[k].filter((r) => !tp.includes(r));
     }
     const only = own(), n = here() === null ? only.length : kept.list.length;
     return [
@@ -253,12 +303,12 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     ];
   }
   return {
-    open, close, tap, list, frame, sheet,
+    open, close, tap, list, shown, frame, sheet,
     get isOpen() { return !!(at || picked); }, get kind() { return kind; }, get spot() { return at; }, get ring() { return ringOf; },
     draw(ctx, t) {
       said();
       const W = innerWidth, H = innerHeight;
-      for (const f of list()) { const s = ui.view.toScreen(f.x, f.y); if (s.x > -90 && s.y > -40 && s.x < W + 60 && s.y < H + 130) drawFlag(ctx, s.x, s.y, f, t); }
+      for (const f of shown()) if (f.sx > -90 && f.sy > -40 && f.sx < W + 60 && f.sy < H + 130) drawFlag(ctx, f.sx, f.sy, f, t);
       if (at && kind) {
         const g = ghost(), s = ui.view.toScreen(g.x, g.y), e = kind === 'event' ? { icon: MARK_EVENTS[what].icon, name: MARK_EVENTS[what].name() } : {};
         let n; if (kind === 'tp') { n = 1; while (ui.g.marks.some((m) => m.team === team() && m.kind === 'tp' && m.n === n)) n++; }

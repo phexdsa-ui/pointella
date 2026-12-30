@@ -48,6 +48,15 @@ try {
     check('a double tap on the flag itself: all of them join', open && me.fleets.every((q) => q.rally === m0.id) && $('flring').hidden, `${open} ${me.fleets.filter((q) => q.rally === m0.id).length}`);
     g.unplant(0, m0.id); for (const q of me.fleets) { Object.assign(q, { x: me.x, y: me.y }); } g.send(0, me.fleets.map((q) => q.id), { kind: 'home' }); for (let i = 0; i < 200; i++) g.step(0.05); L.view.selected.clear(); }
 
+  section('many fleets, from afar');
+  { const team = g.players.filter((q) => q.team === me.team), r = g.plant(0, 'rally', 0, 100), m0 = g.marks[0], was = L.bots?.step; let made = 0;
+    for (const q of team) g.join(q.id, m0.id); for (let i = 0; i < 900; i++) g.step(0.05); const n = m0.in.reduce((k, i) => k + g.P(i.pid).fleets.filter((q) => q.rally === m0.id).length, 0);
+    await look(0, 300, 0.35); check('near: each fleet has its ring', !L.rally.rings.large && L.rally.rings.one === n, `${L.rally.rings.one} of ${n}`);
+    await look(0, 300, 0.12); const R = L.rally.rings; if (n > 10) check('far: only yours, and one large ring round all', R.one === 5 && R.large?.r > 30, `${R.one}, ${R.large?.r}`); else check('ten fleets or fewer keep their rings', R.one === n && !R.large, `${R.one} of ${n}`);
+    for (let i = 0; i < 12; i++) { const c = { ...me.fleets[0], id: `x${i}`, owner: mate?.id ?? 0, x: 100 * i, y: 300, state: 'hold', rally: m0.id }; g.P(mate?.id ?? 0).fleets.push(c); made++; } await wait(80);
+    { const Q = L.rally.rings, mine = me.fleets.filter((q) => q.rally === m0.id && q.owner === 0).length; check('with twelve more: only yours keep theirs, one large ring round all', Q.one === mine && Q.large?.r > 30, `${Q.one}/${mine}, ${Q.large?.r}`); }
+    g.P(mate?.id ?? 0).fleets.splice(-made); for (const q of team) g.quitRally(q.id); g.unplant(0, m0.id); for (const q of me.fleets) Object.assign(q, { x: me.x, y: me.y }); g.send(0, me.fleets.map((q) => q.id), { kind: 'home' }); for (let i = 0; i < 200; i++) g.step(0.05); L.view.selected.clear(); }
+
   section('join');
   await look(0, 300, 0.3); await tap($('sk-flag')); await wait(80); await tap(disc('flring', 'rally')); await wait(80);
   { const s = at({ x: 0, y: 250 }); await touch(s.x, s.y); } await tap(disc('flring', 'go')); await wait(80);
