@@ -6,7 +6,7 @@
 <!--
   Ivan fights in his skirt and cape (docs/brawl.md, "Ivan's skirt and cape"; Phex, asked about his phone: "smooth"): the cloth on a bigger body and
   another floor, the skirt that hangs again after a jump kick, gear that brings back his other look, and the staged fight.
-  The fight's clock is moved by the test, so a slow machine sees the same fight.
+  The fight's clock is moved by the test, so a slow machine sees the same fight. In three parts on GitHub (parts.js): a fight, gear, the staged fight.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -18,6 +18,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import { createChecks, tap, until, frameErrors, keepStorage } from './test-touch.js';
+import { mine } from './parts.js';
 import { RIGGED, firstLook } from '../src/chars/cast/rigged.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage();
 const s = () => frame.contentWindow?.__brawl, d = () => frame.contentDocument, load = async (url, ready) => { frame.src = url; await new Promise((r) => setTimeout(r, 300)); return until(ready, 120000); };
@@ -26,6 +27,7 @@ try {
   check('Ivan in his skirt and cape, dressed in gear or colours in his other look; everyone else as they were', firstLook('warrior') === 'coat' && firstLook('warrior', false) === null && Object.keys(RIGGED).every((id) => id === 'warrior' || !firstLook(id)));
   localStorage.removeItem('pointella-outfits'); localStorage.setItem('brawl.how', '1');
 
+  if (mine(1)) {
   section('a fight');
   check('it loads with Ivan as the rival', await load('../games/brawl.html?a=punk-man&b=warrior&rival=hard&seed=5&voice=0&px=1', () => s()?.error || (s()?.bodies.length === 2 && !s().loading)) && !s().error, s()?.error);
   const S = s(), B = S.bodies[1], w = B.c.worn; S.hold = true; S.waits = false;
@@ -41,7 +43,9 @@ try {
   }
   check('after blows in the air his skirt hangs again within half a second', kicks > 0 && looks > 40 && stuck === 0 && !broken, `${stuck} of ${looks} looks, ${kicks} in the air`);
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
 
+  if (mine(2)) {
   section('gear');
   await load('../games/brawl.html?a=warrior&b=punk-man&rival=train&voice=0&px=1', () => s()?.error || (s()?.bodies.length === 2 && !s().loading)); const el = (id) => d().getElementById(id), me = () => s().bodies[0];
   s().hold = true; { const w = me().c.worn, at = () => w.swing.at.filter((x) => x.p.name === 'cape').map((x) => x.now.clone()); s().run(2.5); const a = at(); s().run(1 / 60); const most = Math.max(...at().map((v, i) => v.distanceTo(a[i]))); check('standing in guard the cape is calm', most < 0.1, most.toFixed(3));
@@ -51,12 +55,15 @@ try {
   await tap(el('gear').querySelector('[data-gear="jet"]')); check('taken off again: skirt and cape', await until(() => me().c.worn && s().dressing.what?.body === me(), 90000));
   await tap(el('done')); s().run(0.1); check('Done: he goes on with the fight in it, to be seen', me().c.place.visible && me().c.worn && s().bodies.length === 2);
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
 
+  if (mine(3)) {
   section('the staged fight');
   const F = () => frame.contentWindow?.__fight; check('Ivan comes in skirt and cape', await load('../games/fight.html?a=warrior&b=punk-man&voice=0&music=0&px=1', () => F()?.fight || F()?.error) && F().fighters[0].worn?.meshes.length === 3 && !F().fighters[1].worn, F()?.error);
   { const t0 = F().t, x = F().fighters[0].worn.swing.at.at(-1).now.clone(); check('it plays, and they move', await until(() => F().t > t0 + 0.5, 30000) && x.distanceTo(F().fighters[0].worn.swing.at.at(-1).now) > 0); }
   F().seek(F().fight.last - 0.2); check('to the end, the cloth with him', await until(() => F().t > F().fight.last, 60000) && F().fighters[0].worn.swing.at.every((p) => p.now.distanceTo(p.aim1) < 9), Math.max(...F().fighters[0].worn.swing.at.map((p) => p.now.distanceTo(p.aim1))).toFixed(1));
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
 } catch (e) { check('the checks ran to the end', false, e.stack); }
 back(); t.done();
 </script>
