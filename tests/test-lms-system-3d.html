@@ -19,7 +19,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, wait, until, tap, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+import { createChecks, wait, until, tap, fire, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
 
 const { check, section, done } = createChecks(document.getElementById('out')), putBack = keepStorage();
 let at, frame, win, doc, L, g, me, $, told;
@@ -80,7 +80,7 @@ try {
   s3().whole(); await still(); const c = () => ({ x: s3().stage.width / 2, y: s3().stage.height / 2 });
   await drag(canvas(), c(), { x: c().x + 90, y: c().y + 30 }, { win }); await frames(4); check('one finger moves it', Math.hypot(s3().view.seen.x, s3().view.seen.z) > 0.2 && !s3().state.following);
   s3().whole(); await still(); await frames(2);
-  const it = () => s3().find(`f${mine.id}`), id = s3().pick(it().sx, it().sy); await tap(canvas(), { win, at: { x: it().sx, y: it().sy } });
+  const it = () => s3().find(`f${mine.id}`), id = s3().pick(it().sx, it().sy); { const { sx, sy } = it(); for (const e of ['pointerdown', 'pointerup']) fire(win, canvas(), e, sx, sy); }   // in one go: with a slow frame between them it is no short tap any more
   await until(() => s3().state.following, 2000); check('a tap follows what is there', !!id && s3().state.following === id, `${id} ${s3().state.following}`);
   s3().follow(`f${mine.id}`); await still(); check('it comes close to the fleet, which is in the middle', s3().view.zoom < 0.4 && Math.hypot(it().sx - c().x, it().sy - c().y) < 40, `${s3().view.zoom}`);
   check('near, all its ships are there', s3().state.ships > mine.ships, `${s3().state.ships}`);
