@@ -1690,6 +1690,8 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Pick another name": "Wähl einen anderen Namen",
 "Give your Wing a tag": "Gib deinem Geschwader ein Kürzel",
 "A tag has {tagMin} to {tagMax} letters": "Ein Kürzel hat {tagMin} bis {tagMax} Buchstaben",
+"That name is taken": "Diesen Namen gibt es schon",
+"That tag is taken": "Dieses Kürzel gibt es schon",
 "A tag is capital letters and digits": "Ein Kürzel besteht aus Großbuchstaben und Ziffern",
 "Pick another tag": "Wähl ein anderes Kürzel",
 "raids twice as often, one pirate more each": "Überfälle doppelt so oft, je ein Pirat mehr",

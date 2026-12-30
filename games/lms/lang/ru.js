@@ -1690,6 +1690,8 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Pick another name": "Выбери другое название",
 "Give your Wing a tag": "Дай крылу тег",
 "A tag has {tagMin} to {tagMax} letters": "В теге от {tagMin} до {tagMax} букв",
+"That name is taken": "Это название уже занято",
+"That tag is taken": "Этот тег уже занят",
 "A tag is capital letters and digits": "Тег из заглавных букв и цифр",
 "Pick another tag": "Выбери другой тег",
 "raids twice as often, one pirate more each": "набеги вдвое чаще, в каждом на одного пирата больше",

@@ -52,7 +52,7 @@ export function createEvents({ disk = null, people, social, mail, wings = () => 
       if (place === null) return no('No such place: write it like C25 512:488');
       if ([...made.values()].filter((e) => e.wing === wing && !over(e)).length >= EVENTS.open) return no(`At most ${EVENTS.open} events at a time`);
       const me = people.touch(token), id = crypto.randomUUID().slice(0, 13);
-      const e = { id, kind: 'wing', wing, tag: wings().tagOf(token), by: me.id, title, text: cleanMail(m.text).slice(0, EVENTS.text), at: Math.round(at), end: Math.round(at) + EVENTS.long, place, invited: [] };
+      const e = { id, kind: 'wing', wing, tag: wings().longTagOf(token), by: me.id, title, text: cleanMail(m.text).slice(0, EVENTS.text), at: Math.round(at), end: Math.round(at) + EVENTS.long, place, invited: [] };
       keep(e); keepAnswers(id, { [me.id]: 'yes' });
       return { ok: true, said: 'Your Wing sees it now', touched: crowd(e) };
     },

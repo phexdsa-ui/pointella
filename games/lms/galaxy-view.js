@@ -20,6 +20,7 @@ import { findRoom } from './galaxy-room.js';
 import { hudParts } from './hud.js';
 import { BRAND } from '../../ui/brand.js';
 import { ZONES, STARS, SPECIALS, ARMS, ISLAND, FRONT, CORE, WILD, FRONT_STRETCH, islandAt, islandAngle, frontAt, frontAngle, wildAt, shapeAt } from './galaxy.js';
+import { longTag } from './wings.js';
 import { TEAMS } from './rules.js';
 import { dangerOf, playOf } from './zones.js';
 import { RES_COLOUR } from './eco-view.js';
@@ -314,7 +315,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
     if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, txt('Your home')));
     if (s.aerie === team) put(stats, cell('merc', '', C.dot, txt('Your Aerie: rent mercs at its Merc dock')));
-    if (s.hall != null) { const h = halls.get(s.id); put(stats, cell('hall', `#${s.hall}`, s.hall <= 3 ? C['mood-amber'] : TEAMS[s.arm].color, h ? txt('Place {hall}: [{tag}] {name}', { hall: s.hall, tag: h.tag, name: h.name }) : txt('Place {hall}: empty. The {n} Wings with the most points have their halls on these places', { hall: s.hall, n: 15 }))); }
+    if (s.hall != null) { const h = halls.get(s.id); put(stats, cell('hall', `#${s.hall}`, s.hall <= 3 ? C['mood-amber'] : TEAMS[s.arm].color, h ? txt('Place {hall}: [{tag}] {name}', { hall: s.hall, tag: longTag(s.arm, h.tag), name: h.name }) : txt('Place {hall}: empty. The {n} Wings with the most points have their halls on these places', { hall: s.hall, n: 15 }))); }
     if (s.own != null) put(stats, cell('hall', '', TEAMS[s.arm].color, txt('Your Wing\'s hall stands here when it has no place in the top 15')));
     if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, txt('{name}\'s island: no jumping in, meet them in a battle zone', { name: TEAMS[s.arm].name }), 'nope'));
     // step 4b (war.js): where people fight, who holds a prize
@@ -415,7 +416,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? txt('{name} gate · open for your team', { name: WALLS[w].name }) : txt('{name} gate · {more}', { name: WALLS[w].name, more: w === 'veil' ? txt('build a veil anchor here') : w === 'warden' ? txt('beat its Warden') : txt('repair its ancient gate') }); };
   // the core's ruins (ancients.js), step 4a
   const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? txt('Ruins: {list} · repair them with crystal and antimatter', { list: r.map((k) => lower(STRUCT[k].name)).join(', ') }) : ''; };
-  const nameOf = (s) => (!isKnown(s.id) ? txt('Unknown system') : s.own != null ? txt('Your hall') : s.hall != null ? (halls.has(s.id) ? `[${halls.get(s.id).tag}]` : txt('Hall place {hall}', { hall: s.hall })) : s.name);
+  const nameOf = (s) => (!isKnown(s.id) ? txt('Unknown system') : s.own != null ? txt('Your hall') : s.hall != null ? (halls.has(s.id) ? `[${longTag(s.arm, halls.get(s.id).tag)}]` : txt('Hall place {hall}', { hall: s.hall })) : s.name);
   // the counters as drawn (their box is taller than the rings that show)
   const counters = () => { let r = null; for (const e of document.querySelectorAll('#gauges [data-res]:not([hidden])')) { const q = e.getBoundingClientRect(); if (!q.width) continue;
     r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), bottom: Math.max(r.bottom, q.bottom) } : { left: q.left, right: q.right, bottom: q.bottom }; } return r; };

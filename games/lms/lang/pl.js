@@ -1690,6 +1690,8 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "Pick another name": "Wybierz inną nazwę",
 "Give your Wing a tag": "Nadaj skrzydłu skrót",
 "A tag has {tagMin} to {tagMax} letters": "Skrót ma od {tagMin} do {tagMax} liter",
+"That name is taken": "Ta nazwa jest już zajęta",
+"That tag is taken": "Ten skrót jest już zajęty",
 "A tag is capital letters and digits": "Skrót to wielkie litery i cyfry",
 "Pick another tag": "Wybierz inny skrót",
 "raids twice as often, one pirate more each": "napady dwa razy częściej, w każdym jeden pirat więcej",

@@ -9,7 +9,9 @@
 //
 // Tabs: your Wing (members, who waits, leave), your team's Wings (apply, report) and ✎ (found one, or for its
 // founder and stewards: name, tag and crest). Names come from people: they only ever go in as text.
-import { WING, CREST_COLOURS, CREST_SHAPES, crestFrom, crestBit, crestOk, wingName, wingTag, levelAt } from './wings.js';
+import { WING, CREST_COLOURS, CREST_SHAPES, crestFrom, crestBit, crestOk, wingName, wingTag, levelAt, longTag } from './wings.js';
+import { LETTER } from './places.js';
+import { TEAMS } from './rules.js';
 import { drawCrest, crestCanvas, crestColour } from './crest.js';
 import { dotIcons } from '../../ui/icons.js';
 import { nameOf, portraitOf } from './commander.js';
@@ -52,6 +54,8 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
   const face = (x) => { const b = doc.createElement('button'), im = doc.createElement('img'); b.type = 'button'; b.className = 'wg-cmd'; b.title = txt('{name}\'s commander: {name2}', { name: x.name, name2: nameOf(x.cmd.who) }); b.setAttribute('aria-label', b.title);
     b.style.setProperty('--c', SCHEMES[x.cmd.scheme]?.dot ?? 'var(--rim)'); im.alt = ''; im.src = portraitOf(x.cmd.who); b.append(im); b.addEventListener('click', () => onCommander(x)); return b; };
   const person = (x) => { const b = doc.createElement('button'); b.type = 'button'; b.className = 'nm who'; b.title = txt('{name}: friend, block, report', { name: x.name }); b.textContent = x.name; b.addEventListener('click', () => onWho(x)); return b; };
+  // the tag in a list, the faction's letter in its colour
+  const tagText = (w) => { const s = text('tg', `[${longTag(w.team, w.tag)}]`), l = LETTER[w.team]; if (l) { const b = text('fl', l); b.style.color = TEAMS[w.team].color; s.replaceChildren('[', b, `·${w.tag}]`); } return s; };
   // a key that does its thing on the second tap (leave, kick, report)
   const twice = (id, fn, why) => () => { if (armed === id) { armed = null; fn(); } else { armed = id; say(why); fill(); } };
 
@@ -125,7 +129,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     const m = state.mine;
     // the top: your Wing's crest, tag and name, level; with none: the Wing icon
     const top = $('.wg-crest'); top.replaceChildren(icon('wing')); dotIcons(top);   // the Wing disc's own icon (Phex: "same icon + text title")
-    $('.wg-name').textContent = m ? txt('Wing · [{tag}] {name}', { tag: m.tag, name: m.name }) : txt('Wings');   // a title on every page (Phex: "if i see a title per opened menu")
+    $('.wg-name').textContent = m ? txt('Wing · [{tag}] {name}', { tag: longTag(m.team, m.tag), name: m.name }) : txt('Wings');   // a title on every page (Phex: "if i see a title per opened menu")
     $('.wg-lv').innerHTML = m ? `<span class="k">LV</span>${m.level}` : '';
     el.querySelector('[data-tab="mine"]').hidden = !m;
     el.querySelector('[data-tab="mine"] b').textContent = m ? `${m.n}` : '';
@@ -160,12 +164,12 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     $('.wg-none').hidden = state.list.length > 0;
     $('.wg-list').replaceChildren(...state.list.map((w) => {
       const r = row(`wing${m?.id === w.id ? ' me' : ''}`);
-      r.append(crestCanvas(w.crest, 30), text('tg', `[${w.tag}]`), text('nm', w.name), icon('people'), text('n', `${w.n}`), text('k', 'LV'), text('n', `${w.level}`));
+      r.append(crestCanvas(w.crest, 30), tagText(w), text('nm', w.name), icon('people'), text('n', `${w.n}`), text('k', 'LV'), text('n', `${w.level}`));
       if (!m) {
         const waits = state.applied.includes(w.id);
-        r.append(waits ? key('wait', txt('Waiting: tap to take it back'), () => send({ do: 'unapply', id: w.id })) : key('send', txt('Ask to join [{tag}]', { tag: w.tag }), () => send({ do: 'apply', id: w.id }), 'main'));
+        r.append(waits ? key('wait', txt('Waiting: tap to take it back'), () => send({ do: 'unapply', id: w.id })) : key('send', txt('Ask to join [{tag}]', { tag: longTag(w.team, w.tag) }), () => send({ do: 'apply', id: w.id }), 'main'));
       }
-      if (m?.id !== w.id) r.append(key('alert', txt('Report the name of [{tag}]. Tap twice', { tag: w.tag }), twice(`rep:${w.id}`, () => send({ do: 'report', id: w.id }), txt('Tap again to report [{tag}]\'s name', { tag: w.tag })), armed === `rep:${w.id}` ? 'danger on' : ''));
+      if (m?.id !== w.id) r.append(key('alert', txt('Report the name of [{tag}]. Tap twice', { tag: longTag(w.team, w.tag) }), twice(`rep:${w.id}`, () => send({ do: 'report', id: w.id }), txt('Tap again to report [{tag}]\'s name', { tag: longTag(w.team, w.tag) })), armed === `rep:${w.id}` ? 'danger on' : ''));
       return r;
     }));
     dotIcons(el);

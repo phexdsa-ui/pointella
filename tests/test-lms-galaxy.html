@@ -158,7 +158,7 @@ try {
       check('a hall place\'s board: its place number, empty', /#1/.test(st('hall')?.textContent ?? '') && /empty/.test(st('hall').title));
       check('…from your Aerie: the teleporter, 0 to pay', st('teleport')?.textContent === '0' && !st('send'));
       gv.setHalls([[p1, 'SKYT', 'Sky Talons']]); gv.pick(-1); gv.pick(p1); await wait(80);
-      check('…a Wing\'s hall there: its tag and name', /\[SKYT\] Sky Talons/.test(st('hall').title));
+      check('…a Wing\'s hall there: its tag and name', /\[[MRAL]·SKYT\] Sky Talons/.test(st('hall').title));
       gv.setHere(gal.homes[team]); gv.pick(-1); gv.pick(p1); await wait(80);
       check('…from home: lanes to go, no teleporter', !st('teleport') && !!st('send'));
       gv.setHalls([]); gv.setHere(here0); gv.pick(home); await wait(80); }

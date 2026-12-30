@@ -107,7 +107,7 @@ try {
   await tap(qa('#wings .wg-shapes .pt-key')[1]); await wait(50);
   check('a frame picked: shield', qa('#wings .wg-shapes .pt-key')[1].classList.contains('main'));
   await tap(q('#wings .wg-save'));
-  check('Found: the server has the Wing, the page shows yours', await until(() => L.wingView.state.mine?.tag === 'SKYT', 3000) && L.wingView.tab === 'mine' && /\[SKYT\] Sky Talons/.test(q('#wings .wg-name').textContent));
+  check('Found: the server has the Wing, the page shows yours', await until(() => L.wingView.state.mine?.tag === 'SKYT', 3000) && L.wingView.tab === 'mine' && /\[[MRAL]·SKYT\] Sky Talons/.test(q('#wings .wg-name').textContent));
   const wid = gx.wings.of(token);
   check('…with the crest as tapped: rose, shield', draft().mine.crest.a === 'rose' && draft().mine.crest.shape === 'shield');
   check('you are its founder, 1 member', draft().mine.role === 'founder' && draft().mine.n === 1 && qa('#wings .wg-members .wg-row').length === 1);
@@ -123,7 +123,7 @@ try {
 
   section('the Wing chat, both ways');
   bob.say({ t: 'say', text: 'hi wing', to: 'wing' });
-  check('Bob\'s line in your Wing tab, with his tag', await until(() => /\[SKYT\] Bob: hi wing/.test(q('#chat .lines.wing').textContent), 2000), q('#chat .lines.wing').textContent);
+  check('Bob\'s line in your Wing tab, with his tag', await until(() => /\[[MRAL]·SKYT\] Bob: hi wing/.test(q('#chat .lines.wing').textContent), 2000), q('#chat .lines.wing').textContent);
   check('…not in the team tab', !/hi wing/.test(q('#chat .lines.team').textContent));
   await tap($('chatBar')); await wait(100);
   await tap(q('#chat [data-chat="wing"]')); await wait(50);
@@ -133,7 +133,7 @@ try {
   check('your line reaches Bob', await until(() => bob.got.some((m) => m.t === 'chat' && m.to === 'wing' && m.text === 'welcome Bob' && m.tag === 'SKYT'), 2000));
   check('…and shows as yours', await until(() => /You: welcome Bob/.test(q('#chat .lines.wing').textContent), 2000));
   bob.say({ t: 'say', text: 'team line', to: 'team' });
-  check('Bob\'s team line carries his tag', await until(() => /\[SKYT\] Bob: team line/.test(q('#chat .lines.team').textContent), 2000));
+  check('Bob\'s team line carries his tag', await until(() => /\[[MRAL]·SKYT\] Bob: team line/.test(q('#chat .lines.team').textContent), 2000));
   L.chat.toggle(false); await wait(50);
 
   section('steward, out');
@@ -147,7 +147,8 @@ try {
 
   section('your team\'s Wings');
   await tap(q('#wings [data-tab="team"]')); await wait(100);
-  check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row').length === 1 && /\[SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
+  check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row').length === 1 && /\[[MRAL]·SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
+  const fl = q('#wings .wg-list .fl'); check('…the faction\'s letter in front of the tag, in its colour', fl?.textContent === 'MRAL'[team] && fl.style.color !== '' && w.getComputedStyle(fl).color !== w.getComputedStyle(fl.parentNode).color, fl?.textContent);
   check('no ask key on your own', !q('#wings .wg-list [data-ic="send"]'));
 
   section('the hall in the galaxy (step 3)');
@@ -219,7 +220,7 @@ try {
   check('in your Aerie: the Aerie disc shows', await until(() => L.net.sys === aerie && L.running && vis($('cam-aerie')), 10000), `sys ${L.net.sys}`);
   await tap($('cam-aerie')); await wait(150);
   check('the Aerie board is full screen, its title the Aerie disc\'s icon and "The Aerie"', full('#aerieBoard', '#aerieBoard .wg-in') && q('#aerieBoard .wg-top [data-icon]')?.dataset.icon === $('cam-aerie').dataset.icon && q('#aerieBoard .wg-name').textContent === 'The Aerie');
-  check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
+  check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[[MRAL]·SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
   check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
   { // Brawl, over the board (brawl-door.js)
     const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-fight').closest('.wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
@@ -249,7 +250,7 @@ try {
   section('leave');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
   await tap(q('#wings .wg-hall')); await wait(100);
-  check('the hall key opens the hall editor (step 2) for your Wing, no preview tiers', L.hallView.isOpen && !L.wingView.isOpen && q('#hall .hl-tiers').hidden && /\[SKYT\]/.test(q('#hall .hl-name').textContent));
+  check('the hall key opens the hall editor (step 2) for your Wing, no preview tiers', L.hallView.isOpen && !L.wingView.isOpen && q('#hall .hl-tiers').hidden && /\[[MRAL]·SKYT\]/.test(q('#hall .hl-name').textContent));
   await tap(q('#hall .hl-close')); await wait(50); L.wingToggle(true); await wait(100);
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
   await tap(q('#wings .wg-hangar')); await wait(100);
