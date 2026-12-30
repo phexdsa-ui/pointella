@@ -631,6 +631,13 @@ along (Vesper's second head, 0.5).
 **The eyes** (Phex: "it looks like he didnt get the eye treatment"): every generator smears the eyes, a new character always gets them painted again.
 `tools/model-kit/eyes.mjs` does it, once the `eyes` marks in `face.js` are measured: each eye gets a finer spot of its own in a free corner of the texture (Ivan: about 100 dots
 wide, 45 before), and on it a white, an iris, a pupil and a lash line that fit the lids. `node eyes.mjs in.glb out.glb face.js <nose x,y> [r,g,b of the iris]`, before the clothes are put on.
+Lashes that are modelled (Nova's stand 0.03 over the lid) get dark with `x 0.03` after the iris, and the old eye's white beside the lids becomes skin.
+
+**Shape and paint can disagree.** Tripo paints a face a little off its own shape: on Nova the line between the lips lay 0.027 too high, a second mouth once she
+talks. So lids and lips are measured on the bare grey shape, not on the colours, and `tools/model-kit/lip-paint.mjs` moves the painted lips onto the modelled ones.
+
+**Silver.** Tripo's delighting turns silver white. `tripo-gold.mjs in.glb out.glb <neck height> silver` makes bright grey below the neck metal (sequins, boots) and leaves
+black cloth matt. The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
 Then look at it with `tests/face-shots.mjs`: shut without white, half shut, aside, every mood. Marks moved afterwards: run it again on the file without eyes.
 
 **Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its

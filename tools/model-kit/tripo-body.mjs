@@ -2,7 +2,7 @@
 import {Matrix4} from 'three';import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
 import {weld,simplify,meshopt,reorder,quantize,prune,textureCompress} from '@gltf-transform/functions';import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
-const [,,T,G,O,ID,NOSE,FACES=340000]=process.argv,[NX,NY]=NOSE.split(',').map(Number),[LX,L0,L1,EX,E0,E1]=[.27,-.33,-.08,.36,.1,.32];fs.mkdirSync(O,{recursive:true});
+const [,,T,G,O,ID,NOSE,FACES=340000]=process.argv,[NX,NY]=NOSE.split(',').map(Number),[LX,L0,L1,EX,E0,E1]=[.27,-.47,.05,.36,.1,.34];fs.mkdirSync(O,{recursive:true});
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder}),prim=d=>d.getRoot().listMeshes()[0].listPrimitives()[0],tris=d=>prim(d).getIndices().getCount()/3;
 let K,Y;const size=p=>{const P=p.getAttribute('POSITION'),lo=P.getMinNormalized([])[1],hi=P.getMaxNormalized([])[1];K=1/(hi-lo);Y=-.5-lo*K};
 const move=(d,p)=>{const P=p.getAttribute('POSITION'),n=P.getCount(),a=new Float32Array(n*3),e=[];for(let i=0;i<n;i++){P.getElement(i,e);a[i*3]=e[0]*K;a[i*3+1]=e[1]*K+Y;a[i*3+2]=e[2]*K}p.setAttribute('POSITION',d.createAccessor().setType('VEC3').setArray(a).setBuffer(d.getRoot().listBuffers()[0]));return a};
