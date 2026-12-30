@@ -43,4 +43,4 @@ does. A dance tapped on the beat (a quarter of a beat to both sides) makes the c
 the landing, whales, fireworks where they open, and a crowd made of voices. The music was made with Sogni (`ace_step_1.5_xl_turbo`, 120 beats a minute, F major: "Joyful nu-disco funk party anthem. Funky rhythm
 guitar, bouncing disco octave bass, four on the floor kick, handclaps, cheeky brass section, sparkling strings and a catchy whistle-like synth hook"). A changed shot list needs its sound made again.
 
-Tests: `tests/test-new-year.html`. Pictures and video: `tools/film/film.mjs stills|video newyear`.
+Tests: `tests/test-new-year.html`, and its end played with touches: `tests/test-new-year-play.html`. Pictures and video: `tools/film/film.mjs stills|video newyear`.

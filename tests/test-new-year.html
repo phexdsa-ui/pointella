@@ -5,8 +5,7 @@
 <title>Pointella: New Year film test</title>
 <!--
   The New Year film (games/film.html?film=newyear, docs/new-year-film.md): its cuts lie on the music's bars, the sound is as long as the picture; who must be seen is seen; nobody lies on the
-  floor who should stand; the guests are drawn lightly; and its end, where the viewer takes over: a stick that walks, a dance on the beat that counts and one beside it that doesn't,
-  the music goes round for as long as one dances, Skip ends it. Needs three.js from jsdelivr.
+  floor who should stand; two clap hands at midnight; the guests are drawn lightly; how the viewer's dancer moves and counts. Its end played with touches: test-new-year-play.html. Needs three.js from jsdelivr.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -44,13 +43,9 @@ try {
   check('who rode the coaster stands on the floor again', ['punk-woman', 'raider'].every((w) => P.spot(w, 'Head')[1] - P.spot(w, 'L_Foot')[1] > 5)); go(by('solo', 1), 0.5); check('then he dances', on('warrior')); await wait(0); go(by('all', 0), 0.5); check('and everybody with him', ['warrior', 'femme-fatale', 'mechanic', 'grimm', 'doge'].every((w) => on(w)));
   { let n = 0; film.intro.party.crowd.mesh.traverse((o) => { if (o.isMesh && o.visible) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * o.geometry.instanceCount; }); check('the guests cost less than a million triangles', n > 50000 && n < 1e6, Math.round(n)); }
 
+  go(by('cheer', 0), 0.5); { const a = P.spot('femme-fatale', 'R_Hand'), b = P.spot('mechanic', 'R_Hand'), d = Math.hypot(...a.map((x, i) => x - b[i])); check('at midnight Vesper and Nova clap hands', d < 2.2, `${d.toFixed(1)} apart`); }
   section('your turn');
   const own = film.cut.shots.find((s) => s.play); film.paint(own.from + 3, 0.05); check('stick and dances are there', !el('hud').hidden && el('moves').children.length === MOVES.length && +el('hud').style.opacity > 0.9); check('nothing of it lies over another', (() => { const r = [...el('moves').querySelectorAll('button'), el('stick'), el('turn')].map((x) => { const b = x.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, Math.min(b.width, b.height) / 2]; }); return r.every((a, i) => r.every((b, j) => j <= i || Math.hypot(a[0] - b[0], a[1] - b[1]) > a[2] + b[2] - 1.5)); })());
-  frame.src = 'about:blank'; await until(() => W().location.href === 'about:blank', 3000); frame.src = '../games/film.html?px=0.2&film=newyear&mute=1'; await until(() => S() && el('play')?.onclick, 20000); safeCapture(W()); W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('not in a test')); check('nothing is loaded before a tap', !S().loading);
-  await tap(el('play'), { win: W() }); check('it plays', await until(() => S().playing || S().error, 280000) && !S().error, S().error); S().t = own.from + 2; await until(() => !el('hud').hidden && S().frames > 2, 20000); check('until it is touched the film\'s hand plays', !S().game && el('turn').textContent === 'Your turn');
-  { const st = el('stick'), r = st.getBoundingClientRect(), e = (type, x, y) => st.dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })); e('pointerdown', r.x + r.width / 2, r.y + r.height / 2); e('pointermove', r.x + r.width * 0.9, r.y + r.height / 2); check('a touch takes over', !!S().game && el('turn').textContent === 'You dance!'); const x = S().game.state.x; check('the stick walks him', await until(() => S().game.state.x > x + 2, 20000), `${x.toFixed(1)}, ${S().game.state.x.toFixed(1)}`); e('pointerup', r.x + r.width * 0.9, r.y + r.height / 2); }
-  el('moves').children[1].dispatchEvent(new (W().PointerEvent)('pointerdown', { bubbles: true, pointerId: 2 })); check('a tap on a dance dances it', await until(() => S().game.state.move === 1, 10000)); S().t = own.from + own.secs - 0.15; check('at the end of the music it goes round', await until(() => S().t < own.from + own.secs - 2 && S().t >= own.from, 20000) && S().playing && !S().ended, S().t);
-  await tap(el('wide'), { win: W() }); await tap(el('skip'), { win: W() }); check('Skip ends it', S().ended && !el('card').hidden);
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
 } catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
 back(); frame.src = 'about:blank'; t.done();

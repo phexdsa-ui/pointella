@@ -15,7 +15,7 @@ import { SPOTS } from './disco.js';
 
 export const KINDS = ['captain', 'mechanic', 'raider', 'delinda', 'punk-man', 'punk-woman', 'polar-bear', 'doge', 'echo', 'viktor', 'rivet'];
 // a dance: the move, and how many beats one round of it takes at the party's 120 a minute (near its own speed, so that its steps fall on the beat)
-export const DANCES = { hipHop: 8, salsa2: 8, soulSpin: 8, joy: 4, jacks: 4, twist: 16, maraschino: 8, salsa: 24, snake: 32, hipHop2: 28 }, SOLO = { flare: 4, moonwalk: 8, swingDance: 16 }; // SOLO: for the stars only
+export const DANCES = { hipHop: 8, salsa2: 8, soulSpin: 8, joy: 4, jacks: 4, twist: 16, maraschino: 8, salsa: 24, snake: 32, hipHop2: 28, disco: 16, wild: 10, hiphop: 8, waving: 16, jump: 16 }, SOLO = { flare: 4, moonwalk: 8, swingDance: 16 }; // SOLO: for the stars only
 export const CHEER = 'jacks';
 const ROUND = 32, PER = 6, ROWS = ROUND * PER; // beats that are kept of each dance, pictures a beat
 export const danceAt = (name, beat) => { const c = clip(name), n = DANCES[name] ?? SOLO[name], p = poseAt(name, ((((beat % n) + n) % n) / n) * c.secs * 0.9999); p.hip[0] *= 0.6; p.hip[2] *= 0.6; return p; };
