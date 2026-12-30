@@ -190,7 +190,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
-- Nova's and Delinda's New Year looks and the eleven party moves ([characters.md](characters.md#what-swings)): how smooth they run.
+- Nova's, Delinda's and Nyx's New Year looks and the eleven party moves ([characters.md](characters.md#what-swings)): how smooth they run.
 - The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
   whether the card's picture runs smoothly. To confirm: that it starts with Neon.
 - The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
