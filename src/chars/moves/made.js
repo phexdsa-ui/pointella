@@ -9,4 +9,9 @@ export const MADE = {
   cheer: {"title": "Cheer", "group": "stand", "n": 130, "secs": 4.3, "loop": false, "at": 231744},
   grumpy: {"title": "Grumpy", "group": "stand", "n": 310, "secs": 10.3, "loop": false, "at": 256704},
   fireworks: {"title": "Look, fireworks", "group": "stand", "n": 100, "secs": 3.3, "loop": false, "at": 316224},
+  wild: {"title": "Wild dance", "group": "dance", "n": 159, "secs": 5.267, "loop": true, "at": 335424},
+  hiphop: {"title": "Hip hop", "group": "dance", "n": 130, "secs": 4.3, "loop": true, "at": 365952},
+  waving: {"title": "Waving arms", "group": "dance", "n": 236, "secs": 7.833, "loop": true, "at": 390912},
+  jump: {"title": "Jump for joy", "group": "dance", "n": 243, "secs": 8.067, "loop": true, "at": 436224},
+  highfive: {"title": "High five", "group": "stand", "n": 110, "secs": 3.633, "loop": false, "at": 482880},
 };

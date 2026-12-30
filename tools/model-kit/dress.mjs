@@ -161,6 +161,17 @@ function finer(X, most) {
   Object.assign(X, { P: Float32Array.from(P), one: Uint32Array.from(one), m: P.length / 3, I: Uint32Array.from(I) }); console.log('finer:', from, 'to', I.length / 3, 'triangles');
 }
 
+// a hole in the outer cloth shows the pale lining (under Nova's arms): there, `spot` = { x: [from, to] on both sides, y: [from, to], grey: how colourful cloth is at least, like: [u, v] }, the lining takes the coat's colour
+async function patch(X, spot) {
+  const { p, one, P } = X, T = p.getAttribute('TEXCOORD_0'), U = T.getArray(), n = one.length, { data, info } = await sharp(Buffer.from(p.getMaterial().getBaseColorTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const rgb = (u, v) => { const o = (Math.min(info.height - 1, Math.floor(((v % 1) + 1) % 1 * info.height)) * info.width + Math.min(info.width - 1, Math.floor(((u % 1) + 1) % 1 * info.width))) * 3; return [data[o], data[o + 1], data[o + 2]]; }, dull = (c) => Math.max(...c) - Math.min(...c) < spot.grey;
+  // the colour of the cloth there: the middle one of what is not dull
+  const inside = (i) => { const j = one[i], x = Math.abs(P[j * 3]), y = P[j * 3 + 1]; return x > spot.x[0] && x < spot.x[1] && y > spot.y[0] && y < spot.y[1]; };
+  const cloth = []; for (let i = 0; i < n; i++) if (inside(i)) { const c = rgb(U[i * 2], U[i * 2 + 1]); if (!dull(c)) cloth.push([c[0] + c[1] + c[2], i]); } cloth.sort((a, b) => a[0] - b[0]); const like = cloth[Math.floor(cloth.length / 2)][1], add = [], I = X.I.slice(); let t3 = 0;
+  for (let t = 0; t < I.length; t += 3) { const k = [I[t], I[t + 1], I[t + 2]]; if (!k.every(inside)) continue; const u = k.reduce((a, i) => a + U[i * 2], 0) / 3, v = k.reduce((a, i) => a + U[i * 2 + 1], 0) / 3; if (!dull(rgb(u, v))) continue; for (let q = 0; q < 3; q++) { I[t + q] = n + add.length; add.push(one[k[q]]); } t3++; }
+  const uv = new Float32Array((n + add.length) * 2); uv.set(U); for (let i = n; i < n + add.length; i++) { uv[i * 2] = U[like * 2]; uv[i * 2 + 1] = U[like * 2 + 1]; }
+  X.one = one.constructor.from([...one, ...add]); X.I = I; T.setArray(uv); console.log('lining coloured like the coat', t3, 'triangles, colour', rgb(U[like * 2], U[like * 2 + 1]));
+}
 async function write(X, W, swing, name, keep = null) { // W: for each point [[bone number, weight], ...]
   const { d, p, one, m, P } = X, R = d.getRoot(), n = one.length, pos = new Float32Array(n * 3), J = new Uint16Array(n * 4), w4 = new Float32Array(n * 4), rest = new Float32Array(m * 3), four = [];
   for (let i = 0; i < m; i++) { const a = W[i].filter((x) => x[1] > 0.004).sort((x, y) => y[1] - x[1]).slice(0, 4), t = a.reduce((s, x) => s + x[1], 0) || 1; four[i] = a.map(([b, w]) => [b, w / t]); V().fromArray(P, i * 3).applyMatrix4(blend(four[i]).invert()).applyMatrix4(toMesh).toArray(rest, i * 3); }
@@ -265,6 +276,7 @@ if (C.coat) {
     const c = across(i), r = down(y, up), a = Math.min(s.columns - 2, Math.floor(c)), b = Math.min(s.rows - 2, Math.floor(r)), u = c - a, v = r - b, B = (x, z) => first + x * s.rows + z; // between four points
     return [[B(a, b), (1 - u) * (1 - v)], [B(a + 1, b), u * (1 - v)], [B(a, b + 1), (1 - u) * v], [B(a + 1, b + 1), u * v]]; });
   if (C.body) await under(X, s);
+  if (s.patch) await patch(X, { grey: 40, ...s.patch });
   await write(X, W, { name: 'coat', on: s.rise ? tops.map((y) => trunk.filter((t) => t.y <= Math.max(y, trunk[0].y)).at(-1).name) : 'Hip', ring: 'open', rows, ...(s.levels ? { deep: levels.map((x) => +(x * 6).toFixed(2)) } : {}) }, 'coat');
 }
 
