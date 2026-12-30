@@ -11,6 +11,7 @@
 //     .space        [left, right]: how many degrees further off the body the arms hang in every move (gear/fits.js, Character designer)
 //     .apply(pose, { turns, feet, reach, fist })   poses the skeleton, standing on the ground it was built on
 //        turns  extra turns, as poseBones (skin.js): { Head: [[ax, ay, az, angle]] }
+//        lift   the whole body this much higher (flow.js eases her height with it)
 //        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
 //        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows
 //        fist   0..1, the fingers closed
@@ -190,7 +191,7 @@ export function createActor(c) {
     qc.copy(W[chest]).multiply(inv0[chest]); up3.set(0, -1, 0).applyQuaternion(qc); const down = v.copy(a.long).applyQuaternion(qa.copy(W[i]).multiply(inv0[i])).dot(up3), x = Math.max(0, Math.min(1, (down + 0.5))), k = x * x * (3 - 2 * x);
     qa.setFromAxisAngle(v.set(0, 0, 1).applyQuaternion(qc), by * k * a.sign * Math.PI / 180); T[i].premultiply(qa); W[i].premultiply(qa); };
   const A = {
-    leg, floor, toe,
+    leg, floor, toe, sole,
     space: [...(FITS[c.who]?.arms ?? [0, 0])], // [left, right] in degrees
     spot: (name) => P[named[name]].clone(),
     // how long an arm or a leg is, by its end ('L_Hand', 'R_Foot')
@@ -202,7 +203,7 @@ export function createActor(c) {
       for (const f of fingers) if (order[f.i].name[0] === S) { order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * k)); order[f.i].updateMatrixWorld(true); }
     },
     front: (x, y, o) => body.front(x, y, o, P, W, P0, inv0),
-    apply(pose, { turns = {}, feet = null, reach = null, fist = 0 } = {}) {
+    apply(pose, { turns = {}, feet = null, reach = null, fist = 0, lift = 0 } = {}) {
       moved = true;
       for (let i = 0; i < n; i++) {
         const p = par[i]; if (p < 0) T[i].identity(); else T[i].copy(T[p]);
@@ -217,7 +218,7 @@ export function createActor(c) {
       v.copy(P[named.L_Thigh]).add(P[named.R_Thigh]).multiplyScalar(0.5);
       moveHip(mid.x + pose.hip[0] * leg - v.x, 0, mid.z + pose.hip[2] * leg - v.z);
       const low = Math.min(...['L', 'R'].map((S) => Math.min(P[named[`${S}_Foot`]].y - sole[S], P[named[`${S}_ToeBase`]].y - toe[S]))) - floor;
-      moveHip(0, pose.hip[3] * leg - low, 0);
+      moveHip(0, pose.hip[3] * leg - low + lift, 0);
       if (feet) for (const S of ['L', 'R']) if (feet[S]) { const [a, b, e] = chain(`${S}_Foot`); goal.copy(P[e]).add(v.fromArray(feet[S])); bend(a, b, e, goal); }
       if (reach && reach.k > 0) { const [a, b, e] = chain(reach.limb); goal.copy(P[e]).lerp(v.fromArray(reach.to), reach.k); bend(a, b, e, goal); }
       // lying down: a thick body rests on the ground, not in it

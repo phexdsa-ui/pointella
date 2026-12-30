@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { BONES } from './bones.js';
 
+const EVEN = 16, NEAR = 0.16;     // how fast the body's height follows a jump of the lower foot (1/s), and up to which height a foot stays with the ground meanwhile (leg lengths)
 const CALM = 11;                  // how fast the old swing dies away: gone after about 0.4 s
 const HOLD = 0.9, LET = 2;        // leg lengths a second: a foot slower than this stands, faster than that it goes
 const LOW = 0.035, HIGH = 0.09;   // leg lengths over the ground: the same for its height
@@ -42,6 +43,15 @@ export function createFlow(actor) {
   const x0 = BONES.map(() => new THREE.Vector3()), v0 = BONES.map(() => new THREE.Vector3()), h0 = [0, 0, 0, 0], g0 = [0, 0, 0, 0]; // what is left of the old move: how far off, how fast
   const foot = Object.fromEntries(SIDES.map((S) => [S, { held: false, spot: new THREE.Vector3(), off: [0, 0, 0], last: null }]));
   let gone = [0, 0];
+  // Someone stands on their lower foot, so the hips' height comes from it. With heels or another shoe than the move's own, that height jumps in
+  // the instant one foot leaves and the other lands: the whole body hopped (Phex: "her whole body gets abruptly displaced"). How far the hips are
+  // from where the move has them goes over to its new value like a spring instead, and a foot near the ground stays there
+  let even = null, evenV = 0;
+  function level(show, dt) {
+    const now = actor.spot('Hip').y - show.hip[1] * actor.leg; if (even === null || dt > 0.09 || show.hip[1] < 0.62) { even = now; evenV = 0; return 0; }
+    for (let left = dt; left > 1e-6; left -= 1 / 120) { const s = Math.min(left, 1 / 120); evenV += ((now - even) * EVEN * EVEN - 2 * EVEN * evenV) * s; even += evenV * s; }
+    return Math.abs(even - now) < 1e-3 * actor.leg ? 0 : even - now;
+  }
 
   function carry(pose, next, step) { // another move: what the body does now, seen from the new one
     for (let i = 0; i < NB; i++) {
@@ -74,7 +84,7 @@ export function createFlow(actor) {
   }
   return {
     get held() { return { L: foot.L.held, R: foot.R.held }; }, get off() { return { L: Math.hypot(...foot.L.off), R: Math.hypot(...foot.R.off) }; },
-    stop() { key = out = before = null; since = 1e3; for (const S of SIDES) Object.assign(foot[S], { held: false, off: [0, 0, 0], last: null }); },
+    stop() { even = null; key = out = before = null; since = 1e3; for (const S of SIDES) Object.assign(foot[S], { held: false, off: [0, 0, 0], last: null }); },
     apply(at, t, dt, name, opts = {}) {
       const pose = at(t), leg = actor.leg;
       if (out && name !== key) {
@@ -89,8 +99,9 @@ export function createFlow(actor) {
       actor.apply(show, o);
       const lying = show.hip[1] < 0.62; // a body on the ground does not stand on its feet
       if (lying) for (const S of SIDES) { foot[S].held = false; }
-      const feet = stand(show, dt);
-      if (SIDES.some((S) => Math.hypot(...feet[S]) > 1e-3 * leg)) actor.apply(show, { ...o, feet });
+      const lift = level(show, dt), high = Object.fromEntries(SIDES.map((S) => [S, Math.max(0, Math.min(actor.spot(`${S}_ToeBase`).y - actor.toe[S], actor.spot(`${S}_Foot`).y - actor.sole[S]) - actor.floor) / leg]));
+      const feet = stand(show, dt), ground = (S) => { const x = Math.min(1, high[S] / NEAR); return 1 - x * x * (3 - 2 * x); };
+      if (lift || SIDES.some((S) => Math.hypot(...feet[S]) > 1e-3 * leg)) actor.apply(show, { ...o, lift, feet: Object.fromEntries(SIDES.map((S) => [S, [feet[S][0], feet[S][1] - lift * ground(S), feet[S][2]]])) });
       return show;
     },
   };

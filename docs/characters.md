@@ -356,6 +356,8 @@ Phex: "absolute smooth and realistic movements" (2026-12-29; the first step of t
 - **A foot that stands stays on its spot** until it is lifted, the knee follows (`flow.js`). A move shown on the spot carries `gone`, how far
   it would have walked, so the foot stands on that moving ground. Jog, the hurt walk and a few others still slide: their recorded way does not
   fit the speed of their feet.
+- **The body's height never hops.** She stands on her lower foot, so her height comes from it, and with heels it jumped when one foot left and the
+  other landed (Phex: "her whole body gets appruptly displaced"). `level` in `flow.js` lets it go over like a spring, for every character; a foot near the ground stays there.
 - **Wrists and upper arms** turn along their length with two more bones each (`src/chars/twist.js`; `twist: true` in `rigged.js`), so a glove
   keeps its thickness. Only Vesper has it: hard arm guards like Nova's would wind up like cloth.
 
