@@ -9,6 +9,7 @@
 //       stiff   0 a silk scarf ... 1 a board: how much it goes back to its own shape
 //       drag    how much air it catches; thick: how far it stays off the body
 //       over    the name of a part this one hangs outside of (a cape over a skirt), and gap: how far off it
+//       open    0 to 1: how far from each other two lines stay that have one between them, as a share of rest: cloth that does not fold over
 //       behind  [{ on: 'Head', z }, { on: 'Spine02', z }]: never in front of her. Two walls, each turning with its bone, z behind (-) or before it
 //               at rest: the upper points stay behind the first, the lower ones behind the second, those between behind a mean of both
 //   createSwing(mesh, parts, { body, floor })   body: [{ from: 'L_Thigh', to: 'L_Calf', r, r2, for, move, way }]: what it (or only the part `for`) can't go through;
@@ -105,6 +106,8 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
       const over = vf.sub(x.now).dot(ve); if (over < 0) { x.now.addScaledVector(ve, over); x.was.addScaledVector(ve, over * 0.8); } // it lies against the wall, it doesn't bounce
     }
   }
+  // open: a strip between two lines never turns over (its inside showed as a gold patch in the leather): the lines on both sides of one stay this far apart
+  for (const { p, at } of all) if (p.open) at.forEach((row, r) => { if (at[r + 2]) row.forEach((x, i) => { const y = at[r + 2][i]; if (y && x.w + y.w) links.push({ a: x, b: y, long: x.aim1.distanceTo(y.aim1) * p.open, soft: 0.5, least: true }); }); });
   const threads = links.filter((l) => l.a.p.ring && l.soft > 0.5);
   let left = 0, fresh = true;
 
@@ -190,7 +193,7 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
     }
     grabs(s);
     for (let n = 0; n < ROUNDS; n++) {
-      for (const { a, b, long, soft } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6, k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
+      for (const { a, b, long, soft, least } of links) { va.copy(b.now).sub(a.now); const d = va.length() || 1e-6; if (least && d > long) continue; const k = soft * (d - long) / d / (a.w + b.w); a.now.addScaledVector(va, k * a.w); b.now.addScaledVector(va, -k * b.w); }
       if (n % 2 === 0) for (const t of threads) pushThread(t); behind(); for (const x of P) if (x.w) push(x); held();
     }
     if (overs.length) outside();
