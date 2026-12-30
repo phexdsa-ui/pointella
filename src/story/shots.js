@@ -8,11 +8,12 @@
 //     cam      (k, v, P) => { eye, look, fov, focus, film }: another camera; k runs from 0 to 1 over the shot, v is the scene's own, P its people (or fleet)
 //     status   what the station's own small display says (signs.js)   alert  [words, second it goes off]: across the picture   screen  the display fills the picture
 //     count    [our ships, theirs, ours at the end, theirs at the end]   big: the numbers are what the shot is about   run  [from, to] seconds: they change only then
-//     lines    [second into the shot, who, what, 'radio': a voice from far away]      open, close  seconds it takes to come out of the dark, to go into it      black  nothing at all      logo  the game's      title  [name, line under it]
+//     lines    [second into the shot, who, what, 'radio': a voice from far away]      open, close  seconds it takes to come out of the dark, to go into it      black  nothing at all      logo  the game's      title  [name, line under it]; gold: in gold over a clear picture
 //   cutOf(film, SHOTS, F)  -> { shots (with .from, .secs), secs, show(t, faces, lens) -> { shot, at } }
 import { mix, ease } from './intro/kit.js';
 import { BOARDERS, COMING, HELP, MORE } from './film-lines.js';
 
+import { NEWYEAR, NY_BEAT } from './party/shots.js';
 export const BEAT = 2 / 3;
 const by = (P, id, dx, dy, dz, fov, up = 0) => { const h = P.spot(id, 'Head'); return { eye: [h[0] + dx, h[1] + dy, h[2] + dz], look: [h[0], h[1] - 0.25 + up, h[2]], fov, focus: Math.hypot(dx, dy, dz) + 1.4 }; }; // close to a face
 const SEEN = [[4, 9], [9, 12.6], [12.6, 21]]; // when the fight's own camera looks at duel n (hall.js)
@@ -148,14 +149,16 @@ export const BATTLE = [
 ];
 
 // needs: the sets it is made of    sound: media/films/<name>.mp3, all of it in one file    mb: what is loaded the first time (tests/test-film.html measures it)
+// beat: a beat's length in seconds, where it isn't BEAT
 export const FILMS = {
   opening: { shots: SHOTS, needs: ['intro', 'armada'], title: 'Last Man Standing', about: 'How it begins: the whales, the fleets, and the night the pirates came.', mb: 55 },
   pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal', about: 'The pirates come aboard.', mb: 34 },
   battle: { shots: BATTLE, needs: ['armada'], title: 'Fleet against fleet', about: 'Your first fight against other players.', mb: 4 },
+  newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 135, lightMb: 90 },
 };
 
-export function cutOf(intro, list, F) {
-  let from = 0; const shots = list.map((s) => { const secs = s.beats * BEAT, one = { ...s, from, secs, at: typeof s.at === 'function' ? s.at(F) : s.at, run: s.run?.(F) }; from += secs; return one; });
+export function cutOf(intro, list, F, beat = BEAT) {
+  let from = 0; const shots = list.map((s) => { const secs = s.beats * beat, one = { ...s, from, secs, at: typeof s.at === 'function' ? s.at(F) : s.at, run: s.run?.(F) }; from += secs; return one; });
   return { shots, secs: from, hits: F.hits ?? [],
     show(t, faces, lens = null) { // lens(v, shot): the person's own turn of the camera (look.js)
       t = Math.max(0, Math.min(from - 1e-4, t)); const s = shots.findLast((x) => t >= x.from), at = t - s.from; if (!s.black && !s.screen) { intro.clock = t; const own = s.cam ? (v, P) => s.cam(ease(at / s.secs) * 0.5 + at / s.secs * 0.5, v, P) : null; intro.view(s, s.at + at * s.rate, faces, lens ? (v, P) => lens(own ? { ...v, ...own(v, P) } : v, s) : own); }
