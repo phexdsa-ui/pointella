@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { selfTest as affectedTest } from './affected.mjs';
 import { selfTest as sharesTest } from './shares.mjs';
+import { selfTest as keptTest } from './kept.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { RIGGED, SMALL } from '../src/chars/cast/rigged.js';
@@ -468,7 +469,7 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
-  for (const [name, ok] of [...affectedTest(), ...sharesTest()]) check(`self-test: ${name}`, ok);
+  for (const [name, ok] of [...affectedTest(), ...sharesTest(), ...keptTest()]) check(`self-test: ${name}`, ok);
   const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
   check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
   check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
