@@ -35,7 +35,7 @@ export function createRoom({ scene, cam, lamps }) {
       let mid = 5, tall = 12.5, wide = 11;
       if (what.body) {
         const B = what.body; B.stand(dt, R.yaw + Math.sin(t * 0.7) * SWAY); const h = B.c.h * B.size; mid = S ? near(B.spot(S[2])[1], h * 0.5, 0.15) : h * 0.53; tall = h * (S ? S[1] : 1.22); wide = tall * 0.62;
-        if (B.c.outfit) { if (B.c.outfit.grips) B.c.actor.grip('R'); B.c.outfit.tick(t); } if (B.c.highlights.visible) B.c.update();
+        if (B.c.outfit) { if (B.c.outfit.grips) B.c.actor.grip('R'); B.c.outfit.tick(t); } if (B.c.worn || B.c.highlights.visible) B.c.update({ dt });
       } else for (const [id, x, y, z, long] of LINE) {
         const o = what.ships[id], a = R.yaw + t * 0.25 + 0.6; if (!o) continue;
         o.visible = true; o.scale.setScalar(long); o.position.set(x, y + Math.sin(t * 1.1 + x) * 0.12, z); o.rotation.set(0.32, a, 0, 'XYZ');

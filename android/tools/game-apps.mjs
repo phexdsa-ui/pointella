@@ -20,7 +20,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWeb } from './check-web.mjs';
-import { RIGGED, SMALL } from '../../src/chars/cast/rigged.js';
+import { RIGGED, SMALL, firstLook, filesOf } from '../../src/chars/cast/rigged.js';
 import { FLEETS } from '../../games/lms/fleets.js';
 import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
@@ -30,6 +30,7 @@ import { hasVoice, lineKey } from '../../src/chars/voice.js';
 const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
 const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
+const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }; // the look someone fights in when they wear no gear
 const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
 const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html
 const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
@@ -45,12 +46,12 @@ const PEOPLE_EACH = { id: 'people', title: 'the character', each: true, files: [
 export const GAME_APPS = {
   brawl: {
     name: 'Pointella Brawl', page: 'games/brawl.html', release: 'brawl', apk: 'pointella-brawl.apk',
-    about: 'The fighting game: ten fighters, eleven fleets for the hypers.', first: 'The first start downloads the fighters and ships once (93 MB), then it plays offline.',
+    about: 'The fighting game: ten fighters, eleven fleets for the hypers.', first: 'The first start downloads the fighters and ships once (110 MB), then it plays offline.',
     files: ['games/brawl/art/*.webp', 'src/chars/gear/models/*.glb', 'src/chars/moves/*.bin',
-      ...fighters.flatMap((id) => [...person(id), `src/chars/cast/models/${id}/paint.png`, `src/chars/gear/portraits/${id}.jpg`]),
+      ...fighters.flatMap((id) => [...person(id), ...cape(id), `src/chars/cast/models/${id}/paint.png`, `src/chars/gear/portraits/${id}.jpg`]),
       ...Object.values(FLEETS).flatMap((f) => [f.ms, ...f.fleet, ...FLAGS.map((x) => `${f.flags}-${x}`)]).flatMap(light)],
     bundles: [
-      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/*.bin'] },
+      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/moves/*.bin'] },
       { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png'] },
       { id: 'ships', title: '', files: ['src/ships/game/*'] },
     ],

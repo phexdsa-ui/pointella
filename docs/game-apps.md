@@ -6,7 +6,7 @@ icons are choices made while building.*
 
 | App | Release, file | Downloaded once |
 | --- | --- | --- |
-| Pointella Brawl | `brawl`, `pointella-brawl.apk` | ten fighters, their gear, eleven fleets: 93 MB |
+| Pointella Brawl | `brawl`, `pointella-brawl.apk` | ten fighters, their gear, eleven fleets: 110 MB |
 | Pointella Racer | `gate-racer`, `pointella-racer.apk` | the ships and what stands along the track, the music: 79 MB |
 | Relic Dealer | `relic-dealer`, `pointella-relic.apk` | Ivan and his customers, the music: 58 MB |
 

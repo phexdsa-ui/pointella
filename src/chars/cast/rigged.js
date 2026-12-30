@@ -21,7 +21,7 @@
 //   twist   soft sleeves or gloves: the turn of the hand runs up the forearm (src/chars/twist.js). Not for hard arm guards,
 //           which would wind like cloth
 //   bars    (a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
-//   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); the game, fights and scenes keep the other
+//   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); so do the fights (`firstLook`, "smooth"); the game and the scenes keep the other
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
 //           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
@@ -74,6 +74,8 @@ export const SMALL_TOO = ['echo', 'viktor', 'grimm', 'rivet'];
 for (const R of Object.values(RIGGED)) for (const X of [R, ...Object.values(R.looks ?? {})]) if (X.tune) X.texFace = X.tune.marks;
 // Another look of a character (docs/characters.md, "What swings"): its own models in models/<id>/<look>/, `worn` the pieces put on
 // over them (src/chars/worn.js), `arms` how far off the coat they hang, left and right (arm-room.js; Phex: "right arm a bit more off"). Everything it does not name is the character's own.
+// the look someone comes in by themselves, for buildTextured({ look }); plain: false when they wear gear or colours, which only fit the other one
+export const firstLook = (id, plain = true) => (plain && RIGGED[id].looks?.coat?.first ? 'coat' : null);
 export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?.[look]; return L ? { ...R, ...L, title: R.title, looks: R.looks, look } : R; };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).

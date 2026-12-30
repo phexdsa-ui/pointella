@@ -389,7 +389,7 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   (it wound itself round her head in the run backwards). Over 97 moves it hung before her in about 40 % of the pictures, now in about 3 %.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
-**Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; the game, the fights, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
+**Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; he fights in it too ([brawl.md](brawl.md#ivans-skirt-and-cape)); the game, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
 Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
 
 - **`tools/model-kit/outfit.mjs`** puts on a skirt, a cape made of a sleeveless coat, and long hair. Each hangs on its own net of points.
@@ -404,6 +404,7 @@ What went wrong, and what mends it:
 | Seen | Cause | Mended by |
 |---|---|---|
 | The skirt flickers and jumps, after a kick even when he stands (Phex: "his skirt is flickering and jumping around like crazy") | Cloth on the wrong side of a leg was brought back at full strength, and a hair further out not at all: it was thrown to and fro | The rule comes in gradually, the further on the wrong side the more (`clear` in `swing.js`), and the threads between points push gently |
+| After a kick in the air the skirt stays bunched up at his hips, for seconds | Coming down it was blown up over the thighs, folded inside out, and lay on them | With the legs down and most of the hem still up, the body lets the skirt through and it goes back to its own shape until it hangs again (`slide` in `swing.js`), about half a second |
 | Her chest comes through when an arm goes up | the automatic rig ties the side of the bust to the upper arm | `armpit`: further from the arm's bone than the arm is thick, a point follows the spine |
 | Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
 | Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
