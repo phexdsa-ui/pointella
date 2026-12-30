@@ -21,6 +21,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -59,6 +60,7 @@ public class DiceActivity extends Activity {
     private String update; // the page's message once a newer build is found
     private String step; // the update's last step (SelfUpdate.step), or null
     private final SelfUpdate.Progress progress = this::onStep;
+    private static long goneAt; // when the page's process ended the last time
     private final Runnable again = this::recreate; // another set of pages (WebSet)
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -89,6 +91,16 @@ public class DiceActivity extends Activity {
                 tellUpdate();
                 tellStep();
                 tellSignIn();
+            }
+            // without this Android closes the whole app when the page's process ends
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                LastStop.pageGone(DiceActivity.this, detail.didCrash());
+                long now = android.os.SystemClock.elapsedRealtime();
+                boolean soon = goneAt > 0 && now - goneAt < 30000; // twice in a row: a page that can't start must not go round for ever
+                goneAt = now;
+                if (soon) finish(); else recreate();
+                return true;
             }
         });
         if (saved == null) takeLink(getIntent());
@@ -303,6 +315,12 @@ public class DiceActivity extends Activity {
             return new Intent(Intent.ACTION_VIEW, Uri.parse(SignInLink.TRY)).addCategory(Intent.CATEGORY_BROWSABLE)
                     .setPackage(getPackageName()).resolveActivity(getPackageManager()) != null;
         }
+
+        /** Why the app stopped the last time (LastStop): "" when nothing is new. */
+        @JavascriptInterface public String lastStop() { return LastStop.report(DiceActivity.this); }
+        @JavascriptInterface public void lastStopSeen() { LastStop.seen(DiceActivity.this); }
+        /** What the page is at now, for that report. */
+        @JavascriptInterface public void doing(String what) { LastStop.doing(DiceActivity.this, what); }
 
         @JavascriptInterface public void close() { main.post(DiceActivity.this::finish); }
 

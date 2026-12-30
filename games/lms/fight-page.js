@@ -163,18 +163,21 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   }
 
   const titleOf = (fight) => (fight.m ? BOSS[fight.m.kind].name : fight.ms ? `Siege of ${fight.ms.id === me() ? 'your station' : name(fight.ms.id)}` : 'Battle');
+  const doing = (what) => { try { window.Android?.doing?.(what); } catch { /* an older app */ } };   // for the app's report of a stop (last-stop.js)
+  let steps = 0;   // the first frames of a view are told one by one: there a phone has the most to do
   async function view(k) {
     const fight = fightOf(game(), k); if (!fight) { hint('That fight is over'); return; }
     setBare(false); open = k; over = quiet = lastWon = prize = null; el.classList.remove('prized', 'boarded', 'hero'); delete $('.fp-end').dataset.quiet; was = fight; sideT = 0; el.hidden = false; doc.body.dataset.fight = ''; $('.fp-name').textContent = title ?? titleOf(fight); $('.fp-end').hidden = true; $('.fp-score').hidden = false; showKeys('fight');
     names.replaceChildren(); $('.fp-wait').textContent = 'Flying in…'; rings.reset(); views(false); paint(fight); side();
+    doing(`View ${k}: loading, ${fight.units.length} fleets`); steps = 0;
     try {
       making ??= import('./fight-3d.js').then((m) => m.createFight3d({ canvas, host: el, fleetOf, details, whole, effects }));
       const got = await making; if (open !== k) return;
       const still = fightOf(game(), k); if (!still) { leave(); hint('That fight is over'); return; }
-      f3 = got; f3.show(game(), still, me()); paintView(); once('lms-fight-touch', 'One finger moves. Two fingers zoom, turn and tilt', 6000); $('.fp-wait').textContent = '';
+      f3 = got; doing(`View ${k}: setting up the sky and the ships`); f3.show(game(), still, me()); paintView(); once('lms-fight-touch', 'One finger moves. Two fingers zoom, turn and tilt', 6000); $('.fp-wait').textContent = '';
     } catch (e) { console.warn('fight:', e?.message ?? e); making = null; if (open === k) { leave(); hint('The 3D view did not load. Tap View again', 3200); } }
   }
-  function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; fingers.drop(); if (from) onLeave(); }
+  function leave() { const from = open; open = over = quiet = was = null; el.hidden = true; delete doc.body.dataset.fight; fingers.drop(); if (from) { doing('the map'); onLeave(); } }
   function paint(fight) {
     rings.see(game(), fight); rings.paint(game(), fight, game().P(me())?.team);
     if (keys) return;
@@ -248,7 +251,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
   }
   function ended(won) {
     setBare(false);   // how it ended is worth seeing
-    const own = board?.(won); f3?.end(won?.type === 'monsterDown' ? 'monster' : 'battle', won?.team, own?.best ?? null); quiet = null; delete $('.fp-end').dataset.quiet;
+    doing(`View ${open}: the fight ended`); const own = board?.(won); f3?.end(won?.type === 'monsterDown' ? 'monster' : 'battle', won?.team, own?.best ?? null); quiet = null; delete $('.fp-end').dataset.quiet;
     const [text, more, colour] = own ? [own.text, '', own.colour] : endLine(won); over = text; line(text, more, colour); if (own?.badge) $('.fp-end').prepend(own.badge); el.classList.remove('hero'); if (own) $('.fp-end').append(own.el); el.classList.toggle('boarded', !!own); if (!own) f3?.camera.rest(true);   // the end is the one thing that takes the camera from you (Phex: "only end takes over")
     $('.fp-score').hidden = true; showKeys('end'); use();
     if (prized(won)) { prize = { el: doc.createElement('canvas'), kind: won.kind, t: 0 }; prize.el.className = 'fp-prize'; $('.fp-end').prepend(prize.el); }
@@ -289,7 +292,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     rush?.tick(); if (!open) return;
     const next = fightOf(game(), open) ?? (keys ? null : nextAt(game(), was)), fight = next ? goesOn(next) : over ? null : noFight(events);
     if ((sideT -= eye ?? dt) <= 0) { sideT = 0.2; side(); if (fight) paint(fight); paintView(); const top = $('.fp-score').getBoundingClientRect(); room = top.height ? top.bottom - el.getBoundingClientRect().top + 24 : 96; }
-    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); f3.frame(dt, fight, gap, eye); if (over) el.classList.toggle('hero', !!f3.victory?.arrived); if (!bare) label(); }
+    if (f3 && !$('.fp-wait').textContent) { f3.within(el.classList.contains('boarded') ? beside() : null); if (steps < 3) doing(`View ${open}: frame ${steps + 1}`); f3.frame(dt, fight, gap, eye); if (steps < 3 && ++steps === 3) doing(`View ${open}: running`); if (over) el.classList.toggle('hero', !!f3.victory?.arrived); if (!bare) label(); }
     if (prize) drawPrize(dt);
   }
   return { get key() { return key; }, get isOpen() { return !!open; }, get bare() { return bare; }, get openKey() { return open; }, get over() { return over; }, get quiet() { return quiet; }, get f3() { return f3; }, set onTap(run) { toEditor = run; }, open: openRing, close, tick, join, retreat, view, leave, frame, el,

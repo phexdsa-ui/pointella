@@ -307,6 +307,7 @@ body[data-galaxy] #ovTab, body[data-watch] #ovTab, body[data-fight] #ovTab { dis
 #avatar .pt-disc.av { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
   position: absolute; width: var(--s); height: var(--s); left: calc(100% + 13px); padding: 0; }   /* clear of your ship's level on the corner */
 #avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
+#avatar .pt-disc[hidden] { display: none; }   /* no full screen key in the app */
 #cam-help { top: 1px; font: 400 16px/1 var(--font-display) !important; } #cam-full { top: 51px; }
 /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
 #chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
@@ -1174,3 +1175,6 @@ body[data-fight] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #people p.ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 #people .pp-new-event > input { flex: 0 0 auto; }
 #people .ev-at { color-scheme: dark; }
+/* the app stopped the last time (last-stop.js) */
+#lastStop { position: fixed; z-index: 70; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(420px, calc(100vw - 32px)); padding: 16px 20px; display: grid; gap: 12px; }
+#lastStop .keys { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }

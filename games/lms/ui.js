@@ -1423,4 +1423,5 @@ function loadUpdate() {
 window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
 window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
 if (window.__diceUpdate || window.__diceUpdating) loadUpdate();
+import('./last-stop.js').then((m) => m.askLastStop()).catch(() => {});   // the app: it froze or crashed the last time
 window.__started = true; // the app: these pages run (WebSet.java goes back to its own ones without this)
