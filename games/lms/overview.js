@@ -101,13 +101,13 @@ export function createOverview({ tab, panel, veil, rows, act, all = () => true }
     if (none.textContent !== empty) none.textContent = empty;
     fill(body, here, none, said);
   }
-  // War: Wing and Team, tabs of their own; until you pick one it is on the Wing while that has a battle
+  // War: Wing, Team and PvE, tabs of their own; until you pick one it is on the first with a fight
   function inWar(here) {
-    if (!subSet) sub = here.find((q) => q.sub === 'wing')?.rows.length ? 'wing' : 'team';
+    if (!subSet) sub = here.find((q) => q.rows.length)?.sub ?? 'team';
     const one = here.find((q) => q.sub === sub) ?? here[0], k = here.map((q) => q.sub).join();
     if (subs.dataset.k !== k) {
       subs.dataset.k = k;
-      subs.replaceChildren(...here.map((q) => { const b = document.createElement('button'); b.className = 'pt-tab'; b.dataset.sub = q.sub; b.dataset.ic = q.sub; b.setAttribute('role', 'tab'); b.innerHTML = '<span></span><b></b>'; b.firstChild.textContent = q.title;
+      subs.replaceChildren(...here.map((q) => { const b = document.createElement('button'); b.className = 'pt-tab'; b.dataset.sub = q.sub; b.dataset.ic = q.ic ?? q.sub; b.setAttribute('role', 'tab'); b.innerHTML = '<span></span><b></b>'; b.firstChild.textContent = q.title;
         b.addEventListener('click', () => { sub = q.sub; subSet = true; body.replaceChildren(); last = -1e9; api.tick(performance.now()); }); return b; })); dotIcons(subs);
     }
     for (const q of here) { const b = subs.querySelector(`[data-sub=${q.sub}]`), s = q.rows.length ? String(q.rows.length) : ''; b.classList.toggle('on', q === one); b.setAttribute('aria-selected', String(q === one)); if (b.lastChild.textContent !== s) b.lastChild.textContent = s; }

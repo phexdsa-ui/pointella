@@ -88,14 +88,17 @@ try {
 
   section('War: the battles going on');
   { if (!ov.isOpen) await openIt(); const tb = (id) => d.querySelector(`#overview [data-tab=${id}]`), sb = (id) => d.querySelector(`#overview [data-sub=${id}]`), rows = () => [...d.querySelectorAll('#overview .body .r')], body = () => d.querySelector('#overview .body').textContent + rows().map((r) => r.title).join('; ');
-    await tap(tb('war')); await wait(60); check('Wing and Team are tabs inside it, big enough for a finger', ['wing', 'team'].every((k) => sb(k)?.offsetWidth > 60 && sb(k).offsetHeight >= 36)); check('nothing on: it says so', /No battles right now/.test(body()), body());
+    await tap(tb('war')); await wait(60); check('Wing, Team and PvE are tabs inside it, big enough for a finger', ['wing', 'team', 'pve'].every((k) => sb(k)?.offsetWidth > 60 && sb(k).offsetHeight >= 36)); check('nothing on: it says so', /No battles right now/.test(body()), body());
+    { const long = { wing: 'Skrzydło', team: 'Drużyna', pve: 'PvE' }, keep = Object.keys(long).map((id) => [sb(id), sb(id).querySelector('span').textContent, sb(id).lastChild.textContent]); for (const [b] of keep) { b.querySelector('span').textContent = long[b.dataset.sub]; b.lastChild.textContent = '20'; }
+      check('long words and two-digit numbers fit into the three', keep.every(([b]) => b.scrollWidth <= b.clientWidth), keep.map(([b]) => `${b.scrollWidth}/${b.clientWidth}`).join(' ')); for (const [b, t, n] of keep) { b.querySelector('span').textContent = t; b.lastChild.textContent = n; } }
     await tap(sb('wing')); await wait(60); check('no Wing: it says how to get one', /Join a Wing/.test(body()), body()); await tap(sb('team')); await wait(60);
     const mon = g.monsters.find((q) => q.alive), q = me.fleets[0], was = { state: q.state, mon: q.mon, x: q.x, y: q.y, order: q.order }, out = n(); Object.assign(q, { state: 'monster', mon: mon.id, x: mon.x, y: mon.y, order: null }); await wait(300);
+    check('a monster fight is not among the battles with people', rows().length === 0 && sb('pve').querySelector('b').textContent === '1' && !sb('team').querySelector('b').textContent, body()); await tap(sb('pve')); await wait(60);
     check('a fight of yours: who, against whom, your ships and its health', rows().length === 1 && /You against/.test(body()) && /\d+ : \d+%/.test(body()), body()); check('War has its number', tb('war').querySelector('b').textContent === '1');
     check('a line in the colours of both', rows()[0]?.querySelector('.bar').offsetWidth > 60 && rows()[0].querySelector('.bar').style.getPropertyValue('--ov-a') !== '');
     { const b = rows()[0].querySelector('.pt-key'); check('its key: a pin and the coordinates', b.querySelector('.ti').dataset.ic === 'pin' && /^\d+:\d+$/.test(b.textContent), b.textContent); }
     await tap(rows()[0].querySelector('.pt-key')); await wait(60); check('Go looks there', !ov.isOpen && Math.hypot(L.view.cam.x - mon.x, L.view.cam.y - mon.y) < 80);
-    Object.assign(q, was); await openIt(); await tap(tb('fleets')); await tap($('ovTab')); await wait(60); }
+    Object.assign(q, was); await openIt(); await wait(300); check('PvE with nothing on says so', /No monster fights/.test(body()), body()); await tap(tb('fleets')); await tap($('ovTab')); await wait(60); }
 
   section('closing it, and every size');
   await openIt(); await tap($('ovVeil'), { at: { x: 400, y: 500 } }); await wait(60); check('a tap beside it closes', !ov.isOpen);

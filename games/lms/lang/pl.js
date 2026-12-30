@@ -2299,5 +2299,7 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "Join a Wing to see its battles here": "Dołącz do Skrzydła, aby widzieć tu jego walki",
 "{who} against {foe}": "{who} przeciw {foe}",
 "Leaders": "Dowódcy",
-"Only you": "Tylko ty"
+"Only you": "Tylko ty",
+"PvE": "PvE",
+"No monster fights right now": "Teraz nie ma walk z potworami"
 } };

@@ -137,12 +137,12 @@ Its rose number counts what runs.
   has the number of what runs in it, and the panel opens on the tab you had last. In Chill all are always there; in the other modes Building
   and Mercs only with something in them (**choice**).
 - **War** (Phex: "we also need war tabs there. ongoing battles for wing and team seperated"), `games/lms/war-tab.js`: every battle going on that your
-  team is in, with two tabs of its own. **Wing**: someone of your Wing (you too) fights there. **Team**: all the others, so no battle is in both
-  (**choice**). A row says who against whom, the ships of both sides and a line in their colours; for a monster its health. Battles against
-  other teams come before those with monsters (**choice**). In Chill they come from every system that is awake: the server's `fights`
+  team is in, with three tabs of its own. **Wing**: someone of your Wing (you too) fights other teams there. **Team**: the rest of those, so no
+  battle is in both (**choice**). **PvE** (Phex: "i would put PvE fights in a seperate tab"): every fight with a monster, yours first, then
+  your Wing's, then the team's (**choice**). It opens on the first with a fight until you pick one. A row says who against whom, the ships of both sides and a line in their colours; for a monster its health. In Chill they come from every system that is awake: the server's `fights`
   message, asked every 2 s while the tab is open, else every 10 s, 20 rows a tab at most. Go looks there; in another system it opens the
   galaxy map on it, with Jump. They do not count in the tab's rose number outside, which is for what is yours (**choice**). A match outside
-  the galaxy has only the team's.
+  the galaxy has only Team and PvE.
 - **Help asks**, the ones on screen, stand over the tabs, so they show on every one (**choice**).
 - **A row is icons, numbers and names, no sentence** (Phex: "iconize the texts"; "the tabs are fine", so those keep their words). A fleet: its
   kind, its number, what it does. A flag: its kind, who set it, then an event's time, a place's number, a rally's people and fleets, or the

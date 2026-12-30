@@ -2299,5 +2299,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Join a Wing to see its battles here": "Vào một Phi đoàn để xem các trận của họ ở đây",
 "{who} against {foe}": "{who} đấu với {foe}",
 "Leaders": "Chỉ huy",
-"Only you": "Chỉ bạn"
+"Only you": "Chỉ bạn",
+"PvE": "PvE",
+"No monster fights right now": "Hiện không có trận đánh quái vật nào"
 } };

@@ -154,13 +154,15 @@ try {
   await tap($('cam-built')); await wait(300);
   await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
   await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
-  section('the Overview\'s War tab: battles in all systems, Wing and Team apart');
+  section('the Overview\'s War tab: battles in all systems, Wing, Team and PvE apart');
   { L.builtToggle(false); await wait(200); const mate = '9'.padStart(32, '0'), wingId = gx.wings.act(token, team, 'You', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }).id; gx.wings.act(mate, team, 'Ann', { do: 'apply', id: wingId }); gx.wings.act(token, team, 'You', { do: 'accept', who: gx.wings.idOf(mate) });
     // far away two fights: Ann of your Wing against a player of another team, and a teammate without a Wing
     const G = wm.g, ours = G.players.filter((x) => x.team === team).slice(0, 2), foe = G.players.find((x) => x.team !== team); ours[0].name = 'Ann'; ours[1].name = 'Bob'; foe.name = 'Rex'; wm.seats.set(mate, { pid: ours[0].id, send() {} });
     const keep = setInterval(() => { G.battles = [0, 1].map((i) => ({ id: 7000 + i, x: 500 + i * 3000, y: 100, ms: null, t: 0, lastStand: new Set() })); ours.forEach((x, i) => Object.assign(x.fleets[0], { ships: 30, battle: 7000 + i, state: 'fight', x: 500 + i * 3000, y: 100 })); foe.fleets.slice(0, 2).forEach((x, i) => Object.assign(x, { ships: 10, battle: 7000 + i, state: 'fight', x: 500 + i * 3000, y: 100 })); }, 5);
     L.overview.open(); await tap(q('#overview [data-tab=war]')); const body = () => q('#overview .body').textContent + [...d.querySelectorAll('#overview .body .r')].map((r) => r.title).join('; ');
     check('it opens on the Wing: Ann\'s battle far away, with its system', await until(() => /Ann against Rex/.test(body()), 6000) && !/Bob/.test(body()) && !!q('#overview [data-sub=wing].on'), body());
+    { const mon = G.monsters.find((m) => m.alive), f = ours[0].fleets[1], was = { state: f.state, mon: f.mon, x: f.x, y: f.y, ships: f.ships }; Object.assign(f, { state: 'monster', mon: mon.id, x: mon.x, y: mon.y, ships: 9 });
+      await tap(q('#overview [data-sub=pve]')); check('Ann\'s monster far away stands under PvE only', await until(() => /Ann against/.test(body()), 6000) && !/Rex/.test(body()) && !!q('#overview .body [data-ic=monster]'), body()); Object.assign(f, was); }
     await tap(q('#overview [data-sub=team]')); check('the team\'s stands apart', await until(() => /Bob against Rex/.test(body()), 3000) && !/Ann/.test(body()), body());
     check('ships of both sides', /30 : 10/.test(body()), body()); check('its key says which system', q('#overview .body .pt-key').textContent === L.galView.codes[farSys], q('#overview .body .pt-key').textContent); await tap(q('#overview .body .pt-key')); await wait(400); clearInterval(keep); check('Go: the galaxy map on that system', L.galView.isOpen && !L.overview.isOpen);
     $('cam-galaxy').click(); await wait(300); L.builtToggle(true); await wait(300); await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000); await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000); }

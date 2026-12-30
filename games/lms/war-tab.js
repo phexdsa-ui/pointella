@@ -2,7 +2,8 @@
 // docs/lms/hud.md, "The Overview"). Which fights there are: fights.js, warOf; from other systems the server says it.
 //
 //   const war = createWarTab(ui, { here, place })   here(): this system or null; place(sys): its short name
-//     war.groups()     for overview.js: Wing, then Team (those without anyone of your Wing); no Wing group outside the galaxy
+//     war.groups()     for overview.js: Wing, Team (those without anyone of your Wing), PvE (all fights with monsters: yours, your Wing's, the
+//                      team's); no Wing group outside the galaxy
 //     war.tick(now, open)   asks the server: every 2 s while its tab is open, else every 10 s
 import { warOf } from './fights.js';
 import { TEAMS, MONSTERS } from './rules.js';
@@ -31,9 +32,10 @@ export function createWarTab(ui, { here, place }) {
       const me = ui.g.P(ui.ME); if (!me) return [];
       const n = ui.net?.sys != null ? ui.net : null, said = n && !old(n, performance.now()) ? n.fought : null;
       const list = said ? said.list : warOf(ui.g, me.team, { me: ui.ME });
-      const wing = { title: txt('Wing'), sub: 'wing', none: said?.winged ? txt('No battles right now') : txt('Join a Wing to see its battles here'), rows: rows(list.filter((f) => f.wing)) };
-      const team = { title: txt('Team'), sub: 'team', none: txt('No battles right now'), rows: rows(list.filter((f) => !f.wing)) };
-      return here() === null ? [team] : [wing, team];
+      const wing = { title: txt('Wing'), sub: 'wing', none: said?.winged ? txt('No battles right now') : txt('Join a Wing to see its battles here'), rows: rows(list.filter((f) => f.wing && !f.mon)) };
+      const team = { title: txt('Team'), sub: 'team', none: txt('No battles right now'), rows: rows(list.filter((f) => !f.wing && !f.mon)) };
+      const pve = { title: txt('PvE'), sub: 'pve', ic: 'monster', none: txt('No monster fights right now'), rows: rows(list.filter((f) => f.mon).sort((a, b) => b.me - a.me || b.wing - a.wing)) };
+      return here() === null ? [team, pve] : [wing, team, pve];
     },
   };
 }

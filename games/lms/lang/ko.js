@@ -2299,5 +2299,7 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Join a Wing to see its battles here": "윙에 가입하면 여기에서 윙의 전투를 볼 수 있습니다",
 "{who} against {foe}": "{who} 대 {foe}",
 "Leaders": "대장",
-"Only you": "나만"
+"Only you": "나만",
+"PvE": "PvE",
+"No monster fights right now": "지금은 괴물과의 전투가 없어요"
 } };
