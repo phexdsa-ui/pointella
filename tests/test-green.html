@@ -121,7 +121,8 @@ try {
     await tap(one('[data-move="idle"]')); check('back in Idle the show begins again', await until(() => g.now.k > 0.5, 8000));
     // one scene: she comes up to you, stops and draws
     const facing = () => { const l = P(bone('L_Thigh')).sub(P(bone('R_Thigh'))); return Math.atan2(-l.z, l.x) * 57.3; };
-    await tap($('walkup')); check('Walk up, draw: she sets out from the side, the gun in its holster', await until(() => R().up, 20000) && (await wait(900), Math.abs(facing()) > 45) && !g.now.hold && g.gun.visible, `${facing().toFixed(0)} degrees from facing you`);
+    { const k = $('walkup'), t = k.querySelector('span'); const range = k.ownerDocument.createRange(); range.selectNodeContents(t); const a = range.getBoundingClientRect(), b = k.getBoundingClientRect(); check('the words fit on its key', a.width > 0 && a.left >= b.left && a.right <= b.right, `${a.width.toFixed(0)} of ${b.width.toFixed(0)} px`); }
+    await tap($('walkup')); check('Walk up: she sets out from the side, the gun in its holster', await until(() => R().up, 20000) && (await wait(900), Math.abs(facing()) > 45) && !g.now.hold && g.gun.visible, `${facing().toFixed(0)} degrees from facing you`);
     check('she comes to a stand before you', await until(() => !R().up && R().move === 'idle', 30000) && Math.abs(facing()) < 35, `${facing().toFixed(0)} degrees`); check('and draws', await until(() => g.now.hold, 20000));
     await tap($('green')); await wait(200); check('the green test puts it away', !R().gun && !g.gun.visible && !g.holster.visible && !$('gun').classList.contains('on')); await tap($('green')); }
   }
