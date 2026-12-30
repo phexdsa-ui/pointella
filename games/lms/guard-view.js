@@ -37,13 +37,13 @@ export function drawGuard(g, game, { S, z, t, W, H }) {
 }
 // one of its five fleets: the same ships and places in them as a player's (view.js drawFleets)
 function fleet(g, e, x, y, a, col, z, t, goal) {
-  const big = RULES.size[e.type] ** -0.6, near = Math.min(1, big), ahead = near < 1 ? 9 : 0, n = COUNT[e.type], ss = 5 * z, c = Math.cos(a), s = Math.sin(a);
+  const big = RULES.size[e.type] ** -0.6, near = Math.min(1, big), n = COUNT[e.type], ss = 5 * z, c = Math.cos(a), s = Math.sin(a);
   const at = [];
-  for (let i = 0; i < n; i++) { const [fx, fy] = formation(e.type, i, n), lx = fx * near + ahead, ly = fy * near; at.push([x + (lx * c - ly * s) * z * 1.4, y + (lx * s + ly * c) * z * 1.4, e.type === 'ward' ? a + Math.atan2(ly, lx) + Math.PI / 2 : a]); }
+  for (let i = 0; i < n; i++) { const [fx, fy] = formation(e.type, i, n), lx = fx * near, ly = fy * near; at.push([x + (lx * c - ly * s) * z * 1.4, y + (lx * s + ly * c) * z * 1.4, e.type === 'ward' ? a + Math.atan2(ly, lx) + Math.PI / 2 : a]); }
   if (ss < 3) { g.fillStyle = INK; g.beginPath(); for (const [px, py] of at) dotP(g, px, py, 1.3 * big ** 0.5); g.fill(); }
   else for (const part of ['trail', 'hull']) at.forEach(([px, py, h], i) => drawShipHD(g, px, py, ss * 0.65 * big, col, h, e.type, t, i, part, GUARD_FLEET));
-  const fs = Math.max(ss * 1.5, Math.min(7.5, z * 25)), fl = e.type === 'ward' ? 0 : Math.min(-28, (e.type === 'dart' ? -21 : -14) - fs * 1.8 / (z * 1.4));
-  drawFlagship(g, x + fl * c * z * 1.4, y + fl * s * z * 1.4, fs, col, a, e.flag, t, { fleet: GUARD_FLEET, map: true, bare: ss < 4 });
+  const fs = Math.max(ss * 1.5, Math.min(7.5, z * 25));   // the flagship is in the middle (looks.js, formation)
+  drawFlagship(g, x, y, fs, col, a, e.flag, t, { fleet: GUARD_FLEET, map: true, bare: ss < 4 });
   if (!goal || z < 0.12) return;
   const fx = effectAt(e.type, t), k = Math.max(0.5, Math.min(1.4, z * 1.6));
   if (e.type === 'lance') drawLance(g, x + c * 24 * z * 1.4, y + s * 24 * z * 1.4, goal[0], goal[1], t + e.y, fx.k, fx.on, BRAND.color['mood-sky'], k);

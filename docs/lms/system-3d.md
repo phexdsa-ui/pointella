@@ -20,7 +20,7 @@ beside Map: under it, it would push the orders and the fleets down. It also work
 
 ## What you see
 
-- Everything where the rules have it at that moment: motherships, fleets that are out, buildings and sites, convoys, pirates, monsters with their young, whales, what fleets mine, the Aerie.
+- Everything where the rules have it at that moment: motherships, fleets that are out, buildings and sites, convoys, pirates, monsters with their young, whales, what fleets mine, the Aerie, the Aerie Guard's patrols ([guard.md](guard.md)).
 - Fights as a ring in the colours of the sides with shots in it, losses as flashes. The fight itself in 3D stays the View key's ([battles.md](battles.md)).
 - From far away things are drawn larger than they are, or nobody would see them; a fleet is its flagship first and all its ships when you are near (`LONG`, `NEAR`; choice).
 - What flies over a world flies in an arc above it, never through (choice). Whales dive under the floor and come up again (choice).

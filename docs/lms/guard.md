@@ -30,7 +30,7 @@ people of its team who are there, then a spot elsewhere, by turns; at the Aerie 
 ## How it looks
 
 White and gold in every faction: the Regal ships ([ships.md](../ships.md)), a gold ring round the mothership, its faction's
-colour in the ring inside, its name in gold: `[M·TAG] Aerie Guard 1`. Far out it is a gold dot, on the minimap as well.
+colour in the ring inside, its name in gold: `[M·TAG] Aerie Guard 1`. Far out it is a gold dot, on the minimap as well. The system in 3D ([system-3d.md](system-3d.md)) shows it too, its five fleets when you are near.
 
 ## How it is built
 
