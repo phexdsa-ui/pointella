@@ -181,8 +181,8 @@ here and in the staged fight (`games/fight.html`).
 
 - Gear and colors only fit his first model. Wearing any, he comes in that one (`firstLook` in `rigged.js`). In the dressing room he changes over as
   soon as the first piece goes on, and back when the last one comes off; the one before stays until the other is loaded.
-- `worn.fight(size)` fits the cloth to a fighter's size and the arena's floor. The guard leans far forward: a cape as stiff as on the Characters page
-  stood off his back like a board, so it hangs looser here (`LOOSE` in `worn.js`).
+- `worn.fight(size)` fits the cloth to a fighter's size and the arena's floor. The guard leans far forward: a stiff cape stood off his back like a
+  board there, so it hangs loose (`HANGS` in `worn.js`, everywhere since his [own walk](characters.md#moves-made-from-words)).
 - The cloth stands still while the picture holds for a hit, and is slow in slow motion.
 - He costs about 18 MB more to load, and the cloth just under 2 ms a frame on a computer.
 - Choices made while building, for Phex to confirm: how loose the cape hangs; a color alone also brings back the first model.

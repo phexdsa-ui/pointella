@@ -1,5 +1,6 @@
 # Moves made from words with NVIDIA's Kimodo, to the common pose of our shared moves (docs/characters.md, "Moves made from words")
-#   python3 tools/kimodo/to-moves.py <kimodo.cpp folder> <key>=<title>=<kmd-generate's output folder> ...
+#   python3 tools/kimodo/to-moves.py <kimodo.cpp folder> <key>=<title>=<kmd-generate's output folder>[=round] ...
+#   =round: a walk straight on; the two steps in it that fit together best are cut out and go round for ever (Ivan's walk)
 # Writes src/chars/moves/made.js (the list) and made.bin (the poses, in the form of more.bin). All moves in one call: what is not named is gone.
 import sys,re,json,os
 import numpy as np
@@ -64,25 +65,40 @@ def straight(W,P,r):
         for j,a,b,was in((hip,A,K,P[:,knee]-P[:,hip]),(knee,K,B,P[:,foot]-P[:,knee])):
             W[:,j]=mul(np.stack([between(u/np.linalg.norm(u),w/np.linalg.norm(w)) for u,w in zip(was,b-a)]),W[:,j])
         P[:,knee]=K; P[:,foot]=B; P[:,toe]=B+at(off[toe],W[:,foot])
-def bake(src):
+# A walk that goes round: turned so that it goes straight on, then the stretch whose end is most like its beginning, looking at where all
+# joints are. Its last poses go over into those just before its first (BLEND of them), so nothing jumps where it starts again.
+BLEND,STEPS,CALM=10,(28,62),25
+def round_of(W,P,r):
+    n=len(r); d=r[-CALM]-r[CALM]; way=-np.arctan2(d[0],d[2]); y=lambda k: np.broadcast_to([0,np.sin(way/2),0,np.cos(way/2)],k+(4,))
+    W[:]=mul(y((n,J)),W); P[:]=rot(y((n,J)),P); r[:]=rot(y((n,)),r); F=P-r[:,None]*[1,0,1]; best=(9,)
+    for T in range(*STEPS):
+        for i in range(max(CALM,BLEND),n-T-CALM//2): e=np.sqrt(((F[i-2:i+3]-F[i+T-2:i+T+3])**2).sum(-1)).mean(); best=min(best,(e,i,T))
+    e,i,T=best; print('round from',i,'for',T,'poses, ends',round(e*100,1),'cm from its beginning'); return i,T
+def bake(src,rounds=False):
     r=np.fromfile(src+'/root_positions.f32','<f4').reshape(-1,3).astype(float); q=np.fromfile(src+'/local_rotations_xyzw.f32','<f4').reshape(len(r),J,4).astype(float)
     W=np.zeros_like(q); P=np.zeros((len(r),J,3))
     for j in range(J):
         if par[j]<0: W[:,j]=q[:,j]; P[:,j]=r; continue
         W[:,j]=mul(W[:,par[j]],q[:,j]); P[:,j]=P[:,par[j]]+rot(W[:,par[j]],np.broadcast_to(off[j],(len(r),3)))
     straight(W,P,r)
+    if rounds: i0,T=round_of(W,P,r)
     Q=np.stack([mul(W[:,N[n]],np.broadcast_to(lead(n),(len(r),4))) for n in M],1)
     ahead(Q,r)
     for i in range(1,len(Q)): s=(Q[i]*Q[i-1]).sum(-1)<0; Q[i][s]*=-1
     leg=np.linalg.norm(off[N['LeftShin']])+np.linalg.norm(off[N['LeftFoot']]); th=(P[:,N['LeftLeg']]+P[:,N['RightLeg']])/2; sole=min(P[:,N['LeftFoot'],1].min(),P[:,N['RightFoot'],1].min()); low=min(P[:,N['LeftToeBase'],1].min(),P[:,N['RightToeBase'],1].min())
     up=np.minimum(np.minimum(P[:,N['LeftFoot'],1],P[:,N['RightFoot'],1])-sole,np.minimum(P[:,N['LeftToeBase'],1],P[:,N['RightToeBase'],1])-low)
     H=np.stack([(th[:,0]-th[0,0]),th[:,1]-sole,th[:,2]-th[0,2],up],-1)/leg
+    if rounds:
+        q=Q[i0:i0+T+1].copy(); h=H[i0:i0+T+1].copy(); on=h[-1]-h[0]
+        for b in range(BLEND+1):
+            k=1-b/BLEND; k=k*k*(3-2*k); a=Q[i0-b]; c=q[T-b]; g=np.where((a*c).sum(-1,keepdims=True)<0,-1,1); c=c*(1-k)+a*g*k; q[T-b]=c/np.linalg.norm(c,axis=-1,keepdims=True); h[T-b]=h[T-b]*(1-k)+(H[i0-b]+on*[1,0,1,0])*k
+        h[:,0]-=np.linspace(0,on[0],T+1); h[:,[0,2]]-=h[0,[0,2]]; h[:,0]-=h[:,0].mean(); return h.astype('<f4').tobytes()+np.round(q*32767).astype('<i2').tobytes(), T+1, float(h[-1,2])
     face=rot(W[:,0],np.broadcast_to([0,0,1.],(len(r),3))); turn=lambda i: np.arctan2(face[i,0],face[i,2])
     return H.astype('<f4').tobytes()+np.round(Q*32767).astype('<i2').tobytes(), len(r), float(np.arctan2(np.sin(turn(-1)-turn(0)),np.cos(turn(-1)-turn(0))))
 moves=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../src/chars/moves/'); data=b''; index=[]
 for a in sys.argv[2:]:
-    key,title,src=a.split('=',2); b,n,turn=bake(src)
-    index.append(f"  {key}: "+json.dumps({'title':title,'group':'walk','n':n,'secs':round((n-1)/30,3),'loop':False,'path':True,'turn':round(turn,4),'at':len(data)})+','); data+=b
+    key,title,src,*how=a.split('='); rounds=how==['round']; b,n,turn=bake(src,rounds)
+    index.append(f"  {key}: "+json.dumps({'title':title,'group':'walk','n':n,'secs':round((n-1)/30,3),**({'loop':True,'stride':round(turn,4)} if rounds else {'loop':False,'path':True,'turn':round(turn,4)}),'at':len(data)})+','); data+=b
 open(moves+'made.bin','wb').write(data)
-open(moves+'made.js','w').write("// Moves made from words with NVIDIA's Kimodo by tools/kimodo/to-moves.py. Do not edit. Their poses are in made.bin, read by load-more.js.\n// path: it goes somewhere and turns; turn: how far (radians, to the left), so the next round goes on from there.\nexport const MADE = {\n"+'\n'.join(index)+'\n};\n')
+open(moves+'made.js','w').write("// Moves made from words with NVIDIA's Kimodo by tools/kimodo/to-moves.py. Do not edit. Their poses are in made.bin, read by load-more.js.\n// path: it goes somewhere and turns; turn: how far (radians, to the left), so the next round goes on from there. stride: how far a round of a walk goes, in leg lengths.\nexport const MADE = {\n"+'\n'.join(index)+'\n};\n')
 print(len(index),'moves',len(data),'bytes')
