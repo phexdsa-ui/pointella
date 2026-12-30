@@ -17,6 +17,10 @@
 //                          or enemy fleets where the battle was. Then that place as a fight with nobody in it: { ...was, units: [], quiet:
 //                          true, foes }; else null. targetOf, headed, freeFor and sidesOf take it like any other
 //   nextAt(g, was)         the fight that goes on there now: the same monster or mothership, or a battle within RULES.battleR; or null
+//   warOf(g, team, { me, wing })   the fights that team is in, for the Overview's War tab, the ones against people first: [{ key, x, y,
+//                          who: two names at most without yours, n: how many people of the team, me: you are in it, wing: one of the set wing of
+//                          seats is, ft: the other side's biggest team or -1, foe: the one player there or '', mon: the monster's kind or
+//                          null, own, their: ships (a monster: % of its health), siege: a mothership of the team is under attack }]
 //   createRush(g, pid)     Speed join: .add(fight, ids) sends nothing itself, it speeds those fleets up as soon as they fly there
 //                          (online the server's answer takes a moment); .tick() every frame
 import { RULES, TYPES } from './rules.js';
@@ -73,6 +77,19 @@ export function shotAt(g, fight, f, turn = 0) {
   let at = ((f.id * 0.6180339887 + turn * 0.3819660113) % 1) * foes.reduce((n, u) => n + life(u), 0);
   for (const u of foes) { at -= life(u); if (at < 0) return { f: u }; }
   return { f: foes.at(-1) };
+}
+
+export function warOf(g, team, { me = -1, wing = new Set() } = {}) {
+  const out = [];
+  for (const q of fightsOf(g)) {
+    const people = new Set(q.units.map((f) => f.owner)); if (q.ms && !q.ms.defeated) people.add(q.ms.id);
+    const ours = [...people].filter((p) => g.P(p).team === team); if (!ours.length) continue;
+    const sides = sidesOf(g, q), foe = sides.filter((s) => s.team !== team).sort((a, b) => b.k - a.k)[0]; if (!foe) continue;
+    const them = [...people].filter((p) => g.P(p).team === foe.team), ships = (own) => sides.reduce((n, s) => n + ((s.team === team) === own ? s.ships : 0), 0);
+    out.push({ key: q.key, x: Math.round(q.x), y: Math.round(q.y), who: ours.filter((p) => p !== me).slice(0, 2).map((p) => g.P(p).name), n: ours.length, me: ours.includes(me), wing: ours.some((p) => wing.has(p)),
+      ft: foe.team, foe: them.length === 1 ? g.P(them[0]).name : '', mon: q.m?.kind ?? null, own: ships(true), their: q.m ? Math.ceil(foe.k * 100) : ships(false), siege: q.ms?.team === team });
+  }
+  return out.sort((a, b) => (a.ft < 0) - (b.ft < 0) || b.own + b.their - a.own - a.their);
 }
 
 const RUSH_S = 6;   // seconds it waits for a fleet to be on its way

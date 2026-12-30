@@ -5,6 +5,8 @@ import { teamColor } from './view.js';
 import { drawMothership, TEAM_LOOKS } from './looks.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createOverview, overviewRows } from './overview.js';
+import { createWarTab } from './war-tab.js';
+import { shortText } from './places.js';
 import { far, t as txt } from '../../ui/text.js';
 
 export function createAsks(ui) {
@@ -72,11 +74,13 @@ export function createAsks(ui) {
   }
 
   // ---------- the Overview: all that runs, from the tab on the left edge (overview.js) ----------
+  const war = createWarTab(ui, { here: () => ui.hereSys(), place: (sys) => shortText(ui.sysInfo(sys)) });
   const overview = createOverview({
-    tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'),
-    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.groups(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
+    tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'), all: () => ui.g.mode === 'chill',
+    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.groups(), war: war.groups(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, left: Number(el.dataset.until) - ui.g.T })) }),
     act(a) {
       if (a.go) lookThere(a.go.x, a.go.y, a.go.wide);
+      else if (a.place) ui.goPlace(a.place);
       else if (a.boost != null) { ui.boostFleets([ui.g.F(a.boost)]); return false; }   // the panel stays: there may be more to speed up
       else if (a.pick) { ui.closeRing(); ui.view.selected.clear(); for (const id of a.pick) ui.view.selected.add(id); ui.updateSide(); ui.hint(txt('{n} selected: tap the map', { n: a.pick.length }), 2600); }
       else if (a.ask != null) { const el = $('asks').querySelector(`.ask[data-pid="${a.ask}"]`); if (el && !el.classList.contains('marked')) markAsk(el, Number(a.ask)); }
@@ -86,6 +90,6 @@ export function createAsks(ui) {
   function lookThere(x, y, wide = 0) { ui.view.cam.x = x; ui.view.cam.y = y; ui.view.cam.z = Math.max(ui.view.cam.z, Math.min(ui.view.size.W, ui.view.size.H) / 1100); if (wide) ui.view.cam.z = Math.min(ui.view.cam.z, 0.6 * Math.min(ui.view.size.W, ui.view.size.H) / wide); ui.clampCam(); }
 
   return {
-    askShown, updateAsks, overview,
+    askShown, updateAsks, overview, war,
   };
 }

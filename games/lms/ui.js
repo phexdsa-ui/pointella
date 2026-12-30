@@ -104,7 +104,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; }, get rally() { return rally; },
+  get overview() { return overview; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -314,7 +314,7 @@ function updateTop() {
 }
 
 // ---------- help asks from your team (asks-view.js) ----------
-const asks = createAsks(ui), { askShown, updateAsks, overview } = asks;
+const asks = createAsks(ui), { askShown, updateAsks, overview, war: warTab } = asks;
 
 // ---------- what a tap on the map means (aim.js) ----------
 const aim = createAim(ui), { tpClose, tpStart, tpOpen, targetAt, WORD, FIGHT_TAP, closeAim, updateAim, tapMap, clampCam } = aim;
@@ -748,7 +748,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
-      updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); rally.frame(now / 1000); overview.tick(now);
+      updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); rally.frame(now / 1000); warTab.tick(now, overview.isOpen && overview.tab === 'war'); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
       placeCard.tick();

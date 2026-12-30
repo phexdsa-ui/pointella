@@ -2291,5 +2291,11 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Join the rally": "Mitmachen",
 "No fleet picked": "Keine Flotte gewählt",
 "{n} free": "{n} frei",
-"{n} teleport place, {free} free": {"one": "{n} Teleport-Platz, {free} frei", "other": "{n} Teleport-Plätze, {free} frei"}
+"{n} teleport place, {free} free": {"one": "{n} Teleport-Platz, {free} frei", "other": "{n} Teleport-Plätze, {free} frei"},
+"Flags": "Flaggen",
+"Nothing here right now": "Hier ist gerade nichts",
+"War": "Krieg",
+"No battles right now": "Gerade keine Kämpfe",
+"Join a Wing to see its battles here": "Tritt einem Geschwader bei, um hier seine Kämpfe zu sehen",
+"{who} against {foe}": "{who} gegen {foe}"
 } };

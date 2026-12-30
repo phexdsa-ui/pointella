@@ -132,8 +132,18 @@ A tab as thin as the strip, on the left edge right over what you do, opens a pan
 (Phex, on pictures of the game their players know: "thats what my players are used to"; [mock-up](../mocks/lms/hud-overview.jpg), "do it all").
 Its rose number counts what runs.
 
-- **Groups**: Help asks (the ones on screen), the flags by who set them ([flags.md](flags.md#who-set-them-and-how-many)), Building (your team's sites and next levels, with the convoy's way), Fleets (each one out, with
-  what it does; the ones at home in one row), Mercs. A group with nothing in it is not there.
+- **Tabs** (Phex: "overview needs tabs inside"): Fleets (each one out, with what it does; the ones at home in one row), Flags (in groups by who
+  set them, [flags.md](flags.md#who-set-them-and-how-many)), Building (your team's sites and next levels, with the convoy's way) and Mercs. Each
+  has the number of what runs in it, and the panel opens on the tab you had last. In Chill all are always there; in the other modes Building
+  and Mercs only with something in them (**choice**).
+- **War** (Phex: "we also need war tabs there. ongoing battles for wing and team seperated"), `games/lms/war-tab.js`: every battle going on that your
+  team is in, with two tabs of its own. **Wing**: someone of your Wing (you too) fights there. **Team**: all the others, so no battle is in both
+  (**choice**). A row says who against whom, the ships of both sides and a line in their colours; for a monster its health. Battles against
+  other teams come before those with monsters (**choice**). In Chill they come from every system that is awake: the server's `fights`
+  message, asked every 2 s while the tab is open, else every 10 s, 20 rows a tab at most. Go looks there; in another system it opens the
+  galaxy map on it, with Jump. They do not count in the tab's rose number outside, which is for what is yours (**choice**). A match outside
+  the galaxy has only the team's.
+- **Help asks**, the ones on screen, stand over the tabs, so they show on every one (**choice**).
 - **Each row** has a line of dots that fills, the time left and one key: **Go** looks there and closes the panel, **Speed** speeds that fleet up and
   the panel stays, **Send** picks the fleets at home for the map, **Call** opens the Mercs page (choice).
 - The dots fill from the moment the page first saw the row: the rules keep no start time, so after a reload they start again (choice).
