@@ -41,7 +41,30 @@ Phex: "defense is usually associated with a blue flag". The other colours, all t
   the map's, so fleets can be sent there as always.
 - You take down your own. One whose planter has left, or is beaten, anyone in the team can (**choice**).
 - A time that runs out races down in hundredths ([hud.md](hud.md#the-time-of-day)).
-- A teammate's new flag is a line in the chat with the way there; all of the team's are in the Overview and, small, on the minimap.
+- A teammate's new flag is a line in the chat with the way there; all flags you see are in the Overview and, small, on the minimap.
+
+## Who set them, and how many
+
+Phex (2026-12-30): "flags need to be available in the overview in categories who set them. and i guess there must be a limit".
+
+**In the Overview** ([hud.md](hud.md#the-overview)) they are four groups (**choice**), each row with its time and Go:
+
+| Group | What | At its right |
+| --- | --- | --- |
+| Your flags | what you planted for the team | how many of your five |
+| Rally leaders' flags | from teammates with the badge, the name before each | |
+| Your team's flags | from everyone else in the team, the name before each | |
+| Only you see these | My flags of this system or battle; they count nowhere as running | how many of this phone's 30, in all systems |
+
+**The limits** (**choice**; `MARK` and `MARK_EACH` in `marks.js`), at once:
+
+| | Event | Teleport here | Primary target | Defend | Rally | Together |
+| --- | --- | --- | --- | --- | --- | --- |
+| One player | 1 | 5 | 1 | 2 | 1 | 5 |
+| The team | 3 | 9 | 1 | 3 | 2 | |
+
+A flag that ends or is taken down makes room at once. At the limit the ring says so when you pick the kind, before anything is dragged. Of My flags
+the phone keeps 30, and the 31st is refused: before, the oldest went without a word.
 
 ## Together: your own formation flight
 

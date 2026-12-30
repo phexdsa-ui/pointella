@@ -96,7 +96,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 42;   // 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 43;   // 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at

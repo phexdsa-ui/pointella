@@ -2228,7 +2228,6 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "your team has {n} of these already": "twoja drużyna ma już takich {n}",
 "{name} planted it": "postawił(a) ją {name}",
 "{name} has that place": "to miejsce ma {name}",
-"Flags": "Flagi",
 "Put a flag here": "Postaw tu flagę",
 "Flag": "Flaga",
 "Flags: mark a place for yourself or your team": "Flagi: oznacz miejsce dla siebie lub drużyny",
@@ -2269,5 +2268,12 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "Stop": "Stop",
 "Rally leader": "Dowódca zbiórki",
 "{n} fleet": {"one": "{n} flota", "few": "{n} floty", "many": "{n} flot", "other": "{n} floty"},
-"{n} player": {"one": "{n} gracz", "few": "{n} graczy", "many": "{n} graczy", "other": "{n} gracza"}
+"{n} player": {"one": "{n} gracz", "few": "{n} graczy", "many": "{n} graczy", "other": "{n} gracza"},
+"you have {n} of these already": "masz już takich {n}",
+"you have {n} flags already: take one down": "masz już {n} flag: zdejmij jedną",
+"{n} flags of your own is all this phone keeps: take one down": "Ten telefon pamięta najwyżej {n} twoich flag: zdejmij jedną",
+"Your flags": "Twoje flagi",
+"Rally leaders' flags": "Flagi dowódców",
+"Your team's flags": "Flagi drużyny",
+"Only you see these": "Widzisz tylko ty"
 } };

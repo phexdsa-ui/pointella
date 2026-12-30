@@ -1,9 +1,9 @@
 // Last Man Standing: the Overview, everything of yours that is running, from a thin tab on the left edge (docs/lms/hud.md,
 // "The Overview"; Phex picked it from mocks of what the players know: "thats what my players are used to", "do it all").
 //
-//   overviewRows(g, me, { asks })   what is running now, no DOM: [{ title, icon, rows: [{ id, icon, text, left (s or null), key, act }] }]
+//   overviewRows(g, me, { asks })   what is running now, no DOM: [{ title, icon, count ("2 / 5"), rows: [{ id, icon, text, left (s or null), key, act }] }]
 //        asks: [{ id, icon, text, left }]   the help asks on screen, newest first
-//        flags: the team's flags as rows (marks-view.js)
+//        flags: the flags you see, in groups by who set them, each { title, count, rows } (marks-view.js; Phex: "in categories who set them")
 //        act: { go: {x, y} } look there | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //   const ov = createOverview({ tab, panel, veil, rows, act })   rows(): the above; act(a): do it; ov.open / close / isOpen / tick(now)
 // A row's bar runs from the first time the page saw it: the rules keep no start time, so after a reload it starts again (choice).
@@ -17,7 +17,7 @@ import { countdown, t as txt, lower, tn as txn } from '../../ui/text.js';
 export function overviewRows(g, me, { asks = [], flags = [] } = {}) {
   const p = g.P(me), out = [], add = (title, icon, rows) => { if (rows.length) out.push({ title, icon, rows }); };
   add(txt('Help asks'), 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, left: a.left, key: txt('Go'), act: { ask: a.id } })));
-  add(txt('Flags'), 'flag', flags);
+  for (const f of flags) if (f.rows.length) out.push({ title: f.title, icon: 'flag', count: f.count, rows: f.rows });
   // your team's sites and next levels: the convoy's way there, or a ruin's repair
   add(txt('Building'), 'build', (g.structs ?? []).filter((s) => s.team === p.team && (!s.built || s.up)).map((s) => {
     const h = g.haulers.find((q) => q.kind === 'convoy' && q.to === s.id);
@@ -67,7 +67,8 @@ export function createOverview({ tab, panel, veil, rows, act }) {
   function draw(groups) {
     const want = [];
     for (const q of groups) {
-      let h = body.querySelector(`[data-group="${q.title}"]`); if (!h) { h = document.createElement('h4'); h.dataset.group = q.title; h.innerHTML = `${ti(q.icon)}<span>${q.title}</span>`; dotIcons(h); }
+      let h = body.querySelector(`[data-group="${q.title}"]`); if (!h) { h = document.createElement('h4'); h.dataset.group = q.title; h.innerHTML = `${ti(q.icon)}<span>${q.title}</span><small></small>`; dotIcons(h); }
+      if (h.lastChild.textContent !== (q.count ?? '')) h.lastChild.textContent = q.count ?? '';
       want.push(h, ...q.rows.map(row));
     }
     // only what changed moves, so a finger on a key never loses it

@@ -67,7 +67,22 @@ try {
   await tap(disc('jump')); await wait(80); check('Teleport: the see-through station stands at the flag', L.view.tpPreview && Math.hypot(L.view.tpPreview.tx - m.x, L.view.tpPreview.ty - m.y) < 2);
   $('sk-teleport').click(); await wait(50);
   g.plant(foe.id, 'defend', foe.x, foe.y); check('another team\'s flags stay theirs', L.flags.list().length === 1);
-  await tap($('ovTab')); await wait(120); check('the Overview has them, with the way there', /Teleport place 1/.test($('overview').textContent)); L.flags.close(); await tap($('ovTab'));
+
+  section('in the Overview, by who set them; the limit');
+  const other = g.players.find((q) => q.team === P.team && q.id !== me && q.id !== mate.id); other.leader = true;
+  g.plant(other.id, 'defend', P.x - 400, P.y); await plant('own'); await tap(disc('go')); await wait(80); await plant('tp'); await tap(disc('go')); await wait(80);
+  const groups = () => { const out = {}; let k = null; for (const el of $('overview').querySelectorAll('.body > *')) { if (el.tagName === 'H4') { k = el.dataset.group; out[k] = { n: el.querySelector('small').textContent, rows: [] }; } else out[k].rows.push(el); } return out; };
+  const tabN = () => Number($('ovTab').querySelector('.cnt').textContent || 0);
+  const before = tabN(); L.flags.close(); await tap($('ovTab')); await wait(300); let G = groups(); const F = ['Your flags', 'Rally leaders\' flags', 'Your team\'s flags', 'Only you see these'];
+  check('four groups: yours, the rally leaders\', the team\'s, and those only you see', F.every((k) => G[k]?.rows.length === 1), Object.entries(G).map(([k, q]) => `${k}: ${q.rows.length}`).join(', '));
+  check('who set it stands before it', G[F[2]].rows[0].textContent.includes(`${mate.name}: Teleport place 1`) && G[F[1]].rows[0].textContent.includes(`${other.name}: Defend`) && /^Teleport place 2/.test(G[F[0]].rows[0].querySelector('.nm').textContent), G[F[2]].rows[0].textContent);
+  check('how many of how many', G[F[0]].n === '1 / 5' && G[F[3]].n === '1 / 30' && !G[F[2]].n, `${G[F[0]].n}, ${G[F[3]].n}`);
+  check('the tab counts the three that run out, not your own', before === 3, String(before));
+  { const a = L.hudAudit(D), b = $('overview').getBoundingClientRect(); check('nothing is wider than the panel', !a.overlap.length && [...$('overview').querySelectorAll('h4, .r, h4 small')].every((e) => e.getBoundingClientRect().right <= b.right), a.overlap.join('; ')); }
+  L.view.cam.x += 2500; await tap(G[F[3]].rows[0].querySelector('.pt-key')); await wait(60); { const o = L.flags.list().find((q) => q.kind === 'own'); check('Go looks at your own', Math.hypot(L.view.cam.x - o.x, L.view.cam.y - o.y) < 60 && $('overview').hidden); }
+  for (let i = 0; i < 4; i++) g.plant(me, 'tp', P.x, P.y + 900 + i * 300);
+  await tap($('sk-flag')); await wait(80); await tap(disc('tp')); await wait(80); check('at five the ring says so before you drag anything', /5 of these already|5 flags already/.test(hint()) && L.flags.kind === null && $('flring').hidden, hint());
+  await tap($('ovTab')); await wait(300); check('…and the Overview has 5 / 5', groups()[F[0]].n === '5 / 5', groups()[F[0]]?.n); await tap($('ovTab'));
 
   section('in Chill');
   await open('&chill&seed=4', 360, 640); g = L.g; await until(() => L.galView?.isOpen, 12000); $('cam-galaxy').click(); await until(() => !L.galView.isOpen, 6000); await wait(400);
@@ -81,7 +96,10 @@ try {
   ev.at = Date.now() + 250; await until(() => /starts now/.test(hint()), 3000); check('when it starts, a word on the screen', /Monster Hunt starts now/.test(hint()), hint());
   L.placeCard.open(L.view.cam.x + 100, L.view.cam.y + 100); await wait(80); const c = $('place').getBoundingClientRect(); check('the coordinates\' card has Flag, and fits', D.querySelector('#place [data-do=flag]').offsetParent && c.left >= 0 && c.right <= 360);
   await tap(D.querySelector('#place [data-do=flag]')); await wait(80); check('…it opens the kinds right there, with Event', ids().startsWith('own,event,') && !$('place').offsetParent); await tap(disc('own')); await wait(80); await tap(disc('go')); await wait(80);
-  check('your own flag is a kept place: it stays in this system', JSON.parse(localStorage.getItem('lms.places') ?? '[]').length === 1 || L.flags.list().some((q) => q.kind === 'own'));
+  const mineHere = () => L.flags.list().filter((q) => q.kind === 'own'), old = mineHere()[0];
+  check('your own flag is a kept place: it stays in this system', mineHere().length === 1);
+  for (let i = 0; i < 40; i++) { L.placeCard.open(5000 + i * 200, 5000); D.querySelector('#place [data-do=keep]').click(); } L.placeCard.close();
+  check('30 of your own at most: the next one says so, and none goes for it', mineHere().length === 30 && /30 flags/.test(hint()) && mineHere().some((q) => q.x === old.x && q.y === old.y), `${mineHere().length}, ${hint()}`);
 } catch (e) { check(`the page ran through (${e.message})`, false); }
 f?.remove(); back(); t.done();
 </script>

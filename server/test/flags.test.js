@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, defaultPlayers } from '../../games/lms/rules.js';
 import { createReplica, cleanArgs, sum, TICK } from '../../games/lms/sync.js';
-import { MARK, EVENT_AFTER, wakeMarks } from '../../games/lms/marks.js';
+import { MARK, MARK_EACH, EVENT_AFTER, wakeMarks } from '../../games/lms/marks.js';
 
 const game = (o = {}) => createGame({ seed: 5, players: defaultPlayers(4), teamSize: 4, ...o });
 const run = (g, s) => { for (let i = 0; i < s / TICK; i++) g.step(TICK); };
@@ -39,7 +39,23 @@ test('teleport here: numbers, one place a player, gone when they are there', () 
   g.P(q).x = two.x; g.P(q).y = two.y; run(g, 0.1);
   assert.deepEqual(g.marks.map((m) => m.n), [1, 3]);
   g.plant(0, 'tp', 0, 3000); assert.equal(g.marks.at(-1).n, 2);   // the free number again
-  for (let i = 0; i < 9; i++) g.plant(0, 'tp', 0, i * 100); assert.equal(g.marks.length, MARK.tp.max);
+  const team = g.players.filter((p) => p.team === g.P(0).team).map((p) => p.id);
+  for (let i = 0; i < 9; i++) g.plant(0, 'tp', 0, i * 100); assert.equal(g.marks.length, MARK.tp.each);   // one player's
+  for (const p of team) for (let i = 0; i < 9; i++) g.plant(p, 'tp', 0, i * 100); assert.equal(g.marks.length, MARK.tp.max);   // and the team's
+});
+test('a limit for each player: of each kind, and five together; room again when one goes', () => {
+  const g = game({ mode: 'chill' }), q = mate(g, 0), at = Date.now() + 6e5, prey = { on: { kind: 'monster', id: g.monsters.find((m) => m.alive).id } };
+  assert.ok(g.plant(0, 'rally', 0, 0).ok); const no = g.plant(0, 'rally', 900, 0); assert.equal(no.ok, false); assert.match(no.why, /you have 1/);
+  assert.ok(g.plant(q, 'rally', 900, 0).ok, 'a teammate still can');
+  assert.ok(g.plant(0, 'event', 0, 0, { at, left: 600 }).ok); assert.equal(g.plant(0, 'event', 0, 0, { at, left: 600 }).ok, false);
+  const on = { on: { kind: 'ms', id: q } };
+  assert.ok(g.plant(0, 'defend', 0, 0, on).ok); assert.ok(g.plant(0, 'defend', 500, 0).ok); assert.equal(g.plant(0, 'defend', 900, 0).ok, false);
+  assert.ok(g.plant(0, 'defend', 0, 0, on).ok, 'the same thing again renews it');
+  assert.ok(g.plant(0, 'tp', 0, 500).ok); const mine = () => g.marks.filter((m) => m.by === 0); assert.equal(mine().length, MARK_EACH);
+  const full = g.plant(0, 'tp', 0, 900); assert.equal(full.ok, false); assert.match(full.why, /5 flags/); assert.match(g.mayPlant(0, 'tp'), /5 flags/); assert.equal(g.mayPlant(q, 'tp'), null);
+  assert.equal(g.plant(0, 'prime', 0, 0, prey).ok, false);
+  g.unplant(0, mine().find((m) => m.kind === 'tp').id); assert.ok(g.plant(0, 'prime', 0, 0, prey).ok);
+  assert.ok(g.plant(0, 'prime', 0, 0, prey).ok, 'a new target takes the old one\'s place, at five too'); assert.equal(mine().length, MARK_EACH);
 });
 test('taking one down: your own, or one whose planter is gone', () => {
   const g = game(), q = mate(g, 0); g.P(0).bot = false;

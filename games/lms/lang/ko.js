@@ -2228,7 +2228,6 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "your team has {n} of these already": "팀에 이미 {n}개 있어요",
 "{name} planted it": "{name} 님이 세운 깃발이에요",
 "{name} has that place": "{name} 님의 자리예요",
-"Flags": "깃발",
 "Put a flag here": "여기에 깃발 세우기",
 "Flag": "깃발",
 "Flags: mark a place for yourself or your team": "깃발: 나 또는 팀을 위해 장소를 표시해요",
@@ -2269,5 +2268,12 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Stop": "중지",
 "Rally leader": "집결 대장",
 "{n} fleet": {"other": "함대 {n}개"},
-"{n} player": {"other": "{n}명"}
+"{n} player": {"other": "{n}명"},
+"you have {n} of these already": "이미 {n}개 있어요",
+"you have {n} flags already: take one down": "깃발이 이미 {n}개예요: 하나를 거두세요",
+"{n} flags of your own is all this phone keeps: take one down": "이 휴대폰에는 내 깃발을 {n}개까지만 둘 수 있어요: 하나를 거두세요",
+"Your flags": "내가 꽂은 깃발",
+"Rally leaders' flags": "집결 대장의 깃발",
+"Your team's flags": "팀의 깃발",
+"Only you see these": "나만 보여요"
 } };

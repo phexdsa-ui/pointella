@@ -8,13 +8,14 @@
 //     fl.list(now)    the flags you see, as drawFlag wants them, with x, y on the map
 //     fl.tap(sx, sy)  true: that was a flag's cloth, its ring is open
 //     fl.grab / drag / drop(e)   the see-through flag under the finger
-//     fl.draw(ctx, S, z, t)  fl.frame(t)  fl.close()  fl.rows()  for the Overview
+//     fl.draw(ctx, S, z, t)  fl.frame(t)  fl.close()  fl.groups()  for the Overview, by who set them  fl.full()  the words when 30 are kept
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, dotIcons, ti } from '../../ui/icons.js';
 import { race, clock, timeOfDay, t as txt, tn as txn, language } from '../../ui/text.js';
 import { createAimRing } from './aim-ring.js';
 import { insets } from './hud.js';
-import { MARK_EVENTS, EVENT_AHEAD } from './marks.js';
+import { MARK_EVENTS, MARK_EACH, EVENT_AHEAD } from './marks.js';
+import { KEEP_MAX, xyText } from './places.js';
 
 const C = BRAND.color, TAU = Math.PI * 2, BG = 'Bungee, Fredoka, system-ui', FR = 'Fredoka, system-ui';
 export const FLAG_COLOUR = Object.freeze({ own: C['mood-mint'], event: C['mood-amber'], tp: C['mood-sky'], rally: C['mood-lilac'], prime: C.bad, defend: C.dot });
@@ -118,7 +119,10 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     frame(performance.now() / 1000);
   }
   const SAY = { own: () => txt('Only you see it. Drag it where you want it'), event: () => txt('Drag it where it starts, and set the time'), rally: () => txt('Fleets gather here for an attack. Drag it where you want it'), tp: () => txt('A place for one player. Drag it where you want it'), prime: () => txt('Drag it onto an enemy, a monster or a pirate'), defend: () => txt('Drag it onto a station, or anywhere') };
+  const full = () => txt('{n} flags of your own is all this phone keeps: take one down', { n: KEEP_MAX }), ownFull = () => (here() === null ? own().length >= KEEP_MAX : kept.full);
   function start(k) {
+    const why = k === 'own' ? (ownFull() ? full() : null) : k === 'defend' ? null : ui.g.mayPlant(ui.ME, k);   // said before the flag is dragged about; Defend may only renew one
+    if (why) { close(); ui.hint(why, 2600); return; }
     kind = k; const w = at; ui.setMode('flag', SAY[k]()); at = w; kind = k;
     if (k === 'event') { const s = ui.view.toScreen(w.x, w.y); if (innerHeight > innerWidth && innerHeight < 720) at = ui.view.toWorld(s.x, Math.min(s.y, innerHeight / 2 - 50));   // room for the time under it
       firstWhen(); sheet.hidden = false; paint(); }
@@ -221,6 +225,22 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     if (calls?.g !== ui.g) calls = { g: ui.g, ids: new Set(all.filter((m) => m.at <= t).map((m) => m.id)) };
     for (const m of all) if (m.at <= t && !calls.ids.has(m.id)) { calls.ids.add(m.id); ui.hint(txt('{name} starts now', { name: MARK_EVENTS[m.what].name() }), 5000); }
   }
+  // ---------- the Overview's lines: who set them ----------
+  function groups() {
+    const by = { mine: [], lead: [], team: [] };
+    for (const m of ui.g.marksFor(team(), now())) {
+      const p = ui.g.P(m.by), who = m.by === ui.ME ? 'mine' : p?.leader ? 'lead' : 'team';
+      const word = m.kind === 'event' ? `${MARK_EVENTS[m.what].name()} ${startsAt(m.at, now())}` : m.kind === 'tp' ? txt('Teleport place {n}', { n: m.n }) : NAME[m.kind]();
+      by[who].push({ id: `k${m.id}`, icon: `fl-${m.kind}`, text: who === 'mine' || !p ? word : `${p.name}: ${word}`, left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } });
+    }
+    const only = own(), n = here() === null ? only.length : kept.list.length;
+    return [
+      { title: txt('Your flags'), count: `${by.mine.length} / ${MARK_EACH}`, rows: by.mine },
+      { title: txt('Rally leaders\' flags'), rows: by.lead },
+      { title: txt('Your team\'s flags'), rows: by.team },
+      { title: txt('Only you see these'), count: `${n} / ${KEEP_MAX}`, rows: only.map((p) => ({ id: `o${Math.round(p.x)}_${Math.round(p.y)}`, icon: 'fl-own', text: p.name || xyText(p.x, p.y), left: null, key: txt('Go'), act: { go: { x: p.x, y: p.y } }, idle: true })) },   // they wait, they don't run: not in the tab's number
+    ];
+  }
   return {
     open, close, tap, list, frame, sheet,
     get isOpen() { return !!(at || picked); }, get kind() { return kind; }, get spot() { return at; }, get ring() { return ringOf; },
@@ -241,9 +261,7 @@ export function createFlags(ui, { kept, here, now = Date.now, doc = document }) 
     drag(e) { if (!hold) return false; hold.moved ||= Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 6; if (hold.moved) at = ui.view.toWorld(e.clientX + hold.dx, e.clientY + hold.dy); return true; },
     drop() { const h = hold; hold = null; return !!h; },
     put(w) { at = { x: w.x, y: w.y }; },
-    // the Overview's lines
-    rows: () => ui.g.marksFor(team(), now()).map((m) => ({ id: `k${m.id}`, icon: `fl-${m.kind}`, text: m.kind === 'event' ? `${MARK_EVENTS[m.what].name()} ${startsAt(m.at, now())}` : m.kind === 'tp' ? txt('Teleport place {n}', { n: m.n }) : NAME[m.kind](),
-      left: m.kind === 'event' ? Math.max(0, (m.at - now()) / 1000) : Math.max(0, m.until - ui.g.T), key: txt('Go'), act: { go: { x: m.x, y: m.y } } })),
+    full, groups,
   };
 }
 export const FLAG_NAME = NAME;

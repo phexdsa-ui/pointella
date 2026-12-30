@@ -25,7 +25,7 @@ test('joining: every player has a place of their own at the flag, one rally each
   run(g, 40);
   const fs = [...me.fleets, ...a.fleets]; assert.ok(fs.every((f) => f.state === 'hold' && f.rally === m.id));
   for (const p of fs) for (const q of fs) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 80, 'nobody on anybody');
-  g.plant(0, 'rally', 3000, 1000); g.join(a.id, g.marks[1].id);
+  g.plant(a.id, 'rally', 3000, 1000); g.join(a.id, g.marks[1].id);
   assert.deepEqual(m.in.map((i) => i.pid), [me.id]); assert.equal(g.rallyOf(a.id).id, g.marks[1].id);
 });
 test('an order of your own takes those fleets out; with the last one you are out', () => {
