@@ -40,6 +40,7 @@
 //                       onPrize({ sys, team }) a prize system changed hands; a beaten mothership is sent home (onSay)
 //   net.built(sys)      the 🏗 page (docs/lms/built.md): asks for your team's systems with something built and sys's
 //                       structures; onBuilt({ systems, shown })
+//   net.fights()        asks for your team's fights in all systems; net.fought: { at, winged (you are in a Wing), list: [{ sys, ...warOf (fights.js) }] }
 //   net.watch(sys)      👁 Watch: a copy of another system's game that follows it, without moving; onWatch(w)
 //   net.watched         { g, rep, sys } while watching, else null; net.unwatch() stops
 //   net.stepWatch()     every frame while watching: plays its ticks
@@ -186,6 +187,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     galcopy(m) { try { localStorage.setItem(GAL, JSON.stringify({ galaxy: m.galaxy, at: m.at, data: m.data })); } catch { /* full or private mode */ } if (m.bye) bye = true; },
     where(m) { onWhere(m.here); },
     built(m) { onBuilt(m); },
+    fights(m) { if (Array.isArray(m.list)) net.fought = { at: performance.now(), winged: !!m.winged, list: m.list }; },
     watch(m) {
       const gal = gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
       const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, galaxy: { gal, here: m.sys, explore: !!m.explore } });
@@ -237,7 +239,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   }
 
   const net = {
-    g: null, pid: -1, mode: null, arm: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(), ships: new Map(), whos: new Map(),
+    g: null, pid: -1, mode: null, arm: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, fought: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(), ships: new Map(), whos: new Map(),
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -273,6 +275,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     recover(code) { const up = ws?.readyState === 1; say({ t: 'recover', code }); return up; },
     tellShips,
     board(m) { if (m?.t === 'events' || m?.t === 'event') say(m); },
+    fights() { say({ t: 'fights' }); },
     built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
     make(name, size, mode = null) { say({ t: 'make', name, size, ...(mode === 'rift' && { mode }) }); },
     join(name, which) { say({ t: 'join', name, ...which }); },

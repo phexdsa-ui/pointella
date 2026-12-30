@@ -442,3 +442,25 @@ test('your commander on the server: an own piece for a won monster fight, others
   ann.say({ t: 'commander', who: 'nobody', show: true }); run(0.2);
   assert.equal(heard().cmd, undefined, 'nonsense is nobody');
 });
+
+test('fights: the team\'s battles in all systems, the Wing\'s marked, never another team\'s', () => {
+  const lobby = createLobby({ seed: () => 5 }), run = (n) => { for (let i = 0; i < Math.round(n * 10); i++) lobby.step(0.1); };
+  const ann = phone(lobby, 'Ann'); run(0.5);
+  const m = lobby.matches.find((x) => x.seats.has(ann.token)), pid = m.seats.get(ann.token).pid, g = m.g, team = g.P(pid).team;
+  ann.say({ t: 'fights' });
+  assert.deepEqual([ann.last('fights').winged, ann.last('fights').list], [false, []], 'no Wing, no battle');
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
+  const mate = g.players.find((p) => p.team === team && p.id !== pid) ?? null, [foe, third] = [1, 2].map((k) => g.players.find((p) => p.team === (team + k) % 4));
+  const fight = (id, list) => { g.battles.push({ id, x: id, y: 0, ms: null, t: 0, lastStand: new Set() }); for (const [p, k, n] of list) Object.assign(p.fleets[k], { ships: n, battle: id, state: 'fight', x: id, y: 0 }); };
+  if (foe && third) fight(9003, [[foe, 0, 5], [third, 0, 5]]);
+  const mon = g.monsters.find((q) => q.alive); Object.assign(g.P(pid).fleets[1], { ships: 8, state: 'monster', mon: mon.id, x: mon.x, y: mon.y });
+  if (foe) fight(9001, [[g.P(pid), 0, 20], [foe, 1, 12]]);
+  if (mate && foe) fight(9002, [[mate, 0, 9], [foe, 2, 3]]);
+  ann.say({ t: 'fights' }); const { winged, list } = ann.last('fights');
+  assert.equal(winged, true);
+  assert.ok(!list.some((f) => f.key === 'b9003'), 'two other teams: not told');
+  const own = list.find((f) => f.key === 'b9001'); if (foe) assert.deepEqual([own.me, own.wing, own.own, own.their, own.ft, own.foe, own.sys], [true, true, 20, 12, foe.team, foe.name, m.sys]);
+  if (mate && foe) assert.equal(list.find((f) => f.key === 'b9002').wing, false, 'a teammate outside the Wing');
+  const mo = list.find((f) => f.mon); assert.ok(mo && mo.ft === -1 && mo.their === 100 && mo.wing, JSON.stringify(mo));
+  if (foe) assert.ok(list.indexOf(own) < list.indexOf(mo), 'battles against people first');
+});

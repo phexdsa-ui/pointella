@@ -53,6 +53,7 @@ import { fleetOk } from '../../games/lms/fleets.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
+import { warOf } from '../../games/lms/fights.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createSignIn } from './google.js';
@@ -90,6 +91,7 @@ export const ASK_S = 10;        // a phone waits this long for its match to come
 export const HOLD_S = 8;        // a match taken over waits this long for everybody
 export const COPY_MAX_S = 300;  // older copies are refused
 
+const FIGHTS = 20;   // the War tab's rows for the Wing and for the team, at most (choice)
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
@@ -685,6 +687,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
           const sys = Number.isInteger(m.sys) && gx.gal.systems[m.sys] ? m.sys : null;
           say({ t: 'built', ...gx.builtOf(p.team, token, matches, sys) });
+        },
+        // the Overview's War tab (docs/lms/hud.md): your team's fights in every system that is awake, your Wing's marked
+        fights() {
+          if (!gx || match.sys === null) return;
+          const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
+          const id = gx.wings.of(token), mates = new Set(id == null ? [] : gx.wings.members(id));
+          const list = matches.filter((q) => q.sys != null && !q.g.over && q.g.fleets.length).flatMap((q) => {
+            const wing = new Set([...q.seats].filter(([t]) => mates.has(t)).map(([, s]) => s.pid));
+            return warOf(q.g, p.team, { me: q === match ? p.id : -1, wing }).map((f) => ({ sys: q.sys, ...f }));
+          });
+          list.sort((a, b) => (a.ft < 0) - (b.ft < 0) || (b.sys === match.sys) - (a.sys === match.sys) || b.own + b.their - a.own - a.their);
+          say({ t: 'fights', winged: id != null, list: [...list.filter((f) => f.wing).slice(0, FIGHTS), ...list.filter((f) => !f.wing).slice(0, FIGHTS)] });
         },
         // 👁 Watch (step 4): look into another system of the galaxy without moving; it wakes if it sleeps.
         // Only a system where your team has built something (choice).

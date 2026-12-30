@@ -2293,5 +2293,9 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "{n} free": "{n}개 비어 있음",
 "{n} teleport place, {free} free": {"other": "순간이동 자리 {n}개, {free}개 비어 있음"},
 "Flags": "깃발",
-"Nothing here right now": "지금은 아무것도 없습니다"
+"Nothing here right now": "지금은 아무것도 없습니다",
+"War": "전쟁",
+"No battles right now": "지금은 전투가 없습니다",
+"Join a Wing to see its battles here": "윙에 가입하면 여기에서 윙의 전투를 볼 수 있습니다",
+"{who} against {foe}": "{who} 대 {foe}"
 } };

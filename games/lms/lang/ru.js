@@ -2293,5 +2293,9 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "{n} free": "свободно: {n}",
 "{n} teleport place, {free} free": {"one": "{n} место телепорта, свободно: {free}", "few": "{n} места телепорта, свободно: {free}", "many": "{n} мест телепорта, свободно: {free}", "other": "{n} места телепорта, свободно: {free}"},
 "Flags": "Флаги",
-"Nothing here right now": "Сейчас здесь пусто"
+"Nothing here right now": "Сейчас здесь пусто",
+"War": "Война",
+"No battles right now": "Сейчас боёв нет",
+"Join a Wing to see its battles here": "Вступи в Крыло, чтобы видеть здесь его бои",
+"{who} against {foe}": "{who} против {foe}"
 } };

@@ -2293,5 +2293,9 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "{n} free": "wolne: {n}",
 "{n} teleport place, {free} free": {"one": "{n} miejsce teleportu, wolne: {free}", "few": "{n} miejsca teleportu, wolne: {free}", "many": "{n} miejsc teleportu, wolne: {free}", "other": "{n} miejsca teleportu, wolne: {free}"},
 "Flags": "Flagi",
-"Nothing here right now": "Teraz nic tu nie ma"
+"Nothing here right now": "Teraz nic tu nie ma",
+"War": "Wojna",
+"No battles right now": "Teraz nie ma walk",
+"Join a Wing to see its battles here": "Dołącz do Skrzydła, aby widzieć tu jego walki",
+"{who} against {foe}": "{who} przeciw {foe}"
 } };
