@@ -63,9 +63,9 @@
 // tests read window.__fight (t, fight, ids, loading, error, frames, fighters, sparks, seek(t)).
 import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
-import { RIGGED } from '../src/chars/cast/rigged.js';
+import { RIGGED, firstLook } from '../src/chars/cast/rigged.js';
 import { createActor } from '../src/chars/moves/play.js';
-import { makeFight } from '../src/story/fight.js';
+import { SIZES, makeFight } from '../src/story/fight.js';
 import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createTalker, talkTurns } from '../src/chars/talk.js';
@@ -92,7 +92,8 @@ const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (at, text
 const made = new Map(); // id -> the built character, kept for the next fight (the two last ones)
 async function build(id, part) {
   if (made.has(id)) return made.get(id);
-  const c = await buildTextured(scene, id, { jaw: true, step: (at, text) => step((part + at) / 2, text) });
+  const c = await buildTextured(scene, id, { jaw: true, look: firstLook(id), step: (at, text) => step((part + at) / 2, text) });
+  c.worn?.fight(SIZES[id]);
   c.actor = createActor(c); // at rest, before it is put anywhere
   c.place = new THREE.Group(); let g = c.mesh; while (g.parent !== scene) g = g.parent; scene.add(c.place); c.place.add(g);
   const gone = c.dispose; c.dispose = () => { gone(); scene.remove(c.place); c.place.remove(g); };
@@ -118,8 +119,8 @@ async function start(ids = state.ids) {
   $('load').hidden = true; $('bars').hidden = false; state.loading = false;
   state.t = Math.max(0, +(q.get('t') || 0)); settle();
 }
-let done = 0, line = null; // done: events and lines before this time have happened
-function settle() { done = state.t; line = null; hush(); arena.reset(state.t); state.hits = 0; state.said = []; lastEye = null; }
+let clothAt = 0, done = 0, line = null; // clothAt: how far the cloth has come; done: events and lines before this time have happened
+function settle() { done = state.t; line = null; hush(); arena.reset(state.t); clothAt = state.t; for (const c of state.fighters) c.worn?.rest(); state.hits = 0; state.said = []; lastEye = null; }
 function hush() { voice.stop(); $('say').hidden = true; line = null; }
 function say(l) {
   const id = state.ids[l.who]; state.said.push(l.text); line = { ...l, id, v: null, secs: l.text.length / 14 };
@@ -138,10 +139,10 @@ function draw(t, dt) {
     if (!M[i].out) talkTurns(s.extra.turns, t, p, talking);
     c.place.position.set(s.x, -c.actor.floor * s.size, 0); c.place.rotation.y = s.dir * Math.PI / 2; c.place.scale.setScalar(s.size); c.place.updateMatrixWorld(true);
     c.actor.apply(s.pose, s.extra); c.place.updateMatrixWorld(true);
-    if (c.highlights.visible) c.update();
+    if (c.worn || c.highlights.visible) c.update({ dt: Math.max(0, t - clothAt) }); // in the fight's own time, slow blows too
     c.face?.set(face); s.hip = c.actor.spot('Hip'); s.wx = s.x + s.dir * s.hip.z * s.size; s.hy = (s.hip.y - c.actor.floor) * s.size; { const e = c.actor.spot('Head'); s.head = [s.x + s.dir * e.z * s.size, (e.y - c.actor.floor) * s.size]; } s.ends = ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((b) => s.x + s.dir * c.actor.spot(b).z * s.size); state.face = face;
   });
-  state.now = S;
+  state.now = S; clothAt = t;
   f.health(t).forEach((h, i) => { const n = Math.ceil(h * 12 - 1e-6); [...$('bars').children[i].querySelector('p').children].forEach((d, k) => d.classList.toggle('on', k < n)); });
   arena.update(t, S.map((s) => [s.wx, s.hy]));
   shoot(t, S, dt);

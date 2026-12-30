@@ -2237,7 +2237,6 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "your team has {n} of these already": "đội của bạn đã có {n} cờ loại này",
 "{name} planted it": "{name} đã cắm cờ này",
 "{name} has that place": "{name} đã nhận chỗ đó",
-"Flags": "Cờ",
 "Put a flag here": "Cắm cờ ở đây",
 "Flag": "Cờ",
 "Flags: mark a place for yourself or your team": "Cờ: đánh dấu một nơi cho bạn hoặc cả đội",
@@ -2278,5 +2277,17 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Stop": "Dừng",
 "Rally leader": "Chỉ huy tập hợp",
 "{n} fleet": {"other": "{n} hạm đội"},
-"{n} player": {"other": "{n} người chơi"}
+"{n} player": {"other": "{n} người chơi"},
+"you have {n} of these already": "bạn đã có {n} cờ loại này",
+"you have {n} flags already: take one down": "bạn đã có {n} cờ: hãy gỡ một cờ",
+"{n} flags of your own is all this phone keeps: take one down": "Điện thoại này chỉ giữ {n} cờ riêng: hãy gỡ một cờ",
+"Your flags": "Cờ của bạn",
+"Rally leaders' flags": "Cờ của chỉ huy",
+"Your team's flags": "Cờ của đội",
+"Only you see these": "Chỉ bạn thấy",
+"Flying to the rally": "Đang bay tới điểm tập hợp",
+"At the rally": "Ở điểm tập hợp",
+"flying to the rally": "đang bay tới điểm tập hợp",
+"Join the rally": "Tham gia",
+"No fleet picked": "Chưa chọn hạm đội"
 } };

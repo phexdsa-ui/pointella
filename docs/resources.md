@@ -14,7 +14,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | --- | --- | --- |
 | Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; the commander's characters and gear, one at a time, when looked at |
 | Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
-| Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 93, 79 and 58 MB |
+| Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 110, 79 and 58 MB |
 | The eight tools ([game-apps.md](game-apps.md#the-tools)) | their page and scripts, small pictures, the voices they play | what they show, most of it one character or ship at a time |
 | Dice, Tower | everything (1.4 MB) | nothing |
 

@@ -7,7 +7,8 @@
 //   attack  { to, at, by } or null: ordered, starts at g.T = at
 // A fleet that is part of it has f.rally = the flag's id until it starts, is sent elsewhere, fights or is lost.
 //
-//   g.join(pid, id)            your fleets that are free fly to your place at the flag; one rally a player
+//   g.join(pid, id, fids)      your fleets that are free (or these of them) fly to your place at the flag; one rally a player
+//   g.rallyCount(m)            { players, fleets, there }   there: the fleets already in their place
 //   g.quitRally(pid)           out of it again, the fleets stay where they are
 //   g.rallyAttack(pid, target) only with the badge (p.leader), and only in a rally
 //   g.go(pid)                  "I am ready"; when everyone in it is, it starts at once
@@ -30,12 +31,15 @@ export function installRally(g, { ev, yes, no, marks, forms, clamp }) {
   const there = (o) => (o.kind === 'battle' ? g.B(o.id) : marks.alive(o));
   g.rallyOf = (pid) => mine(pid)?.m ?? null;
 
-  g.join = (pid, id) => {
+  g.rallyCount = (m) => { const fs = m.in.flatMap((i) => theirs(i.pid, m.id)); return { players: m.in.length, fleets: fs.length, there: fs.filter((f) => f.state === 'hold').length }; };
+
+  g.join = (pid, id, fids = null) => {
     const p = g.P(pid), m = all().find((q) => q.id === id);
     if (!p || p.away || p.defeated || !m || m.team !== p.team) return no(txt('no such flag'));
     if (m.attack) return no(txt('it starts already'));
-    const ids = p.fleets.filter((f) => f.ships > 0 && !f.battle && !(f.retreat > 0)).map((f) => f.id);
-    if (!ids.length) return no(txt('no fleet is free'));
+    const free = p.fleets.filter((f) => f.ships > 0 && !f.battle && !(f.retreat > 0)), picked = fids ? free.filter((f) => fids.includes(f.id)) : free;
+    if (!picked.length) return no(txt('no fleet is free'));
+    const ids = free.filter((f) => picked.includes(f) || f.rally === m.id).map((f) => f.id);   // the ones there already close up with them: one wedge
     const was = mine(pid), again = was?.m === m;   // again: the fleets that were busy or sent away come too
     const r = g.send(pid, ids, { kind: 'point', x: m.x, y: m.y }, { rally: true });
     if (!r.ok) return r;

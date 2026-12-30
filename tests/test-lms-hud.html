@@ -5,7 +5,7 @@
 <title>Last Man Standing HUD test</title>
 <!--
   The HUD as one part (Phex: "is the HUD a clear seperate testable part?"):
-  games/lms/hud.css, games/lms/hud.js. The game at eleven sizes (small and big
+  games/lms/hud.css, games/lms/hud.js. The game at twelve sizes (small and big
   phones upright and on their side, tablets, desktops), in every state:
   battle, Rift Breach (the front strip), chill, chill with the chat open, chill with your frame open (name
   field and your discs), chill with a long name and big numbers, the galaxy. Each time hudAudit checks every pair of HUD parts:
@@ -31,7 +31,7 @@ import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
-export const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]];
+export const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [752, 302], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]];
 async function open(query) {
   const frame = document.createElement('iframe');
   frame.style.width = '412px'; frame.style.height = '780px';

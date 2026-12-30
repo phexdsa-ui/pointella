@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Ivan's skirt and cape in the fights</title>
+<!--
+  Ivan fights in his skirt and cape (docs/brawl.md, "Ivan's skirt and cape"; Phex, asked about his phone: "smooth"): the cloth on a bigger body and
+  another floor, the skirt that hangs again after a jump kick, gear that brings back his other look, and the staged fight.
+  The fight's clock is moved by the test, so a slow machine sees the same fight. In three parts on GitHub (parts.js): a fight, gear, the staged fight.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="fighting game"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import { createChecks, tap, until, frameErrors, keepStorage } from './test-touch.js';
+import { mine } from './parts.js';
+import { RIGGED, firstLook } from '../src/chars/cast/rigged.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage();
+const s = () => frame.contentWindow?.__brawl, d = () => frame.contentDocument, load = async (url, ready) => { frame.src = url; await new Promise((r) => setTimeout(r, 300)); return until(ready, 120000); };
+try {
+  section('who comes in what');
+  check('Ivan in his skirt and cape, dressed in gear or colours in his other look; everyone else as they were', firstLook('warrior') === 'coat' && firstLook('warrior', false) === null && Object.keys(RIGGED).every((id) => id === 'warrior' || !firstLook(id)));
+  localStorage.removeItem('pointella-outfits'); localStorage.setItem('brawl.how', '1');
+
+  if (mine(1)) {
+  section('a fight');
+  check('it loads with Ivan as the rival', await load('../games/brawl.html?a=punk-man&b=warrior&rival=hard&seed=5&voice=0&px=1', () => s()?.error || (s()?.bodies.length === 2 && !s().loading)) && !s().error, s()?.error);
+  const S = s(), B = S.bodies[1], w = B.c.worn; S.hold = true; S.waits = false;
+  check('he wears skirt, cape and hair, Spike nothing of the kind', w?.meshes.length === 3 && !B.c.outfit && !S.bodies[0].c.worn && !!S.bodies[0].c.outfit);
+  const P = w.swing.at.filter((x) => x.p.name === 'coat'), lines = [...new Set(P.map((x) => x.L))].map((L) => { const r = P.filter((x) => x.L === L); return [r[0], r.at(-1)]; }), long = () => P.filter((x) => x.i === 1).map((x) => { const top = P.find((y) => y.L === x.L && !y.i); return x.now.distanceTo(top.now) / x.aim1.distanceTo(top.aim1); });
+  S.run(0.5); { const l = long(), m = l.reduce((a, b) => a + b) / l.length; check('the cloth is as big as he is there', B.size > 1 && Math.abs(m - 1) < 0.03, m.toFixed(3)); }
+  check('it lies on the arena\'s floor, not in it', w.swing.at.every((x) => x.now.y > -0.01), Math.min(...w.swing.at.map((x) => x.now.y)).toFixed(2));
+  // most of the hem above half of its length, half a second after he came to stand: it is stuck (it stayed so for seconds after a jump kick)
+  let stood = 0, looks = 0, stuck = 0, kicks = 0, broken = 0, was = '';
+  for (let i = 0; i < 620; i++) {
+    S.run(1 / 60); const f = S.bout.who[1]; if (f.act === 'strike' && f.act !== was && f.y > 0) kicks++; was = f.act; stood = f.act === 'stand' && f.y === 0 ? stood + 1 : 0; if (P.some((x) => !Number.isFinite(x.now.x + x.now.y + x.now.z))) broken++;
+    if (stood > 36) { looks++; if (lines.filter(([a, b]) => a.now.y - b.now.y < (a.aim1.y - b.aim1.y) * 0.5).length > lines.length * 0.4) stuck++; }
+  }
+  check('after blows in the air his skirt hangs again within half a second', kicks > 0 && looks > 40 && stuck === 0 && !broken, `${stuck} of ${looks} looks, ${kicks} in the air`);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
+
+  if (mine(2)) {
+  section('gear');
+  await load('../games/brawl.html?a=warrior&b=punk-man&rival=train&voice=0&px=1', () => s()?.error || (s()?.bodies.length === 2 && !s().loading)); const el = (id) => d().getElementById(id), me = () => s().bodies[0];
+  s().hold = true; { const w = me().c.worn, at = () => w.swing.at.filter((x) => x.p.name === 'cape').map((x) => x.now.clone()); s().run(2.5); const a = at(); s().run(1 / 60); const most = Math.max(...at().map((v, i) => v.distanceTo(a[i]))); check('standing in guard the cape is calm', most < 0.1, most.toFixed(3));
+    const row = w.swing.at.filter((x) => x.p.name === 'cape' && x.b.name.startsWith('cape_5_')), lean = Math.atan2(Math.hypot(row.at(-1).now.x - row[0].now.x, row.at(-1).now.z - row[0].now.z), row[0].now.y - row.at(-1).now.y) * 180 / Math.PI; check('and hangs, it does not stand off his back like a board', lean < 27, `${lean.toFixed(0)} degrees`); }
+  await tap(el('ships')); await tap(el('tabs').children[1]); check('Looks: he stands there in his cape', await until(() => s().dressing.what?.body === me(), 20000) && me().c.look === 'coat');
+  const visible = me().c.place.visible; await tap(el('gear').querySelector('[data-gear="jet"]')); check('tap Jetpack: his other look, wearing it', await until(() => me().c.outfit?.worn.jet && s().dressing.what?.body === me(), 90000) && !me().c.worn && visible, s().noGear);
+  await tap(el('gear').querySelector('[data-gear="jet"]')); check('taken off again: skirt and cape', await until(() => me().c.worn && s().dressing.what?.body === me(), 90000));
+  await tap(el('done')); s().run(0.1); check('Done: he goes on with the fight in it, to be seen', me().c.place.visible && me().c.worn && s().bodies.length === 2);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
+
+  if (mine(3)) {
+  section('the staged fight');
+  const F = () => frame.contentWindow?.__fight; check('Ivan comes in skirt and cape', await load('../games/fight.html?a=warrior&b=punk-man&voice=0&music=0&px=1', () => F()?.fight || F()?.error) && F().fighters[0].worn?.meshes.length === 3 && !F().fighters[1].worn, F()?.error);
+  { const t0 = F().t, x = F().fighters[0].worn.swing.at.at(-1).now.clone(); check('it plays, and they move', await until(() => F().t > t0 + 0.5, 30000) && x.distanceTo(F().fighters[0].worn.swing.at.at(-1).now) > 0); }
+  F().seek(F().fight.last - 0.2); check('to the end, the cloth with him', await until(() => F().t > F().fight.last, 60000) && F().fighters[0].worn.swing.at.every((p) => p.now.distanceTo(p.aim1) < 9), Math.max(...F().fighters[0].worn.swing.at.map((p) => p.now.distanceTo(p.aim1))).toFixed(1));
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+back(); t.done();
+</script>

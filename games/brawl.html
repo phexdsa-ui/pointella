@@ -208,7 +208,7 @@ body.dress :is(#menu, #top, #name, #call, #combo, #how, #coach, #moves) { visibi
 // tests read window.__brawl (bout, bodies, gestures, seen: the last gestures, loading, error, frames, ms, cam, wide, hold: the clock stands, run(s): so much further)
 import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
-import { RIGGED } from '../src/chars/cast/rigged.js';
+import { RIGGED, firstLook } from '../src/chars/cast/rigged.js';
 import { createActor } from '../src/chars/moves/play.js';
 import { loadMore } from '../src/chars/moves/load-more.js';
 import { SIZES } from '../src/story/fight.js';
@@ -256,12 +256,14 @@ const step = createLoader({ dots: $('dots'), msg: $('msg') });
 let queue = Promise.resolve();
 const bodyOf = (i, say) => (queue = queue.catch(() => {}).then(() => build(i, say))); // one after the other, whoever asks
 async function build(i, say) {
-  const id = S.ids[i]; if (S.bodies[i]?.id === id) return; if (S.bodies[i]) toss(S.bodies[i]); S.bodies[i] = null;
-  await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say });
-  c.place = new THREE.Group(); c.place.visible = false; scene.add(c.place); c.outfit = createOutfit(c, id, { root: c.place, ground: 0 }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
+  const id = S.ids[i], had = S.bodies[i]?.id === id ? S.bodies[i] : null; if (had && !changed(i)) return; if (S.bodies[i] && !had) { toss(S.bodies[i]); S.bodies[i] = null; } // the same one in another look stays until that is here
+  const look = lookFor(id), size = SIZES[id] ?? 1; await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say, look });
+  c.look = look; c.worn?.fight(size);
+  c.place = new THREE.Group(); c.place.visible = !!had?.c.place.visible; scene.add(c.place); c.outfit = look ? null : createOutfit(c, id, { root: c.place, ground: 0 }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
   c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
   c.talker = createTalker({ seed: i + 1 }); c.highlights.visible = S.glow; c.pain = 0;
-  S.bodies[i] = Object.assign(createBody(c, { size: SIZES[id] ?? 1 }), { id });
+  S.bodies[i] = Object.assign(createBody(c, { size }), { id }); if (had) toss(had);
+  if (changed(i)) return build(i, say); // dressed or undressed meanwhile
 }
 async function load() {
   S.loading = true; $('load').hidden = false; await loadMore();
@@ -395,7 +397,7 @@ function advance(dt) { // so many seconds of the fight
   S.bodies.forEach((B, i) => {
     const c = B.c, p = c.talker.update(dt, { talking: false, tune: c.R.tune, text: '', at: 0, mood: 'anger', level: null, mouth: null }), face = { ...p };
     c.pain = /down|air/.test(b.who[i].act) ? 1 : Math.max(0, c.pain - dt * 2); for (const [k, v] of Object.entries(HURT)) face[k] = (face[k] ?? 0) + (v - (face[k] ?? 0)) * c.pain;
-    c.face?.set(face); if (c.highlights.visible) c.update();
+    c.face?.set(face); if (c.worn || c.highlights.visible) c.update({ dt: still ? 0 : dt });
   });
   for (const { c } of S.bodies) if (c.outfit) { if (c.outfit.grips) c.actor.grip('R'); c.outfit.tick(clock); }
   gearFx.update(S.bodies.map((B) => B.c.outfit), b.who, still ? 0 : dt);
@@ -499,15 +501,18 @@ S.pick = (fleet, colour) => { const other = fleet !== S.fleet; Object.assign(S, 
 for (const id of FLEET_IDS) $('pick').append(viewKey(fleetName(id), FLEET_ICONS[id], { data: { fleet: id }, onclick: () => S.pick(id, S.colour) }));
 for (const c of COLOURS) { const b = viewKey(c.name, null, { data: { colour: c.id }, onclick: () => S.pick(S.fleet, c.id) }), i = document.createElement('i'); i.style.color = c.color ?? '#fff'; b.prepend(i); $('colour').append(b); }
 // ---- the gear (docs/gear.md): what a character wears here and on the Characters page is the same ----
-const OUTFITS = 'pointella-outfits', kept = () => { try { return JSON.parse(localStorage.getItem(OUTFITS)) ?? {}; } catch { return {}; } };
+const unkept = {}, OUTFITS = 'pointella-outfits', kept = () => { try { return { ...JSON.parse(localStorage.getItem(OUTFITS)), ...unkept }; } catch { return unkept; } };
 // in the Aerie (?in=lms, games/lms/brawl-door.js) you are your commander, in what they own; nobody is dressed there
 const worn = (() => { try { return JSON.parse(q.get('wear')); } catch { return null; } })();
 function outfitOf(who) { if (IN) return cleanOutfit(who, who === q.get('me') ? worn : null); return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
+// gear and colours only fit a character's first model: who wears none comes in the look of their own (Ivan's cape), and changes over when dressed
+const lookFor = (id) => firstLook(id, !dressedAs(outfitOf(id))), changed = (i) => S.bodies[i]?.id === S.ids[i] && S.bodies[i].c.look !== lookFor(S.ids[i]);
 let page = -1; // -1: the ships; 0, 1: that fighter's gear
 S.wear = async (i, next) => {
   const had = (o) => o?.outfit.gear ?? [], who = S.ids[i], O = S.bodies[i]?.id === who ? S.bodies[i].c.outfit : null, o = cleanOutfit(who, next); S.noGear = null;
-  try { localStorage.setItem(OUTFITS, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private mode */ }
+  try { localStorage.setItem(OUTFITS, JSON.stringify({ ...kept(), [who]: o })); } catch { unkept[who] = o; /* private mode */ }
   { const put = next?.gear?.find((id) => !had(O).includes(id)); if (S.open && page === i) dressing.look(put ? GEAR[put].slot : null); }
+  if (changed(i)) { gearLit(); await (S.wearing = S.open && page === i ? stand(i) : bodyOf(i, () => {})).catch((e) => { S.noGear = e.message; }); scale(); paint(); gearLit(); return; }
   if (!O) { gearLit(); return; } // not loaded yet: put on when it is
   O.wanted = o; gearLit(); await (S.wearing = O.set(o)).catch((e) => { S.noGear = e.message; O.wanted = null; }); scale(); paint(); gearLit();
 };
@@ -530,7 +535,7 @@ async function stand(i) {
   if (i >= 0 || !dressing.what?.ships) dressing.show(null);
   try {
     if (i < 0) { if (!hyper.ready || hyper.fleet !== S.fleet) { wait('The ships'); await fleetIn((k) => (here() ? step(k, 'The ships') : null)); } if (here() && hyper.models) dressing.show({ ships: hyper.models }); }
-    else { if (S.bodies[i]?.id !== S.ids[i]) { wait('Loading…'); await bodyOf(i, (k, text) => (here() ? step(k, text) : null)); } if (here()) { scale(); paint(); dressing.show({ body: S.bodies[i] }); } }
+    else { if (S.bodies[i]?.id !== S.ids[i] || changed(i)) { wait('Loading…'); await bodyOf(i, (k, text) => (here() ? step(k, text) : null)); } if (here()) { scale(); paint(); dressing.show({ body: S.bodies[i] }); } }
   } catch (e) { S.noRoom = String(e?.message ?? e); }
   wait('');
 }
@@ -554,7 +559,7 @@ $('ships').onclick = $('menuLooks').onclick = () => board(!S.open); $('done').on
 // the pictures of the select screen and VS show a dressed fighter dressed: taken from the model once it is there, kept on this phone
 const PICS = 'brawl.pics', pics = (() => { try { return JSON.parse(localStorage.getItem(PICS)) ?? {}; } catch { return {}; } })(), dressedAs = (o) => (o.gear.length || o.scheme !== 'original' || o.glow !== 'scheme' ? JSON.stringify(o) : '');
 function photo(i) {
-  if (view.lost) return; const B = S.bodies[i], id = B?.id, O = B?.c.outfit, key = id && O ? dressedAs(outfitOf(id)) : ''; if (!O || (pics[id]?.key ?? '') === key || (key && dressedAs(O.outfit) !== key)) return;
+  if (view.lost) return; const B = S.bodies[i], id = B?.id, O = B?.c.outfit, key = id ? dressedAs(outfitOf(id)) : ''; if (!B || (pics[id]?.key ?? '') === key || (key && (!O || dressedAs(O.outfit) !== key))) return;
   if (key) { const take = (pose) => takePicture({ three, scene, cam, body: B, pose, width: 420, height: 462, quality: 0.8 }); lamps.rotation.y = 0; pics[id] = { key, stand: take(['guard', 0]), ready: take(poseOf(id, O.grips)) }; view.size(); } else delete pics[id];
   try { localStorage.setItem(PICS, JSON.stringify(pics)); } catch { /* private mode or full: they are taken again next time */ }
 }

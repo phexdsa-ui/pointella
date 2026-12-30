@@ -25,8 +25,16 @@ test('joining: every player has a place of their own at the flag, one rally each
   run(g, 40);
   const fs = [...me.fleets, ...a.fleets]; assert.ok(fs.every((f) => f.state === 'hold' && f.rally === m.id));
   for (const p of fs) for (const q of fs) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 80, 'nobody on anybody');
-  g.plant(0, 'rally', 3000, 1000); g.join(a.id, g.marks[1].id);
+  g.plant(a.id, 'rally', 3000, 1000); g.join(a.id, g.marks[1].id);
   assert.deepEqual(m.in.map((i) => i.pid), [me.id]); assert.equal(g.rallyOf(a.id).id, g.marks[1].id);
+});
+test('with the fleets you picked: only these; later ones close up into the same wedge; the flag counts who is there', () => {
+  const { g, m, me } = game(), ids = me.fleets.map((f) => f.id);
+  assert.equal(g.join(me.id, m.id, ids.slice(0, 2)).sent, 2); assert.deepEqual(me.fleets.map((f) => f.rally === m.id), [true, true, false, false, false]);
+  assert.deepEqual(g.rallyCount(m), { players: 1, fleets: 2, there: 0 }); run(g, 40); assert.deepEqual(g.rallyCount(m), { players: 1, fleets: 2, there: 2 });
+  assert.ok(g.join(me.id, m.id, [ids[3]]).ok); assert.equal(g.rallyCount(m).fleets, 3); run(g, 40);
+  const fs = me.fleets.filter((f) => f.rally === m.id); for (const p of fs) for (const q of fs) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 80, 'nobody on anybody');
+  assert.deepEqual(cleanArgs(g, 'join', [m.id, ids]), [m.id, ids]); assert.deepEqual(cleanArgs(g, 'join', [m.id]), [m.id]); assert.equal(cleanArgs(g, 'join', [m.id, ['x']]), null);
 });
 test('an order of your own takes those fleets out; with the last one you are out', () => {
   const { g, m, me } = game(); g.join(me.id, m.id);

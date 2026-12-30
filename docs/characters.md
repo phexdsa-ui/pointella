@@ -356,6 +356,8 @@ Phex: "absolute smooth and realistic movements" (2026-12-29; the first step of t
 - **A foot that stands stays on its spot** until it is lifted, the knee follows (`flow.js`). A move shown on the spot carries `gone`, how far
   it would have walked, so the foot stands on that moving ground. Jog, the hurt walk and a few others still slide: their recorded way does not
   fit the speed of their feet.
+- **The body's height never hops.** She stands on her lower foot, so her height comes from it, and with heels it jumped when one foot left and the
+  other landed (Phex: "her whole body gets appruptly displaced"). `level` in `flow.js` lets it go over like a spring, for every character; a foot near the ground stays there.
 - **Wrists and upper arms** turn along their length with two more bones each (`src/chars/twist.js`; `twist: true` in `rigged.js`), so a glove
   keeps its thickness. Only Vesper has it: hard arm guards like Nova's would wind up like cloth.
 
@@ -389,7 +391,7 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   (it wound itself round her head in the run backwards). Over 97 moves it hung before her in about 40 % of the pictures, now in about 3 %.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 
-**Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; the game, the fights, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
+**Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; he fights in it too ([brawl.md](brawl.md#ivans-skirt-and-cape)); the game, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
 Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
 
 - **`tools/model-kit/outfit.mjs`** puts on a skirt, a cape made of a sleeveless coat, and long hair. Each hangs on its own net of points.
@@ -404,6 +406,7 @@ What went wrong, and what mends it:
 | Seen | Cause | Mended by |
 |---|---|---|
 | The skirt flickers and jumps, after a kick even when he stands (Phex: "his skirt is flickering and jumping around like crazy") | Cloth on the wrong side of a leg was brought back at full strength, and a hair further out not at all: it was thrown to and fro | The rule comes in gradually, the further on the wrong side the more (`clear` in `swing.js`), and the threads between points push gently |
+| After a kick in the air the skirt stays bunched up at his hips, for seconds | Coming down it was blown up over the thighs, folded inside out, and lay on them | With the legs down and most of the hem still up, the body lets the skirt through and it goes back to its own shape until it hangs again (`slide` in `swing.js`), about half a second |
 | Her chest comes through when an arm goes up | the automatic rig ties the side of the bust to the upper arm | `armpit`: further from the arm's bone than the arm is thick, a point follows the spine |
 | Body and cloth part at the shoulders | each had its own evened-out bone weights | the skeleton's weights are evened out once (`body-rigged.glb`), both use them |
 | Seams of the suit open | the suit is panels that only lie side by side | points close together count as neighbours |
@@ -441,7 +444,7 @@ and the gun still aims straight ahead. `src/chars/gun/gunplay.js` leads the righ
 moments (`KEYS`): a gun that changes between holster, fist and finger can't be recorded as one move. The times come from films of trick shooters (a draw 0.15 s, a
 turn a third of one). The revolver is her Last Word ([gear.md](gear.md)); belt and holster are made by code, as in Phex's picture ("seriously there it should be"): the pouch hangs upright on the outside of her right thigh, a little ahead, the grip on top and to the back; a slim strap with two small buckles holds it on the belt, another with a buckle goes round her thigh. Both straps are skinned to her hip and thigh bone (`makeHolster`), so they bend with her. Where it hangs is `HIP`; places in `KEYS` that belong to her body and not to the holster go through `free`. It moves with
 the leg and is under the closed coat (Phex: "it must be beneath the coat (get its own stopper) and the coat got to move nicely backwards up so she can pull"):
-`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. They are only there while she stands. Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with light seams, the revolver a little smaller (1.6 instead of 1.9, so it fits her hand and the pouch), three turns. The shot has no sound. Open: walking with the holster.
+`stopper` in `swing.js` keeps the cloth outside of it, and lets go only while the coat flies back past it; under the closed coat the holster is also drawn a little further in, so its tip never shows through. In every other move she wears it (`step(null)`; Phex agreed to the plan): the pouch goes with her thigh, a run blows the coat back behind it and it falls closed again when she stops; when she walks off in the middle of the show, the gun goes back into the holster within 0.3 s. The green test and Play all put it away. The key **Walk up** (`?coat=1&walkup=1`) is one scene: she comes up along the path (`walkUp` in `load-more.js`, the path without the standing at both ends, begun so that it ends facing you), stops, and the show begins (a choice made while building). Faint copies of the gun over the way it just turned stand for the blur of a fast spin. Choices made while building: brown leather with light seams, the revolver a little smaller (1.6 instead of 1.9, so it fits her hand and the pouch), three turns. The shot has no sound. Open: walking with the holster.
 
 #### The arms' space
 
@@ -502,6 +505,8 @@ huggingface (Kimodo-SOMA-RP-v1.1, 1.1 GB, and the text part Q8, 8.1 GB; both sta
 with 12 steps instead of 30 the body floats off the ground; each seed walks differently, so make a few and look at them on a character; it
 goes faster than the words say. In a run it throws the head back (29 degrees up) and looks past the way it goes (Phex: "i am actually more worried
 about where she looks"): `ahead()` in `to-moves.py` turns head and neck level and along the way, in a curve with the body.
+It also runs with the hips 20 to 28 degrees beside its way: `straight()` turns the whole body into it over the footprints it had, a standing foot keeps one spot and
+one direction, and she sits up to 3.5 cm lower where a leg would be too short.
 
 ### A staged fight
 

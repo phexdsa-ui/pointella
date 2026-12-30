@@ -2237,7 +2237,6 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "your team has {n} of these already": "у команды таких уже {n}",
 "{name} planted it": "его поставил игрок {name}",
 "{name} has that place": "это место у игрока {name}",
-"Flags": "Флаги",
 "Put a flag here": "Поставить здесь флаг",
 "Flag": "Флаг",
 "Flags: mark a place for yourself or your team": "Флаги: отметь место для себя или команды",
@@ -2278,5 +2277,17 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Stop": "Стоп",
 "Rally leader": "Ведущий сбора",
 "{n} fleet": {"one": "{n} флот", "few": "{n} флота", "many": "{n} флотов", "other": "{n} флота"},
-"{n} player": {"one": "{n} игрок", "few": "{n} игрока", "many": "{n} игроков", "other": "{n} игрока"}
+"{n} player": {"one": "{n} игрок", "few": "{n} игрока", "many": "{n} игроков", "other": "{n} игрока"},
+"you have {n} of these already": "у тебя таких уже {n}",
+"you have {n} flags already: take one down": "у тебя уже {n} флагов: сними один",
+"{n} flags of your own is all this phone keeps: take one down": "Телефон хранит не больше {n} твоих флагов: сними один",
+"Your flags": "Твои флаги",
+"Rally leaders' flags": "Флаги ведущих",
+"Your team's flags": "Флаги команды",
+"Only you see these": "Видишь только ты",
+"Flying to the rally": "Летит на сбор",
+"At the rally": "На сборе",
+"flying to the rally": "летит на сбор",
+"Join the rally": "Вступить",
+"No fleet picked": "Флот не выбран"
 } };

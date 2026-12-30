@@ -37,11 +37,36 @@ Phex: "defense is usually associated with a blue flag". The other colours, all t
 
 - The **Flag** key among the Actions, or on a spot's card (hold the map), opens one ring with all kinds. Then a see-through flag: drag it, or tap
   where it goes, and "Plant it". A target or Defend snaps onto the nearest thing it can stand on.
-- A tap on a flag's **cloth** opens its ring: fly there or attack with the picked fleets, take the place, take it down. The ground under it stays
-  the map's, so fleets can be sent there as always.
+- A tap on a flag, its cloth or its foot, opens its ring. **The second tap does what the flag is for** (Phex: "if i tap a flag its default action
+  should be clear matching the flag"), the big disc of the ring: Rally joins, Primary target attacks, Defend sends fleets there, Teleport here
+  takes the place, then teleports; My flag and Event fly there. With no fleet picked, Rally, Primary target and Defend take all free ones, the
+  others ask for one (**choice**). The ring also has take it down, for your own.
 - You take down your own. One whose planter has left, or is beaten, anyone in the team can (**choice**).
 - A time that runs out races down in hundredths ([hud.md](hud.md#the-time-of-day)).
-- A teammate's new flag is a line in the chat with the way there; all of the team's are in the Overview and, small, on the minimap.
+- A teammate's new flag is a line in the chat with the way there; all flags you see are in the Overview and, small, on the minimap.
+
+## Who set them, and how many
+
+Phex (2026-12-30): "flags need to be available in the overview in categories who set them. and i guess there must be a limit".
+
+**In the Overview** ([hud.md](hud.md#the-overview)) they are four groups (**choice**), each row with its time and Go:
+
+| Group | What | At its right |
+| --- | --- | --- |
+| Your flags | what you planted for the team | how many of your five |
+| Rally leaders' flags | from teammates with the badge, the name before each | |
+| Your team's flags | from everyone else in the team, the name before each | |
+| Only you see these | My flags of this system or battle; they count nowhere as running | how many of this phone's 30, in all systems |
+
+**The limits** (**choice**; `MARK` and `MARK_EACH` in `marks.js`), at once:
+
+| | Event | Teleport here | Primary target | Defend | Rally | Together |
+| --- | --- | --- | --- | --- | --- | --- |
+| One player | 1 | 5 | 1 | 2 | 1 | 5 |
+| The team | 3 | 9 | 1 | 3 | 2 | |
+
+A flag that ends or is taken down makes room at once. At the limit the ring says so when you pick the kind, before anything is dragged. Of My flags
+the phone keeps 30, and the 31st is refused: before, the oldest went without a word.
 
 ## Together: your own formation flight
 
@@ -65,8 +90,12 @@ speed. any 2nd attack command on the same target or a move / attack on another w
 `games/lms/rally.js` (rules), `rally-view.js` (the bar and the map); tests `server/test/rally.test.js`, `tests/test-lms-rally.html`.
 
 1. **The flag**: Flag, Rally, on any spot. Anyone in the team plants it, it stands 10 minutes, two a team (**choice**).
-2. **Join**: a tap on the flag, Join. Your free fleets fly to your own place there: every player a wedge of five, the wedges side by side.
+2. **Join**: a double tap on the flag, or picked fleets sent to within 200 units of it (**choice**): then only these. Your free fleets fly to your own place there: every player a wedge of five, the wedges side by side.
    One rally a player. "Send the rest" brings fleets that were busy. An order of your own before the start takes those fleets out again.
+   They are not idle there (Phex: "the fleets are at place in the rally. that is not idle. needs to be visualised at the fleets and at the flag
+   (number of players + fleets)"): their discs, the Overview and the 3D fight's list say "Flying to the rally" and "At the rally" with the
+   rally's flag; on the map a lilac half ring runs round a fleet on its way and closes, with a tick, in its place. Under the flag's time stand the
+   players and the fleets, "7 / 10" while three still fly.
 3. **The bar** under the orders: how long the flag stands, how many are in. A tap opens who is in, the leader first by their badge, who is
    still on the way, and Leave.
 4. **The order**: in the rally, a leader's tap on an enemy, a monster or a pirate has Rally attack on top of the ring (no fleets need to be

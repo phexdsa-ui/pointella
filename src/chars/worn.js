@@ -11,6 +11,7 @@ import { armRoom } from './arm-room.js';
 import { turnTwist } from './twist.js';
 
 // how each part hangs (choices, set by eye)
+const LOOSE = 0.07; // a cape in a fight
 const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16, behind: [{ on: 'Head', z: -0.1 }, { on: 'Spine02', z: -0.15 }] }, hair: { stiff: 0.3, drag: 0.6, thick: 0.06 }, cape: { stiff: 0.16, drag: 0.8, thick: 0.1, over: 'coat', gap: 0.4 } };
 // what hair and cloth can't go through: the limbs as round bars (Vesper's legs: her thigh's half width and depth at the hip and at the knee; thicker bars gave the coat a bustle); world units, a character is 10 tall
 export const BODY = [...['L', 'R'].flatMap((S) => [
@@ -55,7 +56,9 @@ export async function wear(c, files, { body = BODY, floor = null, pack = false, 
   // the air that goes by: a move shown on the spot says how far it would have gone (pose.gone, in leg lengths), so walking blows the coat back
   let was = null; const blow = [0, 0, 0];
   const wind = ({ dt, gone, leg = 1, move }) => { const on = gone && was?.move === move && dt > 0; for (const [i, k] of [[0, 0], [2, 1]]) { const w = on ? -(gone[k] - was.gone[k]) * leg / dt : 0; blow[i] += ((Math.abs(w) < 60 ? w : 0) - blow[i]) * Math.min(1, dt * 8); } was = gone ? { move, gone: [...gone] } : null; return blow; };
-  return { swing, meshes, wind, arms, step, rest() { fresh = true; swing.rest(); }, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
+  // in a fight: so big, on the arena's floor (y 0). The guard leans far forward, and a cape that keeps to his back stood off it like a board: it hangs looser
+  const fight = (size = 1) => { swing.fit({ size, floor: 0 }); for (const p of parts) if (p.name === 'cape') p.stiff = LOOSE; };
+  return { swing, meshes, wind, arms, step, fight, rest() { fresh = true; swing.rest(); }, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
 }
 
 // What lies under the clothes is drawn in a little, so it can't come through (tools/model-kit/dress.mjs measured
