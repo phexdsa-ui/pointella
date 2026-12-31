@@ -13,6 +13,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | --- | --- | --- |
 | `stage.js` | the 3D view: starts three.js, fits its element, runs the frames, fewer pixels on a slow phone, the picture back after lost graphics memory | new |
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
+| `once.js` | places and skeletons worked out once a picture, however often it is drawn in it | the New Year film |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `slice.js` | long work in pieces, so the picture keeps moving meanwhile | the station's crew |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
