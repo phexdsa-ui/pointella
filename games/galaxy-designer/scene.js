@@ -19,6 +19,7 @@ import { ARMS, CORE, FRONT, FRONT_STRETCH, ISLAND, WILD, frontAngle, frontAt, is
 import { REGIONS, regionMid } from '../lms/galaxy-shape.js';
 import { TEAMS } from '../lms/rules.js';
 import { planOf } from '../lms/system-plan.js';
+import { BELT_LOOK } from '../lms/system-looks.js';
 
 export const UNIT = 10;
 const C = BRAND.color, TAU = Math.PI * 2, W = 64, H = 16, NREG = REGIONS.length, regionIndex = Object.fromEntries(REGIONS.map((r, i) => [r.id, i])); // W x H: systems at most in the texture of places
@@ -112,7 +113,7 @@ export function createSky(engine, base) {
       const P = planOf(s), R = 0.03; // its inside, as the game builds it (system-plan.js)
       for (const [i, p] of P.planets.entries()) { const c = LOOK[p.look] ?? C.ink, rad = p.orb * R; for (let q = 0; q < 30; q++) add(I, s.id, rad, q / 30 * TAU, 0, 0.006, 0.35, C['dot-soft']);
         add(I, s.id, rad, p.a0, p.sp * 0.3, p.size * R * 26, 1, c); if (p.ringed) for (const e of [-1, 1]) add(I, s.id, rad + e * p.size * R * 1.7, p.a0, p.sp * 0.3, 0.012, 0.9, '#e6dcc0'); for (let m = 0; m < p.moons; m++) add(I, s.id, rad, p.a0 + (m + 1) * (0.1 + p.size), p.sp * 0.3, 0.012, 0.9, '#c9cfe6', (i % 2 ? 1 : -1) * 0.0006); }
-      for (const b of P.belts) for (let q = 0; q < 46; q++) add(I, s.id, b * R * (1 + ((q * 13) % 7 - 3) * 0.014), q / 46 * TAU, 0.04, 0.009 + (q % 3) * 0.003, 0.6, q % 4 ? '#9aa3c7' : C['mood-amber'], ((q * 5) % 3 - 1) * 0.0003);
+      for (const [i, b] of P.belts.entries()) for (let q = 0, of = P.made.belts[i], l = BELT_LOOK[of], css = (c) => `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, [c1, c2] = of === 'stone' ? ['#9aa3c7', C['mood-amber']] : [css(l.a), css(l.b)]; q < 46; q++) add(I, s.id, b * R * (1 + ((q * 13) % 7 - 3) * 0.014), q / 46 * TAU, 0.04, 0.009 + (q % 3) * 0.003, 0.6, q % 4 ? c1 : c2, ((q * 5) % 3 - 1) * 0.0003);
       for (let i = 0; i < P.cloud.length; i += 2) { const [u, v, w] = P.cloud[i]; add(I, s.id, Math.hypot(u, v) * R, Math.atan2(v, u), 0.02, 0.05 + w * 0.05, 0.22, w > 0.5 ? C['mood-lilac'] : C['mood-rose']); }
     }
     for (const isl of gal.islands) for (const id of isl.gates) if (!gal.systems[id].veiled) ring(id, 0.032, 20, 0.3, 0.036, 0.75, C['mood-amber']); // the Warden's gates

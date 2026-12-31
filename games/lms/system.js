@@ -81,6 +81,11 @@ function planetsOf(plan, name, R, k) {
   return out;
 }
 
+// what a belt is called, by what it is made of (system-looks.js BELT_LOOK)
+export const BELT_NAMES = Object.freeze({ stone: txt('Stone belt'), ice: txt('Ice belt'), iron: txt('Iron belt'), crystal: txt('Crystal belt'), ember: txt('Ember belt'), wreck: txt('Wreck belt'), dust: txt('Dust belt') });
+// what the body on the comet's way is called, by what it is made of (system-looks.js COMET_LOOK)
+export const COMET_NAMES = Object.freeze({ ice: txt('Comet'), ember: txt('Fire comet'), venom: txt('Green comet'), twin: txt('Broken comet'), stone: txt('Asteroid'), iron: txt('Iron asteroid'), crystal: txt('Crystal asteroid') });
+
 export function buildSystem(R, rand, plan = null, name = '') {
   const k = R / REF_R, kind = plan ? STAR_KIND[plan.star] ?? STAR_KIND.yellow : STAR_KIND.yellow;
   const sys = { R, k, bodies: [], bands: [], rocks: [], lairs: [], items: [], plan, sun: { x: 0, y: 0, r: SUN.r * k * kind.r, corona: SUN.corona * k * kind.c, kind: plan?.star ?? 'yellow' } };
@@ -98,7 +103,7 @@ export function buildSystem(R, rand, plan = null, name = '') {
     }
   }
   sys.comet = B.length;
-  B.push({ kind: 'comet', name: txt('Comet'), look: 'ink', r: 60 * k, a: COMET.a * R, e: COMET.e, lapS: COMET.lap * 60, a0: rand() * TAU, rot: rand() * TAU, parent: -1 });
+  B.push({ kind: 'comet', name: COMET_NAMES[plan?.made?.comet] ?? COMET_NAMES.ice, look: 'ink', r: 60 * k, a: COMET.a * R, e: COMET.e, lapS: COMET.lap * 60, a0: rand() * TAU, rot: rand() * TAU, parent: -1 });
   sys.items.push({ on: sys.comet, off: 0, kind: 'mod' });
 
   // the belt's two bands: one ring of big rocks each, overlapping into a wall, with gaps

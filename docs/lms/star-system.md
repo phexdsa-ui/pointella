@@ -99,6 +99,20 @@ gives the same system.
 - The minimap shows the sun, the belt as a faint ring and the planets as
   dots of their colour.
 
+## What a belt is made of
+
+**Phex** (2026-12-31): "where are the changed asteroids? are they in systems?", then "yes. populate the galaxy with the new belts...". The kinds were made for the
+[System designer](../system-designer.md) ([picture](../mocks/lms/star-system-belts.jpg)). Looks only: rocks, walls, deposits and bodies are where they were, no rule knows of it.
+
+- `madeFor` in `games/lms/system-looks.js` says it from the system's seed, star, place and zone, so it is the same for everybody on every visit. It is in the system's plan (`planOf(s).made`).
+  `tests/test-lms-belts.html` holds it fast: never change its numbers, or players get other belts.
+- Which goes where is a **choice**: **ice** far out and by weak stars, always in a frozen system; **ember** near hot stars, always in a molten one; **wrecks** more the more fighting there is, always in a
+  ship graveyard; **crystal** only where there is crystal to mine; **dust** mostly in a nebula; **stone** and **iron** anywhere. Belts beside each other differ. The rocks near the edge stay stone.
+- The comet's way carries one of four comets (ice, fire, green, broken) or an asteroid (stone, iron, crystal) and is called so. A team's home and a comet storm always have a comet with a tail, as the guide speaks of it (choice).
+- Of the 508 systems: ice 106, stone 99, ember 95, iron 84, dust 59, wreck 33, crystal 32 as the main belt.
+- It shows on the map, in 3D, on the minimap, on the galaxy map (colour of the ring, and the belt's name on the system's card) and in the Galaxy designer. `?gl=0` has the colours, not the shapes.
+- A chill world without a galaxy keeps stone and ice. New parts of the galaxy get theirs by themselves: a zone `madeFor` does not know counts as a quiet one.
+
 ## The space behind it
 
 **Phex** (2026-12-30): "textures. something worth a space game", "or star dust clouds", then of five shown "All 5 and more to be designed. A system obviously keeps its assigned one".

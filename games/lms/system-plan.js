@@ -3,13 +3,14 @@
 // (Phex 2026-12-19: "map and system content should match. aka generate some matching inners").
 //
 //   planOf(s)   { star, planets: [{ orb, size, look, ringed, moons, a0, sp }], belts: [main, ...extra],
-//                 cloud: [[u, v, w], ...], sky, tilt, spin }   sky: the space behind it (system-looks.js skyFor)
+//                 cloud: [[u, v, w], ...], sky, made, tilt, spin }   sky: the space behind it (system-looks.js skyFor)
+//                 made: { belts: [kind, ...], comet: kind }: what they are of (madeFor there), looks only
 //   orb and belts are shares of the system's room (0 the star, 1 its edge); size too (a planet's radius);
 //   look is a mood name (stars.js LOOK); sp the map's turning speed (below 0: the other way round).
 //   Every system has a main belt (the world's two turning bands need one); a double belt or rubble adds rings.
 
 //   No planet flies through another one, through a belt or through the star's corona (Phex 2026-12-28: "yes fix systems").
-import { skyFor } from './system-looks.js';
+import { madeFor, skyFor } from './system-looks.js';
 import { BELT, REF_R, STAR_KIND, SUN } from './system.js';
 
 const TAU = Math.PI * 2;
@@ -23,7 +24,7 @@ const LOOKS = {
 const cache = new Map();
 
 export function planOf(s) {
-  const key = `${s.seed}|${s.layout}|${s.star}|${s.heart ? 1 : 0}`;
+  const key = `${s.seed}|${s.layout}|${s.star}|${s.heart ? 1 : 0}|${s.zone}|${s.special}|${s.home != null}`;
   let d = cache.get(key);
   if (d) return d;
   let q = (s.seed >>> 0) % 2147483646 + 1;
@@ -44,7 +45,7 @@ export function planOf(s) {
   // a main belt everywhere (choice): where the layout has none, a thin one between the planets
   if (!belts.length) belts = [0.5 + rnd() * 0.12];
   makeRoom(planets, belts, s.star);
-  d = Object.freeze({ star: s.star, planets, belts, cloud, sky: Object.freeze(skyFor(s.seed, s.star, L)), tilt, spin, heart: !!s.heart });
+  d = Object.freeze({ star: s.star, planets, belts, cloud, sky: Object.freeze(skyFor(s.seed, s.star, L)), made: madeFor(s, belts), tilt, spin, heart: !!s.heart });
   cache.set(key, d);
   return d;
 }

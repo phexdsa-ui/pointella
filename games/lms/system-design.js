@@ -105,9 +105,9 @@ export function designOf(sys, more = {}) {
   sys.bodies.forEach((b, i) => {
     if (b.kind === 'planet') { ids[i] = `p${planets.length + 1}`; planets.push({ id: ids[i], name: b.name, look: b.look, r: b.r / k, orb: b.orb / sys.R, at: share(b.a0), lap: b.lapS / 60, ringed: b.ringed, moons: [] }); }
     else if (b.kind === 'moon') { const p = planets.find((q) => q.id === ids[b.parent]); ids[i] = `${p.id}m${p.moons.length + 1}`; p.moons.push({ id: ids[i], look: b.look, r: b.r / k, d: b.orb / k, at: share(b.a0), lap: b.lapS / 60 }); }
-    else { ids[i] = 'comet'; comet = { at: share(b.a0), turn: share(b.rot) }; }
+    else { ids[i] = 'comet'; comet = { at: share(b.a0), turn: share(b.rot), kind: sys.plan?.made?.comet }; }
   });
-  const belts = (sys.plan?.belts ?? [BELT.mid / 0.92]).map((b, i) => ({ orb: b * 0.92, ...(i ? {} : { turn: sys.bands.map((q) => share(q.a0)) }) }));
+  const belts = (sys.plan?.belts ?? [BELT.mid / 0.92]).map((b, i) => ({ orb: b * 0.92, kind: sys.plan?.made?.belts[i], ...(i ? {} : { turn: sys.bands.map((q) => share(q.a0)) }) }));
   return tidySystem({ star: { kind: sys.sun.kind, size: 1 }, nebula: !!sys.plan?.cloud.length, sky: sys.plan?.sky, comet, planets, belts, stories: {}, ...more, things: more.things?.((i) => ids[i]) ?? [] });
 }
 export function systemFrom(gal, id) {
