@@ -174,6 +174,8 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
   limb before the next look round isn't asked. A third less time, the result the same to the last digit (compared over the whole film; `askAll` in `test-new-year-smooth.html` keeps it so).
 - **Every place once a picture** (`src/engine/once.js`): a mirror floor and the picture draw the same scene, and three.js worked out every bone and sent every skeleton anew for each. `settle(scene)` does it once and leaves out
   what is hidden; `oncePerPicture(root)` does it for the skeletons.
+- **A crowd's bones once a picture, not once a corner**: a small picture with a row for each guest, drawn first (`bend` in `src/story/party/crowd.js`); a corner then takes 12 numbers' places from it instead of up to 64 from the picture of all
+  dances. The same picture to the eye.
 - **A small canvas is written as numbers**, not as four thousand `fillRect`: the rings on the stage's screen took 2 ms a picture, now 0.1.
 - **The small models have three corners of their own for each triangle** (36 000 for 12 000 triangles; their pictures are cut that way), so they cost as much as a model three times as fine. In the floor's mirror they
   are drawn as simply as the guests. Their pictures packed anew would save the same again in the picture itself; not done.

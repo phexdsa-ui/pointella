@@ -23,7 +23,9 @@ import { addSteps, joined, stepFor, thin } from '../src/engine/coarser.js';
 import { oncePerPicture, settle, turnsOnly } from '../src/engine/once.js';
 import { addSwing, createSwing } from '../src/chars/swing.js';
 import { coresFor, createFar } from '../src/chars/swing-far.js';
-import { createCrowd, KINDS } from '../src/story/party/crowd.js';
+import { CHEER, createCrowd, danceAt, KINDS } from '../src/story/party/crowd.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { createActor } from '../src/chars/moves/play.js';
 import { createConfetti } from '../src/story/party/lamps.js';
 import { createDisco } from '../src/story/party/disco.js';
 const t = createChecks(document.getElementById('out')), { check } = t;
@@ -87,10 +89,15 @@ try {
     const near = most(4), far = most(14); check('no piece of confetti fills the picture', near < 0.02, near); check('further off it is there', far > 0.0004, far); R.dispose(); }
   { // the hats (Phex: "the hats are still total off"): each guest's lies round the top of the head, in the bone's own place at rest
     const scene = new THREE.Scene(), C = await createCrowd(scene, KINDS.map((who, i) => ({ p: [i * 9, 0, 0], yaw: 0, who, dance: 'joy', hat: [1, 1, 1] })), { disco: { uniforms: {} }, light: true }), bad = [], v = new THREE.Vector3(); let n = 0;
-    for (const who of KINDS) { const H = C.crowns.find((c) => c.who === who), mine = C.mesh.children.filter((o) => o.userData.who === who), body = mine.find((o) => o.userData.part === 'whole'), hat = mine.find((o) => o.geometry.attributes.position.count === 42); if (!H || !body || !hat) { bad.push(`${who}: none`); continue; } n++;
-      const M = body.material.uniforms.uBind.value, points = (o) => Array.from({ length: o.geometry.attributes.position.count }, (_, i) => v.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(M).toArray()), all = points(body), top = Math.max(...all.map((p) => p[1])), h = top - Math.min(...all.map((p) => p[1])), rim = points(hat), low = Math.min(...rim.map((p) => p[1])), base = rim.filter((p) => p[1] < low + h * 0.03), mid = [0, 2].map((k) => base.reduce((s, p) => s + p[k], 0) / base.length);
+    for (const who of KINDS) { const H = C.crowns.find((c) => c.who === who), mine = C.mesh.children.filter((o) => o.userData.who === who), body = mine.find((o) => o.userData.part === 'whole'), hat = mine.find((o) => o.geometry.attributes.position.count === 282); if (!H || !body || !hat) { bad.push(`${who}: none`); continue; } n++;
+      const M = body.material.uniforms.uBind.value, points = (o, n = o.geometry.attributes.position.count) => Array.from({ length: n }, (_, i) => v.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(M).toArray()), all = points(body), top = Math.max(...all.map((p) => p[1])), h = top - Math.min(...all.map((p) => p[1])), rim = points(hat, 42) /* the cone; the bobble comes after it */, low = Math.min(...rim.map((p) => p[1])), base = rim.filter((p) => p[1] < low + h * 0.03), mid = [0, 2].map((k) => base.reduce((s, p) => s + p[k], 0) / base.length);
       const under = all.filter((p) => p[1] > low - h * 0.02 && Math.hypot(p[0] - mid[0], p[2] - mid[1]) < H.r * 0.6).length; if (low > top || top - low > h * 0.12 || !under) bad.push(`${who}: rim ${((top - low) / h).toFixed(3)} under the top, ${under} corners of the head in it`); }
     check('every kind of guest has a hat on the head', n === KINDS.length && !bad.length, bad.join(' | ')); }
+  { // the guests' bones are worked out once a picture into a small picture, a row a guest: they must be those of the dance, in between two of its moments too, and of the cheer
+    const scene = new THREE.Scene(), who = 'viktor', C = await createCrowd(scene, [{ p: [0, 0, 0], yaw: 0, who: 'echo', dance: 'twist' }, { p: [9, 0, 0], yaw: 0, who, dance: 'joy' }, { p: [18, 0, 0], yaw: 0, who, dance: 'salsa2', late: 0.5 }], { disco: { uniforms: {} }, light: true }), R = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') }), c = await buildTextured(new THREE.Group(), who, { small: true }), actor = createActor(c), sk = c.model.skeleton, m = new THREE.Matrix4(), n = sk.bones.length;
+    const rows = (dance, beat) => { actor.apply(danceAt(dance, beat), { fist: 0.35 }); const L = []; for (let b = 0; b < n; b++) { m.multiplyMatrices(sk.bones[b].matrixWorld, sk.boneInverses[b]); m.elements[13] -= actor.floor; const e = m.elements; for (let k = 0; k < 3; k++) L.push(e[k], e[k + 4], e[k + 8], e[k + 12]); } return L; }, drawn = (y) => { const d = new Float32Array(n * 12); R.readRenderTargetPixels(C.bones, 0, y, n * 3, 1, d); return d; }, off = (y, L) => { const d = drawn(y); return L.reduce((s, x, i) => Math.max(s, Math.abs(x - d[i])), 0); }, half = (a, b) => a.map((x, i) => (x + b[i]) / 2);
+    C.show(5); C.bend(R); const a = off(1, rows('joy', 5)), b = off(2, rows('salsa2', 4.5)); C.show(5 + 1 / 12); C.bend(R); const mid = off(1, half(rows('joy', 5), rows('joy', 5 + 1 / 6))); C.show(5, { rise: 1 }); C.bend(R); const up = off(1, rows(CHEER, 5)), moved = off(1, rows('joy', 5));
+    check('each guest\'s bones are those of the dance, at their own place in it', Math.max(a, b, mid) < 2e-3, [a, b, mid].join()); check('and of the cheer when all arms go up', up < 2e-3 && moved > 0.1, `${up}, ${moved}`); check('the picture before it is left as it was', R.getRenderTarget() === null); R.dispose(); }
 } catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
 t.done();
 </script>
