@@ -496,9 +496,10 @@ const depot = createDepot({ before: $('hud'),
   go: (kind) => ({ looks: () => hangarView.open(looks), gear: () => hangarView.open(looks, 'commander'),
     // a hall to open them at: only online; without one the Wing page, where you join or build
     treasures: online() && !$('meWing').hidden ? () => { const m = wingView.state?.mine; if (m?.hall) hallOpen(m); else wingToggle(true); } : null })[kind] ?? null });
-// the crew's stories (crew-view.js, docs/lms/crew.md): the first time you play a day one of them contacts you; you talk to them inside, or on the Crew page from your own window
-let crewVoice = null;
-const crew = createCrewView({ before: $('hud'), online: () => online() && !!conn?.tales, ask: (have, tell) => conn?.tales?.(have, tell), go: () => goInside(null), voice: () => (crewVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })),
+// the voices over the map, the crew's here and at the repairs: one player, so that nobody talks over another
+let mapVoice = null; const theVoice = () => (mapVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock }));
+// the crew's stories (crew-view.js, docs/lms/crew.md): the first time you play a day Future says which of them wants to talk; you talk to them inside, or on the Crew page from your own window
+const crew = createCrewView({ before: $('hud'), online: () => online() && !!conn?.tales, ask: (have, tell) => conn?.tales?.(have, tell), go: () => goInside(null), voice: theVoice,
   ready: () => running && !PRACTICE && (!TEST || q.has('tales')) && g?.mode === 'chill' && $('start').hidden && !repair.scene && !opening?.isOn && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id === 'map',
   onChange: () => { callers(); if (ownWin.isOpen) ownWin.refresh(); } });
 setInterval(() => crew.tick(), 1500);
@@ -846,8 +847,9 @@ for (const b of lookKeys) b.addEventListener('click', () => { mapLook = b.datase
 showLook();
 const langKeys = createLanguageKeys({ box: $('langs'), key: $('langKey'), card: $('meLang') });
 for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
-addEventListener('pointerdown', () => music.unlock(), true);
-addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
+const soundOn = () => { music.unlock(); theVoice().unlock(); };   // without it the crew's lines stay silent: a browser lets sound start only from a touch
+addEventListener('pointerdown', soundOn, true);
+addEventListener('click', soundOn, true);   // some browsers let sound start only from the end of a touch
 
 // the menu (? on the avatar) over a running game, which goes on behind it (Phex: "a back to menu button? (the game
 // continues)"): how this game is played, and online who is in. The games' tabs are for the start screen.
@@ -1291,10 +1293,10 @@ $('again').addEventListener('click', () => {
 // opening scene") ----------
 // The first time you pick Chill on this device; the guide's Replay plays it again. With the galaxy (?galaxy, the
 // chill link) it starts on the galaxy map, without it (offline Chill) only the beats in your system play.
-let opening = null, repairVoice = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
+let opening = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
 const repair = createRepairView({ game: () => g, me: () => ME, view: () => view, running: () => running && $('start').hidden, gal: () => galView, here: () => (net?.gal ? net.sys : galHere), door: insideDoor,
   building: () => ({ on: mode === 'build', open: !$('bring').hidden, kind: skills.buildKind }), openRoom: (room) => goInside(room), openGal: () => galShowFn?.(), closeGal: () => { if (galView?.isOpen) galCloseFn?.(); }, focusHome: () => focusHome(),
-  voice: () => (repairVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })), onChange: () => { hud.place(); updateSide(); updateSkills(); }, leave: PRACTICE ? () => location.replace(practiceUrl(false)) : null });
+  voice: theVoice, onChange: () => { hud.place(); updateSide(); updateSkills(); }, leave: PRACTICE ? () => location.replace(practiceUrl(false)) : null });
 function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
@@ -1504,7 +1506,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

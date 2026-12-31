@@ -8,7 +8,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Waiting on Phex
 
 - The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
-- The crew's stories in Last Man Standing ([lms/crew.md](lms/crew.md)): not tried on a phone (is the bubble over a walking Ivan easy to hit), his 30 new recordings not listened to. Only Ivan has a story:
+- The crew's stories in Last Man Standing ([lms/crew.md](lms/crew.md)): not tried on a phone (is the bubble over a walking Ivan easy to hit), his 30 new recordings and Future's seven not listened to. To confirm: how Future brings the word (her lines, her white suit for the ship's AI). Only Ivan has a story:
   the others' wait for Phex's yes to their outlines, Delinda's and Bärchen's for Phex's own. Confirm the choices marked there.
 - Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
 - The game's languages ([lms/languages.md](lms/languages.md)): confirm the choices marked there (the phone's language first, where the key stands). The translations were written by

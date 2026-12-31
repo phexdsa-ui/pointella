@@ -1,11 +1,12 @@
 # The crew's stories
 
 Phex: "we make in game character background stories to reveal. slowely. maybe a friend level system". Each of the crew has a story in
-five chapters. Once a day one of them contacts you; the chapter comes when you go and talk to them.
+five chapters. Once a day Future, your ship's AI, says which of them wants to talk; the chapter comes when you go to them.
 
 | | |
 | --- | --- |
 | The stories | `src/story/crew-stories.js`: by teller, chapters with a title and their lines |
+| Future's words | `src/story/future-calls.js`: by teller, a line for each chapter and two for one who has been waiting |
 | The rules, for the server and the phone | `games/lms/tales.js` |
 | The card and the Crew page | `games/lms/crew-view.js` |
 | The bubble inside your mothership | `src/station/callers.js`, told by `games/lms/inside-door.js` |
@@ -15,7 +16,7 @@ five chapters. Once a day one of them contacts you; the chapter comes when you g
 ## How it goes
 
 1. **One a day contacts you.** Phex: "Unlocking features will happen at first login per day by random. One crew member will tell." The first
-   time you are on the map in Chill that day, a card says who. The day is UTC, the same for everybody (a choice).
+   time you are on the map in Chill that day, Future says who on a card. The day is UTC, the same for everybody (a choice).
 2. **You go and talk.** Phex: "you still have to manually talk to them. its just limited to one per day who contacts you". *Go inside* leads into
    your mothership ([inside.md](inside.md)): a bubble of three dots hangs over the one who waits, clear of names and keys (above, below or beside them), and a tap on it starts the talk. They are
    aboard for it even while the chair of their own is still missing. The Crew page (your own window, tab You) has a *Talk* key too (a choice).
@@ -26,6 +27,19 @@ five chapters. Once a day one of them contacts you; the chapter comes when you g
 Nothing is lost by *Later* or by days away: who contacted you keeps waiting. Then another one contacts you the next day, and once all who have
 something left are waiting, one of them asks again (a choice). A told chapter can be heard again at any time. Nobody contacts you during the
 repairs at the start ([repair-start.md](repair-start.md)), only in Chill, and only with nothing open over the map.
+
+## Future brings the word
+
+She is the AI of your ship (Phex): she points you to what is on the crew's minds, and with it runs the friend levels. On the card are her
+portrait in dots, small beside it the one who wants to talk, and one spoken line. Choices, for Phex to confirm:
+
+- She says what she noticed, never the story: "Ivan stopped in the middle of a joke today. Something old is on his mind."
+- Each chapter has its own line. For somebody who has been waiting since another day she has two others, which don't push: "There is no hurry. He will wait."
+- *Go inside* or *Later*, nothing else. Either one, and going to the Crew page, ends her line. After that she is silent until the next day.
+- Her portrait shows her white suit, taken as the look of the ship's AI, and her horn.
+
+Her voice and the crew's sound after the first touch on the page, as a browser asks; a card that comes before it is only read. One player
+speaks all lines over the map (`theVoice` in `ui.js`), so nobody talks over another.
 
 ## For the daily missions
 
@@ -46,7 +60,8 @@ to its end. An old chapter counts too, so the mission can still be done once all
 1. An entry in `src/story/crew-stories.js`. The chapters' order must not change once players have heard them: only their number is kept.
 2. A mood for each line in `src/chars/voices/moods.js`, then `node src/chars/voices/render.mjs --only <who>` ([voices.md](../voices.md)).
 3. The titles and lines in every language (`node tests/texts.mjs` says what is missing).
-4. The voice files in `android/lms/build.gradle.kts`; `tests/test-lms-crew.html` names the missing ones.
+4. Future's lines for them in `src/story/future-calls.js`, with moods and voices too (`--only future`).
+5. The voice files in `android/lms/build.gradle.kts`; `tests/test-lms-crew.html` names the missing ones.
 
 A teller needs a portrait in dots (`games/lms/cast-dots.js`), and a small model to be met in the rooms (`SMALL` in `src/chars/cast/rigged.js`).
 Without one (Jade) they talk on the Crew page only.

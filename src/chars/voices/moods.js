@@ -346,6 +346,14 @@ export const LINE_MOODS = {
   'Contacts! They came back for the scraps.': 'anger',
   'I want to see where we are.': 'neutral',
   'They waited for us. Look.': 'surprise',
+  // Future points you to who wants to talk (src/story/future-calls.js)
+  'Commander, Ivan is in a good mood, and nobody is there to share it. Will you go to him?': 'joy',
+  'Ivan stopped in the middle of a joke today. Something old is on his mind.': 'neutral',
+  'Ivan has been standing at the window for an hour. He didn\'t ask for you. I think he would be glad.': 'neutral',
+  'Ivan walks the corridors while the others sleep. Maybe he would like company.': 'neutral',
+  'Ivan is smiling, and this time he isn\'t selling anything. Go and ask him why.': 'joy',
+  'Ivan still has something to tell you. There is no hurry. He will wait.': 'neutral',
+  'Whenever you have a moment, Commander: Ivan would still like to talk.': 'neutral',
   // the crew's stories (src/story/crew-stories.js): Ivan, warm, and calm about the worst
   'Commander. You have a minute? Good. I always have one for good company.': 'joy',
   'People ask how I sell a rubber duck for the price of a fuel tank.': 'joy',
