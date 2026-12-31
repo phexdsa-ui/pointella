@@ -1,4 +1,4 @@
-// The New Year film's shot list (docs/new-year-film.md): the crew lands on the fun planet minutes before midnight. Everybody dances but Ivan, until it strikes.
+// The New Year film's shot list (docs/new-year-film.md): the crew lands on the fun planet minutes before midnight. Everybody dances; Ivan has promised his dance for midnight.
 // Beats of 120 a minute (half a second each), so that cuts and steps fall on the music. A shot is as in ../shots.js; its scene is one of party.js's chapters.
 // `mark` names a moment the scenes and the fireworks need to know: drop (the music sets in), count (ten to go), midnight, solo (Ivan), all (everybody the same steps), wink, away, play (a player takes over).
 import { FUTURE_ASKS, IVAN_SAYS } from '../film-lines.js';
@@ -24,8 +24,8 @@ export const NEWYEAR = [
   { beats: 4, ...S('party', 8), cam: (k, v, P) => ({ eye: [mix(-34, -40, k), 5, 26], look: [-39, 6.4, 0], fov: 42, focus: 29, gap: [-39, 6, 19] }) },
   { beats: 4, ...S('ride', 0) },
   { beats: 4, ...S('party', 10), cam: (k, v, P) => ({ eye: [mix(52, 45, k), 5.5, mix(54, 56, k)], look: [47, 5.6, 30], fov: 36, focus: 27, gap: [50, 38, 16] }) },
-  { beats: 10, ...S('ask', 0), lines: [[1.1, 'future', FUTURE_ASKS[0]]] },
-  { beats: 6, ...S('ask', 5), cam: (k, v, P) => at(P, 'warrior', mix(-3.6, -3, k), -0.3, mix(-8.4, -7.6, k), 30, { up: -0.5 }), lines: [[0.6, 'warrior', IVAN_SAYS[0]]] },
+  { beats: 8, ...S('ask', 0), lines: [[1.1, 'future', FUTURE_ASKS[0]]] },
+  { beats: 8, ...S('ask', 4), cam: (k, v, P) => at(P, 'warrior', mix(-3.6, -3, k), -0.3, mix(-8.4, -7.6, k), 30, { up: -0.5 }), lines: [[0.3, 'warrior', IVAN_SAYS[0]]] },
   { beats: 6, ...S('grump', 0) },
   // ten to go
   { beats: 6, mark: 'count', ...S('queen', 0) },
