@@ -137,7 +137,7 @@ export function createAim(ui) {
   }
   const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : k === 'rally' ? 'mood-lilac' : 'dot'];
   function tapMap(sx, sy) {
-    const w = ui.view.toWorld(sx, sy);
+    const w = ['build', 'flag', 'teleport'].includes(ui.mode) ? ui.view.toWorld(sx, sy) : ui.view.tapWorld(sx, sy);   // to place something: the ground itself
     const was = ui.placeCard.spot && ui.view.toScreen(ui.placeCard.spot.x, ui.placeCard.spot.y);   // a tap shuts the coordinates' card and does its own job
     ui.placeCard.close();
     if (ui.mode) ui.fightPage.close();
@@ -251,7 +251,9 @@ export function createAim(ui) {
     if (ui.flags.drag(e)) return;
     if (tpDrag) { tpDrag.moved ||= Math.hypot(e.clientX - tpDrag.x, e.clientY - tpDrag.y) > 6; if (tpDrag.moved) tpPlace(ui.view.toWorld(e.clientX + tpDrag.dx, e.clientY + tpDrag.dy)); return; }
     if (tpHold?.on) { tpPreview(ui.view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
-    if (pinch && pts.size >= 2) {
+    if (ui.view.lens && (pinch || pan)) {   // the system in 3D: the same fingers move its camera (system-3d.js); here only what a tap is
+      if (pan && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) { pan.moved = true; if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; } if (!$('bring').hidden) ui.foldBuild(); }
+    } else if (pinch && pts.size >= 2) {
       const [a, b] = [...pts.values()];
       ui.view.cam.z = Math.max(ui.view.minZ(), Math.min(ui.MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
     } else if (pan) {
@@ -277,7 +279,7 @@ export function createAim(ui) {
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
+    e.preventDefault(); if (ui.view.lens) return;
     const before = ui.view.toWorld(e.clientX, e.clientY);
     ui.view.cam.z = Math.max(ui.view.minZ(), Math.min(ui.MAX_Z, ui.view.cam.z * Math.exp(-e.deltaY * 0.0015)));
     const after = ui.view.toWorld(e.clientX, e.clientY);
@@ -292,6 +294,7 @@ export function createAim(ui) {
   }
 
   return {
+    get holds() { return !!tpDrag || !!tpHold?.on; },   // a finger has the see-through station: the camera stays
     tpClose, tpStart, tpOpen, targetAt, WORD, FIGHT_TAP, closeAim, updateAim, tapMap, clampCam,
   };
 }

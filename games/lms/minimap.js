@@ -207,6 +207,11 @@ export function createMinimap(ui) {
     if (!watching) for (const m of G.marksFor(team)) ring(X(m.x), Y(m.y), 3.2, 6, FLAG_COLOUR[m.kind], 0.95, 0.8);
     // you
     if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
+    if (v.lens) {   // in 3D: the piece of the floor the screen shows, narrow in front, wide behind
+      const { W, H } = v.size, q = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => v.toWorld(x, y)).map((p) => [X(p.x), Y(p.y)]);
+      q.forEach(([ax, ay], i) => { const [bx, by] = q[(i + 1) % 4], n = Math.min(90, Math.ceil(Math.hypot(bx - ax, by - ay) / (4 * k))); for (let j = 0; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; if (Math.hypot(x - o * k, y - o * k) < r * k) dot(x, y, 0.7, MC.ink, 0.8); } });
+      c.globalAlpha = 1; return;
+    }
     // the camera's view, a box of dots
     const a = v.toWorld(0, 0), b = v.toWorld(v.size.W, v.size.H);
     const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
@@ -244,7 +249,7 @@ export function createMinimap(ui) {
       b.hidden = false;
       // on the track, a little ahead of the fleet
       const next = f.path?.[0] ?? (f.order?.x != null ? f.order : f);   // a new order gets its path on the next tick
-      const fs = ui.view.toScreen(f.x, f.y), ns = ui.view.toScreen(next.x, next.y);
+      const fs = ui.view.toScreen(f.x, f.y, 46), ns = ui.view.toScreen(next.x, next.y, 46);
       let dx = ns.x - fs.x, dy = ns.y - fs.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       const ahead = Math.min(l, 52);
       let px = fs.x + dx * ahead, py = fs.y + dy * ahead;

@@ -1,7 +1,7 @@
 // Last Man Standing: the light ship models (src/ships/game/, ship-art.js) in three.js, for the 3D fight (fight-3d.js) and the 3D view of a
 // star system (system-3d.js). Each model is drawn once for all its ships, their engines and lights in the team's colour.
 //
-//   const m = createShipModels(scene)
+//   const m = createShipModels(scene, { shade })   shade: { uniforms, glsl } of system-space.js: what lies in a planet's shadow is dark; without it all is lit
 //   m.begin()                    a new frame: nothing is in it yet
 //   m.put(k, lod, at, dir, roll, len, tint, wash, beast)   ship number k (ship-art.js; -1: a plain crystal until its model is there) at `at`,
 //                                its nose along dir, len long; lod 0, 1, 2, 'tiny', 'bow', 'stern', 'h0', 'h1'; tint: its team's colour,
@@ -16,12 +16,17 @@ import { highShip, shipArt } from './ship-art.js';
 
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 
-export function createShipModels(scene) {
+export function createShipModels(scene, { shade = null } = {}) {
   const models = new Map();
   const bendOf = new Map(Object.keys(BEASTS).map((id) => [id, { value: new THREE.Vector4(BEASTS[id].bend, 0, BEASTS[id].by, 0) }]));
   function material(map, beast, half = 0) {   // half: 1 the bow, -1 the stern of a ship that breaks in two
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide });
-    m.onBeforeCompile = (s) => {   // engines and lights in the team's colour, as the map draws them (ship-art.js)
+    m.onBeforeCompile = (s) => { inTeam(s); if (shade) {   // the hull goes dark, its engines and lights stay
+      Object.assign(s.uniforms, shade.uniforms);
+      s.vertexShader = `varying float vShade; ${shade.glsl}\n${s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n vShade = shadeAt((instanceMatrix * vec4(transformed, 1.0)).xyz);`)}`;
+      s.fragmentShader = `varying float vShade;\n${s.fragmentShader.replace('#include <opaque_fragment>', ` outgoingLight = totalEmissiveRadiance + (outgoingLight - totalEmissiveRadiance) * (0.3 + 0.7 * vShade);\n#include <opaque_fragment>`)}`;
+    } };
+    const inTeam = (s) => {   // engines and lights in the team's colour, as the map draws them (ship-art.js)
       if (beast) s.uniforms.uBend = bendOf.get(beast);
       s.vertexShader = `attribute float aGlow; attribute vec4 aTint; varying float vGlow; varying vec4 vTint;\n${beast ? `uniform vec4 uBend;\n${movedGLSL}` : ''}\n${s.vertexShader
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n vGlow = aGlow; vTint = aTint;${beast ? ' { vec3 q = moved(vec3(position.z, position.y, -position.x) * 2.0, uBend) * 0.5; transformed = vec3(-q.z, q.y, q.x); }' : ''}`)}`;
@@ -31,7 +36,7 @@ export function createShipModels(scene) {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vTint.rgb * lit * 1.7;')}`;
       if (half) { s.vertexShader = `varying vec3 vCut;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCut = position;')}`; s.fragmentShader = `varying vec3 vCut;\n${s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float jag = (vCut.z + 0.03 * sin(vCut.x * 47.0) + 0.022 * sin(vCut.y * 61.0 + vCut.x * 23.0)) * ${half.toFixed(1)}; if (jag < 0.0) discard;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.42, 0.1) * pow(1.0 - smoothstep(0.0, 0.055, jag), 2.0) * 1.6;')}`; }
     };
-    m.customProgramCacheKey = () => (beast ? 'fight-beast' : half ? `fight-half${half}` : 'fight-ship');
+    m.customProgramCacheKey = () => `${beast ? 'fight-beast' : half ? `fight-half${half}` : 'fight-ship'}${shade ? ' shade' : ''}`;
     return m;
   }
   const crystal = new THREE.OctahedronGeometry(0.5, 0).scale(0.45, 0.3, 1);   // a ship whose model is not there (yet)
