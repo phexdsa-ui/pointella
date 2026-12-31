@@ -45,16 +45,26 @@ const UP = `uniform sampler2D tPic; uniform vec2 uPixel; uniform float uPart; va
   void main() { vec3 c = texture2D(tPic, vUv).rgb * 4.0;
     for (int i = 0; i < 4; i++) { vec2 d = vec2(float(i % 2), float(i / 2)) * 2.0 - 1.0; c += texture2D(tPic, vUv + uPixel * d).rgb; c += texture2D(tPic, vUv + uPixel * (i < 2 ? vec2(d.x, 0.0) : vec2(0.0, d.x))).rgb * 2.0; }
     gl_FragColor = vec4(c / 16.0 * uPart, 1.0); }`;
-const DEVELOP = `uniform sampler2D tPic, tSoft, tGlow; uniform float uGlow, uLight, uDark, uGrain, uTime, uWide, uOn; uniform vec3 uShade, uTint; uniform float uPale; varying vec2 vUv;
+const DEVELOP = `uniform sampler2D tPic, tSoft, tGlow; uniform float uGlow, uLight, uDark, uWide, uOn; uniform vec3 uShade, uTint; uniform float uPale; varying vec2 vUv;
   vec3 aces(vec3 v) { v = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v;
     v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
     return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0); }
-  float noise(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   void main() {
     vec3 c = texture2D(tPic, vUv).rgb;
     if (uOn > 0.5) { vec4 s = texture2D(tSoft, vUv); c = mix(c, s.rgb, smoothstep(0.02, 0.2, s.a)); c += texture2D(tGlow, vUv).rgb * uGlow; }
     if (uOn > 0.5) { vec2 q = (vUv - 0.5) * vec2(min(1.0, uWide), 1.0); c *= 1.0 - uDark * smoothstep(0.1, 0.75, length(q) * 1.25); c += uShade; }
     c = aces(c * uTint * uLight / 0.6); float v = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(v) * mix(vec3(1.0), uTint, 0.5), uPale * smoothstep(0.02, 0.6, v)); c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+    gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114))); }`;
+// the last step, on the developed picture: edges are smoothed along their own direction, then the grain. The four samples a pixel has are mixed as bright light, before
+// it is developed: beside a lamp the brightest one wins and the edge was a stair again (Phex: "looks a bit sharp in edges")
+const SMOOTH = `uniform sampler2D tPic; uniform vec2 uPixel; uniform float uGrain, uTime, uOn; varying vec2 vUv;
+  float noise(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  void main() {
+    vec4 m = texture2D(tPic, vUv); float a = texture2D(tPic, vUv + uPixel * vec2(-1.0, -1.0)).a, b = texture2D(tPic, vUv + uPixel * vec2(1.0, -1.0)).a, d = texture2D(tPic, vUv + uPixel * vec2(-1.0, 1.0)).a, e = texture2D(tPic, vUv + uPixel).a;
+    float lo = min(m.a, min(min(a, b), min(d, e))), hi = max(m.a, max(max(a, b), max(d, e))); vec3 c = m.rgb;
+    if (hi - lo > max(0.03, hi * 0.1)) {
+      vec2 way = vec2((d + e) - (a + b), (a + d) - (b + e)); float k = 1.0 / (min(abs(way.x), abs(way.y)) + max((a + b + d + e) * 0.03, 0.008)); way = clamp(way * k, -8.0, 8.0) * uPixel;
+      vec4 s = 0.5 * (texture2D(tPic, vUv - way / 6.0) + texture2D(tPic, vUv + way / 6.0)), l = s * 0.5 + 0.25 * (texture2D(tPic, vUv - way * 0.5) + texture2D(tPic, vUv + way * 0.5)); c = l.a < lo || l.a > hi ? s.rgb : l.rgb; }
     if (uOn > 0.5) c += (noise(gl_FragCoord.xy + fract(uTime) * 911.0) - 0.5) * uGrain;
     gl_FragColor = vec4(c, 1.0); }`;
 
@@ -62,14 +72,15 @@ export function createFilm(stage, given = {}) {
   const { three } = stage, O = { ...FILM, ...given }, size = new THREE.Vector2();
   const half = { type: THREE.HalfFloatType, depthBuffer: false }, target = (o = half) => new THREE.WebGLRenderTarget(1, 1, o);
   const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType), picture = target({ type: THREE.HalfFloatType, samples: 4, depthTexture: depth });
-  const small = target(), soft = target(), glow = Array.from({ length: STEPS }, () => target());
+  const small = target(), soft = target(), glow = Array.from({ length: STEPS }, () => target()), done = target({ depthBuffer: false });
   const pass = (fragmentShader, uniforms, more) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])), depthTest: false, depthWrite: false, ...more });
   const px = () => new THREE.Vector2(1, 1);
   const P = {
     half: pass(HALF, { tPic: picture.texture, tDepth: depth, uPixel: px(), uEye: px(), uFocus: 1, uReach: 1 }), disc: pass(DISC, { tPic: small.texture, uRound: px() }),
     pick: pass(PICK, { tPic: soft.texture, uPixel: px(), uFrom: 1 }), down: pass(DOWN, { tPic: null, uPixel: px() }),
     up: pass(UP, { tPic: null, uPixel: px(), uPart: 1 }, { blending: THREE.AdditiveBlending, transparent: true }),
-    develop: pass(DEVELOP, { tPic: picture.texture, tSoft: soft.texture, tGlow: glow[0].texture, uGlow: 0, uLight: 1, uDark: 0, uGrain: 0, uTime: 0, uWide: 1, uOn: 1, uShade: new THREE.Vector3(), uTint: new THREE.Vector3(1, 1, 1), uPale: 0 }),
+    develop: pass(DEVELOP, { tPic: picture.texture, tSoft: soft.texture, tGlow: glow[0].texture, uGlow: 0, uLight: 1, uDark: 0, uWide: 1, uOn: 1, uShade: new THREE.Vector3(), uTint: new THREE.Vector3(1, 1, 1), uPale: 0 }),
+    smooth: pass(SMOOTH, { tPic: done.texture, uPixel: px(), uGrain: 0, uTime: 0, uOn: 1 }),
   };
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), room = new THREE.Scene(), eye = new THREE.Camera(); sheet.frustumCulled = false; room.add(sheet);
   let w = 0, h = 0;
@@ -77,7 +88,7 @@ export function createFilm(stage, given = {}) {
   function fit() {
     three.getDrawingBufferSize(size); if (size.x === w && size.y === h) return; w = size.x; h = size.y;
     const of = (k) => [Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k))];
-    picture.setSize(w, h); small.setSize(...of(2)); soft.setSize(...of(2)); glow.forEach((g, i) => g.setSize(...of(4 << i)));
+    picture.setSize(w, h); done.setSize(w, h); small.setSize(...of(2)); soft.setSize(...of(2)); glow.forEach((g, i) => g.setSize(...of(4 << i)));
   }
   const film = {
     on: true, options: O, set(more) { Object.assign(O, more); },
@@ -94,10 +105,10 @@ export function createFilm(stage, given = {}) {
         for (let i = STEPS - 1; i > 0; i--) { U('up').tPic.value = glow[i].texture; U('up').uPixel.value.set(1 / glow[i].width, 1 / glow[i].height); U('up').uPart.value = 0.9; run(P.up, glow[i - 1]); }
         three.autoClear = clears;
       }
-      const D = U('develop'); D.uGlow.value = O.glow; D.uLight.value = O.light; D.uDark.value = O.dark; D.uGrain.value = O.grain; D.uTime.value = performance.now() / 1000; D.uWide.value = w / h; D.uOn.value = film.on ? 1 : 0; D.uShade.value.set(...O.shade); D.uTint.value.set(...O.tint); D.uPale.value = O.pale;
-      run(P.develop, null);
+      const D = U('develop'); D.uGlow.value = O.glow; D.uLight.value = O.light; D.uDark.value = O.dark; D.uWide.value = w / h; D.uOn.value = film.on ? 1 : 0; D.uShade.value.set(...O.shade); D.uTint.value.set(...O.tint); D.uPale.value = O.pale;
+      run(P.develop, done); const Z = U('smooth'); Z.uPixel.value.set(1 / w, 1 / h); Z.uGrain.value = O.grain; Z.uTime.value = performance.now() / 1000; Z.uOn.value = D.uOn.value; run(P.smooth, null);
     },
-    dispose() { for (const m of Object.values(P)) m.dispose(); for (const t of [picture, small, soft, ...glow]) t.dispose(); depth.dispose(); sheet.geometry.dispose(); },
+    dispose() { for (const m of Object.values(P)) m.dispose(); for (const t of [picture, small, soft, done, ...glow]) t.dispose(); depth.dispose(); sheet.geometry.dispose(); },
   };
   return film;
 }

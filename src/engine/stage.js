@@ -6,6 +6,7 @@
 //     scene     yours, or a new one; cam: a perspective camera, its aspect is kept right
 //     pixels    a dot of the screen has this many each way, fixed (a page's ?px=); left out: the screen's own, 2 at most, and
 //               fewer on a slow phone, never under `least` (0.8)
+//     rise      true: the pixels come back when it has run fast for some seconds (pace.js)
 //     quiet     says nothing while the picture is lost (a page's second view, or one the page can do without for a while)
 //     options   more for THREE.WebGLRenderer
 //     onSize(w, h, pixels)   after every change of size or pixels: what depends on them (dots' uScale)
@@ -29,13 +30,13 @@ import { createMeter } from './meter.js';
 export const MOST = 2, LEAST = 0.8;
 const WAIT = 400, LONG = 6000; // ms without a picture until it says so, and until it offers to load the page again
 
-export function createStage({ canvas, host = canvas.parentElement, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400), pixels = null, least = LEAST, quiet = false, options = {}, onSize, onFrame, onLost, onBack, reload = () => location.reload() } = {}) {
+export function createStage({ canvas, host = canvas.parentElement, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400), pixels = null, least = LEAST, rise = false, quiet = false, options = {}, onSize, onFrame, onLost, onBack, reload = () => location.reload() } = {}) {
   const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', ...options });
   three.outputColorSpace = THREE.SRGBColorSpace;
   const meter = createMeter(three), all = (globalThis.__stages ??= new Set());
-  const fixed = Number(pixels) > 0, pace = createPace();
+  const fixed = Number(pixels) > 0, pace = createPace({ rise });
   let px = Math.max(0.5, Math.min(MOST, fixed ? Number(pixels) : globalThis.devicePixelRatio || 1));
-  let w = 0, h = 0, raf = 0, last = 0, lost = false, note = null, timers = [], drawn = null;
+  const best = px; let w = 0, h = 0, raf = 0, last = 0, lost = false, note = null, timers = [], drawn = null;
 
   function size() {
     if (!w || !h) return;
@@ -85,7 +86,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     judge(gap) {
       if (fixed) return;
       const k = pace.step(gap);
-      if (k && px > least) { px = Math.max(least, px * k); size(); }
+      if (k < 1 && k && px > least) { px = Math.max(least, px * k); size(); } else if (k > 1 && px < best) { px = Math.min(best, px * k); size(); }
     },
     size, get cost() { return { ...meter.last, ...meter.memory }; },
     dispose() {
