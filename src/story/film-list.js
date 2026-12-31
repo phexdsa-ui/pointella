@@ -4,7 +4,8 @@
 //                        branch: 'preview-<branch>', a film that is not merged yet: the app can try it from that branch's signed preview build (Phex: "could code run from a branch?")
 //   readList(x)          what of it can be used, [] for nonsense: it comes over the net, so only plain words and numbers are taken
 //   canPlay(entry)       has this version the film?
-//   join(own, hosted)    the site's order; what we have in our own words, the rest as the site says it, marked fresh; ours that the site does not name yet at the end
+//   join(own, hosted)    the site's order; what we have in our own words, the rest as the site says it, marked fresh; ours that the site does not name yet at the end.
+//                        A film on a branch that only our own list names is fresh too, with its picture here (here)
 //   wrongs(list)         an entry that does not say what the film is, for tests/check-lists.mjs
 import { FILMS } from './shots.js';
 import { isFilm, lengthOf } from './film-file.js';
@@ -20,8 +21,8 @@ export function readList(x) {
 }
 export const canPlay = (f) => isFilm(f.film) && (f.from !== 'dance' || FILMS[f.film].shots.some((s) => s.play));
 export function join(own, hosted) {
-  const mine = new Map(own.map((f) => [f.id, f])), out = hosted.map((f) => mine.get(f.id) ?? { ...f, fresh: !canPlay(f) });
-  return [...out, ...own.filter((f) => !hosted.some((h) => h.id === f.id))];
+  const mine = new Map(own.filter(canPlay).map((f) => [f.id, f])), out = hosted.map((f) => mine.get(f.id) ?? { ...f, fresh: !canPlay(f) });
+  return [...out, ...own.filter((f) => !hosted.some((h) => h.id === f.id)).map((f) => (canPlay(f) ? f : { ...f, fresh: true, here: true }))];
 }
 export function wrongs(list) {
   const bad = []; for (const f of list) {

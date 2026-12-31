@@ -34,6 +34,7 @@ Phex, 2026-12-31: "could code run from a branch?" Yes, from the branch's signed 
 
 1. Run the Android APK workflow by hand on the branch. Its release is `preview-<branch without claude/>`. The branch needs the same Android part as the app, so merge main first.
 2. On main, give the film a line in `games/films.json` with `"branch": "preview-..."`. The films' app shows it as **To try**. On the branch itself the line has no `branch`.
+   To try it on one phone without telling every app: put the line on another branch instead and install that branch's preview APK; then the picture goes in there too.
 3. A tap takes that build's pages (`Tool.branch`, `SelfUpdate.runBranch`), and the film starts. While a branch is on, **Back to the regular films** stands first on the shelf (`Tool.leave`).
 4. Merged: take `branch` out of the line. `tests/check-lists.mjs` fails until it is.
 
