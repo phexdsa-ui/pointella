@@ -178,7 +178,7 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 - **Time it by detail** with `src/engine/costs.js`: a picture until the card has really finished it, then without the characters, the guests, the mirror, the shadows, and what is missing is what each costs.
   `tests/test-film-speed.html` does it for the New Year film (Phex: "a test identifying detail render times would also be useful"); open it on the phone, a computer without a graphics card says nothing about it.
   `?fps=1` on `games/film.html` shows pictures a second and the processor's share while it plays.
-A phone that never gets the whole model: `thin(mesh, cell)` keeps only the coarser one, and `halve(root)` (`squeeze.js`) drops the largest size of its 4096 pictures; both before it is first drawn (Future in the New Year film).
+- A phone that never gets the whole model: `thin(mesh, cell)` keeps only the coarser one, and `halve(root)` (`squeeze.js`) drops the largest size of its 4096 pictures; both before it is first drawn (Future in the New Year film).
 
 ## Compressed pictures
 
