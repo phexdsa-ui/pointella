@@ -4,8 +4,8 @@
 <script src="../test-errors.js"></script>
 <title>Last Man Standing: the crew's stories</title>
 <!--
-  The crew's stories (docs/lms/crew.md; games/lms/tales.js, games/lms/crew-view.js, src/station/callers.js), with touches: once a day one
-  of them contacts you, you go into your mothership and tap them, or talk on the Crew page; a chapter counts once you heard it to its
+  The crew's stories (docs/lms/crew.md; games/lms/tales.js, games/lms/crew-view.js, src/station/callers.js), with touches: once a day
+  Future, your ship's AI, says which of them wants to talk, you go into your mothership and tap them, or talk on the Crew page; a chapter counts once you heard it to its
   end; the next one another day; Later loses nothing; another player on this phone starts afresh; every voice is there and in the app.
 -->
 <style>
@@ -20,6 +20,7 @@ import { Vector3 } from 'three';
 import { mine } from './parts.js';
 import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
 import { CREW_STORIES, TELLERS } from '../src/story/crew-stories.js';
+import { FUTURE_CALLS, futureCall, callLines } from '../src/story/future-calls.js';
 import { cleanTales, mergeTales, contactToday, talkedTo, waiting, levelOf, dayOf } from '../games/lms/tales.js';
 import { TALES_KEY } from '../games/lms/crew-view.js';
 import { createCallers } from '../src/station/callers.js';
@@ -28,7 +29,7 @@ import { hasVoice, voiceUrl } from '../src/chars/voice.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), J = JSON.stringify;
 let fr = null;
 async function open(query, size = null) {
-  fr?.remove(); fr = document.createElement('iframe'); if (size) { fr.style.width = `${size[0]}px`; fr.style.height = `${size[1]}px`; } fr.src = `../games/lms.html?test&chill&seed=4&gl=0&voice=0${query}`; document.body.append(fr);
+  fr?.remove(); fr = document.createElement('iframe'); if (size) { fr.style.width = `${size[0]}px`; fr.style.height = `${size[1]}px`; } fr.src = `../games/lms.html?test&chill&seed=4&gl=0${query.includes('voice=1') ? '' : '&voice=0'}${query}`; document.body.append(fr);
   await until(() => fr.contentWindow?.__lms?.g?.T > 0.2, 40000); const w = fr.contentWindow, d = fr.contentDocument;
   d.documentElement.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); safeCapture(w); d.querySelector('#start').hidden = true;
   if (w.__lms.galView?.isOpen) { await tap(d.querySelector('#cam-galaxy')); await until(() => !w.__lms.galView.isOpen, 5000); }
@@ -59,16 +60,26 @@ try {
     check('two phones together: the most of both, and no day that has not come', J(m) === J({ day: '2026-01-05', called: { [FIRST]: 2 }, told: { [FIRST]: 1 }, talked: '2026-01-04' }), J(m)); }
 
   section('their voices');
-  { const lines = TELLERS.flatMap((id) => CREW_STORIES[id].flatMap((c) => c.lines.map((l) => [id, l]))), miss = lines.filter(([id, l]) => !hasVoice(id, l));
+  check('Future has a line for every chapter of everyone who tells, and one for who waits', TELLERS.every((id) => FUTURE_CALLS[id]?.calls.length === CREW_STORIES[id].length && FUTURE_CALLS[id].again.length), J(Object.keys(FUTURE_CALLS)));
+  { const lines = [...TELLERS.flatMap((id) => CREW_STORIES[id].flatMap((c) => c.lines.map((l) => [id, l]))), ...callLines('future').map((l) => ['future', l])], miss = lines.filter(([id, l]) => !hasVoice(id, l));
     check('every line is spoken', !miss.length, `${miss.length} of ${lines.length}: ${miss[0]?.[1]}`);
-    const apk = await (await fetch('../android/lms/build.gradle.kts')).text(), out = lines.filter(([id, l]) => !apk.includes(`"${voiceUrl(id, l, '')}"`)); check('…and is in the app (android/lms/build.gradle.kts)', !out.length && apk.includes('"src/story/crew-stories.js"'), out.map(([id, l]) => `"${voiceUrl(id, l, '')}"`).join(', ')); }
+    const apk = await (await fetch('../android/lms/build.gradle.kts')).text(), out = lines.filter(([id, l]) => !apk.includes(`"${voiceUrl(id, l, '')}"`)); check('…and is in the app (android/lms/build.gradle.kts)', !out.length && apk.includes('"src/story/crew-stories.js"') && apk.includes('"src/story/future-calls.js"'), out.map(([id, l]) => `"${voiceUrl(id, l, '')}"`).join(', ')); }
 
   section('Ivan contacts you');
   localStorage.removeItem(TALES_KEY); localStorage.removeItem('lms.inside');
   ({ w, d, L, $ } = await open('&tales'));
   await until(() => shown($('#taleCard')), 15000); check('the first time you play that day: a card, over the map', shown($('#taleCard')) && L.crew.offer === FIRST, $('#taleCard').textContent);
+  check('Future brings the word, with what she noticed, and Ivan small beside her', $('#taleCard b').textContent === 'Future' && $('#taleCard span').textContent === futureCall(FIRST, 1) && /Ivan/.test($('#taleCard span').textContent), $('#taleCard').textContent);
+  { const [ai, who] = ['.tc-ai', '.tc-who'].map((q) => $(`#taleCard ${q}`)), a = ai.getBoundingClientRect(), b = who.getBoundingClientRect(), lit = (c) => { const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < D.length; k += 4) n += D[k] > 0; return n / (D.length / 4); };
+    check('both portraits are drawn, hers the bigger one', lit(ai) > 0.3 && lit(who) > 0.3 && a.width > b.width * 2 && !(b.left < a.left + a.width * 0.75), J([lit(ai), lit(who), a.width, b.width])); }
   check('it is no story yet', !L.crew.isOpen && !L.crew.telling && levelOf(L.crew.tales, FIRST) === 0);
-  for (const [W, H] of [[360, 640], [412, 800], [640, 360], [844, 390]]) { fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(450); const a = L.hudAudit(d), bad = [...a.overlap, ...a.off, ...a.small]; check(`${W} by ${H}: the card lies on nothing`, !bad.length, bad.join(', ')); }
+  // with her longest words of every language: the tallest the card gets
+  const words = { en: callLines('future') }; for (const l of ['de', 'fr', 'ko', 'pl', 'ru', 'vi']) { const W = {}; new Function('window', await (await fetch(`../games/lms/lang/${l}.js`)).text())(W); words[l] = callLines('future').map((x) => W.POINTELLA_WORDS.words[x]); }
+  const say = $('#taleCard span'), was = say.textContent;
+  for (const [W, H] of [[360, 640], [412, 800], [640, 360], [844, 390]]) { fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(450); const bad = [];
+    for (const [l, list] of Object.entries(words)) { let top = 0, long = was; for (const x of list) { say.textContent = x; const h = $('#taleCard').offsetHeight; if (h > top) { top = h; long = x; } } say.textContent = long; const a = L.hudAudit(d); bad.push(...[...a.overlap, ...a.off, ...a.small].map((x) => `${l}: ${x}`)); }
+    check(`${W} by ${H}: the card lies on nothing, in every language`, !bad.length, bad.join(', ')); }
+  say.textContent = was;
   fr.style.width = fr.style.height = ''; await wait(300);
   await tap($('#taleLater')); check('Later: it goes', !shown($('#taleCard'))); await wait(3500); check('…and does not come back that day', !shown($('#taleCard')));
   await tap($('#cam-me')); check('your own window says who waits', shown($('#meCrew')) && /Ivan wants to talk to you/.test($('#meCrew').textContent), $('#meCrew').textContent); await tap($('#meCrew')); check('…and its card is the Crew page', L.crew.isOpen && shown($('#crew .cw-ch.now'))); await tap($('#crew .cw-close'));
@@ -100,10 +111,18 @@ try {
  if (mine(3)) {
   section('by itself, and another day');
   localStorage.setItem(TALES_KEY, J({ day: '2026-01-01', called: { [FIRST]: 1 }, told: { [FIRST]: 1 }, talked: '2026-01-01' })); ({ w, d, L, $ } = await open('&tales')); await until(() => shown($('#taleCard')), 15000);
-  check('the next day: how it went on', /how it went on/.test($('#taleCard').textContent) && L.crew.tales.called[FIRST] === 2, $('#taleCard').textContent);
+  check('the next day: another word, for the next chapter', L.crew.call === futureCall(FIRST, 2) && L.crew.tales.called[FIRST] === 2, $('#taleCard').textContent);
   L.crew.open(); await tap($('#crew .cw-ch.now')); await until(() => L.crew.telling?.i === 1, 12000); check('without a touch the next line comes by itself', L.crew.telling?.i === 1); await hearOut($, L); check('the Crew page is a way to talk too', levelOf(L.crew.tales, FIRST) === 2);
   await tap($('#crew .cw-ch.on')); check('a told chapter can be heard again', L.crew.telling?.n === 1); L.crew.close(); check('closing stops it', !L.crew.telling);
   L.crew.forget(); check('another player on this phone: nothing told', levelOf(L.crew.tales, FIRST) === 0 && localStorage.getItem(TALES_KEY) === null);
+
+  section('Future, another day and aloud');
+  localStorage.setItem(TALES_KEY, J({ day: '2026-01-01', called: { [FIRST]: 1 }, told: {}, talked: null })); ({ w, d, L, $ } = await open('&tales&voice=1')); await until(() => shown($('#taleCard')), 15000);
+  check('Ivan has waited since another day: she says so, without a push', FUTURE_CALLS[FIRST].again.includes($('#taleCard span').textContent), $('#taleCard').textContent);
+  await tap($('#taleLater')); check('a touch lets the voices sound', await until(() => L.voice?.ready, 5000).then(() => !!L.voice?.ready));
+  L.crew.forget(); L.crew.tick(); await until(() => L.crew.speaking, 8000); check('her line is spoken', L.crew.speaking && L.voice.playing?.id === 'future' && L.voice.playing.text === L.crew.call, J([L.crew.offer, L.voice.playing?.id]));
+  await tap($('#taleLater')); check('Later stops her', !L.crew.speaking && !L.voice.playing);
+  L.crew.talk(FIRST); await until(() => L.voice.playing?.id === FIRST, 8000); check('Ivan\'s story is spoken too', L.voice.playing?.id === FIRST); L.crew.close(); L.crew.forget();
 
   section('with a server');
   { const S = { tales: { day: dayOf(), called: { [FIRST]: 3 }, told: { [FIRST]: 2 }, talked: null } }; L.crew.take({ kept: true, tales: S.tales, fresh: FIRST }); check('it knows more than this phone: taken over, and the card', levelOf(L.crew.tales, FIRST) === 2 && L.crew.offer === FIRST && shown($('#taleCard')));

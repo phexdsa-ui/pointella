@@ -35,6 +35,9 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/warrior/b98f61ba.ogg", "src/chars/voices/warrior/eaae6181.ogg", "src/chars/voices/warrior/134021fa.ogg", "src/chars/voices/warrior/45034708.ogg", "src/chars/voices/warrior/616ab0d3.ogg",
                 "src/chars/voices/warrior/dc581649.ogg", "src/chars/voices/warrior/9d8fac9c.ogg", "src/chars/voices/warrior/adf31bb5.ogg", "src/chars/voices/warrior/c95d1330.ogg", "src/chars/voices/warrior/67185ab7.ogg",
                 "src/chars/voices/warrior/d31a5e92.ogg", "src/chars/voices/warrior/0c29e30c.ogg", "src/chars/voices/warrior/56af9a6b.ogg", "src/chars/voices/warrior/7383ec5d.ogg", "src/chars/voices/warrior/90860f21.ogg")
+        // Future's word on who of them wants to talk (src/story/future-calls.js); the same test
+        include("src/story/future-calls.js",
+                "src/chars/voices/future/62873705.ogg", "src/chars/voices/future/65a839e2.ogg", "src/chars/voices/future/9f0050bd.ogg", "src/chars/voices/future/c1b2240b.ogg", "src/chars/voices/future/c23c3477.ogg", "src/chars/voices/future/c98fdccb.ogg", "src/chars/voices/future/cafb41ec.ogg")
         // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all characters and what they wear
         include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
                 "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",
