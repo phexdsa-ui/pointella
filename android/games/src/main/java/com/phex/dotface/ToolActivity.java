@@ -7,9 +7,12 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
+import android.view.Display;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import com.phex.pointella.shell.R;
@@ -33,11 +36,40 @@ public class ToolActivity extends DiceActivity {
         web.addJavascriptInterface(new Tool(), "Tool");
     }
 
-    /** Back from another page of the app (the Galaxy designer opens a system) goes to the one before, else out of the app. */
+    /** Back from another page of the app (the Galaxy designer opens a system), or from what a page has opened over itself
+     *  (a film in the Films page: its address ends with #open), goes to the one before, else out of the app. */
     @Override public void onBackPressed() {
         String at = page == null ? null : page.getUrl(), first = WebAssets.ROOT + getString(R.string.dice_page);
-        if (at != null && !at.split("[?#]")[0].equals(first) && page.canGoBack()) page.goBack();
+        if (at != null && (at.endsWith("#open") || !at.split("[?#]")[0].equals(first)) && page.canGoBack()) page.goBack();
         else super.onBackPressed();
+    }
+
+    /**
+     * A film is on (games/films.html): the screen lies on its side, never goes dark, and draws as many pictures a second as it
+     * can (many phones keep an app at 60 unless it asks). Over, all of it is as before.
+     */
+    private void watching(boolean on) {
+        setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredDisplayModeId = on ? fastest() : 0;
+        getWindow().setAttributes(lp);
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    @SuppressWarnings("deprecation") // getDefaultDisplay: Android 8 to 10 have nothing newer
+    private int fastest() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode();
+        Display.Mode[] all = d.getSupportedModes();
+        int[][] sizes = new int[all.length][];
+        float[] rates = new float[all.length];
+        for (int i = 0; i < all.length; i++) {
+            sizes[i] = new int[] { all[i].getPhysicalWidth(), all[i].getPhysicalHeight() };
+            rates[i] = all[i].getRefreshRate();
+        }
+        int i = FastScreen.pick(sizes, rates, now.getPhysicalWidth(), now.getPhysicalHeight());
+        return i < 0 ? 0 : all[i].getModeId();
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
@@ -83,6 +115,9 @@ public class ToolActivity extends DiceActivity {
                 Toasts.show(ToolActivity.this, "The file was not saved: " + e.getMessage());
             }
         }
+
+        /** A film starts or is over. */
+        @JavascriptInterface public void watching(boolean on) { runOnUiThread(() -> ToolActivity.this.watching(on)); }
 
         @JavascriptInterface public void copy(String text) {
             clipboard().setPrimaryClip(ClipData.newPlainText(getString(R.string.dice_release), text));

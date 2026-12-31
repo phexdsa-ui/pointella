@@ -26,6 +26,7 @@ import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
 import { FIRST, DEALER, PEOPLE, relicLines } from '../../games/relic/words.js';
 import { hasVoice, lineKey } from '../../src/chars/voice.js';
+import { filmFiles } from '../../src/story/film-needs.js';
 
 const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
@@ -124,6 +125,12 @@ export const GAME_APPS = {
     about: 'Play a character\'s line, find the sound where the mouth looks wrong, and fix its shape by hand.', first: 'A character downloads once, when you open it, then it works offline.',
     files: textured.flatMap((id) => [...person(id), `src/chars/voices/${id}/mouth.json`, `src/chars/voices/${id}/*.ogg`]),
     bundles: [PEOPLE_EACH], stay: ['src/chars/voices/*/*.ogg'],
+  },
+  films: { // each film plays in a frame of film.html
+    name: 'Pointella Films', page: 'games/films.html', pages: ['games/film.html'], release: 'films', apk: 'pointella-films.apk', tool: true,
+    about: 'Our films, played live by the engine: the New Year party, the opening, the first battle, the pirates. And you can dance as Ivan yourself.', first: 'A film downloads once, when you first watch it (4 to 135 MB), then it plays offline.',
+    files: ['thumbs/films/*.webp', ...filmFiles()],
+    bundles: [{ id: 'people', title: '', each: true, files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/*/*.glb'] }, { id: 'ships', title: '', each: true, files: ['src/ships/game/*', 'src/ships/models/*/*.glb', 'src/builds/models/*/*.glb'] }, { id: 'sound', title: '', each: true, files: ['media/films/*.mp3', 'src/chars/moves/*.bin'] }],
   },
   // no game: Pointella Assets keeps the big files once for all our apps (docs/assets-app.md). An Android module of its own
   store: {

@@ -53,6 +53,8 @@ does. A dance tapped on the beat (a quarter of a beat to both sides) makes the c
 The clock never goes back there (Phex: "the sound loop at the end is not smooth and resets dancing all the time"): the shot stays (`cut.stay`), everybody's dance goes on, the fireworks come again after 42 seconds. The music is a file of its
 own, `media/films/newyear-round.mp3` (32 s, sixteen bars, made by `tools/film/round.py`), played by the browser's sound engine, which joins it without a gap; the film's file fades out under it.
 
+Straight to it: *Dance as Ivan* on the films' shelf ([films.md](films.md)), `film.html?film=newyear&start=play&from=dance`. Then he is in your hands at once.
+
 ## The sound
 
 `media/films/newyear.mp3`: `tools/film/newyear-score.py` lays the music over the film's marks (quiet and far away before the reveal, its first drop there, its break for the count, its second drop at midnight) and adds

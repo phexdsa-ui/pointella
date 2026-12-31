@@ -27,11 +27,12 @@ The battle simulator has its own module (`android/sim`) and was an app before.
 | Scene Editor | `scene-editor`, `pointella-scene-editor.apk` | small ship pictures, 27 MB, when Ships is opened; people and ships when a scene first has them |
 | Face Tool | `face-tool`, `pointella-face-tool.apk` | a character when you open it |
 | Lip Tool | `lip-tool`, `pointella-lip-tool.apk` | a character when you open it |
+| Pointella Films ([films.md](films.md), 2026-12-31) | `films`, `pointella-films.apk` | a film when you watch it, 4 to 135 MB |
 
 They are built like the games below, with these differences:
 
 - **`ToolActivity`** (`android/games`) is their screen: Save puts the file into the phone's downloads (before Android 10 Android asks where), Copy
-  and Paste use the phone's clipboard. A page in an app can do none of that by itself. Back on a second page goes to the first.
+  and Paste use the phone's clipboard. A page in an app can do none of that by itself. Back on a second page goes to the first, and out of a film to the shelf. While a film runs (`Tool.watching`) the screen lies sideways, stays on and is as fast as it can.
 - **`toolApp()`** (`games/game-app.js`) is the page's side. The pages' own Save, Open, Copy and Paste stay as they are: it leads them to
   `window.Tool`. Open takes every kind of file, because Android's picker knows no ".json".
 - **People and ships come one at a time**, when they are first shown: all of them would be 85 MB of people and 636 MB of ships. What was shown

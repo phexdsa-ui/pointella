@@ -8,9 +8,10 @@
 //     cam      (k, v, P) => { eye, look, fov, focus, film }: another camera; k runs from 0 to 1 over the shot, v is the scene's own, P its people (or fleet)
 //     status   what the station's own small display says (signs.js)   alert  [words, second it goes off]: across the picture   screen  the display fills the picture
 //     count    [our ships, theirs, ours at the end, theirs at the end]   big: the numbers are what the shot is about   run  [from, to] seconds: they change only then
+//     turn     [yaw, pitch, nearer]: the camera turned a little by hand, as a drag on the film does it (0, 0, 1 is as it was); found in the studio's Films tool
 //     lines    [second into the shot, who, what, 'radio': a voice from far away]      open, close  seconds it takes to come out of the dark, to go into it      black  nothing at all      logo  the game's      title  [name, line under it]; gold: in gold over a clear picture
 //   cutOf(film, SHOTS, F)  -> { shots (with .from, .secs), secs, show(t, faces, lens) -> { shot, at } }
-import { mix, ease } from './intro/kit.js';
+import { mix, ease } from './intro/maths.js';
 import { BOARDERS, COMING, HELP, MORE } from './film-lines.js';
 
 import { NEWYEAR, NY_BEAT } from './party/shots.js';
