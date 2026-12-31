@@ -85,7 +85,7 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     draw(world = scene, eyes = cam) { if (lost) return; drawn = [world, eyes]; three.render(world, eyes); },
     judge(gap, work = 0) {
       if (fixed) return;
-      const k = pace.step(gap, work);
+      const k = pace.step(gap, work, { low: px <= least, high: px >= best });
       if (k < 1 && k && px > least) { px = Math.max(least, px * k); size(); } else if (k > 1 && px < best) { px = Math.min(best, px * k); size(); }
     },
     size, get cost() { return { ...meter.last, ...meter.memory }; },
