@@ -53,8 +53,8 @@ Phex (2026-12-31): "can we add in the app version an interaction point. Ivans Tr
 breathes and blinks. A drag turns the head all the way round, from Ivan to the orchestra, Vesper and the guests, and it stays where one leaves it. Dots ring the triangle; looking away, an arrow of dots says where it is.
 A tap on it (Enter on a keyboard) plays on from the blow, with the film's own sound. A tap beside it shows the keys and makes the ring jump.
 
-It is `src/story/strike.js`, for any shot with `hit: [stop, go]` in its list. Choices, not confirmed by Phex: after 12 seconds without a touch Ivan plays it alone, so nobody is stuck; the words "This note is yours: hit the
-triangle". A recorded video (`still=1`) and the studio (`start=hold`) never stop there.
+It is `src/story/strike.js`, for any shot with `hit: [stop, go]` in its list. Choices, not confirmed by Phex: after 12 seconds without a touch Ivan plays it alone, so nobody is stuck; the words "Look around, then hit
+the triangle". A recorded video (`still=1`) and the studio (`start=hold`) never stop there.
 
 ## The sound
 
