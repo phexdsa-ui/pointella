@@ -521,6 +521,9 @@ where the last one ended, facing the way it faced (`turn` in `made.js`), on the 
 The New Year party (Phex: "The party must feel alive. We need dancing") brought eleven more: down a ship's ramp (`rampDown`, and `rampWow`, amazed), five
 dances (`disco`, `wild`, `hiphop`, `waving`, `jump`), `cheer`, `sulk` (Ivan, arms crossed, nearly dances), `fireworks` (points up), `highfive`. After the
 folder in the command, `=as` leaves a take as Kimodo made it, `=dance` finds the liveliest stretch whose end fits its beginning and makes it go round.
+`=wave` is `=dance` plus a swing of the raised arms and the body from side to side and a bounce in the knees, feet staying where they are: Kimodo holds
+raised arms nearly still, or drops them. The first `waving` (Phex: "its definately problematic with all") hung its arms at the hips and took them up through
+chest and coat; on Kimodo's thin body that looks fine, so look at a take on our characters.
 A key must be new in `more.js` too: `made.js` wins over it without a word.
 
 How one is made: build github.com/localai-org/kimodo.cpp (Release, without Vulkan; no graphics card needed), its models from LocalAI-io on
