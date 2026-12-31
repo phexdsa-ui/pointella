@@ -135,11 +135,11 @@ function stopRound() { if (going) { going.src.stop(); going = S.going = null; } 
 // ?fps=1: pictures a second, and how long the processor works on one; the rest of the time it waits for the graphics card
 const rate = q.get('fps') === '1' ? (() => { const box = document.createElement('div'); box.id = 'rate'; $('wide').append(box); let n = 0, all = 0, work = 0; return (gap, ms) => { n++; all += gap; work += ms; if (all < 1000) return; box.textContent = `${Math.round(n * 1000 / all)} pictures a second · processor ${(work / n).toFixed(0)} ms of ${(all / n).toFixed(0)} · sharpness ${stage.pixels.toFixed(1)}`; n = all = work = 0; }; })() : null;
 function frame(now, gap) {
-  if (!S.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), heard = going ? going.t : sound && !sound.paused && sound.currentTime > 0 && !cut.stay ? sound.currentTime : null;
+  if (!S.playing) return; stage.judge(gap, S.work); const dt = Math.min(0.1, gap / 1000), heard = going ? going.t : sound && !sound.paused && sound.currentTime > 0 && !cut.stay ? sound.currentTime : null;
   let t = S.t + dt; if (heard !== null) { const off = heard - t; t = Math.abs(off) > 0.2 ? heard : t + off * 0.08; } // the sound's clock ticks in small jumps: follow it softly
   if (dance && !G && (!round || ears.state === 'running')) take(); // straight to the dance: the keys are the viewer's as soon as there is sound (a browser may want a touch first, until then the film's hand shows how)
   const own = cut.shots.find((s) => s.play); if (own && S.t >= own.from && (cut.stay || S.t < own.from + own.secs)) { if (G) { G.step(dt, S.t, hand); hand.move = null; } if (t > own.from + own.secs - 0.3) take(); } // the viewer dances for as long as they like: the clock just goes on, and so does everybody's dance
-  S.t = Math.max(S.t, cut.stay ? t : Math.min(cut.secs, t)); look.update(dt); tip(); const t0 = performance.now(); S.paint(S.t, dt); S.frames++; if (rate) rate(gap, performance.now() - t0);
+  S.t = Math.max(S.t, cut.stay ? t : Math.min(cut.secs, t)); look.update(dt); tip(); const t0 = performance.now(); S.paint(S.t, dt); S.frames++; S.work = performance.now() - t0; if (rate) rate(gap, S.work);
   if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
   if (!cut.stay && S.t >= cut.secs - 0.03) leave();
 }

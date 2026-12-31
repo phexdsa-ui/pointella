@@ -13,6 +13,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | --- | --- | --- |
 | `stage.js` | the 3D view: starts three.js, fits its element, runs the frames, fewer pixels on a slow phone, the picture back after lost graphics memory | new |
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
+| `once.js` | places and skeletons worked out once a picture, however often it is drawn in it | the New Year film |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `slice.js` | long work in pieces, so the picture keeps moving meanwhile | the station's crew |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
@@ -41,6 +42,9 @@ frames a second for 1.5 s draws a fifth fewer pixels each way, again and again u
 screen (`least`). `?px=` on a page keeps them fixed. With `rise: true` (the films' page) the pixels come back after three seconds
 without a slow picture; when that was too much, the next try waits twice as long. A new size empties the canvas, so the stage draws its last scene again at once:
 no empty frame flashes up.
+
+Fewer pixels help only a slow graphics card. A page that says how long its own code took, `view.judge(gap, work)`, keeps its pixels when that is more than 70 % of the frame, and with `rise` gets them back. The films' page does:
+Phex's phone stood at 0.8, the least, while the processor was the limit.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
@@ -161,6 +165,14 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 | Every triangle and dot, bent by its bones; the guests (one model, 230 places); sparks, confetti, beams (a shader works out where each is from the time) | The bones of a pose, the 200 to 350 guide points of a character's cloth and hair (`src/chars/swing.js`), who stands where |
 
 - The guide points stay on the processor: each depends on its neighbours, there are few of them, and four small steps take 2 to 4 ms.
+- **Cloth works on plain numbers** (`src/chars/swing.js`): Ivan and Future ask 32 000 times a picture whether a point has gone into a limb. Points and limbs lie in number arrays in there, and a point that can't reach a
+  limb before the next look round isn't asked. A third less time, the result the same to the last digit (compared over the whole film; `askAll` in `test-new-year-smooth.html` keeps it so).
+- **Every place once a picture** (`src/engine/once.js`): a mirror floor and the picture draw the same scene, and three.js worked out every bone and sent every skeleton anew for each. `settle(scene)` does it once and leaves out
+  what is hidden; `oncePerPicture(root)` does it for the skeletons.
+- **A small canvas is written as numbers**, not as four thousand `fillRect`: the rings on the stage's screen took 2 ms a picture, now 0.1.
+- **The small models have three corners of their own for each triangle** (36 000 for 12 000 triangles; their pictures are cut that way), so they cost as much as a model three times as fine. In the floor's mirror they
+  are drawn as simply as the guests. Their pictures packed anew would save the same again in the picture itself; not done.
+- Together, eight heavy shots on a phone's setting: 15.0 to 10.8 ms of processor a picture in a headless browser (2026-12-31). A phone is slower by itself, and a quicker picture also needs fewer steps of cloth.
 - **Cloth keeps to five small steps a picture.** The film took 90: it told `fit()` a character's size in every picture, and that hung the cloth anew each time (78 ms instead of 8).
   `fit()` now does nothing when nothing changed.
 - **A late picture must not make the next one late.** The film ran the cloth up for over a second after every jump, the sound went on meanwhile, so it jumped again, for ever. Played live there is no run-up (`party.quick`).

@@ -35,7 +35,7 @@ const FS = `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vN, vW, vT; v
 const PLAIN = `varying vec3 vN, vW, vT; varying vec2 vUv; varying float vHue; ${LIGHT} void main() { gl_FragColor = vec4(vUv.x > 1.5 ? vT * 3.4 : lit(fract(vUv.y * 3.0 + vUv.x) < 0.5 ? vT : vec3(0.9), vN, vW) + vT * 0.06, 1.0); }`;
 
 // a far lighter body for whoever stands further off: corners that lie close together become one, and what falls flat is left out
-function thin(geo, parts = 34) {
+export function thin(geo, parts = 34) {
   const P = geo.attributes.position, U = geo.attributes.uv, I = geo.index, box = new THREE.Box3().setFromBufferAttribute(P), size = box.getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / parts, at = new Map(), spot = new Map(), first = [], place = [], own = new Uint32Array(P.count);
   for (let i = 0; i < P.count; i++) { const c = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)}`, k = `${c},${Math.floor(U.getX(i) * 6)},${Math.floor(U.getY(i) * 6)}`; if (!spot.has(c)) spot.set(c, i); let n = at.get(k); if (n === undefined) { n = first.length; at.set(k, n); first.push(i); place.push(spot.get(c)); } own[i] = n; } // the picture has seams: two corners there, but at one place, or there would be holes
   const g = new THREE.BufferGeometry(), idx = [], n = I ? I.count : P.count; for (let i = 0; i < n; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => own[I ? I.getX(i + k) : i + k]); if (place[a] !== place[b] && place[b] !== place[c] && place[a] !== place[c]) idx.push(a, b, c); }
