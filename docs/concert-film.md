@@ -33,7 +33,7 @@ Ivan is calm, proud and dead serious, never the joke. Future has a part of her o
   Whole when nearer than 44 units (22 on a phone), else light.
 - **Vesper turns round** to the guests in the march (`facing`), as is the custom, and conducts their clapping: soft, then loud.
 - **No strobe**, as in the New Year film.
-- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole and less confetti. 513 MB of graphics memory.
+- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). 513 MB of graphics memory.
 - **Hair and cloth hang from a quiet pose first** (`calmed`): how they first hang is remembered, and a film that began with raised arms had Future's hair over her face.
 
 ## The sound

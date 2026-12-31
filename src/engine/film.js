@@ -2,7 +2,8 @@
 // light, then: what lies behind the focus goes soft, with lamps as round discs of light (bokeh); what is bright spreads a wide glow;
 // and the whole is developed like film: highlights roll off, a tint in the shadows, darker corners, a little grain.
 //
-//   const film = createFilm(stage, { focus, reach, blur, glow, from, light, dark, grain, shade })
+//   const film = createFilm(stage, { focus, reach, blur, glow, from, light, dark, grain, shade, lean })
+//     lean: true: for a phone: light in half the memory (11 bits a colour, no see-through) and two samples a pixel instead of four. Its graphics chip works on small tiles, and what does not fit in one it draws in more rounds
 //     film.draw()                 instead of stage.draw(): give the scene a background, the canvas is not see-through
 //     film.set({ focus: 9 })      any of them, at any time:
 //        focus   how far off everything is still sharp (world units from the eye), reach: how much further until it is as soft as it gets
@@ -31,8 +32,8 @@ const HALF = `uniform sampler2D tPic; uniform highp sampler2D tDepth; uniform ve
 const DISC = `uniform sampler2D tPic; uniform vec2 uRound; varying vec2 vUv;
   void main() { // points on a sunflower's spiral; one that is sharper than it lies far takes no part, so nobody's outline smears into what is behind
     vec4 mid = texture2D(tPic, vUv); vec3 sum = mid.rgb; float all = 1.0;
-    if (mid.a > 0.01) for (int i = 1; i < ${TAPS}; i++) { float r = sqrt(float(i) / ${TAPS}.0), a = float(i) * 2.39996;
-      vec4 c = texture2D(tPic, vUv + vec2(cos(a), sin(a)) * r * uRound * mid.a); float k = smoothstep(r - 0.3, r, c.a / mid.a) * step(0.01, c.a); sum += c.rgb * k; all += k; }
+    if (mid.a > 0.01) { vec2 far = uRound * mid.a; vec4 c; float k;
+${Array.from({ length: TAPS - 1 }, (_, n) => { const r = Math.sqrt((n + 1) / TAPS), a = (n + 1) * 2.39996, f = (x) => x.toFixed(6); return `c = texture2D(tPic, vUv + vec2(${f(Math.cos(a) * r)}, ${f(Math.sin(a) * r)}) * far); k = smoothstep(${f(r - 0.3)}, ${f(r)}, c.a / mid.a) * step(0.01, c.a); sum += c.rgb * k; all += k;`; }).join('\n')} }
     gl_FragColor = vec4(sum / all, mid.a); }`;
 const PICK = `uniform sampler2D tPic; uniform vec2 uPixel; uniform float uFrom; varying vec2 vUv;
   void main() { vec3 sum = vec3(0.0); float all = 0.0;
@@ -68,11 +69,14 @@ const SMOOTH = `uniform sampler2D tPic; uniform vec2 uPixel; uniform float uGrai
     if (uOn > 0.5) c += (noise(gl_FragCoord.xy + fract(uTime) * 911.0) - 0.5) * uGrain;
     gl_FragColor = vec4(c, 1.0); }`;
 
-export function createFilm(stage, given = {}) {
+// light in 11 bits a colour, where the graphics card can draw into it: half the memory of half floats
+export function leanLight(three) { return three.extensions.has('EXT_color_buffer_float') ? { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: THREE.HalfFloatType }; }
+
+export function createFilm(stage, { lean = false, ...given } = {}) {
   const { three } = stage, O = { ...FILM, ...given }, size = new THREE.Vector2();
   const half = { type: THREE.HalfFloatType, depthBuffer: false }, target = (o = half) => new THREE.WebGLRenderTarget(1, 1, o);
-  const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType), picture = target({ type: THREE.HalfFloatType, samples: 4, depthTexture: depth });
-  const small = target(), soft = target(), glow = Array.from({ length: STEPS }, () => target()), done = target({ depthBuffer: false });
+  const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType), thin = lean ? leanLight(three) : { type: THREE.HalfFloatType }, picture = target({ ...thin, samples: lean ? 2 : 4, depthTexture: depth });
+  const small = target(), soft = target(), glow = Array.from({ length: STEPS }, () => target({ ...thin, depthBuffer: false })), done = target({ depthBuffer: false });
   const pass = (fragmentShader, uniforms, more) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])), depthTest: false, depthWrite: false, ...more });
   const px = () => new THREE.Vector2(1, 1);
   const P = {

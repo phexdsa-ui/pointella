@@ -17,7 +17,7 @@ export const DECK = 46, PLACES = { floor: 92, stage: [0, 0, -128], wheel: [-236,
 const V = (...a) => new THREE.Vector3(...a), PI = Math.PI;
 const SKY = 'vec4 paint(vec3 w) { float a = fbm(w * 1.7 + 41.0), b = fbm(w * 2.7 + a * 2.0 + 6.0), d = fbm(w * 6.0 + b * 2.0), k = smoothstep(0.36, 0.84, b), s = smoothstep(-0.6, 0.6, w.x + (a - 0.5)); vec3 c = mix(vec3(0.05, 0.05, 0.34), vec3(0.32, 0.035, 0.26), s); float low = exp(-max(0.0, w.y) * 5.0); return vec4(vec3(0.0022, 0.002, 0.008) + c * (k * k * 0.42 + pow(k * smoothstep(0.42, 0.75, d), 3.0) * 1.1) + vec3(0.06, 0.018, 0.11) * low, 1.0); }';
 
-export async function createFest(stage, root, { step = async () => {} } = {}) {
+export async function createFest(stage, root, { lean = false, step = async () => {} } = {}) {
   const { three } = stage, rnd = seeded(2027), lamps = [], solid = [], add = (o) => (root.add(o), o), lamp = (p, c, s = 1, ph = 0, way = 0) => lamps.push({ p, c, s, ph, way });
   const steel = new THREE.MeshStandardMaterial({ color: 0x3b4468, metalness: 0.75, roughness: 0.38 }), dark = new THREE.MeshStandardMaterial({ color: 0x1a2040, metalness: 0.5, roughness: 0.5 }), white = new THREE.MeshStandardMaterial({ color: 0xc8d2f0, metalness: 0.15, roughness: 0.42 });
   const put = (geo, mat, x = 0, y = 0, z = 0, turn = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = turn; m.receiveShadow = true; return add(m); }, box = (w, h, d, x, y, z, mat = dark, turn = 0) => put(new THREE.BoxGeometry(w, h, d), mat, x, y, z, turn);
@@ -30,7 +30,7 @@ export async function createFest(stage, root, { step = async () => {} } = {}) {
   { const L = [], v = V(); for (let i = 0; i < 2600; i++) { const r = 215 + rnd() ** 0.8 * 120, a = rnd() * 2 * PI; v.set(Math.cos(a) * r, (rnd() - 0.5) * 2, Math.sin(a) * r).applyEuler(giant.rotation).add(giant.position); L.push({ p: v.toArray(), c: pick(r / 14, 0.55 + rnd() * 0.7), s: 1.6 + rnd() * 1.6 }); } add(createLamps(L)); }
 
   // ---- the ground: a floor of dots that dances, polished stone round it. It mirrors what stands on it
-  const disco = createDisco(); add(disco.group); const mirror = createMirror(stage, { height: 0, part: 0.5 }), uBeat = { value: 0 }, uPower = { value: 1 }, uFlash = { value: V() };
+  const disco = createDisco(); add(disco.group); const mirror = createMirror(stage, { height: 0, part: 0.5, lean }), uBeat = { value: 0 }, uPower = { value: 1 }, uFlash = { value: V() };
   const ground = put(new THREE.CircleGeometry(1500, 96).rotateX(-PI / 2), new THREE.ShaderMaterial({ uniforms: { ...mirror.uniforms, ...disco.uniforms, uBeat, uPower, uFlash }, vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uBeat, uPower; uniform vec3 uFlash; varying vec3 vW; ${FBM} ${SPOTS}
       vec3 mood(float i) { i = mod(i, 7.0); return i < 1.0 ? vec3(1.0, 0.09, 0.4) : i < 2.0 ? vec3(1.0, 0.22, 0.09) : i < 3.0 ? vec3(1.0, 0.62, 0.13) : i < 4.0 ? vec3(0.12, 0.88, 0.35) : i < 5.0 ? vec3(0.08, 0.64, 1.0) : i < 6.0 ? vec3(0.2, 0.26, 1.0) : vec3(0.46, 0.25, 0.9); }
