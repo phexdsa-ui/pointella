@@ -36,7 +36,8 @@ Who is where, what they dance, and that Ivan is the grumpy one are choices made 
 - **Two ways to start** (Phex: "make it 2 start buttons. 1 max detail and one reduced characters"): "Max detail" and "Lighter characters", each with its megabytes. A phone has the lighter one first, a computer the full one.
   What is loaded stays; the other one starts the page anew (`choices` in `games/film.html`). Max detail needs about 900 MB on the graphics card, more than many phones give.
 - **How fast it runs**: [engine.md](engine.md), "What runs where". `?fps=1` shows it while it plays, `tests/test-film-speed.html` what each detail costs.
-- **"Lights, camera…"** draws every scene once; clothes are not let swing for that (`party.quick`), nobody sees it.
+- **"Lights, camera…"** draws every shot once, as it starts, and keeps how the clothes hang there: so no cut stalls ([engine.md](engine.md), "What runs where").
+- **Hats and glow sticks** are placed from the skeleton's own binding and the head's own corners (`crown` in `crowd.js`; Phex: "the hats are still total off"): measured on the model as it is put up, they floated beside the heads.
 - A dance keeps its beat by `DANCES` in `crowd.js`: how many beats one round of the move takes.
 
 ## Your turn
@@ -44,10 +45,13 @@ Who is where, what they dance, and that Ivan is the grumpy one are choices made 
 The camera goes behind Ivan; a stick and four dances (Bounce, Spin, Salsa, Moonwalk) appear. In the film a written hand plays (`handAt`). The first touch takes over, and if nobody touches it, the end of the shot
 does. A dance tapped on the beat (a quarter of a beat to both sides) makes the combo grow, a rocket goes up and the guests jump; beside it the combo starts again. The music goes round until Skip.
 
+The clock never goes back there (Phex: "the sound loop at the end is not smooth and resets dancing all the time"): the shot stays (`cut.stay`), everybody's dance goes on, the fireworks come again after 42 seconds. The music is a file of its
+own, `media/films/newyear-round.mp3` (32 s, sixteen bars, made by `tools/film/round.py`), played by the browser's sound engine, which joins it without a gap; the film's file fades out under it.
+
 ## The sound
 
 `media/films/newyear.mp3`: `tools/film/newyear-score.py` lays the music over the film's marks (quiet and far away before the reveal, its first drop there, its break for the count, its second drop at midnight) and adds
 the landing, whales, fireworks where they open, and a crowd made of voices. The music was made with Sogni (`ace_step_1.5_xl_turbo`, 120 beats a minute, F major: "Joyful nu-disco funk party anthem. Funky rhythm
 guitar, bouncing disco octave bass, four on the floor kick, handclaps, cheeky brass section, sparkling strings and a catchy whistle-like synth hook"). A changed shot list needs its sound made again.
 
-Tests: `tests/test-new-year.html`, and its end played with touches: `tests/test-new-year-play.html`. Pictures and video: `tools/film/film.mjs stills|video newyear`.
+Tests: `tests/test-new-year.html`, its parts one by one in `tests/test-new-year-smooth.html`, and its end played with touches: `tests/test-new-year-play.html`. Pictures and video: `tools/film/film.mjs stills|video newyear`.

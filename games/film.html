@@ -21,7 +21,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 #combo { position: absolute; left: 50%; top: 19%; transform: translateX(-50%); font: 400 max(14px, 2cqw)/1 'Bungee', sans-serif; color: #ffd27a; text-shadow: 0 0 1cqw #ff9a2e; white-space: nowrap; }
 #stick { position: absolute; left: 5%; bottom: 9%; width: max(92px, 14cqw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(10, 14, 31, .5) 60%, rgba(64, 140, 255, .28) 100%); border: 2px dotted #7cc0ff; touch-action: none; }
 #stick i { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d6ebff, #7cc0ff 45%, #2f6fd6); box-shadow: 0 0 1.4cqw #408cff; pointer-events: none; } #stick.down i { box-shadow: 0 0 2.4cqw .5cqw #7cc0ff; }
-#moves { position: absolute; right: 4%; bottom: 8%; width: max(156px, 21cqw); aspect-ratio: 1; } #moves button { position: absolute; width: 40%; aspect-ratio: 1; padding: 0; border: 2px dotted currentColor; border-radius: 50%; background: rgba(10, 14, 31, .72); cursor: pointer; touch-action: none; } #moves button.down { background: rgba(124, 192, 255, .4); box-shadow: 0 0 2cqw currentColor; scale: .92; }
+#moves { position: absolute; right: 5%; bottom: 13%; width: max(156px, 21cqw); aspect-ratio: 1; } /* each word has room between the discs */ #moves button { position: absolute; width: 40%; aspect-ratio: 1; padding: 0; border: 2px dotted currentColor; border-radius: 50%; background: rgba(10, 14, 31, .72); cursor: pointer; touch-action: none; } #moves button.down { background: rgba(124, 192, 255, .4); box-shadow: 0 0 2cqw currentColor; scale: .92; }
 #moves canvas { position: absolute; inset: 12%; width: 76%; height: 76%; } #moves span { position: absolute; left: 50%; top: 100%; translate: -50% 0; font: 500 max(11px, 1.15cqw)/1.2 'Fredoka', sans-serif; color: #eaf0ff; text-shadow: 0 1px 4px #000; }
 #keys { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #keys.on, #card:not([hidden]) ~ #keys { opacity: 1; } #keys.on > *, #card:not([hidden]) ~ #keys > * { pointer-events: auto; } #card:not([hidden]) ~ #keys :is(#pause, #skip) { display: none; }
@@ -61,7 +61,7 @@ let quiet = false, story = null, cut = null, logo = null, signs = null, T = {}, 
 // a drag looks around, on pause too; a word about it once the first scene stands
 const look = S.look = createLook($('wide'), { onUse: () => { $('tip').classList.remove('on'); }, onMove: () => { if (S.ready && !S.playing && !S.ended) S.paint(S.t, 0); } });
 const again = () => { if (S.ready && !S.playing) S.paint(S.t, 0); };
-const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, onFrame: frame, onBack: () => { (story?.intro ?? story?.party)?.again?.(); again(); },
+const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, rise: true, onFrame: frame, onBack: () => { (story?.intro ?? story?.party)?.again?.(); again(); },
   onSize: () => { const d = Math.min(2, devicePixelRatio); sign.width = Math.round(sign.clientWidth * d); sign.height = Math.round(sign.clientHeight * d); again(); } });
 
 // second t of the film, drawn: the scene, the station's display and alarms, the numbers, the words said
@@ -84,11 +84,11 @@ S.paint = (t, dt, voices = S.voices) => {
 // ---- the New Year film's end: a player takes over a dancer. In the film a written hand shows how, then the keys are the viewer's own (src/story/party/player.js)
 const TINT = ['#ff5f8f', '#ffc04a', '#5fe08a', '#7cc0ff'], hand = { x: 0, y: 0, move: null }; let handAt = null, G = null;
 function setHud() {
-  story.party.MOVES.forEach(([, word], i) => { const b = document.createElement('button'), c = document.createElement('canvas'), w = document.createElement('span'), dots = story.party.figure(i), k = c.getContext('2d'); b.type = 'button'; b.style.color = TINT[i]; b.ariaLabel = word; w.textContent = word; b.style.cssText += [';left:0;top:30%', ';left:30%;top:0', ';left:30%;top:60%', ';left:60%;top:30%'][i]; c.width = c.height = 120; k.fillStyle = TINT[i]; for (const [x, y, s] of dots) { k.beginPath(); k.arc(60 + x * 50, 60 + y * 50, 3.6 * s, 0, 7); k.fill(); } b.append(c, w); $('moves').append(b); b.onpointerdown = (e) => { e.stopPropagation(); take(); hand.move = i; b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 160); }; b.onclick = (e) => e.stopPropagation(); });
+  story.party.MOVES.forEach(([, word], i) => { const b = document.createElement('button'), c = document.createElement('canvas'), w = document.createElement('span'), dots = story.party.figure(i), k = c.getContext('2d'); b.type = 'button'; b.style.color = TINT[i]; b.ariaLabel = word; w.textContent = word; b.style.cssText += [';left:-6%;top:28%', ';left:30%;top:0', ';left:30%;top:66%', ';left:66%;top:28%'][i]; c.width = c.height = 120; k.fillStyle = TINT[i]; for (const [x, y, s] of dots) { k.beginPath(); k.arc(60 + x * 50, 60 + y * 50, 3.6 * s, 0, 7); k.fill(); } b.append(c, w); $('moves').append(b); b.onpointerdown = (e) => { e.stopPropagation(); take(); hand.move = i; b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 160); }; b.onclick = (e) => e.stopPropagation(); });
   const st = $('stick'), to = (e) => { const r = st.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width * 0.36), y = -(e.clientY - r.top - r.height / 2) / (r.width * 0.36), l = Math.max(1, Math.hypot(x, y)); hand.x = x / l; hand.y = y / l; }, off = () => { hand.x = hand.y = 0; st.classList.remove('down'); };
   st.onpointerdown = (e) => { e.stopPropagation(); take(); try { st.setPointerCapture(e.pointerId); } catch {} st.classList.add('down'); to(e); }; st.onpointermove = (e) => { if (st.classList.contains('down')) { e.stopPropagation(); to(e); } }; st.onpointerup = st.onpointercancel = off; st.onclick = (e) => e.stopPropagation();
 }
-function take() { if (G || !S.playing) return; G = S.game = story.party.takeOver(); $('turn').textContent = 'You dance!'; $('hud').classList.add('live'); }
+function take() { if (G || !S.playing) return; cut.stay = cut.shots.find((s) => s.play); goRound(); G = S.game = story.party.takeOver(); $('turn').textContent = 'You dance!'; $('hud').classList.add('live'); }
 function hud(s, at, t, dt) {
   const h = $('hud'); h.hidden = !s.play; if (!s.play) return; const show = k01((at - 0.7) / 0.6), P = story.party.player, d = G ? { ...hand, stick: true } : handAt(at); h.style.opacity = show; $('stick').firstChild.style.translate = `${d.x * 90}% ${-d.y * 90}%`; if (!G) { $('stick').classList.toggle('down', d.stick); [...$('moves').children].forEach((b, i) => b.classList.toggle('down', d.down === i)); }
   const beat = Math.exp(-(t * 2 % 1) * 4); $('moves').style.scale = 1 + 0.03 * beat; $('combo').textContent = P?.combo > 1 ? `On the beat ×${P.combo}` : G && P?.last === 'miss' && t - P.since < 0.8 ? 'Tap on the beat' : '';
@@ -104,8 +104,8 @@ async function load() {
     stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; if (story.party) { story.party.quick = !q.has('still'); ({ handAt } = await import('../src/story/party/player.js')); setHud(); }
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.intro) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
-    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);
-    await step(0.88, 'Lights, camera…'); if (!q.has('still') && q.get('warm') !== '0') { for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i) { S.paint(s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } } // each scene once, so that no cut stalls
+    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen(), mute || !story.party ? null : readRound()]);
+    await step(0.88, 'Lights, camera…'); if (!q.has('still') && q.get('warm') !== '0') { for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && (story.party || cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i)) { if (story.party) story.party.warm = true; S.paint(story.party ? s.from + 0.001 : s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } if (story.party) story.party.warm = false; } // each scene once, so that no cut stalls; at the party every cut, as the cloth hangs there (party.js, warm)
     S.paint(0, 0.016); S.ready = true; if (!S.left && !q.has('still')) begin();
     if (q.has('still')) { $('card').hidden = true; $('keys').hidden = true; }
   } catch (e) { S.error = String(e?.message ?? e); $('about').textContent = `Could not load: ${S.error}`; $('about').classList.add('bad'); $('steps').hidden = true; if (start === 'play') setTimeout(() => { if (!S.left) leave(); }, 2500); throw e; } // nobody asked for it: the game goes on
@@ -115,26 +115,37 @@ async function listen() {
   try { const r = await keepFetch(`../media/films/${name}.mp3`); if (!r.ok) throw new Error(r.status); sound = S.sound = new Audio(URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }))); } catch (e) { console.warn('film sound', e.message); }
 }
 
+// the player's part has no end: its music goes round by itself (tools/film/round.py), played by the browser's sound engine, which joins it without a gap; the film's own file fades out under
+// it. Phex: "the sound loop at the end is not smooth and resets dancing all the time": the file used to be set back eight seconds, and the dances with it
+const ROUND = [0.5, 32.5]; let ears = null, round = null, going = null;
+async function readRound() { try { const r = await keepFetch(`../media/films/${name}-round.mp3`); if (!r.ok) throw new Error(r.status); ears ??= new AudioContext(); round = await ears.decodeAudioData(await r.arrayBuffer()); } catch (e) { console.warn('film round', e.message); } }
+function goRound() {
+  if (!round || !sound || sound.paused || going) return; const from = cut.stay.from, src = ears.createBufferSource(), vol = ears.createGain(), t0 = ears.currentTime + 0.03, at = sound.currentTime + 0.03; ears.resume();
+  src.buffer = round; src.loop = true; [src.loopStart, src.loopEnd] = ROUND; vol.gain.setValueAtTime(0, t0); vol.gain.linearRampToValueAtTime(1, t0 + 0.12); src.connect(vol).connect(ears.destination); src.start(t0, ROUND[0] + Math.max(0, at - from) % (ROUND[1] - ROUND[0]));
+  going = S.going = { src, get t() { return at + ears.currentTime - t0; } }; const own = sound, out = setInterval(() => { own.volume = Math.max(0, own.volume - 0.2); if (!own.volume) { clearInterval(out); own.pause(); own.volume = 1; } }, 25);
+}
+function stopRound() { if (going) { going.src.stop(); going = S.going = null; } if (cut) cut.stay = null; }
+
 // ---- playing
 // ?fps=1: pictures a second, and how long the processor works on one; the rest of the time it waits for the graphics card
 const rate = q.get('fps') === '1' ? (() => { const box = document.createElement('div'); box.id = 'rate'; $('wide').append(box); let n = 0, all = 0, work = 0; return (gap, ms) => { n++; all += gap; work += ms; if (all < 1000) return; box.textContent = `${Math.round(n * 1000 / all)} pictures a second · processor ${(work / n).toFixed(0)} ms of ${(all / n).toFixed(0)} · sharpness ${stage.pixels.toFixed(1)}`; n = all = work = 0; }; })() : null;
 function frame(now, gap) {
-  if (!S.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), heard = sound && !sound.paused && sound.currentTime > 0 ? sound.currentTime : null;
+  if (!S.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), heard = going ? going.t : sound && !sound.paused && sound.currentTime > 0 && !cut.stay ? sound.currentTime : null;
   let t = S.t + dt; if (heard !== null) { const off = heard - t; t = Math.abs(off) > 0.2 ? heard : t + off * 0.08; } // the sound's clock ticks in small jumps: follow it softly
-  const own = cut.shots.find((s) => s.play); if (own && S.t >= own.from && S.t < own.from + own.secs) { if (G) { G.step(dt, S.t, hand); hand.move = null; } if (t > own.from + own.secs - 0.05) { take(); t -= own.secs - 4; S.t = t; if (sound) sound.currentTime = t; } } // the viewer dances for as long as they like: music and sky go round, eight beats from its start on
-  S.t = Math.max(S.t, Math.min(cut.secs, t)); look.update(dt); tip(); const t0 = performance.now(); S.paint(S.t, dt); S.frames++; if (rate) rate(gap, performance.now() - t0);
+  const own = cut.shots.find((s) => s.play); if (own && S.t >= own.from && (cut.stay || S.t < own.from + own.secs)) { if (G) { G.step(dt, S.t, hand); hand.move = null; } if (t > own.from + own.secs - 0.3) take(); } // the viewer dances for as long as they like: the clock just goes on, and so does everybody's dance
+  S.t = Math.max(S.t, cut.stay ? t : Math.min(cut.secs, t)); look.update(dt); tip(); const t0 = performance.now(); S.paint(S.t, dt); S.frames++; if (rate) rate(gap, performance.now() - t0);
   if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
-  if (S.t >= cut.secs - 0.03) leave();
+  if (!cut.stay && S.t >= cut.secs - 0.03) leave();
 }
 const showKeys = (ms = 3200) => { $('keys').classList.add('on'); keysAt = performance.now() + ms; };
 // a browser lets sound start only from a touch: until then the film plays on without it and says so
 function tip() { const deaf = quiet && S.t > 0.5 && S.t < 14; $('tip').lastChild.textContent = deaf ? 'Tap for sound' : 'Drag to look around'; $('tip').classList.toggle('on', deaf || (!look.used && S.t > 4 && S.t < 10)); }
-function hear() { if (sound) { sound.currentTime = S.t; sound.play().then(() => { quiet = S.quiet = false; if (!S.playing) sound.pause(); }, (e) => { quiet = S.quiet = e.name === 'NotAllowedError'; }); } }
-function begin() { $('card').hidden = true; look.reset(); G = S.game = null; story.party?.takeOver(false); $('turn').textContent = 'Your turn'; S.ended = false; S.playing = true; S.t = 0; hear(); stage.start(); if (start) showKeys(8000); }
-function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { sound?.pause(); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { hear(); stage.start(); showKeys(); } }
+function hear() { if (going) { ears.resume(); return; } if (sound && !cut.stay) { sound.currentTime = S.t; sound.play().then(() => { quiet = S.quiet = false; if (!S.playing) sound.pause(); }, (e) => { quiet = S.quiet = e.name === 'NotAllowedError'; }); } }
+function begin() { stopRound(); $('card').hidden = true; look.reset(); G = S.game = null; story.party?.takeOver(false); $('turn').textContent = 'Your turn'; S.ended = false; S.playing = true; S.t = 0; hear(); stage.start(); if (start) showKeys(8000); }
+function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { sound?.pause(); if (going) ears.suspend(); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { hear(); stage.start(); showKeys(); } }
 // the end, or skipped: over the game the frame goes away, on its own page the card comes back
 function leave() {
-  S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); $('keys').classList.remove('on'); $('tip').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
+  S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); stopRound(); $('keys').classList.remove('on'); $('tip').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
   $('steps').hidden = true; $('about').textContent = FILM.about; choices(); $('play').hidden = false; $('later').hidden = true; $('card').hidden = false;
 }
 // a film with lighter people has two starts, one for each. What is loaded stays loaded: the other one starts the page anew
@@ -143,7 +154,7 @@ function choices() {
   $('other').hidden = !two; if (!two) { $('play').textContent = S.ready ? 'Watch again' : 'Watch'; return; } say($('play'), LIGHT, S.ready); say($('other'), !LIGHT, false);
 }
 $('other').onclick = () => { if (!S.loading) { LIGHT = !LIGHT; $('play').onclick(); return; } q.set('light', LIGHT ? '0' : '1'); q.set('play', '1'); location.search = q; };
-$('play').onclick = () => { S.left = false; enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); if (S.ready) begin(); else load(); };
+$('play').onclick = () => { S.left = false; if (FILM.shots.some((s) => s.play) && !mute) (ears ??= new AudioContext()).resume(); /* sound may start only from a touch */ enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); if (S.ready) begin(); else load(); };
 $('later').onclick = leave; $('skip').onclick = (e) => { e.stopPropagation(); leave(); }; $('pause').onclick = (e) => { e.stopPropagation(); pause(S.playing); };
 $('wide').onclick = () => { if (S.playing && quiet) hear(); if (S.playing && !look.dragged) showKeys(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); if (e.key === ' ' && S.ready) { e.preventDefault(); pause(S.playing); } const w = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key]; if (w && S.ready && !S.ended) { e.preventDefault(); look.turn(...w); } });
