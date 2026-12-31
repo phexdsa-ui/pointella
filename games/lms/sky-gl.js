@@ -4,6 +4,7 @@
 //   const s = skyPainter(gl)       its shaders are made in the background
 //   s.set(look)                    what to show (skyLook of system-looks.js), or null for the plain night
 //   s.draw(W, H, { x, y, z }, t)   under everything, over the night: the map's view (x, y: shares of the map's radius, z: its radius in device px), seconds
+//   s.wanted                       it has something to show and this phone can
 //   s.shown                        how far it is there, 0..1: it comes slowly once its picture is made
 //
 // The clouds cost far too much for every frame, so they are painted once into one picture, a few strips a frame (a phone shows no stutter), and
@@ -44,7 +45,7 @@ export function skyPainter(gl) {
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); done += k;
   }
   const s = {
-    shown: 0, get ready() { return state > 0 && !!want && done === STRIPS; },
+    shown: 0, get wanted() { return !!want && state >= 0; }, get ready() { return state > 0 && !!want && done === STRIPS; },
     set(sky) { if (sky && !Object.hasOwn(SPACES, sky.kind)) sky = null; if (JSON.stringify(sky) === JSON.stringify(want)) return; const again = !sky || !want || ['kind', 'seed', 'a', 'b', 'form', 'size', 'turn'].some((k) => String(sky[k]) !== String(want[k])); want = sky; if (again) { done = 0; s.shown = 0; } },
     draw(W, H, view, t) {
       const gap = Math.min(0.1, Math.max(0, t - last)); last = t; if (!want || !ready()) return;

@@ -43,12 +43,15 @@ Everything below except the idea is a choice made while building, for Phex to co
 - It runs on our engine ([engine.md](engine.md)): fewer pixels on a phone too slow for a race, and the race stands while the phone has taken
   the graphics memory away, then goes on.
 - The frames a second are top left (`ui/fps.js`). Hidden, the page waits and says so.
-- On the site only: the ships' models are not in the Pointella app.
 - Tests: `tests/test-race.html`. How it feels and how fast it is, only a phone can say.
 
 ## Later, if wanted
 
-More courses, a ghost of your best race, weapons, a place in Last Man Standing's Aerie, racing online.
+More courses, a ghost of your best race, weapons, racing online: the race for real, seen by others, is the next step of the [fairs](lms/fairs.md).
+
+## In the game
+
+It is at the Racing fair in Last Man Standing. `?in=lms` gives the page a close key (not while you race) that leads back there.
 
 ## Its app
 

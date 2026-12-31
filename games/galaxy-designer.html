@@ -63,7 +63,7 @@
 // The Galaxy designer (docs/galaxy-designer.md). ?seed=<the galaxy to start from>&style=dots|real|neon|tact&tab=map|plan|add|story|check|ideas|menu&system=<number>&region=<id>;
 // ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/galaxy.js. Tests read window.__galaxy. A changed galaxy is kept on this device under its seed until Reset. The players' galaxy is not touched.
 import * as THREE from 'three';
-import { LAYOUT, LAYOUTS, SPECIALS, STARS, buildGalaxy } from './lms/galaxy.js';
+import { LAYOUT, LAYOUTS, TAKES, SPECIALS, STARS, buildGalaxy } from './lms/galaxy.js';
 import * as G from './lms/galaxy-shape.js';
 import { sectorCodes } from './lms/places.js';
 import { VOID, VOID_LIMITS, addThing, changeThing, removeThing, thingsOf } from './lms/galaxy-void.js';
@@ -136,7 +136,7 @@ function setShape(shape, { live = false } = {}) { state.shape = shape; state.gal
 function edit(shape, word = null) { if (same(shape, state.shape)) return false; remember(); setShape(shape); if (word) tip(word); return true; }
 function show(seed, file = null) {
   state.seed = seed; state.base = buildGalaxy(seed); if (sky) { scene.remove(sky.root, deep.root, deep.sky); deep.dispose(); } sky = state.sky = createSky(engine, state.base); deep = state.deep = createDeep(engine, state.base); deep.style(state.style); scene.add(deep.sky, deep.root, war.root, sky.root); state.area = null; state.part = -1; if (engine.height) { sky.size(engine.height * engine.pixels); deep.size(engine.height * engine.pixels); }
-  const got = file ?? kept()[seed], r = got ? openFile(got, 'galaxy') : null; state.file = r && !r.error ? r.file : null; state.sel = -1; state.region = null; state.thing = -1; state.ring = state.mode = null; setShape((r && !r.error && G.tidyShape(r.content, state.base)) || G.emptyShape()); whole(true);
+  const got = file ?? kept()[seed], r = got ? openFile(got, 'galaxy') : null; state.file = r && !r.error ? r.file : null; state.sel = -1; state.region = null; state.thing = -1; state.ring = state.mode = null; setShape((r && !r.error && G.tidyShape(G.carryShape(r.content, r.file.base?.layout), state.base)) || G.emptyShape()); whole(true);
 }
 const four = (id) => state.all && !!G.twins(state.base, state.shape, id), sides = (id) => (four(id) && id ? ' on all four sides' : '');
 const nameOf = (id) => state.gal.systems[id].name, number = (id) => (state.codes ??= sectorCodes(state.gal))[id];
@@ -253,7 +253,7 @@ const TOOLS = {
   straight: ['As it was', 'reset', () => edit(G.changeRegion(state.base, state.shape, state.region, { move: null, turn: null, size: null }, state.all), 'Back in its place')],
 };
 const toolsFor = () => { if (state.thing >= 0) return ['size', 'turn', 'tint', 'story', 'drop']; if (state.region) return ['turn', 'size', 'story', 'ideas', ...(['move', 'turn', 'size'].some((k) => state.shape.regions[state.region]?.[k] !== undefined) ? ['straight'] : [])];
-  const id = state.sel, s = state.gal.systems[id], fresh = id >= state.base.systems.length, own = s.home != null || s.aerie != null || s.hall != null || s.own != null, cut = [...state.shape.lanes.add, ...state.shape.lanes.cut].some((l) => l.includes(id) && l.every((i) => i < state.base.systems.length));
+  const id = state.sel, s = state.gal.systems[id], fresh = id >= state.base.systems.length, own = s.home != null || s.aerie != null || s.hall != null || s.own != null || s.fair != null, cut = [...state.shape.lanes.add, ...state.shape.lanes.cut].some((l) => l.includes(id) && l.every((i) => i < state.base.systems.length));
   return [...(id ? ['look'] : []), 'lanes', 'grow', ...(!fresh && !own && (s.zone === 'rim' || s.zone === 'outer') ? ['side'] : []), 'story', 'inside', ...(fresh ? ['remove'] : G.changed(state.shape, id, state.base) || cut ? ['plain'] : [])]; };
 let turned = null; const WAYS = () => (state.thing >= 0 ? ['size', 'turn', 'tint'] : state.region ? ['turn', 'size'] : []), way = () => (WAYS().includes(state.ring) ? state.ring : null), held = () => (state.thing >= 0 ? things()[state.thing] : state.shape.regions[state.region]), usual = (w) => (w === 'turn' ? 0 : state.thing >= 0 ? VOID[held().kind][w] : 1), wayNow = () => held()?.[state.ring] ?? usual(state.ring);
 const range = () => (state.thing >= 0 ? [VOID_LIMITS.size[0] / usual('size'), VOID_LIMITS.size[1] / usual('size')] : G.LIMITS.size), wrap1 = (x) => x - Math.floor(x);
@@ -366,7 +366,7 @@ $('save').onclick = () => { if (!state.ready) return; state.saved = text(); tip(
 $('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); if (await copyText(state.saved)) tip('The galaxy is copied as text'); else tip(CANT_COPY, true); };
 $('open').onclick = () => $('file').click();
 onFile($('file'), take);
-function wrongFile(t, from) { const r = openFile(t, 'galaxy'), seed = r.file?.base?.seed; if (r.error || !Number.isInteger(seed) || seed < 1 || seed > 4294967295) return { error: `${from} is not a galaxy from here` }; if (r.file.base.layout !== LAYOUT) return { error: `${from} was made on an older galaxy (layout ${r.file.base.layout}, now ${LAYOUT})` }; return { file: r.file, content: r.content }; }
+function wrongFile(t, from) { const r = openFile(t, 'galaxy'), seed = r.file?.base?.seed; if (r.error || !Number.isInteger(seed) || seed < 1 || seed > 4294967295) return { error: `${from} is not a galaxy from here` }; if (!TAKES.includes(r.file.base.layout)) return { error: `${from} was made on an older galaxy (layout ${r.file.base.layout}, now ${LAYOUT})` }; const content = G.carryShape(r.content, r.file.base.layout); return { file: wrap('galaxy', content, { base: { ...r.file.base, layout: LAYOUT } }, r.file), content }; }
 function take(t, from = 'That') { const r = wrongFile(t, from), seed = r.file?.base.seed; if (r.error) return tip(r.error, true); if (seed === state.seed) remember(); show(seed, r.file); setTab('map'); tip(`${titleOf()} is here`); }
 state.take = take;
 

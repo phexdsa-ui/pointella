@@ -40,7 +40,7 @@ export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
-export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   // ships: in LIST's order
+export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0, got: 0 };   // ships: in LIST's order; got: how many picked ones came later
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
@@ -98,7 +98,7 @@ const AGAIN_MS = 30000, coming = new Map();   // one that did not load is tried 
 function fetchShip(n) {
   if (!shipArt.ready) return null;
   if (coming.has(n)) return coming.get(n);
-  const job = load(LIST[n]).then((s) => { shipArt.ships[n] = s; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
+  const job = load(LIST[n]).then((s) => { shipArt.ships[n] = s; shipArt.got++; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
   coming.set(n, job); return job;
 }
 export async function loadFleet(team, fleet) {

@@ -19,13 +19,14 @@
 // Lines and fills only: no pictures and no blur, which tore on phones (PR 213). Each shape is made once and kept.
 import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
+import { FAIRS } from './fairs.js';
 import { parseColour } from './gl-dots.js';
 import { sectorPainter } from './galaxy-gl.js';
 import { areaMap, outlines, plotAt, plotRuns, sectorAt, wholeMap } from './galaxy-sectors.js';
 
 const C = BRAND.color, CORE_COLOUR = '#ffb36b', NEAR = [1.7, 2.3]; // from which zoom to which the near map takes over
 const SPECIAL = { haven: C['mood-coral'], nest: C['mood-coral'], ruin: C['mood-amber'], graveyard: '#c9cfe6', wormhole: C['mood-peri'], comets: C['mood-sky'] };
-const coloursOf = (o) => (o.kind === 'core' ? [CORE_COLOUR] : o.kind === 'front' ? [TEAMS[o.k].color, TEAMS[(o.k + 1) % 4].color] : [TEAMS[o.k].color]);
+const coloursOf = (o) => (o.kind === 'core' ? [CORE_COLOUR] : o.kind === 'fair' ? [C['dot-soft']] : o.kind === 'front' ? [TEAMS[o.k].color, TEAMS[(o.k + 1) % 4].color] : [TEAMS[o.k].color]);
 
 export const zoomFor = (r) => Math.max(2.4, Math.min(8, 0.4 / 0.46 / r));   // how near a piece of that size fills the screen
 
@@ -63,7 +64,7 @@ export function createSectorBoard(gal) {
   // which letters stand where on the screen, and how large
   function letters(v) {
     const f = near(v.z), out = [];
-    for (const p of all().parts) { if (!p.o.ids.length) continue; const small = p.o.kind === 'wild', big = Math.max(small ? 10 : 14, Math.min(small ? 20 : 38, v.k * (small ? 0.05 : p.o.kind === 'front' ? 0.075 : 0.11))); out.push({ p, small, big, a: 1 - f, at: screen(v, p.o.at) }); }
+    for (const p of all().parts) { if (!p.o.ids.length) continue; const small = p.o.kind === 'wild' || p.o.kind === 'fair', big = Math.max(small ? 10 : 14, Math.min(small ? 20 : 38, v.k * (small ? 0.05 : p.o.kind === 'front' ? 0.075 : 0.11))); out.push({ p, small, big, a: 1 - f, at: screen(v, p.o.at) }); }
     // a zone's sectors have their letters while you see it whole, however small it is (Phex: "there are just some islands without a sector")
     const own = region && zoomFor(sizeOf(region)), fade = region ? Math.max(0, Math.min(1, (own * 2 - v.z) / (own * 0.7))) : 0;
     if (region && f > 0) for (const p of area(region).parts) out.push({ p, small: false, big: Math.max(15, Math.min(34, v.k * area(region).map.step * 2)), a: f * fade, at: screen(v, p.o.at), close: true });
@@ -87,9 +88,9 @@ export function createSectorBoard(gal) {
     labels(cx, v, { isKnown, all: every, war, you }) {
       cx.textAlign = 'center';
       // a letter that would lie on "You" moves up, over it
-      for (const { p, small, big, a, at: [x, y0] } of letters(v)) { if (a < 0.03) continue; const y = you && Math.abs(you[0] - x) < big + 12 && Math.abs(you[1] - 14 - y0 - big * 0.4) < big + 10 ? you[1] - 36 - big * 1.3 : y0; const { o } = p, found = every ? o.ids.length : o.ids.filter(isKnown).length;
-        cx.globalAlpha = 0.95 * a; cx.lineJoin = 'round'; cx.strokeStyle = C['night-900']; cx.lineWidth = 3.5; cx.font = `400 ${big}px ${BRAND.font.display}`; cx.fillStyle = p.cols.length > 1 ? C.ink : p.cols[0]; cx.strokeText(o.code, x, y + big * 0.35); cx.fillText(o.code, x, y + big * 0.35);
-        if (small && v.k < 420 || !found && !p.close) continue; const n = Math.max(11, big * 0.42), text = every ? String(o.ids.length) : `${found}/${o.ids.length}`, ty = y + big * 0.35 + n * 1.2; cx.font = `500 ${n}px ${BRAND.font.text}`; cx.fillStyle = C.ink; cx.strokeText(text, x, ty); cx.fillText(text, x, ty); if (small) continue;
+      for (const { p, small, big, a, at: [x, y0] } of letters(v)) { if (a < 0.03) continue; const y = you && Math.abs(you[0] - x) < big + 12 && Math.abs(you[1] - 14 - y0 - big * 0.4) < big + 10 ? you[1] - 36 - big * 1.3 : y0; const { o } = p, word = o.kind === 'fair' && !o.id.includes('.') ? FAIRS[o.k].name : o.code, found = every ? o.ids.length : o.ids.filter(isKnown).length;
+        cx.globalAlpha = 0.95 * a; cx.lineJoin = 'round'; cx.strokeStyle = C['night-900']; cx.lineWidth = 3.5; cx.font = `400 ${big}px ${BRAND.font.display}`; cx.fillStyle = p.cols.length > 1 ? C.ink : p.cols[0]; cx.strokeText(word, x, y + big * 0.35); cx.fillText(word, x, y + big * 0.35);
+        if (small && (v.k < 420 || o.kind === 'fair' && !o.id.includes('.')) || !found && !p.close) continue; const n = Math.max(11, big * 0.42), text = every ? String(o.ids.length) : `${found}/${o.ids.length}`, ty = y + big * 0.35 + n * 1.2; cx.font = `500 ${n}px ${BRAND.font.text}`; cx.fillStyle = C.ink; cx.strokeText(text, x, ty); cx.fillText(text, x, ty); if (small) continue;
         const S = o.ids.filter(isKnown).map((id) => gal.systems[id]).filter((s) => s.special || s.prize); S.forEach((s, i) => { const h = war?.prizes.get(s.id); cx.fillStyle = s.prize ? (h >= 0 ? TEAMS[h].color : C['mood-amber']) : SPECIAL[s.special] ?? C.ink; cx.beginPath(); cx.arc(x + (i - (S.length - 1) / 2) * 7, ty + 8, 2.1, 0, Math.PI * 2); cx.fill(); }); }
       cx.globalAlpha = 1;
     },

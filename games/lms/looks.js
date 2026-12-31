@@ -358,34 +358,34 @@ function stamp(g, key, x, y, R, pad, paint) {
 
 // ---------- rocks and bonuses ----------
 const rocks = new Map();   // seed -> its points (a lumpy sphere)
-export function drawRock(g, x, y, R, t, seed = 1) {
-  let pts = rocks.get(seed);
+export function drawRock(g, x, y, R, t, seed = 1, of = null) {   // of: one of BELT_LOOK (system-looks.js), else sand
+  const key = of ? `${seed} ${of.b}` : seed; let pts = rocks.get(key);
   if (!pts) {
     pts = SPHERES[520].map((s, i) => {
       const bump = 1 + 0.14 * Math.sin(s[0] * 5 + s[1] * 3 + seed) * Math.cos(s[2] * 4 - seed) + 0.06 * H(i + seed * 7);
-      return [s[0] * bump * 1.12, s[1] * bump * 0.82, s[2] * bump, mix(hex(C['mood-amber']), [232, 184, 90], H(i * 3 + seed))];
+      return [s[0] * bump * 1.12, s[1] * bump * 0.82, s[2] * bump, mix(of ? of.a.map((v) => v * 255) : hex(C['mood-amber']), of ? of.b.map((v) => v * 255) : [232, 184, 90], H(i * 3 + seed))];
     });
-    rocks.set(seed, pts);
+    rocks.set(key, pts);
   }
-  if (R < 6) { g.fillStyle = 'rgba(232,184,90,.6)'; g.beginPath(); dotP(g, x, y, R); g.fill(); return; }
-  if (g.glDot && g.glOn()) rockDots(g, x, y, R, pts, seed);
-  else stamp(g, `rock${seed}`, x, y, R, 1.3, (cg, cx0, cy0, Rq) => rockBody(cg, cx0, cy0, Rq, pts, seed));
-  if (R > 20) for (let i = 0; i < 10; i++) { const u = (t * 0.3 + H(i + seed)) % 1; g.fillStyle = rgba(hex(C['mood-amber']), (1 - u) * 0.5); g.beginPath(); dotP(g, x + (H(i * 3 + seed) - 0.5) * R * 1.6, y + R * 0.6 + u * R * 0.4, Math.max(0.6, R * 0.02)); g.fill(); }
+  if (R < 6) { g.fillStyle = of ? rgba(of.b.map((v) => v * 255), 0.6) : 'rgba(232,184,90,.6)'; g.beginPath(); dotP(g, x, y, R); g.fill(); return; }
+  if (g.glDot && g.glOn()) rockDots(g, x, y, R, pts, seed, key);
+  else stamp(g, `rock${key}`, x, y, R, 1.3, (cg, cx0, cy0, Rq) => rockBody(cg, cx0, cy0, Rq, pts, seed));
+  if (R > 20) for (let i = 0; i < 10; i++) { const u = (t * 0.3 + H(i + seed)) % 1; g.fillStyle = rgba(of ? of.haze.map((v) => v * 255) : hex(C['mood-amber']), (1 - u) * 0.5); g.beginPath(); dotP(g, x + (H(i * 3 + seed) - 0.5) * R * 1.6, y + R * 0.6 + u * R * 0.4, Math.max(0.6, R * 0.02)); g.fill(); }
 }
 
 // On the map's GPU dots (gl-dots.js) a rock's dots go straight there, worked out once per rock: the pictures
 // (stamp) cost Phex's phone 120 ms a frame in Rift Breach's ridges (?fps: "rocks 120"), drawImage of ~100 pictures
 // made on another canvas. Every dot, as in the picture (fewer dots on small rocks looked blotchy).
-const rockLit = new Map();   // seed -> [dx, dy, [r, g, b, a], glint] per dot, back to front, dx and dy in units of R
-function rockDots(g, x, y, R, pts, seed) {
-  let d = rockLit.get(seed);
+const rockLit = new Map();   // seed (and colour) -> [dx, dy, [r, g, b, a], glint] per dot, back to front, dx and dy in units of R
+function rockDots(g, x, y, R, pts, seed, key) {
+  let d = rockLit.get(key);
   if (!d) {
     d = [];
     rockBody(null, 0, 0, 1, pts, seed, (dx, dy, n, c) => {
       const L0 = light(n), k = mix(mix(NIGHT, c, 0.18 + 0.82 * Math.min(1, L0)), WHITE, Math.pow(L0, 18) * 0.9);
       d.push([dx, dy, [k[0] | 0, k[1] | 0, k[2] | 0, 0.55 + 0.45 * (n[2] * 0.5 + 0.5)], Math.pow(L0, 22) > 0.25]);
     });
-    rockLit.set(seed, d);
+    rockLit.set(key, d);
   }
   const r = Math.max(0.8, R * 0.042);
   for (const q of d) {

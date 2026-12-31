@@ -17,6 +17,9 @@ import { ARMS, CORE, ISLAND, frontAt, frontAngle, islandAngle, islandAt, wildAt 
 import { REGIONS, regionMid } from '../lms/galaxy-shape.js';
 import { TEAMS } from '../lms/rules.js';
 import { planOf } from '../lms/system-plan.js';
+import { BELT_LOOK } from '../lms/system-looks.js';
+import { beltSpots } from '../lms/belt-shapes.js';
+import { REF_R } from '../lms/system.js';
 import { LIGHTS, NOISE, worldLight } from '../../src/engine/worlds.js';
 import { UNIT } from './scene.js';
 
@@ -137,7 +140,7 @@ export function createDeep(engine, base) {
       for (const p of P.planets) { let [k, col] = WORLD[p.look] ?? WORLD.ink; if (s.layout === 'frozen') k = p.look === 'peri' ? 2 : 1; if (s.layout === 'molten' && p.look !== 'amber') k = 5; if (p.size > 0.07 && (k === 4 || k === 6)) k = 3; // large ones are giants
         const d = p.orb * ROOM, size = p.size * ROOM * 0.95, o = { x, z, d, a: p.a0, sp: p.sp * 0.12, size, kind: k, col: col.map((c) => c * (0.9 + r() * 0.2)), seed: 1 + r() * 9, ring: p.ringed ? 1 : 0, lean: 0.15 + r() * 0.55 }; round.push(o); flat(x, z, d, 0, 0.17, r(), [0.62, 0.72, 0.95]);
         for (let m = 0; m < p.moons; m++) round.push({ of: o, x, z, d: size * (p.ringed ? 2.9 : 1.9) + m * size * 0.75, a: r() * TAU, sp: 0.5 / (m + 1), size: size * (0.14 + r() * 0.13), kind: m % 2 ? 1 : 6, col: [0.66, 0.64, 0.62], seed: r() * 9, lean: 0.2 }); }
-      for (const b of P.belts) { flat(x, z, b * ROOM, 1, 0.16, r() * 5, [0.75, 0.66, 0.54]); for (let i = 0; i < 230; i++) { const big = Math.pow(r(), 6), c = 0.55 + r() * 0.35; K.rock.push(b * ROOM * (1 + r.bell() * 0.075), r() * TAU, 0.012 / b, 0.0014 + big * 0.0075); K.mid.push(x, 0, z, r.bell() * 0.004); K.hue.push(c, c * 0.9, c * 0.78, 0); } }
+      for (const [i, b] of P.belts.entries()) { const of = P.made.belts[i], l = BELT_LOOK[of], tone = of === 'stone' ? null : [l.a, l.b], spots = i ? null : beltSpots(P.shape, P.shapeSeed, b * 0.92 * REF_R, 1, 230); flat(x, z, b * ROOM, 1, 0.16, r() * 5, tone ? l.haze : [0.75, 0.66, 0.54]); for (let i = 0; i < 230; i++) { const t = tone?.[i % 3 ? 0 : 1], big = Math.pow(r(), 6), c = 0.55 + r() * 0.35; const w = 1 + r.bell() * 0.075, a = r() * TAU, q = spots?.[i % spots.length]; K.rock.push(b * ROOM * (q ? q[1] + (w - 1) * 0.2 : w), q ? q[0] : a, 0.012 / b, 0.0014 + big * 0.0075); K.mid.push(x, 0, z, r.bell() * 0.004); K.hue.push(...(t ? t.map((v) => v * c * 1.25) : [c, c * 0.9, c * 0.78]), 0); } }
       if (P.cloud.length) { const h = s.heart ? [1, 0.7, 0.4] : hue(0.72 + r() * 0.25, 0.7, 0.55), h2 = s.heart ? [0.7, 0.6, 1] : hue(0.5 + r() * 0.2, 0.7, 0.55); for (let i = 0; i < 12; i++) { const [u, v, w] = P.cloud[i * 5]; puff(G, x + u * ROOM * 0.9, (w - 0.5) * 0.05, z + v * ROOM * 1.1, ROOM * (0.38 + w * 0.35), w * TAU, i * 3 + s.seed % 31, 0, h, h2, 0.42); } }
       if (s.special === 'wormhole') { const a = r() * TAU, d = ROOM * 0.8; puff(G, x + Math.cos(a) * d, 0.01, z + Math.sin(a) * d, 0.045, 0, 3, 1, [0.45, 0.6, 1], [0.85, 0.75, 1], 1.5); puff(G, x + Math.cos(a) * d, 0.01, z + Math.sin(a) * d, 0.04, 0, 3, 2, [0.6, 0.7, 1], [0.6, 0.7, 1], 1); }
       if (s.special === 'comets') for (let m = 0; m < 3; m++) { const a = m * 2.1 + r(), d = ROOM * (0.55 + m * 0.17), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; puff(G, X + Math.cos(a) * 0.05, 0.012, Z + Math.sin(a) * 0.05, 0.05, a, m * 5, 3, [0.75, 0.92, 1], [0.35, 0.6, 1], 1.3); puff(G, X, 0.012, Z, 0.012, 0, 1, 2, [0.9, 1, 1], [0.9, 1, 1], 1.4); }

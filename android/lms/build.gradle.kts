@@ -45,6 +45,8 @@ val copyWeb by tasks.registering(Sync::class) {
         include("games/brawl.html", "games/game-app.js", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin", "src/chars/moves/made.js", "src/chars/moves/made.bin",
                 "src/chars/cast/models/warrior/coat/body.glb", "src/chars/cast/models/warrior/coat/body-rigged.glb", "src/chars/cast/models/warrior/coat/body-low.glb", "src/chars/cast/models/warrior/coat/skirt.glb", "src/chars/cast/models/warrior/coat/cape.glb", "src/chars/cast/models/warrior/coat/hair.glb", "src/chars/cast/models/warrior/coat/views/face.json")
+        // the games of the fairs (games/lms/fair-doors.js, docs/lms/fairs.md): their pages; their ships and voices are added below, by tools/game-apps.mjs
+        include("games/race.html", "games/race/*.js", "games/relic.html", "games/relic-workshop.html", "games/relic/*.js", "games/kit.js", "games/dice.html", "games/dice-head.js", "games/head-shapes.js", "games/dice-fx.js", "media/icons/*.png", "src/ships/studio.js")
         // our films, played live over the game (games/lms/story-door.js, docs/opening-film.md); tests/test-film.html checks this list
         include("games/film.html", "src/ships/pieces.js", "media/films/*.mp3", "src/story/film.js", "src/story/film-lines.js", "src/story/shots.js", "src/story/signs.js", "src/story/holo.js", "src/story/look.js", "src/station/*.js", "src/story/intro/*.js", "src/story/battle/*.js", "src/story/party/shots.js",
                 "src/builds/builds.js", "src/builds/models/station/station.glb", "src/builds/models/station/station-low.glb",
@@ -91,7 +93,7 @@ val copyWeb by tasks.registering(Sync::class) {
     val ahead = (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
     val build = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (if (ahead > 0) ahead + 1 else 0)
     val release = System.getenv("POINTELLA_RELEASE") ?: "lms"
-    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"), File(tools, "web-set.mjs"))
+    inputs.files(File(tools, "game-apps.mjs"), File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"), File(tools, "web-set.mjs"))
     inputs.files(fileTree(projectDir) { exclude("build/**") }, fileTree(rootProject.file("shell")) { exclude("build/**") })
     inputs.property("build", build)
     inputs.property("release", release)
@@ -100,6 +102,7 @@ val copyWeb by tasks.registering(Sync::class) {
     doLast {
         val web = File(webDir.get().asFile, "web").path
         for (args in listOf(
+            listOf("game-apps.mjs", "add", "race,relic", rootProject.file("..").path, web), // the fairs' games: what they load by name
             listOf("split-res.mjs", "lms", web, resOut.get().asFile.path),
             listOf("web-set.mjs", "lms", web, webOut.get().asFile.path, "$build", release),
         )) {

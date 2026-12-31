@@ -58,10 +58,10 @@ try {
   section('the galaxy from a seed');
   {
     const gal = buildGalaxy(1), S = gal.systems;
-    check(`${SIZE} systems (Phex picked "Added, 440 in all" for the wilds; an Aerie a team; 15 Wing hall places and an own-hall system a team)`, S.length === 508 && SIZE === 508, S.length);
-    const extra = (s) => s.aerie != null || s.hall != null || s.own != null;   // the Aeries and the Wing halls (layouts 5 and 6)
+    check(`${SIZE} systems (Phex picked "Added, 440 in all" for the wilds; an Aerie a team; 15 Wing hall places and an own-hall system a team; four fairs of 8)`, S.length === 540 && SIZE === 540, S.length);
+    const extra = (s) => s.aerie != null || s.hall != null || s.own != null || s.fair != null;   // the Aeries, the Wing halls and the fairs (layouts 5 to 7)
     const count = (z) => S.filter((s) => s.zone === z && !extra(s)).length;
-    check('core 40, battle zones 100, wilds 40, gate sides 140, home sides 120', ZONES.every((z) => count(z.id) === z.n), ZONES.map((z) => count(z.id)).join(' '));
+    check('core 40, battle zones 100, wilds 40, gate sides 140, home sides 120 (the fairs\' 32 in test-lms-fairs.html)', ZONES.every((z) => (z.id === 'fair' ? S.filter((s) => s.fair != null).length : count(z.id)) === z.n), ZONES.map((z) => count(z.id)).join(' '));
     // the islands (Phex picked "B: Four islands, a battle ring"): each team's island, the battle zones between, the core
     const dist = (s, [x, y]) => Math.hypot(s.x - x, s.y - y);
     check('each island\'s systems on it, each battle zone\'s on it, the core\'s in the middle', S.every((s) => extra(s) || (s.zone === 'core' ? s.r <= CORE.size : s.zone === 'wild' ? dist(s, wildAt(s.arm)) <= WILD.len * 1.01 : s.zone === 'inner' ? dist(s, frontAt(s.front)) <= FRONT.size * FRONT_STRETCH.y * 1.01 : dist(s, islandAt(s.arm)) <= ISLAND.size * 1.01)));
@@ -80,7 +80,7 @@ try {
     const mid = S.filter((t) => t.arm === 0 && Math.hypot(t.x - islandAt(0)[0], t.y - islandAt(0)[1]) < ISLAND.size * 0.5).length;
     check('thicker in the middle of an island than at its edge: over a quarter of it in the middle half (a quarter of the disc)', mid / 65 > 0.28, `${mid} of 65`);
     check('angles without Math.atan2 (the same bits on every engine), still right', [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, -0.3], [0.2, -1], [-3, 0]].every(([x, y]) => Math.abs(atan2d(y, x) - Math.atan2(y, x)) < 1e-5));
-    check('layout 5: the islands scattered, a direct way in through each team\'s wilds, an Aerie behind each home', gal.layout === LAYOUT && LAYOUT === 6);
+    check('layout 5: the islands scattered, a direct way in through each team\'s wilds, an Aerie behind each home', gal.layout === LAYOUT && LAYOUT === 7);
     // the direct way in (Phex: "also a direct entry to the center would be nice")
     const doors = S.filter((s) => s.landing && s.door !== undefined);
     // each team's wilds (Phex: "a small endangered but non battle zone between island and center ... but less rewarding")
@@ -109,17 +109,17 @@ try {
     const deg = gal.near.filter((_, i) => !extra(S[i])).map((n) => n.filter((j) => !extra(S[j])).length);
     check('every system has 2 to 5 lanes (the Aeries and the hall places not counted)', Math.min(...deg) >= 2 && Math.max(...deg) <= 5, `${Math.min(...deg)} to ${Math.max(...deg)}`);
     check('lanes are listed once, low id first', gal.lanes.every(([i, j]) => i < j) && new Set(gal.lanes.map(([i, j]) => i * 1000 + j)).size === gal.lanes.length);
-    check('every system can be reached from every home', gal.homes.every((h) => S.every((s) => gal.path(h, s.id))));
+    check('every system can be reached from every home, but the fairs: only the ferry goes there', gal.homes.every((h) => S.every((s) => !!gal.path(h, s.id) === (s.fair == null))));
     const p = gal.path(gal.homes[0], 0);
     check('a route home to the Heart goes lane by lane', p[0] === gal.homes[0] && p.at(-1) === 0 && p.every((id, i) => i === 0 || gal.near[p[i - 1]].includes(id)), p.length);
     check('lanes into the core only at the landings: from a battle zone, or from a team\'s wilds to its door', gal.lanes.every(([i, j]) => { if ((S[i].zone === 'core') === (S[j].zone === 'core')) return true; const l = S[i].landing ? S[i] : S[j].landing ? S[j] : null, o = l === S[i] ? S[j] : S[i]; return l && (l.door !== undefined ? o.arm === l.door && o.zone === 'wild' : o.zone === 'inner'); }));
     check('…and each landing has some', landings.every((l) => gal.near[l.id].some((j) => S[j].zone !== 'core')));
-    check('names made up and all different (the Aeries: "The Aerie")', new Set(S.filter((s) => s.aerie == null && s.own == null).map((s) => s.name)).size === 500 && S.every((s) => /^[A-Z][a-z]+( [IVX]+)?$/.test(s.name) || s.heart || s.name === 'The Aerie' || s.name === 'Your hall'));
+    check('names made up and all different (the Aeries: "The Aerie", the fairs\' own in fairs.js)', new Set(S.filter((s) => s.aerie == null && s.own == null).map((s) => s.name)).size === 532 && S.every((s) => /^[A-Z][a-z]+( [IVX]+)?$/.test(s.name) || s.heart || s.name === 'The Aerie' || s.name === 'Your hall' || s.fair != null));
     check('stars, layouts and specials from their tables', S.every((s) => STARS[s.star] && LAYOUTS[s.layout] && (s.special === null || SPECIALS[s.special])));
     const sp = S.filter((s) => s.special);
     check('about one in ten special, more toward the core', sp.length > 20 && sp.length < 70 && sp.filter((s) => s.zone === 'core').length / 40 > sp.filter((s) => s.zone === 'rim').length / 120, sp.length);
     check('no pirate haven on the rim, no special at a home', !S.some((s) => s.zone === 'rim' && s.special === 'haven') && gal.homes.every((h) => !S[h].special));
-    check('each system has its own seed', new Set(S.map((s) => s.seed)).size === 508 && S.every((s) => Number.isInteger(s.seed) && s.seed > 0));
+    check('each system has its own seed', new Set(S.map((s) => s.seed)).size === 540 && S.every((s) => Number.isInteger(s.seed) && s.seed > 0));
     const r = galaxyRand(5), a = [r(), r(), r()], r2 = galaxyRand(5);
     check('the generator repeats from its seed and stays in 0..1', a.every((v, i) => v === r2() && v >= 0 && v < 1));
     // the Aerie (docs/lms/wings.md, Phex: "blue a huge system intended for more in the future", one a team south of home;
@@ -341,7 +341,7 @@ try {
         check('a tap right on any star selects nothing while the map is not deeper than a zone', taps > 300 && picks === 0, `${picks} of ${taps}`); G.whole(); await wait(200); check('…and no card is open there', G.board.hidden);
         // Phex, the same day: "there are just some islands without a sector. which feels odd": the small zones never showed their sectors' letters
         { const bare = []; for (const zone of G.sectors.regions) { const f = G.sectors.frame(zone), w = G.seen(); G.whole(); Object.assign(G.cam, { x: f.x * w.sc - f.y * w.ss, y: f.x * w.ss + f.y * w.sc, z: zoomFor(f.r) }); await wait(90); const n = G.sectors.taken(G.seen()).length, own = new Set(L.galaxy.systems.filter((q) => q.own == null && G.sectors.zone(q) === zone).map((q) => G.sectors.part(G.seen(), ...G.at(q.id))?.id)).size, strong = G.sectors.ink(G.seen()); if (n < 3 || n !== own || strong < 0.95) bare.push(`${zone} ${n}/${own} ${strong.toFixed(2)}`); }
-          check('each of the 13 zones shows the letters of its sectors when you go in', G.sectors.regions.length === 13 && !bare.length, bare.join(', ')); }
+          check('each of the 17 zones shows the letters of its sectors when you go in', G.sectors.regions.length === 17 && !bare.length, bare.join(', ')); }
         // Phex, the same day, build 639: "when i am zoomed it once to an island sector it does select planets instead of zooming in sections": in a sector its neighbours are still in view
         { let others = 0, wrong = 0, own = 0, opened = 0, went = 0, pinched = 0, tore = 0; const far = {}; const put = (c) => Object.assign(G.cam, c), sec = (q) => G.sectors.part(G.seen(), ...G.at(q.id))?.id, seenHere = (q) => { const [x, y] = G.at(q.id); return x > 8 && x < 352 && y > 8 && y < 764; };
           for (const zone of ['island1', 'island2']) { G.whole(); await wait(60); G.enter(zone); await wait(520); const wide = { ...G.cam }, stars = L.galaxy.systems.filter((q) => q.own == null && G.sectors.zone(q) === zone), first = new Map(); for (const q of stars) if (!first.has(sec(q))) first.set(sec(q), q);

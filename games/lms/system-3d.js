@@ -35,6 +35,9 @@ import { RES_COLOUR } from './eco-view.js';
 import { whaleAt, whalesOf } from './whales.js';
 import { fightsOf, shotAt, sidesOf } from './fights.js';
 import { hallSpot } from './hall.js';
+import { fairDots, fairSpot } from './fair-art.js';
+import { FAIRS } from './fairs.js';
+import { dotColour } from './struct-art.js';
 import { ESCORT, guardName } from './guard.js';
 import { GUARD_FLEET } from './guard-view.js';
 import { H } from '../../src/core/paint2d.js';
@@ -64,7 +67,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null, also = null
   const cloud = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: dotLook, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'uniform float uScale; attribute vec3 aC; attribute vec2 aS; varying vec3 c; void main() { vec4 m = modelViewMatrix * vec4(position, 1.0); c = aC; gl_Position = projectionMatrix * m; gl_PointSize = clamp(aS.x * uScale / -m.z, aS.y, 260.0); }',
     fragmentShader: 'varying vec3 c; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(c * exp(-d * 2.6) * (1.0 - d * d), 1.0); }' })); cloud.frustumCulled = false; cloud.renderOrder = 5; world.add(cloud);
-  let n = 0; const [P, C, S] = Object.keys(D).map((k) => geo.attributes[k].array);
+  const toy = new THREE.Color(); let n = 0; const [P, C, S] = Object.keys(D).map((k) => geo.attributes[k].array);
   function dot(x, y, z, c, k, size, least = 1.6) {   // size: in the picture's units; least: px of the screen
     if (n >= DOTS) return; const i = n * 3; P[i] = x; P[i + 1] = y; P[i + 2] = z; C[i] = c.r * k; C[i + 1] = c.g * k; C[i + 2] = c.b * k; S[n * 2] = size; S[n * 2 + 1] = least * stage.pixels; n++;
   }
@@ -174,6 +177,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null, also = null
       const o = p.firing != null && (g.haulers.find((h) => h.id === p.firing) ?? g.structs.find((s) => s.id === p.firing)); if (o) line(at, spot(o.x, o.y, 20), 5, c, 1.1, (T * 3) % 1, 0.008);
     }
     if (g.station) { const s = g.station, at = spot(s.x, s.y), it = item('aerie', 'place', at, s.r * 2.1, 20, { team: s.team, what: 'aerie' }); if (it) { ship(buildModel(AERIE_MODEL), it, ahead(AERIE_DIR), COL[s.team] ?? BLUE); if (it.seen) ring(at, it.len * 0.6, 70, COL[s.team] ?? BLUE, 0.7, { spin: T * 0.04 }); } }
+    if (g.toy) { const s = fairSpot(g), at = spot(s.x, s.y), it = item('fair', 'place', at, s.r * 2, 34, { what: 'fair', name: g.hub ? FAIRS[g.fair].name : '' }); if (it?.seen) { const k = it.len * 0.5, y = at.y + k * 0.6; fairDots(g.toy, T, (a, b, c, i, size, light) => { const [r, q, v] = dotColour(i); toy.setRGB(r / 255, q / 255, v / 255); dot(at.x + a * k, y + b * k, at.z + c * k, toy, light, k * 0.022 * size, 1.1); }, it.px > 260 ? 1 : it.px > 90 ? 2 : 4); } }
     if (hall) { const s = hallSpot(g), at = spot(s.x, s.y), it = item('hall', 'place', at, s.r * 2, 16, { team: hall.team, what: 'hall', name: `[${hall.tag}]` }); if (it?.seen) { for (let j = 0; j < 5; j++) { const p = at.clone(); p.y += (j - 1) * it.len * 0.12; ring(p, it.len * [0.5, 0.46, 0.36, 0.24, 0.1][j], 44 - j * 7, GOLD, 0.9, { spin: T * 0.08 * (j % 2 ? 1 : -1) }); } } }
   }
   function living(dt) {

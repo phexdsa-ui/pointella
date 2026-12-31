@@ -3,11 +3,11 @@
 // Wing's hall). Opened from the Aerie disc in your own Aerie, online. A night page in the map's place, like the Wing
 // page: icons and numbers, rows and keys.
 //
-//   const av = createAerieView({ before, send, onTeleport, hallName, onBrawl, onSim })
+//   const av = createAerieView({ before, send, onTeleport, hallName, onFerry, onSim })
 //     send(m)            { t: 'events' } asks what's on; { t: 'event', id | mode + size, wing } joins (net.js)
 //     onTeleport()       the teleporter key: to your Wing's hall (step 3b, travel.js teleportOf)
 //     hallName() -> s    where the teleporter goes ('' hides it: no Wing hall to go to)
-//     onBrawl()          the Brawl key: the fighting game over the board (brawl-door.js)
+//     onFerry(k)         the ferry's keys: to the four fairs (fairs.js), where the mini-games are; Brawl is at the Arena
 //     onSim()            the battle simulator's key: from a duel to a mass battle (sim-door.js)
 //   av.take(m)           the server's 'events': { open: [{ id, mode, size, people, min, wing }], sizes: { rift, battle } }
 //   av.open() / av.close() / av.isOpen / av.place(box) / av.state
@@ -18,15 +18,16 @@
 import { dotIcons } from '../../ui/icons.js';
 import { createWindow } from '../../ui/window.js';
 import { t as txt } from '../../ui/text.js';
+import { ferryRow } from './fair-view.js';
 
 const MODE_ICON = { rift: 'rift', battle: 'attack' };
 const MODE_WORD = { rift: txt('Rift Breach'), battle: txt('Battle') };
 
-export function createAerieView({ before, send = () => {}, onTeleport = () => {}, hallName = () => '', onBrawl = () => {}, onSim = () => {}, doc = document }) {
+export function createAerieView({ before, send = () => {}, onTeleport = () => {}, hallName = () => '', onFerry = () => {}, onSim = () => {}, doc = document }) {
   const win = createWindow({ id: 'aerieBoard', before, doc, say: '.wg-why', row: 'wg-row', html: `<div class="wg-in pt-panel">
   <div class="wg-top"><i class="ti" data-ic="aerie"></i><b class="wg-name">The Aerie</b><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <div class="wg-rows ae-tele"></div>
-  <div class="wg-rows ae-brawl"></div>
+  <div class="wg-rows ae-fun"></div>
   <div class="wg-sum ae-head"><i class="ti" data-ic="play"></i><span class="n">Events</span></div>
   <div class="wg-pane"><div class="wg-rows ae-list"></div></div>
   <p class="wg-why" aria-live="polite"></p>
@@ -41,7 +42,7 @@ export function createAerieView({ before, send = () => {}, onTeleport = () => {}
     const hall = hallName(), tele = $('.ae-tele');
     tele.replaceChildren(); tele.hidden = !hall;
     if (hall) { const r = row('tele'); r.append(icon('teleport'), text('nm', hall), key('teleport', txt('Teleport to {hall}', { hall }), () => onTeleport(), 'main ae-go')); tele.append(r); }
-    const r = row('brawl'); r.append(icon('punch'), text('nm', txt('Brawl')), key('play', txt('Play Brawl'), () => onBrawl(), 'main ae-fight')); const m = row('sim'); m.append(icon('attack'), text('nm', txt('Battle simulator')), key('play', txt('Open the battle simulator'), () => onSim(), 'main ae-sim')); $('.ae-brawl').replaceChildren(m, r);
+    const m = row('sim'); m.append(icon('attack'), text('nm', txt('Battle simulator')), key('play', txt('Open the battle simulator'), () => onSim(), 'main ae-sim')); $('.ae-fun').replaceChildren(ferryRow(win, -1, onFerry), m);
     const list = $('.ae-list'); list.replaceChildren();
     // the quick ones: always there to join
     for (const mode of ['rift', 'battle']) for (const size of state.sizes?.[mode] ?? []) {

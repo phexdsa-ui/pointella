@@ -1,6 +1,7 @@
 // What a tap on the map means: where a teleport goes, the target under the finger, the ring with what you can do there, sending fleets.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
 import { guardName } from './guard.js';
+import { fairSpot } from './fair-art.js';
 import { guardUnder } from './guard-view.js';
 import { teamColor } from './view.js';
 import { BRAND } from '../../ui/brand.js';
@@ -99,6 +100,7 @@ export function createAim(ui) {
   const lastOwnTap = { id: null, t: 0 };
   const WORD = { home: txt('coming home'), ms: txt('attacking the mothership'), fleet: txt('attacking the fleet'), battle: txt('joining the fight'), bonus: txt('fetching the bonus'), monster: txt('off to fight the monster'), deposit: txt('off to mine'), portal: txt('off through the portal'), pirate: txt('chasing the pirate'), point: txt('flying there'), rally: txt('flying to the rally') };
 
+  const onFair = (w, k) => { if (!ui.g.hub) return false; const s = fairSpot(ui.g); return Math.hypot(w.x - s.x, w.y - s.y) < s.r * k; };   // a fair's station (fair-art.js)
   let selectHints = 0;
   const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
   const AIM_PX = 48;   // the blue circle's reach (choice)
@@ -182,6 +184,8 @@ export function createAim(ui) {
     // the Aerie's station (aerie-art.js): a tap on its middle opens the Merc dock, even with fleets picked
     // (choice: only the middle, so fleets can still be sent round it)
     if (!ui.mode && ui.g.station && Math.hypot(w.x - ui.g.station.x, w.y - ui.g.station.y) < ui.g.station.r * 0.4) { ui.mercToggle(true, 'dock'); return; }
+    // a fair's station: its board (fair-view.js), like the Aerie's only its middle while fleets are picked
+    if (!ui.mode && onFair(w, 0.5)) { ui.fairOpen(); return; }
     // Phex: "the own mothership has always higher click priority than the own fleets"
     const meMs = ui.g.P(ui.ME), onMine = Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / ui.view.cam.z);
     // own fleet out on the map: select it; a double tap speeds it up
@@ -201,6 +205,7 @@ export function createAim(ui) {
       if (onMine) { $('all').click(); return; }
       // the Aerie's station (aerie-art.js): its Merc dock, the Mercs page on its Dock tab
       if (ui.g.station && Math.hypot(w.x - ui.g.station.x, w.y - ui.g.station.y) < ui.g.station.r * 1.2) { ui.mercToggle(true, 'dock'); return; }
+      if (onFair(w, 1.2)) { ui.fairOpen(); return; }
       const patrol = guardUnder(ui.g, w.x, w.y, Math.max(110, 24 / ui.view.cam.z));   // the Aerie Guard: who that is
       if (patrol) { ui.hint(txt('{name} keeps your home side safe. If a planet\'s monster goes for your miners, it comes to help.', { name: guardName(patrol) }), 4200); return; }
       // a planet or moon: select it, its card (planet-card.js; Phex: "i wish to be able to select the planet")

@@ -90,6 +90,8 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
+- A full screen (or nearly) view in Last Man Standing: the map under it is not drawn, the match goes on (Phex). It gets a line in
+  `games/lms/covers.js` ([docs/ui-patterns.md](docs/ui-patterns.md#a-view-over-the-whole-map)); `tests/check-lists.mjs` fails without.
 - Viewer pages (ships, characters, talking frame, Face tool, the designers) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");

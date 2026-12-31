@@ -11,6 +11,7 @@
 //
 //   emptyShape()   tidyShape(x, base)          a clean one from anything; keys it does not know stay
 //   shapeGalaxy(base, shape)                   a galaxy as buildGalaxy gives it
+//   carryShape(shape, layout)                  a shape made on an older layout: its new systems' numbers go on after today's
 //   REGIONS, regionOf(s), regionMid(id, shape), regionName(id, shape)
 //   twins(base, shape, id)                     [id, a quarter turn on, two, three]: the same system on every team's side, or null
 //   moveTo, change, laneSwitch, addSystem, grow, removeSystem, plain, changeRegion   each gives a new shape; all: on all four sides
@@ -19,8 +20,9 @@
 //   laneWhy(gal, a, b)                         why a lane may not join these two, or null
 //   takeIdea(base, shape, idea)                { shape, at } or { error }: one idea of an AI (briefFor says what one looks like)
 //   briefFor(base, shape, region)              the words to give an AI: the rules, the galaxy as it stands, how to answer
-import { ARMS, AERIE, LAYOUTS, SPECIALS, STARS, ZONES, frontAt, galaxyRand, islandAt, nameOf, pick, wildAt } from './galaxy.js';
+import { ARMS, AERIE, LAYOUTS, SIZE, SPECIALS, STARS, ZONES, fairAt, frontAt, galaxyRand, islandAt, nameOf, pick, wildAt } from './galaxy.js';
 import { TEAMS } from './rules.js';
+import { FAIRS } from './fairs.js';
 import { sin, cos } from './system.js';
 import { VOID, VOID_LIMITS, addThing, tidyVoid } from './galaxy-void.js';
 
@@ -30,14 +32,14 @@ export const LIMITS = Object.freeze({ added: 400, name: 16, story: 2000, size: [
 const words = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, n) : undefined);
 
 // ---- regions: what is taken in hand as one
-export const REGIONS = Object.freeze([...['island', 'wild', 'front'].flatMap((kind) => Array.from({ length: ARMS }, (_, k) => Object.freeze({ id: `${kind}${k}`, kind, k }))), Object.freeze({ id: 'core', kind: 'core', k: 0 })]);
+export const REGIONS = Object.freeze([...['island', 'wild', 'front', 'fair'].flatMap((kind) => Array.from({ length: ARMS }, (_, k) => Object.freeze({ id: `${kind}${k}`, kind, k }))), Object.freeze({ id: 'core', kind: 'core', k: 0 })]);
 const REGION = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
-export const regionOf = (s) => (s.zone === 'core' ? 'core' : s.zone === 'inner' ? `front${s.front}` : s.zone === 'wild' ? `wild${s.arm}` : `island${s.arm}`);
-const mid0 = (id) => { const { kind, k } = REGION[id]; return kind === 'island' ? islandAt(k) : kind === 'wild' ? wildAt(k) : kind === 'front' ? frontAt(k) : [0, 0]; };
+export const regionOf = (s) => (s.zone === 'core' ? 'core' : s.zone === 'inner' ? `front${s.front}` : s.zone === 'wild' ? `wild${s.arm}` : s.zone === 'fair' ? `fair${s.fair}` : `island${s.arm}`);
+const mid0 = (id) => { const { kind, k } = REGION[id]; return kind === 'island' ? islandAt(k) : kind === 'wild' ? wildAt(k) : kind === 'front' ? frontAt(k) : kind === 'fair' ? fairAt(k) : [0, 0]; };
 export const regionMid = (id, shape) => { const [x, y] = mid0(id), m = shape?.regions[id]?.move ?? [0, 0]; return [x + m[0], y + m[1]]; };
 export function regionName(id, shape = null) {
   const { kind, k } = REGION[id], T = (i) => TEAMS[i % ARMS].name;
-  return shape?.regions[id]?.name || (kind === 'island' ? `${T(k)} island` : kind === 'wild' ? `${T(k)} wilds` : kind === 'front' ? `${T(k)} and ${T(k + 1)} battle zone` : 'Core');
+  return shape?.regions[id]?.name || (kind === 'island' ? `${T(k)} island` : kind === 'wild' ? `${T(k)} wilds` : kind === 'front' ? `${T(k)} and ${T(k + 1)} battle zone` : kind === 'fair' ? FAIRS[k].name : 'Core');
 }
 const isPlain = (r) => !r?.move && !r?.turn && !r?.size;
 // from the generated frame to where it lies now, and back
@@ -78,7 +80,7 @@ export function tidyShape(x, base) {
     if (!c || !place(c.at) || !ZONES.some((z) => z.id === c.zone)) continue;
     const o = tidyLook(copyOf(c), c); o.at = spot(c.at); o.star ??= 'yellow'; o.layout ??= 'classic'; o.special ??= null;
     const team = (v) => Number.isInteger(v) && v >= 0 && v < ARMS;
-    if (c.zone === 'inner') { if (!team(c.front)) continue; o.arm = -1; } else if (c.zone === 'core') { o.arm = -1; delete o.front; } else { if (!team(c.arm)) continue; delete o.front; }
+    if (c.zone === 'inner') { if (!team(c.front)) continue; o.arm = -1; } else if (c.zone === 'fair') { if (!team(c.fair)) continue; o.arm = -1; delete o.front; } else if (c.zone === 'core') { o.arm = -1; delete o.front; } else { if (!team(c.arm)) continue; delete o.front; }
     o.seed = Number.isInteger(c.seed) && c.seed > 0 && c.seed < 2147483647 ? c.seed : seedFor(base, out); o.id = n + out.added.length; if (Number.isInteger(c.id)) to.set(c.id, o.id);
     o.name ??= nameOf(galaxyRand(o.seed), usedNames(base, out)); out.added.push(o);
   }
@@ -103,13 +105,22 @@ const team4 = (q) => Number.isInteger(q) && q >= 0 && q < ARMS, pair = (a, b) =>
 const usedNames = (base, shape) => new Set([...base.systems.map((s) => shape.systems[s.id]?.name ?? s.name), ...shape.added.map((s) => s.name)]);
 const seedFor = (base, shape) => 1 + Math.floor(galaxyRand((Math.imul(base.seed, 48271) + (shape.added.length + 1) * 40503 + (shape.added.at(-1)?.seed ?? 0)) >>> 0)() * 2147483646);
 
+const BEFORE = { 6: 508 }; // how many systems the older layouts had
+export function carryShape(x, layout) { // numbers from there on were the shape's own
+  const n = BEFORE[layout]; if (!n || !x || typeof x !== 'object') return x;
+  const up = SIZE - n, id = (i) => (Number.isInteger(i) && i >= n ? i + up : i), out = copyOf(x);
+  if (Array.isArray(out.added)) for (const a of out.added) if (a && typeof a === 'object') { a.id = id(a.id); if (a.four !== undefined) a.four = id(a.four); }
+  for (const k of ['add', 'cut']) if (Array.isArray(out.lanes?.[k])) out.lanes[k] = out.lanes[k].map((l) => (Array.isArray(l) ? l.map(id) : l));
+  return out;
+}
+
 export function shapeGalaxy(base, shape) {
   const systems = base.systems.map((s) => { const c = shape.systems[s.id] ?? {}, [x, y] = put(regionOf(s), shape, c.at ?? [s.x, s.y]), o = { ...s, x, y };
     for (const k of ['name', 'star', 'layout', 'special', 'zone', 'story', 'inside']) if (c[k] !== undefined) o[k] = c[k]; o.r = Math.sqrt(x * x + y * y); return o; });
-  const islands = base.islands.map((i) => ({ ...i, ids: i.ids.slice(), gates: i.gates.slice(), wild: i.wild.slice() })), fronts = base.fronts.map((f) => f.slice());
+  const islands = base.islands.map((i) => ({ ...i, ids: i.ids.slice(), gates: i.gates.slice(), wild: i.wild.slice() })), fronts = base.fronts.map((f) => f.slice()), fairs = base.fairs.map((f) => f.slice());
   for (const a of shape.added) {
     const [x, y] = put(regionOf(a), shape, a.at), o = { id: a.id, arm: a.arm ?? -1, x, y, zone: a.zone, name: a.name, star: a.star, layout: a.layout, special: a.special ?? null, seed: a.seed, r: Math.sqrt(x * x + y * y), added: true };
-    if (a.zone === 'inner') { o.front = a.front; fronts[a.front].push(a.id); } else if (a.zone === 'wild') islands[a.arm].wild.push(a.id); else if (a.zone !== 'core') islands[a.arm].ids.push(a.id);
+    if (a.zone === 'inner') { o.front = a.front; fronts[a.front].push(a.id); } else if (a.zone === 'fair') { o.fair = a.fair; o.spot = fairs[a.fair].length; fairs[a.fair].push(a.id); } else if (a.zone === 'wild') islands[a.arm].wild.push(a.id); else if (a.zone !== 'core') islands[a.arm].ids.push(a.id);
     for (const k of ['story', 'inside']) if (a[k] !== undefined) o[k] = a[k]; systems.push(o);
   }
   const cut = new Set(shape.lanes.cut.map(key)), lanes = [...base.lanes.filter((l) => !cut.has(key(l))), ...shape.lanes.add].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
@@ -117,7 +128,7 @@ export function shapeGalaxy(base, shape) {
   const path = (a, b) => { const from = new Map([[a, -1]]), q = [a];
     for (let n = 0; n < q.length; n++) { const i = q[n]; if (i === b) { const p = []; for (let k = b; k !== -1; k = from.get(k)) p.unshift(k); return p; } for (const j of near[i]) if (!from.has(j)) { from.set(j, i); q.push(j); } }
     return null; };
-  return { ...base, systems, lanes, near, path, islands, fronts, shaped: true };
+  return { ...base, systems, lanes, near, path, islands, fronts, fairs, shaped: true };
 }
 
 // ---- the same on all four sides: the galaxy is one side turned four times (galaxy.js)
@@ -126,7 +137,7 @@ function sides(base) {
   let m = SIDES.get(base); if (m) return m; m = new Map();
   const four = (ids) => ids.forEach((id, k) => m.set(id, ids.map((_, q) => ids[(k + q) % ARMS]))), each = (f) => Array.from({ length: ARMS }, (_, k) => f(k));
   const rows = (lists) => lists[0].forEach((_, i) => four(lists.map((l) => l[i])));
-  rows(base.islands.map((i) => i.ids)); rows(base.islands.map((i) => i.wild)); rows(base.fronts); rows(base.halls); four(base.aeries); four(base.owns);
+  rows(base.islands.map((i) => i.ids)); rows(base.islands.map((i) => i.wild)); rows(base.fronts); rows(base.fairs); rows(base.halls); four(base.aeries); four(base.owns);
   four(each((k) => 1 + k)); four(each((k) => 5 + k)); const field = base.systems.filter((s) => s.zone === 'core' && !s.heart && !s.landing).length;
   for (let i = 0; i < Math.floor(field / ARMS); i++) four(each((k) => 9 + k * Math.floor(field / ARMS) + i)); m.set(0, [0, 0, 0, 0]);
   SIDES.set(base, m); return m;
@@ -160,14 +171,14 @@ export function laneSwitch(base, shape, a, b, all = true, on = null) { // on: tr
   for (const p of list) { if (p[0] === p[1] || isOn(p) === want) continue; const k = key(p), where = gen.has(k) ? 'cut' : 'add'; if ((where === 'add') === want) out.lanes[where].push(p); else out.lanes[where] = out.lanes[where].filter((q) => key(q) !== k); }
   return out;
 }
-const zoneIndex = (z) => ['rim', 'outer', 'inner', 'core'].indexOf(z === 'wild' ? 'inner' : z);
+const zoneIndex = (z) => ['rim', 'outer', 'inner', 'core'].indexOf(z === 'wild' ? 'inner' : z === 'fair' ? 'rim' : z);
 export function addSystem(base, shape, [x, y], { to, star, layout, special, name, story, by = 'person' } = {}, all = true) { // to: the system its first lane goes to, and whose zone it takes
   if (shape.added.length + (all ? ARMS : 1) > LIMITS.added) return null;
   const out = copyOf(shape), first = base.systems.length + out.added.length, used = usedNames(base, shape), tw = all && twins(base, shape, to), T = tw && !tw.every((i) => i === to) ? tw : to === 0 && all ? tw : [to];
   const rand = galaxyRand(seedFor(base, shape)), zi = zoneIndex(zoneNow(base, shape, to).zone), look = { star: star ?? pick(STARS, zi, rand), layout: layout ?? pick(LAYOUTS, zi, rand), special: special ?? null };
   T.forEach((near, q) => {
-    const n = zoneNow(base, shape, near), o = { id: base.systems.length + out.added.length, at: spot(unput(regionOf(n), out, turned([x, y], q))), zone: n.zone, arm: n.zone === 'inner' || n.zone === 'core' ? -1 : n.arm, ...look, name: '', seed: seedFor(base, out), by };
-    if (n.zone === 'inner') o.front = n.front; if (T.length > 1) { o.four = first; o.q = q; }
+    const n = zoneNow(base, shape, near), o = { id: base.systems.length + out.added.length, at: spot(unput(regionOf(n), out, turned([x, y], q))), zone: n.zone, arm: ['inner', 'core', 'fair'].includes(n.zone) ? -1 : n.arm, ...look, name: '', seed: seedFor(base, out), by };
+    if (n.zone === 'inner') o.front = n.front; if (n.zone === 'fair') o.fair = n.fair; if (T.length > 1) { o.four = first; o.q = q; }
     o.name = !q && name && !used.has(name) ? words(name, LIMITS.name) : nameOf(rand, used); used.add(o.name); if (!q && story) o.story = words(story, LIMITS.story);
     out.added.push(o); out.lanes.add.push(pair(near, o.id));
   });
@@ -209,7 +220,8 @@ export const counts = (base, shape) => ({ all: base.systems.length + shape.added
 export function laneWhy(gal, a, b) {
   const s = gal.systems[a], t = gal.systems[b], ra = regionOf(s), rb = regionOf(t); if (ra === rb) return null;
   const by = (kind) => [s, t].find((o) => REGION[regionOf(o)].kind === kind), isl = by('island'), wild = by('wild'), front = by('front'), core = by('core');
-  if (REGION[ra].kind === REGION[rb].kind) return front ? 'two battle zones only meet in the core' : `no lane joins two teams' ${isl ? 'islands' : 'wilds'}`;
+  if (REGION[ra].kind === REGION[rb].kind) return front ? 'two battle zones only meet in the core' : by('fair') ? 'no lane joins two fairs: the ferry goes between them' : `no lane joins two teams' ${isl ? 'islands' : 'wilds'}`;
+  if (by('fair')) return 'no lane leads to a fair: only the ferry goes there, as near for every team';
   if (isl && core) return 'an island reaches the core only through its wilds or a battle zone';
   if (wild && front) return 'the wilds are one team\'s own: no lane to a battle zone';
   if (core && !core.landing) return 'the way into the core is over a landing';
@@ -222,7 +234,8 @@ const steps = (gal, from) => { const d = Array(gal.systems.length).fill(-1), q =
 export function checkGalaxy(base, shape, gal = shapeGalaxy(base, shape)) {
   const out = [], S = gal.systems, add = (how, what, at = []) => out.push({ how, what, at }), N = (i) => S[i].name, touched = (i) => changed(shape, i, base) || !isPlain(shape.regions[regionOf(S[i])]);
   const dist = gal.homes.map((h) => steps(gal, h)), was = steps(base, base.homes[0])[0];
-  const lost = S.filter((s) => dist[0][s.id] < 0).map((s) => s.id);
+  const fair = gal.fairs.map((f) => steps(gal, f[0])); // the ferry goes to each of them
+  const lost = S.filter((s) => (s.zone === 'fair' ? fair[s.fair] : dist[0])[s.id] < 0).map((s) => s.id);
   if (lost.length) add('wrong', `${lost.length === 1 ? `${N(lost[0])} has` : `${lost.length} systems have`} no way to the rest of the galaxy`, lost);
   for (const [a, b] of gal.lanes) { const why = laneWhy(gal, a, b); if (why) add('wrong', `The lane ${N(a)} to ${N(b)}: ${why}`, [a, b]); }
   const uneven = (word, list, how = 'wrong') => { if (new Set(list).size > 1) add(how, `Not the same for every team: ${word} ${list.map((v, k) => `${TEAMS[k].name} ${v < 0 ? 'none' : v}`).join(', ')}`, gal.homes.slice()); };

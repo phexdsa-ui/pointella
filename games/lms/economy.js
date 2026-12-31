@@ -48,13 +48,13 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   };
   g.deposits = [];
   // ore: rich asteroids on the corridor side of both belt bands
-  sys.bands.forEach((band, b) => {
+  // (a belt of another shape says where: belt-shapes.js; as many, with the same dice, so every deposit keeps its number)
+  for (const b of [0, 1]) {
     for (let k = 0; k < 3; k++) {
       const a = (k + 0.5) * Math.PI * 2 / 3 + b * 0.7 + rand() * 0.5;
-      const d = band.d + (b === 0 ? 1 : -1) * 150 * sys.k;
-      add('ore', { belt: { b, a, d } });
+      add('ore', { belt: sys.ores ? { ...sys.ores[b * 3 + k] } : { b, a, d: sys.bands[b].d + (b === 0 ? 1 : -1) * 150 * sys.k } });
     }
-  });
+  }
   // ice: on every moon and on the ice planet; gas: in the ringed planet's ring
   sys.bodies.forEach((o, i) => {
     if (o.kind === 'moon') add('ice', { on: i, off: o.r + 90 * sys.k });

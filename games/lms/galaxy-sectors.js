@@ -1,6 +1,6 @@
 // The galaxy as a tactical map: which piece of it belongs to which sector (docs/galaxy-designer.md, "Tactical"). No page and no drawing in here.
 //
-//   wholeMap(gal, shape)        the whole galaxy: a sector for each of the 13 regions (REGIONS, galaxy-shape.js)
+//   wholeMap(gal, shape)        the whole galaxy: a sector for each of the 17 regions (REGIONS, galaxy-shape.js)
 //   areaMap(gal, shape, id)     one region from near: its own sectors A, B, C ... an island has seven
 //     both give { mid: [x, y], rings, spokes, step, cells, sectors }
 //       cells     rings x spokes numbers, from the middle out: the sector's place in the list, or -1 where nothing is
@@ -13,11 +13,12 @@
 // A map is cut like a dartboard: rings round its middle and spokes. Borders run along those, so they are arcs and rays with steps in them,
 // and a system always counts to the piece it lies in. Everything follows from where the systems are: a galaxy shaped by hand has its map too.
 import { REGIONS, regionMid, regionName, regionOf } from './galaxy-shape.js';
+import { FAIRS } from './fairs.js';
 import { LETTER } from './places.js';   // the teams' letters, as in a system's number
 
 const TAU = Math.PI * 2;
-const PARTS = { island: [3, 4], core: [2, 3], front: [2, 3], wild: [0, 3] };   // how many sectors lie inside, how many round them
-export const codeOf = (r) => (r.kind === 'core' ? 'C' : r.kind === 'front' ? LETTER[r.k] + LETTER[(r.k + 1) % 4] : LETTER[r.k] + (r.kind === 'wild' ? 'W' : ''));
+const PARTS = { island: [3, 4], core: [2, 3], front: [2, 3], wild: [0, 3], fair: [0, 3] };   // how many sectors lie inside, how many round them
+export const codeOf = (r) => (r.kind === 'core' ? 'C' : r.kind === 'fair' ? 'F' + FAIRS[r.k].id[0].toUpperCase() : r.kind === 'front' ? LETTER[r.k] + LETTER[(r.k + 1) % 4] : LETTER[r.k] + (r.kind === 'wild' ? 'W' : ''));
 
 const polar = (map, [x, y]) => { const u = x - map.mid[0], v = y - map.mid[1], a = Math.atan2(v, u) / TAU; return [Math.floor(Math.hypot(u, v) / map.step), Math.floor((a - Math.floor(a)) * map.spokes) % map.spokes]; };
 export const middleOf = (map, ring, spoke) => { const r = (ring + 0.5) * map.step, a = (spoke + 0.5) / map.spokes * TAU; return [map.mid[0] + Math.cos(a) * r, map.mid[1] + Math.sin(a) * r]; };
@@ -38,7 +39,7 @@ function finish(map, gal, list) {
 const live = (gal) => gal.systems.filter((s) => s.own == null);   // a Wing's own hall is no place of the map
 
 export function wholeMap(gal, shape = null) {
-  const map = { mid: [0, 0], rings: 18, spokes: 60, step: 0.06, cells: null, sectors: REGIONS.map((r) => ({ ...r, code: codeOf(r), name: regionName(r.id, shape), ids: [], special: 0, at: regionMid(r.id, shape) })) }, S = live(gal), of = Object.fromEntries(REGIONS.map((r, i) => [r.id, i])), who = S.map((s) => of[regionOf(s)]);
+  const map = { mid: [0, 0], rings: 19, spokes: 60, step: 0.06, cells: null, sectors: REGIONS.map((r) => ({ ...r, code: codeOf(r), name: regionName(r.id, shape), ids: [], special: 0, at: regionMid(r.id, shape) })) }, S = live(gal), of = Object.fromEntries(REGIONS.map((r, i) => [r.id, i])), who = S.map((s) => of[regionOf(s)]);
   const { rings, spokes } = map, cells = map.cells = new Int8Array(rings * spokes).fill(-1), fixed = new Uint8Array(cells.length), votes = new Map();
   S.forEach((s, i) => { const [r, a] = polar(map, [s.x, s.y]); if (r >= rings) return; const c = r * spokes + a, v = votes.get(c) ?? votes.set(c, new Map()).get(c); v.set(who[i], (v.get(who[i]) ?? 0) + 1); });
   for (let r = 0; r < rings; r++) for (let a = 0; a < spokes; a++) {
@@ -55,7 +56,7 @@ export function areaMap(gal, shape, id) {
   const from = Math.atan2(-mid[1], -mid[0]) || 0, cuts = (list, n) => { const a = list.map((s) => { const x = (Math.atan2(s.y - mid[1], s.x - mid[0]) - from) / TAU; return (x - Math.floor(x)) * spokes; }).sort((p, q) => p - q), out = [0]; for (let i = 1; i < n; i++) out.push(Math.max(out[i - 1] + 3, Math.min(spokes - 3 * (n - i), Math.round(((a[Math.floor(a.length * i / n) - 1] ?? i / n * spokes) + (a[Math.floor(a.length * i / n)] ?? i / n * spokes)) / 2)))); return out; };
   const near = S.filter((_, i) => far[i] < split * step), out = S.filter((_, i) => far[i] >= split * step), A = inside ? cuts(near, inside) : [], B = cuts(out, round), start = Math.round((from / TAU) * spokes), part = (list, a) => { let k = 0; while (k + 1 < list.length && a >= list[k + 1]) k++; return k; };
   for (let i = 0; i < inside + round; i++) map.sectors.push({ id: `${id}.${i}`, code: String.fromCharCode(65 + i), name: `Sector ${String.fromCharCode(65 + i)}`, kind: region.kind, k: region.k, ids: [], special: 0, at: mid });
-  const reach = Math.max(step * 1.9, R * 0.2), fixed = new Uint8Array(map.cells.length); for (const s of S) { const [r, a] = polar(map, [s.x, s.y]); if (r < rings) fixed[r * spokes + a] = 1; }
+  const reach = Math.max(step * 1.9, R * (region.kind === 'fair' ? 0.42 : 0.2)), fixed = new Uint8Array(map.cells.length); for (const s of S) { const [r, a] = polar(map, [s.x, s.y]); if (r < rings) fixed[r * spokes + a] = 1; }
   for (let r = 0; r < rings; r++) for (let a = 0; a < spokes; a++) { const c = r * spokes + a, [x, y] = middleOf(map, r, a); if (!fixed[c] && r >= 2 && !S.some((s) => Math.hypot(s.x - x, s.y - y) < reach)) continue; const t = ((a - start) % spokes + spokes) % spokes, o = part(B, t), edge = split + (inside && round > 2 ? [0, 1, 0, -1][o % 4] : 0); map.cells[c] = inside && r < edge ? part(A, t) : inside + o; }
   close(map); calm(map, fixed); return finish(map, gal, S);
 }

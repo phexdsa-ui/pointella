@@ -42,6 +42,7 @@ export function sectorCodes(gal) {
     codes[gal.owns[k]] = `${L}H00`;
     gal.halls[k].forEach((id, i) => { codes[id] = `${L}H${pad(i + 1)}`; });
   });
+  (gal.fairs ?? []).forEach((ids, k) => ids.forEach((id, i) => { codes[id] = `F${'ARMS'[k]}${pad(i)}`; }));   // the fairs: Arena, Racing, Market, Stadium; 00 the hub
   return codes;
 }
 

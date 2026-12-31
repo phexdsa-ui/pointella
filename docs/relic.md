@@ -124,7 +124,9 @@ Jade is not among the customers: he is in dots and has no textured face to read.
 
 ## Later, not asked for yet
 
-A place in the Aerie, prizes that count somewhere else, customers who come back angry.
+Prizes that count somewhere else (the market, a later step of the [fairs](lms/fairs.md)), customers who come back angry.
+
+It is at the Market in Last Man Standing. `?in=lms` gives the page a close key that leads back there.
 
 Tests: `tests/test-relic.html`; `tests/test-relic-workshop.html` for the workshop; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
 

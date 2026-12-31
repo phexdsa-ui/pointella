@@ -24,6 +24,8 @@
 //   gal.shapes                      { island, front, core, wild }: the lumpy outlines (shapeAt), the map draws the borders along them
 //   gal.aeries[team]                each team's Aerie: one lane south of its home (beyond it, away from the middle), zone 'rim', aerie: team
 //   gal.halls[team]                 its 15 Wing hall places by rank (system ids; s.hall = rank 1..15), gal.owns[team] its own-hall system (s.own = team)
+//   gal.fairs[k]                    the 8 systems of the fair behind battle zone k (fairs.js), its hub first (zone 'fair', s.fair = k, s.spot = 0..7);
+//                                   lanes only among themselves: the ferry goes there (travel.js)
 //
 // Positions are in galaxy units: the edge is 1. Only + x / and sqrt are used (and sin, cos
 // from system.js, made of + and x): the same bits on the server's Node and on a phone.
@@ -31,10 +33,14 @@
 import { sin, cos, TAU } from './system.js';
 import { seeded } from '../../src/core/rng.js';
 import { t as txt } from '../../ui/text.js';
+import { FAIR, FAIRS } from './fairs.js';
 
-export const LAYOUT = 6;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
+export const LAYOUT = 7;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
                            // 4: and each team's wilds on its way in, 5: and each team's Aerie behind its home (ids 0..439 as in 4),
-                           // 6: and each team's 15 Wing hall places and its own-hall system (ids 0..443 as in 5)
+                           // 6: and each team's 15 Wing hall places and its own-hall system (ids 0..443 as in 5),
+                           // 7: and the four fairs (ids 0..507 as in 6)
+// a copy of the galaxy made on one of these may be taken over: every system it knows has the same id here (server/lms/galaxy.js)
+export const TAKES = Object.freeze([6, LAYOUT]);
 
 // The zones (choice, Phex: "yes" to the numbers, 2026-12-17; their places since the islands)
 export const ZONES = Object.freeze([
@@ -45,6 +51,7 @@ export const ZONES = Object.freeze([
   { id: 'wild', name: txt('Wilds'), n: 40 },
   { id: 'outer', name: txt('Gate side'), n: 140 },
   { id: 'rim', name: txt('Home side'), n: 120 },
+  { id: 'fair', name: txt('Fair'), n: FAIRS.length * FAIR.each },
 ]);
 // The walls (Phex: "serious barriers"): the veil across each island, the Warden line at its gates, the rift round the core
 export const BARRIERS = Object.freeze([
@@ -62,7 +69,7 @@ export const AERIE = Object.freeze({ out: 0.065, name: txt('The Aerie'), star: '
 // way in (rank 1 at the wilds' end by the door, 2 and 3 either side of the tip gate), 12 on an arc round the island's
 // back (choice: 12, arc radius r from the island's middle), and below the Aerie one system where each sees their Wing's hall
 export const HALLS = Object.freeze({ places: 15, top: 3, back: 12, r: 0.3, own: 0.065, name: txt('Wing halls') });
-export const SIZE = ZONES.reduce((n, z) => n + z.n, 0) + ARMS + ARMS * (HALLS.places + 1);   // 440 + 4 Aeries + 64 hall systems
+export const SIZE = ZONES.reduce((n, z) => n + z.n, 0) + ARMS + ARMS * (HALLS.places + 1);   // 440 + 32 of the fairs + 4 Aeries + 64 hall systems
 // where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle.
 // size: the farthest a system lies from the centre; the shapes (gal.shapes) are lumpy and thin out at the edge
 // (Phex: "the circles look dumb. a bit of a natural scattering")
@@ -99,6 +106,7 @@ export function shapeAt(shape, a) {
 export const islandAt = (k) => at(islandAngle(k), ISLAND.r);
 export const wildAt = (k) => at(islandAngle(k), WILD.r);
 export const frontAt = (k) => at(frontAngle(k), FRONT.r);
+export const fairAt = (k) => at(frontAngle(k), FAIR.r);   // behind the battle zone, at the galaxy's edge
 
 // Variety (Phex: "i hope you plan some variety for systems"). Weights by zone: rim, outer, inner, core.
 // The galaxy view shows them now; the systems take them on in a later step (choice).
@@ -325,10 +333,19 @@ export function buildGalaxy(seed = 1) {
     const own = add({ x: ae.x + dx / dl * HALLS.own, y: ae.y + dy / dl * HALLS.own, zone: 'rim', arm: k, own: k, name: txt('Your hall'), star: 'yellow', layout: 'lonely', special: null });
     own.seed = 1 + Math.floor(rand() * 2147483646); lane(ae.id, own.id); owns.push(own.id);
   }
+  // the fairs after all that (layout 7): one scattered once and turned for each, so every team is as far from its two neighbours
+  const fairs = [], spots = scatter(rand, FAIR.each - 1, FAIR.size, FAIR.gap, [{ x: 0, y: 0 }]), fairWeb = web(spots);
+  for (let k = 0; k < ARMS; k++) {
+    const [fx, fy] = fairAt(k), ids = spots.map((p, i) => { const [x, y] = place(p, frontAngle(k), fx, fy), o = FAIRS[k].places[i];
+      const f = add({ x, y, zone: 'fair', fair: k, spot: i, name: i ? o?.name ?? nameOf(rand, used) : FAIRS[k].name, star: o?.star ?? ['yellow', 'red', 'blue', 'twin'][(i + k) % 4], layout: 'lonely', special: null });
+      f.seed = 1 + Math.floor(rand() * 2147483646); return f.id; });
+    for (const [i, j] of fairWeb) lane(ids[i], ids[j]);
+    fairs.push(ids);
+  }
   lanes.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const near = systems.map(() => []); for (const [i, j] of lanes) { near[i].push(j); near[j].push(i); }
   const path = (a, b) => { const from = new Map([[a, -1]]), q = [a];
     while (q.length) { const i = q.shift(); if (i === b) { const p = []; for (let k = b; k !== -1; k = from.get(k)) p.unshift(k); return p; } for (const j of near[i]) if (!from.has(j)) { from.set(j, i); q.push(j); } }
     return null; };
-  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes, aeries, halls, owns };
+  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes, aeries, halls, owns, fairs };
 }

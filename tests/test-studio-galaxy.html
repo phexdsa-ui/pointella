@@ -26,7 +26,7 @@ try {
   size(1200, 800);
   section('the galaxy in the studio');
   check('it opens, its own keys away', await open() && ['head', 'bar', 'ring', 'tip'].every((id) => !$('frame').contentDocument.getElementById(id).getClientRects().length));
-  check('the world: 13 regions and the void', d().querySelectorAll('#tree [data-key^="region "]').length === 13 && key('tree', 'void')); const G = X().G, plain = shape(), id = X().gal.systems.find((s) => s.zone === 'rim' && s.home == null && s.aerie == null && s.hall == null && s.own == null && !s.special).id, reg = G.regionOf(X().gal.systems[id]);
+  check('the world: 17 regions and the void', d().querySelectorAll('#tree [data-key^="region "]').length === 17 && key('tree', 'void')); const G = X().G, plain = shape(), id = X().gal.systems.find((s) => s.zone === 'rim' && s.home == null && s.aerie == null && s.hall == null && s.own == null && !s.special).id, reg = G.regionOf(X().gal.systems[id]);
   await tap(key('tree', `region ${reg}`)); await wait(300); check('a region unfolds into its systems and is in hand', X().region === reg && key('tree', `system ${id}`) && field('Turn') && field('Size')); await tap(key('tree', `system ${id}`)); X().jump(); await wait(200); check('a system tapped there is in hand, with its values', X().sel === id && field('Star').value === X().gal.systems[id].star && field('Name').value === X().gal.systems[id].name);
   { T().let(); await wait(100); const p = X().whereIs(id); await pull(p, p); check('and tapped in the picture', X().sel === id && key('tree', `system ${id}`).classList.contains('on')); }
 

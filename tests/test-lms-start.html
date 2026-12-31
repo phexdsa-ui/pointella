@@ -11,7 +11,9 @@
     2. side, fleets and the Offline switch are kept on this device
     3. Play in Chill goes into the galaxy as that faction; in the game the fleets are the ones picked
     4. How to play: every page of the three books draws and has words
-    5. at phone, tablet and desktop sizes: nothing wider than the screen, no two controls over each other, all big
+    5. nothing is drawn that nobody sees: the map behind it keeps its picture until something changes it, the fleets' rows
+       only while they are scrolled into sight
+    6. at phone, tablet and desktop sizes: nothing wider than the screen, no two controls over each other, all big
        enough to tap
   With the server: tests/test-lms-online.html, tests/test-lms-rift-online.html, server/test/start.test.js.
 -->
@@ -25,6 +27,7 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { TEAM_FLEETS } from '../games/lms/fleets.js';
 import { HOW } from '../games/lms/how.js';
+import { COVERS } from '../games/lms/covers.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -115,6 +118,46 @@ try {
   }
   const pages = (id) => HOW[id].reduce((n, c) => n + c.items.length, 0);
   check('Chill has the big one (Phex: "chill needs a complex one")', pages('chill') > pages('battle') && pages('chill') > pages('rift') && ['start', 'gather', 'build', 'galaxy', 'monsters', 'wings', 'mercs'].every((c) => HOW.chill.some((h) => h.id === c)));
+
+  section('what nobody sees is not drawn (Phex: "why is the FPS so low there?")');
+  for (const gl of ['', '&gl=1']) {   // on the 2D canvas, then on the GPU with its sky
+    await open(`&mode=chill${gl}`); fr.style.height = '520px';
+    let n = 0, was = L.view; const count = () => { const f = L.view.frame; was = L.view; L.view.frame = (dt) => { n++; f(dt); }; }; count();
+    const name = gl ? 'on the GPU' : 'on 2D', quiet = async () => { n = 0; await wait(500); return n; };
+    check(`${name}: the map behind it is drawn first`, await until(() => n > 5, 5000), n);
+    check('…then its picture stays, once it is all there', await until(() => L.behindStill, 40000) && await quiet() === 0, n);
+    const sky = $('mapgl').__glDots?.sky; if (gl) check('…with its sky, wherever this device can draw one', !sky?.wanted || sky.shown >= 1, sky?.shown);
+    n = 0; await press(fac(L.g.P(L.ME).team === 2 ? 0 : 2, L.g.P(L.ME).team === 2 ? 'orb' : 'relic')); if (L.view !== was) count();
+    check('…another faction draws it again', await until(() => n > 5, 5000), n);
+    check('…and it rests again', await until(() => L.behindStill, 40000) && await quiet() === 0, n);
+    if (!gl) {
+      const tab = d.querySelector('#start .tab:not([hidden])'), c = d.querySelector('#setup canvas.tile'); let fills = 0;
+      const x = c.getContext('2d'), f = x.fillRect; x.fillRect = function (...a) { fills++; return f.apply(this, a); };
+      tab.scrollTop = 0; await wait(200); const low = c.getBoundingClientRect().top >= tab.getBoundingClientRect().bottom; fills = 0; await wait(400);
+      check('a fleet\'s row scrolled out of sight is not drawn', low && fills === 0, `${low} ${fills}`);
+      c.scrollIntoView(); check('…in sight it is', await until(() => fills > 2, 3000), fills);
+    }
+    await press($('go')); await until(() => L.running && !!L.galView, 8000); if (L.galView?.isOpen) await tap($('cam-galaxy'), { win: w });
+    if (L.view !== was) count(); await quiet();
+    check('in the game the map is drawn all the time', await until(() => n > 5, 5000) && !L.behindStill, n);
+    await tap($('cam-help'), { win: w }); await until(() => L.menuOpen, 3000);
+    const rests = await until(() => L.behindStill, 40000), T0 = L.g.T, k = await quiet();
+    check('behind the ? menu its picture rests too, and the match goes on', L.menuOpen && rests && k === 0 && L.g.T > T0, `${rests} ${k} ${L.g.T - T0}`);
+    L.closeMenu(); n = 0; check('…closed, it is drawn again', await until(() => n > 5, 5000) && !L.behindStill, n);
+    if (gl) {
+      for (const id of COVERS.filter((c) => c !== '#start')) {   // every other full screen view, as it is opened: by hidden
+        let e = d.querySelector(id), own = !e; if (own) { e = d.createElement('section'); e.id = id.slice(1); d.body.append(e); }
+        e.hidden = false; const ok = await until(() => L.behindStill, 40000), k2 = await quiet(), T1 = L.g.T; await wait(200);
+        check(`…behind ${id} too, and the match goes on`, ok && k2 === 0 && L.g.T > T1, `${ok} ${k2}`);
+        if (own) e.remove(); else e.hidden = true;
+      }
+      L.ownWin.open(); fr.style.height = '640px'; check('…behind your own window where it fills the screen', await until(() => L.behindStill, 40000));
+      fr.style.width = '1280px'; fr.style.height = '900px'; await wait(100); check('…not where the map shows round it', await until(() => !L.behindStill && (n = 0, true), 3000) && await until(() => n > 2, 3000), n);
+      L.ownWin.close(); fr.style.width = '';
+      n = 0; check('all closed: the map is drawn', await until(() => n > 5, 5000) && !L.behindStill, n);
+    }
+    fr.style.height = '';
+  }
 
   section('sizes: no overlaps, big enough to tap');
   await open('&mode=chill&server=ws://game.test/lms'); w.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} };

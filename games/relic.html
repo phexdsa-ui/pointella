@@ -68,6 +68,7 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
       <button id="sound" class="pt-key" data-ic="sound"><span class="sr">Voices</span></button>
       <button id="music" class="pt-key" data-ic="music"><span class="sr">Music</span></button>
       <button id="full" class="pt-key" data-ic="full"><span class="sr">Full screen</span></button>
+      <button id="leave" class="pt-key" data-ic="close" title="Back to the fair" aria-label="Back to the fair" hidden></button>
     </div>
   </div>
   <div class="vw-stage" id="stage">
@@ -282,6 +283,7 @@ $('sound').onclick = () => { voice.on = sounds.on = !voice.on; if (voice.on) voi
 $('music').onclick = () => { music.set(!music.on); music.unlock(); show(); };
 let asked = false;
 async function full(first) { if (first && (asked || !matchMedia('(pointer: coarse)').matches || top !== self)) return; asked = true; try { if (document.fullscreenElement && !first) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } show(); }
+if (new URLSearchParams(location.search).get('in') === 'lms') { $('leave').hidden = false; $('leave').onclick = () => parent.postMessage({ relic: 'leave' }, location.origin); }   // from a fair in the game (games/lms/fair-doors.js)
 $('full').onclick = () => full(false); document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
 for (const ev of ['pointerdown', 'click']) addEventListener(ev, () => { voice.unlock(); sounds.unlock(); music.unlock(); }, true);
 addEventListener('contextmenu', (e) => e.preventDefault());
