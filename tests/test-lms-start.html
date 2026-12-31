@@ -139,6 +139,10 @@ try {
     await press($('go')); await until(() => L.running && !!L.galView, 8000); if (L.galView?.isOpen) await tap($('cam-galaxy'), { win: w });
     if (L.view !== was) count(); await quiet();
     check('in the game the map is drawn all the time', await until(() => n > 5, 5000) && !L.behindStill, n);
+    await tap($('cam-help'), { win: w }); await until(() => L.menuOpen, 3000);
+    const rests = await until(() => L.behindStill, 40000), T0 = L.g.T, k = await quiet();
+    check('behind the ? menu its picture rests too, and the match goes on', L.menuOpen && rests && k === 0 && L.g.T > T0, `${rests} ${k} ${L.g.T - T0}`);
+    L.closeMenu(); n = 0; check('…closed, it is drawn again', await until(() => n > 5, 5000) && !L.behindStill, n);
     fr.style.height = '';
   }
 

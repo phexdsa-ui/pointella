@@ -727,12 +727,12 @@ function drawBetween(draw) {
 let boot = null;   // the loading screen (below)
 // Behind the start screen (its panel covers the map but for a rim) the map is drawn only until all of it is there, then its
 // picture stays: every frame of it, sky and planets, cost more than the start screen itself (docs/lms/performance.md). Anything
-// that changes it (another faction, game or size, a ship that loaded) draws it again. Over a running game it goes on.
+// that changes it (another faction, game or size, a ship that loaded) draws it again. Behind the ? menu too: the match goes on, only its picture waits.
 const behind = { key: [], drawn: 0, still: false };
 const BEHIND_S = 1.5, BEHIND_MAX = 15;   // seconds it is drawn after the last change; at most, when the sky never comes
 addEventListener('visibilitychange', () => { behind.drawn = 0; });   // a phone may drop the picture of a page it hid
 function behindStill(dt) {
-  if ($('start').hidden || running || menuOpen || opening?.isOn) { behind.drawn = 0; return (behind.still = false); }
+  if ($('start').hidden || opening?.isOn) { behind.drawn = 0; return (behind.still = false); }
   const gd = $('mapgl').__glDots, sky = gd?.sky, c = view.cam, key = [g, innerWidth, innerHeight, devicePixelRatio, c.x, c.y, c.z, g.P(ME)?.team, ui.shipPicks.join(), shipArt.ready, shipArt.n, shipArt.got, systemPage.plays, systemPage.ready, !!gd?.worldArt?.ready(), !!gd?.lost];
   if (key.some((v, i) => v !== behind.key[i])) { behind.key = key; behind.drawn = 0; }
   behind.still = behind.drawn > BEHIND_MAX || (behind.drawn > BEHIND_S && (!sky || !sky.wanted || sky.shown >= 1));
@@ -770,12 +770,12 @@ function loop(now) {
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
   if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
-  else if (behindStill(dt)) { g.events.length = 0; drawTiles(now / 1000); }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
   else if (systemPage.isOpen && !systemPage.plays) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); }   // a watched system in 3D covers the map
   else if (systemPage.plays && !systemPage.ready) g.events.length = 0;   // yours in 3D: on its way
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
+  else if (behindStill(dt)) { g.events.length = 0; drawTiles(now / 1000); }
   else {
     drawBetween(() => {
       const t0 = fps ? performance.now() : 0;

@@ -287,7 +287,7 @@ second headless on a computer without a graphics card (Chill, Aexes, 412×740 at
 
 - **The map behind the panel**, sky and planets over the whole screen, was drawn every frame although the panel covers all but a rim. Now it is
   drawn until all of it is there (ships, planets, sky), then its picture stays (choice: the stars in the rim stand still) until
-  something changes it: `behindStill` in `ui.js`. Over a running game (the menu) it goes on.
+  something changes it: `behindStill` in `ui.js`. Behind the ? menu in a match too: the match goes on, only its picture waits (choice).
 - **The five fleets' rows** were drawn while scrolled out of sight. Now only in sight (`outOfSight` in `setup-view.js`).
 - Left: the panel's blur of what is behind it, worked out anew each frame, and the fleet picture itself.
 
