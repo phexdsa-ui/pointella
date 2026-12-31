@@ -41,8 +41,6 @@ to its end. An old chapter counts too, so the mission can still be done once all
 | Delinda, Bärchen | none. Phex: "We have to work without Bärchen and Delindas story. I may add it later" |
 | The others | not written yet; until then only Ivan can contact you |
 
-Future is planned as the mothership's AI. Phex: "warning and helping only. Never in attacks". She is not in the game yet.
-
 ## A new teller or chapter
 
 1. An entry in `src/story/crew-stories.js`. The chapters' order must not change once players have heard them: only their number is kept.
