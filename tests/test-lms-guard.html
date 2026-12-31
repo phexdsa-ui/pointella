@@ -55,6 +55,7 @@ try {
   await tap($('cam-3d')); const page = L.systemPage; check('it opens', await until(() => page.isOpen && page.s3?.items.length && !page.el.classList.contains('coming'), 40000));
   const s3 = page.s3, find = (q) => s3?.items.find((o) => o.id === `g${q.n}`);
   check('both patrols are there, where the map has them, by name', await until(() => list().every((q) => { const o = find(q), U = 10 / L.g.R; return o?.kind === 'guard' && /·TAG\] Aerie Guard/.test(o.name) && Math.hypot(o.at.x - q.x * U, o.at.z - q.y * U) < 0.1; }), 5000));
+  s3.whole(); await until(() => s3.view.zoom > 0.7 && s3.state.ships < 60, 12000);   // it opens close by, where the map stood: first all of it, from far away
   s3.follow('g1'); const far = s3.state.ships; check('near, its fleets fly round it', await until(() => s3.state.ships > far + 60, 12000), `${far} ships, then ${s3.state.ships}`);
   const errors = frameErrors(frame); check('no errors on the page', !errors.length, JSON.stringify(errors));
 } catch (e) { check(`the test ran through: ${e.message}`, false, e.stack); }
