@@ -217,8 +217,8 @@ function showGame() {
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
-  closeBrk(); fightPage?.reset(); systemPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close();
-  focusHome();
+  closeBrk(); fightPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close();
+  focusHome(); systemPage?.reset();
   buildSide();
   selectAll();
   mode = null;
@@ -375,7 +375,7 @@ function watchStop() { conn?.unwatch?.(); watchView.stop(); watchWant = null; }
 function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: null)
   if (!w) { watchView.stop(); return; }
   if (watchWant?.sys !== w.sys) return;
-  builtToggle(false);
+  builtToggle(false); systemPage.leave();
   watchView.start(w, { name: galaxy?.systems[w.sys]?.name ?? '', team: g.P(ME).team, x: watchWant.x, y: watchWant.y });
   watchPlace();
 }
@@ -388,11 +388,11 @@ addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
 const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? txt('You') : g.P(pid).name), hint, sent: () => updateSide(), items: fightItems });
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
-// the star system in 3D, to look at (system-page.js, docs/lms/system-3d.md): yours, or the one you Watch
+// the star system in 3D (system-page.js, docs/lms/system-3d.md): yours, to play in, or the one you Watch, to look at
 const seenNow = () => (watchView.isOn ? watchView.view : view);
-const systemPage = createSystemPage({ before: $('hud'), hint, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null),
+const systemPage = createSystemPage({ before: $('hud'), hint, map: $('map'), view: () => view, watching: () => watchView.isOn, busy: () => aim.holds || flags.holds, changed: () => { const k = $('cam-3d'), on = systemPage.plays; k.classList.toggle('on', on); k.ariaPressed = String(on); }, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null),
   name: (pid) => (watchView.isOn ? net.watched.g.P(pid).name : pid === ME ? txt('You') : g.P(pid).name), title: () => (watchView.isOn ? watchView.name : sysInfo(hereSys()).name) || txt('Star system'), from: () => { const v = seenNow(); return { x: v.cam.x, y: v.cam.y, span: Math.min(v.size.W, v.size.H) / v.cam.z }; } });
-$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); systemPage.open(); });
+$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); if (mode) setMode(null); if (systemPage.isOpen) systemPage.leave(); else systemPage.open(); });
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
   closeRing(); closeBrk(); closeAim(); if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
@@ -415,7 +415,7 @@ async function copyText(text) {
 }
 function showSpot(p) {
   if (galView?.isOpen) galCloseFn();
-  systemPage.leave(); if (watchView.isOn) watchStop();
+  lookEnd();
   if (p.x === null) return;
   planetOpen(-1); closeRing(); closeBrk(); fightPage.close();
   view.cam.x = p.x; view.cam.y = p.y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam();
@@ -541,7 +541,7 @@ let galHomeFn = () => {}, insideAt = 0;   // when it turned into Inside: a doubl
 function insideShow() {
   if (galView?.isOpen) { galHomeFn(); return; }
   const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
-  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !systemPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
+  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
   if (on === was) return;
   const held = document.activeElement === (was ? b : h);
   b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
@@ -549,7 +549,8 @@ function insideShow() {
 }
 function goInside(room = roomOf(repair.scene)) { insideDoor.tell(shipShow()); insideDoor.open(typeof room === 'string' ? room : null); document.body.dataset.inside = ''; }
 $('cam-out').addEventListener('click', () => insideDoor.close());
-function toMap() { if (fightPage.isOpen) fightPage.leave(); systemPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
+const lookEnd = () => { if (!systemPage.plays) systemPage.leave(); if (watchView.isOn) watchStop(); };   // your own system in 3D stays: it is the map
+function toMap() { if (fightPage.isOpen) fightPage.leave(); lookEnd(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = (!TEST || q.has('story')) && !PRACTICE;
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
@@ -665,7 +666,7 @@ function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleVie
   const c = peopleView.groupsNew; $('chatGroups').hidden = !net; $('chatGroups').querySelector('b').textContent = c ? Math.min(99, c) : ''; translateShow(); }
 $('chatGroups').addEventListener('click', () => { chat.toggle(false); peopleView.openGroups(); });
 $('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
-$('cam-home').addEventListener('click', () => { if (systemPage.isOpen && !watchView.isOn) { systemPage.home(); return; } toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
+$('cam-home').addEventListener('click', () => { toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -766,12 +767,14 @@ function loop(now) {
   if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
-  else if (systemPage.isOpen) { if (watchView.isOn) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); } else { const ev = g.events.splice(0); drawBetween(() => systemPage.frame(dt, ev)); } }   // the system in 3D covers the map
+  else if (systemPage.isOpen && !systemPage.plays) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); }   // a watched system in 3D covers the map
+  else if (systemPage.plays && !systemPage.ready) g.events.length = 0;   // yours in 3D: on its way
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
       const t0 = fps ? performance.now() : 0;
       if (fps) view.parts = fps.open ? new Map() : null;
+      if (systemPage.plays) systemPage.frame(dt, g.events);   // in 3D: that picture first, then the map's marks over it
       view.frame(dt);
       const t1 = fps ? performance.now() : 0;
       if (fps) { fps.add('map', t1 - t0); fps.map(view.parts, t1 - t0); }

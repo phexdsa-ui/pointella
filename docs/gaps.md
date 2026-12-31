@@ -197,7 +197,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
   whether the card's picture runs smoothly. To confirm: that it starts with Neon.
 - The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
-- Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, and how long the first opening takes.
+- Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, how long the first opening takes, and how well a finger hits fleets and spots when you give orders in it.
 - Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
   gives the app only a small picture (`DiceActivity`, made for a 192 px frame); a full one needs an app change.
 - Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the

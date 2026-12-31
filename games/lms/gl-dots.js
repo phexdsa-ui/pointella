@@ -9,6 +9,7 @@
 //   const c = gd.wrap(ctx2d)           the stand-in: give it to the drawing code instead of ctx2d
 //   gd.begin(W, H, dpr, clearColour)   at the start of a frame (CSS px, '#rrggbb')
 //   gd.end()                           draws the frame's dots
+//   gd.off = true                      its canvas is put away (the system in 3D is there): all goes to the 2D context
 //   gd.count                           dots drawn the last frame; gd.lost: the context went away
 //   c.glGlow(x, y, r, [r, g, b], a)    a soft dot added on (like 'lighter'), for models drawn dot by dot (struct-art.js)
 //   gd.setShips(painter)               the 3D ships (ship-art.js shipPainter): from then on c.glShip draws them
@@ -252,7 +253,7 @@ export function glDots(canvas) {
     };
     const on2d = (a) => { sync(); replay(); return real.fill(...a); };
     w.fill = (...a) => {
-      if (a.length || gd.lost || !circles || !circ.length || !plain) return on2d(a);
+      if (a.length || gd.lost || gd.off || !circles || !circ.length || !plain) return on2d(a);
       const glow = typeof fs === 'object' ? fs.__glow : null, c = glow ? glow.c : parseColour(fs);
       if (!c || (glow && (circ.length !== 3 || circ[0] !== glow.x || circ[1] !== glow.y))) return on2d(a);
       if (mDirty) { m = real.getTransform(); mDirty = false; }
@@ -262,15 +263,15 @@ export function glDots(canvas) {
     // a soft dot added on (like 'lighter'), in CSS px under the current transform: struct-art.js's models
     let gs = 1, gm = null;   // the transform's scale, worked out once per transform
     const run = (what, at) => { const c = cuts.at(-1); if (!c || c[0] !== n || c[1] !== what) cuts.push([n, what, at]); };
-    w.glOn = () => !gd.lost;
-    w.glShips = () => !!pic && !gd.lost;
+    w.glOn = () => !gd.lost && !gd.off;
+    w.glShips = () => !!pic && !gd.lost && !gd.off;
     w.glShip = (ship, x, y, half) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
       run('pic', pics.length);
       pics.push({ ...ship, x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f, half: half * gs, a: ga });
     };
-    w.glFxOn = () => !!fxp && !gd.lost;
+    w.glFxOn = () => !!fxp && !gd.lost && !gd.off;
     w.glFx = (e) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
@@ -278,7 +279,7 @@ export function glDots(canvas) {
       run('fx', fxs.length);
       fxs.push({ kind: e.kind, x: px(x, y), y: py(x, y), x2: px(x2, y2), y2: py(x2, y2), cx: px(cx, cy), cy: py(cx, cy), w: e.w * gs, f: e.f ?? 0, t: e.t ?? 0, a: (e.a ?? 1) * ga, seed: e.seed ?? 0, rgb: e.rgb, own: e.own ?? 0 });
     };
-    w.glWorldsOn = () => !!wp && !gd.lost && wp.ready();
+    w.glWorldsOn = () => !!wp && !gd.lost && !gd.off && wp.ready();
     const big = (what, list) => (o) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }

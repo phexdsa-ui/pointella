@@ -1063,6 +1063,9 @@ body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 #sys3d .sy-whole { position: absolute; left: max(8px, var(--in-l)); bottom: calc(max(8px, var(--in-b)) + 22px); width: 48px; height: 48px; display: grid; place-items: center; } #sys3d .sy-whole canvas.di { width: 28px; height: 28px; }
 #sys3d .fp-names span { max-width: 150px; } :is(#sys3d, #galaxy) .fp-names span.small { font-size: 11px; opacity: .8; }
 body:is([data-fight], [data-space]) #map, body:is([data-fight], [data-space]) #mapgl, :is(#fight, #sys3d).coming .fp-3d { visibility: hidden; }
+/* your own system in 3D, to play in: its picture lies under the map's canvas, which keeps its fingers and draws only its marks; the HUD is the map's (docs/lms/system-3d.md) */
+body[data-deep] { background: none; } body[data-deep] #sys3d { z-index: -1; pointer-events: none; } body[data-deep] #sys3d :is(.fp-top, .sy-whole) { display: none; }
+body[data-deep] #mapgl, body[data-deep="coming"] #map { visibility: hidden; }
 body:is([data-fight], [data-space]) #hud { z-index: 21; }
 body:is([data-fight], [data-space]) #hud, body:is([data-fight], [data-space]) #avatar, body:is([data-fight], [data-space]) #cams, body:is([data-fight], [data-space]) #asks, body:is([data-fight], [data-space]) #chatBar, body:is([data-fight], [data-space]) #tracks, body:is([data-fight], [data-space]) #edge { visibility: hidden; }
 body:is([data-fight], [data-space]) #hud #hint, body:is([data-fight], [data-space]) #hud #hint * { visibility: visible; }

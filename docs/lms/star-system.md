@@ -109,7 +109,7 @@ gives the same system.
 - A sky shaped by hand comes in through `games/lms/own-skies.js` ([system-designer.md](../system-designer.md#the-space-behind-it)).
 - `?sky=<kind>` shows another one, `?sky=off` none (to compare the speed). Without the GPU map (`?gl=0`) there is none. Only star systems have one, not the Match or Rift maps.
 
-The whole system in 3D, to look at: [system-3d.md](system-3d.md).
+The whole system in 3D, to play in: [system-3d.md](system-3d.md).
 
 ## Speed
 

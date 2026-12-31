@@ -67,7 +67,7 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 | your ship's rooms | Galaxy | Outside: back to the map |
 | another system, Watch | Galaxy | Station: back to your own system, at your mothership |
 | a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
-| your system in 3D ([system-3d.md](system-3d.md)) | Galaxy | Station: flies to your mothership, still in 3D (choice) |
+| your system in 3D ([system-3d.md](system-3d.md)) | the map's: it is the same map | the map's |
 | a battle's map | Map | Station |
 
 - It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
