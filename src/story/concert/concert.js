@@ -6,7 +6,8 @@
 // Everything follows from the time. Only cloth and hair are worked out step by step, as at the party (party/party.js has the reasons).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { addSteps, stepFor } from '../../engine/coarser.js';
+import { addSteps, stepFor, thin } from '../../engine/coarser.js';
+import { halve } from '../../engine/squeeze.js';
 import { oncePerPicture, settle, turnsOnly } from '../../engine/once.js';
 import { createSurroundings } from '../../engine/surroundings.js';
 import { loadShip, dotsMaterial } from '../../ships/load-ship.js';
@@ -27,7 +28,7 @@ import { bar, clapAt, END, hitOf, I, M, march, partOf, W1, W2 } from './score.js
 
 const PI = Math.PI, T01 = (t, a, b) => ease(span(t, a, b));
 export const STARS = [['femme-fatale', { jaw: true, look: 'coat' }], ['warrior', { jaw: true, look: 'coat' }], ['delinda', { jaw: true, look: 'coat' }], ['future', { jaw: true, look: 'gown' }], ['polar-bear', { jaw: true }], ['doge', { jaw: true }]];
-const WHOLE = ['femme-fatale', 'warrior'];
+const WHOLE = ['warrior', 'future']; // on a phone, as at the party: more than two are more than its graphics memory holds
 // a bow tie, for who comes in fur
 const bowTie = () => { const s = new THREE.Shape(); s.moveTo(0, 0.12); s.bezierCurveTo(0.2, 0.2, 0.5, 0.42, 0.72, 0.36); s.bezierCurveTo(0.8, 0.15, 0.8, -0.15, 0.72, -0.36); s.bezierCurveTo(0.5, -0.42, 0.2, -0.2, 0, -0.12); s.bezierCurveTo(-0.2, -0.2, -0.5, -0.42, -0.72, -0.36); s.bezierCurveTo(-0.8, -0.15, -0.8, 0.15, -0.72, 0.36); s.bezierCurveTo(-0.5, 0.42, -0.2, 0.2, 0, 0.12); const a = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelSize: 0.06, bevelThickness: 0.08, bevelSegments: 3 }), b = new THREE.SphereGeometry(0.2, 12, 8).translate(0, 0, 0.14).toNonIndexed(); return mergeGeometries([a, b]); };
 // a place in the half circle: a degrees to the right of the middle, r away from who conducts
@@ -69,6 +70,7 @@ export async function createConcert(stage, { film, light = false, step = async (
   const people = await createPeople(root, { around: mirror, cast: light ? STARS.map(([id, how]) => [id, WHOLE.includes(id) ? how : { small: true }]) : STARS, step: (a, text) => step(0.48 + a * 0.34, text) }), P = people; for (const o of Object.values(P.who)) o.home.traverse((x) => { if (x.isMesh) { x.receiveShadow = true; if (x.material.envMap) x.material.envMapIntensity = 0.7; } });
   for (const x of P.who.warrior.c.worn?.swing.at ?? []) if (x.p.name === 'hair') { x.p.stiff = 1.4; x.deep *= 0.3; } // as at the party: his hair keeps its form
   P.who.future.home.traverse((x) => { if (x.isMesh) x.material.color?.multiplyScalar(0.72); });
+  if (light) { for (const m of [P.who.future.c.model, ...P.who.future.c.worn.meshes]) thin(m, 0.028); halve(P.who.future.home); }
   const CELLS = [0.045, 0.09], steps = []; for (const o of Object.values(P.who)) if (o.c.worn || o.c.model.geometry.index?.count > 3e5) for (const m of [o.c.model, ...(o.c.worn?.meshes ?? [])]) { const S = addSteps(m, CELLS); S.shadow = 2; steps.push([o, S]); }
   // what they hold, and how: worked out from their own body
   const HOLD = {}, lac = thingMaterial(crowd.map, mirror), things = {}; for (const [id, styles] of [['femme-fatale', ['baton']], ['warrior', ['triangle']], ['delinda', ['violin']], ['future', ['harp']], ['polar-bear', ['horn']], ['doge', ['sticks']]]) for (const style of styles) { const o = P.who[id]; o.actor.home(); o.home.updateMatrixWorld(true); HOLD[id] = hold(o.c, o.actor, style, { size: o.size, top: id === 'doge' ? LOW : TOP }); if (HOLD[id].seat !== null) seats[{ 'polar-bear': seats.length - 3, delinda: seats.length - 2, future: seats.length - 1 }[id]].h = HOLD[id].seat * o.size;

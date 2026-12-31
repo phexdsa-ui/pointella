@@ -1,17 +1,17 @@
 # The New Year's concert
 
-`games/film.html?film=concert`: 2:44, played live by our engine like the other [films](opening-film.md). Our characters are an orchestra in a golden hall, on New Year's night.
+`games/film.html?film=concert`: 2:46, played live by our engine like the other [films](opening-film.md). Our characters are an orchestra in a golden hall, on New Year's night.
 
 Phex, 2026-12-31: "2nd project. new years orchester film. vienna philhamonica style. high quality pointrlla ingame film". About Ivan, said of the [New Year film](new-year-film.md) the same day:
 "he can stand aside. but surely not shy". *Everything else on this page is a choice made while building.* The style is a Viennese New Year's concert; no real orchestra's name, hall or logo is in it.
 
 ## The story
 
-A ship carries a concert hall down a blue river of stars, whales beside it. The orchestra tunes, Vesper lifts her baton, Bärchen's horn begins the waltz. High at the back stands Ivan with a triangle: "Ninety-six bars
+A ship carries a concert hall down a blue river of stars, whales beside it. The orchestra tunes and Future tries her harp, Vesper lifts her baton, Bärchen's horn begins the waltz. High at the back stands Ivan with a triangle: "Ninety-six bars
 of rest. And then... me." The waltz grows, whales turn above the glass ceiling, the clock nears twelve, and everything stops: the whole hall waits for Ivan. Ivan opens his eyes, Vesper nods, he lifts the triangle and plays the one
-note. A wave of light runs through the hall, the bell strikes, fireworks, the waltz in full. Then the march, everybody claps along, and the palace sails on: Happy New Year 2027.
+note. A wave of light runs through the hall, the bell strikes, Future's harp sweeps up into the waltz, fireworks. Then she steps to the front: "Happy New Year, everybody!" The march, everybody claps along, she beside Vesper, and the palace sails on: Happy New Year 2027.
 
-Ivan is calm, proud and dead serious, never the joke. Vesper conducts, Delinda leads the violins, Future plays the harp, Bärchen the horn, Doge the snare drum.
+Ivan is calm, proud and dead serious, never the joke. Future has a part of her own (Phex missed her in the first pictures): `queen`, `harp`, `sweep`, `wish`, `queenclaps`. Vesper conducts, Delinda leads the violins, Bärchen plays the horn, Doge the snare drum.
 
 ## The parts (`src/story/concert/`)
 
@@ -31,7 +31,8 @@ Ivan is calm, proud and dead serious, never the joke. Vesper conducts, Delinda l
   Whole when nearer than 44 units (22 on a phone), else light.
 - **Vesper turns round** to the guests in the march (`facing`), as is the custom, and conducts their clapping: soft, then loud.
 - **No strobe**, as in the New Year film.
-- **A phone** (`light`): fewer whole models, less confetti.
+- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole and less confetti. 513 MB of graphics memory.
+- **Hair and cloth hang from a quiet pose first** (`calmed`): how they first hang is remembered, and a film that began with raised arms had Future's hair over her face.
 
 ## The sound
 

@@ -9,7 +9,7 @@ people and their way of telling.
 | `battle` | 0:51 | before the first match against other players (Battle or Rift Breach, online) | 4 MB |
 | `pirates` | 1:18 | nowhere yet: kept to be called when somebody first meets pirates | 34 MB |
 | `newyear` | 1:56 | nowhere by itself: a page and a video, [new-year-film.md](new-year-film.md) | 60 MB |
-| `concert` | 2:44 | nowhere by itself: a page and a video, [concert-film.md](concert-film.md) | 90 MB |
+| `concert` | 2:46 | nowhere by itself: a page and a video, [concert-film.md](concert-film.md) | 90 MB |
 
 Phex, 2026-12-28: "you can make it one nice long intro sequence. just in a serious quality style. not so busy in calm scenes. the whales at start and
 end are key features of the game. the scenes arent bad but maybe need to be extended to tell some story. the ground battle should be crew vs pirates".

@@ -157,7 +157,7 @@ export const FILMS = {
   pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal', about: 'The pirates come aboard.', mb: 34 },
   battle: { shots: BATTLE, needs: ['armada'], title: 'Fleet against fleet', about: 'Your first fight against other players.', mb: 4 },
   newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 152, lightMb: 57 },
-  concert: { shots: CONCERT, needs: ['concert'], beat: CONCERT_BEAT, title: 'The New Year\'s concert', about: 'A golden hall on a river of stars, a waltz and a march. Ivan has one note to play.', mb: 90, lightMb: 40 },
+  concert: { shots: CONCERT, needs: ['concert'], beat: CONCERT_BEAT, title: 'The New Year\'s concert', about: 'A golden hall on a river of stars, a waltz and a march. Ivan has one note to play.', mb: 90, lightMb: 76 },
 };
 
 export function cutOf(intro, list, F, beat = BEAT) {
