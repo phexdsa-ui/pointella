@@ -29,6 +29,9 @@ for k in range(7): play('flute', 6.1 + k * .11, .1, up('A4', [0, 2, 4, 5, 7, 9, 
 for k in range(6): play('clarinet', 7.2 + k * .13, .13, up('D4', [0, 4, 7, 12, 7, 4][k]), .3)
 for k in range(5): play('violin1b', 7.4 + k * .16, .14, up('G4', [0, 4, 7, 12, 16][k]), .3)
 play('timpani', 7.9, .5, 'A2', .25)
+# Future tries her harp: up and down over the tuning, and the last string rings into the silence
+for k in range(15): play('harp', 7.75 + k * .105 + .0012 * k * k, 1.4, up('A2', (0, 5, 9, 12)[k % 4] + 12 * (k // 4)), .5 + .02 * k)
+play('harp', 9.75, 2.4, ('A3', 'D4', 'A5'), .62)
 
 # ================ clocks: a piece's beats in seconds
 class Clock:
@@ -93,7 +96,9 @@ secs = [1.42, 1.36, 1.26, 1.22, 1.18, 1.14, 1.11, 1.10] + [1.08] * 8 + [1.07] * 
 A1 = bars(W0, secs); waltz(W0, 0, 26, False, A1); play('cello', A1[0] - .42, .4, 'D4', .45); STOP = A1[-1]
 # ---- everything waits for one note. A string note hangs on, thinner and thinner
 play('violin1', STOP, 2.6, 'A5', .16)
-DING = STOP + 7.6; BELL = DING + 1.5; GO = DING + 3.3
+DING = STOP + 7.6; BELL = DING + 1.5; GO = DING + 4.2
+# the harp sweeps up into the waltz
+for k in range(26): play('harp', GO - 1.25 + 1.2 * (k / 26) ** .85, 1.6, up('A2', (0, 2, 4, 5, 7, 9, 10)[k % 7] + 12 * (k // 7)), .5 + .016 * k)
 fin = [1.75, 1.35, 1.12, 1.12, 1.06]; F1 = bars(GO, fin); waltz(GO, 27, 31, True, F1)
 R1 = bars(F1[-1], [1.06] * 10 + [1.1, 1.12, 1.5, 1.3, 1.25, 1.4]); waltz(F1[-1], 16, 31, True, R1); play('cello horn violin1', F1[-1] - .33, .3, 'D4', .7)
 END1 = R1[-1]
@@ -106,7 +111,7 @@ for T in (F1, R1):
 for t in (GO, F1[-1], R1[24], R1[33]): ON['drums'].append((t, 2, 49, .62)); ON['drums'].append((t, 1, 36, .6))
 
 # ================ 3  the march, in D. Drums first, then all; the hall claps, softly the first time, with all its might the second
-Q = 60 / 111; MARCH = WEND + 5.2; M = lambda b: MARCH + b * Q
+Q = 60 / 111; MARCH = WEND + 6.4; M = lambda b: MARCH + b * Q
 def snare(b, v, roll=False): 
     if roll: [ON['drums'].append((M(b) + k * Q / 8, .08, 38, v * (.5 + .5 * k / 8))) for k in range(8)]
     else: ON['drums'].append((M(b), .1, 38, v))

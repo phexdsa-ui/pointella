@@ -4,7 +4,7 @@ export const FILM_LINES = {
   raider: [['Explorers here. We hear you, we are coming home. Wait... Kraken!', 'fear'], ['There are more of them! We cannot get through!', 'fear']], // over the radio
   captain: [['Station to all explorers! We are under attack. Come home!', 'neutral']],
   'polar-bear': [['Raiders on the deck! Hold them!', 'anger']],
-  future: [['Come on, Ivan! Dance with me!', 'joy'], ["It's a new year, Ivan. Just one step!", 'joy']], // at the New Year party (docs/new-year-film.md)
+  future: [['Come on, Ivan! Dance with me!', 'joy'], ["It's a new year, Ivan. Just one step!", 'joy'], ['Happy New Year, everybody!', 'joy']], // at the New Year party (docs/new-year-film.md); the last one after the waltz (docs/concert-film.md)
   warrior: [['I do not dance.', 'neutral'], ['One step. Only one.', 'neutral'], ['Ninety-six bars of rest. And then... me.', 'neutral']],
 };
 export const filmLines = (who) => (FILM_LINES[who] ?? []).map(([text]) => text);
