@@ -26,6 +26,7 @@ import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
+import { readList, wrongs } from '../src/story/film-list.js';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { LANGS, allProblems, textProblems } from './texts.mjs';
 import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
@@ -291,6 +292,12 @@ export function flavourIconProblems({ gradle, bytes }) {
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
+}
+
+// ---- the films' shelf (games/films.json, docs/films.md): the app reads the site's copy, so it must say what the films are ----
+{
+  let list = null, bad = []; try { const x = JSON.parse(readFileSync(join(ROOT, 'games/films.json'), 'utf8')); list = readList(x); if (list.length !== x.films.length) bad.push('an entry cannot be read (id, title), or is there twice'); bad.push(...wrongs(list)); for (const f of list) if (!f.branch && !existsSync(join(ROOT, `thumbs/films/${f.id}.webp`))) bad.push(`no picture thumbs/films/${f.id}.webp`); } catch (e) { bad.push(e.message); }
+  check('games/films.json names every film, with its own words, length and size, and a picture', !bad.length, bad.join('\n'));
 }
 
 // ---- the mini-games' own apps (android/games, docs/game-apps.md): each is complete, and its big files leave the APK ----

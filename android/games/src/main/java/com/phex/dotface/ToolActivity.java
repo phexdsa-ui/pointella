@@ -119,6 +119,15 @@ public class ToolActivity extends DiceActivity {
         /** A film starts or is over. */
         @JavascriptInterface public void watching(boolean on) { runOnUiThread(() -> ToolActivity.this.watching(on)); }
 
+        /** A film that is still on a branch: its signed pages from the branch's preview release (docs/films.md). */
+        @JavascriptInterface public void branch(String tag) { runOnUiThread(() -> tryBranch(tag)); }
+
+        /** The preview release whose pages show, or empty. */
+        @JavascriptInterface public String trial() { return WebSet.trial(ToolActivity.this); }
+
+        /** Back to the regular pages. */
+        @JavascriptInterface public void leave() { WebSet.leave(ToolActivity.this); }
+
         @JavascriptInterface public void copy(String text) {
             clipboard().setPrimaryClip(ClipData.newPlainText(getString(R.string.dice_release), text));
         }

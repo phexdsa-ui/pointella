@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "films": [
+    { "id": "newyear", "title": "Happy New Year", "about": "The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.", "secs": 132, "mb": 152, "lightMb": 57 },
+    { "id": "dance", "film": "newyear", "from": "dance", "title": "Dance as Ivan", "about": "You steer him at the New Year party: walk, tap a dance, stay on the beat", "mb": 152, "lightMb": 57 },
+    { "id": "concert", "title": "The New Year's concert", "about": "A golden hall on a river of stars, a waltz and a march. Ivan has one note to play.", "secs": 166, "mb": 113, "lightMb": 76 },
+    { "id": "opening", "title": "Last Man Standing", "about": "How it begins: the whales, the fleets, and the night the pirates came.", "secs": 188, "mb": 55 },
+    { "id": "battle", "title": "Fleet against fleet", "about": "Your first fight against other players.", "secs": 51, "mb": 4 },
+    { "id": "pirates", "title": "Nothing personal", "about": "The pirates come aboard.", "secs": 78, "mb": 34 }
+  ]
+}

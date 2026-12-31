@@ -154,7 +154,8 @@ building*). Beside the APK in the same release:
    own pages. That build is not offered again; the next one is. Once a set has
    started it is trusted. *Times and counts chosen while building.*
 3. **Signed.** The list's signature is checked with the public key in
-   `WebSet.java` before the list is read. An older build is never taken.
+   `WebSet.java` before the list is read. An older build is never taken
+   (but for a branch somebody asked to try: that only has to be newer than the APK).
 
 An APK that is as new as the set, or has another Android part, wins over it.
 
@@ -162,6 +163,8 @@ An APK that is as new as the set, or has another Android part, wins over it.
 long as that has something newer than the phone; else the regular ones. So a
 second push to a branch can be tried on the phone as a set, also when main has
 built since (on 2026-12-22 main's whole app replaced a preview that way).
+
+**A branch in the regular app**: the films' app can take a branch's set without a preview APK, and go back ([films.md](films.md#a-film-from-a-branch)).
 
 **Trying it on a phone**: run the Android APK workflow by hand on the branch with
 `try_update`. Its APK is numbered 20 builds ahead of main's, so it installs
