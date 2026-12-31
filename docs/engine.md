@@ -46,6 +46,9 @@ no empty frame flashes up.
 Fewer pixels help only a slow graphics card. A page that says how long its own code took, `view.judge(gap, work)`, keeps its pixels when that is more than 70 % of the frame, and with `rise` gets them back. The films' page does:
 Phex's phone stood at 0.8, the least, while the processor was the limit.
 
+Nor do they help a graphics card that is busy with triangles. With the cloth on other cores Phex's phone stood at 0.8 again, 23 ms a picture ("sharpness 0.8 is bad or?"). So such a page also looks what the pixels are worth: when
+a fifth fewer made it less than 8 % faster they come back at once and stay for 20 s (then 40, 80, 120), and with `rise` it tries every few seconds whether more of them cost anything. The numbers are choices made while building.
+
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
 slows down with the screen). Phex saw it in Brawl, "basically all doubles", and a touch brought 120 back (2026-12-25). Nothing to
