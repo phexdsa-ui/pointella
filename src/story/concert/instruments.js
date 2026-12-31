@@ -70,7 +70,8 @@ const MAKE = {
   sticks() { return [0, 1].map((i) => [part(rod([-0.4, 0, 0], [2.0, 0, 0], 0.04, 0.03), MAPLE, { prop: i }), part(ball(2.02, 0, 0, 0.07, 8), MAPLE, { prop: i })]).flat(); },
   mallets() { return [0, 1].map((i) => [part(rod([-0.4, 0, 0], [2.0, 0, 0], 0.035, 0.03), MAPLE, { prop: i }), part(ball(2.05, 0, 0, 0.17, 12), [[0.8, 0.76, 0.68], 0, 0.9], { prop: i })]).flat(); },
   // hangs from bone 0 at its upper corner; the beater, along +x from the hand, is bone 1
-  triangle() { const s = 1.15, h = s * 0.87; return [part(tube([[0.06, -0.12, 0], [s / 2 - 0.06, -h - 0.02, 0], [s / 2 - 0.12, -h - 0.12, 0], [-s / 2 + 0.12, -h - 0.12, 0], [-s / 2 + 0.05, -h - 0.02, 0], [-0.13, -0.22, 0]].flatMap((p, i, a) => (i ? [a[i - 1].map((x, k) => x * 0.15 + p[k] * 0.85), p] : [p])), 0.045, 90, 10), SILVER), part(rod([0, 0.3, 0], [0, -0.14, 0], 0.012), IVORY), part(rod([-0.3, 0, 0], [1.5, 0, 0], 0.028), SILVER, { prop: 1 })]; },
+  // it hangs by its closed corner, the open one is below
+  triangle() { const s = 1.15, h = s * 0.87; return [part(tube([[-s / 2 + 0.22, -h - 0.12, 0], [s / 2 - 0.12, -h - 0.12, 0], [s / 2 - 0.06, -h - 0.02, 0], [0.05, -0.16, 0], [-0.05, -0.16, 0], [-s / 2 + 0.03, -h + 0.02, 0]].flatMap((p, i, a) => (i ? [a[i - 1].map((x, k) => x * 0.15 + p[k] * 0.85), p] : [p])), 0.045, 90, 10), SILVER), part(rod([0, 0.3, 0], [0, -0.14, 0], 0.012), IVORY), part(rod([-0.3, 0, 0], [1.5, 0, 0], 0.028), SILVER, { prop: 1 })]; },
   baton() { return [part(rod([-0.1, 0, 0], [2.1, 0, 0], 0.028, 0.012), IVORY), part(ball(-0.12, 0, 0, 0.1, 10).scale(1.4, 1, 1), [[0.35, 0.16, 0.06], 0, 0.4])]; },
 };
 export function build(name) { return mergeGeometries(FID[name] ? fiddle(FID[name]).P : MAKE[name]()); }
