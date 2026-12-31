@@ -1,5 +1,5 @@
 // Our films put together (docs/opening-film.md): the station's halls and people (intro/), the fleets, whales and monsters (battle/), a shot list.
-//   const film = await createStory(stage, { film, step })      film: 'opening', 'pirates', 'battle' or 'newyear' (FILMS in shots.js); only what it needs is loaded
+//   const film = await createStory(stage, { film, step })      film: 'opening', 'pirates', 'battle', 'newyear' or 'concert' (FILMS in shots.js); only what it needs is loaded
 //     .cut        { shots, secs, hits, show(t, faces) } (shots.js)      .draw()   the picture as it stands, with the film look
 //     .people     everybody in it (intro/people.js), if there are any      .view({ set, id }, at, faces, change)   one scene
 // Everything follows from the film's time: played, jumped about in or recorded picture by picture, it is the same film.
@@ -17,6 +17,9 @@ export async function createStory(stage, { film: name = 'opening', dots, light =
   const { shots, needs } = FILMS[name], both = needs.length > 1; let intro = null, armada = null; stage.scene.background = new THREE.Color(0, 0, 0);
   if (needs.includes('party')) { // the New Year film: one set of its own (party/party.js)
     const { createParty } = await import('./party/party.js'), film = createFilm(stage, {}), party = await createParty(stage, { film, dots, light, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
+  }
+  if (needs.includes('concert')) { // the New Year's concert (concert/concert.js): it stands in the party's place, the page asks both the same things
+    const { createConcert } = await import('./concert/concert.js'), film = createFilm(stage, {}), party = await createConcert(stage, { film, light, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
   }
   if (needs.includes('intro')) intro = await createIntro(stage, { cast: both ? [...CAST, ...GUESTS] : CAST, step: (a, text) => step(a * (both ? 0.7 : 1), text) });
   const film = intro?.film ?? createFilm(stage, {});

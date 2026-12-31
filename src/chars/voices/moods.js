@@ -323,6 +323,7 @@ export const LINE_MOODS = {
   'Come on, Ivan! Dance with me!': 'joy',
   "It's a new year, Ivan. Just one step!": 'joy',
   'I do not dance.': 'neutral',
+  'Ninety-six bars of rest. And then... me.': 'neutral',
   'One step. Only one.': 'neutral',
   'I told you. Nothing personal.': 'neutral',
   'Got it. Time to go.': 'joy',

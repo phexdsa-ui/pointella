@@ -78,7 +78,7 @@ export function build(name) { return mergeGeometries(FID[name] ? fiddle(FID[name
 // varnished wood: left half the front with its f-holes and dark edge, right half the flamed back and sides, a white corner for everything else
 export function wood() {
   const c = document.createElement('canvas'), W = 1024, H = 1024, g = c.getContext('2d'); c.width = W; c.height = H; let s = 5; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  for (const [x, a, b] of [[0, '#b5601c', '#d98a34'], [W / 2, '#8a3c12', '#b8621f']]) { const G = g.createLinearGradient(0, H * 0.28, 0, H * 0.72); G.addColorStop(0, a); G.addColorStop(0.5, b); G.addColorStop(1, a); g.fillStyle = G; g.fillRect(x, 0, W / 2, H); }
+  for (const [x, a, b] of [[0, '#7c340c', '#a9581c'], [W / 2, '#4f1b06', '#7a330d']]) { const G = g.createLinearGradient(0, H * 0.28, 0, H * 0.72); G.addColorStop(0, a); G.addColorStop(0.5, b); G.addColorStop(1, a); g.fillStyle = G; g.fillRect(x, 0, W / 2, H); }
   for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(70,25,5,${0.04 + r() * 0.12})`; g.lineWidth = 0.6 + r() * 1.4; const y = r() * H; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.15, y + r() * 5, W * 0.35, y - r() * 5, W / 2, y + r() * 4); g.stroke(); }
   for (let i = 0; i < 90; i++) { const x = W / 2 + r() * W / 2; g.strokeStyle = r() < 0.5 ? `rgba(255,190,100,${0.05 + r() * 0.12})` : `rgba(50,14,2,${0.05 + r() * 0.12})`; g.lineWidth = 3 + r() * 7; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 18, H * 0.3, x - 18, H * 0.6, x + 8, H); g.stroke(); }
   const X = (u) => (0.01 + u * 0.47) * W, Y = (z) => (1 - (0.5 + z * 0.72)) * H; // canvas is upside down against uv

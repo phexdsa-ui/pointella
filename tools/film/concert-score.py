@@ -148,6 +148,7 @@ for k, ws in SECT.items():
         if out and a - out[-1][0] < .06: out[-1][1] = max(out[-1][1], z)
         else: out.append([a, z])
     N[k] = [x for a, z in out for x in (a, round(z - a, 3))]
+N['snare'] = [x for t, *_ in sorted(e for e in ON['drums'] if e[2] == 38) for x in (round(t, 3), .1)]
 rd = lambda L: [round(float(x), 3) for x in L]
 data = {'marks': {k: round(float(v), 3) for k, v in dict(tune=TUNE, hush=HUSH, intro=INTRO, waltz=W0, stop=STOP, ding=DING, bell=BELL, go=GO, last=WEND, march=MARCH, soft=M(16), loud=M(48), mend=MEND).items()}, 'intro': rd(I.t), 'waltz1': rd(A1), 'waltz2': rd(F1 + R1[1:]), 'march': [round(float(MARCH), 3), round(Q, 5), 82], 'notes': N}
 os.makedirs(ROOT + 'src/story/concert', exist_ok=True)
@@ -183,12 +184,12 @@ for i in range(0, len(names), 4): [p.wait() for p in [stem(k) for k in names[i:i
 for k in names:
     x = load(f'{WORK}/{k}.wav', 2).mean(1); _, pan, far, g = WHO[k]; print(f'{k:9s} peak {np.abs(x).max():.2f} rms {np.sqrt((x ** 2).mean()):.4f}')
     if k in ('violin1', 'violin2', 'tremolo', 'viola'): x = band(x, 160, 11500, 1)
-    add(x, 0, g, pan * .8, far, far * .012)
+    add(x, 0, g * 2.3, pan * .8, far, far * .012)
 # ---- made here: Ivan's one note, the bell, hands, a hall full of people
 def ding(s=5.5, f0=1): t = T(s); return sum(a * np.sin(2 * np.pi * f * f0 * t + i) * np.exp(-t * d) for i, (f, a, d) in enumerate(((2960, .5, .75), (4710, .55, .9), (6420, .4, 1.3), (8130, .25, 1.8), (9870, .2, 2.4), (1480, .12, 1.2)))) * np.minimum(1, t / .0008) * (1 + .04 * np.sin(2 * np.pi * 5.1 * t))
 add(ding(), DING, .34, .15, .75)
 def bell(s=9.): t = T(s); f = 152; return sum(a * np.sin(2 * np.pi * f * r * t * (1 + (i % 2) * .0012)) * np.exp(-t * d) for i, (r, a, d) in enumerate(((.5, .8, .28), (1, .7, .4), (1.19, .6, .5), (1.5, .35, .7), (2, .5, .8), (2.52, .25, 1.2), (3.01, .2, 1.6), (4.1, .16, 2.4)))) * np.minimum(1, t / .003) + band(rng.standard_normal(len(t)), 800, 3000) * np.exp(-t * 30) * .3
-for k in range(3): add(bell(), BELL + k * 3.4, (.42, .2, .16)[k], -.2, 1.)
+for k in range(3): add(bell(), BELL + k * 3.4, (.2, .11, .08)[k], -.2, 1.)
 def hands(n, spread, s=.5):   # n pairs of hands about together
     out = np.zeros((int(s * SR), 2)); 
     for _ in range(n): i = int(np.clip(rng.normal(.12, spread), 0, s - .06) * SR); c = band(rng.standard_normal(1600), rng.uniform(500, 900), rng.uniform(1800, 4200), 1) * np.exp(-np.arange(1600) / rng.uniform(140, 420)); p = rng.random(); a = rng.uniform(.4, 1); out[i:i + 1600, 0] += c * a * (1 - p) ** .5; out[i:i + 1600, 1] += c * a * p ** .5
@@ -205,8 +206,8 @@ def cheer(s, people=60):
         f0 = rng.choice([rng.uniform(130, 230), rng.uniform(240, 430)]); a = rng.uniform(0, s * .4); l = rng.uniform(.6, 1.8); e = np.clip((t - a) / .1, 0, 1) * np.clip((a + l - t) / .4, 0, 1); gl = f0 * (1 + .16 * np.sin(np.pi * np.clip((t - a) / l, 0, 1))); x = (2 * ((np.cumsum(gl) / SR) % 1) - 1) * e
         y = sum(sosfilt(butter(1, [f - w, f + w], 'band', fs=SR, output='sos'), x) * q for f, w, q in ((730, 90, 1), (1150, 110, .7), (2500, 160, .35))); p = rng.random(); out[:, 0] += y * p; out[:, 1] += y * (1 - p)
     return out / (np.abs(out).max() + 1e-9)
-add(applause(4.6), WEND + 1., .30, 0, .5); add(cheer(3.2), WEND + 1.1, .12, 0, .7)
-add(applause(END - MEND - 9, .3, 4), MEND + .9, .42, 0, .5); add(cheer(5.), MEND + 1., .24, 0, .7); add(cheer(4.), MEND + 3.6, .16, 0, .7)
+add(applause(4.6), WEND + 1., .24, 0, .5); add(cheer(3.2), WEND + 1.1, .12, 0, .7)
+add(applause(END - MEND - 9, .3, 4), MEND + .9, .3, 0, .5); add(cheer(5.), MEND + 1., .24, 0, .7); add(cheer(4.), MEND + 3.6, .16, 0, .7)
 murmur = band(sum(np.roll(cheer(12., 50), i * 40000, 0) for i in range(2)), 150, 900); add(murmur * np.interp(T(12.), [0, 1.5, 7, 9.6, 12], [0, .9, .8, .1, 0])[:, None], 0, .05, 0, .8)
 def cough(): t = T(.5); return band(rng.standard_normal(len(t)), 250, 1500) * (np.exp(-((t - .06) / .035) ** 2) + .8 * np.exp(-((t - .27) / .05) ** 2))
 add(cough(), HUSH + 1.1, .16, .6, .9)
@@ -217,7 +218,7 @@ def crackle(s=1.3, n=60):
     return band(x, 1800)
 for b in (FILM or {}).get('booms') or []: q = b['t'] > MEND - 1; add(boom(.7, 2.), b['t'] + .05, (.2 if q else .11) * b['power'], np.clip(b['x'] / 300, -.8, .8), .9); add(crackle(), b['t'] + .6, .05, np.clip(b['x'] / 300, -.8, .8), .9)
 # space, before the hall is there
-q = T(9.); r = band(rng.standard_normal((len(q), 2)), 30, 160); r /= np.abs(r).max(); add(r * np.interp(q, [0, 1.5, 5, 9], [0, 1, .6, 0])[:, None], 0, .16, 0, .5)
+q = T(9.); r = band(rng.standard_normal((len(q), 2)), 30, 160); r /= np.abs(r).max(); add(r * np.interp(q, [0, 1.5, 5, 9], [0, 1, .6, 0])[:, None], 0, .07, 0, .5)
 whale = lambda f, s: np.sin(2 * np.pi * np.cumsum(f * (1 + .5 * np.sin(np.pi * T(s) / s) ** 2 + .01 * np.sin(2 * np.pi * 4 * T(s)))) / SR) * np.sin(np.pi * T(s) / s) ** .8
 for a, f, s_, g_ in ((.9, 175, 2.6, .15), (3.1, 300, 1.7, .06), (END - 13.5, 170, 2.8, .14), (END - 11, 290, 1.7, .07)): add(whale(f, s_), a, g_, rng.uniform(-.5, .5), 1.)
 said = []
