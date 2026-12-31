@@ -136,7 +136,7 @@ export async function createParty(stage, { film, dots: HEAD_DOTS = [], light = f
   const swing = (f, dt, at, fresh) => { const o = P.who[f.id], w = o.c.worn; if (!w) return; if (fresh) w.rest(); w.swing.fit({ size: o.size, floor: f.y ?? 0 }); const air = f.gone !== undefined ? [0, 0, 10] : [Math.sin(at * 1.3) * 3, 0, Math.cos(at * 0.9) * 3]; o.c.update({ dt }); if (!fresh && dt > 0) w.step(0, { wind: air }); };
 
   const A = {
-    people, CAST: STARS, chapters: C, fest, crowd, works, lights, get clock() { return clock; }, set clock(t) { clock = t; }, FACTS: {}, quick: false /* true: cloth is not let swing after a jump, for a picture nobody sees */, again() { around.again([root]); }, MOVES, BOOMS,
+    people, CAST: STARS, chapters: C, fest, crowd, works, lights, get clock() { return clock; }, set clock(t) { clock = t; }, FACTS: {}, quick: false /* true: no run-up for the cloth after a jump. Played live it is always so: the run-up is a second of work, the sound runs on meanwhile, and the film would jump again */, again() { around.again([root]); }, MOVES, BOOMS,
     get player() { return player; }, takeOver(on = true) { live = on ? createPlayer({ at: player ? [player.x, player.z] : [0, 12], yaw: player?.yaw ?? PI }) : null; return live; }, // from now on it is the viewer's: .step(dt, clock, hand) (player.js)
     hide() { root.visible = false; here = null; },
     view(c, at, faces = {}, change = null) {

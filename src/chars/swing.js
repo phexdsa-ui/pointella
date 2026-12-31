@@ -126,7 +126,13 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
   function clear(at, p, out) {
     let hit = false; vd.set(0, 0, 0);
     for (const c of solid) {
-      if ((c.for && c.for !== p.name) || !c.r) continue; va.copy(c.B).sub(c.A); const l2 = va.lengthSq();
+      if ((c.for && c.for !== p.name) || !c.r) continue;
+      const A = c.A, bx = c.B.x - A.x, by = c.B.y - A.y, bz = c.B.z - A.z, l2 = bx * bx + by * by + bz * bz;
+      if (!c.way) { // most are far off: told by plain numbers first, this is asked thousands of times a picture
+        const px = at.x + vd.x - A.x, py = at.y + vd.y - A.y, pz = at.z + vd.z - A.z, k = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / l2)), dx = px - bx * k, dy = py - by * k, dz = pz - bz * k, r = (c.r + (c.r2 - c.r) * k + p.thick) * (1 - (p.slip ?? 0));
+        if (dx * dx + dy * dy + dz * dz > r * r * 1.0001) continue;
+      }
+      va.set(bx, by, bz);
       if (c.way) { // an arm and a cape: the cloth belongs behind the whole arm, also where the arm has already gone through
         ve.copy(c.w).addScaledVector(va, -c.w.dot(va) / l2); const e = ve.length(); if (e < 0.3) continue; ve.divideScalar(e);
         vb.copy(at).add(vd).sub(c.A); const s0 = vb.dot(ve), k = Math.max(0, Math.min(1, vb.dot(va) / l2)), r = (c.r + (c.r2 - c.r) * k + p.thick) * (1 - (p.slip ?? 0));
@@ -231,7 +237,8 @@ export function createSwing(mesh, parts, { body = [], floor = null } = {}) {
 
   let big = 1;
   function fit({ size = big, floor: ground = floor }) { // all that is a length in the world goes along (a stopper has its own r)
-    const k = size / big; hung = null; grown *= k; big = size; floor = ground; fresh = true; if (k === 1) return;
+    const k = size / big, near = k === 1 && (ground === floor || (ground !== null && floor !== null && Math.abs(ground - floor) < 1)); floor = ground; if (near) return; // said again in every picture, or walking down a ramp: it goes on swinging (hung anew each time, a cape took 90 steps a picture)
+    hung = null; grown *= k; big = size; fresh = true; if (k === 1) return;
     for (const l of links) l.long *= k; for (const x of P) { x.top *= k; x.still = null; } for (const p of parts) p.thick *= k; for (const o of overs) o.gap *= k;
     for (const c of solid) if (!c.pa) { c.r *= k; c.r2 *= k; }
   }
