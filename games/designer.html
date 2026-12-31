@@ -13,6 +13,9 @@
 #spot { position: absolute; left: 0; top: 0; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; background: var(--mood-coral); box-shadow: 0 0 14px var(--mood-coral); }
 #found p { margin: auto; font-size: 13px; color: var(--ink-muted); } #found:has(p) { min-height: 40px; } #found .deep em { color: var(--mood-coral); }
 #files a { text-decoration: none; }
+#speeds { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 12px; background: rgba(3, 5, 14, .6); } #speeds[hidden] { display: none; }
+#speeds .pt-panel { box-sizing: border-box; width: min(360px, 100%); max-height: 100%; overflow: auto; padding: 16px 20px; text-align: center; } #speeds h2 { margin: 0; font: 400 18px/1.2 var(--font-display); } #speeds p { margin: 4px 0 10px; font-size: 13px; color: var(--ink-muted); }
+#speeds dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 14px; text-align: left; font-size: 15px; } #speeds dd { margin: 0; text-align: right; } #speeds small { display: block; font-size: 12px; color: var(--ink-muted); } #speeds .bad { color: var(--mood-coral); }
 .studio :is(#head, #bar, #ring, #sheet, #tip, .cards) { display: none !important; } .studio #stage::after { content: none; } /* the studio's own bars do this */ .studio[data-way=paint] #view { cursor: crosshair; }
 </style>
 </head>
@@ -66,6 +69,7 @@ import { dressKeys, lit } from '../ui/viewer.js';
 import { CANT_COPY, copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { createBuffers } from './designer/buffers.js';
+import { createSpeed } from './designer/speed.js';
 import { plug } from './studio/character.js';
 import { cardLine, createLift, createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dotIcon, drawIcon } from '../ui/icons.js';
@@ -165,7 +169,7 @@ function tip(text = null, bad = false) {
 const outfits = () => recall(WEAR, {});
 let asked = 0, linked = q.has('gear') ? { gear: q.get('gear').split(',') } : null;
 async function show(who) {
-  const mine = ++asked, look2 = state.look2 = state.tab === 'buffers' && buffers.can(who) ? 'coat' : null; buffers.close(); state.stop = true; // the cloth hangs on a look of its own, which wears no gear c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
+  const mine = ++asked, look2 = state.look2 = state.tab === 'buffers' && buffers.can(who) ? 'coat' : null; buffers.close(); state.stop = true; /* the cloth hangs on a look of its own, which wears no gear */ c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
   if (STUDIO) store(LAST, who); Object.assign(state, { who, ready: false, error: null, found: null, playing: state.playing && buffers.on }); $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
   for (const b of $('cast').children) lit(b, b.dataset.who === who); state.slot = slotsOf(who).includes(state.slot) ? state.slot : slotsOf(who)[0]; fillGear(); fillFound(); showKeys();
   $('toFace').href = `face.html?who=${who}`; $('toLips').href = `lips.html?who=${who}`; $('toMoves').href = `rigged.html?who=${who}`;
@@ -289,6 +293,16 @@ TRY.green = () => { if (!state.ready) return; stopCheck(); state.green = !state.
 function showTries() { lit($('green'), !!state.green); lit($('run'), !!state.checking); $('run').querySelector('span').textContent = state.checking ? 'Stop' : 'Check all'; lit($('play'), state.playing); lit($('raw'), state.raw); studio?.tell(); }
 function stopCheck() { state.stop = true; }
 TRY.buffers = () => { if (state.ready) setTab('buffers'); }; // what pushes a cape or a coat aside, to see and to change (designer/buffers.js)
+// how long this device takes for them, part by part (designer/speed.js). Who has cloth is measured in it
+const speed = state.speed = createSpeed({ page: $('page'), engine }); speed.onClose = () => { state.measured = null; if (buffers.on) setTab('check'); };
+TRY.speed = async () => {
+  if (!state.ready || state.measuring) return; stopCheck(); state.playing = false; showTries(); const who = state.who; state.measuring = true;
+  try {
+    if (!STUDIO && buffers.can(who) && !buffers.on) { setTab('buffers'); const end = performance.now() + 60000; while (!(state.ready && c?.worn) && !state.error && performance.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    if (state.who !== who || !state.ready) return; tip('Measuring…'); await new Promise((r) => setTimeout(r, 60));
+    state.measured = await speed.run({ title: RIGGED[who].title, c, step: (i) => { if (c.worn) { state.playing = true; buffers.step(1 / 30); } else { check.pose(state.move, i / 30 % secsOf(state.move)); c.update(); } } });
+  } finally { state.measuring = false; tip(null); }
+};
 TRY.run = async () => {
   if (state.checking) return stopCheck(); if (!state.ready) return;
   const mine = check; state.stop = false; state.checking = 1; state.playing = false; state.found = null; fillFound(); showTries();
@@ -296,7 +310,7 @@ TRY.run = async () => {
   state.checking = 0; state.checkMs = performance.now() - t0; showTries(); if (mine !== check) return;
   state.settle = true; state.found = found; fillFound(); if (found?.length) look(found[0]); tip(found ? worst() : null);
 };
-for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film'], ['green', 'Green test', 'greentest'], ['buffers', 'Buffers', 'guard']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
+for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film'], ['green', 'Green test', 'greentest'], ['buffers', 'Buffers', 'guard'], ['speed', 'Speed', 'time']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
 
 // ---- the dock
 const nextPose = () => { const all = Object.keys(POSES); state.pose = all[(all.indexOf(state.pose) + 1) % all.length]; focus = null; showBar(); };
