@@ -6,7 +6,7 @@
 //   node android/tools/check-web.mjs <web dir> [page.html ...]
 //
 // Pages default to the dice apps'. Follows <script src>, module
-// imports (static, and import('...') with a plain string), relative only.
+// imports (static, import('...') with a plain string, and a worker's new URL('...', import.meta.url)), relative only.
 // Exit code 1 and a list when something is missing.
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, relative, join } from 'node:path';
@@ -14,14 +14,14 @@ import { resolve, dirname, relative, join } from 'node:path';
 export const APP_PAGES = ['games/dice.html'];
 
 const COMMENT = /\/\*[\s\S]*?\*\/|(^|[^:'"\\])\/\/.*$/gm;
-const IMPORT = /(?:^|[\s;}])(?:import|export)\s*(?:[^'";=()]*?\sfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
+const IMPORT = /(?:^|[\s;}])(?:import|export)\s*(?:[^'";=()]*?\sfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\bnew URL\(\s*['"]([^'"]+\.m?js)['"]\s*,\s*import\.meta\.url\s*\)/g; // the last: a worker
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
 const local = (spec) => !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(spec) && !spec.startsWith('/');
 
 function importsOf(code) {
   const out = [];
-  for (const m of code.replace(COMMENT, '$1').matchAll(IMPORT)) out.push(m[1] ?? m[2]);
+  for (const m of code.replace(COMMENT, '$1').matchAll(IMPORT)) out.push(m[1] ?? m[2] ?? m[3]);
   return out.filter((spec) => local(spec) && /^\.\.?\//.test(spec));   // a bare name ('three') comes from the page's importmap, not the app's files
 }
 

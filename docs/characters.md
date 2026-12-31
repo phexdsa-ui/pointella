@@ -373,7 +373,7 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
 - **Its own pieces.** A coat, hair or strap that is one mesh with the body can't move. Body, coat and hair are three models.
 - **`tools/model-kit/dress.mjs`** puts them on: `node tools/model-kit/dress.mjs dress.json` (the settings are beside the models, about a minute). It takes the
   lining away, closes holes, pushes the coat out of the body, and makes rows of swinging points from the waist down.
-- **`src/chars/swing.js`** moves those points (threads with a fixed length, held together like cloth, kept out of legs and trunk; about 1 ms a frame for
+- **`src/chars/swing.js`** (the code is in `swing-core.js`; on another processor core: [engine.md](engine.md#what-runs-where)) moves those points (threads with a fixed length, held together like cloth, kept out of legs and trunk; about 1 ms a frame for
   the coat on a computer without a graphics card, not measured on a phone). Every point is a bone, so the graphics chip bends the cloth.
 - **`src/chars/backstop.js`** is a stop behind the cloth (Phex: "top engines must have some serious cloth movement routine which avoids such colissions
   in the first place"). At rest each fitted point of the coat takes the spot of skin beneath it; in every pose the graphics chip compares the two and pushes
