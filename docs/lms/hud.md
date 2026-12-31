@@ -163,7 +163,7 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 
 | Tab | What is in it |
 | --- | --- |
-| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), the [Depot](depot.md): everything you own, with how many treasures wait (Chill) |
+| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), the [Depot](depot.md): everything you own, with how many treasures wait (Chill), the [Crew](crew.md): who wants to talk to you, their stories |
 | Ship | the level and how near the next one is; Go inside (Chill) |
 | Outfit | your commander and the ship looks, both in the Hangar |
 | Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |
