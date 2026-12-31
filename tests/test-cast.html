@@ -50,6 +50,23 @@ async function onPage(id) {
     let a = snap(), b = a, m = 0; const off = () => { b = snap(); let far = 0; for (let i = 0; i < a.length; i += 3) far = Math.max(far, Math.hypot(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2])); m = Math.max(m, far); return m > 0.5; };
     await until(off, 30000); // (8 s: 0.19 of 0.5 on GitHub, a big model with a frame now and then)
     check('tap Swing: the highlights move with the skeleton', m > 0.5, m.toFixed(2));
+    if (R.worn) { // pieces she always wears (Future's curls and jewels): there without a second look, and they go where the head goes
+      const W = s().worn, c = s().cur, hair = W?.swing.at.filter((x) => x.p.name === 'hair') ?? [], head = c.mesh.skeleton.bones.find((b) => b.name === 'Head'), V = head.position.constructor, M = head.matrixWorld.constructor;
+      check(`she wears her ${R.worn.length} pieces from the start, and there is no key to take them off`, W?.meshes.length === R.worn.length && one('#coat').hidden, W?.meshes.map((x) => x.name).join());
+      check('no gear on her: it is measured on a body with nothing on it', !c.outfit);
+      const jewel = W.meshes.find((x) => x.name !== 'hair'), I = jewel?.geometry.attributes.skinIndex, K = jewel?.geometry.attributes.skinWeight, on = jewel?.skeleton.bones;
+      let loose = 0; if (jewel) for (let i = 0; i < I.count; i++) for (let k = 0; k < 4; k++) if (K.getComponent(i, k) > 0.01) { let b = on[I.getComponent(i, k)]; while (b && b !== head) b = b.parent; if (!b) loose++; }
+      check('horn and jewels hang on her head, every point of them', !!jewel && !loose, loose);
+      // the curls in steps of a sixtieth, however slow this machine is: they swing, and leave her face free
+      const { showPose } = await w().eval("import('../src/chars/moves/play.js')"), inv = new M(), q = new V(), keep = [c.flow.apply, c.update]; c.flow.apply = () => {}; c.update = () => {};
+      const own = c.mesh.matrixWorld && hair[0].L.at0.clone().invert(), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => new V(...v).transformDirection(own)), big = new V().setFromMatrixScale(hair[0].L.at0).x; // the head's own right, up and ahead
+      const over = {}; let swing = 0;
+      for (const move of ['walk', 'kick', 'block']) { over[move] = 0; c.flow.stop();
+        for (let f = 0; f < 150; f++) { const at = (x) => showPose(move, x).pose; keep[0].call(c.flow, at, f / 60, f ? 1 / 60 : 0, move, { fist: 0.3 }); c.model.updateMatrixWorld(true); if (!f) W.rest(); W.step(1 / 60, { wind: [0, 0, 0] }); inv.copy(head.matrixWorld).invert();
+          for (const x of hair) if (x.w) { q.copy(x.now).applyMatrix4(inv); swing = Math.max(swing, q.distanceTo(x.home) * big); const [r, u, z] = ax.map((v) => q.dot(v) * big); if (z > 0.3 && Math.abs(r) < 0.38 && u > -0.1 && u < 1) { over[move]++; break; } } } }
+      [c.flow.apply, c.update] = keep; c.flow.stop();
+      check('her curls swing', swing > 0.5, swing.toFixed(2)); check('and leave her face free, walking, kicking and blocking (nearly always)', Object.values(over).every((n) => n < 15), JSON.stringify(over));
+    }
   }
   {
     size(640); section(`${R.title}, in dots`);

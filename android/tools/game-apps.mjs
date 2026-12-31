@@ -29,7 +29,7 @@ import { hasVoice, lineKey } from '../../src/chars/voice.js';
 
 const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
-const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
+const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines, ...(R.worn ?? [])].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
 const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }; // the look someone fights in when they wear no gear
 const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
 const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html

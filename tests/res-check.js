@@ -30,6 +30,8 @@ export async function checkCharacter(t, id) {
   const names = new Set(mesh.skeleton.bones.map((b) => b.name));
   check(`its skeleton has the bones the moves use (${mesh.skeleton.bones.length} bones)`, BONES.every((n) => names.has(n)), BONES.filter((n) => !names.has(n)).join(' '));
   t.note(`${res.shape}: ${Math.round(tris)} triangles`);
+  { let bare = 0; rigged.traverse((o) => { if (o.isMesh && !o.geometry.attributes.normal) bare++; }); check(`${res.rigged} has normals (without them the talking frame's Model view is black)`, !bare); }
+  if (f.worn) for (const url of f.worn) { let s = null; try { s = await loadGlb(url); } catch (e) { /* checked here */ } const D = s?.userData ?? {}; check(`${base(url)} loads, with the bones it hangs on`, !!D.swing && D.bones?.length > 0 && D.bones.every((n) => names.has(n) || n.startsWith(`${D.swing.name}_`)), D.bones?.join(' ')); }
 
   section(`${res.name}: placed`);
   const G = place(shape), R = place(rigged), box = new THREE.Box3().setFromObject(G), size = box.getSize(new THREE.Vector3());

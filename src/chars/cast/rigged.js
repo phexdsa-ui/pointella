@@ -20,7 +20,9 @@
 //   guest   not one of the fighters in Brawl and on the fight page (Brawl's roster is ten and Random)
 //   twist   soft sleeves or gloves: the turn of the hand runs up the forearm (src/chars/twist.js). Not for hard arm guards,
 //           which would wind like cloth
-//   bars    (a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
+//   worn    pieces it always wears over its textured model, files in its folder (Future's curls and jewels); its dots have them in the shape.
+//           It wears no gear then: gear is measured on a body with nothing on it
+//   bars    (with worn, or a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
 //   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); so do the fights (`firstLook`, "smooth"); the game and the scenes keep the other
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
 //           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
@@ -35,6 +37,7 @@ import delindaCoat from './models/delinda/coat/face.js';
 import mechanicCoat from './models/mechanic/coat/face.js';
 import polarBear from './models/polar-bear/face.js';
 import delinda from './models/delinda/face.js';
+import future from './models/future/face.js';
 import doge from './models/doge/face.js';
 import grimm from './models/grimm/face.js';
 import echo from './models/echo/face.js';
@@ -46,6 +49,8 @@ import warriorCoat from './models/warrior/coat/face.js';
 // what Ivan's clothes and hair can't go through (worn.js BODY is Vesper's): measured on his skeleton, armour and all
 const gownBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.64, r2: 0.46, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.46, r2: 0.36, for: 'coat' }, { from: `${S}_Clavicle`, to: `${S}_Upperarm`, r: 0.42, r2: 0.42, for: 'hair' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.36, r2: 0.3, for: 'hair' }]),
   { from: 'Hip', to: 'Spine02', r: 0.62, r2: 0.6, for: 'coat' }, { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.78, for: 'hair' }, { from: 'Spine02', to: 'Head', r: 0.78, r2: 0.42, for: 'hair' }];
+// Future's curls keep off her shoulder plates, her arms and her back
+const futureBars = gownBars.filter((x) => x.for === 'hair');
 const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.52, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.56, r2: 0.44, for: 'coat' }]),
   { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.58, r2: 0.48, for: 'cape', way: [0, 0, -1] }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.5, r2: 0.36, for: 'cape', way: [0, 0, -1] }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
   { from: 'Spine02', to: 'NeckTwist01', r: 0.6, r2: 0.36, for: 'hair' }, { from: 'NeckTwist01', to: 'Head', r: 0.34, r2: 0.4, for: 'hair' }];
@@ -65,6 +70,8 @@ export const RIGGED = {
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'],
     looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
+  // the Aerie's queen, an AI. Her curls and jewels are pieces she always wears (`worn`); `guest` for now: no colour map, so no gear, and Brawl's roster is full
+  future: { title: 'Future', made: 'Tripo', guest: true, texture: 'future-tex.glb', tune: future, shape: 'future-high.glb', rigged: 'future.glb', lines: 'future-low.glb', worn: ['hair.glb', 'jewels.glb'], bars: futureBars, soft: 0.12, angle: 1.0, minLen: 2, tint: ['120,200,240', '220,180,90'] },
   // the space raiders (docs/characters.md, "The space raiders")
   echo: { title: 'Echo', made: 'Rodin', guest: true, undead: true, texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },
   viktor: { title: 'Viktor', made: 'Rodin', guest: true, undead: true, texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
@@ -89,5 +96,5 @@ export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?
 export const filesOf = (id, base = '../', look = null) => {
   if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), at = `${base}src/chars/cast/models/${id}/${look}`; return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, worn: L.worn.map((x) => `${at}/${x}`), arms: L.arms, bars: L.bars, face: `${at}/views/face.json` }; }
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
-  return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
+  return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, ...(R.worn && { worn: R.worn.map((x) => `${m}/${x}`), arms: R.arms, bars: R.bars }), views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };
