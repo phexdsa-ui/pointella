@@ -25,6 +25,8 @@ code, and Google's number for the account if one is connected. Others see "Ann #
   (`next` in `hello`), so nobody is lost. The old key opens nothing afterwards, also when an older copy of the galaxy
   comes back from a phone. A private window that keeps nothing stays with its key.
 
+The server also keeps who of the crew told them how much of their story ([crew.md](crew.md)). It adds up what two phones of one player know.
+
 ## The recovery code
 
 On the You page, folded under "Recovery code": Your number and code in your own window (Friends), or the key on your faction's picture on the start screen.
