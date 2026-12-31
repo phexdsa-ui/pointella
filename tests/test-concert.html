@@ -17,6 +17,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks, frameErrors, safeCapture, until, wait } from './test-touch.js';
+import { notNeeded } from '../src/story/film-needs.js';
 import { FILMS } from '../src/story/shots.js';
 import { END as LOGO_END } from '../games/lms/logo.js';
 import { CONCERT, CONCERT_BEAT } from '../src/story/concert/shots.js';
@@ -40,7 +41,7 @@ try {
   check('three beats in the waltz, two in the march', bar(W1[7]).beats === 3 && bar(march(9)).beats === 2);
 
   section('the film');
-  frame.src = '../games/film.html?px=0.3&film=concert&mute=1&still=1&light=1'; await until(() => S(), 20000); check('it loads', await until(() => S().ready || S().error, 280000) && !S().error, S().error); safeCapture(W());
+  frame.src = '../games/film.html?px=0.3&film=concert&mute=1&still=1&light=1'; await until(() => S(), 20000); W().performance.setResourceTimingBufferSize(2000); check('it loads', await until(() => S().ready || S().error, 280000) && !S().error, S().error); safeCapture(W());
   const film = S(), P = film.intro.people, cam = film.stage.cam, v = cam.position.clone(), on = (who, bone = 'Head') => { v.set(...P.spot(who, bone)).project(cam); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 && P.who[who].home.visible; };
   const go = async (id, k = 0.5, n = 0) => { const s = film.cut.shots.filter((x) => x.id === id)[n]; film.paint(s.from + s.secs * k, 0.05); await wait(0); return s; };
   check('no dance keys here: nobody takes over', !film.cut.shots.some((s) => s.play) && W().document.getElementById('hud').hidden);
@@ -49,8 +50,12 @@ try {
   { const s = await go('waits', 0.5), [[a, id, text]] = s.lines; check('Ivan says why he is here, with a voice, before the cut', id === 'warrior' && film.voices[text] && a + film.voices[text].dur < s.secs, `${film.voices[text]?.dur}`); }
   { const s = film.cut.shots.find((x) => x.id === 'ding'), hands = (x) => { film.paint(x, 0.05); const l = P.spot('warrior', 'L_Hand'), r = P.spot('warrior', 'R_Hand'); return Math.hypot(...l.map((q, i) => q - r[i])); }, far = hands(M.ding - 0.28), hit = hands(M.ding); check('Ivan\'s hand comes to the triangle when the music has the note', hit < far - 0.3 && M.ding > s.from, `${far.toFixed(2)} to ${hit.toFixed(2)}`); check('with his head up, the hand over his shoulder', P.spot('warrior', 'L_Hand')[1] > P.spot('warrior', 'L_Upperarm')[1] || P.spot('warrior', 'R_Hand')[1] > P.spot('warrior', 'R_Upperarm')[1]); }
   { const faces = []; for (const id of ['silence', 'eyes']) { const s = film.cut.shots.find((x) => x.id === id); faces.push(film.intro.party.chapters[id].at(s.secs * 0.97, s.from + s.secs * 0.97).folk.find((f) => f.id === 'warrior').face.eyeClose ?? 0); } check('Ivan opens his eyes before it', faces[0] > 0.9 && faces[1] < 0.1, faces.join()); }
+  { await go('wish', 0.6); check('Future stands at the front, her arms open, and wishes a happy new year', on('future') && P.spot('future', 'L_Hand')[0] - P.spot('future', 'R_Hand')[0] > 5 && P.spot('future', 'Hip')[2] > P.spot('delinda', 'Hip')[2]); await go('queen'); check('before, she sat at her harp', on('future') && P.spot('future', 'Hip')[2] < -20); }
   { let n = 0; await go('hall'); film.stage.scene?.traverseVisible?.((o) => { if (o.isMesh && o.geometry.instanceCount < 1e6) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * o.geometry.instanceCount; }); check('orchestra and guests cost less than 1.5 million triangles', n < 1.5e6, Math.round(n)); }
-  for (let i = 0; i < film.cut.shots.length; i++) { const s = film.cut.shots[i]; film.paint(s.from + s.secs * 0.4, 0.05); await wait(0); } check('every shot can be drawn, one after the other', true);
+  { let most = 0, which = ''; for (const s of film.cut.shots) { film.stage.three.info.reset(); film.paint(s.from + s.secs * 0.4, 0.05); const n = film.stage.three.info.render.triangles; if (n > most) { most = n; which = s.id; } await wait(0); } check('every shot can be drawn, none asks a phone for more than two and a half million triangles', most > 1e5 && most < 2.5e6, `${Math.round(most)}, ${which}`); }
+  { const now = film.stage.cost, all = (now.textures + now.models) / 1e6; check('its graphics memory stays under 550 MB, as a phone gives no more', all > 100 && all < 550, `${Math.round(all)} MB`); }
+  { const got = W().performance.getEntriesByType('resource').map((r) => [new URL(r.name), r.decodedBodySize]).filter(([u]) => u.origin === location.origin), mb = got.reduce((n, [, b]) => n + b, 0) / 1e6 + (await (await fetch('../media/films/concert.mp3')).blob()).size / 1e6, root = new URL('..', location.href).pathname, more = notNeeded(got.map(([u]) => u.pathname.slice(root.length)));
+    check('the Films app packs all it asks for', !more.length, more.join()); check('about as big as it says', mb < FILMS.concert.lightMb + 4 && mb > FILMS.concert.lightMb * 0.6, `${mb.toFixed(1)} MB, says ${FILMS.concert.lightMb}`); }
   check('no errors', !frameErrors(frame).length, frameErrors(frame).join(' | '));
 } catch (e) { check('no exception', false, e.stack ?? e); }
 frame.src = 'about:blank'; t.done();

@@ -229,7 +229,7 @@ for a, f, s_, g_ in ((.9, 175, 2.6, .15), (3.1, 300, 1.7, .06), (END - 13.5, 170
 said = []
 if FILM:
     for sh in FILM['shots']:
-        for l in sh.get('lines') or []: d, url, *_ = FILM['voices'][l[2]]; said.append((sh['from'] + l[0], d)); v = load(ROOT + url); add(band(v / np.abs(v).max(), 90), sh['from'] + l[0], .62, 0, .12)
+        for l in sh.get('lines') or []: d, url, *_ = FILM['voices'][l[2]]; said.append((sh['from'] + l[0], d)); v = load(ROOT + url); add(band(v / np.abs(v).max(), 90), sh['from'] + l[0], 1.05, 0, .12)
     if FILM['shots'][-1].get('logo') and '--logo' in sys.argv: v = load(sys.argv[sys.argv.index('--logo') + 1], 2)[int(3.95 * SR):]; v *= np.minimum(1, np.arange(len(v)) / (.12 * SR))[:, None]; add(v, FILM['shots'][-1]['from'] + 3.35, .5, 0, 0)
 # ---- the hall: first echoes from its walls, then two seconds of gold and wood
 ir = np.zeros((int(2.6 * SR), 2)); t = T(2.6)
@@ -238,7 +238,7 @@ for c in range(2):
     for d, a in ((.019, .5), (.027, .42), (.035, .36), (.046, .3), (.061, .25)): ir[int((d + c * .0031 + rng.random() * .002) * SR), c] += a * 6
 ir /= np.sqrt((ir ** 2).sum(0)); tail = np.stack([fftconvolve(wet[:, k], ir[:, k])[:NS] for k in range(2)], 1)
 duck = np.ones(NS); tt = np.arange(NS) / SR
-for a, l in said: duck *= 1 - .5 * np.interp(tt, [a - .2, a, a + l, a + l + .4], [0, 1, 1, 0])
+for a, l in said: duck *= 1 - .62 * np.interp(tt, [a - .2, a, a + l, a + l + .4], [0, 1, 1, 0])
 mix = (dry + tail * .95) ; mix *= np.interp(tt, [0, .4, END - 1.3, END], [0, 1, 1, 0])[:, None]
 env = np.sqrt(sosfilt(butter(1, 4, 'low', fs=SR, output='sos'), (mix ** 2).mean(1)).clip(1e-9)); top = np.percentile(env, 97); gain = np.minimum(1, top * .8 / env) ** .45 * np.clip(top * .30 / env, 1, 4) ** .3; mix *= gain[:, None]; mix /= np.percentile(np.abs(mix), 99.95); mix = np.tanh(mix * .95) * .93
 import wave
