@@ -1,0 +1,34 @@
+{
+ "rigged": "body-rigged.glb",
+ "body": "body-tex.glb",
+ "out": "out",
+ "tuck": 0.03,
+ "net": {
+  "columns": 20,
+  "rows": 9,
+  "waist": [
+   0.55,
+   1.0
+  ],
+  "hem": -4.3
+ },
+ "layers": [
+  {
+   "name": "skirt",
+   "facing": "z",
+   "file": "peace-s.glb",
+   "at": [
+    0,
+    -1.5,
+    0.02
+   ],
+   "size": [
+    0.31,
+    0.3,
+    0.36
+   ],
+   "faces": 90000,
+   "margin": 0.05
+  }
+ ]
+}

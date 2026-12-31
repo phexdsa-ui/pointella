@@ -272,6 +272,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-31', title: 'The Aerie has a queen', pic: 'thumbs/future.jpg', text: 'Meet Future: white and gold armour, a unicorn\'s horn, and long curls that swing when she moves. She has a voice of her own, and two more looks: a white suit and a gown with long sleeves.', page: 'games/rigged.html?who=future' },
   { date: '2026-12-30', title: 'Dressed for New Year', text: 'Nova in blue satin with big curls, Delinda in a ball gown and Nyx in long leather with a pink lining, with cloth and hair that swing. They have new dances: disco, party hop, a wild one, and a jump for joy.', page: 'games/rigged.html?who=delinda&coat=1&move=disco' },
   { date: '2026-12-30', title: 'Two titans and a pirate nest', pic: 'thumbs/titans.jpg', text: 'A giant built of dice, a walker on four legs and a pirate nest in a rock, built in Blender and moving. They wait on the Buildings page for the fights to come.', page: 'games/builds.html?build=walker' },
   { date: '2026-12-29', title: 'Wing halls in solid 3D', pic: 'thumbs/wing-hall.jpg', text: 'The nine hearts, ten works and four trophies of a Wing\'s hall are real models now: turning gears, a caged star, a garden under glass. They wear your Wing\'s colours and metal.', page: 'games/lms.html?hall' },
