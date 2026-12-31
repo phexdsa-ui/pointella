@@ -13,7 +13,8 @@
 //        turns  extra turns, as poseBones (skin.js): { Head: [[ax, ay, az, angle]] }
 //        lift   the whole body this much higher (flow.js eases her height with it)
 //        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
-//        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows
+//        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows. Or a list of them, one after the other, each
+//               with elbow: [x, y, z], where the elbow points, and point, palm: which way the fingers and the palm look (a hand that holds a bow, a flute)
 //        fist   0..1, the fingers closed
 //     .grip(S, k)                    after a pose: the fingers of 'L' or 'R' closed round a thing (0..1)
 //     .home()                        its rest again, before poseBones (skin.js) moves it
@@ -181,6 +182,19 @@ export function createActor(c) {
     qb.setFromUnitVectors(vc.copy(va).add(vb).normalize(), axis.copy(goal).sub(P[a]).normalize());
     W[a].premultiply(qb); W[b].premultiply(qb); place(a);
   }
+  // the elbow turned round the line from the shoulder to the hand, towards `to`; the hand stays
+  function swivel(a, b, e, to, k) {
+    axis.copy(P[e]).sub(P[a]).normalize(); va.copy(P[b]).sub(P[a]).projectOnPlane(axis); vb.fromArray(to).projectOnPlane(axis); if (va.lengthSq() < 1e-8 || vb.lengthSq() < 1e-8) return;
+    const turn = va.angleTo(vb) * (vc.copy(va).cross(vb).dot(axis) < 0 ? -1 : 1) * k; qa.setFromAxisAngle(axis, turn); W[a].premultiply(qa); W[b].premultiply(qa); place(a);
+  }
+  // the hand laid so that its fingers and its palm look where they should; the forearm takes half of the turn, as a real one does
+  const palms = {}, m4 = new THREE.Matrix4(), qd = new THREE.Quaternion(), facing = (along, palm) => { vb.copy(palm).projectOnPlane(along).normalize(); return new THREE.Quaternion().setFromRotationMatrix(m4.makeBasis(along, vb, vc.copy(along).cross(vb))); };
+  for (const S of ['L', 'R']) { const p = (f) => P0[named[`${S}_${f}`]], h = p('Hand'), i1 = p('Index1'), i4 = p('Pinky1'), t = p('Thumb3'); if (!i1 || !i4 || i1.distanceTo(i4) < 0.02) continue; const along = i1.clone().add(i4).multiplyScalar(0.5).sub(h).normalize(), palm = i4.clone().sub(i1).cross(along).normalize(); if (t && palm.dot(t.clone().sub(i1)) < 0) palm.negate(); palms[S] = facing(along, palm).invert(); }
+  function lay(b, e, S, { point, palm, k }) {
+    if (!palms[S]) return; const want = facing(va.fromArray(point).normalize().clone(), axis.fromArray(palm)).multiply(palms[S]).multiply(W0[e]);
+    axis.copy(P[e]).sub(P[b]).normalize(); qd.copy(want).multiply(qa.copy(W[e]).invert()); const along = 2 * Math.atan2(axis.x * qd.x + axis.y * qd.y + axis.z * qd.z, qd.w), turn = Math.atan2(Math.sin(along), Math.cos(along));
+    W[b].premultiply(qa.setFromAxisAngle(axis, turn * 0.5 * k)); W[e].slerp(want, k); place(b);
+  }
   const home = order.map((b) => b.position.clone()); let moved = false;
   const goal = new THREE.Vector3(), v = new THREE.Vector3();
   const chain = (limb) => { const S = limb[0]; return (/Hand/.test(limb) ? [`${S}_Upperarm`, `${S}_Forearm`, limb] : [`${S}_Thigh`, `${S}_Calf`, `${S}_Foot`]).map((x) => named[x]); };
@@ -220,7 +234,7 @@ export function createActor(c) {
       const low = Math.min(...['L', 'R'].map((S) => Math.min(P[named[`${S}_Foot`]].y - sole[S], P[named[`${S}_ToeBase`]].y - toe[S]))) - floor;
       moveHip(0, pose.hip[3] * leg - low + lift, 0);
       if (feet) for (const S of ['L', 'R']) if (feet[S]) { const [a, b, e] = chain(`${S}_Foot`); goal.copy(P[e]).add(v.fromArray(feet[S])); bend(a, b, e, goal); }
-      if (reach && reach.k > 0) { const [a, b, e] = chain(reach.limb); goal.copy(P[e]).lerp(v.fromArray(reach.to), reach.k); bend(a, b, e, goal); }
+      for (const r of reach ? [reach].flat() : []) if (r.k > 0) { const [a, b, e] = chain(r.limb); goal.copy(P[e]).lerp(v.fromArray(r.to), r.k); bend(a, b, e, goal); if (r.elbow) swivel(a, b, e, r.elbow, r.k); if (r.point) lay(b, e, r.limb[0], r); }
       // lying down: a thick body rests on the ground, not in it
       const lying = Math.max(0, Math.min(1, (0.62 - pose.hip[1]) / 0.2));
       if (lying > 0) { const under = floor - body.lowest(P, W, P0, inv0); if (under > 0) moveHip(0, under * lying, 0); }
