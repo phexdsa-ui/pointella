@@ -9,10 +9,14 @@ party, New Year's party, fireworks, all that stuff". "The party must feel alive.
 ## The story
 
 A small ship and two whales on the way to a planet that shines. The crew lands, comes down the ramp, looks up: a big wheel, a coaster, a stage, everybody dances, the pirates too. Only
-Ivan won't. Ten to go; his foot has started to tap. Midnight: 2027 in fireworks, the whales fly through them, Ivan looks left, looks right, and dances. Then everybody does the same steps, our dot
+Ivan won't. Future, the Aerie's queen, comes over and holds out her hand: "Come on, Ivan! Dance with me!" He shakes his head: "I do not dance." Ten to go: she raises her arms, and the lights that fly from her horn are the ten in
+the sky; his foot has started to tap. Midnight: 2027 in fireworks, the whales fly through them, and she asks once more: "It's a new year, Ivan. Just one step!" "One step. Only one." He looks left, looks right, and dances, she beside him. Then everybody does the same steps, our dot
 face winks from the sky, the planet from space with fireworks all over it. And back to the floor: "Your turn".
 
 Nova, Delinda and Nyx wear their New Year looks (`coat` in `rigged.js`). At midnight Vesper and Nova clap hands. Ivan's arms once begin to dance without him; he notices and crosses them again.
+
+Future's part is Phex's ("i would like to see her asking and motivating a skeptical Ivan to dance"); the words, and that she counts midnight in, are choices made while building. The words are in `src/story/film-lines.js`, their voices in
+`src/chars/voices/`; only the mouth follows the voice (`P` in `games/film.html`), the rest of the face is the scene's. She wears her gown (`gown` in `rigged.js`), a little darker than elsewhere: the party's light burned its folds away.
 
 Who is where, what they dance, and that Ivan is the grumpy one are choices made while building.
 
@@ -32,7 +36,7 @@ Who is where, what they dance, and that Ivan is the grumpy one are choices made 
 - **Everything follows from the film's time**; only cloth is worked out step by step, and gets a moment to settle after a jump. Ivan's hair is far firmer here than on the Characters page (`party.js`; Phex: "hairs need fixing"): softer, it slid round his neck, jumped to the other side and frayed where he turned his head.
 - **Guests**: only who can be in the picture is drawn, whole when nearer than 40 units, else with a sixth of the triangles; in the floor's mirror always so. `gap: [x, z, r]` in a scene or shot keeps a circle free of them.
 - **No strobe**: light swells on the beat, twice a second at most, so that nobody's eyes or health suffer.
-- **A phone** (`light`, `?light=1`) has only Ivan whole; everybody else is their small model (without the New Year look), so the two close-ups of Vesper and Nova stand further back there (`at` in `shots.js`). The guests are simpler, every other one is in the floor's mirror, Ivan is not, and only his cape and skirt throw a shadow. With five whole characters Phex's phone hung when they came out of the ship (2026-12-30: "gets stuck ... after the ship is landing"): 900 MB on the graphics card and two million triangles of them in one picture. `test-new-year-play.html` keeps it under 450 MB.
+- **A phone** (`light`, `?light=1`) has only Ivan and Future whole, because they act with each other close up; everybody else is their small model (without the New Year look), so the two close-ups of Vesper and Nova stand further back there (`at` in `shots.js`). The guests are simpler, every other one is in the floor's mirror, the two are not, and only his cape and skirt throw a shadow. With five whole characters Phex's phone hung when they came out of the ship (2026-12-30: "gets stuck ... after the ship is landing"): 900 MB on the graphics card and two million triangles of them in one picture. Future is made lighter there before she is first drawn: her triangles joined in cells of 0.028 (`thin` in `src/engine/coarser.js`), her largest picture at half size (`halve` in `src/engine/squeeze.js`). `test-new-year-play.html` keeps it all under 550 MB (before Future: 450).
 - **Two ways to start** (Phex: "make it 2 start buttons. 1 max detail and one reduced characters"): "Max detail" and "Lighter characters", each with its megabytes. A phone has the lighter one first, a computer the full one.
   What is loaded stays; the other one starts the page anew (`choices` in `games/film.html`). Max detail needs about 900 MB on the graphics card, more than many phones give.
 - **How fast it runs**: [engine.md](engine.md), "What runs where". `?fps=1` shows it while it plays, `tests/test-film-speed.html` what each detail costs.
@@ -52,6 +56,6 @@ own, `media/films/newyear-round.mp3` (32 s, sixteen bars, made by `tools/film/ro
 
 `media/films/newyear.mp3`: `tools/film/newyear-score.py` lays the music over the film's marks (quiet and far away before the reveal, its first drop there, its break for the count, its second drop at midnight) and adds
 the landing, whales, fireworks where they open, and a crowd made of voices. The music was made with Sogni (`ace_step_1.5_xl_turbo`, 120 beats a minute, F major: "Joyful nu-disco funk party anthem. Funky rhythm
-guitar, bouncing disco octave bass, four on the floor kick, handclaps, cheeky brass section, sparkling strings and a catchy whistle-like synth hook"). A changed shot list needs its sound made again.
+guitar, bouncing disco octave bass, four on the floor kick, handclaps, cheeky brass section, sparkling strings and a catchy whistle-like synth hook"). A changed shot list needs its sound made again; what is said is laid in from the shots' `lines`, and the music steps back under it.
 
 Tests: `tests/test-new-year.html`, its parts one by one in `tests/test-new-year-smooth.html`, and its end played with touches: `tests/test-new-year-play.html`. Pictures and video: `tools/film/film.mjs stills|video newyear`.

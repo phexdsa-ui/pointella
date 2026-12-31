@@ -56,18 +56,20 @@ import { createStoryDoor } from './lms/story-door.js';
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), k01 = (x) => Math.max(0, Math.min(1, x)), STEPS = 12;
 let LIGHT = q.has('light') ? q.get('light') !== '0' : matchMedia('(pointer: coarse)').matches; // a phone gets lighter people
 const name = Object.hasOwn(FILMS, q.get('film') ?? '') ? q.get('film') : 'opening', FILM = FILMS[name], inside = q.get('in') === 'lms', start = inside ? q.get('start') : null, mute = q.get('mute') === '1', sign = $('sign'), g = sign.getContext('2d');
-const S = window.__cut = { name, ready: false, loading: false, playing: false, ended: false, error: null, t: 0, frames: 0, voices: {} }, faces = {};
-let quiet = false, story = null, cut = null, logo = null, signs = null, T = {}, sound = null, keysAt = 0;
+const S = window.__cut = { name, ready: false, loading: false, playing: false, ended: false, error: null, t: 0, frames: 0, voices: {} }, faces = S.faces = {};
+let quiet = false, story = null, cut = null, logo = null, signs = null, T = {}, P = {}, sound = null, keysAt = 0;
 // a drag looks around, on pause too; a word about it once the first scene stands
 const look = S.look = createLook($('wide'), { onUse: () => { $('tip').classList.remove('on'); }, onMove: () => { if (S.ready && !S.playing && !S.ended) S.paint(S.t, 0); } });
 const again = () => { if (S.ready && !S.playing) S.paint(S.t, 0); };
 const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, rise: true, onFrame: frame, onBack: () => { (story?.intro ?? story?.party)?.again?.(); again(); },
   onSize: () => { const d = Math.min(2, devicePixelRatio); sign.width = Math.round(sign.clientWidth * d); sign.height = Math.round(sign.clientHeight * d); again(); } });
 
+const MOUTH = ['jawOpen', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise'];
 // second t of the film, drawn: the scene, the station's display and alarms, the numbers, the words said
 S.paint = (t, dt, voices = S.voices) => {
   const { shot: s, at } = cut.show(t, faces, look.lens), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[2]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
   for (const [id, one] of Object.entries(T)) faces[id] = { ...one.update(dt || 0.016, { mood: id === 'captain' ? 'neutral' : 'anger', ...(L?.[1] === id && v ? { talking: !over, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) } : {}) }) };
+  if (story.party) { for (const id of Object.keys(faces)) delete faces[id]; if (v && !over) { const p = P[L[1]].update(dt || 0.016, { mood: 'neutral', talking: true, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) }); for (const k of MOUTH) if (p[k] !== undefined) faces[L[1]] = { ...faces[L[1]], [k]: p[k] }; } } // only the mouth is the voice's, the rest is the scene's
   const none = s.black || s.screen, W = sign.width, H = sign.height, st = s.status; if (st && !s.screen) signs.ready({ h: H * 0.15, state: st }); if (!none) story.draw(); $('view').style.visibility = none ? 'hidden' : '';
   $('dark').style.opacity = s.black && !s.logo ? 1 : Math.max(s.open ? 1 - at / s.open : 0, s.close ? 1 - left / s.close : 0, 0); g.clearRect(0, 0, W, H);
   if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { turn: look.yaw * 0.8, x: W / 2, y: H * 0.42, r: H * (0.56 + 0.01 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.89, h: 0.085, k: k01(at / 0.2) }); }
@@ -103,6 +105,7 @@ async function load() {
     const [{ createStory }, { createSigns }, { createTalker }, { RIGGED }, { makeLogo }] = await Promise.all([import('../src/story/film.js'), import('../src/story/signs.js'), import('../src/chars/talk.js'), import('../src/chars/cast/rigged.js'), import('./lms/logo.js')]);
     stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; if (story.party) { story.party.quick = !q.has('still'); ({ handAt } = await import('../src/story/party/player.js')); setHud(); }
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.intro) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
+    if (story.party) for (const id of new Set(cut.shots.flatMap((s) => (s.lines ?? []).map((l) => l[1])))) { const one = createTalker({ seed: 5 }), tune = (RIGGED[id].looks?.coat ?? RIGGED[id]).tune; P[id] = { update: (dt, o) => one.update(dt, { ...o, tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
     [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen(), mute || !story.party ? null : readRound()]);
     await step(0.88, 'Lights, camera…'); if (!q.has('still') && q.get('warm') !== '0') { for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && (story.party || cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i)) { if (story.party) story.party.warm = true; S.paint(story.party ? s.from + 0.001 : s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } if (story.party) story.party.warm = false; } // each scene once, so that no cut stalls; at the party every cut, as the cloth hangs there (party.js, warm)

@@ -1,9 +1,10 @@
 // The New Year film's shot list (docs/new-year-film.md): the crew lands on the fun planet minutes before midnight. Everybody dances but Ivan, until it strikes.
 // Beats of 120 a minute (half a second each), so that cuts and steps fall on the music. A shot is as in ../shots.js; its scene is one of party.js's chapters.
 // `mark` names a moment the scenes and the fireworks need to know: drop (the music sets in), count (ten to go), midnight, solo (Ivan), all (everybody the same steps), wink, away, play (a player takes over).
+import { FUTURE_ASKS, IVAN_SAYS } from '../film-lines.js';
 export const NY_BEAT = 0.5;
 const S = (id, at = 0, rate = 1) => ({ set: 'party', id, at, rate }), mix = (a, b, k) => a + (b - a) * k;
-const at = (P, id, dx, dy, dz, fov, { up = 0, bone = 'Head', side = 0 } = {}) => { const h = P.spot(id, bone), far = P.light && id !== 'warrior' ? 2.4 : 1; /* their small models have no face for a close-up */ return { eye: [h[0] + dx * far, h[1] + dy * far, h[2] + dz * far], look: [h[0] + side, h[1] + up - (far - 1) * 1.1, h[2]], fov, focus: Math.hypot(dx, dy, dz) * far + 3 }; };
+const at = (P, id, dx, dy, dz, fov, { up = 0, bone = 'Head', side = 0 } = {}) => { const h = P.spot(id, bone), far = P.light && !['warrior', 'future'].includes(id) ? 2.4 : 1; /* their small models have no face for a close-up */ return { eye: [h[0] + dx * far, h[1] + dy * far, h[2] + dz * far], look: [h[0] + side, h[1] + up - (far - 1) * 1.1, h[2]], fov, focus: Math.hypot(dx, dy, dz) * far + 3 }; };
 
 export const NEWYEAR = [
   // quiet: a small ship, a planet that shines
@@ -23,9 +24,11 @@ export const NEWYEAR = [
   { beats: 4, ...S('party', 8), cam: (k, v, P) => ({ eye: [mix(-34, -40, k), 5, 26], look: [-39, 6.4, 0], fov: 42, focus: 29, gap: [-39, 6, 19] }) },
   { beats: 4, ...S('ride', 0) },
   { beats: 4, ...S('party', 10), cam: (k, v, P) => ({ eye: [mix(52, 45, k), 5.5, mix(54, 56, k)], look: [47, 5.6, 30], fov: 36, focus: 27, gap: [50, 38, 16] }) },
+  { beats: 10, ...S('ask', 0), lines: [[1.1, 'future', FUTURE_ASKS[0]]] },
+  { beats: 6, ...S('ask', 5), cam: (k, v, P) => at(P, 'warrior', mix(-3.6, -3, k), -0.3, mix(-8.4, -7.6, k), 30, { up: -0.5 }), lines: [[0.6, 'warrior', IVAN_SAYS[0]]] },
   { beats: 6, ...S('grump', 0) },
   // ten to go
-  { beats: 6, mark: 'count', ...S('count', 0), cam: (k) => ({ eye: [mix(6, -4, k), mix(19, 23, k), mix(92, 98, k)], look: [0, mix(53, 60, k), -140], fov: 58, focus: 400 }) },
+  { beats: 6, mark: 'count', ...S('queen', 0) },
   { beats: 4, ...S('count', 3), cam: (k, v, P) => ({ eye: [mix(-3, -1, k), 8, 6], look: [-3, 9, 30], fov: 40, focus: 30 }) },
   { beats: 4, ...S('count', 5), cam: (k, v, P) => at(P, 'warrior', mix(2.6, 1.8, k), -0.6, mix(-13, -11, k), 34, { up: -1.4 }) },
   { beats: 6, ...S('count', 7), cam: (k) => ({ eye: [mix(-12, -10, k), 5, mix(66, 60, k)], look: [0, mix(46, 57, k), -120], fov: 61, focus: 400 }) },
@@ -34,7 +37,8 @@ export const NEWYEAR = [
   { beats: 4, ...S('cheer', 0), cam: (k, v, P) => ({ eye: [mix(-6, 3, k), 6.5, mix(4, 7, k)], look: [-1, 9.4, 30], fov: 42, focus: 30 }) },
   { beats: 4, ...S('cheer', 2), cam: (k, v, P) => ({ eye: [mix(22, 14, k), mix(14, 24, k), SZ + 24], look: [0, 16, 20], fov: 52, focus: 60 }) },
   { beats: 8, ...S('whales', 0) },
-  { beats: 6, ...S('solo', 0), cam: (k, v, P) => ({ ...at(P, 'warrior', mix(1.6, 0.8, k), -0.4, mix(9, 7.4, k), 30, { up: -0.5 }) }) },
+  { beats: 8, ...S('coax', 0), lines: [[0.4, 'future', FUTURE_ASKS[1]]] },
+  { beats: 6, ...S('solo', 0), lines: [[0.7, 'warrior', IVAN_SAYS[1]]], cam: (k, v, P) => ({ ...at(P, 'warrior', mix(1.6, 0.8, k), -0.4, mix(9, 7.4, k), 30, { up: -0.5 }) }) },
   { beats: 6, mark: 'solo', ...S('solo', 3), cam: (k, v, P) => ({ eye: [mix(-24, -8, k), mix(6, 8, k), mix(33, 37, k)], look: [0, 5, 9], fov: 42, focus: 34 }) },
   { beats: 6, ...S('solo', 6), cam: (k, v, P) => ({ eye: [mix(6, -2, k), 4.2, mix(36, 34, k)], look: [mix(5, -6, k), 5, 9], fov: 42, focus: 32 }) },
   { beats: 8, mark: 'all', ...S('all', 0), cam: (k) => ({ eye: [mix(-6, 6, k), mix(7, 9, k), mix(47, 52, k)], look: [0, 8, 0], fov: 46, focus: 70 }) },
