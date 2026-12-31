@@ -169,6 +169,8 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 - **Further away, cloth takes turns**: whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Only live.
 - **Further away, fewer triangles** (`src/engine/coarser.js`): `addSteps(mesh, [0.045, 0.09])` joins up a model's corners anew at load, for two coarser ways to draw it, without another file. The coarser one is taken when its
   cells are about a dot of the screen wide; shadows and the floor's mirror always take the coarsest. Smaller triangles nobody sees, they only glitter.
+- **Measured wrong, twice**: a page that waits for a test (`?still=1`) takes another way than one that plays, and an average over a shot says nothing about its first picture. Measure what plays, and each cut by itself.
+- **A thing tied to a bone** (a hat, a stick) gets its place from the skeleton's binding (`boneInverses`), where the body's corners are too, not from where the bones stand in the scene: a model can be put up beside its bones.
 - A mirror floor draws the scene twice, and three.js the shadows with it: the film's mirror takes the shadows of the picture before (`shadowMap.autoUpdate` in `party.js`).
 - Of sparks and the like only what is in the air is handed over (`setDrawRange` in `src/story/party/fireworks.js`): 35 000 to 220 000 instead of 770 000.
 - **Whom the camera does not see is left out** (`unseen` in `src/story/party/party.js`): three.js tells it for things that stand still, not for a skinned model that says `frustumCulled = false`. Of five dressed
