@@ -4,7 +4,7 @@
 <script src="../test-errors.js"></script>
 <title>Pointella: the tools as apps</title>
 <!--
-  The designers, the Scene editor, the Face tool and the Lip tool as apps of their own (docs/game-apps.md, "The tools"; toolApp in
+  The designers, the Scene editor, the Face tool, the Lip tool and the films as apps of their own (docs/game-apps.md, "The tools"; toolApp in
   games/game-app.js), with a made-up window.Android and window.Tool and simulated touches in a phone-sized frame: no full screen key,
   the controls clear of the camera hole, Save lands in the downloads, Open takes every file, Copy and Paste, links to pages the app
   does not have, and the update bubble on no control, upright and on its side. In a browser none of it.
@@ -34,6 +34,7 @@ const TOOLS = [
   { id: 'Scene editor', url: 'scene-editor.html?seed=3&voice=0&', S: () => W().__editor, kind: 'scene', copy: 'Copy for AI', paste: true },
   { id: 'Face tool', url: 'face.html?voice=0&', S: () => W().__face, kind: 'face', copy: 'Copy' },
   { id: 'Lip tool', url: 'lips.html?voice=0&', S: () => W().__lips, flat: true },
+  { id: 'Films', url: 'films.html?', S: () => W().__films, flat: true },
 ];
 // the buttons the bubble lies on
 const under = () => { const p = D().getElementById('upd').getBoundingClientRect(); return [...D().querySelectorAll('button, a.pt-key, select, textarea')].filter((b) => seen(b) && !b.closest('#upd')).filter((b) => { const q = b.getBoundingClientRect(); return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1; }).map((b) => b.getAttribute('aria-label') || b.textContent); };

@@ -51,6 +51,8 @@ import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { createDepot } from './depot.js';
+import { createCrewView } from './crew-view.js';
+import { CAST } from './cast-dots.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
 import { fleetOk, loadPicks, savePicks } from './fleets.js';
 import { loadFleet, loadShipArt, shipArt } from './ship-art.js';
@@ -491,6 +493,12 @@ const depot = createDepot({ before: $('hud'),
   go: (kind) => ({ looks: () => hangarView.open(looks), gear: () => hangarView.open(looks, 'commander'),
     // a hall to open them at: only online; without one the Wing page, where you join or build
     treasures: online() && !$('meWing').hidden ? () => { const m = wingView.state?.mine; if (m?.hall) hallOpen(m); else wingToggle(true); } : null })[kind] ?? null });
+// the crew's stories (crew-view.js, docs/lms/crew.md): the first time you play a day one of them contacts you; you talk to them inside, or on the Crew page from your own window
+let crewVoice = null;
+const crew = createCrewView({ before: $('hud'), online: () => online() && !!conn?.tales, ask: (have, tell) => conn?.tales?.(have, tell), go: () => goInside(null), voice: () => (crewVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })),
+  ready: () => running && !PRACTICE && (!TEST || q.has('tales')) && g?.mode === 'chill' && $('start').hidden && !repair.scene && !opening?.isOn && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id === 'map',
+  onChange: () => { callers(); if (ownWin.isOpen) ownWin.refresh(); } });
+setInterval(() => crew.tick(), 1500);
 // your commander (commander.js, docs/gear.md): on this phone; with "In my frame" on, they are your frame's picture,
 // and online others see them: by your name on the map, in the Wing page, large on a tap (commander-card.js)
 let commander = loadCommander(localStorage), cmdTimer = 0, cmdSent = '';
@@ -519,7 +527,8 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
 // Brawl, from the board: you are your commander, with the pieces you own
 const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
-const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; }, onMend: () => repair.mend() });   // your mothership's rooms, from the left side, in Chill
+const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; }, onMend: () => repair.mend(), onTalk: (id) => crew.talk(id) });   // your mothership's rooms, from the left side, in Chill
+const callers = () => insideDoor.callers(crew.news.map((id) => ({ id, label: txt('Talk to {name}', { name: CAST[id].name }) }))); callers();   // who waits for you in the rooms
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
 const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? txt('Ship level {level}: the {opens} opens. Tap Station, then Inside', { level, opens }) : txt('Ship level {level}', { level }), 5000) });
 let shipAt = 0;
@@ -972,7 +981,7 @@ function openNet() {
       const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
       peopleView.close(); peopleView.noGroups(); openNet(); showLobby(); hint(others ? txt('Your other phones are signed out') : txt('Welcome back{more}', { more: n ? `, ${n}` : '' }), 3000);
     },
-    onLooks: (m) => looksGot(m),
+    onLooks: (m) => looksGot(m), onTales: (m) => crew.take(m), onOther: () => crew.forget(),
     onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
     onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
@@ -1106,7 +1115,7 @@ const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.
 const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
   inner: () => pictureFit.close(),
   onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
-  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
+  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill', tale: crew.news.length ? CAST[crew.news[0]].name : null }) });
 const meOpen = () => ownWin.isOpen;
 function openProfile() {
   closeRing(); setMode(null); overview.close();
@@ -1177,7 +1186,7 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
-for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => depot.open(), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
+for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => depot.open(), meCrew: () => crew.open(), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
   meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
@@ -1480,7 +1489,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

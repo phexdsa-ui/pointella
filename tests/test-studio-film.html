@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: studio, a film, test</title>
+<!-- A film in the Pointella studio (games/studio.html?piece=film, games/studio/film.js, docs/studio.md): the same nine tools on its shots. The frame itself: tests/test-studio.html; the page with the films: tests/test-films.html. -->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; }
+  #stage { position: fixed; top: 0; right: 0; width: 1200px; height: 800px; border: 0; transform-origin: 100% 0; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="The studio" allow="autoplay"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors, keepStorage, safeCapture } from './test-touch.js';
+import { FILMS } from '../src/story/shots.js';
+import { checkFilm, filmFile, readFilm, shotsOf, tidyFilm } from '../src/story/film-file.js';
+import { write } from '../src/studio/file.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage'); for (const k of Object.keys(localStorage)) if (/^pointella\.(studio|films)/.test(k)) localStorage.removeItem(k);
+const W = () => frame.contentWindow, d = () => frame.contentDocument, S = () => W().__studio, T = () => S().tool, $ = (id) => d().getElementById(id), R = () => $('frame').contentWindow.__films?.room, C = () => R()?.cut(), F = () => R().win(), key = (box, id) => d().querySelector(`#${box} [data-key="${id}"]`), wide = () => F().document.getElementById('wide');
+const size = (w, h) => { frame.style.width = `${w}px`; frame.style.height = `${h}px`; frame.style.transform = `scale(${Math.min(1, innerWidth / w)})`; }, still = () => wait(160);
+const open = async (more = '&film=battle') => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/studio.html?piece=film&px=0.2&mute=1&warm=0${more}`; const ok = await until(() => S()?.tool && R(), 60000); W().document.documentElement.requestFullscreen = () => Promise.reject(new Error('no')); await still(); return !!ok; };
+const loaded = async () => { const ok = await until(() => C() && !C().error, 200000); safeCapture(F()); await still(); return !!ok; }, use = async (id) => { await tap(key('tools', id)); await still(); }, undo = async () => { await tap(key('file', 'undo')); await still(); }, go = async (id) => { T().go(id); await still(); }, opt = async (id) => { await tap(key('opts', id)); await still(); };
+const pull = async (dx, dy) => { const r = wide().getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; await drag(wide(), { x, y }, { x: x + dx, y: y + dy }, { win: F() }); await still(); }, field = (w) => d().querySelector(`#props [aria-label="${w}"]`), fill = async (i, v) => { i.focus(); i.value = v; i.dispatchEvent(new (W().Event)('input', { bubbles: true })); i.dispatchEvent(new (W().Event)('change', { bubbles: true })); i.blur(); await still(); };
+const film = () => JSON.parse(T().text()).film.shots, plain = '{}', now = () => JSON.stringify(film()), back = async () => { while (T().steps) await undo(); };
+try {
+  section('the file');
+  { const f = filmFile('battle', { shots: { 4: { mark: 'again', note: '<b>Darker</b>', turn: [9, 0, 5] }, 5: { mark: 'nonsense' }, 6: { turn: [0, 0, 1] }, 99: { mark: 'good' } } }), r = readFilm(write(f)); check('saved and opened: only what can be, for shots there are', r.film === 'battle' && Object.keys(r.content.shots).join() === '4' && r.content.shots[4].note === 'bDarker/b' && r.content.shots[4].turn.join() === '2,0,1.8', JSON.stringify(r)); }
+  check('a file of another kind, or of no film, is refused with a reason', !!readFilm('{"kind":"pointella-ship","parts":[]}').error && !!readFilm(write(filmFile('battle', { shots: {} })).replaceAll('"battle"', '"nothing"')).error);
+  { const L = shotsOf('newyear'), dark = L.find((s) => !s.camera) ?? shotsOf('opening').find((s) => !s.camera), id = L.includes(dark) ? 'newyear' : 'opening'; check('a shot nobody films has no camera to turn', !!dark && !tidyFilm(id, { shots: { [dark.n]: { turn: [1, 0, 1] } } }).shots[dark.n]); }
+  { const c = checkFilm('battle', { shots: { 1: { mark: 'new', is: shotsOf('battle')[1].is }, 2: { note: 'x', is: 'something else' } } }); check('what is left to do; and a shot list that changed is noticed', c.map((x) => x.how).join() === 'wrong,look' && /another shot/.test(c[1].what), JSON.stringify(c)); }
+  { const names = Object.keys(FILMS).flatMap((id) => shotsOf(id).map((s) => s.title)); check('every shot of every film has a name for people', names.every((n) => n && /^[A-Z]/.test(n)), names.filter((n) => !/^[A-Z]/.test(n)).join()); }
+
+  section('a film in the studio');
+  check('it opens, the shelf of the page away', await open() && !$('frame').contentDocument.getElementById('shelf').getClientRects().length); check('nothing is loaded before somebody wants it', !C() && !R().loading && $('frame').contentDocument.getElementById('load').getClientRects().length > 0);
+  check('the world: all films, and the open one\'s shots', Object.keys(FILMS).every((id) => key('tree', `film ${id}`)) && d().querySelectorAll('#tree [data-key^="shot "]').length === FILMS.battle.shots.length); check('Add and Double rest: a film\'s shots are not made here', key('tools', 'add').disabled && key('tools', 'double').disabled);
+  await tap(key('tree', 'shot 4')); check('a shot tapped there: the film loads and stands at it', await loaded() && await until(() => Math.abs(C().t - shotsOf('battle')[4].from) < 0.2, 5000) && !C().playing && key('tree', 'shot 4').classList.contains('on'), C()?.t);
+
+  section('one way to edit');
+  { await use('pick'); await pull(0, 0); check('Pick: a tap plays', C().playing); await until(() => C().t > shotsOf('battle')[4].from + 0.2, 20000); await pull(0, 0); check('and pauses', !C().playing); check('nothing of it is a change', now() === plain && !T().steps); }
+  await go('shot 4'); { await use('move'); const was = C().t; await pull(wide().clientWidth * 0.1, 0); check('Move: a drag goes through the film', C().t > was + 1.5 && C().t < was + 2.5 && now() === plain, `${was} ${C().t}`); }
+  await go('shot 4'); { const cam = () => C().stage.cam.getWorldDirection(C().stage.cam.position.clone()), from = cam(); await use('turn'); await pull(60, 20); check('Turn: a drag turns this shot\'s camera, and it stays', film()[4]?.turn?.[0] > 0.1 && cam().angleTo(from) > 0.03 && T().steps === 1, `${now()} ${cam().angleTo(from)}`); await go('shot 5'); await go('shot 4'); check('also after another shot', cam().angleTo(from) > 0.03); await undo(); check('one step back: as it was', now() === plain && cam().angleTo(from) < 0.01, cam().angleTo(from)); }
+  { await use('size'); const was = C().stage.cam.fov; await pull(0, -60); check('Size: a drag up comes nearer', film()[4]?.turn?.[2] > 1.1 && T().steps === 1, now()); await fill(field('Nearer'), '900'); check('a value typed in is put right where it can\'t be', film()[4].turn[2] === 1.8 && field('Nearer').value === '180', field('Nearer').value); await back(); check('taken back', now() === plain); }
+  { await use('paint'); await pull(0, 0); check('Paint: the shot on the picture gets the mark', film()[4]?.mark === 'good'); T().brush = 'new'; await pull(0, 0); check('another mark; it is said what is left to do', film()[4].mark === 'new' && T().checks()[0]?.id === 'shot 4' && T().checks()[0].how === 'wrong'); }
+  { await fill($('story'), 'The guns should <i>flash</i>'); check('a note for the shot', film()[4].note === 'The guns should iflash/i', now()); await use('remove'); check('Remove: the shot is as the film has it', now() === plain && key('tools', 'remove').disabled); await undo(); check('Undo brings it back', film()[4]?.note); await back(); }
+  { await go('films'); await fill($('story'), 'A short one'); check('the film\'s own story', JSON.parse(T().text()).story === 'A short one'); await undo(); }
+  { await go('shot 4'); await opt('next'); check('Next, Before', T().at === 5 && Math.abs(C().t - shotsOf('battle')[5].from) < 0.2); await opt('before'); check('... and back', T().at === 4); await opt('start'); check('From the start: it plays from there, the tree goes along', C().playing && C().t < 3 && await until(() => T().at === 0, 3000)); await opt('play'); check('Pause', !C().playing); }
+  { await go('shot 4'); await fill(field('Mark'), 'again'); const before = now(); await open(''); check('it is kept: the same film with it, after opening again', R().film === 'battle' && now() === before, now()); await back(); T().set('mark', 'none'); await go('shot 4'); await loaded(); T().set('mark', 'none'); await still(); }
+
+  section('Claude\'s file and mock-ups');
+  { await go('shot 4'); const w = T().where(); check('what is picked, in words for Claude', /film=battle/.test(w.here) && /film\.shots\.4/.test(w.picked)); const f = JSON.parse(T().text()); f.film.shots = { 6: { mark: 'again', note: 'Slower' }, 7: { turn: [0.2, 0, 1.2] } };
+    check('Claude\'s file is taken', T().take(JSON.stringify(f), { by: 'ai' }) === null && film()[6].note === 'Slower'); await still(); check('what is new is marked, nothing else', [6, 7].every((n) => key('tree', `shot ${n}`).querySelector('.fresh')) && d().querySelectorAll('#tree .fresh').length === 2); await undo(); check('Undo brings yours back', now() === plain);
+    check('another film\'s file is not mixed in', /open/.test(T().take(write(filmFile('pirates', { shots: {} })), { by: 'ai' }) ?? '')); check('a mock-up is only looked at', T().look(JSON.stringify(f)) === null && T().looking && C().cut.shots[7].turn?.[2] === 1.2); await still(); check('... the tools rest', key('tools', 'move').disabled); T().look(null); await still(); check('yours is as it was', now() === plain && !T().looking && !C().cut.shots[7].turn); }
+
+  section('the dance, and a phone');
+  { check('a film without a dance has no key for it', !key('opts', 'dance')); await go('film newyear'); await until(() => key('opts', 'dance'), 5000); T().option('light') ; if (!R().light) T().option('light'); await still(); check('the New Year film: lighter characters, and Dance', R().light && !!key('opts', 'light') && !!key('opts', 'dance')); }
+  size(412, 915); await wait(400); check('on a phone: the picture, the toolbar, the sheets', !$('tree').getClientRects().length && $('tools').getBoundingClientRect().top > $('view').getBoundingClientRect().bottom - 1 && key('dock', 'tree')); await tap(key('dock', 'tree')); await wait(200); await tap(key('tree', 'film pirates')); await wait(200); check('another film from there', R().film === 'pirates');
+  for (const [name, f] of [['the studio', frame], ['the page', $('frame')]]) { const e = frameErrors(f); check(`no errors in ${name}`, !e.length, e.join(' | ')); }
+} catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
+restore(); frame.src = 'about:blank'; t.done();
+</script>

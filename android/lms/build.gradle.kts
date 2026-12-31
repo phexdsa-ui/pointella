@@ -27,6 +27,14 @@ val copyWeb by tasks.registering(Sync::class) {
         // the start's, repairing your ship (src/story/repair-lines.js, docs/lms/repair-start.md); tests/test-lms-repair.html checks this list
         include("src/story/repair-lines.js", "src/chars/voices/captain/90214d4f.ogg", "src/chars/voices/captain/b5115cea.ogg", "src/chars/voices/green-man/d5ac6610.ogg", "src/chars/voices/mechanic/67677816.ogg",
                 "src/chars/voices/mechanic/78636d42.ogg", "src/chars/voices/punk-woman/6b4856c3.ogg", "src/chars/voices/raider/73583dba.ogg")
+        // the crew's stories (src/story/crew-stories.js, docs/lms/crew.md); tests/test-lms-crew.html checks this list
+        include("src/story/crew-stories.js",
+                "src/chars/voices/warrior/4bf9f926.ogg", "src/chars/voices/warrior/00efcbff.ogg", "src/chars/voices/warrior/6f15a956.ogg", "src/chars/voices/warrior/d85f799d.ogg", "src/chars/voices/warrior/95c82bc2.ogg",
+                "src/chars/voices/warrior/b19503e2.ogg", "src/chars/voices/warrior/f14324bb.ogg", "src/chars/voices/warrior/e1443fc3.ogg", "src/chars/voices/warrior/8b138aaa.ogg", "src/chars/voices/warrior/681f6e93.ogg",
+                "src/chars/voices/warrior/fc26ab88.ogg", "src/chars/voices/warrior/5e4217dd.ogg", "src/chars/voices/warrior/5c88491c.ogg", "src/chars/voices/warrior/73009eec.ogg", "src/chars/voices/warrior/9a1764fb.ogg",
+                "src/chars/voices/warrior/b98f61ba.ogg", "src/chars/voices/warrior/eaae6181.ogg", "src/chars/voices/warrior/134021fa.ogg", "src/chars/voices/warrior/45034708.ogg", "src/chars/voices/warrior/616ab0d3.ogg",
+                "src/chars/voices/warrior/dc581649.ogg", "src/chars/voices/warrior/9d8fac9c.ogg", "src/chars/voices/warrior/adf31bb5.ogg", "src/chars/voices/warrior/c95d1330.ogg", "src/chars/voices/warrior/67185ab7.ogg",
+                "src/chars/voices/warrior/d31a5e92.ogg", "src/chars/voices/warrior/0c29e30c.ogg", "src/chars/voices/warrior/56af9a6b.ogg", "src/chars/voices/warrior/7383ec5d.ogg", "src/chars/voices/warrior/90860f21.ogg")
         // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all characters and what they wear
         include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
                 "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",

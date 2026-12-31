@@ -8,6 +8,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 ## Waiting on Phex
 
 - The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
+- The crew's stories in Last Man Standing ([lms/crew.md](lms/crew.md)): not tried on a phone (is the bubble over a walking Ivan easy to hit), his 30 new recordings not listened to. Only Ivan has a story:
+  the others' wait for Phex's yes to their outlines, Delinda's and Bärchen's for Phex's own. Confirm the choices marked there.
 - Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
 - The game's languages ([lms/languages.md](lms/languages.md)): confirm the choices marked there (the phone's language first, where the key stands). The translations were written by
   Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
@@ -129,6 +131,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
+- Future ([characters.md](characters.md), `models/future/README.md`): not tried on a phone; her voice for Phex to listen to; the braid round the back of her head may still change; her gown's shoulder shows two unicorn heads from the side, and the gown was looked at in dances and walking, not in falls; very close up her lashes are one solid black piece and a small part of one upper lid is brown. The Aerie's queen, but not in the game yet; as a targeting assistant in battles (Phex) neither. `eyes.mjs` (lashes beside the eye) and `tripo-gold.mjs` (`pearl`) have no test of their own: looked at on her.
 - The space raiders ([characters.md](characters.md), "The space raiders"): not tried on a phone; their voices for Phex to listen to; no gear, not in Brawl;
   Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
 - Relic dealer's workshop ([relic.md](relic.md#the-workshop)): not tried on a phone (typing with the keyboard open, the drop in frames with a character). Its lines have no voice. Phex to confirm the choices there.
@@ -192,7 +195,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
-- The New Year film ([new-year-film.md](new-year-film.md)): does it run smoothly on a phone, also at the cuts, since the second round of fixes (2026-12-31; Phex had 21 pictures a second in the last part before it), what does `tests/test-film-speed.html` say there, does Max detail run on a phone at all, do the stick and the dances feel right, does the music go round without a gap (measured, not heard)? Is the countdown loud enough, do the drops sit on the cuts?
+- The films' app ([films.md](films.md)): not tried on a phone: installing, does it turn sideways and back, the screen's full picture rate, sound from the first second, the back key, the dance with a finger. Confirm the choices marked there.
+- The New Year film ([new-year-film.md](new-year-film.md)): does it run smoothly on a phone, also at the cuts, since the third round of fixes (2026-12-31, the processor's work a quarter less; Phex had 21 pictures a second in the last part before it), what does `tests/test-film-speed.html` say there, does Max detail run on a phone at all, do the stick and the dances feel right, does the music go round without a gap (measured, not heard)? Is Future too much for a phone (550 MB of graphics memory instead of 450), can one hear what she and Ivan say over the music? Is the countdown loud enough, do the drops sit on the cuts?
 - Nova's, Delinda's and Nyx's New Year looks and the eleven party moves ([characters.md](characters.md#what-swings)): how smooth they run.
 - The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
   whether the card's picture runs smoothly. To confirm: that it starts with Neon.

@@ -35,7 +35,7 @@ try {
   section('without the program: on the site, on a phone');
   check('the station opens in it, its own keys away', await open() && ['head', 'bar', 'ring', 'tip'].every((id) => !$('frame').contentDocument.getElementById(id).getClientRects().length));
   check('nine tools, the same words for every piece', [...d().querySelectorAll('#tools button')].map((b) => b.textContent).join() === 'Pick,Move,Turn,Size,Paint,Add,Double,Remove,Story');
-  check('the world: every piece, the station\'s five rooms, the bridge\'s things', ['galaxy', 'system', 'ship', 'character', 'face', 'scene', 'battle', 'room hangar', 'thing bridge 1'].every((id) => key('tree', id)));
+  check('the world: every piece, the station\'s five rooms, the bridge\'s things', ['galaxy', 'system', 'ship', 'character', 'face', 'scene', 'battle', 'film', 'room hangar', 'thing bridge 1'].every((id) => key('tree', id)));
   check('nothing in hand: Double and Remove rest, the room\'s four colours are its values', key('tools', 'double').disabled && key('tools', 'remove').disabled && ['Floor', 'Walls', 'Trim', 'Lights'].every((w) => field(w)));
   await tap(key('conkeys', 'fold')); await wait(100); check('the console says how to get Claude, and copying the piece works without', /node tools\/studio\/start\.mjs/.test($('none').textContent) && $('none').querySelectorAll('button').length === 2); await tap(key('conkeys', 'fold'));
 

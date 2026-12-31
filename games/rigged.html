@@ -60,6 +60,7 @@
       <button id="dress" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Outfit</span></button>
       <button id="extras" class="pt-key" data-ic="moves" aria-pressed="false"><span>Moves</span></button>
       <button id="coat" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Long coat</span></button>
+      <button id="coat2" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Gown</span></button>
       <button id="gun" class="pt-key" data-ic="gunslinger" aria-pressed="false" hidden><span>Gunslinger</span></button>
       <button id="walkup" class="pt-key" data-ic="walk" aria-pressed="false" hidden><span>Walk up</span></button>
       <button id="green" class="pt-key" data-ic="greentest" aria-pressed="false" hidden><span>Green test</span></button>
@@ -165,7 +166,9 @@ const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not tal
 // Gear only fits the other look: someone who is dressed, or being dressed, comes in that one.
 state.coats = {};
 const dressed = (who) => !!linked || state.dressing || !!cleanOutfit(who, kept()[who]).gear.length;
-const lookNow = (who) => { const L = RIGGED[who].looks?.coat; return L && (state.coats[who] ?? (q.has('coat') ? q.get('coat') === '1' : !!L.first && !dressed(who))) ? 'coat' : null; };
+// Someone may have a second one (`gown`: Future) with a key of its own; ?coat=gown opens it. state.coats: the look's name, or false: none.
+const SECOND = 'gown';
+const lookNow = (who) => { const L = RIGGED[who].looks; if (!L?.coat) return null; const asked = q.get('coat'), want = state.coats[who] ?? (asked != null ? (asked === '1' ? 'coat' : asked) : !!L.coat.first && !dressed(who)); return want === true ? 'coat' : L[want] ? want : null; };
 const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who), look: lookNow(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
 
 let cur = null, t0 = performance.now();
@@ -200,7 +203,7 @@ async function show(who) {
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('green').hidden = !c.model;
-  $('coat').hidden = !c.R.looks?.coat || !c.model; if (c.R.looks?.coat) $('coat').querySelector('span').textContent = c.R.looks.coat.title; lit($('coat'), !!c.worn); state.worn = c.worn ?? null; $('gun').hidden = $('walkup').hidden = !c.worn || !c.R.gun; if (c.worn && c.R.gun && (state.gunFirst || state.upFirst)) { if (state.upFirst) setWalkUp(true); else setGun(true, true); state.gunFirst = state.upFirst = false; }
+  $('coat').hidden = !c.R.looks?.coat || !c.model; if (c.R.looks?.coat) $('coat').querySelector('span').textContent = c.R.looks.coat.title; lit($('coat'), c.R.look === 'coat'); { const G = c.R.looks?.[SECOND]; $('coat2').hidden = !G || !c.model; if (G) $('coat2').querySelector('span').textContent = G.title; lit($('coat2'), c.R.look === SECOND); } state.worn = c.worn ?? null; $('gun').hidden = $('walkup').hidden = !c.worn || !c.R.gun; if (c.worn && c.R.gun && (state.gunFirst || state.upFirst)) { if (state.upFirst) setWalkUp(true); else setGun(true, true); state.gunFirst = state.upFirst = false; }
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   credit();
@@ -316,7 +319,7 @@ $('look').onclick = () => { state.look = state.look === 'textured' ? 'dots' : 't
 $('green').onclick = () => setGreen(!state.green);
 $('gun').onclick = () => setGun(!state.gun);
 $('walkup').onclick = () => setWalkUp(!state.up);
-$('coat').onclick = () => { state.coats[state.who] = !cur?.worn; show(state.who); };
+for (const [key, look] of [['coat', 'coat'], ['coat2', SECOND]]) $(key).onclick = () => { state.coats[state.who] = cur?.R.look !== look && look; show(state.who); };
 $('tour').onclick = () => setTour(!state.tour);
 const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
 $('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };

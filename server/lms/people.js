@@ -14,6 +14,7 @@
 //   people.byGoogle(sub)          the token a Google account belongs to, or null (google.js, docs/lms/google.md)
 //   people.bind(token, sub)       this Google account opens this person: { ok, why }. One account a person, one person an account
 //   people.unbind(token)          and no longer
+//   people.tales(token, tales)    keeps who of the crew has told them how much (games/lms/tales.js)
 //   people.stale(token)           this key was made before keys were kept: hand out a new one
 //   people.stay(token)            the phone could not take a new one: it stays, and is asked again next time
 //   people.rekey(old, token)      the person's key is another one now; the old one is worth nothing from here on
@@ -80,6 +81,8 @@ export function createPeople({ disk = null, idOf = createIds().of, now = () => D
       p.google = sub; googles.set(sub, token); keep(p);
       return { ok: true };
     },
+    // the crew's stories (games/lms/tales.js): who told them how much
+    tales(token, tales) { const p = api.touch(token); p.tales = tales; keep(p); },
     unbind(token) { const p = people.get(token); if (!p?.google) return; googles.delete(p.google); delete p.google; keep(p); },
     stale: (token) => !people.get(token)?.fresh,
     stay(token) { const p = api.touch(token); p.fresh = false; keep(p); return token; },

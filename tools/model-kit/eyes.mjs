@@ -1,16 +1,18 @@
 // Clean eyes for a textured character (docs/characters.md, "The eyes"): generators smear them. Each eye gets its own finer spot in a free
 // corner of the texture, with the skin round it as it was, and on it a white, an iris, a pupil and a lash line, fitted to the lids.
 //
-//   node eyes.mjs <in.glb> <out.glb> <face.js> <nose x,y> [r,g,b of the iris] [z: it faces +z, else +x as Tripo's] [thick]
+//   node eyes.mjs <in.glb> <out.glb> <face.js> <nose x,y> [r,g,b of the iris] [z: it faces +z, else +x as Tripo's] [thick] [shade]
 //
 // face.js: the character's own, its `eyes` marks measured first (Face tool, tests/face-shots.mjs). The nose as in views/face.json, ten tall.
 // thick: how far modelled lashes stand up over the lid's edge (0.03 on Nova), painted dark so no old paint shows on them.
+// With thick, lashes that fan out beside the eye are found by their shape (they stand off the skin) and painted dark as well.
+// shade: how bright the skin is that covers left-over white round the eye; 0.5 fits smoky eyes, 0.85 plain skin.
 // Copy it beside a node_modules that has @gltf-transform/core, /extensions, meshoptimizer and sharp.
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'; import sharp from 'sharp'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
-const [, , IN, OUT, FACE, NOSE, IRIS = '78,106,122', FRONT = 'x', THICK = 0] = process.argv, thick = +THICK, [NX, NY] = NOSE.split(',').map(Number), COL = IRIS.split(',').map(Number);
+const [, , IN, OUT, FACE, NOSE, IRIS = '78,106,122', FRONT = 'x', THICK = 0, SHADE = THICK > 0 ? 0.5 : 0.8] = process.argv, thick = +THICK, [NX, NY] = NOSE.split(',').map(Number), COL = IRIS.split(',').map(Number);
 const marks = (await import(pathToFileURL(resolve(FACE)))).default.marks.eyes, eyes = marks.length > 1 ? marks : [marks[0], [-marks[0][0], marks[0][1], -marks[0][2], ...marks[0].slice(3)]];
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(IN), node = doc.getRoot().listNodes().find((n) => n.getMesh()), M = node.getWorldMatrix(), p = node.getMesh().listPrimitives()[0], buffer = doc.getRoot().listBuffers()[0];
@@ -54,6 +56,20 @@ function painter([ix, iy, ox, oy, up, low]) {
   return paint;
 }
 
+// lashes that fan out beside the eye: the slope of the face is taken out (a smooth surface through the skin round the eye's outer end), what then lies over something else is lash
+if (thick) { let dots = 0; for (const E of eyes) { const dir = Math.sign(E[2] - E[0]), ox = E[2], oy = E[3], put = (i) => { const x = (at[i * 3] - ox) * dir, y = at[i * 3 + 1] - oy; return [1, x, y, x * x, x * y, y * y]; };
+  const box = (i, a, b, c, d) => { const x = (at[i * 3] - ox) * dir, y = at[i * 3 + 1] - oy; return x > a && x < b && y > c && y < d && at[i * 3 + 2] > 0.2; }, A = Array.from({ length: 6 }, () => Array(7).fill(0));
+  for (let t = 0; t < I.length; t += 3) { const [i, j, k] = I.slice(t, t + 3); if (![i, j, k].every((q) => box(q, -0.03, 0.13, -0.09, 0.12) && !box(q, -0.2, 0.075, -0.03, 0.07))) continue; // a big triangle counts for more: the skin has few, lashes many
+    const w = Math.abs((at[j * 3] - at[i * 3]) * (at[k * 3 + 1] - at[i * 3 + 1]) - (at[k * 3] - at[i * 3]) * (at[j * 3 + 1] - at[i * 3 + 1])); for (const q of [i, j, k]) { const v = put(q); for (let a = 0; a < 6; a++) { for (let b = 0; b < 6; b++) A[a][b] += w * v[a] * v[b]; A[a][6] += w * v[a] * at[q * 3 + 2]; } } }
+  for (let a = 0; a < 6; a++) { let b = a; for (let k = a; k < 6; k++) if (Math.abs(A[k][a]) > Math.abs(A[b][a])) b = k; [A[a], A[b]] = [A[b], A[a]]; for (let k = 0; k < 6; k++) if (k !== a) { const f = A[k][a] / A[a][a]; for (let j = a; j < 7; j++) A[k][j] -= f * A[a][j]; } }
+  const flat = new Map(); for (let i = 0; i < n; i++) if (box(i, -0.055, 0.09, -0.045, 0.085)) flat.set(i, [at[i * 3], at[i * 3 + 1], at[i * 3 + 2] - put(i).reduce((z, v, k) => z + v * A[k][6] / A[k][k], 0)]);
+  const off = (i) => { if (!flat.has(i) || !(box(i, -0.04, 0.075, -0.001, 0.06) || box(i, 0.02, 0.075, -0.02, 0.01))) return 0; const [x, y, z] = flat.get(i); let low = z; for (const v of flat.values()) if (v[2] < low && Math.hypot(v[0] - x, v[1] - y) < 0.013) low = v[2]; return z - low; }, size = [0, 0];
+  for (let t = 0; t < I.length; t += 3) { const z = [0, 1, 2].map((k) => off(I[t + k])); if (Math.max(...z) < 0.01) continue; size[0]++; const a = [0, 1, 2].map((k) => [uv[I[t + k] * 2] * N, uv[I[t + k] * 2 + 1] * N]), det = (a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) - (a[2][0] - a[0][0]) * (a[1][1] - a[0][1]); if (Math.abs(det) < 1e-9) continue;
+    for (let y = Math.floor(Math.min(...a.map((v) => v[1])) - 1); y <= Math.max(...a.map((v) => v[1])) + 1; y++) for (let x = Math.floor(Math.min(...a.map((v) => v[0])) - 1); x <= Math.max(...a.map((v) => v[0])) + 1; x++) {
+      const X = x + 0.5 - a[0][0], Y = y + 0.5 - a[0][1], b = (X * (a[2][1] - a[0][1]) - (a[2][0] - a[0][0]) * Y) / det, c = ((a[1][0] - a[0][0]) * Y - X * (a[1][1] - a[0][1])) / det; if (Math.max(0, -b, -c, b + c - 1) * Math.sqrt(Math.abs(det)) > 1) continue;
+      const k = smooth(0.006, 0.014, z[0] * (1 - b - c) + z[1] * b + z[2] * c), o = (y * N + x) * 3; [26, 18, 16].forEach((v, j) => { C.data[o + j] = Math.min(C.data[o + j], mix(C.data[o + j], v, k)); }); size[1]++; } }
+  dots += size[1]; } C.was = Buffer.from(C.data); console.log(dots, 'dots of lashes beside the eyes'); }
+
 const kinds = p.listSemantics(), extra = [], W = thick ? 0.25 : 0.2, H = thick ? 0.13 : 0.1; let moved = 0, count = n;
 for (const E of eyes) {
   const mx = (E[0] + E[2]) / 2, my = (E[4] + E[5]) / 2, inside = (i) => Math.abs(at[i * 3] - mx) < W / 2 && Math.abs(at[i * 3 + 1] - my) < H / 2 && at[i * 3 + 2] > 0.3; // the eye and a little skin
@@ -66,7 +82,7 @@ for (const E of eyes) {
       const X = x + 0.5 - a[0][0], Y = y + 0.5 - a[0][1], b = (X * (a[2][1] - a[0][1]) - (a[2][0] - a[0][0]) * Y) / det, c = ((a[1][0] - a[0][0]) * Y - X * (a[1][1] - a[0][1])) / det, off = Math.max(0, -b, -c, b + c - 1) * Math.sqrt(Math.abs(det)), key = y * N + x;
       if (off > 4 || (done.has(key) && done.get(key).off <= off)) continue; const s = Math.max(0, Math.min(1, b)), r = Math.max(0, Math.min(1 - s, c)), l = 1 - s - r; done.set(key, { off, x, y, u: uv[tri[0] * 2] * l + uv[tri[1] * 2] * s + uv[tri[2] * 2] * r, v: uv[tri[0] * 2 + 1] * l + uv[tri[1] * 2 + 1] * s + uv[tri[2] * 2 + 1] * r }); } }
   const wet = new Map(), grey = (c) => { const hi = Math.max(...c); return smooth(70, 110, hi) * (1 - smooth(0.22, 0.34, (hi - Math.min(...c)) / (hi || 1))); }; // the old eye's white where skin should be
-  const skin = [0, 0, 0]; let some = 0; for (const { u, v } of done.values()) { const c = [0, 1, 2].map((k) => read(C, u, v, k)); if (Math.max(...c) > 60 && Math.max(...c) - Math.min(...c) > 0.36 * Math.max(...c)) { c.forEach((x, k) => { skin[k] += x; }); some++; } } skin.forEach((x, k) => { skin[k] = some ? x / some * (thick ? 0.5 : 0.8) : 0; });
+  const skin = [0, 0, 0]; let some = 0; for (const { u, v } of done.values()) { const c = [0, 1, 2].map((k) => read(C, u, v, k)); if (Math.max(...c) > 60 && Math.max(...c) - Math.min(...c) > 0.36 * Math.max(...c)) { c.forEach((x, k) => { skin[k] += x; }); some++; } } skin.forEach((x, k) => { skin[k] = some ? x / some * +SHADE : 0; });
   const was = new Map(); for (const [key, { u, v }] of done) was.set(key, [0, 1, 2].map((k) => read(C, u, v, k))); // under modelled lower lids the colour comes from the liner a little lower: Tripo's painted white hangs over them
   const soft = (x, y) => { const c = [0, 0, 0]; let m = 0; for (let i = -14; i <= 14; i += 2) for (let j = -2; j <= 2; j += 2) { const v = was.get((y + j) * N + x + i); if (v) { v.forEach((q, k) => { c[k] += q; }); m++; } } return m ? c.map((q) => q / m) : null; };
   for (const { x, y, u, v } of done.values()) { if (x < 0 || y < 0 || x >= N || y >= N) continue; let sum = [0, 0, 0, 0, 0]; for (const a of [0.17, 0.5, 0.83]) for (const b of [0.17, 0.5, 0.83]) { const c = paint((x + a - x0) / fine + mx - W / 2, my + H / 2 - (y + b - y0) / fine); for (let k = 0; k < 3; k++) sum[k] += c[k] * c[3]; sum[3] += c[3]; sum[4] += c[4] * c[3]; }

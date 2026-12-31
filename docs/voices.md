@@ -29,7 +29,7 @@ one acted take a mood ("3"). The comparisons: `/mnt/project-files/voices/emotion
   `TALK_CORE`, `TALK_STORY` in `src/story/scene.js`, with each ship count `{n}`, 3 to 6 flying
   past and 3 or 4 round a boss, and each monster's name `{boss}`), the talking frame's
   (`TALK_LINES` in `src/chars/talk.js`) and the chill opening's chat (`games/lms/opening-lines.js`).
-  `src/chars/voices/lines.js` lists them. What only one character says (Relic dealer, `games/relic/words.js`; the pirates' live shot, `src/story/pirate-lines.js`; the intro, `src/story/intro/cut.js`) is
+  `src/chars/voices/lines.js` lists them. What only one character says (Relic dealer, `games/relic/words.js`; the pirates' live shot, `src/story/pirate-lines.js`; the intro, `src/story/intro/cut.js`; the crew's stories, `src/story/crew-stories.js`) is
   spoken by that one alone: `spokenLines({ who })`.
 - **The files**: `src/chars/voices/<character>/<key>.ogg`, mono Ogg Opus at 20 kbit/s (about 8 KB
   a line), the silence at both ends cut to a little. The key is a hash of the line's words
@@ -113,6 +113,8 @@ Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, F
 (polar-bear, booming growly bass, German), Doge (light, soft tenor, innocent and very sure of himself), Delinda (rebellious psionic princess, refined mezzo with a
 defiant edge, written from Phex's story: "she is a princess and psionic. rebelic daughter of the leader of an
 elite human faction").
+
+Future (2026-12-31): clear, warm and calm, with a quiet strength that can turn firm, a light British accent.
 
 The four space raiders (2026-12-24, [characters.md](characters.md)), each with a rasp for the undead: Grimm (very low, hollow, slow and dry,
 Scandinavian), Echo (cool, breathy and quick, American), Viktor (thin, hoarse and mocking, Russian), Rivet (deep, cracked and

@@ -18,7 +18,7 @@
 //   stage.fit()                      the first size, from then on it follows the host; call it once what onSize uses is there
 //   stage.start()  stage.stop()      the frames (start fits too)
 //   stage.draw(scene, cam)           the scene as it is now; another scene or camera when given (a page with two looks)
-//   stage.judge(gap)                 this frame counts for the speed control (not while loading, in a menu, in slow motion)
+//   stage.judge(gap, work)           this frame counts for the speed control (not while loading, in a menu, in slow motion); work: ms of it that the page's own code took, if it knows
 //   stage.size()                     again, after something else changed the canvas' size (a picture taken)
 //   stage.cost                       what the last frame asked of the graphics card, and what lies in its memory (meter.js)
 //   stage.dispose()
@@ -83,9 +83,9 @@ export function createStage({ canvas, host = canvas.parentElement, scene = new T
     start() { stage.fit(); if (!raf) { last = 0; raf = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },
     draw(world = scene, eyes = cam) { if (lost) return; drawn = [world, eyes]; three.render(world, eyes); },
-    judge(gap) {
+    judge(gap, work = 0) {
       if (fixed) return;
-      const k = pace.step(gap);
+      const k = pace.step(gap, work);
       if (k < 1 && k && px > least) { px = Math.max(least, px * k); size(); } else if (k > 1 && px < best) { px = Math.min(best, px * k); size(); }
     },
     size, get cost() { return { ...meter.last, ...meter.memory }; },
