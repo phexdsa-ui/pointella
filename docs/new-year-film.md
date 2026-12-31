@@ -8,17 +8,18 @@ party, New Year's party, fireworks, all that stuff". "The party must feel alive.
 
 ## The story
 
-A small ship and two whales on the way to a planet that shines. The crew lands, comes down the ramp, looks up: a big wheel, a coaster, a stage, everybody dances, the pirates too. Only
-Ivan won't. Future, the Aerie's queen, comes over and holds out her hand: "Come on, Ivan! Dance with me!" He shakes his head: "I do not dance." Ten to go: she raises her arms, and the lights that fly from her horn are the ten in
-the sky; his foot has started to tap. Midnight: 2027 in fireworks, the whales fly through them, and she asks once more: "It's a new year, Ivan. Just one step!" "One step. Only one." He looks left, looks right, and dances, she beside him. Then everybody does the same steps, our dot
+A small ship and two whales on the way to a planet that shines. The crew lands, comes down the ramp, looks up: a big wheel, a coaster, a stage, everybody dances, the pirates too. Ivan stands
+aside, hands on his hips, smiling, head and foot on the beat: he likes it there. Future, the Aerie's queen, comes over and holds out her hand: "Come on, Ivan! Dance with me!" He bows his head: "At midnight, my queen. I am worth the wait." Ten to go: she raises her arms, and the lights that fly from her horn are the ten in
+the sky; he counts with them. Midnight: 2027 in fireworks, the whales fly through them, and she reminds him: "It's midnight, Ivan. You promised!" "I keep my word. Make some room!" He looks left, looks right, and dances, she beside him. Then everybody does the same steps, our dot
 face winks from the sky, the planet from space with fireworks all over it. And back to the floor: "Your turn".
 
-Nova, Delinda and Nyx wear their New Year looks (`coat` in `rigged.js`). At midnight Vesper and Nova clap hands. Ivan's arms once begin to dance without him; he notices and crosses them again.
+Nova, Delinda and Nyx wear their New Year looks (`coat` in `rigged.js`). At midnight Vesper and Nova clap hands.
 
-Future's part is Phex's ("i would like to see her asking and motivating a skeptical Ivan to dance"); the words, and that she counts midnight in, are choices made while building. The words are in `src/story/film-lines.js`, their voices in
+Future's part is Phex's ("i would like to see her asking and motivating a skeptical Ivan to dance"), and "the dance with me line is fine". **Ivan is never shy or sulky** (Phex, on the first version, where he said "I do not dance" and pouted: "ridiculous", "he can stand aside. but surely not shy"): he is charming and sure of himself, so he
+chooses when. He stands with his chest out: bent over with his hands together he looked shy whatever his face did. The other words, and that she counts midnight in, are choices made while building. The words are in `src/story/film-lines.js`, their voices in
 `src/chars/voices/`; only the mouth follows the voice (`P` in `games/film.html`), the rest of the face is the scene's. She wears her gown (`gown` in `rigged.js`), a little darker than elsewhere: the party's light burned its folds away.
 
-Who is where, what they dance, and that Ivan is the grumpy one are choices made while building.
+Who is where and what they dance are choices made while building.
 
 ## The parts (`src/story/party/`)
 
