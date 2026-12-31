@@ -20,9 +20,12 @@ export function createCallers({ host, people, toScreen, free, taken = () => [], 
       for (const w of who) {
         const P = people.list.find((p) => p.id === w.id); let on = !!P?.group.visible, x = 0, y = 0;
         if (on) { const p = toScreen(v.copy(P.group.position).setY(P.group.position.y + P.ground + (P.tall ?? TALL) + OVER)); on = p.seen && p.x > F.left && p.x < F.right && p.y > F.top - SIZE && p.y < F.bottom + SIZE; x = Math.min(F.right - SIZE, Math.max(F.left, p.x - SIZE / 2)); y = Math.min(F.bottom - SIZE, Math.max(F.top, p.y - SIZE)); }
-        if (on) { // up out of the way of a name or a key; no room above: down
-          const hit = (at) => used.find((r) => x < r.x + r.w + GAP && x + SIZE + GAP > r.x && at < r.y + r.h + GAP && at + SIZE + GAP > r.y), go = (way) => { let at = y, r; for (let i = 0; i < 24 && (r = hit(at)); i++) at = way < 0 ? r.y - SIZE - GAP - 0.5 : r.y + r.h + GAP + 0.5; return !hit(at) && at >= F.top && at <= F.bottom - SIZE ? at : null; };
-          y = go(-1) ?? go(1) ?? y; used.push({ x, y, w: SIZE, h: SIZE }); w.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; B.shown.push(w.id);
+        if (on) { // up out of the way of a name or a key; no room above: down; neither (a low screen): to the nearest free place at the side
+          const hit = (X, at) => used.find((r) => X < r.x + r.w + GAP && X + SIZE + GAP > r.x && at < r.y + r.h + GAP && at + SIZE + GAP > r.y);
+          const go = (X, way) => { let at = y, r; for (let i = 0; i < 24 && (r = hit(X, at)); i++) at = way < 0 ? r.y - SIZE - GAP - 0.5 : r.y + r.h + GAP + 0.5; return !hit(X, at) && at >= F.top && at <= F.bottom - SIZE ? at : null; };
+          let to = go(x, -1) ?? go(x, 1);
+          if (to === null) { let least = Infinity; const from = x; for (const X of used.flatMap((r) => [r.x - SIZE - GAP - 0.5, r.x + r.w + GAP + 0.5])) if (X >= F.left && X <= F.right - SIZE) for (const way of [-1, 1]) { const at = go(X, way), far = at === null ? Infinity : Math.hypot(X - from, at - y); if (far < least) { least = far; x = X; to = at; } } }
+          y = to ?? y; used.push({ x, y, w: SIZE, h: SIZE }); w.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; B.shown.push(w.id);
         }
         w.el.hidden = !on;
       }

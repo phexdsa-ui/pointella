@@ -27,10 +27,11 @@ import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
 import { FIRST, DEALER, PEOPLE, relicLines } from '../../games/relic/words.js';
 import { hasVoice, lineKey } from '../../src/chars/voice.js';
+import { filmFiles } from '../../src/story/film-needs.js';
 
 const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
-const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
+const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines, ...(R.worn ?? [])].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
 const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }; // the look someone fights in when they wear no gear
 const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
 const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html
@@ -53,7 +54,7 @@ export const GAME_APPS = {
       ...fighters.flatMap((id) => [...person(id), ...cape(id), `src/chars/cast/models/${id}/paint.png`, `src/chars/gear/portraits/${id}.jpg`]),
       ...Object.values(FLEETS).flatMap((f) => [f.ms, ...f.fleet, ...FLAGS.map((x) => `${f.flags}-${x}`)]).flatMap(light)],
     bundles: [
-      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/moves/*.bin'] },
+      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb', 'src/chars/moves/*.bin'] },
       { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png'] },
       { id: 'ships', title: '', files: ['src/ships/game/*'] },
     ],
@@ -90,7 +91,7 @@ export const GAME_APPS = {
     name: 'Character Designer', page: 'games/designer.html', release: 'character-designer', apk: 'pointella-character-designer.apk', tool: true,
     about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.', first: 'A character downloads once, when you open it, then it works offline.',
     files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...dressed.flatMap((id) => [...person(id), ...clothes(id), `src/chars/cast/models/${id}/paint.png`])],
-    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
+    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
   },
   galaxy: { // with the System designer, which its key Inside opens
     name: 'Galaxy Designer', page: 'games/galaxy-designer.html', pages: ['games/system-designer.html'], release: 'galaxy-designer', apk: 'pointella-galaxy-designer.apk', tool: true,
@@ -125,6 +126,12 @@ export const GAME_APPS = {
     about: 'Play a character\'s line, find the sound where the mouth looks wrong, and fix its shape by hand.', first: 'A character downloads once, when you open it, then it works offline.',
     files: textured.flatMap((id) => [...person(id), `src/chars/voices/${id}/mouth.json`, `src/chars/voices/${id}/*.ogg`]),
     bundles: [PEOPLE_EACH], stay: ['src/chars/voices/*/*.ogg'],
+  },
+  films: { // each film plays in a frame of film.html
+    name: 'Pointella Films', page: 'games/films.html', pages: ['games/film.html'], release: 'films', apk: 'pointella-films.apk', tool: true,
+    about: 'Our films, played live by the engine: the New Year party, the opening, the first battle, the pirates. And you can dance as Ivan yourself.', first: 'A film downloads once, when you first watch it (4 to 135 MB), then it plays offline.',
+    files: ['thumbs/films/*.webp', ...filmFiles()],
+    bundles: [{ id: 'people', title: '', each: true, files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/*/*.glb'] }, { id: 'ships', title: '', each: true, files: ['src/ships/game/*', 'src/ships/models/*/*.glb', 'src/builds/models/*/*.glb'] }, { id: 'sound', title: '', each: true, files: ['media/films/*.mp3', 'src/chars/moves/*.bin'] }],
   },
   // no game: Pointella Assets keeps the big files once for all our apps (docs/assets-app.md). An Android module of its own
   store: {

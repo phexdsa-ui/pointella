@@ -2,7 +2,7 @@
 #   PW_MODULES=<folder>/node_modules node tools/film/film.mjs info newyear cut.json
 #   python3 tools/film/newyear-score.py cut.json <party music, 120 beats a minute> <out.mp3> [folder with the countdown's voices]      needs numpy, scipy and ffmpeg
 # The music (made with Sogni, docs/new-year-film.md) opens quietly, drops at 16 s, breaks at 48 s and drops again at 64 s: PIECES lays that over the film.
-# Voices: 10.wav ... 1.wav, new-year.wav, each with several people in it. Without them the crowd only cheers. It prints how loud each four seconds are.
+# Voices: 10.wav ... 1.wav, new-year.wav, each with several people in it. Without them the crowd only cheers. The lines of the shots (`lines`, from src/chars/voices/) are laid in too. It prints how loud each four seconds are.
 import json, os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
@@ -84,10 +84,15 @@ rise = T(4.); u = rise / 4; add(fx, band(rng.standard_normal(len(rise)), 600, 90
 f = VOICES and os.path.join(VOICES, 'new-year.wav')
 if f and os.path.exists(f): v = load(f, 2); add(fx, v / np.abs(v).max(), M['midnight'] + .1, .9, send=.4)
 
+# ---- what is said (Future asks Ivan): in the middle, dry and close, the music steps back meanwhile
+said = [(s['from'] + l[0], d['voices'][l[2]]) for s in d['shots'] for l in s.get('lines') or []]
+for a, (l, url, _) in said: v = load(P + url); add(fx, band(v / np.abs(v).max(), 90), a, 1.05, send=.12)
+
 # ---- a wide place: a tail of two seconds; the music ducks a little under the big moments
 ir = np.stack([rng.standard_normal(int(2.2 * SR)) * np.exp(-T(2.2) * 3.2) for _ in range(2)], 1); ir = band(ir, 180, 5200); ir /= np.sqrt((ir ** 2).sum(0)); tail = np.stack([fftconvolve(wet[:, k], ir[:, k])[:N] for k in range(2)], 1)
 duck = np.ones(N)
 for a, l, g in ((M['midnight'], 1.2, .25),): i = int(a * SR); k = int(l * SR); duck[i:i + k] *= 1 - g * np.linspace(1, 0, k)
+for a, (l, *_) in said: duck *= 1 - .55 * np.interp(np.arange(N) / SR, [a - .15, a, a + l, a + l + .3], [0, 1, 1, 0])
 mix = bed * duck[:, None] + fx + tail * .55; mix *= np.interp(np.arange(N) / SR, [0, .5, END - 1.2, END], [0, 1, 1, 0])[:, None]
 env = np.sqrt(sosfilt(butter(1, 6, 'low', fs=SR, output='sos'), (mix ** 2).mean(1)).clip(1e-9)); gain = np.minimum(1, (.26 / env)) ** .5; mix *= gain[:, None]; mix = np.tanh(mix / np.percentile(np.abs(mix), 99.9) * 1.05) * .92
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '160k', '-write_xing', '0', OUT], input=mix.astype(np.float32).tobytes(), check=True)

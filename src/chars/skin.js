@@ -82,16 +82,19 @@ export function* tidying(mesh) { // the same in pieces (src/engine/slice.js)
 // 4 bones and weights of the nearest vertex. Call with the skeleton at rest.
 // soft: a mesh much finer than the skinned one takes a blend of all vertices about as near as the nearest (up to `soft` further, in
 // the skinned mesh's units), or bare skin gets cracks where it bends far: one step in the weights for every coarse vertex.
+// Skin that faces the other way is left out (when the skinned mesh has normals): the other thigh, a hair's breadth away, would hold a flap of this one.
 export const bindToSkin = (mesh, pos, dir, soft) => inOne(binding(mesh, pos, dir, soft));
 export function* binding(mesh, pos, dir, soft = 0) { // the same in pieces (src/engine/slice.js)
   mesh.updateMatrixWorld(true);
-  const P = mesh.geometry.attributes.position, SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight;
+  const P = mesh.geometry.attributes.position, SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight, SN = mesh.geometry.attributes.normal, v2 = new THREE.Vector3();
   const toLocal = mesh.matrixWorld.clone().invert(), nm = new THREE.Matrix3().setFromMatrix4(toLocal);
   const box = new THREE.Box3().setFromBufferAttribute(P), cell = box.getSize(new THREE.Vector3()).length() / 100;
   const grid = new Map(), at = (a, b, c) => ((a + 4096) * 8192 + b + 4096) * 8192 + c + 4096, spot = new Float64Array(P.count * 3); // the mesh spans about 100 cells
   for (let i = 0; i < P.count; i++) { if (!(i & 1023)) yield; const x = spot[i * 3] = P.getX(i), y = spot[i * 3 + 1] = P.getY(i), z = spot[i * 3 + 2] = P.getZ(i), k = at(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)), L = grid.get(k); if (L) L.push(i); else grid.set(k, [i]); }
   const count = pos.length / 3, rest = new Float32Array(count * 3), restDir = new Float32Array(count * 3);
   const index = new Uint16Array(count * 4), weight = new Float32Array(count * 4), v = new THREE.Vector3();
+  // plain arrays for the blend: it looks at hundreds of vertices for every point, and the attributes' own getters took most of its time
+  const four4 = (A, n) => { const a = new Float32Array(P.count * n); for (let i = 0; i < P.count; i++) for (let k = 0; k < n; k++) a[i * n + k] = A.getComponent(i, k); return a; }, bones = soft ? four4(SI, 4) : null, pulls = soft ? four4(SW, 4) : null, faces = soft && SN ? four4(SN, 3) : null;
   for (let d = 0; d < count; d++) {
     if (!(d & 63)) yield;
     v.set(pos[d * 3], pos[d * 3 + 1], pos[d * 3 + 2]).applyMatrix4(toLocal); rest.set([v.x, v.y, v.z], d * 3);
@@ -103,12 +106,13 @@ export function* binding(mesh, pos, dir, soft = 0) { // the same in pieces (src/
         for (let l = 0; l < L.length; l++) { const n = L[l], e = (spot[n * 3] - v.x) ** 2 + (spot[n * 3 + 1] - v.y) ** 2 + (spot[n * 3 + 2] - v.z) ** 2; if (e < bd) { bd = e; best = n; } }
       }
     }
+    const out = soft && SN && v2.set(dir[d * 3], dir[d * 3 + 1], dir[d * 3 + 2]).applyMatrix3(nm);
     if (soft) { // the blend: full at the nearest, nothing at `soft` further
       const most = Math.sqrt(bd) + soft, r = Math.ceil(most / cell), sum = new Map(); let all = 0;
-      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) for (const n of grid.get(at(cx + i, cy + j, cz + k)) ?? []) {
-        const e = Math.hypot(spot[n * 3] - v.x, spot[n * 3 + 1] - v.y, spot[n * 3 + 2] - v.z); if (e >= most) continue; const s = ((most - e) / soft) ** 2;
-        for (let q = 0; q < 4; q++) { const w = SW.getComponent(n, q) * s; if (w > 0) { const b = SI.getComponent(n, q); sum.set(b, (sum.get(b) ?? 0) + w); } }
-      }
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) { const L = grid.get(at(cx + i, cy + j, cz + k)); if (L) for (let l = 0; l < L.length; l++) {
+        const n = L[l], x = spot[n * 3] - v.x, y = spot[n * 3 + 1] - v.y, z = spot[n * 3 + 2] - v.z, ee = x * x + y * y + z * z; if (ee >= most * most || (out && n !== best && faces[n * 3] * out.x + faces[n * 3 + 1] * out.y + faces[n * 3 + 2] * out.z < 0)) continue; const s = ((most - Math.sqrt(ee)) / soft) ** 2;
+        for (let q = 0; q < 4; q++) { const w = pulls[n * 4 + q] * s; if (w > 0) { const b = bones[n * 4 + q]; sum.set(b, (sum.get(b) ?? 0) + w); } }
+      } }
       const four = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4); for (const [, w] of four) all += w;
       four.forEach(([b, w], k) => { index[d * 4 + k] = b; weight[d * 4 + k] = w / all; });
     } else for (let k = 0; k < 4; k++) { index[d * 4 + k] = SI.getComponent(best, k); weight[d * 4 + k] = SW.getComponent(best, k); }

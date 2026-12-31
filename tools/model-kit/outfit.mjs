@@ -7,7 +7,7 @@
 // settings: { rigged: 'x.glb', body: 'x-tex.glb' (tripo-body.mjs), out: folder, armpit: [thick, fade], even: rounds, bodice: [y from, y to, |x| up to] blue cloth beside bare arms,
 //   gear: [[x from, y from], ...] hard gear further out and up than this lies over the clothes (shoulder plates), clothes are not pushed out of it,
 //   net: { columns, rows, waist: [free below, tied above], hem }, tuck: how far the body is drawn in under the clothes,
-//   layers: [{ name, file, at: [x, y, z], size: [x, y, z] (shares of its own size), faces, margin, fine, most: [furthest push, from this height up], open: { edge, to, from, full }: degrees from the front where its front edge is and where it goes, from this height down to that }] from the inside out; the first carries the net,
+//   layers: [{ name, file, at: [x, y, z], size: [x, y, z] (shares of its own size), faces, margin, fine, train: [y, y] (a train on the floor: below the first nothing is pushed outwards, from the second up as usual), most: [furthest push, from this height up], open: { edge, to, from, full }: degrees from the front where its front edge is and where it goes, from this height down to that }] from the inside out; the first carries the net,
 //   cape: { file, at, size, faces, seam, armhole, band, corner, long, wide, back, folds, lining: { colour } } a cape made of a sleeveless coat: its back (from `seam` degrees), and along both edges
 //     its own front border (`band` wide, wider at the hem), spread out behind; it hangs on the shoulders by a net of its own,
 //   hair: { file, at, size, faces, front: [z, z] (cut off before the first, sunk into his own hair up to the second), columns, rows, top, hem, side: degrees from the front where it begins } long hair behind the ears }
@@ -112,7 +112,7 @@ for (const s of C.layers) {
   // straight out from her middle, all of a layer at one place alike, so its own two skins stay in order
   for (let r = 0; r < 4; r++) { const inner = far(P, X.I, X.one, null, false), need = new Float32Array(A * ROWS); let most = 0, sum = 0; for (let k = 0; k < need.length; k++) { const w = under[k] + margin - inner[k]; if (w > 0) { need[k] = w; most = Math.max(most, w); sum++; } } console.log(s.name, 'inside', sum, 'deepest', most.toFixed(2)); if (most < 0.03) break;
     const wideNeed = need.slice(); for (let k = 0; k < need.length; k++) round8(k, (j) => { wideNeed[k] = Math.max(wideNeed[k], need[j]); }, 2); blur(wideNeed, 2);
-    for (let i = 0; i < X.m; i++) { const [x, y, z] = P.subarray(i * 3, i * 3 + 3), w = Math.min(look(wideNeed, x, y, z) * (1 - smooth(...HIGHEST, y)), s.most && y > s.most[1] ? s.most[0] / 4 : 9), l = Math.hypot(x, z - mid) || 1; P[i * 3] += x / l * w; P[i * 3 + 2] += (z - mid) / l * w; } }
+    for (let i = 0; i < X.m; i++) { const [x, y, z] = P.subarray(i * 3, i * 3 + 3), w = Math.min(look(wideNeed, x, y, z) * (1 - smooth(...HIGHEST, y)) * (s.train ? smooth(...s.train, y) : 1), s.most && y > s.most[1] ? s.most[0] / 4 : 9), l = Math.hypot(x, z - mid) || 1; P[i * 3] += x / l * w; P[i * 3 + 2] += (z - mid) / l * w; } }
   X.outer = far(P, X.I, X.one, null, true); under = merge(under, X.outer); layers.push(X);
 }
 

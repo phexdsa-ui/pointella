@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: the films on their shelf, test</title>
+<!-- The page with all our films (games/films.html, docs/films.md), which is the Pointella Films app too, with touches and a made-up window.Tool: five cards, a film that plays at once and comes back to the shelf at its end or with the phone's back key,
+  straight to the dance, lighter characters; and that the app packs every file the films ask for. A film itself: test-film.html, test-new-year.html. -->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 440px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 420px; height: 210px; border: 0; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="The films" allow="autoplay"></iframe>
+<script type="module">
+import { createChecks, frameErrors, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { FILMS } from '../src/story/shots.js';
+import { notNeeded } from '../src/story/film-needs.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage(), frame = document.getElementById('stage'); localStorage.removeItem('pointella.films.light');
+const W = () => frame.contentWindow, D = () => frame.contentDocument, S = () => W().__films, card = (id) => D().querySelector(`[data-film="${id}"]`), F = () => S().door.frame?.contentWindow, C = () => F()?.__cut, el = (id) => F().document.getElementById(id), root = new URL('..', location.href).pathname, calls = [];
+const open = async (q = '') => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/films.html?px=0.2&mute=1&warm=0${q}`; const ok = await until(() => S()?.ready, 20000); W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('not in a test')); W().Tool = { watching: (on) => calls.push(on) }; return !!ok; };
+const missing = () => notNeeded(F().performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin).map((u) => u.pathname.slice(root.length)));
+const plays = async () => { await until(() => C(), 20000); safeCapture(F()); F().performance.setResourceTimingBufferSize(2000); return await until(() => C().playing || C().error, 280000) && !C().error; };
+try {
+  section('the shelf');
+  check('it opens', await open()); const all = () => [...D().querySelectorAll('.film')];
+  check('five cards: four films and the dance', all().map((b) => b.dataset.film).join() === 'newyear,dance,opening,battle,pirates' && Object.keys(FILMS).every((id) => card(id)));
+  check('each with its picture', await until(() => all().every((b) => b.querySelector('img').naturalWidth === 960), 10000));
+  check('what it costs, before a tap', all().every((b) => /\d+ MB/.test(b.querySelector('small').textContent)), all().map((b) => b.textContent).join(' | '));
+  for (const [w, h] of [[420, 210], [320, 568], [390, 780], [844, 390], [1280, 720]]) {
+    frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(150); const r = [...all(), D().getElementById('light'), D().querySelector('#fullscreen')].map((b) => ({ b, r: b.getBoundingClientRect() })), bad = []; // a card lies under the head only where the shelf scrolls
+    for (const [i, a] of r.entries()) for (const c of r.slice(i + 1)) if (Math.min(a.r.right, c.r.right) - Math.max(a.r.left, c.r.left) > 1 && Math.min(a.r.bottom, c.r.bottom) - Math.max(a.r.top, c.r.top) > 1) bad.push(`${a.b.dataset.film ?? a.b.id} over ${c.b.dataset.film ?? c.b.id}`);
+    check(`${w} x ${h}: nothing lies over another, nothing is cut off at the side, every word is in its card`, !bad.length && r.every((x) => x.r.left >= 0 && x.r.right <= w + 0.5) && all().every((b) => { const k = b.getBoundingClientRect(), m = b.querySelector('b').getBoundingClientRect(); return m.top >= k.top && m.bottom <= k.bottom && b.scrollWidth <= b.clientWidth + 1; }), bad.join());
+  }
+  frame.style.width = ''; frame.style.height = '';
+  { const words = () => card('newyear').querySelector('small').textContent, on = () => D().getElementById('light').ariaChecked === 'true'; if (!on()) await tap(D().getElementById('light')); check('lighter characters: less to load, it says', on() && words().includes(`${FILMS.newyear.lightMb} MB`), words()); await tap(D().getElementById('light')); check('and max detail', !on() && words().includes(`${FILMS.newyear.mb} MB`), words()); await tap(D().getElementById('light')); await open(); check('it is kept', on()); }
+
+  section('a film');
+  await tap(card('battle')); check('one tap: it plays, no second question', await plays(), C()?.error); check('it is the one', C().cut.shots.length === FILMS.battle.shots.length && el('card').hidden);
+  check('the app is told: sideways, bright, as fast as the screen can', calls.join() === 'true', calls.join()); check('the app packs all it asked for', !missing().length, missing().join());
+  W().history.back(); check('the phone\'s back key brings the shelf back, the film is gone', await until(() => !S().door.isOpen && W().location.hash === '', 5000) && !D().querySelector('.game-door') && calls.join() === 'true,false', calls.join()); check('the page is still the shelf', card('battle').getClientRects().length > 0);
+  await tap(card('battle')); await plays(); C().t = C().cut.secs - 0.3; check('at its end the shelf comes back by itself', await until(() => !S().door.isOpen, 20000) && await until(() => W().location.hash === '', 3000));
+
+  section('straight to the dance');
+  await tap(card('dance')); check('it plays, with the lighter characters', await plays() && /light=1/.test(F().location.search), C()?.error); const own = C().cut.shots.find((s) => s.play);
+  check('it starts where one dances, nothing of the film before it', C().t >= own.from && C().t < own.from + 30, C().t); check('Ivan is in your hands at once', await until(() => !!C().game && !el('hud').hidden, 20000) && el('turn').textContent === 'You dance!', el('turn').textContent);
+  { const st = el('stick'), r = st.getBoundingClientRect(), e = (type, x, y) => st.dispatchEvent(new (F().PointerEvent)(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })), x = C().game.state.x; e('pointerdown', r.x + r.width / 2, r.y + r.height / 2); e('pointermove', r.x + r.width * 0.9, r.y + r.height / 2); check('the stick walks him', await until(() => C().game.state.x > x + 1, 30000)); e('pointerup', r.x, r.y); }
+  el('moves').children[2].dispatchEvent(new (F().PointerEvent)('pointerdown', { bubbles: true, pointerId: 2 })); check('a tap on a dance dances it', await until(() => C().game.state.move === 2, 20000));
+  { const was = C().t; check('the dance goes on', await until(() => C().t > was + 0.5, 30000) && C().playing); } check('the app packs all of this too', !missing().length, missing().join());
+  await tap(el('wide'), { win: F() }); await tap(el('skip'), { win: F() }); check('Skip: back on the shelf', await until(() => !S().door.isOpen, 5000));
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
+back(); frame.src = 'about:blank'; t.done();
+</script>

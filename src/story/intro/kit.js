@@ -8,13 +8,8 @@
 //   bake(three, w, h, body)       a picture drawn once by a shader over the whole sphere (body: vec4 paint(vec3 way)); .again() after lost memory
 import * as THREE from 'three';
 
-export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-export const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
-export const span = (t, a, b) => ease((t - a) / (b - a));
-export const mix = (a, b, k) => a + (b - a) * k;
-export const mix3 = (a, b, k) => a.map((x, i) => mix(x, b[i], k));
-export const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-export const hold = (t, k = 1) => [(Math.sin(t * 0.83) + Math.sin(t * 1.71 + 1)) * 0.05 * k, (Math.sin(t * 0.97 + 2) + Math.sin(t * 2.03)) * 0.04 * k]; // a camera held by hand
+import { clamp, ease, hold, mix, mix3, seeded, span } from './maths.js';
+export { clamp, ease, hold, mix, mix3, seeded, span };
 
 export const FBM = `float h(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }

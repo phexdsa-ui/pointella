@@ -24,7 +24,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 - Toolbars are this page's exception to "no rows of keys" ([ui-patterns.md](ui-patterns.md)): Phex asked for them here, on a PC with a mouse and keys.
 - The studio works on the same kept piece as the Interior designer, which stays a page and an app of its own.
 
-**All eight tools are in it**: the galaxy, the star system, the station, the ship, the character, the face, the scene and the battle.
+**All eight tools are in it**: the galaxy, the star system, the station, the ship, the character, the face, the scene and the battle. Since 2026-12-31 the films too.
 
 ## The galaxy in it
 
@@ -153,6 +153,27 @@ The [Face tool](characters.md#the-face-tool) with the same nine tools. The world
 - **Character** and **Face** in the two bars go from one to the other, the same person.
 - `node tools/studio/check-face.mjs <file>` tells Claude what does not fit, `--brief` the form and what each mood is for everyone.
 
+## A film in it
+
+Our [films](films.md) with the same nine tools (Phex, 2026-12-31: "i want it as tool in the studio"). A film's shots stand in code and their lengths in its sound, so they are not made or
+cut here. What a person gives is what they see: this shot is good, this one not, that camera should come nearer. Claude reads it and changes the film. All of this is a choice.
+
+| Tool | On the picture |
+| --- | --- |
+| Pick | a tap plays and pauses, a drag looks round for a moment |
+| Move | a drag sideways goes through the film |
+| Turn, Size | turn this shot's camera, bring it nearer; it stays so |
+| Paint | gives the shot a mark: Good, Look again, Make it new |
+| Story | a note for the shot, or for the whole film |
+| Remove | takes the shot's mark, note and camera away |
+| Add, Double | rest |
+
+- The world has all films; the open one shows its shots with their time. A film is loaded when somebody first wants it: a shot tapped, Play, Dance.
+- The bar: which film, Play, Dance (the end of the New Year film), Before, Next, From the start, Lighter characters.
+- The file (`pointella-film`, `src/story/film-file.js`) has for each shot `at`, `is`, `mark`, `note` and `turn`. `is` says what the shot showed, so a list that changed since is noticed.
+- `turn` is a value of a shot in `src/story/shots.js` too (sideways, up or down, nearer): put in there, everybody sees it.
+- `node tools/studio/check-film.mjs <file>` tells Claude what is left to do, with the lines to put in; `--brief <film>` prints its shots.
+
 ## On the PC
 
 ```
@@ -178,11 +199,11 @@ On the site there is no console: the panel says how to start one, and has Copy a
 | --- | --- |
 | `games/studio.html`, `games/studio/studio.js`, `studio.css` | The frame |
 | `games/studio/bridge.js` | Its line to the program |
-| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js`, `scene.js`, `battle.js`, `character.js`, `face.js` | How each of the eight tools moved in |
+| `games/studio/interior.js`, `galaxy.js`, `system.js`, `ship.js`, `scene.js`, `battle.js`, `character.js`, `face.js`, `film.js` | How each tool moved in |
 | `tools/studio/start.mjs`, `terminal.py`, `claude.md` | The program, the terminal, what Claude is told |
 | `tools/studio/xterm/` | xterm.js, the terminal on the page (MIT) |
 
-`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html`, `test-studio-ship.html`, `test-studio-scene.html`, `test-studio-battle.html`, `test-studio-character.html` and `test-studio-face.html` the others in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
+`tests/test-studio.html` uses all of it with a made-up program, `tests/test-studio-galaxy.html`, `test-studio-system.html`, `test-studio-ship.html`, `test-studio-scene.html`, `test-studio-battle.html`, `test-studio-character.html`, `test-studio-face.html` and `test-studio-film.html` the others in it, `tests/studio-start.mjs` checks the program with a made-up Claude, and
 `tests/test-viewers-tools.html` that nothing overlaps.
 
 ## How a tool moves in
@@ -207,11 +228,11 @@ The star system tool is the [System designer](system-designer.md). Each tool is 
 
 | Key | |
 | --- | --- |
-| `kind` | `pointella-galaxy`, `pointella-system`, `pointella-interior`, `pointella-ship`, `pointella-character`, `pointella-face`, `pointella-scene`, `pointella-battle` or `pointella-shots` |
+| `kind` | `pointella-galaxy`, `pointella-system`, `pointella-interior`, `pointella-ship`, `pointella-character`, `pointella-face`, `pointella-scene`, `pointella-battle`, `pointella-film` or `pointella-shots` |
 | `form` | The version of this format. A tool refuses a newer one |
 | `id` | A slug that never changes, also when the title does. Files point to each other by it (a system in a galaxy: `"inside": "<id>"`) |
 | `title`, `story` | What people read. The story is free text |
-| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }`, a ship `{ template }`, a character and a face `{ who }`, a scene `{ seed }`; a battle and camera samples have none |
+| `base` | What it grew from, each tool its own: a galaxy `{ seed, layout }`, a system `{ galaxy, seed, layout, system }`, an interior `{ from }`, a ship `{ template }`, a character and a face `{ who }`, a scene `{ seed }`, a film `{ film }`; a battle and camera samples have none |
 | the tool's name | The content: the whole thing, or only the changes against what is generated, as each tool says in its own doc |
 | `by` | On a change, if known: `person` or `ai` |
 

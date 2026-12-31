@@ -48,6 +48,7 @@ reserved there and in this repository's history.
 | The monsters and space whales made for Pointella with Sogni (kraken, void maw, star wyrm, hive queen, crystal spider, watcher, whale calf, space whale, elder whale): their models and source pictures | `src/beasts/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
 | Doge (made for Pointella with Sogni and Hyper3D Rodin): his model, views, face lines and source picture | `src/chars/cast/models/doge/` |
+| Future (made from Phex's pictures with Tripo and Hyper3D Rodin): her models, curls, jewels, views, face lines and source pictures | `src/chars/cast/models/future/` |
 | The space raiders Grimm, Echo, Viktor and Rivet (made for Pointella with Sogni and Hyper3D Rodin): their models, views, face lines and source pictures | `src/chars/cast/models/grimm/`, `echo/`, `viktor/` and `rivet/` beside it |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
 | The small portraits of the characters | `src/chars/gear/portraits/` |
