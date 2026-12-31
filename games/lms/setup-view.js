@@ -132,6 +132,8 @@ export function createSetup(ui) {
     showShips(); ui.updateSide();
   }
   // the tiles, drawn while the setup shows (every other frame: they are many dots)
+  // what is scrolled out of the tab is not drawn: the five fleets' rows lie under the factions on a phone
+  const outOfSight = (c) => { const tab = c.closest('.tab'); if (!tab) return false; const r = c.getBoundingClientRect(), v = tab.getBoundingClientRect(); return r.bottom <= v.top || r.top >= v.bottom; };
   let tileFrame = 0;
   function drawTiles(t) {
     if ($('start').hidden || (tileFrame++ & 1)) return;
@@ -139,7 +141,7 @@ export function createSetup(ui) {
     for (const tl of tiles) {
       if (tl.pick && $('pick').hidden) continue;
       const c = tl.canvas, w = c.clientWidth, h = c.clientHeight;
-      if (!w || !h) continue;
+      if (!w || !h || outOfSight(c)) continue;
       if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
       const x = c.getContext('2d');
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
