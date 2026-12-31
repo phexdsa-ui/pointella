@@ -122,6 +122,8 @@ Phex, 2026-12-28, on the Interior designer's whole ship: "the central view is fl
 - **A glow that flashes.** The library's own pass looked at one spot in every 4 x 4 pixels, and took its light whole or not at all. `glow.js` has its own
   now: all 16 count, one very bright pixel only a little, and light comes in softly.
 - **Patterns finer than a pixel.** A shader's dots or seams grow fewer or fainter with `fwidth` before they get that small (`deck()` in `src/station/view.js`).
+- **One broken pixel.** A shader that divides by nothing gives a pixel that is no number, and a glow spreads it into a black block for one frame (the concert
+  film's first look at the palace). `film.js` leaves such pixels out before the glow (`tests/test-engine.html`, "a broken pixel stays one pixel").
 
 To look for flicker, turn the view by a hair a frame and compare the light in small blocks over three frames: moving things change evenly, flicker jumps
 (`tests/test-interior-designer.html`, "a picture that does not flicker").

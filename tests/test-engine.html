@@ -28,6 +28,7 @@ import { createLoader, DOTS } from '../src/engine/loader.js';
 import { createSurroundings } from '../src/engine/surroundings.js';
 import { clearNear, createOrbit, TILT } from '../src/engine/orbit.js';
 import { createGlow } from '../src/engine/glow.js';
+import { createFilm } from '../src/engine/film.js';
 import { inOne, inSlices } from '../src/engine/slice.js';
 import { light, LIGHTS } from '../src/engine/lights.js';
 import { ENGINE_VERSION } from '../src/engine/version.js';
@@ -109,6 +110,15 @@ try {
     for (let k = 0; k < 8; k++) { line.position.x = (k + 0.5) / 64; glow.draw(); g.drawImage(cv, 0, 0); const px = g.getImageData(0, 0, 128, 128).data; let sum = 0; for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (Math.abs(x - 64 - k) > 3) sum += px[(y * 128 + x) * 4]; got.push(sum); }
     const low = Math.min(...got), high = Math.max(...got); check('a thin bright line glows', low > 0); check('and as strongly wherever it stands', low > high * 0.8, got.join()); { const fresh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshStandardMaterial()); v.scene.add(fresh); await glow.warm([fresh]); const n = v.three.info.programs.length; glow.draw(); check('made ready beforehand: drawing something new needs no new shader', v.three.info.programs.length === n && !v.three.getRenderTarget(), `${n} ${v.three.info.programs.length}`); }
     glow.dispose(); v.dispose(); host.remove(); }
+
+  { // one pixel that is no number (a shader that divided by nothing): the film look must not spread it (the concert film once had half a picture black)
+    const host = document.createElement('div'), cv = document.createElement('canvas'); host.style.cssText = 'position:fixed;top:8px;right:8px;width:128px;height:128px'; host.append(cv); document.body.append(host);
+    const v = createStage({ canvas: cv, host, pixels: 1, scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.1, 10) }); v.fit(); v.cam.position.z = 1 / Math.tan(Math.PI / 12); v.scene.background = new THREE.Color('#808080');
+    const bad = new THREE.Mesh(new THREE.PlaneGeometry(1 / 16, 1 / 16), new THREE.ShaderMaterial({ uniforms: { uNone: { value: 0 } }, fragmentShader: 'uniform float uNone; void main() { gl_FragColor = vec4(vec3(uNone / uNone), 1.0); }' })); bad.position.set(0.3, 0.3, 0); v.scene.add(bad);
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 128;
+    for (const lean of [false, true]) { const film = createFilm(v, { lean, glow: 0.5, from: 0.2, grain: 0, dark: 0 }); const look = (on) => { bad.visible = on; film.draw(); g.drawImage(cv, 0, 0); return g.getImageData(0, 0, 128, 128).data; }, plain = look(false), px = look(true); let other = 0; for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - plain[i]) > 12) other++; // some graphics cards make it black, others as bright as can be
+      check(`a broken pixel stays one pixel${lean ? ', on a phone too' : ''}`, other < 80, `${other} of 16384 changed`); film.dispose(); }
+    v.dispose(); host.remove(); }
 
   section('loading');
   { // long work in pieces

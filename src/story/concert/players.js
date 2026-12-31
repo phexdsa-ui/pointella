@@ -12,6 +12,7 @@ import { BONES } from '../../chars/moves/bones.js';
 import { loadMore } from '../../chars/moves/load-more.js';
 import { SIZES } from '../fight.js';
 import { thin } from '../party/crowd.js';
+import { isMusician, musician } from './musicians.js';
 import { BOW, build, LONG, SPOT, wood } from './instruments.js';
 
 const V = (...a) => new THREE.Vector3(...a), arr = (v) => v.toArray(), mix = (a, b, k) => a + (b - a) * k;
@@ -99,7 +100,7 @@ export async function createPlayers(scene, list, { around, light = false, step =
   const uni = { uPart: { value: parts.map(() => new THREE.Vector2(0, 1)).concat(Array.from({ length: 24 - parts.length }, () => new THREE.Vector2(0, 1))) }, uGaze: { value: new THREE.Vector4() }, uSway: { value: 0 } }, groups = [], seats = [], kinds = [...new Set(list.map((s) => s.who))], map = wood(), v = V(), built = new Map(), grips = {}; let done = 0; // grips: how far a hand is from its bow's end at most, by style
   const makes = (style) => { if (!built.has(style)) built.set(style, ['clap', 'clapUp', 'listen'].includes(style) ? null : build(style)); return built.get(style); };
   for (const who of kinds) {
-    const mine = list.filter((s) => s.who === who), home = new THREE.Group(), c = await buildTextured(home, who, { small: true }), actor = createActor(c), sk = c.model.skeleton, B = sk.bones.length, styles = [...new Set(mine.map((s) => s.style))], W = B + 2, data = new Float32Array(styles.length * ROWS * W * 16), m = new THREE.Matrix4(), size = SIZES[who] ?? 0.96, seat = {}, inv = sk.boneInverses, H = sk.bones.findIndex((b) => b.name === 'Head');
+    const mine = list.filter((s) => s.who === who), home = new THREE.Group(), extra = isMusician(who), c = await buildTextured(home, who, extra ? { own: musician(who, { light }) } : { small: true }), actor = createActor(c), sk = c.model.skeleton, B = sk.bones.length, styles = [...new Set(mine.map((s) => s.style))], W = B + 2, data = new Float32Array(styles.length * ROWS * W * 16), m = new THREE.Matrix4(), size = SIZES[who] ?? 0.96, seat = {}, inv = sk.boneInverses, H = sk.bones.findIndex((b) => b.name === 'Head');
     const restAt = V().setFromMatrixPosition(m.copy(inv[H]).invert()), I0 = sk.bones.findIndex((b) => b.name === 'Hip'); actor.home(); home.updateMatrixWorld(true); const toRest = new THREE.Matrix4().multiplyMatrices(sk.bones[I0].matrixWorld, inv[I0]).multiply(c.model.bindMatrix), restHead = actor.spot('Head'), restHip = actor.spot('Hip');
     styles.forEach((st, i) => { actor.home(); const h = hold(c, actor, st, { size }); seat[st] = h.seat; for (let r = 0; r < ROWS; r++) { const f = h.frame(r < PH ? r / (PH - 1) : 0.35, r < PH ? 1 : 0); actor.apply(f.pose, f.extra); if (SPOT[st] && r < PH) grips[st] = Math.max(grips[st] ?? 0, actor.spot('R_Hand').distanceTo(V().setFromMatrixPosition(f.things[1]))); const o = (i * ROWS + r) * W; for (let b = 0; b < B; b++) { m.multiplyMatrices(sk.bones[b].matrixWorld, inv[b]); m.elements[13] -= actor.floor * m.elements[15]; m.toArray(data, (o + b) * 16); } f.things.forEach((t, k) => { m.copy(t); m.elements[13] -= actor.floor; m.toArray(data, (o + B + k) * 16); }); } });
     const tex = new THREE.DataTexture(data, W * 4, styles.length * ROWS, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
@@ -111,9 +112,9 @@ export async function createPlayers(scene, list, { around, light = false, step =
       A('aAt', 4, (s) => [...s.p, s.yaw]); A('aHow', 4, (s) => [styles.indexOf(s.style) * ROWS, parts.indexOf(s.part), size * (s.size ?? 1), s.seed ?? 0]); A('aDress', 4, (s) => (s.dress === 'tails' || !s.dress ? [0.016, 0.016, 0.02, 1] : [...s.dress, s.shirt ?? 0]));
       const o = new THREE.Mesh(g, bendBy(mat, own, dress)); o.customDepthMaterial = bendBy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), own, false, true); o.customDepthMaterial.customProgramCacheKey = () => 'concert-depth'; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = true; o.userData = { who, part }; root.add(o); groups.push({ g, o, all, list: those, part }); return o; };
     const cloth = () => new THREE.MeshStandardMaterial({ map: c.model.material.map, roughness: 0.62, metalness: 0, envMap: around, envMapIntensity: 0.55 });
-    skin(src); put(src, mine, cloth(), 'whole', true); put(skin(thin(src, light ? 24 : 36)), mine, cloth(), 'light', true, false);
+    skin(src); put(src, mine, cloth(), 'whole', !extra); put(skin(thin(src, extra ? (light ? 34 : 48) : light ? 24 : 36)), mine, cloth(), 'light', !extra, false); // a musician has a tailcoat of their own
     for (const st of styles) { const G = makes(st); if (!G) continue; const g = G.clone(), n = g.attributes.position.count, bi = new Float32Array(n * 4), bw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { bi[i * 4] = B + g.attributes.aProp.getX(i); bw[i * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(bi, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(bw, 4)); g.setAttribute('aSkin', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.deleteAttribute('aProp');
-      put(g, mine.filter((s) => s.style === st), thingMaterial(map, around, true), 'thing', false); const o = groups.at(-1).o; o.material.onBeforeCompile = shine(o.material.onBeforeCompile, new THREE.Matrix4()); groups.at(-1).unbound = true; }
+      put(g, mine.filter((s) => s.style === st), thingMaterial(map, around, true), 'thing', false); const o = groups.at(-1).o; o.material.onBeforeCompile = shine(o.material.onBeforeCompile, new THREE.Matrix4()); groups.at(-1).unbound = true; o.material.customProgramCacheKey = () => 'concert-thing-bent'; }
     await step(++done / kinds.length, 'The orchestra…');
   }
 
